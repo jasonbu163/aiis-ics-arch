@@ -113,7 +113,7 @@ fn value_fits(point: &Point) -> bool {
         .and_then(|value| value.parse::<usize>().ok())
         .filter(|size| (1..=254).contains(size));
     let known =
-        matches!(kind, "BOOL" | "REAL" | "CHAR") || limits(kind).is_some() || string_size.is_some();
+        matches!(kind, "BOOL" | "REAL" | "LREAL" | "CHAR") || limits(kind).is_some() || string_size.is_some();
     let raw = point.value.get();
     match point.quality.as_str() {
         "bad" => {
@@ -130,6 +130,7 @@ fn value_fits(point: &Point) -> bool {
                     "BOOL" => matches!(raw, "true" | "false"),
                     // Parse directly from the decimal token; f64 → f32 would double-round at the overflow boundary.
                     "REAL" => raw.parse::<f32>().is_ok_and(f32::is_finite),
+                    "LREAL" => raw.parse::<f64>().is_ok_and(f64::is_finite),
                     "CHAR" => serde_json::from_str::<String>(raw)
                         .is_ok_and(|value| value.len() == 1 && value.is_ascii()),
                     _ => {

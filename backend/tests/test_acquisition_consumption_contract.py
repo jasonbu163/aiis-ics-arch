@@ -11,7 +11,8 @@ from fastapi import FastAPI
 from app.plc_facts.api.consumption import router
 from app.plc_facts.consumption_config import authorize, parse_grants
 from app.plc_facts.consumption_domain import ConsumerError, delivery_id, sequence
-from app.plc_facts.schemas.consumption import AckIn, CreateConsumerIn
+from app.plc_facts.schemas.consumption import AckIn, CreateConsumerIn, ReadyOut
+from app.plc_facts.v2_domain import RealNumber, json_bytes
 from app.plc_facts.v2_config import CONSUMPTION_REVISION
 
 pytestmark = pytest.mark.no_db
@@ -29,9 +30,9 @@ def test_single_forward_successor():
 
 
 def test_published_openapi_schema_and_vectors_match_router():
-    published = json.loads((PUBLIC / 'openapi.json').read_text())
-    standalone = json.loads((PUBLIC / 'schema.json').read_text())
-    vectors = json.loads((PUBLIC / 'vectors.json').read_text())
+    published = json.loads((PUBLIC / 'openapi-lreal-r1.json').read_text())
+    standalone = json.loads((PUBLIC / 'schema-lreal-r1.json').read_text())
+    vectors = json.loads((PUBLIC / 'vectors-lreal-r1.json').read_text(), parse_float=RealNumber)
     app = FastAPI()
     app.include_router(router, prefix='/api/v1')
     runtime = app.openapi()
@@ -49,6 +50,12 @@ def test_published_openapi_schema_and_vectors_match_router():
     assert case['ready-identity']['deliveryTarget']['sampleId'] == expected
     assert CreateConsumerIn.model_validate(case['create-retained']['request']).start_mode == 'retained'
     assert AckIn.model_validate(case['ack-first-commit']['request']).sample_id == expected
+    ready = case['ready-lreal']
+    assert ReadyOut.model_validate(ready['response']['data']).delivery_id == expected
+    tokens = {p['pointId']: str(p['value']) for p in ready['response']['data']['sample']['points']
+              if p['dataType'] == 'LREAL' and p['quality'] == 'good'}
+    assert tokens == ready['expectedTokens']
+    assert b'"value":-0.0' in json_bytes(ready['response'])
 
 
 def test_service_grant_scope_permissions_and_token(monkeypatch):

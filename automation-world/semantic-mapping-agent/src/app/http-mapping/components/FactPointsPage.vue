@@ -69,8 +69,8 @@ function age(collectedAt: string | undefined) {
       <tr v-for="{ source, definition, point, latest } in pagedItems" :key="`${source.id}:${definition.pointKey}`">
         <td><strong>{{ source.name }}</strong><br><small>{{ source.sourceKey }}</small></td>
         <td><strong>{{ definition.name }}</strong><br><small>{{ definition.pointKey }}</small></td>
-        <td>{{ typeLabel(ui, definition.dataType) }}</td>
-        <td><code>{{ point?.value == null ? ui.missing : jsonText(point.value) }}</code></td>
+        <td>{{ point?.acquisition?.dataType ?? typeLabel(ui, definition.dataType) }}</td>
+        <td><code>{{ point?.value == null ? ui.missing : point.acquisition?.numberText ?? jsonText(point.value) }}</code></td>
         <td>
           <StatusCapsule v-if="point?.quality" :label="point.quality === 'good' ? ui.qualityGood : point.quality === 'bad' ? ui.qualityBad : point.quality"
             :tone="point.quality === 'good' ? 'success' : 'warning'" />
@@ -78,8 +78,17 @@ function age(collectedAt: string | undefined) {
         </td>
         <td>{{ latest?.snapshot?.version ?? ui.missing }}<br v-if="latest?.fromPreviousSession"><small v-if="latest?.fromPreviousSession">{{ ui.oldSnapshot }}</small></td>
         <td>{{ formatBusinessTime(latest?.snapshot?.collectedAt) }}</td><td>{{ age(latest?.snapshot?.collectedAt) }}</td><td>{{ formatBusinessTime(point?.observedAt) }}</td>
-        <td>{{ point?.sampleId ?? ui.missing }}</td><td>{{ formatBusinessTime(latest?.lastAttemptAt) }}</td>
-        <td><span v-if="latest?.lastErrorCode || point?.errorCode" class="warning">{{ [latest?.lastErrorCode, point?.errorCode].filter(Boolean).join(' · ') }}</span><template v-else>{{ ui.missing }}</template></td>
+        <td>
+          {{ point?.sampleId ?? ui.missing }}
+          <template v-if="point?.acquisition">
+            <br><small>{{ ui.historyId }} {{ point.acquisition.historyId }}</small>
+            <br><small>{{ ui.acquisitionConfigRevision }} {{ point.acquisition.configRevision ?? ui.missing }}</small>
+          </template>
+        </td>
+        <td>{{ formatBusinessTime(latest?.lastAttemptAt) }}</td>
+        <td><span v-if="latest?.lastErrorCode || point?.errorCode || point?.acquisition?.reason" class="warning">
+          {{ [latest?.lastErrorCode, point?.errorCode, point?.acquisition?.reason].filter(Boolean).join(' · ') }}
+        </span><template v-else>{{ ui.missing }}</template></td>
       </tr>
     </HttpTable>
   </ConsoleCard>

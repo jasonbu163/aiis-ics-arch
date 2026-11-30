@@ -139,7 +139,8 @@
       "performance": "实绩显示与编辑",
       "deleteTitle": "删除字段",
       "deletePrompt": "确认删除以下字段？",
-      "externalReferences": "删除前请核对 MES、SMA 等外部引用。"
+      "externalReferences": "删除前请核对 MES、SMA 等外部引用。",
+      "numberPrecision": "最多输入五位小数。"
     },
     "fieldHelp": {
       "label": "{section}说明",

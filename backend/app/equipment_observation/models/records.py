@@ -169,6 +169,7 @@ class EnergySample(Base):
     meter_id = Column(String(64, collation="utf8mb4_bin"), nullable=False)
     group_key = Column(String(64, collation="utf8mb4_bin"), nullable=False)
     observed_at = Column(DATETIME(fsp=6), nullable=False)
+    task_no = Column(String(50, collation="utf8mb4_bin"))
     quality = Column(String(16), nullable=False)
     interval_start_at = Column(DATETIME(fsp=6))
     interval_end_at = Column(DATETIME(fsp=6))
@@ -180,5 +181,6 @@ class EnergySample(Base):
     updated_at = Column(DATETIME(fsp=6), nullable=False, server_default=STAMP, onupdate=func.now(6))
     __table_args__ = (
         Index("ix_energy_sample_meter_time", "meter_id", "group_key", "observed_at", "id"),
+        Index("ix_energy_sample_task_meter_time", "task_no", "meter_id", "group_key", "observed_at", "id"),
         CheckConstraint("review_mark IS NULL OR review_mark IN ('abnormal','reviewed')", name="ck_energy_review_mark"),
     )

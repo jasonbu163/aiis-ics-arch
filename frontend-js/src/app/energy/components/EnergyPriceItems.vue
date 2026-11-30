@@ -9,31 +9,31 @@
         </el-tooltip>
       </div>
     </template>
-    <el-form class="pricing-search table-actions" inline @submit.prevent="keyword = draft.trim().toLowerCase()">
-      <el-form-item :label="t('energy.observation.configKeyword')">
+    <el-form class="pricing-search" label-position="top" @submit.prevent="keyword = draft.trim().toLowerCase()">
+      <el-form-item class="pricing-search__keyword" :label="t('energy.observation.configKeyword')">
         <el-input v-model="draft" clearable />
       </el-form-item>
-      <el-form-item>
-        <ActionButton variant="primary" native-type="submit">{{ t('energy.observation.search') }}</ActionButton>
-        <ActionButton @click="draft = keyword = ''">{{ t('common.reset') }}</ActionButton>
+      <el-form-item class="pricing-search__actions">
+        <div class="table-actions">
+          <ActionButton variant="primary" native-type="submit">{{ t('energy.observation.search') }}</ActionButton>
+          <ActionButton @click="draft = keyword = ''">{{ t('common.reset') }}</ActionButton>
+        </div>
       </el-form-item>
     </el-form>
     <el-alert v-if="failed" type="error" :title="tr('itemsLoadError')" :closable="false">
       <ActionButton size="small" @click="load">{{ t('common.refresh') }}</ActionButton>
     </el-alert>
     <el-table v-else :key="columns.version.value" v-loading="loading" :data="visibleRows" row-key="itemKey" border
-      class="vibe-table" :empty-text="t('common.noData')" @header-dragend="columns.onHeaderDragEnd">
-      <el-table-column prop="itemKey" :label="tr('itemKey')" :width="columns.widths.itemKey" :min-width="135" />
-      <el-table-column prop="nameZh" :label="tr('nameZh')" :width="columns.widths.nameZh" :min-width="145" />
-      <el-table-column prop="nameEn" :label="tr('nameEn')" :width="columns.widths.nameEn" :min-width="145" />
-      <el-table-column prop="unit" :label="tr('unit')" :width="columns.widths.unit" :min-width="120">
-        <template #default="{ row }">{{ unitLabel(row) }}</template>
-      </el-table-column>
-      <el-table-column prop="sortOrder" :label="tr('sortOrder')" :width="columns.widths.sortOrder" :min-width="92" />
-      <el-table-column prop="enabled" :label="tr('status')" :width="columns.widths.enabled" :min-width="105">
+      class="vibe-table" :empty-text="t('common.noData')" @header-dragend="resizeColumn">
+      <el-table-column prop="itemKey" :label="tr('itemKey')" :min-width="columns.widths.itemKey" />
+      <el-table-column prop="nameZh" :label="tr('nameZh')" :min-width="columns.widths.nameZh" />
+      <el-table-column prop="nameEn" :label="tr('nameEn')" :min-width="columns.widths.nameEn" />
+      <el-table-column prop="unit" :label="tr('unit')" :min-width="columns.widths.unit" />
+      <el-table-column prop="sortOrder" :label="tr('sortOrder')" :min-width="columns.widths.sortOrder" />
+      <el-table-column prop="enabled" :label="tr('status')" :min-width="columns.widths.enabled">
         <template #default="{ row }">{{ tr(row.enabled ? 'enabled' : 'disabled') }}</template>
       </el-table-column>
-      <el-table-column :label="t('energy.observation.actions')" width="100" :resizable="false" align="center">
+      <el-table-column :label="t('energy.observation.actions')" width="100" fixed="right" :resizable="false" align="center">
         <template #default="{ row }">
           <div class="row-actions">
             <ActionButton size="small" variant="row" :disabled="saving || loading" @click="openEditor(row)">{{ t('energy.observation.edit') }}</ActionButton>
@@ -53,7 +53,7 @@
               <el-input v-model="form.itemKey" :disabled="Boolean(editing)" maxlength="128" required />
             </el-form-item>
             <el-form-item :label="tr('unit')">
-              <el-input v-model="form.unit" maxlength="128" required />
+              <el-input v-model="form.unit" maxlength="128" />
               <small v-if="editing">{{ tr('unitHint') }}</small>
             </el-form-item>
             <el-form-item :label="tr('nameZh')">
@@ -96,10 +96,8 @@ import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { createPricingItem, pricingItems, updatePricingItem } from '../api/pricing'
-import { priceItemUnit } from './energyPricing'
 
 const { t } = useI18n()
-const unitLabel = item => priceItemUnit(item, t)
 const tr = key => t(`energy.pricing.${key}`)
 const columns = useTableColumnWidths('energy.price.items', {
   itemKey: { width: 135, minWidth: 135 }, nameZh: { width: 145, minWidth: 145 },
@@ -116,11 +114,17 @@ const dialog = ref(false)
 const editing = ref(null)
 const blank = () => ({ itemKey: '', nameZh: '', nameEn: '', unit: '', sortOrder: 0, enabled: true })
 const form = reactive(blank())
-const valid = computed(() => form.itemKey.trim() && form.unit.trim() && (form.nameZh.trim() || form.nameEn.trim())
+const valid = computed(() => form.itemKey.trim() && (form.nameZh.trim() || form.nameEn.trim())
   && Number.isSafeInteger(form.sortOrder) && !saving.value)
 const visibleRows = computed(() => rows.value.filter(row =>
   [row.itemKey, row.nameZh, row.nameEn, row.unit].some(value => value?.toLowerCase().includes(keyword.value))
 ))
+
+function resizeColumn(newWidth, oldWidth, column) {
+  // 保存拖动偏移，剩余空间仍由表格分配。
+  columns.onHeaderDragEnd(columns.widths[column.property] + newWidth - oldWidth, oldWidth, column)
+  column.width = undefined
+}
 
 function beforeClose(done) {
   if (!saving.value) done()
@@ -128,7 +132,7 @@ function beforeClose(done) {
 
 function openEditor(row) {
   editing.value = row || null
-  Object.assign(form, row ? { ...row, nameZh: row.nameZh || '', nameEn: row.nameEn || '' } : blank())
+  Object.assign(form, row ? { ...row, nameZh: row.nameZh || '', nameEn: row.nameEn || '', unit: row.unit ?? '' } : blank())
   dialog.value = true
 }
 
@@ -147,7 +151,7 @@ async function load() {
 async function save() {
   if (!dialog.value || !valid.value) return
   const data = {
-    nameZh: form.nameZh.trim() || null, nameEn: form.nameEn.trim() || null, unit: form.unit.trim(),
+    nameZh: form.nameZh.trim() || null, nameEn: form.nameEn.trim() || null, unit: form.unit.trim() || null,
     sortOrder: form.sortOrder, enabled: form.enabled
   }
   const item = editing.value
@@ -159,7 +163,7 @@ async function save() {
     await load()
   } catch (error) {
     const code = error.response?.data?.errorCode
-    ElMessage.error(tr(code === 'energy.pricing_item_exists' ? 'itemConflict' : code === 'energy.pricing_unit_in_use' ? 'unitHint' : 'itemSaveError'))
+    ElMessage.error(tr(code === 'energy.pricing_item_exists' ? 'itemConflict' : code === 'energy.pricing_unit_in_use' ? 'unitChangeBlocked' : 'itemSaveError'))
   } finally {
     saving.value = false
   }
@@ -170,8 +174,18 @@ onMounted(load)
 
 <style scoped>
 .pricing-search {
-  justify-content: flex-start;
+  --pricing-card-inset: var(--space-lg);
+  display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-xs) var(--space-md);
+  margin: 0 calc(-1 * var(--pricing-card-inset)) var(--space-md);
+  padding-inline: var(--pricing-card-inset);
+  border-bottom: 1px solid var(--border-secondary);
 }
-.pricing-search .el-form-item { margin-bottom: var(--space-sm); }
+.pricing-search__keyword { flex: 1 1 180px; min-width: 0; }
+.pricing-search__actions { margin-inline-start: auto; max-width: 100%; }
+@media (max-width: 768px) {
+  .pricing-search { --pricing-card-inset: 18px; }
+}
 </style>

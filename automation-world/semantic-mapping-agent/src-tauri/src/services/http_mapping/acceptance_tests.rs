@@ -68,6 +68,143 @@ async fn sample_all(runtime: &HttpMappingService, keys: &[&str]) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn explicit_history_keeps_raw_lreal_and_sample_origin_through_mapping() {
+    let fixture = ServerFixture::start().await;
+    let profile = Profile::new();
+    let runtime = &profile.runtime;
+    let route = "/api/v1/acquisition-data/history/17";
+    let raw = r#"{"code":200,"data":{"id":"17","sampleId":"sample-17","configRevision":"daa-v5",
+        "sampledAt":"2026-11-20T13:05:10.000+08:00","points":[
+        {"pointId":"zero","dataType":"LREAL","quality":"good","value":-0,"observedAt":"2026-11-20T13:05:10.000+08:00"},
+        {"pointId":"double","dataType":"LREAL","quality":"good","value":1.2345678901234567,"observedAt":"2026-11-20T13:05:10.000+08:00"},
+        {"pointId":"exponent","dataType":"LREAL","quality":"good","value":2.000010001E+140,"observedAt":"2026-11-20T13:05:10.000+08:00"},
+        {"pointId":"bad","dataType":"LREAL","quality":"bad","value":null,"reason":"unsupported","observedAt":"2026-11-20T13:05:10.000+08:00"},
+        {"pointId":"unselected","dataType":"INT","quality":"good","value":42,"observedAt":"2026-11-20T13:05:10.000+08:00"}
+    ]}}"#;
+    fixture.set(route, Reply::new(200, raw));
+    let points = ["double", "zero", "exponent", "bad", "missing"]
+        .iter()
+        .map(|key| {
+            let mut point = acquisition_point(key, "number", "/value");
+            point["selector"]["path"] = json!("/points");
+            point
+        })
+        .collect();
+    let mut history = source("history", &format!("{}{route}", fixture.base), points);
+    history["acquisitionHistoryId"] = json!("17");
+    history["responsePath"] = json!("/data");
+    history["responseCondition"] = json!({"path":"/code","equals":200});
+    let required = target(
+        "required",
+        &format!("{}/target", fixture.base),
+        json!({"fault":null}),
+        vec![parameter("body:fault", "fault", "number", true)],
+    );
+    let output = target(
+        "output",
+        &format!("{}/target", fixture.base),
+        json!({"mapped":null,"signedZero":null,"exponent":null,"fault":null,"missing":null}),
+        vec![
+            parameter("body:mapped", "mapped", "number", true),
+            parameter("body:zero", "signedZero", "number", true),
+            parameter("body:exponent", "exponent", "number", true),
+            parameter("body:fault", "fault", "number", false),
+            parameter("body:missing", "missing", "number", false),
+        ],
+    );
+    let revision = profile.merge(json!({
+        "httpSources":[history.clone()], "targetApis":[output,required],
+        "mappings":[mapping("read","output",json!({
+            "body:mapped":fact("history","double"),"body:zero":fact("history","zero"),
+            "body:exponent":fact("history","exponent"),"body:fault":fact("history","bad"),
+            "body:missing":fact("history","missing")
+        })),mapping("reject","required",json!({"body:fault":fact("history","bad")}))]
+    }));
+
+    let manual = runtime.test_source("history").await.unwrap();
+    assert!(manual.error_code.is_none());
+    assert!(seen(runtime, "history").snapshot.is_none());
+    sample_all(runtime, &["history"]).await;
+    let reopened = HttpMappingService::new(profile.config.clone());
+    let snapshot = seen(&reopened, "history").snapshot.unwrap();
+    let reading = |key| {
+        snapshot
+            .points
+            .iter()
+            .find(|point| point.point_key == key)
+            .unwrap()
+    };
+    let origin = reading("double").acquisition.as_ref().unwrap();
+    assert_eq!(origin.history_id, "17");
+    assert_eq!(reading("double").sample_id.as_deref(), Some("sample-17"));
+    assert_eq!(reading("double").quality.as_deref(), Some("good"));
+    assert_eq!(reading("double").observed_at.as_deref(), Some(H1_TIME));
+    assert_eq!(origin.config_revision.as_deref(), Some("daa-v5"));
+    assert_eq!(origin.point_id, "double");
+    assert_eq!(origin.data_type, "LREAL");
+    assert_eq!(origin.number_text.as_deref(), Some("1.2345678901234567"));
+    let original = |key| reading(key).acquisition.as_ref().unwrap();
+    assert_eq!(original("zero").number_text.as_deref(), Some("-0"));
+    assert_eq!(
+        original("exponent").number_text.as_deref(),
+        Some("2.000010001E+140")
+    );
+    assert_eq!(original("bad").reason.as_deref(), Some("unsupported"));
+    assert!(reading("bad").value.is_none());
+    assert_eq!(
+        reading("missing").error_code.as_deref(),
+        Some("SMA_HTTP_POINT_MISSING")
+    );
+
+    let preview = reopened.preview_mapping("mappings:read", revision).unwrap();
+    assert_eq!(preview.sources[0].version, Some(snapshot.version));
+    let wire: Value =
+        serde_json::from_str(preview.request.unwrap().body_text.as_deref().unwrap()).unwrap();
+    assert_eq!(
+        wire["mapped"].as_f64().unwrap().to_bits(),
+        0x3ff3c0ca428c59fb
+    );
+    assert_eq!(
+        wire["signedZero"].as_f64().unwrap().to_bits(),
+        (-0.0_f64).to_bits()
+    );
+    assert_eq!(
+        wire["exponent"].as_f64().unwrap().to_bits(),
+        2.000010001e140_f64.to_bits()
+    );
+    assert_eq!(wire.as_object().unwrap().len(), 3);
+    assert_eq!(preview.diagnostics.len(), 2);
+    assert!(reopened
+        .preview_mapping("mappings:reject", revision)
+        .unwrap()
+        .request
+        .is_none());
+    assert!(reopened
+        .preview_mapping("mappings:read", revision - 1)
+        .is_err());
+
+    // 修改地址与历史标识后旧快照失效，响应身份不匹配也不发布新快照。
+    let new_route = "/api/v1/acquisition-data/history/18";
+    fixture.set(new_route, Reply::new(200, raw));
+    history["url"] = json!(format!("{}{new_route}", fixture.base));
+    history["acquisitionHistoryId"] = json!("18");
+    let new_revision = profile.update("httpSources", "httpSources:history", history);
+    assert!(seen(&reopened, "history").snapshot.is_none());
+    assert!(reopened
+        .preview_mapping("mappings:read", new_revision)
+        .unwrap()
+        .request
+        .is_none());
+    let wrong_history = reopened.test_source("history").await.unwrap();
+    assert_eq!(
+        wrong_history.error_code.as_deref(),
+        Some("SMA_ACQUISITION_RESPONSE_INVALID")
+    );
+    assert!(seen(&reopened, "history").snapshot.is_none());
+    assert_eq!(fixture.count("POST"), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn furnace_history_and_cross_source_bindings_share_manual_and_scheduled_payload() {
     let fixture = ServerFixture::start().await;
     let profile = Profile::new();

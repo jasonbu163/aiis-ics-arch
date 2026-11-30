@@ -1,11 +1,15 @@
-//! SMA HTTP 映射纯域：来源路径、类型、目标配置校验与同一组包逻辑。
+//! SMA HTTP 映射纯域：来源路径、采集历史原值、目标配置校验与组包。
 use crate::{
-    contracts::http_mapping::*,
-    domain::local_configuration::{typed, valid_key, value_type},
+    contracts::{acquisition::Point, http_mapping::*},
+    domain::{
+        acquisition,
+        local_configuration::{typed, valid_key, value_type},
+    },
 };
 use reqwest::Url;
-use serde_json::Value;
-use std::collections::BTreeSet;
+use serde::Deserialize;
+use serde_json::{value::RawValue, Value};
+use std::collections::{BTreeMap, BTreeSet};
 
 mod evaluate;
 pub use evaluate::{evaluate_mapping, evaluate_target, target_group};
@@ -34,6 +38,14 @@ pub fn validate_sources(values: &[Value]) -> Result<Vec<HttpSource>, String> {
                     .query
                     .keys()
                     .any(|k| k.trim().is_empty() || k.chars().any(char::is_control))
+                || source.acquisition_history_id.as_deref().is_some_and(|id| {
+                    !id.bytes().all(|byte| byte.is_ascii_digit())
+                        || !id.parse::<u64>().is_ok_and(|number| number > 0)
+                        || !http_url(&source.url).is_ok_and(|url| {
+                            url.path() == format!("/api/v1/acquisition-data/history/{id}")
+                        })
+                        || source.response_path.as_deref() != Some("/data")
+                })
             {
                 return Err(format!("SMA_HTTP_SOURCE_INVALID:{key}"));
             }
@@ -59,6 +71,12 @@ pub fn validate_sources(values: &[Value]) -> Result<Vec<HttpSource>, String> {
                             || !valid_pointer(&selector.key)
                             || !is_scalar(&selector.value)
                     })
+                    || (source.acquisition_history_id.is_some()
+                        && point.selector.as_ref().is_none_or(|selector| {
+                            selector.path != "/points"
+                                || selector.key != "/pointId"
+                                || !selector.value.as_str().is_some_and(acquisition::identifier)
+                        }))
                 {
                     return Err(format!("SMA_HTTP_POINT_INVALID:{key}:{}", point.point_key));
                 }
@@ -225,7 +243,92 @@ pub fn condition_result(condition: &ResponseCondition, value: &Value) -> Option<
     ))
 }
 
-pub fn extract_points(source: &HttpSource, response: &Value) -> Result<Vec<PointReading>, String> {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct HistoryDetail {
+    id: String,
+    sample_id: String,
+    config_revision: Option<String>,
+    sampled_at: String,
+    points: Vec<Box<RawValue>>,
+}
+
+struct HistoryReading {
+    history_id: String,
+    sample_id: String,
+    config_revision: Option<String>,
+    points: BTreeMap<String, Point>,
+}
+
+impl HistoryReading {
+    fn parse(raw: &[u8], requested_id: &str) -> Result<Self, String> {
+        #[derive(Deserialize)]
+        struct Envelope {
+            data: HistoryDetail,
+        }
+        let Envelope { data: detail } =
+            serde_json::from_slice(raw).map_err(|_| acquisition::RESPONSE)?;
+        if detail.id != requested_id
+            || !acquisition::identifier(&detail.sample_id)
+            || detail
+                .config_revision
+                .as_deref()
+                .is_some_and(|value| !acquisition::identifier(value))
+        {
+            return Err(acquisition::RESPONSE.into());
+        }
+        acquisition::timestamp(&detail.sampled_at)?;
+        let points = acquisition::point_data(&detail.points)?
+            .into_iter()
+            .map(|point| (point.point_id.clone(), point))
+            .collect();
+        Ok(Self {
+            history_id: detail.id,
+            sample_id: detail.sample_id,
+            config_revision: detail.config_revision,
+            points,
+        })
+    }
+
+    fn record(
+        &self,
+        node: &Value,
+        value_path: &str,
+        reading: &mut PointReading,
+    ) -> Result<(), &'static str> {
+        let observed = node["pointId"]
+            .as_str()
+            .and_then(|id| self.points.get(id))
+            .ok_or(acquisition::RESPONSE)?;
+        reading.quality = Some(observed.quality.clone());
+        reading.observed_at = Some(observed.observed_at.clone());
+        reading.sample_id = Some(self.sample_id.clone());
+        let number_text = observed.value.get();
+        reading.acquisition = Some(AcquisitionPointOrigin {
+            history_id: self.history_id.clone(),
+            config_revision: self.config_revision.clone(),
+            point_id: observed.point_id.clone(),
+            data_type: observed.data_type.clone(),
+            reason: observed.reason.clone(),
+            number_text: (value_path == "/value"
+                && number_text
+                    .as_bytes()
+                    .first()
+                    .is_some_and(|byte| byte.is_ascii_digit() || *byte == b'-'))
+            .then(|| number_text.to_owned()),
+        });
+        if observed.quality == "bad" {
+            return Err("SMA_HTTP_POINT_QUALITY_REJECTED");
+        }
+        Ok(())
+    }
+}
+
+pub fn extract_points(
+    source: &HttpSource,
+    response: &Value,
+    raw: &[u8],
+) -> Result<Vec<PointReading>, String> {
     if source
         .response_condition
         .as_ref()
@@ -237,14 +340,19 @@ pub fn extract_points(source: &HttpSource, response: &Value) -> Result<Vec<Point
         .pointer(source.response_path.as_deref().unwrap_or(""))
         .filter(|value| !value.is_null())
         .ok_or("SMA_HTTP_SOURCE_RESPONSE_PATH_MISSING")?;
+    let history = source
+        .acquisition_history_id
+        .as_deref()
+        .map(|id| HistoryReading::parse(raw, id))
+        .transpose()?;
     Ok(source
         .points
         .iter()
-        .map(|point| read_point(root, point))
+        .map(|point| read_point(root, point, history.as_ref()))
         .collect())
 }
 
-fn read_point(root: &Value, point: &HttpPoint) -> PointReading {
+fn read_point(root: &Value, point: &HttpPoint, history: Option<&HistoryReading>) -> PointReading {
     let mut reading = PointReading {
         point_key: point.point_key.clone(),
         value: None,
@@ -252,6 +360,7 @@ fn read_point(root: &Value, point: &HttpPoint) -> PointReading {
         observed_at: None,
         sample_id: None,
         error_code: None,
+        acquisition: None,
     };
     let outcome = (|| {
         let node = match &point.selector {
@@ -271,21 +380,34 @@ fn read_point(root: &Value, point: &HttpPoint) -> PointReading {
                 item
             }
         };
-        reading.quality = field(node, &point.quality_path)
-            .and_then(Value::as_str)
-            .map(str::to_owned);
-        reading.sample_id = field(node, &point.sample_id_path).and_then(|value| {
-            value
-                .as_str()
-                .map(str::to_owned)
-                .or_else(|| value.is_number().then(|| value.to_string()))
-        });
-        reading.observed_at = field(node, &point.observed_at_path)
-            .and_then(Value::as_str)
-            .filter(|value| chrono::DateTime::parse_from_rfc3339(value).is_ok())
-            .map(str::to_owned);
+        if let Some(history) = history {
+            history.record(node, &point.path, &mut reading)?;
+        } else {
+            reading.quality = field(node, &point.quality_path)
+                .and_then(Value::as_str)
+                .map(str::to_owned);
+            reading.sample_id = field(node, &point.sample_id_path).and_then(|value| {
+                value
+                    .as_str()
+                    .map(str::to_owned)
+                    .or_else(|| value.is_number().then(|| value.to_string()))
+            });
+            reading.observed_at = field(node, &point.observed_at_path)
+                .and_then(Value::as_str)
+                .filter(|value| chrono::DateTime::parse_from_rfc3339(value).is_ok())
+                .map(str::to_owned);
+        }
         let value = node.pointer(&point.path).filter(|value| !value.is_null());
         reading.value = value.filter(|v| value_type(v, &point.data_type)).cloned();
+        // serde_json normalizes the integer spelling -0. Restore a floating zero for REAL/LREAL.
+        if point.data_type == "number"
+            && reading.acquisition.as_ref().is_some_and(|origin| {
+                matches!(origin.data_type.as_str(), "REAL" | "LREAL")
+                    && origin.number_text.as_deref() == Some("-0")
+            })
+        {
+            reading.value = Some(Value::from(-0.0_f64));
+        }
         if !point.accepted_quality.is_empty()
             && !reading
                 .quality

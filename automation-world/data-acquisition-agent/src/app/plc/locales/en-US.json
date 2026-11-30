@@ -1,4 +1,31 @@
 {
+  "manualPoint": {
+    "add": "Add manual point",
+    "origin": "Manually added",
+    "scope": "{plc} / {db} · {length} bytes",
+    "byteOffset": "Byte offset (zero-based)",
+    "integer": "Enter a non-negative integer byte offset.",
+    "range": "The saved DB has {length} bytes. This row needs at least {end} bytes. Open Source files and structure → View full structure, update the DB length, and save the draft.",
+    "addressHint": "Save draft confirms all addresses. New points start disabled and unassigned.",
+    "unknown": "The save result is unknown. Reload the draft and check the entire batch.",
+    "row": "Row {row}",
+    "addRow": "Add row",
+    "removeRow": "Remove row",
+    "stringCapacity": "String capacity",
+    "invalidBit": "Enter an integer bit offset from 0 to 7.",
+    "invalidCapacity": "Enter an integer capacity from 1 to 254.",
+    "byteUsage": "Uses bytes {start}–{last}",
+    "bitUsage": "Uses bit {bit} of byte {start}",
+    "conflictRow": "{reason} Conflicts with row {row}.",
+    "conflictPoint": "{reason} Conflicts with point {name}.",
+    "differences": "Points in rows {rows} are missing or have a different configuration."
+  },
+  "reporting": {
+    "decimalPlaces": "Reporting decimal places",
+    "unrestricted": "Match PLC type",
+    "placeCount": "Up to {count}",
+    "decimalPlacesHint": "After activation, new samples use the precision of the PLC data type by default. Select a limit to round reported values."
+  },
   "catalog": {
     "open": "Import PLC JSON",
     "title": "Create PLC: import point catalog",
@@ -33,7 +60,7 @@
     "commit": "Confirm creation and save draft",
     "unknown": "The commit result is unknown. Reload the draft and its source before continuing; do not retry blindly.",
     "catalogOrigin": "Catalog-confirmed address",
-    "lockedFields": "Catalog technical names and addresses cannot be overridden; display names, comments, groups and enabled state remain editable.",
+    "lockedFields": "The catalog locks technical names and addresses.",
     "noTree": "This is an archived JSON point catalog, not a TIA source tree. DB length and point layout are checked against the catalog.",
     "errors": {
       "catalog_size_invalid": "The file is empty or exceeds 1 MiB.",

@@ -6,7 +6,6 @@
  *   - 班次管理 CRUD
  *   - 排班规则维护
  *   - 停机记录管理
- *   - 能耗单价维护
  */
 import request from '@/utils/request'
 import { callApi } from '@/api/mockMode'
@@ -78,17 +77,4 @@ export async function updateStopRecord(id, data) {
 
 export async function deleteStopRecord(id) {
   return callApi(() => mockApi.deleteStopRecord(id), () => request.delete(`/stop-records/${id}`), 'auxiliary.deleteStopRecord')
-}
-
-export async function getCurrentPrice() {
-  return callApi(() => mockApi.getCurrentPrice(), () => request.get('/energy/current'), 'auxiliary.getCurrentPrice')
-}
-
-// date selects a Shanghai business day; page/pageSize keep the existing response contract.
-export async function getPriceList(params) {
-  return callApi(() => mockApi.getPriceList(params), () => request.get('/energy', { params }), 'auxiliary.getPriceList')
-}
-
-export async function createPrice(data) {
-  return callApi(() => mockApi.createPrice(data), () => request.post('/energy', data), 'auxiliary.createPrice')
 }

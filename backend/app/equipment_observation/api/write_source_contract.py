@@ -1,4 +1,5 @@
 """登记管理输入与匿名写入的 OpenAPI 请求形状。"""
+from copy import deepcopy
 from typing import Annotated
 
 from pydantic import Field
@@ -56,6 +57,7 @@ ENERGY_WRITE_REQUEST = {
         "properties": {
             "sourceKey": {"type": "string", "pattern": SOURCE_PATTERN},
             "target": {"const": "energy"},
+            "taskNo": {"type": ["string", "null"], "description": "Optional ASCII task number. Trim and uppercase to match [A-Z0-9_.-]{1,50}."},
             "observedAt": {"type": "string", "format": "date-time"},
             "items": {"type": "object", "minProperties": 1, "additionalProperties": {
                 "type": "object", "minProperties": 1, "additionalProperties": _ENERGY_GROUP,
@@ -90,4 +92,26 @@ ENERGY_WRITE_REQUEST["responses"] = {
         ("403", "Source not enabled"), ("409", "Batch identity conflict"), ("413", "Payload too large"),
         ("415", "Unsupported media type"), ("422", "Invalid batch"), ("503", "Unavailable or commit unknown"),
     )},
+}
+
+ENERGY_GROUP_FIRST_REQUEST = deepcopy(ENERGY_WRITE_REQUEST)
+ENERGY_GROUP_FIRST_REQUEST["security"] = []
+_group_first_json = ENERGY_GROUP_FIRST_REQUEST["requestBody"]["content"]["application/json"]
+_group_first_json["schema"]["properties"]["items"]["description"] = "Sampling group key, then meter ID."
+_group_first_json["example"] = {
+    "sourceKey": "energy008-manual",
+    "target": "energy",
+    "taskNo": "ENERGY-ACCEPT-20261128",
+    "observedAt": "2026-11-28T08:00:00+08:00",
+    "items": {
+        "electricity": {
+            "meter-01": {"quality": "good", "values": {"totalEnergy": 1300}},
+            "meter-02": {"quality": "good", "values": {"totalEnergy": 820}},
+            "meter-03": {"quality": "good", "values": {"totalEnergy": 480}},
+        },
+        "industrial_water": {"water-01": {"quality": "good", "values": {"totalVolume": 217}}},
+        "hydrogen": {"hydrogen-01": {"quality": "good", "values": {"totalVolume": 512}}},
+        "argon": {"argon-01": {"quality": "good", "values": {"totalVolume": 705}}},
+        "natural_gas": {"natural-gas-01": {"quality": "good", "values": {"totalVolume": 940}}},
+    },
 }

@@ -57,7 +57,17 @@ async (page, baseURL) => {
           status[data.side].phase = command === "sma_start_runtime" ? "running" : "stopped";
           return structuredClone(status[data.side]);
         }
-        case "sma_preview_mapping": case "sma_preview_target": {
+        case "sma_preview_mapping": {
+          activeToken = `preview-${++sequences}`;
+          const observed = {
+            ...reading, value: -0,
+            acquisition: { historyId: "17", configRevision: "daa-v5", pointId: "plc-reading", dataType: "LREAL", reason: null, numberText: "-0" },
+          };
+          return { token: activeToken, revision: snapshot.revision,
+            request: { method: "POST", url: target.url, headers: [], body: { renamed: -0 }, bodyText: '{\n  "renamed": -0.0\n}' },
+            sources: [{ sourceKey: "history-source", version: 9, collectedAt: time, points: [observed] }], diagnostics: [] };
+        }
+        case "sma_preview_target": {
           activeToken = `preview-${++sequences}`;
           return { token: activeToken, revision: snapshot.revision, request: { method: "POST", url: target.url, headers: [], body: { v: 0, text: fullText } }, sources: [{ sourceKey: source.sourceKey, version: 8, collectedAt: time, points: [reading] }], diagnostics: [] };
         }
@@ -112,6 +122,21 @@ async (page, baseURL) => {
     expect(box && box.x >= 0 && box.x + box.width <= screen.width + 1 && box.y >= 0, "dialog clipped at viewport");
     expect(footer && footer.y + footer.height <= screen.height + 1, "dialog footer outside viewport");
   };
+  const checkHistoryPreview = async (open, title, configRevision) => {
+    await go("mappings-group", "mappings");
+    await by(open).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    const body = dialog.locator("pre.http-code");
+    await body.waitFor();
+    expect((await body.textContent()).includes('"renamed": -0.0'), "native preview JSON lost the negative-zero text");
+    await dialog.locator("summary").filter({ hasText: "history-source" }).click();
+    await dialog.getByText("LREAL · plc-reading", { exact: true }).waitFor();
+    await dialog.getByText("-0", { exact: true }).waitFor();
+    await dialog.getByText(configRevision + " daa-v5", { exact: true }).waitFor();
+    await dialog.getByText("sample-8", { exact: false }).first().waitFor();
+    await fits(dialog);
+    await overlay(dialog);
+  };
   const fromOpenApi = async (path, stableId, title) => {
     await by("Add from OpenAPI").click();
     const picker = page.getByRole("dialog", { name: "Select OpenAPI operation" });
@@ -159,8 +184,24 @@ async (page, baseURL) => {
   await sourceDialog.getByLabel("Full HTTP(S) URL").fill(`${endpoint}/manual`);
   await by("Save", sourceDialog).click();
   await page.getByText("Manual GET fixture", { exact: true }).waitFor();
+  await by("Add manually").click();
+  await sourceDialog.getByLabel("Stable ID").fill("fixture-history");
+  await sourceDialog.getByLabel("Name", { exact: true }).fill("History GET fixture");
+  await sourceDialog.getByLabel("History record ID").fill("17");
+  await by("Use history detail", sourceDialog).click();
+  await by("Save", sourceDialog).click();
+  const historical = page.getByRole("row").filter({ hasText: "History GET fixture" });
+  await historical.waitFor();
+  const savedHistory = (await callsOf("change_local_configuration")).at(-1).data.intent.payload;
+  expect(savedHistory.acquisitionHistoryId === "17" && savedHistory.responsePath === "/data"
+    && savedHistory.url.endsWith("/api/v1/acquisition-data/history/17"), "explicit history mode was not saved");
+  await by("Edit", historical).click();
+  const historyEditor = page.getByRole("dialog", { name: "Edit GET source" });
+  expect(await historyEditor.getByLabel("History record ID", { exact: true }).inputValue() === "17", "reopening lost the selected history ID");
+  await overlay(historyEditor);
   await fromOpenApi("/collect-new", "fixture-open-get", "Add GET source");
   await page.getByText("Fixture GET operation", { exact: true }).waitFor();
+  await checkHistoryPreview("Test mapping", "Preview POST", "Acquisition config revision");
 
   await go("interfaces-group", "target-apis");
   await by("Test POST").click();
@@ -214,6 +255,7 @@ async (page, baseURL) => {
   await by("Switch to dark mode").click();
   await by("Switch to Chinese").click();
   expect(await page.locator("#sma-overlays").getAttribute("data-aw-theme") === "dark", "dialogs did not switch theme");
+  await checkHistoryPreview("测试此映射", "预览 POST", "采集配置版本");
   await go("mappings-group", "value-rules");
   await by("编辑").click();
   const ruleEditor = showing();

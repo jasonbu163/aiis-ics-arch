@@ -230,7 +230,7 @@ fn candidate(
             point_mappings: mappings,
         });
     }
-    validate_display_names(&next)?;
+    validate_point_settings(&next)?;
     plc_catalog::verify_bindings(&next)?;
     Ok(next)
 }

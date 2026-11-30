@@ -1,0 +1,202 @@
+[
+  {
+    "path": "CODE_INDEX.md",
+    "preimage_sha256": "efcc094e1a534f46323627bd1444c601b8248b09051fe4f0261f08f884ddb6ed",
+    "postimage_sha256": "1de2cad7b07478bfcbda019a6434fbd7aa46731a41f68fb11fdfd6881086c506"
+  },
+  {
+    "path": "backend/alembic/versions/20261128_1600_2acfa1b798e4_energy_sampling_groups.py",
+    "preimage_sha256": null,
+    "postimage_sha256": "76ce4292c3859bc7567e34edde9c8c15515cb458829b666a0112101cb4ed485a"
+  },
+  {
+    "path": "backend/app/equipment_observation/README.md",
+    "preimage_sha256": "9c7156e3e82be222b1757849d6ec79d0e090769df27aec818fadd5466d21c839",
+    "postimage_sha256": "ffe1a899b64e416efeb485fb8fb74798c4ea09cf30a9924841055a1fccceb167"
+  },
+  {
+    "path": "backend/app/equipment_observation/README.zh-CN.md",
+    "preimage_sha256": "af8605244e436e3d2b26fa5b5d953244a048767cfe4141dcfafac799e98e76b7",
+    "postimage_sha256": "57fa974546ff032804f793aa7e27a7b25bac84df5b9540eb2f83725497f1be83"
+  },
+  {
+    "path": "backend/app/equipment_observation/api/energy_sampling_group_contract.py",
+    "preimage_sha256": null,
+    "postimage_sha256": "3e81435c7481b347090216cd73dc9c82715ce4b4fc9edff6d7ff2f5fdb1a583e"
+  },
+  {
+    "path": "backend/app/equipment_observation/api/routes.py",
+    "preimage_sha256": "22e24b7b0f1041c24cce1673f597e96cf0746c1f98ef8d628916df26496d53e2",
+    "postimage_sha256": "206f77f2f375f0b96e48628188f1d4b779c9b463efeb77f6855ad69ef4346a6c"
+  },
+  {
+    "path": "backend/app/equipment_observation/api/write_source_contract.py",
+    "preimage_sha256": "eae10e402094ee207cf87f33fe2ea1ee79e13bd3ed06834d5a4e861a6472ad8b",
+    "postimage_sha256": "2d148f7df204238b9d979b3c98319811f4e84988b633bd9f1909b09e463b9a60"
+  },
+  {
+    "path": "backend/app/equipment_observation/models/__init__.py",
+    "preimage_sha256": "a6fb5f6affa7492d891e52afaccb41f02c128d8d66deee4cb4fc0a2016d5fafd",
+    "postimage_sha256": "08bd935a7191a649c058147543622d1b912f5df7cb2d9c90508281986017b5fe"
+  },
+  {
+    "path": "backend/app/equipment_observation/models/energy_sampling_group.py",
+    "preimage_sha256": null,
+    "postimage_sha256": "e1cc6b0b236a57b9dfd412f016de7e62875f52d8d1acf68b2646a8dbc22b7088"
+  },
+  {
+    "path": "backend/app/equipment_observation/services/async_energy_curve_groups.py",
+    "preimage_sha256": "4f61337416c956aec9bf8ec6746a0296177905ce91308a33158eb678d1e72875",
+    "postimage_sha256": "d5be85e91a99ab9edc474e9e9db66955f3e0460d02e61d07269df7f9016f47d7"
+  },
+  {
+    "path": "backend/app/equipment_observation/services/configuration.py",
+    "preimage_sha256": "edaf7dbacc30c87fde2d39a37af3044b01dcd376c65f8a94fbb1a163ccc16a92",
+    "postimage_sha256": "ca86da692ac1af03265534a6f38ed04bed49d59af922c33b22e569562bff96ed"
+  },
+  {
+    "path": "backend/app/equipment_observation/services/energy_registered_ingest.py",
+    "preimage_sha256": "7575af17d91a642640a7806d64499974915ef9159ad532727ee084d7145f0312",
+    "postimage_sha256": "5b688c44235251658bf8916163d58b70f52bb436bf9a969b06defb55f1fdfbfe"
+  },
+  {
+    "path": "backend/app/equipment_observation/services/energy_sampling_groups.py",
+    "preimage_sha256": null,
+    "postimage_sha256": "6d8073d03a9ae30655d78e06e2eea3f9e1df69bb88c03cc95d67c11995338f43"
+  },
+  {
+    "path": "backend/tests/test_energy_curve_groups.py",
+    "preimage_sha256": "c88a477c6581c5eca8e6a2844218a646f15cc546ccdf6df3be355bb99fe9f7ef",
+    "postimage_sha256": "4c108070511174ce3a8411585564fb16b60800c7ebd99071610cc66505ea0451"
+  },
+  {
+    "path": "backend/tests/test_energy_meters.py",
+    "preimage_sha256": "d904caf4426f44b16bac0e64d4739ff86edae7d98696d7754cd14dbb3d00e688",
+    "postimage_sha256": "a84b89d8df16d96913f765d21696e64965517dea2a50451457e4257f62e3b4ea"
+  },
+  {
+    "path": "backend/tests/test_energy_price_migration.py",
+    "preimage_sha256": "408234a4facd13f9a5cf16e99abdc15289a7aee1834b19ea1ce6b2048702de49",
+    "postimage_sha256": "9d53b00d34d75eea8b972d3acfad5e687579a312b9610d4769edf148564ad4f1"
+  },
+  {
+    "path": "backend/tests/test_energy_sampling_groups.py",
+    "preimage_sha256": null,
+    "postimage_sha256": "a28f09ac206d3995771e326c090ff4e1d838e37d4dbee0c9313a891167a0f6b6"
+  },
+  {
+    "path": "backend/tests/test_equipment_observation_r10_flow.py",
+    "preimage_sha256": "16c7a2345265b44ffd1e6231bae4a109d638ec40a70f72d043d2235d66264c34",
+    "postimage_sha256": "e3f8ae62cedbb4bcfe26651d8039ccc838772bb64809bf43c15941e11f407bdd"
+  },
+  {
+    "path": "backend/tests/test_openapi_router_tags.py",
+    "preimage_sha256": "1cd253fe0a51fe186491819a2428da1eecbde7531b9b9720e2aa60363a0a2d72",
+    "postimage_sha256": "c40928fb2492e3070585d4a3a1fbaba1d19879d370200b8b01f12a1c6ef03b13"
+  },
+  {
+    "path": "backend/tests_mysql/test_energy_curve_groups_mysql.py",
+    "preimage_sha256": "e13c9906240e3b0bda3a5e462f6d9332476433e5103f460f4291b30d3aca2a7a",
+    "postimage_sha256": "a6ff2208471fde1614638e01a2119b1cf21923e93d5361e728b3a8246425dce2"
+  },
+  {
+    "path": "backend/tests_mysql/test_energy_meters_mysql.py",
+    "preimage_sha256": "74726cd25e1ce823059d8743586184e6185fc4f61e309dfeb867e6819ac7e798",
+    "postimage_sha256": "3ee0674876b9e8707c4aa4f7de8bfa5148dfbb06a3067dd396aa8d8ff28e096d"
+  },
+  {
+    "path": "backend/tests_mysql/test_energy_sampling_groups_mysql.py",
+    "preimage_sha256": null,
+    "postimage_sha256": "d1bcdfde934f6a80c2b43b5dc1f8c556901b96612e481ee5d5882f22465f8c8e"
+  },
+  {
+    "path": "contracts/README.md",
+    "preimage_sha256": "36c9d28d15f547054bd5af40903f5a6646a7453cc1dda624eeea1efef3724267",
+    "postimage_sha256": "d4fe1d1c1f9901b771d2f2d8f75262bd8501d3df6ddad9df1bb0e4bc85ebe5a4"
+  },
+  {
+    "path": "contracts/README.zh-CN.md",
+    "preimage_sha256": "04e054f261afb01a20cfe40799c47d75a219d59e345506a5270c787bf2f5c690",
+    "postimage_sha256": "947b0a744d15f780975a640a8949d76bd8bf479038d787b1b7c95fbcd601f874"
+  },
+  {
+    "path": "contracts/published/http-api/energy-registered-ingest-v2/README.md",
+    "preimage_sha256": null,
+    "postimage_sha256": "c0e3f7e18a5719b96b514c100274b7bf1ec6b56a12788561a14611e3f9ecf019"
+  },
+  {
+    "path": "contracts/published/http-api/energy-registered-ingest-v2/README.zh-CN.md",
+    "preimage_sha256": null,
+    "postimage_sha256": "a5ef124a82e0ddf020b025db150d0f8cfe2136a02960a6777a3255898ab14e07"
+  },
+  {
+    "path": "contracts/published/http-api/energy-registered-ingest-v2/examples/batch.json",
+    "preimage_sha256": null,
+    "postimage_sha256": "68d5dd220cea2b2edc19c8e6d09b5a559a54729e4c2107dbcedfec678ba74642"
+  },
+  {
+    "path": "contracts/published/http-api/energy-registered-ingest-v2/openapi.json",
+    "preimage_sha256": null,
+    "postimage_sha256": "bad75f213350f8be30be293a9af9bbae90b62f6f155b729312b90b82625d57f8"
+  },
+  {
+    "path": "frontend-js/README.md",
+    "preimage_sha256": "307f07b9c681b9b5ed4b0c8b3176ed8e402c7ea6314be7b1fd13ca60cdc7aede",
+    "postimage_sha256": "1ff29772e4124ed6ae66523e01a828e753a61d8b423c25fa10d2f8744efd165c"
+  },
+  {
+    "path": "frontend-js/README.zh-CN.md",
+    "preimage_sha256": "9730c4b2256014095301ffbef15331b6738adb92fca4e87b8d4c57da06546996",
+    "postimage_sha256": "990f810c313f5038cc2f069f72cb1c3cf8347d57ea2270ffaf52d45b7094bf20"
+  },
+  {
+    "path": "frontend-js/src/app/energy/api/observations.js",
+    "preimage_sha256": "06e4b64d45901ca0bffe75ef7203f5cbf885c4f4968dd809eabfdb0d57e0a06c",
+    "postimage_sha256": "5253dd07bdeddce939c88ca62c357df53a59ced38dde3c15d72a6e7f0acf5a54"
+  },
+  {
+    "path": "frontend-js/src/app/energy/components/EnergyAdmin.vue",
+    "preimage_sha256": "c965700f3c4a34397fecdd8c570fb7c4a4431730ece7432fbfd809ae0ec8e2af",
+    "postimage_sha256": "2dd050f61256ba0d1ede11b1a6e9c87ab2986e2e6491e86c2c938759759f90dd"
+  },
+  {
+    "path": "frontend-js/src/app/energy/components/EnergyCurveGroups.vue",
+    "preimage_sha256": "21fa1e109e7416cfb048e5728f79a8ed7b112e87ea1b9f35bbc3f9d2ffaad37b",
+    "postimage_sha256": "c4d56dde78bd59da1996d9e284545ca50c805faf2fee2f6f3272f24725b71ac7"
+  },
+  {
+    "path": "frontend-js/src/app/energy/components/EnergySamplingGroups.vue",
+    "preimage_sha256": null,
+    "postimage_sha256": "2d8726f54326af1f2063737d14087c01cb92a7b42b17fb836d30e274bf75650a"
+  },
+  {
+    "path": "frontend-js/src/app/energy/locales/en-US.json",
+    "preimage_sha256": "ad8dae7a6350d0551727805e93841ef85458d83176fda0b6cd4644e276546df6",
+    "postimage_sha256": "e876fd48ef8fe269b5d1ccafbb100065adc32bcd1508652c30bf9127684f678e"
+  },
+  {
+    "path": "frontend-js/src/app/energy/locales/zh-CN.json",
+    "preimage_sha256": "50db9c37b4dd7b19c1b074ba62e90b10421fe246bca1e9f62b1143886691aaaf",
+    "postimage_sha256": "a9c4305a6cc759ce2f2bad4d940f08ee4d9f537d5289b6cb15371fa17efe2dd3"
+  },
+  {
+    "path": "frontend-js/src/app/energy/views/admin.vue",
+    "preimage_sha256": "ff29212d8841f2ac10992db85fb533a0766cb2c2e153464c4963ac98aab8508f",
+    "postimage_sha256": "868d56a004ce146f771d913c6c75c7a538b9959361205d99143a3b1b078c7c63"
+  },
+  {
+    "path": "frontend-js/tests/module-registry/energy-sampling-groups.test.mjs",
+    "preimage_sha256": null,
+    "postimage_sha256": "d07b5c9923002b1a3928feeb3a5ac1bb10a8ef634f8952f382741d344cfd6e95"
+  },
+  {
+    "path": "frontend-js/tests/module-registry/energy-write-sources.test.mjs",
+    "preimage_sha256": "1e1fc47988226c62b177ea49c7227728841099db34330259f2d91182ca9f92a8",
+    "postimage_sha256": "56e432eca6c75ab4a3eae2f341aca3e1486f724b3a10c8925a54e240f84db4ae"
+  },
+  {
+    "path": "frontend-js/tests/module-registry/equipment-observation-columns.test.mjs",
+    "preimage_sha256": "0fd11df83a302667b117ccd03cc7627ea69b73d913021691a69c60480e279923",
+    "postimage_sha256": "82c442e45736d96fb12bb3eb31562066ed2cfe231161b37a311892f3de80fc7c"
+  }
+]

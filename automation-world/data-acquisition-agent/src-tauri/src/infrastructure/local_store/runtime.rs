@@ -16,6 +16,7 @@ use crate::domain::{
 };
 use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
 #[cfg(test)]
 use std::collections::BTreeSet;
 impl Stores {
@@ -302,13 +303,29 @@ impl Stores {
         } else {
             512usize * 1024
         };
-        let available = detail_budget
-            .saturating_sub(raw.len() + manifest.len() + 4096)
-            .min(64 * 1024);
+        let mut available = detail_budget.saturating_sub(raw.len() + manifest.len() + 4096);
         if available < 4 {
             return Err("query_limits".into());
         }
-        let mut end = (context_offset + available).min(context_bytes);
+        let mut real_display_values = BTreeMap::new();
+        // 只在首段附带派生显示值，优先保证原样本及配置上下文可读。
+        if context_offset == 0 {
+            if let Ok(sample) = serde_json::from_str::<SamplePayload>(&raw) {
+                real_display_values.extend(
+                    sample
+                        .points
+                        .into_iter()
+                        .filter_map(|(id, fact)| fact.real_display_text().map(|text| (id, text))),
+                );
+                let display_bytes = encode(&real_display_values)?.len();
+                if display_bytes + 4 <= available {
+                    available -= display_bytes;
+                } else {
+                    real_display_values.clear();
+                }
+            }
+        }
+        let mut end = (context_offset + available.min(64 * 1024)).min(context_bytes);
         while !context.is_char_boundary(end) {
             end -= 1
         }
@@ -333,9 +350,11 @@ impl Stores {
         } else {
             None
         };
-        Ok(
-            json!({"schemaVersion":1,"payload":raw,"sha256":hash,"manifest":manifest,"manifestSha256":mhash,"context":chunk,"contextOffset":context_offset,"contextNextOffset":next,"contextBytes":context_bytes,"contextSha256":chash,"deliveryState":state,"deliveries":self.sample_deliveries(id)?,"sampleUpload":upload}),
-        )
+        let mut detail = json!({"schemaVersion":1,"payload":raw,"sha256":hash,"manifest":manifest,"manifestSha256":mhash,"context":chunk,"contextOffset":context_offset,"contextNextOffset":next,"contextBytes":context_bytes,"contextSha256":chash,"deliveryState":state,"deliveries":self.sample_deliveries(id)?,"sampleUpload":upload});
+        if !real_display_values.is_empty() {
+            detail["realDisplayValues"] = json!(real_display_values);
+        }
+        Ok(detail)
     }
     pub fn logs(&self, cursor: i64, limit: u32) -> LocalResult<Value> {
         if limit == 0 || limit > 200 {

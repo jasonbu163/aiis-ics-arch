@@ -85,6 +85,8 @@ The eight-operation business integration contract is historical. The four old de
 
 [Energy registered ingest v1](published/http-api/energy-registered-ingest-v1/README.md) describes independent administrator registration and token-free multi-meter POST with atomic receipts, an OpenAPI snapshot and synthetic examples.
 
+[Energy group-first registered ingest v2](published/http-api/energy-registered-ingest-v2/README.md) organizes each batch by sampling group then meter and replays equivalent v1 receipts.
+
 [Public energy reads v1](published/http-api/energy-public-reads-v1/README.md) describes the token-free latest and history GETs, with OpenAPI, synthetic response vectors, and Python and SMA examples.
 
 ## Quality results v1

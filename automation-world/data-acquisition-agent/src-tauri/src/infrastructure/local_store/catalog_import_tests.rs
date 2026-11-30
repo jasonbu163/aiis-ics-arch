@@ -792,6 +792,7 @@ fn catalog_import_existing_name_preview_accepts_user_fields_and_rejects_override
                 zh_cn: "中文新名".into(),
                 en_us: "English sentinel".into(),
             }),
+            upload_decimal_places: None,
         }),
     };
     let before = snapshot(&e);
@@ -863,5 +864,21 @@ fn catalog_import_existing_name_preview_accepts_user_fields_and_rejects_override
             .call(true, |s| Ok(dump(&s.config, &["source_documents"])))
             .unwrap()
     );
+    e.shutdown();
+}
+
+#[test]
+fn manual_point_ipc_does_not_change_a_catalog_bound_db() {
+    let p = profile("daa020-catalog-locked");
+    let e = engine(&p);
+    let saved = confirm(&e, request(&e));
+    let before = snapshot(&e);
+    let result = crate::commands::local_acquisition::dispatch(
+        e.clone(),
+        "daa_add_manual_point",
+        json!({"dbId":saved.draft.dbs[0].id,"name":"Lreal_Demo","dataType":"LREAL","byteOffset":8,"expectedEtag":saved.etag}),
+    );
+    assert_eq!(result.err().as_deref(), Some("catalog_derived_conflict"));
+    assert_eq!(snapshot(&e), before);
     e.shutdown();
 }

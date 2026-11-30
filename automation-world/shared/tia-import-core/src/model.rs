@@ -83,6 +83,7 @@ pub fn width(t: &str) -> Option<u32> {
         "BOOL" | "BYTE" | "USINT" | "CHAR" => Some(1),
         "INT" | "UINT" | "WORD" => Some(2),
         "DINT" | "UDINT" | "DWORD" | "REAL" => Some(4),
+        "LREAL" => Some(8),
         _ => t
             .strip_prefix("STRING[")
             .and_then(|s| s.strip_suffix(']'))

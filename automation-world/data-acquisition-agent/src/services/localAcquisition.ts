@@ -10,6 +10,7 @@ export interface Bootstrap {
     localStorage: boolean;
     readAllowed: boolean;
     uploadAvailable: boolean;
+    manualPointAvailable?: boolean;
 }
 export interface StartupSettings { schemaVersion: 1; autoCollect: boolean; autoReport: boolean; }
 export interface StartupState { settings: StartupSettings; errors: Record<string, string>; }
@@ -108,8 +109,10 @@ export interface Configuration {
     plcs: Plc[];
     dbs: Db[];
     points: Point[];
+    manualPointIds?: string[];
     pointDisplayNames?: Record<string, PointDisplayNames>;
     pointLegacyDisplayNames?: Record<string, string>;
+    pointUploadDecimalPlaces?: Record<string, number>;
     catalogBindings?: Array<{ localDbId: string; sourceId: string; sourceSha256: string; sourceKind: 'exchange_json'; originDbId: string; pointMappings: Array<{ localPointId: string; catalogPointId: string }> }>;
     groups: Group[];
     sources: Source[];
@@ -228,6 +231,7 @@ export interface RawSample {
     contextNextOffset: number | null;
     contextBytes: number;
     contextSha256: string;
+    realDisplayValues?: Record<string, string>;
     deliveryState: string;
     sampleUpload?: { protocol: string; state: string; attempt: number; lastError: string | null; bodySha256: string | null; origin: string | null; dispatchedAt: string | null; acknowledgedAt: string | null; receiptSha256: string | null; instanceId: string; plcId: string; sourceGeneration: string } | null;
     deliveries?: Array<{ part: number; parts: number; state: string; batchId: string | null; receiptId: string | null; lastError: string | null }>;
@@ -265,21 +269,48 @@ export class LocalCommandError extends Error {
     currentEtag?: string;
     currentActiveRevision?: string | null;
     commitUnknown?: boolean;
+    row?: number;
+    requiredLength?: number;
+    conflictRow?: number;
+    conflictName?: string;
+    conflictFirstByte?: number;
+    conflictLastByte?: number;
+    conflictBit?: number;
 }
 export function localCall<T>(command: string, request: unknown = {}): Promise<T> {
     if (!isTauri() || !bootstrap.localStorage)
         return Promise.reject(new Error('desktop_preview'));
-    return invoke<T>(command, { request }).catch((reason: unknown) => { const body = typeof reason === 'object' && reason !== null ? reason as {
-        errorCode?: string;
-        currentEtag?: string;
-        currentActiveRevision?: string | null;
-    } : null; const error = new LocalCommandError(body?.errorCode ?? String(reason)); error.currentEtag = body?.currentEtag; error.currentActiveRevision = body?.currentActiveRevision; error.commitUnknown = !body?.errorCode; throw error; });
+    return invoke<T>(command, { request }).catch((reason: unknown) => {
+        const body = typeof reason === 'object' && reason !== null
+            ? reason as Partial<LocalCommandError> & { errorCode?: string }
+            : null;
+        const error = new LocalCommandError(body?.errorCode ?? String(reason));
+        error.currentEtag = body?.currentEtag;
+        error.currentActiveRevision = body?.currentActiveRevision;
+        error.commitUnknown = !body?.errorCode;
+        error.row = body?.row;
+        error.requiredLength = body?.requiredLength;
+        error.conflictRow = body?.conflictRow;
+        error.conflictName = body?.conflictName;
+        error.conflictFirstByte = body?.conflictFirstByte;
+        error.conflictLastByte = body?.conflictLastByte;
+        error.conflictBit = body?.conflictBit;
+        throw error;
+    });
 }
 
 export type NameMode = 'pending' | 'auto_path' | 'auto_address' | 'manual';
-export interface NamePatch { name?: string; comment?: string; enabled?: boolean; groupId?: string | null; address?: Address | null; displayNames?: PointDisplayNames; }
+export interface NamePatch { name?: string; comment?: string; enabled?: boolean; groupId?: string | null; address?: Address | null; displayNames?: PointDisplayNames; uploadDecimalPlaces?: number | null; }
 export interface NameRequest { expectedEtag: string; plcId: string; pointIds: string[]; intent: 'generate' | 'edit'; patch: NamePatch | null; }
 export interface NameChange { pointId: string; sourcePath: string; oldName: string; oldMode: NameMode | null; proposedName: string; proposedMode: NameMode | null; addressConfirmed: boolean; reason: string; }
 export interface NamePreview { rows: NameChange[]; readiness: Issue[]; canConfirm: boolean; unchanged: boolean; inputDigest: string; previewToken: string; etag: string; }
 export const previewPointNames = (request: NameRequest) => localCall<NamePreview>('daa_preview_point_names', request);
 export const confirmPointNames = (input: NameRequest, preview: NamePreview) => localCall<ConfigurationView>('daa_confirm_point_names', { input, inputDigest: preview.inputDigest, previewToken: preview.previewToken });
+export interface ManualPointRow {
+    name: string;
+    dataType: string;
+    byteOffset: number;
+    bitOffset?: number;
+}
+export interface ManualPointsInput { dbId: string; rows: ManualPointRow[]; }
+export const addManualPoints = (request: ManualPointsInput & { expectedEtag: string }) => localCall<ConfigurationView>('daa_add_manual_points', request);

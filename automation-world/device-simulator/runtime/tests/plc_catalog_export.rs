@@ -959,3 +959,24 @@ fn catalog_requires_canonical_rfc_v4_for_every_identity_role() {
         }
     }
 }
+
+#[test]
+fn manual_lreal_is_rejected_by_catalog_export() {
+    let (root, app, mut workspace, revision) = setup();
+    let instance = &mut workspace.instances[0];
+    let db = &mut instance.dbs[0];
+    let id = uuid();
+    db.points.push(
+        serde_json::from_value(json!({"id": id, "name":"Double","dataType":"LREAL","byte":16,"manual":true}))
+            .unwrap(),
+    );
+    let snapshot = app.configuration.store.revision_snapshot(&revision).unwrap();
+    let instance = &workspace.instances[0];
+    let issues = plc_catalog::build(
+        &workspace, instance, &app.configuration.store.profile_id, &revision, &snapshot.payload,
+        "2026-11-17T09:00:00+08:00", &target(&instance.id),
+    ).unwrap_err();
+    assert!(issues.iter().any(|issue| issue.code == "catalog_type"
+        && issue.point_id.as_deref() == Some(id.as_str())));
+    teardown(root, app);
+}

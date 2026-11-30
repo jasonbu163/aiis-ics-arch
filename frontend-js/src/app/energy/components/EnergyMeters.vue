@@ -32,7 +32,7 @@
       <el-table-column prop="readRoles" :label="meter('roles')" :min-width="columns.widths.readRoles">
         <template #default="{ row }">{{ row.readRoles.map(roleLabel).join(' / ') || '—' }}</template>
       </el-table-column>
-      <el-table-column :label="tr('actions')" width="100" align="center" :resizable="false">
+      <el-table-column :label="tr('actions')" width="100" fixed="right" :resizable="false" align="center">
         <template #default="{ row }">
           <div class="row-actions">
             <ActionButton size="small" variant="row" :disabled="saving || loading" @click="openEditor(row)">{{ tr('edit') }}</ActionButton>

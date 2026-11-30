@@ -89,6 +89,8 @@ PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读�
 
 [能耗登记来源写入 v1](published/http-api/energy-registered-ingest-v1/README.zh-CN.md) 提供独立管理员登记、免 Token 多表 POST 整包回执、OpenAPI 和合成示例。
 
+[能耗组优先登记写入 v2](published/http-api/energy-registered-ingest-v2/README.zh-CN.md) 将批次按采样组、表计组织，等价跨版本重试复用原回执。
+
 [能耗公有读取 v1](published/http-api/energy-public-reads-v1/README.zh-CN.md) 说明最新样本和历史分页的免 Token GET，提供 OpenAPI、合成回包以及 Python 和 SMA 示例。
 
 ## CA 到 Field Flow 候选合同

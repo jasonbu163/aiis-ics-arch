@@ -49,6 +49,12 @@ pub(crate) struct PointPatch {
         skip_serializing_if = "Option::is_none"
     )]
     pub display_names: Option<PointDisplayNames>,
+    #[serde(
+        default,
+        deserialize_with = "nullable",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub upload_decimal_places: Option<Option<u8>>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -99,7 +105,7 @@ pub(crate) struct CachedNames {
 }
 fn address(p: &Point, db: &Db) -> Option<core::ConfirmedAddress> {
     let a = p.address.as_ref()?;
-    let end = a.offset.checked_add(width(&p.data_type)?)?;
+    let end = a.offset.checked_add(acquisition_width(&p.data_type)?)?;
     if !a.confirmed
         || a.reason.trim().is_empty()
         || !matches!(a.origin.as_str(), "manual" | "inferred")

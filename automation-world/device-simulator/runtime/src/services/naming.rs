@@ -1,6 +1,7 @@
 //! 单instance完整NameBatch，保留所有未选/停用/manual名字，禁止逐DB独立命名。
 use super::configuration::{Configuration, Preview};
 use crate::domain::layout;
+use aiis_tia_import_core::{NameBatch, NameResolution, NameRow};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -49,7 +50,7 @@ pub fn preview(service: &Configuration, intent: NamesIntent) -> Result<Preview, 
             json!({"rows":rows,"enabledPending":false}),
         );
     }
-    let entries = i
+    let (lreal_entries, entries): (Vec<_>, Vec<_>) = i
         .dbs
         .iter()
         .flat_map(|d| {
@@ -78,19 +79,55 @@ pub fn preview(service: &Configuration, intent: NamesIntent) -> Result<Preview, 
                 address_only: intent.address_only,
             })
         })
-        .collect::<Vec<_>>();
-    if entries.iter().filter(|e| e.mutable).count() != selected.len() {
+        .partition(|entry| entry.data_type == "LREAL");
+    if entries
+        .iter()
+        .chain(&lreal_entries)
+        .filter(|e| e.mutable)
+        .count()
+        != selected.len()
+    {
         return Err("point_selection".into());
     }
-    let plan = aiis_tia_import_core::plan_names(&aiis_tia_import_core::NameBatch {
+    let batch = NameBatch {
         profile: aiis_tia_import_core::NAME_PROFILE.into(),
         entries,
-    })
-    .map_err(|e| {
+    };
+    let mut plan = aiis_tia_import_core::plan_names(&batch).map_err(|e| {
         e.first()
             .map(|e| e.code.clone())
             .unwrap_or("point_name_invalid".into())
     })?;
+    if !lreal_entries.is_empty() {
+        // DS 手工 LREAL 与共享导入类型共用实例名称空间。
+        let mut names: BTreeSet<_> = batch
+            .entries
+            .iter()
+            .filter(|e| !e.mutable)
+            .map(|e| e.current_name.clone())
+            .chain(plan.rows.iter().filter_map(|row| match &row.resolution {
+                NameResolution::Resolved { name, .. } => Some(name.clone()),
+                NameResolution::Pending => None,
+            }))
+            .collect();
+        for entry in lreal_entries {
+            let name = entry.manual_name.ok_or("unsupported_type")?;
+            aiis_tia_import_core::validate_manual_name(&name)?;
+            if !names.insert(name.clone()) {
+                return Err("point_name_conflict".into());
+            }
+            if entry.mutable {
+                plan.rows.push(NameRow {
+                    key: entry.key,
+                    resolution: NameResolution::Resolved {
+                        name,
+                        mode: "manual".into(),
+                    },
+                    reason: "manual".into(),
+                });
+            }
+        }
+    }
     let mut rows = vec![];
     let mut enabled_pending = false;
     for row in plan.rows {
@@ -101,11 +138,11 @@ pub fn preview(service: &Configuration, intent: NamesIntent) -> Result<Preview, 
             .find(|p| p.id == row.key)
             .unwrap();
         match row.resolution {
-            aiis_tia_import_core::NameResolution::Resolved { name, mode } => {
+            NameResolution::Resolved { name, mode } => {
                 p.name = name.clone();
                 rows.push(json!({"pointId":p.id,"name":name,"mode":mode,"reason":row.reason}));
             }
-            aiis_tia_import_core::NameResolution::Pending => {
+            NameResolution::Pending => {
                 enabled_pending |= p.enabled;
                 rows.push(json!({"pointId":p.id,"pending":true,"reason":row.reason}));
             }

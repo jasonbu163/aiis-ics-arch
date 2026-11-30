@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..domain import identifier, reject
 from ..models import CardConfig, CurveGroup, EnergyMetric, MetricConfig, MetricGroup, SlotBinding
+from .energy_sampling_groups import require_enabled
 
 
 def metric_data(row):
@@ -112,6 +113,7 @@ async def save_energy_metric(db, item, identity=None):
         for key in ("meter_id", "group_key", "metric_key", "quantity_key"):
             identifier(changes[key])
         _energy_rules(changes.get("rules", {}))
+        await require_enabled(db, item.group_key)
         row = EnergyMetric(**item.model_dump())
         db.add(row)
     else:

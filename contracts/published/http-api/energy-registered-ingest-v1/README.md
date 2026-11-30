@@ -32,3 +32,9 @@ The dedicated `energy_write_sources` table keeps retired keys and an internal id
 Revision `b52e9c416a07` follows `a1c307f8d2e4` and requires explicit matching `ENERGY_WRITE_EXPECTED_SCHEMA` and `ENERGY_WRITE_EXPECTED_SERVER_UUID`. Keep the registration, samples and receipts when reverting application code. The migration refuses downgrade to protect stored facts. Actual target migration and service switch require separate authorization.
 
 [Routes](../../../../backend/app/equipment_observation/api/routes.py) · [Batch transaction](../../../../backend/app/equipment_observation/services/energy_registered_ingest.py) · [Migration](../../../../backend/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py)
+
+## Optional task attribution
+
+A top-level `taskNo` applies to every sample in the batch. A string must be ASCII and match `[A-Z0-9_.-]{1,50}` after trimming and uppercasing. Leading zeros are retained. An invalid value returns 422 `equipment_observation.invalid_task`. Use an omitted field or JSON `null` for unassigned samples. Any valid task number can be stored independently of plan and performance records.
+
+Omission and `null` use the original request digest. A non-null normalized task number becomes part of the digest while the source and collection time still identify the event. Adding, removing or changing attribution for the same event returns 409 `equipment_observation.event_conflict`. An equivalent retry keeps the receipt and record IDs. For an application rollback, preserve the migrated task column and retry a previously tagged batch only after restoring a compatible version. [Tagged example](examples/task-batch.json) · [Task usage query](../energy-public-reads-v1/README.md#task-usage)

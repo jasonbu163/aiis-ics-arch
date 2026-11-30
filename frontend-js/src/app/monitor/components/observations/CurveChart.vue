@@ -2,8 +2,12 @@
 <template>
   <section class="curve-group">
     <header class="curve-heading">
-      <h3>{{ group.title }}</h3>
+      <div>
+        <h3>{{ group.title }}</h3>
+        <slot name="subtitle" />
+      </div>
       <div class="area-controls">
+        <slot name="leading-actions" />
         <el-select v-model="selected" multiple collapse-tags :placeholder="tr('selectAreas')" :aria-label="tr('selectAreas')">
           <el-option v-for="key in available" :key="key" :value="key" :label="areaLabels.get(key)" />
         </el-select>

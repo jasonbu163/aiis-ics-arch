@@ -880,12 +880,38 @@ def test_published_contract_matches_runtime_models():
     contract = Path(__file__).resolve().parents[2] / 'contracts/published/http-api/plc-facts-v2'
     app = FastAPI(title='PLC Facts v2', version='2')
     app.include_router(api.router, prefix='/api/v1')
-    assert json.loads((contract / 'openapi-acquisition-dev-r4.json').read_text()) == app.openapi()
+    assert json.loads((contract / 'openapi-acquisition-dev-r5.json').read_text()) == app.openapi()
     expected = SampleV2In.model_json_schema(by_alias=True)
-    published = json.loads((contract / 'schema-acquisition-r2.json').read_text())
+    published = json.loads((contract / 'schema-acquisition-lreal-r1.json').read_text())
     published.pop('$schema')
     published.pop('description')
     assert published == expected
     vectors = json.loads((contract / 'vectors-acquisition-r2.json').read_text())
     assert v2_domain.parse_sample(encoded(vectors['sample']))[0].sample_id == vectors['created']['data']['sampleId']
     assert vectors['duplicate']['data']['outcome'] == 'duplicate'
+
+    vectors = json.loads((contract / 'vectors-acquisition-lreal-r1.json').read_text(),
+                         parse_float=v2_domain.RealNumber)
+    source = {'points': vectors['sample']['points']}
+    raw = v2_domain.json_bytes(vectors['sample'])
+    sample, parsed, _ = v2_domain.parse_sample(raw)
+    stored = v2_domain.stored_points(parsed['points'])
+    public = v2_domain.public_points(stored)
+    assert v2_domain.json_bytes({'points': public}) == v2_domain.json_bytes(source)
+    for point in sample.points:
+        if point.point_id in vectors['expectedTokens']:
+            assert v2_domain.stored_value(point) == vectors['expectedTokens'][point.point_id]
+
+    for token in vectors['rejectedValueTokens']:
+        with pytest.raises(v2_domain.V2Error) as error:
+            v2_domain.parse_sample(raw.replace(b'1.2345678901234567', token.encode()))
+        assert error.value.status == 422
+    invalid = raw.replace(b'"dataType":"LREAL","value":1.2345678901234567',
+                          b'"dataType":[],"value":-0')
+    assert invalid != raw
+    with pytest.raises(v2_domain.V2Error) as error:
+        v2_domain.parse_sample(invalid)
+    assert error.value.status == 422
+    for token in ('-0', '-0.0', '2.000010001E+140'):
+        first, _, _ = v2_domain.parse_sample(raw.replace(b'1.2345678901234567', token.encode()))
+        assert v2_domain.stored_value(first.points[2]) == token

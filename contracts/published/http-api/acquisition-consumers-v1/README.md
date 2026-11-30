@@ -4,6 +4,8 @@ A consumer reads committed samples for one PLC/DB in stable stream order. The AP
 
 [OpenAPI](openapi.json) · [JSON Schema](schema.json) · [Acceptance vectors](vectors.json) · [Sample POST and receipt](../plc-facts-v2/README.md) · [中文](README.zh-CN.md)
 
+In the LREAL r1 snapshot, `next` may return LREAL points in the existing sample. Good values carry the original binary64 JSON number token. Bad values carry null and a reason. URLs, service authorization, lease and ACK are unchanged. [LREAL OpenAPI](openapi-lreal-r1.json) · [LREAL JSON Schema](schema-lreal-r1.json) · [LREAL vectors](vectors-lreal-r1.json)
+
 ## Request sequence
 
 1. Create the consumer with `PUT /api/v1/acquisition-consumers/{consumerId}`, binding one source and a dedicated `external` target. `now` starts after the creation watermark. `retained` also includes backfilled events that were unexpired at creation. A repeat creation returns the original starting position.

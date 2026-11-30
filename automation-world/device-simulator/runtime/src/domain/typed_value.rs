@@ -2,6 +2,9 @@
 use serde_json::{json, Value};
 
 pub fn width(kind: &str) -> Result<usize, String> {
+    if kind == "LREAL" {
+        return Ok(8);
+    }
     aiis_tia_import_core::width(kind)
         .map(|n| n as usize)
         .ok_or_else(|| "unsupported_type".into())
@@ -12,7 +15,7 @@ pub fn default_value(kind: &str) -> Result<Value, String> {
     Ok(match kind {
         "BOOL" => json!(false),
         "CHAR" => json!("\0"),
-        "REAL" => json!(0.0),
+        "REAL" | "LREAL" => json!(0.0),
         k if k.starts_with("STRING[") => json!(""),
         _ => json!(0),
     })
@@ -58,6 +61,7 @@ pub fn encode(kind: &str, value: &Value) -> Result<Vec<u8>, String> {
             }
             f.to_be_bytes().to_vec()
         }
+        "LREAL" => value.as_f64().ok_or("value_type")?.to_be_bytes().to_vec(),
         _ => {
             let text = value.as_str().ok_or("value_type")?;
             if !text.is_ascii() {
@@ -104,6 +108,13 @@ pub fn decode(kind: &str, bytes: &[u8]) -> Result<Value, String> {
             }
             json!(f)
         }
+        "LREAL" => {
+            let f = f64::from_be_bytes(bytes.try_into().unwrap());
+            if !f.is_finite() {
+                return Err("value_finite".into());
+            }
+            json!(f)
+        }
         _ => {
             let n = bytes.len() - 2;
             let length = bytes[1] as usize;
@@ -127,6 +138,22 @@ pub fn numeric_bounds(kind: &str) -> Option<(f64, f64)> {
         "DWORD" | "UDINT" => (0., 4294967295.),
         "DINT" => (-2147483648., 2147483647.),
         "REAL" => (-(f32::MAX as f64), f32::MAX as f64),
+        "LREAL" => (-f64::MAX, f64::MAX),
         _ => return None,
     })
+}
+
+/// 按 PLC 类型生成可往返到同一浮点值的显示文本。
+pub(crate) fn display_float(kind: &str, value: &Value) -> Option<String> {
+    let value = value.as_f64()?;
+    let mut text = match kind {
+        "REAL" => serde_json::to_string(&(value as f32)),
+        "LREAL" => serde_json::to_string(&value),
+        _ => return None,
+    }
+    .ok()?;
+    if text.ends_with(".0") {
+        text.truncate(text.len() - 2);
+    }
+    Some(text)
 }

@@ -34,6 +34,7 @@ pub struct Parser {
     file: String,
     path: Vec<String>,
     nesting: usize,
+    allow_lreal: bool,
 }
 impl Parser {
     fn peek(&self, s: &str) -> bool {
@@ -117,7 +118,7 @@ impl Parser {
             }
             return Ok(Type::Scalar(name));
         }
-        if width(&u).is_some() {
+        if width(&u).is_some() && (u != "LREAL" || self.allow_lreal) {
             return Ok(Type::Scalar(u));
         }
         if [
@@ -516,6 +517,15 @@ pub struct Declaration {
     pub issues: Vec<Issue>,
 }
 pub fn scan(src: &SourceDocument) -> LocalResult<Vec<Declaration>> {
+    scan_with_types(src, false)
+}
+
+/// DAA 标准 DB 导入识别 LREAL，原扫描入口沿用原有类型范围。
+pub fn scan_with_lreal(src: &SourceDocument) -> LocalResult<Vec<Declaration>> {
+    scan_with_types(src, true)
+}
+
+fn scan_with_types(src: &SourceDocument, allow_lreal: bool) -> LocalResult<Vec<Declaration>> {
     let tokens = lex(&src.content)?;
     let mut at = 0;
     let mut out = vec![];
@@ -555,6 +565,7 @@ pub fn scan(src: &SourceDocument) -> LocalResult<Vec<Declaration>> {
             file: src.name.clone(),
             path: vec![],
             nesting: 0,
+            allow_lreal,
         };
         let result = parser.blocks(src);
         let (block, issues) = match result {

@@ -89,6 +89,25 @@ test('JSON formatting preserves large integers, exponent spelling, escapes and s
     assert.equal(helpers.formatSampleJson('{invalid'),'{invalid');
 });
 
+test('REAL and LREAL rows use the Rust representation while raw history keeps the captured token', () => {
+    const raw = fixture();
+    const payload = JSON.parse(raw.payload);
+    payload.points['point-4'].definition.dataType = 'REAL';
+    payload.points['point-4'].value = 23.45669937133789;
+    payload.points['point-5'].definition.dataType = 'LREAL';
+    payload.points['point-5'].value = 'SIGNED_ZERO_FIXTURE';
+    raw.payload = JSON.stringify(payload).replace('"SIGNED_ZERO_FIXTURE"', '-0.0');
+    raw.sha256 = digest(raw.payload);
+    assert.equal(helpers.sampleDetails(raw).rows[4].value, '23.45669937133789');
+    raw.realDisplayValues = { 'point-4': '23.4567', 'point-5': '-0.0', 'point-0': '999' };
+    const view = helpers.sampleDetails(freeze(raw));
+    assert.equal(view.rows[4].value, '23.4567');
+    assert.equal(view.rows[5].value, '-0.0');
+    assert.equal(view.rows[0].value, 'false');
+    assert.ok(helpers.formatSampleJson(raw.payload).includes('23.45669937133789'));
+    assert.equal(digest(raw.payload), raw.sha256);
+});
+
 test('missing context or metadata never invents current names, addresses or successful quality',()=>{
     const raw=fixture();raw.context='{}';
     const payload=JSON.parse(raw.payload);payload.points={unknown:{value:null}};raw.payload=JSON.stringify(payload);

@@ -130,7 +130,7 @@ async def test_title_metric_curve_validation_and_schema_failure(curve_app):
         ({"series": [series("missing")]}, "curve_items"),
         ({"series": [series("primary"), series("unrelated")]}, "curve_units"),
         ({"series": [series("primary"), series("count")]}, "curve_units"),
-        ({"groupKey": "missing"}, "curve_items"),
+        ({"groupKey": "missing"}, "sampling_group_unavailable"),
         ({"series": [series("primary", style="dotted")]}, "invalid_request"),
     ]
     async with client_for(app) as client:

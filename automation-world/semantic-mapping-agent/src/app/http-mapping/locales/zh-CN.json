@@ -85,6 +85,7 @@
   "useLatest": "使用最新值接口",
   "useHistory": "使用历史详情接口",
   "historyId": "历史记录 ID",
+  "acquisitionConfigRevision": "采集配置版本",
   "selectFromResponse": "从响应选择点位",
   "addSelection": "添加所选点位",
   "noPointCandidates": "响应中没有可选标量点位",

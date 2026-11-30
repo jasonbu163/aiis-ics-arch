@@ -216,7 +216,7 @@ fn point_display_names_strict_map_and_optional_patch() {
             en_us: " English ".into(),
         },
     );
-    assert!(validate_display_names(&c).is_ok());
+    assert!(validate_point_settings(&c).is_ok());
     assert_eq!(
         serde_json::from_str::<Configuration>(&serde_json::to_string(&c).unwrap()).unwrap(),
         c
@@ -224,7 +224,7 @@ fn point_display_names_strict_map_and_optional_patch() {
     c.point_display_names
         .insert(id(), PointDisplayNames::default());
     assert_eq!(
-        validate_display_names(&c).unwrap_err(),
+        validate_point_settings(&c).unwrap_err(),
         "point_display_names_invalid"
     );
     let legacy: PointPatch = serde_json::from_value(json!({"name":"unchanged"})).unwrap();

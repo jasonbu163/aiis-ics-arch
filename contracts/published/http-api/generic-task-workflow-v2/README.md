@@ -12,11 +12,21 @@ This source candidate belongs to ARCH-TASK-001 r3. Confirm the deployed contract
 4. Submit actual production to `POST /api/v1/integration/performances/upsert` with the same task number. A plan may be absent. If present, the performance status and eligible submitted shared items update the plan in the same transaction.
 5. Read either record from the corresponding `/by-task/{taskNo}` route. If the response says `task.commit_unknown`, reconcile with these GETs before deciding to submit again.
 
-The fixed statuses are `new`, `running`, `completed`, and `error`. A partial update preserves omitted fields. Explicit `null` clears an allowed item; zero, false and the empty string are values. Automatic performance writes update the observation time from the report, clearing it when items were submitted without a time. Status-only calls with no observation time keep it. Business timestamps carry an offset and return in Shanghai time. Processing order determines the last write. A later accepted report can move a completed task back to running.
+The Performance integration POST defaults an omitted `productionStatus` to `running` on both creates and updates, including requests with only `taskNo`. Explicit statuses must be `new`, `running`, `completed`, or `error`. Invalid statuses, including `null`, return `422` and write nothing. Processing order determines the status, so a late report that omits status can move a completed task back to running.
+
+A partial update preserves omitted business value fields. Explicit `null` clears an item if its definition permits it. Zero, false, and the empty string are values. Automatic performance writes update the observation time from the report, clearing it when items are submitted without a time. Status-only calls with no observation time keep it. Business timestamps carry an offset and return in Shanghai time.
 
 The first Performance record for an existing Plan copies enabled `order_snapshot` and `snapshot_auto` shared fields once. The `snapshot_auto` mode is available only to shared fields. The Performance integration POST accepts explicit values for this mode, including on the first request, and those values take precedence. With `syncEnabled`, only a submitted value is written back to the matching Plan. Inheriting the initial value alone does not write back the field. Plain `order_snapshot` remains read-only on Performance and cannot be written back. The `automated` mode does not inherit Plan values.
 
 When Performance exists first, ordinary Plan upsert can create the Plan without recreating existing Performance snapshots. Set `backfillExisting` to request eligible historical feedback. Values explicitly included in the Plan request take precedence over one-time backfill.
+
+Plan and Performance POST requests accept up to 12 fractional digits for custom numbers, excluding trailing zeros and counting digits after exponent expansion. Values with up to five fractional digits retain their value. Values with six through twelve use decimal half-up rounding to five places, with ties away from zero. More than twelve fractional digits or a rounded result outside the ten-integer-digit range returns `422 task.invalid_request` (`number_out_of_range`) and writes nothing from the request. Performance writeback uses the same rounded value.
+
+```json
+{ "taskNo": "GUIDE-PRECISION", "items": { "measuredTemperature": 384.087646484375 } }
+```
+
+When the field is enabled and writable through the endpoint, this example is saved as `384.08765` and returned as a JSON number by the write and GET endpoints.
 
 ## Field administration
 

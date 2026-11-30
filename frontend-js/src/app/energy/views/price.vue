@@ -15,7 +15,7 @@
           <article v-for="item in current" :key="item.itemKey" class="price-editor-item">
             <h3>{{ name(item) }}</h3>
             <strong class="price-value">{{ displayPrice(item.price) }}</strong>
-            <span>{{ unit(item) }}</span>
+            <span v-if="item.unit">{{ item.unit }}</span>
             <span class="price-note">{{ item.observedAt ? businessDateTime(item.observedAt) : '—' }}</span>
             <span v-if="item.remark" class="price-note">{{ item.remark }}</span>
           </article>
@@ -32,28 +32,27 @@
           </div>
         </template>
         <el-alert v-if="historyError" :title="t('energy.price.historyLoadError')" type="error" :closable="false" />
-        <div class="table-scroll">
-          <el-table :key="columns.version.value" :data="history" row-key="hourStart" class="vibe-table" border v-loading="historyLoading"
-            :empty-text="selectedDate ? t('energy.price.historyEmpty') : t('common.noData')" @header-dragend="columns.onHeaderDragEnd">
-            <el-table-column prop="hourStart" :label="t('energy.price.hourStart')" :width="columns.widths.hourStart" :min-width="165">
-              <template #default="{ row }">{{ businessDateTime(row.hourStart).slice(0, 16) }}</template>
-            </el-table-column>
-            <el-table-column v-for="item in historyColumns" :key="item.itemKey" :prop="columnKey(item)"
-              :label="label(item)" :width="columns.widths[columnKey(item)]" :min-width="150">
-              <template #default="{ row }">{{ displayPrice(valueFor(row, item.itemKey)?.price) }}</template>
-            </el-table-column>
-            <el-table-column prop="remark" :label="t('energy.price.remark')" :width="columns.widths.remark" :min-width="180">
-              <template #default="{ row }">{{ row.remark || '—' }}</template>
-            </el-table-column>
-            <el-table-column :label="t('energy.observation.actions')" width="100" :resizable="false" align="center">
-              <template #default="{ row }">
-                <div v-if="historyColumns.some(item => valueFor(row, item.itemKey))" class="row-actions">
-                  <ActionButton size="small" variant="row" @click="details = row">{{ tr('details') }}</ActionButton>
-                </div>
-              </template>
-            </el-table-column>
-          </el-table>
-        </div>
+        <el-table :key="columns.version.value" :data="history" row-key="hourStart" class="vibe-table" border scrollbar-always-on
+          v-loading="historyLoading" :empty-text="selectedDate ? t('energy.price.historyEmpty') : t('common.noData')"
+          @header-dragend="resizeHistoryColumn">
+          <el-table-column prop="hourStart" :label="t('energy.price.hourStart')" :width="columns.widths.hourStart" :min-width="165">
+            <template #default="{ row }">{{ businessDateTime(row.hourStart).slice(0, 16) }}</template>
+          </el-table-column>
+          <el-table-column v-for="item in historyColumns" :key="item.itemKey" :prop="columnKey(item)"
+            :label="label(item)" :width="columns.widths[columnKey(item)]" :min-width="150">
+            <template #default="{ row }">{{ displayPrice(valueFor(row, item.itemKey)?.price) }}</template>
+          </el-table-column>
+          <el-table-column prop="remark" :label="t('energy.price.remark')" :min-width="columns.widths.remark">
+            <template #default="{ row }">{{ row.remark || '—' }}</template>
+          </el-table-column>
+          <el-table-column :label="t('energy.observation.actions')" width="128" fixed="right" :resizable="false" align="center">
+            <template #default="{ row }">
+              <div v-if="historyColumns.some(item => valueFor(row, item.itemKey))" class="row-actions">
+                <ActionButton size="small" variant="row" @click="details = row">{{ tr('details') }}</ActionButton>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
       </BaseCard>
     </BaseCard>
 
@@ -128,13 +127,12 @@ import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { currentPrices, hourlyPrices, pricingItems, saveHourlyPrices } from '../api/pricing'
-import { businessDate, businessDateTime, encodeObservedAt, priceItemName, priceItemUnit, validPrice } from '../components/energyPricing'
+import { businessDate, businessDateTime, encodeObservedAt, priceItemName, validPrice } from '../components/energyPricing'
 
 const { t, locale } = useI18n()
 const tr = (key, args = {}) => t(`energy.pricing.${key}`, args)
 const name = item => priceItemName(item, locale.value)
-const unit = item => priceItemUnit(item, t)
-const label = item => `${name(item)} (${unit(item)})`
+const label = item => item.unit ? `${name(item)} (${item.unit})` : name(item)
 const displayPrice = value => value == null ? '—' : new Intl.NumberFormat(locale.value, { maximumFractionDigits: 4 }).format(value)
 const columnKey = item => `item:${item.itemKey}`
 const current = shallowRef([])
@@ -163,6 +161,17 @@ const columnDefinitions = {
   hourStart: { width: 165, minWidth: 165 }, remark: { width: 220, minWidth: 180 }
 }
 const columns = shallowRef(useTableColumnWidths('energy.price.history', columnDefinitions))
+
+function resizeHistoryColumn(newWidth, oldWidth, column) {
+  if (column.property === 'remark') {
+    // 备注列承接剩余宽度，让操作列在宽表和窄表都贴右。
+    columns.value.onHeaderDragEnd(columns.value.widths.remark + newWidth - oldWidth, oldWidth, column)
+    column.width = undefined
+    return
+  }
+  columns.value.onHeaderDragEnd(newWidth, oldWidth, column)
+}
+
 function initializeWidths(items) {
   const newItems = items.filter(item => !Object.hasOwn(columnDefinitions, columnKey(item)))
   if (!newItems.length) return
@@ -302,7 +311,6 @@ onBeforeUnmount(() => { active = false })
 .price-value { font-size: 28px; color: var(--text-primary); overflow-wrap: anywhere; }
 .price-note, .price-form-hint { color: var(--text-secondary); overflow-wrap: anywhere; }
 .price-form-hint { margin: 0 0 var(--space-sm); }
-.table-scroll { min-width: 0; overflow-x: auto; }
 @media (max-width: 1279px) {
   :global(body:has(.price-page)) { min-width: 0; }
 }

@@ -7,7 +7,7 @@ from pydantic.alias_generators import to_camel
 
 Identifier = Annotated[str, Field(min_length=1, max_length=128, json_schema_extra={'x-utf8-max-bytes': 128})]
 ObservedTime = Annotated[str, Field(pattern=r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?\+08:00$')]
-DataType = Annotated[str, Field(pattern=r'^(?:BOOL|BYTE|USINT|INT|UINT|WORD|DINT|UDINT|DWORD|REAL|CHAR|STRING\[(?:[1-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-4])\])$')]
+DataType = Annotated[str, Field(pattern=r'^(?:BOOL|BYTE|USINT|INT|UINT|WORD|DINT|UDINT|DWORD|REAL|LREAL|CHAR|STRING\[(?:[1-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-4])\])$')]
 
 
 class PointV2In(BaseModel):

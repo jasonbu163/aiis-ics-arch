@@ -232,7 +232,17 @@ pub(crate) fn verify_db(c: &Configuration, db: &Db) -> LocalResult<()> {
     if semantic(&tree) != semantic(&db.tree) {
         return Err("source_derived_conflict".into());
     }
-    let old: Vec<_> = c.points.iter().filter(|p| p.db_id == db.id).collect();
+    let mut old = vec![];
+    for p in c.points.iter().filter(|p| p.db_id == db.id) {
+        if c.manual_point_ids.contains(&p.id) {
+            validate_manual_point(c, db, p)?;
+            if ps.iter().any(|(path, _, _, _)| path == &p.source_path) {
+                return Err("manual_point_origin_invalid".into());
+            }
+        } else {
+            old.push(p);
+        }
+    }
     if old.len() != ps.len()
         || ps.iter().any(|(p, t, _, _)| {
             old.iter()
@@ -546,7 +556,18 @@ pub(crate) fn plan_for_runtime(
                 &mut dependencies,
             )?;
             let db_id = old.map(|d| d.id.clone()).unwrap_or_else(id);
-            let oldps: Vec<_> = c.points.iter().filter(|p| p.db_id == db_id).collect();
+            let oldps: Vec<_> = c
+                .points
+                .iter()
+                .filter(|p| p.db_id == db_id && !c.manual_point_ids.contains(&p.id))
+                .collect();
+            if c.points.iter().any(|p| {
+                p.db_id == db_id
+                    && c.manual_point_ids.contains(&p.id)
+                    && ps.iter().any(|(path, _, _, _)| path == &p.source_path)
+            }) {
+                return Err("manual_point_origin_invalid".into());
+            }
             let removed: Vec<_> = oldps
                 .iter()
                 .filter(|p| !ps.iter().any(|v| v.0 == p.source_path))
@@ -592,13 +613,12 @@ pub(crate) fn plan_for_runtime(
                         .any(|d| d.id != db_id && d.plc_id == b.source.plc_id),
             };
             for (path, typ, _, comment) in ps {
-                if let Some(p) = next
-                    .points
-                    .iter_mut()
-                    .find(|p| p.db_id == db_id && p.source_path == path)
-                {
+                if let Some(p) = next.points.iter_mut().find(|p| {
+                    p.db_id == db_id && p.source_path == path && !c.manual_point_ids.contains(&p.id)
+                }) {
                     if p.data_type != typ {
                         delta.type_changed_paths.push(path.clone());
+                        next.point_upload_decimal_places.remove(&p.id);
                     }
                     let prior_source_comment = old.and_then(|d| leaf_comment(&d.tree, &path));
                     if prior_source_comment != Some(comment.as_str()) {
@@ -681,6 +701,22 @@ pub(crate) fn plan_for_runtime(
                     next.sources.push(source);
                 }
             }
+            if layout_changed
+                && next
+                    .points
+                    .iter()
+                    .any(|p| p.db_id == db_id && next.manual_point_ids.contains(&p.id))
+            {
+                let db = next.dbs.iter().find(|d| d.id == db_id).unwrap();
+                let plan = crate::infrastructure::plc_layout::standard_layout(db)
+                    .map_err(|_| "manual_point_layout_unknown")?;
+                crate::infrastructure::plc_layout::check_manual_occupancy(
+                    &next,
+                    db,
+                    Some(&plan),
+                    true,
+                )?;
+            }
             changes.push(format!(
                 "{}:{}",
                 if layout_changed {
@@ -715,10 +751,29 @@ pub(crate) fn plan_for_runtime(
         .filter(|d| verify_db(&next, d).is_ok())
         .map(|d| d.id.clone())
         .collect();
-    if let Err(es) =
-        crate::domain::point_naming::generated(&mut next, &renamed, &proven, None, true)
-    {
+    // Import must report a conflict with an explicit manual name, even when
+    // normal automatic naming could fall back to a different name.
+    let manual_names: Vec<_> = next
+        .points
+        .iter_mut()
+        .enumerate()
+        .filter(|(_, p)| next.manual_point_ids.contains(&p.id))
+        .map(|(i, p)| (i, std::mem::take(&mut p.name)))
+        .collect();
+    let generated =
+        crate::domain::point_naming::generated(&mut next, &renamed, &proven, None, true);
+    for (i, name) in manual_names {
+        next.points[i].name = name;
+    }
+    if let Err(es) = generated {
         issues.extend(es)
+    }
+    if issues.is_empty() {
+        if let Err(code) =
+            crate::infrastructure::plc_layout::validate_manual_points(&next, runtime_version)
+        {
+            issues.push(issue(&code, ""));
+        }
     }
     // Existing activation/readiness issues remain advisory. Structural/identity limits are fatal.
     for i in validate_for_runtime(&next, runtime_version) {

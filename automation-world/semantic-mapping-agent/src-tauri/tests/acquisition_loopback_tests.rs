@@ -45,6 +45,10 @@ fn real(id: &str, number: &str) -> Point {
     }
 }
 
+fn lreal(id: &str, number: &str) -> Point {
+    Point { data_type: "LREAL".into(), ..real(id, number) }
+}
+
 fn fixture_points() -> Vec<Point> {
     let mut result: Vec<Point> = points()
         .iter()
@@ -54,6 +58,10 @@ fn fixture_points() -> Vec<Point> {
         real("edge-positive", BELOW),
         real("edge-negative", &format!("-{BELOW}")),
         real("signed-zero", "-0"),
+        lreal("double", "1.2345678901234567"),
+        lreal("double-edge", "1.7976931348623157e+308"),
+        lreal("double-tiny", "5e-324"),
+        lreal("double-zero", "-0.0"),
     ]);
     result
 }
@@ -281,31 +289,7 @@ fn serve(listener: TcpListener, state: Arc<Mutex<FixtureState>>) {
     }
 }
 
-#[tokio::test]
-async fn options_history_selected_oldest_write_once_retry_readback_and_sqlite() {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = listener.local_addr().unwrap().port();
-    let state = Arc::new(Mutex::new(FixtureState::default()));
-    let worker = state.clone();
-    std::thread::spawn(move || serve(listener, worker));
-    let profile =
-        Profile(std::env::temp_dir().join(format!("sma008-test-{}", uuid::Uuid::new_v4())));
-    std::fs::create_dir(&profile.0).unwrap();
-    let env = profile.0.join("fixture.env");
-    std::fs::write(&env, "SMA_HTTP_ENABLED=true\n").unwrap();
-    std::env::set_var("SMA_ENV_FILE", &env);
-    std::env::remove_var("SMA_HTTP_ENABLED");
-    let log_path = profile.0.join("service.log");
-    let writer = std::fs::File::create(&log_path).unwrap();
-    let subscriber = tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_writer(writer)
-        .finish();
-    let _trace = tracing::subscriber::set_default(subscriber);
-    let database = profile.0.join("configuration.sqlite3");
-    let local = LocalConfigurationService::new(Ok(database.clone()));
-    let old_json = local.export().unwrap();
-    assert!(!old_json.contains("acquisitionLoopback"));
+fn prepare_acquisition_fixture(local: &LocalConfigurationService, port: u16) -> String {
     let runtime = ManagedRuntimeState::new("api_first_mapping");
     local
         .change(
@@ -345,9 +329,36 @@ async fn options_history_selected_oldest_write_once_retry_readback_and_sqlite() 
             &runtime,
         )
         .unwrap();
-    let key = selected.document.materials[0]["materialKey"]
-        .as_str()
-        .unwrap();
+    selected.document.materials[0]["materialKey"].as_str().unwrap().into()
+}
+
+#[tokio::test]
+async fn options_history_selected_oldest_write_once_retry_readback_and_sqlite() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let state = Arc::new(Mutex::new(FixtureState::default()));
+    let worker = state.clone();
+    std::thread::spawn(move || serve(listener, worker));
+    let profile =
+        Profile(std::env::temp_dir().join(format!("sma008-test-{}", uuid::Uuid::new_v4())));
+    std::fs::create_dir(&profile.0).unwrap();
+    let env = profile.0.join("fixture.env");
+    std::fs::write(&env, "SMA_HTTP_ENABLED=true\n").unwrap();
+    std::env::set_var("SMA_ENV_FILE", &env);
+    std::env::remove_var("SMA_HTTP_ENABLED");
+    let log_path = profile.0.join("service.log");
+    let writer = std::fs::File::create(&log_path).unwrap();
+    let subscriber = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_writer(writer)
+        .finish();
+    let _trace = tracing::subscriber::set_default(subscriber);
+    let database = profile.0.join("configuration.sqlite3");
+    let local = LocalConfigurationService::new(Ok(database.clone()));
+    let old_json = local.export().unwrap();
+    assert!(!old_json.contains("acquisitionLoopback"));
+    let key = prepare_acquisition_fixture(&local, port);
+    let key = key.as_str();
     let cfg = configuration(key);
     let snapshot = local.save_acquisition_loopback(3, cfg.clone()).unwrap();
     let revision = snapshot.revision;
@@ -443,6 +454,15 @@ async fn options_history_selected_oldest_write_once_retry_readback_and_sqlite() 
         snapshot
     );
 
+    for (index, value) in ["1.2345678901234567", "1.7976931348623157e+308", "5e-324", "-0.0"]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(latest["items"][index + 6]["valueText"], value);
+        assert_eq!(detail["points"][index + 6]["valueText"], value);
+        assert_eq!(detail["points"][index + 6]["dataType"], "LREAL");
+    }
+
     let stale = serde_json::to_value(
         flow::preview(&session, &local, "1", "2", revision)
             .await
@@ -468,6 +488,21 @@ async fn options_history_selected_oldest_write_once_retry_readback_and_sqlite() 
     assert_eq!(rejected.status, Some(409));
     assert!(!rejected.unknown);
     assert!(flow::push(&session, &local, handle).await.is_err());
+    let mut doubles = saved.document.acquisition_loopback.clone().unwrap();
+    doubles.point_ids = vec!["double".into(), "double-edge".into(), "double-tiny".into(), "double-zero".into()];
+    doubles.moves = vec![serde_json::from_value(json!({"from":"double","to":"double-mapped","name":"Mapped Double"})).unwrap()];
+    let double_cfg = local.save_acquisition_loopback(saved.revision, doubles).unwrap();
+    let preview = flow::preview(&session, &local, "1", "1", double_cfg.revision).await.unwrap();
+    let preview = serde_json::to_value(preview).unwrap();
+    let wire: Captured = serde_json::from_str(preview["body"].as_str().unwrap()).unwrap();
+    assert_eq!(wire.points[0].point_id, "double-mapped");
+    assert_eq!(wire.points[0].data_type, "LREAL");
+    assert_eq!(wire.points[0].quality, "good");
+    assert_eq!(wire.points.iter().map(|p| p.value.get()).collect::<Vec<_>>(),
+               ["1.2345678901234567", "1.7976931348623157e+308", "5e-324", "-0.0"]);
+    for invalid in ["1.8e308", "-1.8e308", r#""1.234""#] {
+        assert!(domain::point_data(&[raw(&lreal("invalid", invalid))]).is_err());
+    }
     std::fs::write(&env, "SMA_HTTP_ENABLED=false\n").unwrap();
     assert!(flow::options(&snapshot).await.is_err());
     assert_eq!(state.lock().unwrap().posted.len(), 3);
@@ -526,4 +561,45 @@ async fn dev_get_only() {
     let item = flow::sample(&config, key, "1", plc, 21).await.unwrap();
     assert_eq!(item["sampleId"], "be012-dev-441247c3-102");
     assert_eq!(item["points"].as_array().unwrap().len(), 2);
+}
+
+
+#[tokio::test]
+#[ignore = "requires the approved isolated ARCH-ACQ-008 Core/DAA fixture"]
+async fn lreal_preview_from_isolated_core_sample() {
+    let endpoint: u16 = std::env::var("ARCH_ACQ008_CORE_PORT").unwrap().parse().unwrap();
+    let expected: Value = serde_json::from_str(&std::env::var("ARCH_ACQ008_CORE_SAMPLE").unwrap()).unwrap();
+    let plc = expected["plcId"].as_str().unwrap();
+    let point = expected["pointId"].as_str().unwrap();
+    let number = expected["dbNumber"].as_u64().unwrap() as u16;
+    let record = expected["historyId"].as_str().unwrap();
+    let value = expected["valueText"].as_str().unwrap();
+    let profile = Profile(std::env::temp_dir().join(format!("sma-acq008-{}", uuid::Uuid::new_v4())));
+    std::fs::create_dir(&profile.0).unwrap();
+    let env = profile.0.join("fixture.env");
+    std::fs::write(&env, "SMA_HTTP_ENABLED=true\n").unwrap();
+    std::env::set_var("SMA_ENV_FILE", &env);
+    std::env::remove_var("SMA_HTTP_ENABLED");
+
+    let local = LocalConfigurationService::new(Ok(profile.0.join("configuration.sqlite3")));
+    let key = prepare_acquisition_fixture(&local, endpoint);
+    let mut config = configuration(&key);
+    config.plc_id = plc.to_owned();
+    config.db_number = number;
+    config.point_ids = vec![point.to_owned()];
+    config.moves = vec![serde_json::from_value(json!({"from":point,"to":"mapped-lreal","name":"Mapped LREAL"})).unwrap()];
+    let snapshot = local.save_acquisition_loopback(3, config).unwrap();
+    let latest = flow::latest(&snapshot, &key, plc, number, &[point.to_owned()]).await.unwrap();
+    assert_eq!(latest["items"][0]["valueText"], value);
+    let sample = flow::sample(&snapshot, &key, record, plc, number).await.unwrap();
+    let row = sample["points"].as_array().unwrap().iter().find(|p| p["pointId"] == point).unwrap();
+    assert_eq!(row["valueText"], value);
+    assert_eq!(row["dataType"], "LREAL");
+    let pending = flow::preview(&flow::AcquisitionSession::default(), &local, record, "1", snapshot.revision).await.unwrap();
+    let pending = serde_json::to_value(pending).unwrap();
+    let wire: Captured = serde_json::from_str(pending["body"].as_str().unwrap()).unwrap();
+    assert_eq!(wire.points[0].point_id, "mapped-lreal");
+    assert_eq!(wire.points[0].data_type, "LREAL");
+    assert_eq!(wire.points[0].quality, "good");
+    assert_eq!(wire.points[0].value.get(), value);
 }

@@ -1,9 +1,9 @@
 Task ID: ARCH-ENERGY-006
 Revision: r1
-Status: draft
+Status: owner_approved
 Owner Role: PM
 Allowed Writers: PM, Human Owner
-Handoff: r1 草稿提交 Human Owner 审阅，等待精确范围批准
+Handoff: Human Owner 已批准精确 r1，交 Development 在隔离环境按 STD 实施并进入 fresh-context Verification
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -19,7 +19,7 @@ Related Task: ARCH-ENERGY-001、ARCH-ENERGY-002、ARCH-ENERGY-003、ARCH-OBS-010
 
 2026-11-26，Human Owner 确认本方案并批准按 STD 起草本规格。目标是在动态单价项目和能耗采样继续工作的基础上，退役旧固定三价表、旧三价 HTTP 接口及专用兼容字段。原项目配置继续可用，旧价按明确清单处理，验收用页面和公共采样接口产生的新记录完成。
 
-本次授权为只读核对和 PM 规格起草。本文 `draft` 等待 Human Owner 批准精确 `ARCH-ENERGY-006 r1` 开发范围，之后才由 Development 在批准范围内实施，并交 fresh-context Verification。真实或共享数据库的迁移、删除和服务切换另行针对目标批准。
+Human Owner 已批准精确 `ARCH-ENERGY-006 r1`，由 Development 在隔离环境按批准范围实施，并交 fresh-context Verification。真实或共享数据库的迁移、删除和服务切换另行针对目标批准。
 
 本任务与 [ARCH-ENERGY-001 r2](../ARCH-ENERGY-001-configurable-hourly-pricing/spec.md) 相互关联。001 r2 在本机采用时通过了[独立复核](../ARCH-ENERGY-001-configurable-hourly-pricing/checklist.md)，Human Owner 最终验收留在原任务链。本规格不会替原任务作验收决定。
 
@@ -182,5 +182,6 @@ flowchart TB
 | 日期 | 决定 |
 | --- | --- |
 | 2026-11-26（Asia/Shanghai） | Human Owner 确认旧三价退役与动态单价重建方案，批准按 STD 起草独立 r1 规格。本次仅授权只读核对和规格起草。 |
+| 2026-11-26（Asia/Shanghai） | Human Owner 明确指示「批准 ARCH-ENERGY-006 r1，按 STD 启动 Development。真实库迁移和删除另行批准。」获批前 r1 草稿 SHA-256 为 `e3cbd4650276a7b5683d1e6dd61748132f2925480b7ce9b19fdb310672ca097e`。 |
 
-本稿等待 Human Owner 审阅并决定是否批准 `ARCH-ENERGY-006 r1` 按 STD 启动 Development。Development 和独立 Verification 尚未启动。无临时资源。
+Human Owner 已批准 r1，按 STD 进入 Development，交接后开展 fresh-context Verification。无临时资源。

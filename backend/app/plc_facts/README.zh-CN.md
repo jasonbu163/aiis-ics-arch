@@ -27,7 +27,7 @@
 
 前驱的 `readScopes` 仅作为迁移前对账材料。见 [v2 合同](../../../contracts/published/http-api/plc-facts-v2/README.zh-CN.md)。
 
-为保留 REAL 的原始十进制精度，v2 两张 JSON 值字段在内部把 `good` REAL 保存为经过校验的数字文本。读取时按 `dataType` 验证并编码回 JSON number，其他类型保持原 JSON 类型。该内部表示保留负零和科学计数法，不展开极小指数。
+为保留 REAL 和 LREAL 的原始数字文本，v2 两张 JSON 值字段在内部把 `good` 的 REAL 和 LREAL 保存为经过校验的数字文本。读取时按 `dataType` 验证并编码回 JSON number，其他类型保持原 JSON 类型。该内部表示保留负零和科学计数法，不展开极小指数。
 
 `2c4e6a8b0d12` 引入两表，`4e6a8b0d2f14` 完成定名，r3 head 为 `7b9d1f3a5c7e`。`plc_facts_history` 每行一份完整样本，`plc_facts_latest` 每行一个点的最新值。该历史阶段要求私有配置与数据库 revision 精确一致。[v1 合同](../../../contracts/published/http-api/plc-facts-v1/README.zh-CN.md)保留为历史，其路由、七表与维护命令已退役。BE-010 凭据独立管理并须精确匹配目标 revision。见 [ARCH-ACQ-003](../../../plans/ARCH-ACQ-003-acquisition-data-optional-filters/spec.md) 和 [v2 维护](../../scripts/plc_facts_maintenance/README.zh-CN.md)。
 

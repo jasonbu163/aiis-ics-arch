@@ -295,7 +295,20 @@ fn daa018_v2_transport_old_new_and_frozen_retry_exclude_display_names() {
         for point in wire["points"].as_array().unwrap() {
             let fact = &sample["points"][point["pointId"].as_str().unwrap()];
             assert_eq!(point["name"], fact["definition"]["name"]);
-            assert_eq!(point["value"], fact["value"]);
+            if point["dataType"] == "REAL" && point["quality"] == "good" {
+                let real_bits = |value: &Value| {
+                    value
+                        .as_number()
+                        .unwrap()
+                        .as_str()
+                        .parse::<f32>()
+                        .unwrap()
+                        .to_bits()
+                };
+                assert_eq!(real_bits(&point["value"]), real_bits(&fact["value"]));
+            } else {
+                assert_eq!(point["value"], fact["value"]);
+            }
             assert!(point.get("comment").is_none() && point.get("displayNames").is_none());
         }
     }

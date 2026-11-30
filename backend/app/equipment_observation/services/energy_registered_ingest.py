@@ -6,7 +6,7 @@ from sqlalchemy.exc import DBAPIError
 
 from common.integration.canonical import canonical_bytes
 from common.integration.envelope import fact_time
-from ..domain import ObservationError, identifier, reject, wire_time
+from ..domain import ObservationError, identifier, reject, task_no, wire_time
 from ..models import EnergyMetric, EnergyReceipt, EnergySample
 from . import energy_write_sources, v2_domain
 from .energy_meters import catalog
@@ -16,6 +16,7 @@ from .write_sources import commit, source_key
 
 CONTRACT_VERSION = "aiis.energy-registered/v1"
 RESULT_VERSION = "r1"
+_REQUIRED_FIELDS = {"sourceKey", "target", "observedAt", "items"}
 _GROUP_FIELDS = {"values", "quality", "intervalStartAt", "intervalEndAt"}
 
 
@@ -26,15 +27,31 @@ def _time(value, reason):
         reject(reason)
 
 
-def normalize(document):
-    if (not isinstance(document, dict) or set(document) != {"sourceKey", "target", "observedAt", "items"}
+def _meter_first(items):
+    meters = {}
+    for group, group_items in items.items():
+        identifier(group)
+        if not isinstance(group_items, dict) or not group_items:
+            reject("values")
+        for meter, fields in group_items.items():
+            meters.setdefault(meter, {})[group] = fields
+    return meters
+
+
+def normalize(document, *, group_first=False):
+    if (not isinstance(document, dict) or set(document) - {"taskNo"} != _REQUIRED_FIELDS
             or document["target"] != "energy"):
         reject()
     key = source_key(document["sourceKey"])
     when = _time(document["observedAt"], "invalid_observed_at")
+    task = document.get("taskNo")
+    if task is not None:
+        task = task_no(task)
     items = document["items"]
     if not isinstance(items, dict) or not items:
         reject("values")
+    if group_first:
+        items = _meter_first(items)
     groups = {}
     canonical_items = {}
     for meter, meter_items in items.items():
@@ -68,6 +85,8 @@ def normalize(document):
                                             "intervalStartAt": wire_time(start), "intervalEndAt": wire_time(end)}
     stamp = wire_time(when)
     result = {"sourceKey": key, "target": "energy", "observedAt": stamp}
+    if task is not None:
+        result["taskNo"] = task
     try:
         digest = hashlib.sha256(canonical_bytes(dict(result, items=canonical_items))).digest()
     except (ValueError, TypeError, UnicodeError):
@@ -93,8 +112,9 @@ async def _validated_samples(db, meters, groups):
     return configs
 
 
-async def submit(db, profile, document):
-    result, when, digest, event_id, groups = normalize(document)
+async def submit(db, profile, document, *, group_first=False):
+    result, when, digest, event_id, groups = normalize(document, group_first=group_first)
+    task = result.pop("taskNo", None)
     for attempt in range(3):
         try:
             await verify_energy_target(db, profile["target"])
@@ -128,7 +148,7 @@ async def submit(db, profile, document):
                         config.first_used_at = now
                 samples.append(EnergySample(meter_id=meter, group_key=group, observed_at=when,
                                             interval_start_at=item["start"], interval_end_at=item["end"],
-                                            quality=item["quality"], local_values=values, ingest_receipt_id=receipt.id,
+                                            quality=item["quality"], task_no=task, local_values=values, ingest_receipt_id=receipt.id,
                                             created_at=now, updated_at=now))
             db.add_all(samples)
             await db.flush()

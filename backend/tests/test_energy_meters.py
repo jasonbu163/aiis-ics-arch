@@ -27,6 +27,8 @@ async def test_empty_meter_profile_accepts_new_configuration_without_reload(app_
         assert created.json()["data"] == {**payload, "readRoles": ["admin"]}
         assert (await client.get(options, headers=ADMIN)).json()["data"] == [payload]
         assert (await client.get(options, headers=OPERATOR)).json()["data"] == []
+        group = {"groupKey": "water", "nameZh": "水", "nameEn": "Water"}
+        assert (await client.post("/energy/sampling-groups", headers=ADMIN, json=group)).status_code == 200
         saved = await client.post("/energy/metric-configs", headers=ADMIN, json=metric)
         assert saved.status_code == 200, saved.text
         params = {"meterId": payload["meterId"]}

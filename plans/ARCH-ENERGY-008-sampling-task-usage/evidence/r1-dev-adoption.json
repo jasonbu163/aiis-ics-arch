@@ -1,0 +1,311 @@
+{
+  "task": "ARCH-ENERGY-008",
+  "revision": "r1",
+  "scope": "local-dev adoption and read-only regression",
+  "source": {
+    "patchSha256": "3dbf0dff90e1475498fe34b1b23c2426a2230e747006d0eebb86b7e161dad8e8",
+    "manifestSha256": "a4d78d5ed1040dc54f5e00561e67f562319d5f8300909bfb0868b5afda8983d5",
+    "commitCreated": false,
+    "branch": "main",
+    "postimagesVerified": 25,
+    "integratedInFormalWorkingTree": true
+  },
+  "stage": "ready-for-owner-manual-test",
+  "databaseBefore": {
+    "endpoint": "127.0.0.1:3307",
+    "schema": "industrial_level_2_system",
+    "serverUuidSha256": "ac2319a3fdc8255b61b8d7d1d02ae64f13f818c656edad50da5a10d8a8dc7e55",
+    "mysqlVersion": "8.4.6",
+    "revision": "32ab7e787d26"
+  },
+  "dumpClient": "8.4.6",
+  "readsBefore": {
+    "apiPort": 8000,
+    "proxyPort": 5190,
+    "public": {
+      "latest": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "eeb85c2675888473ec64b7580aa0c76c6fd6b2bd51828870286ef202ad89dae2"
+      },
+      "samples": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "dcd914cb0ab52d8e3f6973d7a5e546fe4e204c8c9a69a81d1781771bdd940ca7"
+      }
+    },
+    "authenticated": {
+      "/energy/meters": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/metric-configs": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/write-sources": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/consumption/options": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/consumption/curve-configs": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/pricing/items": {
+        "httpStatus": 200,
+        "items": 4,
+        "sha256": "e553f6d6f59639c38df725225ae23cea92082b88b411b8144299b727534acbb5"
+      },
+      "/energy/pricing/current": {
+        "httpStatus": 200,
+        "items": 4,
+        "sha256": "927e5ca794d51cf87792aa26cb91e6268843eb15fca1302f54d2cf5a61780d31"
+      },
+      "/energy/pricing/hours": {
+        "httpStatus": 200,
+        "items": 1,
+        "sha256": "eb731dccdcacd1033ddf9c6987a7ecdbe8c68f3f4c23725ffaa7ece88e146265"
+      },
+      "/equipment/observation-options": {
+        "httpStatus": 200,
+        "items": 1,
+        "sha256": "6edd08fca9f35a7a88bb9902cddaeb91fd18c2b832b7ae566c11dd8a377fa197"
+      },
+      "/equipment/admin/latest-snapshots": {
+        "httpStatus": 200,
+        "items": 5,
+        "sha256": "ee90072768a6cd91fcacb86e91841d59f346e45b8854e09d236999b3ad1050a7"
+      },
+      "/monitor/observation-options": {
+        "httpStatus": 200,
+        "items": 1,
+        "sha256": "6edd08fca9f35a7a88bb9902cddaeb91fd18c2b832b7ae566c11dd8a377fa197"
+      },
+      "/monitor/curve-configs": {
+        "httpStatus": 200,
+        "items": 12,
+        "sha256": "446243b48b81197009f31faaa8d41a9117b12eea90756f0d95db06085945f35f"
+      },
+      "/monitor/admin/history-samples": {
+        "httpStatus": 200,
+        "items": 5,
+        "sha256": "61537c2723f1e04c49ea97a559c3d0b1e7dec7719fa9581cdcc2817ac30f38af"
+      }
+    }
+  },
+  "runtimeBefore": {
+    "supervisorPid": 22053,
+    "launcherPid": 22051,
+    "backendListenerPids": [
+      22053,
+      97076
+    ],
+    "frontendListenerPids": [
+      98598
+    ]
+  },
+  "recordedAt": "2026-11-27T16:39:14+08:00",
+  "writeWindowOpenedAt": "2026-11-27T16:38:59+08:00",
+  "backup": {
+    "path": "/Users/jason/Desktop/DreamCode/aiis-ics-arch/backend/data/dev-backups/arch-energy-008-dev-adoption.Zf7kvk/dev-before-b5a134be681f.sql",
+    "sha256": "28e42fec58daed6a7ddbe6dda9cfa6acb55836261d28fd87dce5ebb89d0d8117",
+    "bytes": 1781152,
+    "tableCount": 71,
+    "rows": 2749,
+    "triggerCount": 3,
+    "revision": "32ab7e787d26",
+    "perTableCountsVerified": true,
+    "restoreDrill": false
+  },
+  "databaseAfter": {
+    "endpoint": "127.0.0.1:3307",
+    "schema": "industrial_level_2_system",
+    "serverUuidSha256": "ac2319a3fdc8255b61b8d7d1d02ae64f13f818c656edad50da5a10d8a8dc7e55",
+    "mysqlVersion": "8.4.6",
+    "revision": "b5a134be681f"
+  },
+  "migrationChecks": {
+    "taskColumn": [
+      "varchar(50)",
+      "utf8mb4_bin",
+      "YES",
+      null,
+      ""
+    ],
+    "taskIndex": [
+      [
+        "ix_energy_sample_task_meter_time",
+        1,
+        "task_no",
+        1,
+        null,
+        "A",
+        "YES",
+        "BTREE"
+      ],
+      [
+        "ix_energy_sample_task_meter_time",
+        2,
+        "meter_id",
+        1,
+        null,
+        "A",
+        "YES",
+        "BTREE"
+      ],
+      [
+        "ix_energy_sample_task_meter_time",
+        3,
+        "group_key",
+        1,
+        null,
+        "A",
+        "YES",
+        "BTREE"
+      ],
+      [
+        "ix_energy_sample_task_meter_time",
+        4,
+        "observed_at",
+        1,
+        null,
+        "A",
+        "YES",
+        "BTREE"
+      ],
+      [
+        "ix_energy_sample_task_meter_time",
+        5,
+        "id",
+        1,
+        null,
+        "A",
+        "YES",
+        "BTREE"
+      ]
+    ],
+    "existingAssignedRows": 0,
+    "oldStructureAndDataMatch": true
+  },
+  "serviceRestoredAt": "2026-11-27T16:39:13+08:00",
+  "runtimeAfter": {
+    "launcherPid": 22966,
+    "backendListenerPids": [
+      22968,
+      22984
+    ],
+    "frontendListenerPids": [
+      98598
+    ],
+    "log": "/Users/jason/Desktop/DreamCode/aiis-ics-arch/backend/logs/arch-energy-008-dev-restart-Zf7kvk.log"
+  },
+  "readsAfter": {
+    "apiPort": 8000,
+    "proxyPort": 5190,
+    "public": {
+      "latest": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "eeb85c2675888473ec64b7580aa0c76c6fd6b2bd51828870286ef202ad89dae2"
+      },
+      "samples": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "dcd914cb0ab52d8e3f6973d7a5e546fe4e204c8c9a69a81d1781771bdd940ca7"
+      },
+      "task-usage": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "bd12fadca7b74451c690ba74f1b335d4d33818a3d9e0b6b2a2aa3f4732a71fad"
+      }
+    },
+    "authenticated": {
+      "/energy/meters": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/metric-configs": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/write-sources": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/consumption/options": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/consumption/curve-configs": {
+        "httpStatus": 200,
+        "items": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/pricing/items": {
+        "httpStatus": 200,
+        "items": 4,
+        "sha256": "e553f6d6f59639c38df725225ae23cea92082b88b411b8144299b727534acbb5"
+      },
+      "/energy/pricing/current": {
+        "httpStatus": 200,
+        "items": 4,
+        "sha256": "927e5ca794d51cf87792aa26cb91e6268843eb15fca1302f54d2cf5a61780d31"
+      },
+      "/energy/pricing/hours": {
+        "httpStatus": 200,
+        "items": 1,
+        "sha256": "eb731dccdcacd1033ddf9c6987a7ecdbe8c68f3f4c23725ffaa7ece88e146265"
+      },
+      "/equipment/observation-options": {
+        "httpStatus": 200,
+        "items": 1,
+        "sha256": "6edd08fca9f35a7a88bb9902cddaeb91fd18c2b832b7ae566c11dd8a377fa197"
+      },
+      "/equipment/admin/latest-snapshots": {
+        "httpStatus": 200,
+        "items": 5,
+        "sha256": "ee90072768a6cd91fcacb86e91841d59f346e45b8854e09d236999b3ad1050a7"
+      },
+      "/monitor/observation-options": {
+        "httpStatus": 200,
+        "items": 1,
+        "sha256": "6edd08fca9f35a7a88bb9902cddaeb91fd18c2b832b7ae566c11dd8a377fa197"
+      },
+      "/monitor/curve-configs": {
+        "httpStatus": 200,
+        "items": 12,
+        "sha256": "446243b48b81197009f31faaa8d41a9117b12eea90756f0d95db06085945f35f"
+      },
+      "/monitor/admin/history-samples": {
+        "httpStatus": 200,
+        "items": 5,
+        "sha256": "61537c2723f1e04c49ea97a559c3d0b1e7dec7719fa9581cdcc2817ac30f38af"
+      }
+    }
+  },
+  "businessWrites": 0,
+  "preservedRowsInCheckedTables": {
+    "energy_consumption_main": 0,
+    "energy_ingest_receipts": 0,
+    "energy_price_items": 4,
+    "energy_price_item_hours": 1,
+    "energy_price_hour_meta": 1,
+    "equipment_main": 5,
+    "monitor_main": 23
+  },
+  "manualAcceptance": "pending",
+  "preflightClientSelection": "The root socket client failed in preflight. The configured dev account, TCP, and the target container’s MySQL 8.4.6 client passed identity, backup coverage and checksums before migration."
+}

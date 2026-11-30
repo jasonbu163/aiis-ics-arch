@@ -440,9 +440,15 @@
             "title": "Nameen"
           },
           "unit": {
-            "type": "string",
-            "maxLength": 128,
-            "minLength": 1,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Unit"
           },
           "sortOrder": {
@@ -467,7 +473,6 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "unit",
           "itemKey"
         ],
         "title": "PricingItemCreate"
@@ -583,8 +588,7 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 128,
-                "minLength": 1
+                "maxLength": 128
               },
               {
                 "type": "null"

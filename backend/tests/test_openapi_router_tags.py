@@ -50,8 +50,14 @@ def test_retired_realtime_and_collector_paths():
 
 def test_public_energy_slice_exposes_only_approved_methods():
     paths = create_app(testing=True).openapi()["paths"]
-    energy = {path: set(paths[path]) for path in ("/api/v1/energy", "/api/v1/energy/current")}
-    assert energy == {"/api/v1/energy": {"get", "post"}, "/api/v1/energy/current": {"get"}}
+    assert {"/api/v1/energy", "/api/v1/energy/current"}.isdisjoint(paths)
+    expected = {
+        "/api/v1/energy/pricing/items": {"get", "post"},
+        "/api/v1/energy/pricing/items/{itemKey}": {"patch"},
+        "/api/v1/energy/pricing/current": {"get"},
+        "/api/v1/energy/pricing/hours": {"get", "post"},
+    }
+    assert {path: set(methods) for path, methods in paths.items() if path.startswith("/api/v1/energy/pricing/")} == expected
 
 
 def test_energy_swagger_group_and_authentication_labels():
@@ -59,13 +65,16 @@ def test_energy_swagger_group_and_authentication_labels():
     public = {
         ("/api/v1/integration/energy/latest", "get"),
         ("/api/v1/integration/energy/samples", "get"),
+        ("/api/v1/integration/energy/task-usage", "get"),
         ("/api/v1/integration/energy/registered-samples", "post"),
+        ("/api/v1/integration/energy/registered-samples/v2", "post"),
     }
     assert public <= {(path, method) for path, methods in paths.items() for method in methods}
     for path, methods in paths.items():
         is_energy = path == "/api/v1/energy" or path.startswith(("/api/v1/energy/", "/api/v1/integration/energy/"))
         is_management = path.startswith(("/api/v1/energy/write-sources", "/api/v1/energy/metric-configs",
-                                        "/api/v1/energy/admin/", "/api/v1/energy/curve-configs")) or path == "/api/v1/energy/meters"
+                                        "/api/v1/energy/admin/", "/api/v1/energy/curve-configs"))
+        is_management = is_management or path in ("/api/v1/energy/meters", "/api/v1/energy/sampling-groups")
         for method, operation in methods.items():
             tags = operation.get("tags", [])
             if not is_energy:

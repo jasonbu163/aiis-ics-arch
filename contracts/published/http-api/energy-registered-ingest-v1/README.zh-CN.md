@@ -32,3 +32,9 @@
 `b52e9c416a07` 的前驱为 `a1c307f8d2e4`。显式迁移要求匹配的 `ENERGY_WRITE_EXPECTED_SCHEMA` 和 `ENERGY_WRITE_EXPECTED_SERVER_UUID`。若回退应用代码，保留已登记来源、样本和回执。迁移拒绝降级以保护数据。实际库迁移及服务切换另外授权。
 
 [路由](../../../../backend/app/equipment_observation/api/routes.py) · [批次事务](../../../../backend/app/equipment_observation/services/energy_registered_ingest.py) · [迁移](../../../../backend/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py)
+
+## 可选任务归属
+
+顶层 `taskNo` 作用于整包所有样本。字符串须为 ASCII，去首尾空白并转大写后匹配 `[A-Z0-9_.-]{1,50}`，保留前导零。非法值返回 422 `equipment_observation.invalid_task`。省略或传 JSON `null` 表示无归属。格式合法的任务号可独立存储，无需先建立计划或实绩。
+
+省略与 `null` 沿用原摘要。非空规范任务号计入摘要，事件仍由来源和采集时刻识别。同一事件新增、移除或更换任务号时返回 409 `equipment_observation.event_conflict`，等价重试保留原回执和记录 ID。回退应用时保留新列，已提交的带任务号原包待兼容版本恢复后再重放。[带任务号示例](examples/task-batch.json) · [按任务查询](../energy-public-reads-v1/README.zh-CN.md#任务用量)

@@ -19,6 +19,8 @@ pub struct HttpSource {
     pub response_path: Option<String>,
     #[serde(default)]
     pub response_condition: Option<ResponseCondition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acquisition_history_id: Option<String>,
     pub points: Vec<HttpPoint>,
 }
 
@@ -87,6 +89,19 @@ pub struct PointReading {
     pub observed_at: Option<String>,
     pub sample_id: Option<String>,
     pub error_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acquisition: Option<AcquisitionPointOrigin>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AcquisitionPointOrigin {
+    pub history_id: String,
+    pub config_revision: Option<String>,
+    pub point_id: String,
+    pub data_type: String,
+    pub reason: Option<String>,
+    pub number_text: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -134,6 +149,8 @@ pub struct PreparedPost {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Value,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub body_text: Option<String>,
     #[serde(skip)]
     pub timeout_ms: u64,
     #[serde(skip)]

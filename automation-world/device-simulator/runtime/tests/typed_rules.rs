@@ -21,6 +21,11 @@ fn scalar_golden_and_rejections() {
         ("UDINT", json!(65536), vec![0, 1, 0, 0]),
         ("DINT", json!(-2147483648_i64), vec![128, 0, 0, 0]),
         ("REAL", json!(1.5), vec![63, 192, 0, 0]),
+        (
+            "LREAL",
+            json!(1.2345678901234567),
+            vec![0x3f, 0xf3, 0xc0, 0xca, 0x42, 0x8c, 0x59, 0xfb],
+        ),
         ("STRING[1]", json!("A"), vec![1, 1, 65]),
         (
             "STRING[8]",
@@ -48,14 +53,7 @@ fn scalar_golden_and_rejections() {
     ] {
         assert!(encode(kind, &value).is_err(), "{kind} {value}");
     }
-    for kind in [
-        "STRING[0]",
-        "STRING[255]",
-        "LREAL",
-        "WSTRING[4]",
-        "ARRAY",
-        "DATE",
-    ] {
+    for kind in ["STRING[0]", "STRING[255]", "WSTRING[4]", "ARRAY", "DATE"] {
         assert!(default_value(kind).is_err());
     }
     for bytes in [
@@ -67,6 +65,9 @@ fn scalar_golden_and_rejections() {
     }
     assert!(decode("INT", &[0]).is_err());
     assert!(decode("BOOL", &[2]).is_err());
+    assert!(decode("LREAL", &f64::INFINITY.to_be_bytes()).is_err());
+    assert!(decode("LREAL", &f64::NAN.to_be_bytes()).is_err());
+    assert!(decode("LREAL", &1.5_f32.to_be_bytes()).is_err());
     for bytes in [
         vec![1, 0, 0],
         vec![8, 9, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -91,6 +92,7 @@ fn scalar_golden_and_rejections() {
         "UDINT",
         "DINT",
         "REAL",
+        "LREAL",
         "STRING[1]",
         "STRING[254]",
     ] {
@@ -110,8 +112,153 @@ fn rule(kind: RuleKind) -> RuleSpec {
         phase: 0.,
         seed: "test".into(),
         half_period_ms: 500,
+        decimal_places: None,
     }
 }
+
+#[test]
+fn lreal_double_rules_keep_fractional_precision_and_finite_extreme_bounds() {
+    let fixed_value = 1.2345678901234567_f64;
+    let mut fixed = rule(RuleKind::Fixed);
+    fixed.fixed_value = json!(fixed_value);
+    let fixed = serde_json::from_slice(&serde_json::to_vec(&fixed).unwrap()).unwrap();
+    assert_eq!(
+        evaluate("LREAL", &fixed, "i", "p", 0).unwrap(),
+        fixed_value.to_be_bytes()
+    );
+
+    let mut ramp = RuleSpec {
+        min: 0.125,
+        max: 0.375,
+        ..rule(RuleKind::Ramp)
+    };
+    assert_eq!(
+        evaluate("LREAL", &ramp, "i", "p", 500_000_000).unwrap(),
+        0.25_f64.to_be_bytes()
+    );
+    ramp.min = -f64::MAX;
+    ramp.max = f64::MAX;
+    assert_eq!(
+        evaluate("LREAL", &ramp, "i", "p", 0).unwrap(),
+        (-f64::MAX).to_be_bytes()
+    );
+    assert_eq!(
+        evaluate("LREAL", &ramp, "i", "p", 500_000_000).unwrap(),
+        0_f64.to_be_bytes()
+    );
+    ramp.kind = RuleKind::Sine;
+    assert_eq!(
+        evaluate("LREAL", &ramp, "i", "p", 250_000_000).unwrap(),
+        f64::MAX.to_be_bytes()
+    );
+    ramp.kind = RuleKind::Random;
+    let a = evaluate("LREAL", &ramp, "i", "p", 0).unwrap();
+    assert!(decode("LREAL", &a).unwrap().as_f64().unwrap().is_finite());
+    assert_eq!(evaluate("LREAL", &ramp, "i", "p", 999_999_999).unwrap(), a);
+}
+
+#[test]
+fn lreal_decimal_places_round_before_double_encoding() {
+    let mut fixed = rule(RuleKind::Fixed);
+    for (input, places, expected) in [
+        (12.3456, 2, 12.35_f64),
+        (-13.345666, 2, -13.35),
+        (12.5, 0, 13.),
+        (f64::MAX, 6, f64::MAX),
+    ] {
+        fixed.fixed_value = json!(input);
+        fixed.decimal_places = Some(places);
+        assert_eq!(
+            evaluate("LREAL", &fixed, "i", "p", 0).unwrap(),
+            expected.to_be_bytes()
+        );
+    }
+
+    let mut ramp = RuleSpec {
+        min: 0.064,
+        max: 0.126,
+        decimal_places: Some(2),
+        ..rule(RuleKind::Ramp)
+    };
+    for (time, expected) in [(0, 0.07_f64), (999_999_999, 0.12_f64)] {
+        assert_eq!(
+            evaluate("LREAL", &ramp, "i", "p", time).unwrap(),
+            expected.to_be_bytes()
+        );
+    }
+    ramp.min = -f64::MAX;
+    ramp.max = f64::MAX;
+    ramp.decimal_places = Some(6);
+    assert_eq!(
+        evaluate("LREAL", &ramp, "i", "p", 0).unwrap(),
+        (-f64::MAX).to_be_bytes()
+    );
+    assert_eq!(
+        evaluate("LREAL", &ramp, "i", "p", 500_000_000).unwrap(),
+        0_f64.to_be_bytes()
+    );
+}
+
+#[test]
+fn real_decimal_places_are_opt_in_and_round_before_encoding() {
+    let legacy = r#"{"kind":"fixed","fixedValue":23.456,"min":-3.0,"max":3.0,"periodMs":1000,"phase":0.0,"seed":"test","halfPeriodMs":500}"#;
+    let mut fixed: RuleSpec = serde_json::from_str(legacy).unwrap();
+    assert_eq!(serde_json::to_string(&fixed).unwrap(), legacy);
+    assert_eq!(
+        evaluate("REAL", &fixed, "i", "p", 0).unwrap(),
+        23.456_f32.to_be_bytes()
+    );
+
+    fixed.decimal_places = Some(2);
+    assert_eq!(
+        evaluate("REAL", &fixed, "i", "p", 0).unwrap(),
+        23.46_f32.to_be_bytes()
+    );
+    fixed.decimal_places = Some(0);
+    fixed.fixed_value = json!(-2.5);
+    assert_eq!(
+        evaluate("REAL", &fixed, "i", "p", 0).unwrap(),
+        (-3_f32).to_be_bytes()
+    );
+    assert_eq!(
+        evaluate("INT", &fixed, "i", "p", 0).unwrap_err(),
+        "rule_decimal_places"
+    );
+    fixed.decimal_places = Some(7);
+    assert_eq!(
+        evaluate("REAL", &fixed, "i", "p", 0).unwrap_err(),
+        "rule_decimal_places"
+    );
+}
+
+#[test]
+fn real_decimal_places_keep_dynamic_values_inside_the_configured_range() {
+    let mut ramp = RuleSpec {
+        min: 0.064,
+        max: 0.126,
+        decimal_places: Some(2),
+        ..rule(RuleKind::Ramp)
+    };
+    for (time, value) in [(0, 0.07_f32), (999_999_999, 0.12_f32)] {
+        assert_eq!(
+            evaluate("REAL", &ramp, "i", "p", time).unwrap(),
+            value.to_be_bytes()
+        );
+    }
+    ramp.min = 0.07;
+    ramp.max = 0.07;
+    assert_eq!(
+        evaluate("REAL", &ramp, "i", "p", 0).unwrap(),
+        0.07_f32.to_be_bytes()
+    );
+    ramp.min = 0.061;
+    ramp.max = 0.069;
+    assert_eq!(
+        evaluate("REAL", &ramp, "i", "p", 0).unwrap_err(),
+        "rule_decimal_range"
+    );
+}
+
 #[test]
 fn deterministic_rules_two_cycles_floor_and_bounds() {
     let id = "00000000-0000-4000-8000-000000000001";

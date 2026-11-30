@@ -104,6 +104,8 @@
   "phase": "Phase (cycles)",
   "seed": "Random seed",
   "halfPeriodMs": "Toggle half period (ms)",
+  "ruleDecimalPlaces": "Simulation decimal places",
+  "ruleDecimalPlacesDefault": "Unrestricted",
   "clientRead": "Client reads",
   "clientWrite": "Client writes",
   "uiWrite": "Ordinary UI writes",
@@ -337,7 +339,8 @@
     "instance_not_stopped": "Stop the instance and wait for its connections and queues to be released.",
     "value_rejected_or_cas_conflict": "The write was rejected by policy or version checks. Refresh and reconfirm.",
     "string_layout_manual_required": "Automatic layout is unavailable for a DB containing STRING. Check all addresses manually and confirm a reason.",
-    "catalog_binding_invalid": "Catalog point identity, membership or layout cannot be edited. Restore the saved draft; layout changes require a separate task.",
+    "catalog_binding_invalid": "DB and point structure is protected for catalog-bound instances. Restore the saved draft, then detach the catalog on the Instances page.",
+    "catalog_detach_unbound": "This instance is already manual or has no PLC JSON binding.",
     "catalog_source_invalid": "The catalog source archive cannot be verified.",
     "derived_structure_read_only": "Reimport source structure or explicitly convert it to manual before editing.",
     "profile_in_use": "Another process owns this DS profile.",
@@ -418,6 +421,8 @@
     "source_optimized": "Invalid source, declaration or closure binding. Check the complete input.",
     "storage_busy_or_closed": "DS local storage could not complete the operation. Original files are retained; check ownership and capacity.",
     "rule_range": "The rule range does not fit the point type. Check minimum, maximum and integer bounds.",
+    "rule_decimal_places": "Choose 0 to 6 decimal places for REAL or LREAL numeric rules.",
+    "rule_decimal_range": "The range contains no value at this precision. Increase the decimal places or adjust the range.",
     "preserve_encode_failed": "Configuration parameters, permissions or confirmations do not allow this operation. Check the affected items.",
     "profile_lock_unavailable": "Configuration parameters, permissions or confirmations do not allow this operation. Check the affected items.",
     "manual_layout_preserved": "Configuration parameters, permissions or confirmations do not allow this operation. Check the affected items.",
@@ -569,10 +574,17 @@
       "preview": "Loading preview reference"
     }
   },
+  "catalogDetach": {
+    "action": "Detach catalog and convert to manual instance",
+    "confirm": "Detach and save draft",
+    "cleanDraft": "Resolve unsaved draft edits first.",
+    "structureHint": "This instance is bound to PLC JSON. To edit DB or point structure, select the instance and detach its catalog on the Instances page.",
+    "hint": "Convert {instance} to a manual instance with {dbs} DBs and {points} points. Point names, addresses, enabled states and simulation policies are kept. Confirm to save the draft. Saved and loaded versions are retained, and original source paths are available in earlier versions."
+  },
   "catalogImport": {
     "open": "Import PLC JSON",
     "choose": "Choose PLC JSON",
-    "hint": "The file is a point catalog, not proof of PLC layout. Import creates a stopped draft; DBs and points start disabled. Confirm names and layouts, then explicitly save a revision. Catalog point names, types, addresses and membership cannot be changed; display metadata and simulator settings remain editable.",
+    "hint": "The file is a point catalog, not proof of PLC layout. Import creates a stopped draft with DBs and points disabled. Confirm names and layouts, then explicitly save a revision. You can edit display metadata and simulation settings while the catalog is bound. To change structure, detach the catalog on the Instances page.",
     "file": "File: {name} · {bytes} bytes · SHA-256 {sha}",
     "origin": "External origin: {kind} · profile {profile} · PLC {plc}",
     "version": "Source: {producer} · {state} {id} · payload SHA-256 {sha} · {time}",

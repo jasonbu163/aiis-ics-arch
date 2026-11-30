@@ -4,6 +4,9 @@
     <ConfigRevisionBar />
     <ConsoleCard title-key="simulator.instances">
       <template #actions>
+        <span v-if="local.selected?.catalog" :title="local.dirty ? t('simulator.catalogDetach.cleanDraft') : undefined">
+          <ConsoleActionButton label-key="simulator.catalogDetach.action" data-testid="catalog-detach-open" :disabled="blocked || !local.configuration" @click="previewDetach" />
+        </span>
         <ConsoleActionButton label-key="simulator.catalogImport.open" data-testid="catalog-import-open" :disabled="blocked || !local.configuration || !local.draft || local.draft.instances.length >= 8" @click="catalogImportOpen=true" />
         <ConsoleActionButton label-key="simulator.catalog.open" data-testid="catalog-export-open" :disabled="local.busy" @click="catalogOpen=true" />
         <ConsoleActionButton label-key="simulator.createInstance" data-testid="instance-add" :disabled="local.busy||!local.draft||local.draft.instances.length>=8" @click="create" />
@@ -72,6 +75,17 @@
     <RevisionOperationDialog :preview="deletePreview" :busy="local.busy" :blocked="blocked" :unknown="local.unknown" :instances="local.draft?.instances" @cancel="cancelDelete" @confirm="deleteRevision" />
     <CatalogExportDialog v-model="catalogOpen" :revisions="local.configuration?.revisions || []" :offset="local.revisionOffset" :total="local.configuration?.revisionTotal || 0" @page="local.pageRevisions" />
     <CatalogImportDialog v-model="catalogImportOpen" />
+    <ConsoleOperationDialog
+      :model-value="!!detachPreview"
+      title-key="simulator.catalogDetach.action"
+      message-key="simulator.catalogDetach.hint"
+      :message-params="{ instance: String(detachPreview?.details.instanceName ?? ''), dbs: Number(detachPreview?.details.dbCount ?? 0), points: Number(detachPreview?.details.pointCount ?? 0) }"
+      cancel-label-key="simulator.cancel"
+      confirm-label-key="simulator.catalogDetach.confirm"
+      :loading="local.busy"
+      @update:model-value="$event || cancelDetach()"
+      @confirm="detachCatalog"
+    />
   </section>
 </template>
 <script setup lang="ts">
@@ -86,6 +100,7 @@ import * as ipc from '../../../../services/deviceSimulator';
 import ConsoleCard from '../../../../components/console/ConsoleCard.vue';
 import ConsoleActionButton from '../../../../components/console/ConsoleActionButton.vue';
 import ConfigRevisionBar from '../../../../components/console/ConfigRevisionBar.vue';
+import ConsoleOperationDialog from '../../../../components/console/ConsoleOperationDialog.vue';
 import InstanceEditor from '../../components/InstanceEditor.vue';
 import ApplyPreviewDialog from '../../components/ApplyPreviewDialog.vue';
 import RevisionOperationDialog from '../../components/RevisionOperationDialog.vue';
@@ -95,6 +110,7 @@ const local = inject(simulatorKey)!, { t } = useI18n(), editorOpen = ref(false),
 const revision = ref(''), deletePreview = ref<ipc.Preview | null>(null);
 const catalogOpen = ref(false);
 const catalogImportOpen = ref(false);
+const detachPreview = ref<ipc.Preview | null>(null);
 const checked = ref<ipc.Revision[]>([]);
 let disposed = false;
 onMounted(() => { void local.pageRevisions(local.revisionOffset); });
@@ -102,6 +118,7 @@ onBeforeUnmount(() => {
     disposed = true;
     if (candidate.value) void local.releasePreview(candidate.value);
     if (deletePreview.value) void local.releasePreview(deletePreview.value);
+    if (detachPreview.value && !local.saving) void local.releasePreview(detachPreview.value);
 });
 const blocked = computed(() => local.busy || local.dirty || local.editing || local.unknown);
 const stopped = computed(() => !local.runtime || ['stopped', 'load_failed'].includes(local.runtime.state));
@@ -134,4 +151,27 @@ async function apply() { const p = candidate.value, instanceId = local.instanceI
 async function previewDelete(ids: string[]) { const p = await local.action(() => ipc.previewDeleteRevisions(local.configuration!.etag, ids)); if (p) { if (disposed) await local.releasePreview(p); else deletePreview.value = p; } }
 async function cancelDelete() { if (!deletePreview.value || local.busy) return; const p = deletePreview.value; deletePreview.value = null; await local.releasePreview(p); }
 async function deleteRevision(releaseRollback: boolean) { if (!deletePreview.value) return; const p = deletePreview.value; const result = await local.action(async () => { const saved = await ipc.commitVersion(p, releaseRollback); local.revisionOffset = 0; return saved; }, true); if (result) deletePreview.value = null; }
+async function previewDetach() {
+    const instance = local.selected;
+    const etag = local.configuration?.etag;
+    if (blocked.value || !etag || !instance?.catalog) return;
+    const preview = await local.action(() => ipc.previewCatalogDetach(etag, instance.id));
+    if (!preview) return;
+    if (disposed || local.instanceId !== instance.id) await local.releasePreview(preview);
+    else detachPreview.value = preview;
+}
+async function cancelDetach() {
+    const preview = detachPreview.value;
+    if (!preview || local.busy) return;
+    detachPreview.value = null;
+    await local.releasePreview(preview);
+}
+async function detachCatalog() {
+    const preview = detachPreview.value;
+    if (!preview || blocked.value) return;
+    if (preview.details.instanceId !== local.instanceId) { await cancelDetach(); return; }
+    const saved = await local.commitCatalogDetach(preview);
+    detachPreview.value = null;
+    if (!saved && !local.uncertainSave) await local.releasePreview(preview);
+}
 </script>

@@ -748,6 +748,172 @@ pub(crate) fn seed_v4_fixture(profile: &std::path::Path, cycles: usize) {
     s.clean_exit().unwrap();
 }
 
+#[cfg(unix)]
+#[test]
+fn real_reporting_uses_the_collection_revision_and_reopens_frozen_requests() {
+    use super::{source_import_tests::engine, tests, Stores};
+    use crate::domain::{
+        local_configuration::{id, RealUploadFormat},
+        local_sample::{digest, encode},
+        point_naming::{NameConfirmation, NameRequest},
+    };
+    let profile = synthetic_temp_root().join(format!("daa-upload-decimals-{}", id()));
+    std::fs::create_dir(&profile).unwrap();
+    let dir = profile.join("local-acquisition-v1");
+    let mut s = Stores::open(&dir).unwrap();
+    let mut config = tests::configuration();
+    let db_id = config.dbs[0].id.clone();
+    let plc_id = config.plcs[0].id.clone();
+    let real_id = config
+        .points
+        .iter()
+        .find(|p| p.db_id == db_id && p.data_type == "REAL")
+        .unwrap()
+        .id
+        .clone();
+    let int_id = config
+        .points
+        .iter()
+        .find(|p| p.db_id == db_id && p.data_type == "INT")
+        .unwrap()
+        .id
+        .clone();
+    for point in &mut config.points {
+        if point.plc_id == plc_id && point.db_id != db_id {
+            point.enabled = false;
+        }
+    }
+    let v = s.configuration().unwrap();
+    let draft = s.save_draft(&config, &v.etag).unwrap();
+    let (token, original_revision) = s.prepare_activation(&draft.etag, None, false).unwrap();
+    // 在测试库内构造升级前存下的配置版本，首个样本保留旧上报格式。
+    let legacy_context = encode(&config).unwrap();
+    s.config
+        .execute(
+            "UPDATE configuration_revisions SET payload=?1,sha256=?2 WHERE id=?3",
+            rusqlite::params![legacy_context, digest(&legacy_context), original_revision],
+        )
+        .unwrap();
+    s.prepare_context(&token, &original_revision).unwrap();
+    s.select_active(&token, &original_revision).unwrap();
+    s.finish_activation(&token).unwrap();
+    bind_legacy_fixture(&mut s, &config);
+    s.commit_cycle(tests::cycle(&config, &original_revision))
+        .unwrap();
+    s.clean_exit().unwrap();
+    drop(s);
+
+    let e = engine(&profile);
+    let v = e.configuration().unwrap();
+    let request = |point_id: &str, places: u8| -> NameRequest {
+        serde_json::from_value(json!({"expectedEtag":v.etag,"plcId":plc_id,"pointIds":[point_id],"intent":"edit","patch":{"uploadDecimalPlaces":places}})).unwrap()
+    };
+    for bad in [
+        request(&real_id, 0),
+        request(&real_id, 7),
+        request(&int_id, 4),
+    ] {
+        assert_eq!(
+            e.preview_point_names(bad).err().as_deref(),
+            Some("point_upload_decimal_places_invalid")
+        );
+    }
+    let input = request(&real_id, 4);
+    let preview = e.preview_point_names(input.clone()).unwrap();
+    let saved = e
+        .confirm_point_names(NameConfirmation {
+            input,
+            preview_token: preview.preview_token,
+            input_digest: preview.input_digest,
+        })
+        .unwrap();
+    assert_eq!(saved.draft.point_upload_decimal_places[&real_id], 4);
+    assert_eq!(saved.active.as_deref(), Some(original_revision.as_str()));
+    e.activate(saved.etag, saved.active, false).unwrap();
+    let rounded_revision = e.configuration().unwrap().active.unwrap();
+    e.shutdown();
+    drop(e);
+
+    let mut s = Stores::open(&dir).unwrap();
+    let mut config = s.revision(&rounded_revision).unwrap();
+    assert_eq!(config.real_upload_format, Some(RealUploadFormat::F32));
+    s.commit_cycle(tests::cycle(&config, &rounded_revision))
+        .unwrap();
+    let bindings = s.sample_upload_bindings().unwrap();
+    let target = "http://fixture.invalid/api/v1/integration/plc-facts/samples";
+    let original = s
+        .next_sample_upload(target, &bindings, false)
+        .unwrap()
+        .unwrap();
+    let rounded = s
+        .next_sample_upload(target, &bindings, true)
+        .unwrap()
+        .unwrap();
+    assert_ne!(original.sample_id, rounded.sample_id);
+    let attempt = s.mark_sample_upload_attempt(&rounded).unwrap();
+    s.record_sample_upload_response(&rounded, Err("synthetic_no_response".into()), attempt)
+        .unwrap();
+    config.point_upload_decimal_places.clear();
+    let float32_revision = tests::activated(&mut s, &config);
+    s.commit_cycle(tests::cycle(&config, &float32_revision))
+        .unwrap();
+    let float32 = s
+        .next_sample_upload(target, &bindings, true)
+        .unwrap()
+        .unwrap();
+    assert_ne!(rounded.sample_id, float32.sample_id);
+    let expected_raw = json!(f32::from_bits(0x3f9e0652) as f64);
+    for (request, revision, expected) in [
+        (&original, &original_revision, expected_raw.clone()),
+        (&rounded, &rounded_revision, json!(1.2346)),
+        (&float32, &float32_revision, json!(1.2345679)),
+    ] {
+        let raw = s.sample(&request.sample_id).unwrap();
+        let payload: serde_json::Value =
+            serde_json::from_str(raw["payload"].as_str().unwrap()).unwrap();
+        assert_eq!(payload["points"][&real_id]["value"], expected_raw);
+        assert_eq!(raw["realDisplayValues"][&real_id], "1.2345679");
+        assert!(raw["realDisplayValues"].get(&int_id).is_none());
+        let wire: serde_json::Value = serde_json::from_str(&request.body).unwrap();
+        assert_eq!(wire["configRevision"], *revision);
+        let points = wire["points"].as_array().unwrap();
+        let value = |id: &str| &points.iter().find(|p| p["pointId"] == id).unwrap()["value"];
+        assert_eq!(*value(&real_id), expected);
+        assert_eq!(*value(&int_id), payload["points"][&int_id]["value"]);
+    }
+    s.clean_exit().unwrap();
+    drop(s);
+
+    let mut reopened = Stores::open(&dir).unwrap();
+    assert_eq!(
+        reopened
+            .next_sample_upload(target, &bindings, false)
+            .unwrap()
+            .unwrap(),
+        original
+    );
+    assert_eq!(
+        reopened
+            .next_sample_upload(target, &bindings, true)
+            .unwrap()
+            .unwrap(),
+        float32
+    );
+    let rounded_reopened = reopened.get_sample_upload(&rounded.sample_id).unwrap();
+    assert_eq!(rounded_reopened["state"], "unknown");
+    assert_eq!(rounded_reopened["body"], rounded.body);
+    assert_eq!(rounded_reopened["bodySha256"], rounded.body_sha);
+    assert!(reopened
+        .configuration()
+        .unwrap()
+        .draft
+        .point_upload_decimal_places
+        .is_empty());
+    reopened.clean_exit().unwrap();
+    drop(reopened);
+    std::fs::remove_dir_all(profile).unwrap();
+}
+
 /// 自有配置：先记录无显示名的旧样本，再激活仅增加双语的 revision 并冻结一个 v2 重试。
 #[cfg(unix)]
 pub(crate) fn seed_daa018_v2(profile: &std::path::Path) -> (String, String, String, Vec<String>) {
@@ -2170,5 +2336,216 @@ fn rebind_rechecks_complete_sources_after_late_historical_cycle() {
     assert_eq!(rebound["rebindings"].as_array().unwrap().len(), 1);
     store.clean_exit().unwrap();
     drop(store);
+    std::fs::remove_dir_all(profile).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn lreal_tia_activation_snapshot_and_frozen_reporting() {
+    use super::source_import_tests::{confirm, engine, req};
+    use crate::domain::{
+        local_configuration::{id, Group, LocalResult, Plc},
+        point_naming::{NameConfirmation, NameRequest},
+    };
+    use crate::infrastructure::managed_s7::{ManagedS7, Transport};
+    use crate::services::local_scheduler::collect;
+
+    struct Fixture;
+    impl Transport for Fixture {
+        fn connect(&mut self, _: &Plc) -> LocalResult<()> {
+            Ok(())
+        }
+        fn read(&mut self, db: u16, start: u32, size: u32) -> LocalResult<Vec<u8>> {
+            assert_eq!(db, 501);
+            // INT 42, binary64 23.456789012345, binary32 1.25.
+            let bytes = [
+                0x00, 0x2a, 0x40, 0x37, 0x74, 0xf0, 0x1f, 0xed, 0x31, 0xa4, 0x3f, 0xa0, 0x00, 0x00,
+            ];
+            Ok(bytes[start as usize..(start + size) as usize].to_vec())
+        }
+        fn disconnect(&mut self) {}
+        fn connected(&self) -> bool {
+            true
+        }
+    }
+    let source = include_str!("../../../tests/fixtures/source-import-lreal/lreal.db.txt");
+    let native_port = std::env::var("ARCH_ACQ008_DS_PORT")
+        .ok()
+        .map(|port| port.parse::<u16>().unwrap());
+    let expected_text = if native_port.is_some() {
+        "1.2345678901234567"
+    } else {
+        "23.456789012345"
+    };
+    let profile = sealed_v4_fixture();
+    let e = if native_port.is_some() {
+        crate::services::local_supervisor::LocalEngine::open(crate::config::local_bootstrap::Bootstrap {
+            mode: "local_sqlite".into(), profile: profile.clone(), read_allowed: true, validation: false,
+            migration: None, ignored_keys: vec![], fixture: None,
+        }).unwrap()
+    } else {
+        engine(&profile)
+    };
+    let view = e.configuration().unwrap();
+    let mut draft = view.draft;
+    assert!(draft.plcs.is_empty());
+    let plc_id = id();
+    let group_id = id();
+    draft.plcs.push(Plc {
+        id: plc_id.clone(),
+        name: "LREAL fixture".into(),
+        enabled: true,
+        host: "127.0.0.1".into(),
+        port: native_port.unwrap_or(35117),
+        rack: 0,
+        slot: 1,
+        connect_timeout_ms: 1000,
+        io_timeout_ms: 500,
+        deadline_ms: 5000,
+    });
+    draft.groups.push(Group {
+        id: group_id.clone(),
+        plc_id: plc_id.clone(),
+        name: "Group".into(),
+        enabled: true,
+        interval_ms: 1000,
+    });
+    let view = e.save(draft, view.etag).unwrap();
+    let selection = req(&view.draft, &view.etag, &[("lreal.db", source)]);
+    confirm(&e, selection);
+    let view = e.configuration().unwrap();
+    let db = &view.draft.dbs[0];
+    assert_eq!(db.number, 501);
+    let offsets = e.offsets_at(db.id.clone(), Some(view.etag.clone())).unwrap();
+    assert_eq!(offsets.iter().map(|row| row.proposed.offset).collect::<Vec<_>>(), [0, 2, 10]);
+    assert_eq!(offsets[0].db_length, 14);
+    e.confirm_offsets_at(
+        db.id.clone(),
+        offsets.iter().map(|point| point.point_id.clone()).collect(),
+        view.etag,
+        Some(offsets[0].layout_digest.clone()),
+    )
+    .unwrap();
+    let mut view = e.configuration().unwrap();
+    let lreal = view.draft.points.iter().find(|p| p.data_type == "LREAL").unwrap().clone();
+    assert_eq!(lreal.address.as_ref().unwrap().offset, 2);
+    for point in &mut view.draft.points {
+        point.enabled = true;
+        point.group_id = Some(group_id.clone());
+    }
+    let view = e.save(view.draft, view.etag).unwrap();
+    assert!(view.issues.is_empty(), "{:?}", view.issues);
+    let old_profile_issues = crate::domain::local_configuration::validate_for_runtime(&view.draft, 3);
+    assert!(old_profile_issues.iter().any(|i| i.code == "unsupported_type" && i.path == lreal.id));
+    e.activate(view.etag, view.active, false).unwrap();
+
+    let target = "http://fixture.invalid/api/v1/integration/plc-facts/samples";
+    let targets = if native_port.is_some() {
+        vec![(None, expected_text)]
+    } else {
+        vec![(None, expected_text), (Some(1), "23.5"), (Some(4), "23.4568"),
+             (Some(6), "23.456789"), (None, expected_text)]
+    };
+    let lreal_id = lreal.id;
+    let original_id = lreal_id.clone();
+    if native_port.is_some() {
+        let active = e.configuration().unwrap().active.unwrap();
+        let wait = |action, point| {
+            let ack = e.request(vec![plc_id.clone()], action, true, &active, point).unwrap();
+            let operation = ack["items"][0]["operationId"].as_str().unwrap();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            loop {
+                if let Some(result) = e.operations.lock().unwrap().iter()
+                    .find(|entry| entry.operation_id == operation && entry.phase != "pending")
+                {
+                    assert_eq!(result.phase, "applied", "{:?}", result.reason);
+                    break result.result.clone().unwrap();
+                }
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        };
+        assert_eq!(wait("connection", None)["connected"], true);
+        let diagnosis = wait("diagnose", Some(lreal_id.clone()));
+        assert_eq!(diagnosis["realDisplayValue"], expected_text);
+    }
+    let plc = plc_id.clone();
+    e.storage.call(false, move |s| {
+        let config = s.configuration()?.draft;
+        assert_eq!(config.plcs[0].id, plc);
+        bind_legacy_fixture(s, &config);
+        Ok(())
+    }).unwrap();
+    let mut transport: Box<dyn Transport> = if native_port.is_some() {
+        Box::new(ManagedS7::new())
+    } else {
+        Box::new(Fixture)
+    };
+    let mut frozen = Vec::new();
+    for (index, (places, wire_token)) in targets.into_iter().enumerate() {
+        let mut view = e.configuration().unwrap();
+        if index > 0 {
+            let input: NameRequest = serde_json::from_value(json!({
+                "expectedEtag": view.etag, "plcId": plc_id, "pointIds": [&lreal_id],
+                "intent": "edit", "patch": {"uploadDecimalPlaces": places}
+            })).unwrap();
+            let preview = e.preview_point_names(input.clone()).unwrap();
+            view = e.confirm_point_names(NameConfirmation {
+                input,
+                preview_token: preview.preview_token,
+                input_digest: preview.input_digest,
+            }).unwrap();
+            e.activate(view.etag, view.active, false).unwrap();
+            view = e.configuration().unwrap();
+        }
+        let revision = view.active.unwrap();
+        let config = view.draft;
+        let plc = &config.plcs[0];
+        transport.connect(plc).unwrap();
+        let cycle = collect(&config, plc, &config.groups[0], &revision, &mut *transport, "fixture").unwrap();
+        transport.disconnect();
+        let facts = &cycle.points[&501];
+        assert_eq!(facts[&lreal_id].real_display_text().as_deref(), Some(expected_text));
+        assert_eq!(facts.values().find(|f| f.definition.data_type == "INT").unwrap().value, 42);
+        assert_eq!(facts.values().find(|f| f.definition.data_type == "REAL").unwrap().real_display_text().as_deref(), Some("1.25"));
+        let point = lreal_id.clone();
+        let request = e.storage.call(false, move |s| {
+            s.commit_cycle(cycle)?;
+            let bindings = s.sample_upload_bindings()?;
+            let f = s.next_sample_upload(target, &bindings, true)?.ok_or("missing_sample")?;
+            let detail = s.sample(&f.sample_id)?;
+            let payload: serde_json::Value = serde_json::from_str(detail["payload"].as_str().unwrap()).unwrap();
+            assert_eq!(payload["points"][&point]["value"].to_string(), expected_text);
+            assert_eq!(detail["realDisplayValues"][&point], expected_text);
+            let wire: serde_json::Value = serde_json::from_str(&f.body).unwrap();
+            let fact = wire["points"].as_array().unwrap().iter().find(|p| p["pointId"] == point).unwrap();
+            assert_eq!(fact["dataType"], "LREAL");
+            assert_eq!(fact["value"].to_string(), wire_token);
+            assert_eq!(wire["configRevision"], revision);
+            s.mark_sample_upload_attempt(&f)?;
+            Ok(f)
+        }).unwrap();
+        frozen.push(request);
+    }
+    e.shutdown();
+    drop(e);
+    let reopened = engine(&profile);
+    let captured = frozen[0].clone();
+    reopened.storage.call(true, move |s| {
+        for request in frozen {
+            let entry = s.get_sample_upload(&request.sample_id)?;
+            assert_eq!(entry["state"], "unknown");
+            assert_eq!(entry["body"], request.body);
+            assert_eq!(entry["bodySha256"], request.body_sha);
+            let detail = s.sample(&request.sample_id)?;
+            assert_eq!(detail["realDisplayValues"][&original_id], expected_text);
+        }
+        Ok(())
+    }).unwrap();
+    if native_port.is_some() {
+        println!("ARCH_ACQ008_NATIVE_POST {}", captured.body);
+    }
+    reopened.shutdown();
+    drop(reopened);
     std::fs::remove_dir_all(profile).unwrap();
 }

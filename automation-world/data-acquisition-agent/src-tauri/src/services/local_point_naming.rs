@@ -38,6 +38,9 @@ fn candidate(
     }
     let mut next = c.clone();
     let mut mutable = ids.clone();
+    if r.intent == "generate" {
+        mutable.retain(|id| !c.manual_point_ids.contains(id));
+    }
     let mut manual = None;
     if let Some(patch) = &r.patch {
         let original = c.points.iter().find(|p| p.id == r.point_ids[0]).unwrap();
@@ -78,9 +81,10 @@ fn candidate(
             manual = Some((p.id.clone(), name.to_string()))
         } else if catalog
             || matches!(old.name_mode, None | Some(NameMode::Manual))
-            || (patch.display_names.is_some() && p.address == old.address)
+            || ((patch.display_names.is_some() || patch.upload_decimal_places.is_some())
+                && p.address == old.address)
         {
-            // 双语编辑未改变地址时保留技术名；旧请求和地址变动仍走原命名规则。
+            // 点位设置未改变地址时保留技术名；旧请求和地址变动仍走原命名规则。
             mutable.clear()
         }
         if let Some(names) = &patch.display_names {
@@ -94,8 +98,16 @@ fn candidate(
                     .insert(r.point_ids[0].clone(), names.clone());
             }
         }
+        if let Some(places) = patch.upload_decimal_places {
+            if let Some(places) = places {
+                next.point_upload_decimal_places
+                    .insert(p.id.clone(), places);
+            } else {
+                next.point_upload_decimal_places.remove(&p.id);
+            }
+        }
     }
-    validate_display_names(&next)?;
+    validate_point_settings(&next)?;
     let proven = proven_dbs(&next);
     let result = generated(
         &mut next,
@@ -110,6 +122,11 @@ fn candidate(
         Ok(rows) => (rows, vec![]),
         Err(es) => (vec![], es),
     };
+    if issues.is_empty() {
+        if let Err(code) = crate::infrastructure::plc_layout::validate_manual_points(&next, 4) {
+            issues.push(issue(&code, &r.point_ids[0]));
+        }
+    }
     for p in next.points.iter().filter(|p| ids.contains(&p.id)) {
         if r.intent == "generate" && p.name_mode == Some(NameMode::Pending) {
             issues.push(issue("point_name_pending", &p.id))
@@ -120,7 +137,7 @@ fn candidate(
                     || !(matches!(a.origin.as_str(), "manual" | "inferred")
                         || (a.origin == "catalog" && catalog_dbs.contains(&p.db_id)))
                     || a.offset
-                        .checked_add(width(&p.data_type).unwrap_or(65537))
+                        .checked_add(acquisition_width(&p.data_type).unwrap_or(65537))
                         .map(|v| {
                             v > 65536
                                 || next

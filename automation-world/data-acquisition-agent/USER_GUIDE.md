@@ -83,11 +83,29 @@ DAA creates points from DB / UDT or PLC JSON. To create a DB and points by hand,
 
 For a local example, use [minimal.db](src-tauri/tests/fixtures/source-import-minimal/minimal.db) and [minimal.udt](src-tauri/tests/fixtures/source-import-minimal/minimal.udt). Import `MinimalImport` as DB21 and check `payload.ready` BOOL `0.0`, `payload.count` INT `2`, `payload.temperature` REAL `4`, and an 8-byte DB length.
 
+#### Add one LREAL point to an existing DB
+
+1. In **Points and collection groups**, select the existing `DEV-PLC-A` and `MinimalImport · DB21`. Under **Source files and full structure → View complete structure**, expand DB21 and set **DB length (bytes)** to the actual DS length of `16`. Close the dialog and choose **Save draft** at the top.
+2. Choose **Add manual point**. Enter technical name `Lreal_Demo`, select `LREAL`, and enter byte offset `8`. Choose **Save draft** in the dialog to confirm the address. Check the table for **Manually added**, `LREAL` and `DB21 / 8`. The point starts disabled and unassigned. If the save result is unknown, reload the draft and check for the point before trying again.
+3. Choose **Edit** on the new point, select the existing `G1_1000` group, turn on **Enabled**, and save. Choose **Activate configuration** explicitly, then connect to the already-running DS instance from the workbench. Use **Point diagnosis** on the new point. For the DS ramp in this example, expect `LREAL`, good quality and a value from `11` to `30`. DS and DAA may display values from different times. For a sample, start collection and open a new entry in **Local history**.
+
+This entry is available for a complete standard DB/UDT on runtime 4. An LREAL uses eight consecutive bytes within the saved DB length. Later source updates or standard offset confirmation preserve the manual point and the saved length when the proposed layout is compatible. The point uses the existing local collection flow after activation.
+
+#### Add multiple manual points to the same DB
+
+Open **Add manual point** for a complete standard DB. Use **Add row** for each additional point and **Remove row** to remove an unsaved row. Enter the technical name, type, and zero-based byte offset for each point. For BOOL, enter a bit offset from 0 to 7. BOOL points can share a byte when they occupy different bits. For STRING, enter a capacity from 1 to 254. It occupies the full capacity plus two bytes.
+
+The type options are BOOL, BYTE, USINT, CHAR, WORD, UINT, INT, DWORD, UDINT, DINT, REAL, LREAL, and STRING. Check each address against the saved DB length at the top and the occupied range shown in the row. If the length is too small, enter the actual DB length in **View complete structure**, then choose **Save draft** at the top of the page.
+
+Choose **Save draft** once in the **Add manual point** dialog. For any highlighted error, correct the indicated row and retry the whole batch. If the save result is unknown, reload the draft from the dialog and check the entire batch. Review any missing or different points shown in the result. After saving, select the new points in the list, use the collection group's existing bulk action to assign and enable them, then save and explicitly activate the configuration.
+
 ### 2.3 Edit names, assign groups and enable
 
 1. **Check the points.** Select the right PLC and DB and check each **Technical name**, type and address. Choose **Edit** to set **Display name (Chinese)**, **Display name (English)** and **Comment** as needed, review the name preview, then choose **Save draft** in the dialog. **Save draft and edit** saves any pending draft changes first. Display names are limited to 256 UTF-8 bytes per language. Unset names stay empty. The top-bar language selector switches the displayed language. Current v2 reporting uses the technical name. Display names are used for the interface and configuration exchange.
 2. **Create a group and enable the points to collect.** Open **Collection groups and periods → Add group**, enter a name and period, and turn on the group's **Enabled** switch. Check the points in the table, then choose **Enable selected points in this group** for that group. Put enabled points from the same PLC / DB in one group. Checks persist across pages and filters, so verify the selected count.
 3. **Save and enable the PLC.** Choose **Save draft** at the top. In **PLC configuration → Edit**, turn on **Enabled** for the target PLC and choose **Save draft** in the dialog. Check the points are enabled under the right group and the page shows **Draft saved**. You can stop here if preparing configuration. To collect, continue to 2.6.
+
+For REAL and LREAL points, **Reporting decimal places** defaults to **Match PLC type**. After activation, new samples report the shortest JSON number that round-trips to the same PLC value. REAL uses 32-bit precision and LREAL uses 64-bit precision. You can select a limit of 1 to 6 decimal places per point. For LREAL, **Up to 4** reports `23.456789012345` as `23.4568`. Sample history and point diagnostics continue to show the collected value at its PLC type precision. The original JSON is available in sample details. Pending samples follow the configuration active at collection time, and retries reuse the frozen request body.
 
 To disable points, check them and choose **Disable and unassign selected points**, then use the top-level **Save draft**. Turning off **Enabled** in a single point's editor retains its group.
 

@@ -1,0 +1,9 @@
+DATA_BLOCK "Lreal501"
+{ S7_Optimized_Access := 'FALSE' }
+VAR
+  before : INT;
+  precise : LREAL;
+  after : REAL;
+END_VAR
+BEGIN
+END_DATA_BLOCK

@@ -2,6 +2,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 pub(crate) type LocalResult<T> = Result<T, String>;
+pub(crate) const UPLOAD_DECIMAL_PLACES: std::ops::RangeInclusive<u8> = 1..=6;
 pub(crate) fn id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
@@ -17,6 +18,8 @@ pub(crate) struct Configuration {
     pub plcs: Vec<Plc>,
     pub dbs: Vec<Db>,
     pub points: Vec<Point>,
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub manual_point_ids: BTreeSet<String>,
     pub groups: Vec<Group>,
     pub sources: Vec<SourceDocument>,
     pub storage: StoragePolicy,
@@ -34,6 +37,12 @@ pub(crate) struct Configuration {
         deserialize_with = "legacy_name_map"
     )]
     pub point_legacy_display_names: BTreeMap<String, String>,
+    // 上报精度随配置版本保留，Point 和本地采集值保持原有结构。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub point_upload_decimal_places: BTreeMap<String, u8>,
+    // 随激活上下文冻结。旧上下文缺少此字段时按原数值文本构造 POST。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub real_upload_format: Option<RealUploadFormat>,
 }
 impl Default for Configuration {
     fn default() -> Self {
@@ -42,14 +51,22 @@ impl Default for Configuration {
             plcs: vec![],
             dbs: vec![],
             points: vec![],
+            manual_point_ids: BTreeSet::new(),
             groups: vec![],
             sources: vec![],
             storage: StoragePolicy::default(),
             point_display_names: BTreeMap::new(),
             catalog_bindings: vec![],
             point_legacy_display_names: BTreeMap::new(),
+            point_upload_decimal_places: BTreeMap::new(),
+            real_upload_format: None,
         }
     }
+}
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum RealUploadFormat {
+    F32,
 }
 /// 显示名属于配置而非 Point/PointFact；语言、空格及 Unicode 原样保存。
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -123,19 +140,32 @@ fn legacy_name_map<'de, D: serde::Deserializer<'de>>(
     }
     d.deserialize_map(Names)
 }
-pub(crate) fn validate_display_names(c: &Configuration) -> LocalResult<()> {
-    let mut counts = BTreeMap::new();
+pub(crate) fn validate_point_settings(c: &Configuration) -> LocalResult<()> {
+    let mut definitions = BTreeMap::new();
     for point in &c.points {
-        *counts.entry(point.id.as_str()).or_insert(0usize) += 1;
+        definitions
+            .entry(point.id.as_str())
+            .or_insert((0usize, point.data_type.as_str()))
+            .0 += 1;
     }
+    let unique =
+        |id: &str| valid_id(id) && definitions.get(id).is_some_and(|(count, _)| *count == 1);
     for (id, names) in &c.point_display_names {
-        if !valid_id(id) || counts.get(id.as_str()) != Some(&1) || !names.valid() {
+        if !unique(id) || !names.valid() {
             return Err("point_display_names_invalid".into());
         }
     }
     for (id, value) in &c.point_legacy_display_names {
-        if !valid_id(id) || counts.get(id.as_str()) != Some(&1) || value.len() > 256 {
+        if !unique(id) || value.len() > 256 {
             return Err("point_display_names_invalid".into());
+        }
+    }
+    for (id, places) in &c.point_upload_decimal_places {
+        if !valid_id(id)
+            || !matches!(definitions.get(id.as_str()), Some(&(1, "REAL" | "LREAL")))
+            || !UPLOAD_DECIMAL_PLACES.contains(places)
+        {
+            return Err("point_upload_decimal_places_invalid".into());
         }
     }
     Ok(())
@@ -238,6 +268,122 @@ pub(crate) struct Point {
     pub group_id: Option<String>,
     pub address: Option<Address>,
 }
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct ManualPointRow {
+    pub name: String,
+    pub data_type: String,
+    pub byte_offset: u32,
+    pub bit_offset: Option<u8>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct ManualPointError {
+    pub error_code: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub row: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub required_length: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflict_row: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflict_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflict_first_byte: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflict_last_byte: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conflict_bit: Option<u32>,
+}
+
+impl ManualPointError {
+    pub fn at(code: &str, row: usize) -> Self {
+        Self {
+            row: Some(row),
+            ..code.into()
+        }
+    }
+}
+impl From<String> for ManualPointError {
+    fn from(error_code: String) -> Self {
+        Self {
+            error_code,
+            row: None,
+            required_length: None,
+            conflict_row: None,
+            conflict_name: None,
+            conflict_first_byte: None,
+            conflict_last_byte: None,
+            conflict_bit: None,
+        }
+    }
+}
+impl From<&str> for ManualPointError {
+    fn from(code: &str) -> Self {
+        code.to_owned().into()
+    }
+}
+
+pub(crate) fn manual_point_path(id: &str) -> String {
+    format!("__manual_{id}")
+}
+
+pub(crate) fn manual_point_width(t: &str) -> Option<u32> {
+    let width = acquisition_width(t)?;
+    if t.starts_with("STRING[") && t != format!("STRING[{}]", width - 2) {
+        return None;
+    }
+    Some(width)
+}
+
+pub(crate) fn validate_manual_point(c: &Configuration, db: &Db, p: &Point) -> LocalResult<()> {
+    if !db.complete
+        || p.db_id != db.id
+        || p.plc_id != db.plc_id
+        || !c.plcs.iter().any(|plc| plc.id == db.plc_id)
+        || c.catalog_bindings.iter().any(|b| b.local_db_id == db.id)
+        || manual_point_width(&p.data_type).is_none()
+        || !valid_id(&p.id)
+        || c.points.iter().filter(|other| other.id == p.id).count() != 1
+        || p.source_path != manual_point_path(&p.id)
+        || p.name_mode != Some(super::point_naming::NameMode::Manual)
+        || c.points.iter().any(|other| {
+            other.db_id == db.id && other.id != p.id && other.source_path == p.source_path
+        })
+    {
+        return Err("manual_point_origin_invalid".into());
+    }
+    aiis_tia_import_core::validate_manual_name(&p.name).map_err(|_| "point_name_invalid")?;
+    if c.points
+        .iter()
+        .any(|other| other.id != p.id && other.plc_id == p.plc_id && other.name == p.name)
+    {
+        return Err("point_name_conflict".into());
+    }
+    let address = p
+        .address
+        .as_ref()
+        .filter(|a| {
+            a.confirmed
+                && a.origin == "manual"
+                && !a.reason.trim().is_empty()
+                && if p.data_type == "BOOL" {
+                    a.bit.is_some_and(|bit| bit <= 7)
+                } else {
+                    a.bit.is_none()
+                }
+        })
+        .ok_or("address_invalid")?;
+    if !address
+        .offset
+        .checked_add(manual_point_width(&p.data_type).ok_or("manual_point_type")?)
+        .is_some_and(|end| end <= db.length && end <= 65536)
+    {
+        return Err("manual_point_range".into());
+    }
+    Ok(())
+}
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Group {
@@ -263,6 +409,15 @@ pub(crate) fn issue(code: &str, path: &str) -> Issue {
         file: String::new(),
     }
 }
+pub(crate) fn acquisition_width(t: &str) -> Option<u32> {
+    if t == "LREAL" {
+        Some(8)
+    } else {
+        width(t)
+    }
+}
+
+/// 原 PLC JSON 目录和旧 YAML 导入的类型宽度。
 pub(crate) fn width(t: &str) -> Option<u32> {
     match t {
         "BOOL" | "BYTE" | "USINT" | "CHAR" => Some(1),
@@ -294,7 +449,7 @@ pub(crate) fn segments(c: &Configuration, g: &Group) -> LocalResult<Vec<Segment>
         let d = c.dbs.iter().find(|d| d.id == p.db_id).ok_or("db_missing")?;
         let end = a
             .offset
-            .checked_add(width(&p.data_type).ok_or("unsupported_type")?)
+            .checked_add(acquisition_width(&p.data_type).ok_or("unsupported_type")?)
             .ok_or("address_invalid")?;
         if end > 65536 {
             return Err("address_invalid".into());
@@ -351,6 +506,22 @@ pub(crate) fn validate_for_runtime(c: &Configuration, runtime_version: u32) -> V
             BTreeSet::new()
         }
     };
+    let mut manual_points = BTreeSet::new();
+    for id in &c.manual_point_ids {
+        let p = c.points.iter().find(|p| &p.id == id);
+        let db = p.and_then(|p| c.dbs.iter().find(|d| d.id == p.db_id));
+        let result = match (p, db) {
+            (Some(p), Some(db)) if runtime_version == 4 => validate_manual_point(c, db, p),
+            _ if runtime_version != 4 => Err("manual_point_runtime".into()),
+            _ => Err("manual_point_origin_invalid".into()),
+        };
+        match result {
+            Ok(()) => {
+                manual_points.insert(id);
+            }
+            Err(code) => err(&code, id),
+        }
+    }
     if c.schema_version != 1
         || c.plcs.len() > 4
         || c.storage.quota_bytes < 128 * 1024 * 1024
@@ -558,16 +729,22 @@ pub(crate) fn validate_for_runtime(c: &Configuration, runtime_version: u32) -> V
         if !p.enabled {
             continue;
         }
-        let Some(w) = width(&p.data_type) else {
+        let Some(w) = acquisition_width(&p.data_type) else {
             err("unsupported_type", &p.id);
             continue;
         };
+        if runtime_version != 4 && p.data_type == "LREAL" {
+            err("unsupported_type", &p.id);
+        }
         if db.map(|d| !d.complete).unwrap_or(true) {
             err("incomplete_source", &p.id)
         }
         if !db
             .map(|d| {
-                catalog_dbs.contains(&d.id) || leaf_matches(&d.tree, &p.source_path, &p.data_type)
+                manual_points.contains(&p.id)
+                    || catalog_dbs.contains(&d.id)
+                    || (!c.manual_point_ids.contains(&p.id)
+                        && leaf_matches(&d.tree, &p.source_path, &p.data_type))
             })
             .unwrap_or(false)
         {

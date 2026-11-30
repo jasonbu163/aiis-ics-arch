@@ -533,3 +533,363 @@ fn offset_preview_confirm_reload_cas_and_manual_guard() {
     assert_eq!(e.configuration().unwrap().draft, saved.draft);
     e.shutdown();
 }
+
+const MANUAL_DB: &str = include_str!("../../../tests/fixtures/source-import-minimal/minimal.db");
+const MANUAL_UDT: &str = include_str!("../../../tests/fixtures/source-import-minimal/minimal.udt");
+
+fn manual_source_import(
+    view: &crate::domain::local_runtime::ConfigurationView,
+    udt: &str,
+) -> ImportRequest {
+    let mut input = req(
+        &view.draft,
+        &view.etag,
+        &[("minimal.db", MANUAL_DB), ("minimal.udt", udt)],
+    );
+    input.mappings[0].db_number = Some(21);
+    input
+}
+
+pub(super) fn manual_source_db(
+    e: &LocalEngine,
+    udt: &str,
+) -> crate::domain::local_runtime::ConfigurationView {
+    let mut initial = e.configuration().unwrap();
+    initial.draft.plcs.push(plc(1));
+    let v = e.save(initial.draft, initial.etag).unwrap();
+    confirm(e, manual_source_import(&v, udt));
+    let v = e.configuration().unwrap();
+    let db = v.draft.dbs[0].id.clone();
+    let offsets = e.offsets_at(db.clone(), Some(v.etag.clone())).unwrap();
+    e.confirm_offsets_at(
+        db,
+        offsets.iter().map(|row| row.point_id.clone()).collect(),
+        v.etag,
+        Some(offsets[0].layout_digest.clone()),
+    )
+    .unwrap()
+}
+
+#[test]
+fn manual_point_compatible_import_preserves_archive_length_and_layout() {
+    let root = profile("daa020-compatible");
+    let e = engine(&root);
+    let mut v = manual_source_db(&e, MANUAL_UDT);
+    assert_eq!(v.draft.dbs[0].length, 8);
+    assert!(!serde_json::to_value(&v.draft)
+        .unwrap()
+        .as_object()
+        .unwrap()
+        .contains_key("manualPointIds"));
+    let db = v.draft.dbs[0].id.clone();
+    v.draft.dbs[0].length = 16;
+    let v = e.save(v.draft, v.etag).unwrap();
+    let v = e
+        .add_manual_point(db.clone(), "Lreal_Demo".into(), "LREAL".into(), 8, v.etag)
+        .unwrap();
+    let manual = v.draft.points.last().unwrap().clone();
+    let old_ids: Vec<_> = v.draft.points.iter().map(|p| p.id.clone()).collect();
+    let offsets = e.offsets_at(db.clone(), Some(v.etag.clone())).unwrap();
+    assert_eq!(offsets.len(), 3);
+    assert!(offsets
+        .iter()
+        .all(|row| row.point_id != manual.id && row.db_length == 8));
+    let v = e
+        .confirm_offsets_at(
+            db.clone(),
+            offsets.iter().map(|row| row.point_id.clone()).collect(),
+            v.etag,
+            Some(offsets[0].layout_digest.clone()),
+        )
+        .unwrap();
+    assert_eq!(v.draft.dbs[0].length, 16);
+
+    // Existing manual address confirmation remains an imported point, with its original identity.
+    let mut draft = v.draft;
+    let source_address = draft.points[0].address.as_mut().unwrap();
+    source_address.origin = "manual".into();
+    source_address.reason = "verified original BOOL address".into();
+    let v = e.save(draft, v.etag).unwrap();
+    let original = v.draft.points[0].clone();
+    let archived = e
+        .storage
+        .call(true, |s| Ok(dump(&s.config, &["source_documents"])))
+        .unwrap();
+    let compatible = MANUAL_UDT.replace("count : Int;", "count : Int; // compatible comment");
+    let input = manual_source_import(&v, &compatible);
+    let result = confirm(&e, input);
+    let c = result.configuration;
+    assert_eq!(c.dbs[0].length, 16);
+    assert_eq!(
+        c.points.iter().map(|p| p.id.clone()).collect::<Vec<_>>(),
+        old_ids
+    );
+    assert_eq!(c.points[0], original);
+    assert_eq!(c.points.last().unwrap(), &manual);
+    assert_eq!(c.manual_point_ids, [manual.id.clone()].into());
+    assert!(tia_source::verify_db(&c, &c.dbs[0]).is_ok());
+    assert!(c
+        .sources
+        .iter()
+        .all(|source| digest(&source.content) == source.sha256));
+    let after = e
+        .storage
+        .call(true, |s| Ok(dump(&s.config, &["source_documents"])))
+        .unwrap();
+    assert!(archived["source_documents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|row| after["source_documents"].as_array().unwrap().contains(row)));
+
+    for (updated, expected) in [
+        (
+            MANUAL_UDT.replace("END_STRUCT", " late : Bool;\nEND_STRUCT"),
+            "manual_point_overlap",
+        ),
+        (
+            MANUAL_UDT.replace(" count : Int;", ""),
+            "leaf_removal_blocked",
+        ),
+    ] {
+        let v = e.configuration().unwrap();
+        let mut input = manual_source_import(&v, &updated);
+        let plan = e.import_selected(input.clone()).unwrap();
+        assert!(
+            !plan.can_confirm && plan.issues.iter().any(|i| i.code == expected),
+            "{:?}",
+            plan.issues
+        );
+        assert_eq!(plan.configuration, v.draft);
+        input.confirm = true;
+        input.stage = Some("confirm".into());
+        input.preview_token = plan.preview_token;
+        assert_eq!(
+            e.import_selected(input).err().as_deref(),
+            Some("source_import_blocked")
+        );
+        assert_eq!(e.configuration().unwrap().etag, v.etag);
+    }
+    e.shutdown();
+}
+
+#[test]
+fn manual_point_preview_rejects_proposed_addresses_even_when_current_addresses_are_disjoint() {
+    let root = profile("daa020-layout-proposal");
+    let e = engine(&root);
+    let extended = MANUAL_UDT.replace("END_STRUCT", " late : Bool;\nEND_STRUCT");
+    let mut v = manual_source_db(&e, &extended);
+    v.draft.dbs[0].length = 18;
+    let db_id = v.draft.dbs[0].id.clone();
+    let late = v
+        .draft
+        .points
+        .iter_mut()
+        .find(|p| p.source_path == "payload.late")
+        .unwrap();
+    let late_id = late.id.clone();
+    let addr = late.address.as_mut().unwrap();
+    addr.offset = 16;
+    addr.origin = "manual".into();
+    addr.reason = "actual BOOL moved to byte 16".into();
+    let mut v = e.save(v.draft, v.etag).unwrap();
+    let before = v.etag.clone();
+    let late = v.draft.points.iter_mut().find(|p| p.id == late_id).unwrap();
+    late.address.as_mut().unwrap().confirmed = false;
+    let unconfirmed = e.save(v.draft, v.etag).unwrap();
+    assert_ne!(unconfirmed.etag, before);
+    assert!(
+        matches!(e.add_manual_point(db_id.clone(), "Lreal_Demo".into(), "LREAL".into(), 8, unconfirmed.etag.clone()), Err(code) if code == "manual_point_overlap")
+    );
+    let mut v = e.configuration().unwrap();
+    v.draft
+        .points
+        .iter_mut()
+        .find(|p| p.id == late_id)
+        .unwrap()
+        .address
+        .as_mut()
+        .unwrap()
+        .confirmed = true;
+    let v = e.save(v.draft, v.etag).unwrap();
+    let saved = e
+        .add_manual_point(
+            db_id.clone(),
+            "Lreal_Demo".into(),
+            "LREAL".into(),
+            8,
+            v.etag,
+        )
+        .unwrap();
+    assert!(
+        matches!(e.offsets_at(db_id.clone(), Some(saved.etag.clone())), Err(code) if code == "manual_point_overlap")
+    );
+    assert!(e
+        .confirm_offsets_at(db_id, vec![late_id], saved.etag.clone(), None)
+        .is_err());
+    assert_eq!(e.configuration().unwrap().etag, saved.etag);
+    e.shutdown();
+}
+
+#[test]
+fn manual_point_name_is_immutable_for_bulk_generation_and_required_in_draft_guard() {
+    let root = profile("daa020-manual-name");
+    let e = engine(&root);
+    let mut v = manual_source_db(&e, MANUAL_UDT);
+    let db = v.draft.dbs[0].id.clone();
+    let plc_id = v.draft.plcs[0].id.clone();
+    v.draft.dbs[0].length = 24;
+    let v = e.save(v.draft, v.etag).unwrap();
+    let v = e
+        .add_manual_point(
+            db.clone(),
+            "DB21_payload_late_Bool".into(),
+            "LREAL".into(),
+            16,
+            v.etag,
+        )
+        .unwrap();
+    let manual = v.draft.points.last().unwrap().clone();
+    let request = crate::domain::point_naming::NameRequest {
+        expected_etag: v.etag.clone(),
+        plc_id: plc_id.clone(),
+        point_ids: vec![manual.id.clone()],
+        intent: "generate".into(),
+        patch: None,
+    };
+    let p = e.preview_point_names(request.clone()).unwrap();
+    assert!(p.can_confirm && p.unchanged);
+    assert_eq!(p.rows[0].proposed_name, manual.name);
+    assert_eq!(p.rows[0].proposed_mode, manual.name_mode);
+    let added_leaf = MANUAL_UDT.replace("END_STRUCT", " late : Bool;\nEND_STRUCT");
+    let request = manual_source_import(&v, &added_leaf);
+    let plan = e.import_selected(request).unwrap();
+    assert!(
+        !plan.can_confirm && plan.issues.iter().any(|i| i.code == "point_name_conflict"),
+        "{:?}",
+        plan.issues
+    );
+    let other_db = MANUAL_DB.replace("MinimalImport", "OtherImport");
+    let mut input = req(
+        &v.draft,
+        &v.etag,
+        &[("other.db", &other_db), ("minimal.udt", MANUAL_UDT)],
+    );
+    input.mappings[0].db_number = Some(22);
+    confirm(&e, input);
+    let v = e.configuration().unwrap();
+    let other = v.draft.points.iter().find(|p| p.db_id != db).unwrap();
+    assert!(!other.enabled);
+    assert!(
+        matches!(e.add_manual_point(db.clone(), other.name.clone(), "LREAL".into(), 8, v.etag.clone()), Err(code) if code == "point_name_conflict")
+    );
+    let mut forged = v.draft.clone();
+    forged.manual_point_ids.remove(&manual.id);
+    assert!(
+        matches!(e.save(forged, v.etag.clone()), Err(code) if code == "manual_point_origin_invalid")
+    );
+    let mut short = v.draft.clone();
+    short.dbs[0].length = 23;
+    assert!(matches!(e.save(short, v.etag.clone()), Err(code) if code == "manual_point_range"));
+    let mut deleted = v.draft.clone();
+    deleted.plcs.clear();
+    deleted.points.clear();
+    deleted.dbs.clear();
+    deleted.sources.clear();
+    let deleted = e.save(deleted, v.etag).unwrap();
+    assert!(deleted.draft.manual_point_ids.is_empty());
+    e.shutdown();
+
+    let mut old = super::delivery_tests::legacy(3);
+    let root = old.dir.parent().unwrap().to_path_buf();
+    old.clean_exit().unwrap();
+    drop(old);
+    let e = engine(&root);
+    assert!(!e.manual_point_available().unwrap());
+    let v = e.configuration().unwrap();
+    assert!(v.draft.manual_point_ids.is_empty());
+    assert!(
+        matches!(e.add_manual_point(db, manual.name, "LREAL".into(), 8, v.etag), Err(code) if code == "manual_point_runtime")
+    );
+    e.shutdown();
+}
+
+#[test]
+fn manual_batch_preserves_mixed_points_when_imported_layout_is_confirmed_again() {
+    let root = profile("daa020-r2-mixed");
+    let e = engine(&root);
+    let mut v = manual_source_db(&e, MANUAL_UDT);
+    let db_id = v.draft.dbs[0].id.clone();
+    v.draft.dbs[0].length = 272;
+    let v = e.save(v.draft, v.etag).unwrap();
+    let row = |name: &str, data_type: &str, byte_offset, bit_offset| ManualPointRow {
+        name: name.into(),
+        data_type: data_type.into(),
+        byte_offset,
+        bit_offset,
+    };
+    let v = e
+        .add_manual_points(
+            db_id.clone(),
+            vec![
+                row("AdjacentBit", "BOOL", 0, Some(1)),
+                row("ByteGap", "BYTE", 1, None),
+                row("BoundaryText", "STRING[254]", 16, None),
+            ],
+            v.etag,
+        )
+        .unwrap();
+    let mut expected = v.draft.points.clone();
+    assert_eq!(v.draft.manual_point_ids.len(), 3);
+
+    let error = e
+        .add_manual_points(
+            db_id.clone(),
+            vec![
+                row("AllowedBit", "BOOL", 0, Some(7)),
+                row("OverlapsStringTail", "BOOL", 271, Some(1)),
+            ],
+            v.etag.clone(),
+        )
+        .err()
+        .unwrap();
+    assert_eq!(error.error_code, "manual_point_overlap");
+    assert_eq!(error.row, Some(2));
+    assert_eq!(error.conflict_name.as_deref(), Some("BoundaryText"));
+    assert_eq!(e.configuration().unwrap().draft, v.draft);
+
+    let compatible = MANUAL_UDT.replace("count : Int;", "count : Int; // r2 same structure");
+    let result = confirm(&e, manual_source_import(&v, &compatible));
+    expected
+        .iter_mut()
+        .find(|point| point.source_path == "payload.count")
+        .unwrap()
+        .comment = "r2 same structure".into();
+    assert_eq!(result.configuration.points, expected);
+    let v = e.configuration().unwrap();
+    let offsets = e.offsets_at(db_id.clone(), Some(v.etag.clone())).unwrap();
+    let v = e
+        .confirm_offsets_at(
+            db_id,
+            offsets
+                .iter()
+                .map(|offset| offset.point_id.clone())
+                .collect(),
+            v.etag,
+            Some(offsets[0].layout_digest.clone()),
+        )
+        .unwrap();
+    assert_eq!(v.draft.dbs[0].length, 272);
+    assert_eq!(v.draft.points, expected);
+    let colliding = MANUAL_UDT.replace("ready : Bool;", "ready : Bool;\n imported_bit : Bool;");
+    let preview = e
+        .import_selected(manual_source_import(&v, &colliding))
+        .unwrap();
+    assert!(!preview.can_confirm);
+    assert!(preview
+        .issues
+        .iter()
+        .any(|issue| issue.code == "manual_point_overlap"));
+    assert_eq!(e.configuration().unwrap().draft, v.draft);
+    e.shutdown();
+}

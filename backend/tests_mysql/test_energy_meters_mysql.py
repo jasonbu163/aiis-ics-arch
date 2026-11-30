@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 
 from app.equipment_observation.api import routes
+from app.equipment_observation.models import EnergySamplingGroup
 from database import get_db
 from tests.test_energy_public_reads import HISTORY, LATEST, seed_samples
 from tests.test_energy_registered_ingest import ADMIN, MANAGE, OPERATOR, WRITE, batch, install_auth, metrics
@@ -47,6 +48,11 @@ async def test_meter_migration_permissions_and_atomic_updates(target, monkeypatc
     assert snapshot(engine) == original
     code, log = migrate(SUCCESSOR)
     assert code == 0, log
+
+    # 旧迁移的独立验收完成，补齐当前 API 创建指标/曲线所需的目录表。
+    EnergySamplingGroup.__table__.create(engine)
+    with engine.begin() as db:
+        db.execute(text("INSERT INTO energy_sampling_groups (group_key, name_zh, name_en) VALUES ('electricity', '电力', 'Electricity')"))
 
     async_engine = create_async_engine(async_url)
     sessions = async_sessionmaker(async_engine, expire_on_commit=False, autoflush=False)

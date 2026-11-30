@@ -796,3 +796,40 @@ fn physical_reimport_requires_new_point_confirmation_before_real_apply() {
         .contains_key(&71));
     assert!(app.shutdown());
 }
+
+#[test]
+fn lreal_remains_unsupported_in_ds_tia_import() {
+    let root = PathBuf::from(std::env::var_os("DS_TEST_RUN_ROOT").expect("owned root"))
+        .join(configuration::uuid());
+    let service = Configuration::new(Arc::new(Store::open(&root).unwrap()));
+    let initial = service.get().unwrap();
+    let mut workspace = initial.workspace;
+    let instance_id = configuration::uuid();
+    workspace.instances.push(
+        serde_json::from_value(json!({"id":instance_id,"name":"LREAL compatibility","port":30102}))
+            .unwrap(),
+    );
+    service.save(SaveIntent {
+        expected_etag: initial.etag,
+        workspace,
+        confirm_points: vec![],
+    }).unwrap();
+    let before = service.get().unwrap();
+    let intent = ImportIntent {
+        expected_etag: before.etag.clone(),
+        instance_id,
+        files: vec![ImportFile {
+            input_id: "batch".into(),
+            name: "lreal.db".into(),
+            lineage_id: None,
+            bytes: include_bytes!("../../../data-acquisition-agent/src-tauri/tests/fixtures/source-import-lreal/lreal.db.txt").to_vec(),
+        }],
+        bindings: vec![binding(None, 0, 501)],
+    };
+    let analyzed = source_import::analyze(&service, intent.clone()).unwrap();
+    assert_eq!(analyzed.declarations[0]["issues"], json!(["unsupported_type"]));
+    assert!(source_import::preview(&service, intent).err().unwrap().starts_with("unsupported_type"));
+    assert_eq!(service.get().unwrap().workspace, before.workspace);
+    drop(service);
+    std::fs::remove_dir_all(root).unwrap();
+}

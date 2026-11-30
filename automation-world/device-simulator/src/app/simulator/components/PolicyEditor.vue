@@ -50,6 +50,12 @@
           <el-input-number data-testid="rule-halfPeriodMs" :model-value="modelValue.rule.halfPeriodMs" :min="100" @update:model-value="rulePatch({halfPeriodMs:Number($event)})" />
         </el-form-item>
       </template>
+      <el-form-item v-if="isFloat(dataType) && modelValue.rule.kind !== 'toggle'" :label="t('simulator.ruleDecimalPlaces')">
+        <el-select data-testid="rule-decimal-places" :model-value="modelValue.rule.decimalPlaces ?? 'unrestricted'" @update:model-value="rulePatch({decimalPlaces: typeof $event === 'number' ? $event : undefined})">
+          <el-option value="unrestricted" :label="t('simulator.ruleDecimalPlacesDefault')" />
+          <el-option v-for="places in MAX_FLOAT_DECIMAL_PLACES + 1" :key="places" :value="places - 1" :label="String(places - 1)" />
+        </el-select>
+      </el-form-item>
     </div>
     <el-alert :title="t('simulator.editing.modeLinkHint')" type="info" :closable="false" />
     <el-alert v-if="invalid" :title="t('simulator.errors.typed_value_invalid')" type="error" :closable="false" />
@@ -59,7 +65,7 @@
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { Policy, Rule } from '../../../services/deviceSimulator';
-import { defaultScalar, modeChange, parseScalar } from '../policyEditing';
+import { defaultScalar, isFloat, MAX_FLOAT_DECIMAL_PLACES, modeChange, parseScalar } from '../policyEditing';
 const props = defineProps<{ modelValue: Policy; dataType?: string }>();
 const emit = defineEmits<{ 'update:modelValue': [value: Policy]; validity: [valid: boolean] }>();
 const { t } = useI18n();

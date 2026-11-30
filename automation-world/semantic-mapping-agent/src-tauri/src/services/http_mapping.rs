@@ -159,7 +159,11 @@ impl HttpMappingService {
         if observations.exiting {
             return Err("SMA_HTTP_EXITING".into());
         }
-        observations.pending = if preview.request.is_some() {
+        observations.pending = if let Some(request) = &mut preview.request {
+            request.body_text = Some(
+                serde_json::to_string_pretty(&request.body)
+                    .map_err(|_| "SMA_HTTP_REQUEST_INVALID")?,
+            );
             preview.token = Some(uuid::Uuid::new_v4().to_string());
             Some(Confirmable {
                 key,

@@ -2,7 +2,7 @@
 
 [中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Request and response vectors](examples/reads.json) · [Specification](../../../../plans/ARCH-ENERGY-003-public-energy-reads/spec.md) · [Provider](../../../../backend/app/equipment_observation/services/energy_public_reads.py)
 
-Use these read-only endpoints on the controlled internal network. Neither GET requires or consults `Authorization`. The registered batch POST is also token-free. The older `POST /api/v1/integration/energy/samples` at the same path as the new history GET still requires its machine Bearer token. Web and administration APIs retain user Bearer authentication and their original permission checks. [Registered batch write](../energy-registered-ingest-v1/README.md) · [Existing Bearer write](../equipment-observation-v2/README.md)
+Use these read-only endpoints on the controlled internal network. The public GETs do not require or consult `Authorization`. The registered batch POST is also token-free. The older `POST /api/v1/integration/energy/samples` at the same path as the new history GET still requires its machine Bearer token. Web and administration APIs retain user Bearer authentication and their original permission checks. [Registered batch write](../energy-registered-ingest-v1/README.md) · [Existing Bearer write](../equipment-observation-v2/README.md)
 
 | Endpoint with `/api/v1` prefix | Parameters and behavior |
 | --- | --- |
@@ -55,3 +55,11 @@ while True:
 ## SMA mapping example
 
 For a fixed meter and group, request `/api/v1/integration/energy/latest?meterId=meter-02&groupKey=electricity`, use `/data` as the response root, and map the number at `/items/0/values/activePower`. Use `/items/0/observedAt` and `/items/0/quality` for the timestamp and quality. This query returns at most one item. An empty array or omitted metric is missing data. Select both meter and group when identifying one entry, since a meter can have several groups. [SMA mapping implementation](../../../../automation-world/semantic-mapping-agent/src-tauri/src/domain/http_mapping/mod.rs)
+
+## Task usage
+
+`GET /api/v1/integration/energy/task-usage?taskNo=TASK-0042` accepts optional `meterId`, `groupKey` and `metricKey` filters. They intersect, match case-sensitively and accept UTF-8 identifiers of 1–64 characters without surrounding whitespace or Unicode Category C characters. The required task number is normalized as on registered writes. A valid unmatched query returns the normalized `taskNo` and empty `items`. A missing task number or invalid filter returns 422 `invalid_request`. An explicitly invalid task number returns 422 `invalid_task`. Unavailable energy dependencies or target identity return 503 `not_ready`, using the `equipment_observation.` prefix.
+
+Each item covers one meter, group and numeric metric. Items sort by those three keys in UTF-8 order. Cumulative usage uses the first and last samples with confirmed continuity. Another task or an unassigned sample in that window yields `task_boundary`. Interval usage sums contiguous stored intervals and checks overlaps by actual interval edges. Instantaneous metrics expose readings. `state` is `observed`, `incomplete` or `reading`. The latest reading requires good quality and agreement across all task samples at its latest group timestamp. Missing amount, bounds, reading, timestamp or unit render as `null`. Times use six fractional digits and `+08:00`.
+
+For SMA, set all three scope filters to get at most one item. Map `/data/items/0/amount`, `/data/items/0/latest` and `/data/items/0/latestObservedAt`. Preserve numeric zero. An empty array or null value represents missing data. [Task query vectors](examples/task-usage.json)

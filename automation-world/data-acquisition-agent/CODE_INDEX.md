@@ -7,15 +7,21 @@ This index identifies the DAA catalog-import and catalog-export slices and their
 | [plc_catalog.rs](src-tauri/src/domain/plc_catalog.rs) | Strict single-PLC JSON parsing, complete S7 layout checks and catalog source / point binding verification. |
 | [catalog_import.rs](src-tauri/src/services/catalog_import.rs) | One-new-PLC planning, source SHA and target / ETag-bound preview and confirmation. |
 | [catalog_export.rs service](src-tauri/src/services/catalog_export.rs) | Saved-draft / active-revision PLC previews, source and binding validation, and atomic non-overwriting file export. |
-| [local_configuration.rs](src-tauri/src/domain/local_configuration.rs) | Local configuration and runtime eligibility, including the validated catalog branch. |
-| [local_configuration.rs service](src-tauri/src/services/local_configuration.rs) | Draft CAS and protection of catalog-derived facts against ordinary edits. |
-| [local_point_naming.rs](src-tauri/src/services/local_point_naming.rs) | Existing name-preview flow, with unchanged catalog addresses and restricted catalog edits. |
+| [local_configuration.rs](src-tauri/src/domain/local_configuration.rs) | Local configuration, manual point provenance, runtime eligibility, and per-point REAL/LREAL reporting precision. |
+| [local_configuration.rs service](src-tauri/src/services/local_configuration.rs) | Draft CAS, atomic mixed-type manual entry in a saved DB, and source and catalog identity protection. |
+| [plc_layout.rs](src-tauri/src/infrastructure/plc_layout.rs) | Standard source layout and manual point address reservations. |
+| [reconcile.rs](src-tauri/src/infrastructure/tia_source/reconcile.rs) | Archived DB/UDT verification and source updates that preserve manual points. |
+| [local_point_naming.rs](src-tauri/src/services/local_point_naming.rs) | Point editor preview and confirmation, including the floating-point reporting setting and catalog edit restrictions. |
+| [local_sample.rs](src-tauri/src/domain/local_sample.rs) | Captured sample structure and PLC-type round-trip display for REAL and LREAL. |
+| [sample_upload.rs](src-tauri/src/domain/sample_upload.rs) | v2 POST body construction with REAL/LREAL formatting and decimal limits from the collection revision, plus receipt validation. |
 | [configuration.rs](src-tauri/src/infrastructure/local_store/configuration.rs) | Configuration and archive transactions, historical identity checks and catalog archive verification. |
-| [local_acquisition.rs](src-tauri/src/commands/local_acquisition.rs) | Named local Tauri IPC adapters; no direct database or device access. |
+| [local_acquisition.rs](src-tauri/src/commands/local_acquisition.rs) | Named local Tauri IPC adapters, including batch `daa_add_manual_points` and the single-point compatibility command. |
+| [ManualPointDialog.vue](src/app/plc/components/ManualPointDialog.vue) | Single or mixed-type manual point entry, reserved address display, and row diagnostics. |
 | [catalog_export.rs command](src-tauri/src/commands/catalog_export.rs) | Export IPC adapters and native directory selection bound to the preview token. |
 | [CatalogImportDialog.vue](src/app/plc/components/CatalogImportDialog.vue) | File selection, complete catalog preview and explicit target confirmation. |
 | [CatalogExportDialog.vue](src/app/plc/components/CatalogExportDialog.vue) | Saved-version and PLC selection, export preview, directory confirmation and per-instance results. |
 | [useLocalAcquisitionConsole.ts](src/console/composables/useLocalAcquisitionConsole.ts) | Shared draft / preview state, local IPC and unknown-result recovery. |
+| [Points and collection groups](src/app/plc/views/points/index.vue) | Manual LREAL form, provenance display, point editing and read-only diagnosis. |
 | [catalog_import_tests.rs](src-tauri/src/infrastructure/local_store/catalog_import_tests.rs) | Synthetic SQLite import, CAS, conflict, rollback, activation and editor checks. |
 | [catalog_export_tests.rs](src-tauri/src/infrastructure/local_store/catalog_export_tests.rs) | Synthetic SQLite export, conflict, active-version and historical sample / queue isolation checks. |
 | [local_delivery_tests.rs](src-tauri/src/services/local_delivery_tests.rs) | Captured simulated v2 transport and existing delivery regressions; no real POST. |

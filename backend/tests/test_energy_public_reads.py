@@ -155,7 +155,7 @@ def test_public_openapi_snapshot_and_sample_vectors():
     runtime = app.openapi()["paths"]
     published = json.loads((CONTRACT / "openapi.json").read_text(encoding="utf-8"))
     assert published["servers"] == [{"url": "/api/v1"}]
-    assert set(published["paths"]) == {LATEST, HISTORY}
+    assert set(published["paths"]) == {LATEST, HISTORY, "/integration/energy/task-usage"}
     for path in (LATEST, HISTORY):
         operation = runtime["/api/v1" + path]["get"]
         assert published["paths"][path] == {"get": operation}

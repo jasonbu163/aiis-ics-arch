@@ -6,8 +6,9 @@ use ds_runtime::{
         plc_catalog::{self, Target},
     },
     services::{
+        apply::{self, ApplyConfirmation, ApplyIntent},
         catalog_export,
-        catalog_import::{self, CancelIntent, ConfirmIntent, PreviewIntent},
+        catalog_import::{self, CancelIntent, ConfirmIntent, DetachIntent, PreviewIntent},
         configuration::SaveIntent,
         layout::{self, LayoutIntent},
         naming::{self, NamesIntent},
@@ -82,6 +83,212 @@ fn finish(app: &App, p: &ds_runtime::services::configuration::Preview) {
         .confirm(&p.kind, &p.token, &p.expected_etag, &p.candidate_sha256)
         .unwrap();
 }
+
+#[test]
+fn explicit_detach_keeps_loaded_revision_and_allows_a_new_lreal_in_db21() {
+    let root = root();
+    let path = root.join("source.json");
+    let bytes = serde_json::to_vec(&document("data_acquisition_agent")).unwrap();
+    fs::write(&path, &bytes).unwrap();
+    let app = App::open(&root.join("profile")).unwrap();
+    let file = choose(&app, &path);
+    confirm(&app, &file, &preview(&app, &file, 32194).unwrap()).unwrap();
+
+    let mut draft = app.configuration.get().unwrap();
+    let instance = &mut draft.workspace.instances[0];
+    let id = instance.id.clone();
+    let db = &mut instance.dbs[0];
+    let db_id = db.id.clone();
+    db.enabled = true;
+    for point in &mut db.points {
+        point.enabled = true;
+    }
+    db.points[2].policy = serde_json::from_value(json!({
+        "mode":"fixed", "owner":"rule", "initial":19.75,
+        "rule":{"kind":"fixed", "fixedValue":23.4567, "decimalPlaces":4}
+    }))
+    .unwrap();
+    let point_ids: Vec<_> = db.points.iter().map(|p| p.id.clone()).collect();
+    app.configuration
+        .save(SaveIntent {
+            expected_etag: draft.etag,
+            workspace: draft.workspace,
+            confirm_points: point_ids.clone(),
+        })
+        .unwrap();
+
+    let confirm_layout_and_names = |ids: Vec<String>| {
+        let p = layout::preview(
+            &app.configuration,
+            LayoutIntent {
+                expected_etag: app.configuration.get().unwrap().etag,
+                instance_id: id.clone(),
+                db_id: db_id.clone(),
+                method: "manual".into(),
+                reason: "synthetic DB21 layout".into(),
+            },
+        )
+        .unwrap();
+        finish(&app, &p);
+        let p = naming::preview(
+            &app.configuration,
+            NamesIntent {
+                expected_etag: app.configuration.get().unwrap().etag,
+                instance_id: id.clone(),
+                point_ids: ids,
+                address_only: false,
+            },
+        )
+        .unwrap();
+        finish(&app, &p);
+    };
+    confirm_layout_and_names(point_ids.clone());
+    let before = app.configuration.get().unwrap();
+    let revision = app
+        .configuration
+        .store
+        .publish(&before.etag)
+        .unwrap()
+        .revision_id
+        .unwrap();
+    let old_snapshot = app
+        .configuration
+        .store
+        .revision_snapshot(&revision)
+        .unwrap();
+    let apply_preview = apply::preview(
+        &app,
+        ApplyIntent {
+            expected_etag: before.etag.clone(),
+            instance_id: id.clone(),
+            revision_id: revision.clone(),
+            retention: "preserve_compatible_hold".into(),
+        },
+    )
+    .unwrap();
+    apply::confirm(
+        &app,
+        ApplyConfirmation {
+            instance_id: id.clone(),
+            expected_etag: apply_preview.expected_etag,
+            token: apply_preview.token,
+            candidate_sha256: apply_preview.candidate_sha256,
+            impact_sha256: apply_preview.details["impactSha256"]
+                .as_str()
+                .unwrap()
+                .into(),
+        },
+    )
+    .unwrap();
+
+    let before = app.configuration.get().unwrap();
+    let mut expanded = before.workspace.clone();
+    expanded.instances[0].dbs[0].length = 16;
+    assert_eq!(
+        app.configuration
+            .save(SaveIntent {
+                expected_etag: before.etag.clone(),
+                workspace: expanded,
+                confirm_points: vec![]
+            })
+            .unwrap_err(),
+        "catalog_binding_invalid"
+    );
+    let detach = || {
+        catalog_import::preview_detach(
+            &app.configuration,
+            DetachIntent {
+                expected_etag: before.etag.clone(),
+                instance_id: id.clone(),
+            },
+        )
+        .unwrap()
+    };
+    let cancelled = detach();
+    app.configuration.finish_preview(&cancelled.token);
+    assert_eq!(
+        app.configuration
+            .confirm(
+                &cancelled.kind,
+                &cancelled.token,
+                &cancelled.expected_etag,
+                &cancelled.candidate_sha256
+            )
+            .unwrap_err(),
+        "preview_not_found"
+    );
+    assert_eq!(app.configuration.get().unwrap().workspace, before.workspace);
+    let candidate = detach();
+    assert_eq!(candidate.details["instanceId"], id);
+    assert_eq!(candidate.details["pointCount"], 4);
+    finish(&app, &candidate);
+
+    let after = app.configuration.get().unwrap();
+    let original = &before.workspace.instances[0];
+    let manual = &after.workspace.instances[0];
+    assert_eq!(manual.id, original.id);
+    assert_eq!(manual.port, original.port);
+    assert!(manual.catalog.is_none());
+    assert!(manual.dbs.iter().all(|db| db.manual));
+    assert_eq!(after.workspace.source_versions[0].bytes, bytes);
+    for (old, new) in original.dbs[0].points.iter().zip(&manual.dbs[0].points) {
+        let mut expected = old.clone();
+        expected.manual = true;
+        expected.source_path.clear();
+        assert_eq!(*new, expected);
+    }
+    assert!(ds_runtime::domain::layout::compile(manual).is_ok());
+
+    let lreal_id = uuid();
+    let mut editable = after.workspace;
+    let db21 = &mut editable.instances[0].dbs[0];
+    db21.length = 16;
+    db21.points.push(
+        serde_json::from_value(json!({
+            "id":lreal_id, "manual":true, "name":"Lreal_Demo", "dataType":"LREAL", "byte":8,
+            "manualReason":"eight additional bytes", "policy":{"initial":1.2345678901234567}
+        }))
+        .unwrap(),
+    );
+    app.configuration
+        .save(SaveIntent {
+            expected_etag: after.etag,
+            workspace: editable,
+            confirm_points: vec![],
+        })
+        .unwrap();
+    let ids = point_ids.into_iter().chain([lreal_id]).collect::<Vec<_>>();
+    confirm_layout_and_names(ids.clone());
+    let current = app.configuration.get().unwrap();
+    app.configuration
+        .save(SaveIntent {
+            expected_etag: current.etag,
+            workspace: current.workspace,
+            confirm_points: ids,
+        })
+        .unwrap();
+    let current = app.configuration.get().unwrap();
+    assert!(ds_runtime::domain::layout::compile(&current.workspace.instances[0]).is_ok());
+    assert_eq!(current.latest_revision.as_deref(), Some(revision.as_str()));
+    assert_eq!(
+        app.configuration.store.selections().unwrap()[0].revision_id,
+        revision
+    );
+    assert_eq!(
+        app.instance(&id).unwrap().context.owner.loaded_revision(),
+        revision
+    );
+    assert_eq!(
+        app.configuration
+            .store
+            .revision_snapshot(&revision)
+            .unwrap()
+            .payload,
+        old_snapshot.payload
+    );
+    assert!(app.shutdown());
+}
+
 #[test]
 fn both_producers_save_reopen_and_export_preserve_external_identities() {
     for producer in ["device_simulator", "data_acquisition_agent"] {

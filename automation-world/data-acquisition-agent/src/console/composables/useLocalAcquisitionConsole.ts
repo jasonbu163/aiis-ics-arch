@@ -4,6 +4,7 @@ import { ElMessageBox } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import { bootstrap, localCall, LocalCommandError, type Configuration, type ConfigurationView, type Snapshot, type StartupState, type ImportPreview, type Source, type Offset, type Point, type PointDisplayNames, type Operation, type History, type RawSample, type LogRow, type Identification, type BlockMapping, type NameRequest, type NamePreview, type CatalogConnection, type CatalogInput, type CatalogPreview, previewPointNames, confirmPointNames } from '../../services/localAcquisition';
 import * as facts from '../../services/factsDelivery';
+import { addManualPoints, type ManualPointsInput } from '../../services/localAcquisition';
 import { historyBoundary } from '../time';
 export const localConsoleKey: InjectionKey<LocalConsole> = Symbol('daa-local-owner');
 export type LocalConsole = ReturnType<typeof useLocalAcquisitionConsole>;
@@ -239,7 +240,10 @@ export function useLocalAcquisitionConsole() {
 
     const selectedNameIds = ref<string[]>([]), namePreview = ref<NamePreview | null>(null), namePreviewOpen = ref(false), namePreviewBusy = ref(false), namePage = ref(1), namePageSize = ref(10), pointPageSize = ref(20);
     const pointEditUnknown = ref(false), catalogUnknown = ref(false);
-    const mutationUnknown = computed(() => pointEditUnknown.value || catalogUnknown.value);
+    const manualPointUnknown = ref<ManualPointsInput | null>(null);
+    const manualPointDifferences = ref<number[]>([]);
+    const manualPointRowError = ref<LocalCommandError | null>(null);
+    const mutationUnknown = computed(() => pointEditUnknown.value || catalogUnknown.value || !!manualPointUnknown.value);
     let nameInput: NameRequest | null = null, nameEpoch = 0;
     let nameTimer: ReturnType<typeof setTimeout> | undefined;
     const pagedNames = computed(() => namePreview.value?.rows.slice((namePage.value - 1) * namePageSize.value, namePage.value * namePageSize.value) ?? []);
@@ -254,10 +258,10 @@ export function useLocalAcquisitionConsole() {
             const result = await previewPointNames(input); nameInput = input; namePreview.value = result; namePage.value = 1; namePreviewOpen.value = true;
         });
     }
-    function stagePointEdit(point: Point | null, displayNames?: PointDisplayNames) {
+    function stagePointEdit(point: Point | null, displayNames?: PointDisplayNames, uploadDecimalPlaces?: number | null) {
         invalidateNames(); if (!point || !view.value || !available || mutationUnknown.value) return;
         const epoch = nameEpoch;
-        const input: NameRequest = { expectedEtag: view.value.etag, plcId: point.plcId, pointIds: [point.id], intent: 'edit', patch: { name: point.name, comment: point.comment, enabled: point.enabled, groupId: point.groupId, address: clone(point.address), ...(displayNames ? { displayNames: clone(displayNames) } : {}) } };
+        const input: NameRequest = { expectedEtag: view.value.etag, plcId: point.plcId, pointIds: [point.id], intent: 'edit', patch: { name: point.name, comment: point.comment, enabled: point.enabled, groupId: point.groupId, address: clone(point.address), uploadDecimalPlaces, ...(displayNames ? { displayNames: clone(displayNames) } : {}) } };
         namePreviewBusy.value = true;
         nameTimer = setTimeout(async () => {
             try { const result = await previewPointNames(input); if (epoch === nameEpoch) { nameInput = input; namePreview.value = result; } }
@@ -413,7 +417,82 @@ export function useLocalAcquisitionConsole() {
             refreshing = false;
         }
     }
-    async function reload() { invalidateNames(); await perform(async () => { accept(await localCall<ConfigurationView>('daa_get_configuration')); preview.value = null; offsets.value = []; }); }
+    function compareManualPoints(config: Configuration, input: ManualPointsInput) {
+        const plcId = config.dbs.find(db => db.id === input.dbId)?.plcId;
+        const names = new Map(config.points.filter(point => point.plcId === plcId).map(point => [point.name, point]));
+        const manualIds = new Set(config.manualPointIds);
+        return input.rows.map(row => {
+            const point = names.get(row.name);
+            if (!point) return { status: 'absent' } as const;
+            if (manualIds.has(point.id) && point.dbId === input.dbId && point.dataType === row.dataType
+                && point.address?.offset === row.byteOffset && point.address?.confirmed
+                && (point.address.bit ?? undefined) === row.bitOffset) return { status: 'found', point } as const;
+            return { status: 'different' } as const;
+        });
+    }
+    function revealManualPoint(id: string) {
+        query.value = '';
+        pointPage.value = Math.floor(Math.max(0, points.value.findIndex(p => p.id === id)) / pointPageSize.value) + 1;
+    }
+    async function reload() {
+        invalidateNames();
+        await perform(async () => {
+            const current = await localCall<ConfigurationView>('daa_get_configuration');
+            accept(current);
+            preview.value = null;
+            offsets.value = [];
+            if (manualPointUnknown.value) {
+                const rows = compareManualPoints(current.draft, manualPointUnknown.value);
+                if (rows[0]?.status === 'found' && rows.every(row => row.status === 'found')) {
+                    manualPointUnknown.value = null;
+                    manualPointDifferences.value = [];
+                    revealManualPoint(rows[0].point.id);
+                    notice.value = 'manual_point_found';
+                } else if (rows.every(row => row.status === 'absent')
+                    && current.draft.dbs.some(db => db.id === manualPointUnknown.value?.dbId)) {
+                    manualPointUnknown.value = null;
+                    manualPointDifferences.value = [];
+                    notice.value = 'manual_point_absent';
+                } else {
+                    manualPointDifferences.value = rows.flatMap((row, index) => row.status === 'found' ? [] : [index + 1]);
+                    error.value = 'manual_point_mismatch';
+                }
+            }
+        });
+    }
+    async function saveManualPoints(input: ManualPointsInput) {
+        const current = view.value;
+        if (!current || !input.rows.length || dirty.value || mutationUnknown.value
+            || input.dbId !== selectedDb.value || !dbs.value.some(d => d.id === input.dbId && d.plcId === selectedPlc.value)) return false;
+        let saved = false;
+        await perform(async () => {
+            manualPointRowError.value = null;
+            manualPointDifferences.value = [];
+            try {
+                const result = await addManualPoints({ ...input, expectedEtag: current.etag });
+                const rows = compareManualPoints(result.draft, input);
+                const first = rows[0];
+                if (first.status !== 'found' || rows.some(row => row.status !== 'found')) throw new Error('manual_point_result_unknown');
+                accept(result);
+                preview.value = null;
+                offsets.value = [];
+                revealManualPoint(first.point.id);
+                notice.value = 'saved';
+                saved = true;
+            } catch (e) {
+                const rejected = ['draft_conflict', 'invalid_request', 'request_limits', 'db_missing', 'manual_point_runtime',
+                    'manual_point_empty', 'manual_point_type', 'manual_point_origin_invalid', 'manual_point_layout_unknown',
+                    'manual_point_range', 'manual_point_overlap', 'address_invalid', 'point_name_invalid', 'point_name_conflict',
+                    'catalog_derived_conflict', 'source_identity_conflict', 'source_hash_mismatch', 'source_derived_conflict',
+                    'point_source_mismatch', 'incomplete_source', 'optimized_access_unknown',
+                    'configuration_limits', 'configuration_capacity', 'configuration_busy', 'plc_limits'];
+                if (e instanceof LocalCommandError && e.row) manualPointRowError.value = e;
+                else if (!(e instanceof LocalCommandError) || e.commitUnknown || !rejected.includes(e.message)) manualPointUnknown.value = input;
+                throw e;
+            }
+        });
+        return saved;
+    }
     // Candidate stays detached until Rust/CAS returns a committed configuration.
     async function saveCandidate(candidate: Configuration) {
         invalidateNames();
@@ -472,6 +551,15 @@ export function useLocalAcquisitionConsole() {
         if (draft.value.pointLegacyDisplayNames) {
             for (const point of draft.value.points.filter(p => p.plcId === id)) delete draft.value.pointLegacyDisplayNames[point.id];
             if (!Object.keys(draft.value.pointLegacyDisplayNames).length) delete draft.value.pointLegacyDisplayNames;
+        }
+        if (draft.value.pointUploadDecimalPlaces) {
+            for (const point of draft.value.points.filter(p => p.plcId === id)) delete draft.value.pointUploadDecimalPlaces[point.id];
+            if (!Object.keys(draft.value.pointUploadDecimalPlaces).length) delete draft.value.pointUploadDecimalPlaces;
+        }
+        if (draft.value.manualPointIds) {
+            const removed = new Set(draft.value.points.filter(p => p.plcId === id).map(p => p.id));
+            draft.value.manualPointIds = draft.value.manualPointIds.filter(pointId => !removed.has(pointId));
+            if (!draft.value.manualPointIds.length) delete draft.value.manualPointIds;
         }
         if (draft.value.catalogBindings) {
             draft.value.catalogBindings = draft.value.catalogBindings.filter(binding => !dbIds.has(binding.localDbId));
@@ -706,5 +794,5 @@ export function useLocalAcquisitionConsole() {
         if (nameTimer) clearTimeout(nameTimer);
         closeDiagnostic();
     });
-    return reactive({ startup, startupBusy, startupError, startupSaved, loadStartup, saveStartup, factsReadMode, factsReadFrom, factsReadTo, factsReadPage, factsReadError, openFactsRead, deliveryKind, deliveryState, deliverySaveError, deliverySnapshotError, delivery, deliverySettings, deliveryPage, deliveryPageSize, deliveryPageNumber, deliveryCursors, deliveryDialog, deliveryDetail, sourceMaterial, loadDeliveries, deliveryControl, editDelivery, saveDelivery, inspectDelivery, rebindDelivery, showSourceMaterial, previewFacts, testFacts, selectedPoints, preparePointEdit, finishPointEdit, selectedNameIds, namePreview, namePreviewOpen, namePreviewBusy, pointEditUnknown, catalogUnknown, mutationUnknown, catalogDialogOpen, catalogPreview, catalogTarget, catalogConfirmed, catalogAsNew, openCatalog, closeCatalog, readCatalogFile, previewCatalog, confirmCatalog, namePage, namePageSize, pagedNames, pointPageSize, closeNames, invalidateNames, toggleNamePoint, previewNames, stagePointEdit, confirmNames, sourcePreviewOpen, offsetPreviewOpen, sourceStructureOpen, identification, mappings, importPage, importPageSize, importRows, pagedImportRows, invalidateImport, changeImportTarget, available, editing, dirty, confirmAction, conflictVersion, snapshotError, selectedTargets, bootstrap, view, draft, snapshot, busy, error, notice, selectedPlc, selectedDb, query, pointPage, preview, offsets, sources, history, historyFilter, historyPage, historyPageSize, historyPreviousAvailable, historyNextAvailable, historyPreviousBounded, raw, rawSampleId, logs, label, plcs, dbs, groups, points, pagedPoints, perform, refresh, reload, save, saveCandidate, activate, addPlc, removePlc, addGroup, removeGroup, plcDiagnostic, startDiagnostic, closeDiagnostic, control, readFiles, importSources, infer, address, manual, bulk, loadHistory, inspect, loadLogs, state, formatBytes });
+    return reactive({ startup, startupBusy, startupError, startupSaved, loadStartup, saveStartup, factsReadMode, factsReadFrom, factsReadTo, factsReadPage, factsReadError, openFactsRead, deliveryKind, deliveryState, deliverySaveError, deliverySnapshotError, delivery, deliverySettings, deliveryPage, deliveryPageSize, deliveryPageNumber, deliveryCursors, deliveryDialog, deliveryDetail, sourceMaterial, loadDeliveries, deliveryControl, editDelivery, saveDelivery, inspectDelivery, rebindDelivery, showSourceMaterial, previewFacts, testFacts, selectedPoints, preparePointEdit, finishPointEdit, selectedNameIds, namePreview, namePreviewOpen, namePreviewBusy, pointEditUnknown, catalogUnknown, manualPointUnknown, manualPointDifferences, manualPointRowError, mutationUnknown, saveManualPoints, catalogDialogOpen, catalogPreview, catalogTarget, catalogConfirmed, catalogAsNew, openCatalog, closeCatalog, readCatalogFile, previewCatalog, confirmCatalog, namePage, namePageSize, pagedNames, pointPageSize, closeNames, invalidateNames, toggleNamePoint, previewNames, stagePointEdit, confirmNames, sourcePreviewOpen, offsetPreviewOpen, sourceStructureOpen, identification, mappings, importPage, importPageSize, importRows, pagedImportRows, invalidateImport, changeImportTarget, available, editing, dirty, confirmAction, conflictVersion, snapshotError, selectedTargets, bootstrap, view, draft, snapshot, busy, error, notice, selectedPlc, selectedDb, query, pointPage, preview, offsets, sources, history, historyFilter, historyPage, historyPageSize, historyPreviousAvailable, historyNextAvailable, historyPreviousBounded, raw, rawSampleId, logs, label, plcs, dbs, groups, points, pagedPoints, perform, refresh, reload, save, saveCandidate, activate, addPlc, removePlc, addGroup, removeGroup, plcDiagnostic, startDiagnostic, closeDiagnostic, control, readFiles, importSources, infer, address, manual, bulk, loadHistory, inspect, loadLogs, state, formatBytes });
 }

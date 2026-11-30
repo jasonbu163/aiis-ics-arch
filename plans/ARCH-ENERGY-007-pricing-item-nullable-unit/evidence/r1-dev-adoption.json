@@ -1,0 +1,123 @@
+{
+  "task": "ARCH-ENERGY-007",
+  "revision": "r1",
+  "scope": "local dev",
+  "recordedAt": "2026-11-27T08:17:38+08:00",
+  "databaseBefore": {
+    "endpoint": "127.0.0.1:3307",
+    "schema": "industrial_level_2_system",
+    "mysqlVersion": "8.4.6",
+    "serverUuidSha256": "ac2319a3fdc8255b61b8d7d1d02ae64f13f818c656edad50da5a10d8a8dc7e55",
+    "revision": "6d2e8c4a1b70",
+    "unit": [
+      "varchar(128)",
+      "utf8mb4",
+      "utf8mb4_0900_ai_ci",
+      null,
+      "",
+      "",
+      "NO"
+    ]
+  },
+  "runtimeBefore": {
+    "backendSupervisorPid": 26182,
+    "backendListenerPids": [
+      26182,
+      71079
+    ],
+    "frontendPid": 98598
+  },
+  "source": {
+    "branch": "main",
+    "head": "f0c5e396b01fb109b2c0d84f3d00ebd201eede34",
+    "paths": 16,
+    "patchSha256": "f8194fa47c84653fa9ee68b46eecd9666caa508215c4dd6a0529924f77621298",
+    "manifestSha256": "6b4876643011a3388268b492bbc0456255d4c38b7fb79e28ba0450ecb355d2a5",
+    "integratedInFormalWorkingTree": true,
+    "commitCreated": false,
+    "postimageDigestsVerified": 16
+  },
+  "dumpClient": "mysqldump  Ver 8.4.6 for Linux on aarch64 (MySQL Community Server - GPL)",
+  "backup": {
+    "path": "/Users/jason/Desktop/DreamCode/aiis-ics-arch/backend/data/dev-backups/arch-energy-007-r1-adoption.tYIfGb/dev-before-32ab7e787d26.sql",
+    "sha256": "e1b866528b83ab6df5de64e5824c34fd5444b9fe219162176eea78a9143f6eb0",
+    "bytes": 2035442,
+    "tableCount": 71,
+    "rows": 2506,
+    "triggerCount": 3,
+    "revision": "6d2e8c4a1b70",
+    "perTableCountsVerified": true,
+    "restoreDrill": false,
+    "clientPreflight": "Host mysqldump 9.3 used an unavailable INFORMATION_SCHEMA.LIBRARIES query. The verified 8.4.6 client from the same target container succeeded before downtime."
+  },
+  "databaseAfter": {
+    "endpoint": "127.0.0.1:3307",
+    "schema": "industrial_level_2_system",
+    "mysqlVersion": "8.4.6",
+    "serverUuidSha256": "ac2319a3fdc8255b61b8d7d1d02ae64f13f818c656edad50da5a10d8a8dc7e55",
+    "revision": "32ab7e787d26",
+    "unit": [
+      "varchar(128)",
+      "utf8mb4",
+      "utf8mb4_0900_ai_ci",
+      null,
+      "",
+      "",
+      "YES"
+    ]
+  },
+  "pricingComparison": {
+    "energy_price_hour_meta": {
+      "rows": 1,
+      "sha256": "714814c9c44de0813465e1a46ddbd8b85a25819ba1cd7b1101eb92c0b7165e4a"
+    },
+    "energy_price_item_hours": {
+      "rows": 1,
+      "sha256": "8ce66002d100ea1131e7f649fce8d4d3165201d67890bfc03eb2d663834e7901"
+    },
+    "projects": {
+      "rows": 4,
+      "normalizedEmptyStrings": 0,
+      "allOtherFieldsMatched": true
+    }
+  },
+  "restart": {
+    "launcherPid": 22051,
+    "log": "/Users/jason/Desktop/DreamCode/aiis-ics-arch/backend/logs/arch-energy-007-dev-restart-tYIfGb.log"
+  },
+  "runtimeAfter": {
+    "backendSupervisorPid": 22053,
+    "backendListenerPids": [
+      22053,
+      22057
+    ],
+    "frontendPid": 98598
+  },
+  "serviceRestoredAt": "2026-11-27T08:14:57+08:00",
+  "verification": "dev_adopted",
+  "proxyReads": {
+    "origin": "http://127.0.0.1:5190",
+    "authenticatedBusinessReads": {
+      "/api/v1/energy/pricing/items": 200,
+      "/api/v1/energy/pricing/current": 200,
+      "/api/v1/energy/pricing/hours": 200
+    },
+    "pricingItemCount": 4,
+    "currentCardCount": 4,
+    "historyColumnCount": 4,
+    "latestHistoryRows": 1,
+    "datedHistoryRows": 1,
+    "checkedAgainstSql": true,
+    "businessWrites": 0
+  },
+  "browser": {
+    "origin": "http://localhost:5190",
+    "observed": [
+      "单价项目配置四条记录，工业用水编辑显示新版可清空单位提示，以取消关闭",
+      "四个现价卡，工业用水 3.6，上海时间 2026-11-26 11:39:24",
+      "最近一条历史 2026-11-26 11:00，价格详情与现价一致"
+    ],
+    "businessWrites": 0
+  },
+  "frontendFocusedTestsPassed": 9
+}

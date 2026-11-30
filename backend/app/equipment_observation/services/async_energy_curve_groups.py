@@ -6,6 +6,7 @@ from ..domain import identifier, reject
 from ..models import EnergyCurveGroup
 from ..profile import allowed_meter
 from .energy_meters import effective_profile
+from .energy_sampling_groups import require_enabled
 from .write_sources import commit
 
 
@@ -30,10 +31,12 @@ async def list_groups(db, profile, user, meter, *, enabled_only):
     return [_data(row) for row in await crud.list_groups(db, meter_ids, enabled_only)]
 
 
-async def _validate(db, profile, user, values):
+async def _validate(db, profile, user, values, *, new_reference):
     meter = identifier(values["meter_id"])
     group = identifier(values["group_key"])
     allowed_meter(profile, user, meter)
+    if new_reference:
+        await require_enabled(db, group)
     for field in ("title_zh", "title_en"):
         values[field] = values[field].strip()
     if not values["title_zh"] and not values["title_en"]:
@@ -58,7 +61,7 @@ async def create(db, profile, user, item):
     key = identifier(item.curve_group_key)
     values = item.model_dump(exclude={"curve_group_key"})
     values["series"] = [entry.model_dump(by_alias=True) for entry in item.series]
-    await _validate(db, profile, user, values)
+    await _validate(db, profile, user, values, new_reference=True)
     row = EnergyCurveGroup(curve_group_key=key, **values)
     db.add(row)
     try:
@@ -89,7 +92,8 @@ async def patch(db, profile, user, key, item):
     allowed_meter(profile, user, row.meter_id)
     values = {field: getattr(row, field) for field in _FIELDS}
     values.update(changes)
-    await _validate(db, profile, user, values)
+    changed_reference = (values["meter_id"], values["group_key"]) != (row.meter_id, row.group_key)
+    await _validate(db, profile, user, values, new_reference=changed_reference)
     for field, value in values.items():
         setattr(row, field, value)
     result = _data(row)

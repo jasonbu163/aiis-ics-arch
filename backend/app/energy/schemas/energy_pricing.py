@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
+from pydantic import BeforeValidator, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
 
 from app.energy.schemas.energy_price import (
     OUTPUT_ZONE, PriceInput, exact_price, json_safe_validation_input,
@@ -13,6 +13,7 @@ from common.schema_base import ApiSchema
 
 ItemKey = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
 ItemText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
+UnitText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=128)]
 SortOrder = Annotated[int, Field(strict=True, ge=-(2**53 - 1), le=2**53 - 1)]
 
 
@@ -20,9 +21,14 @@ class PricingItemPatch(ApiSchema):
     model_config = ConfigDict(extra="forbid")
     name_zh: ItemText | None = None
     name_en: ItemText | None = None
-    unit: ItemText | None = None
+    unit: UnitText | None = None
     sort_order: SortOrder | None = None
     enabled: bool | None = Field(default=None, strict=True)
+
+    @field_validator("unit")
+    @classmethod
+    def blank_unit_as_null(cls, value):
+        return value or None
 
     @field_validator("name_zh", "name_en", mode="before")
     @classmethod
@@ -37,7 +43,6 @@ class PricingItemPatch(ApiSchema):
 
 class PricingItemCreate(PricingItemPatch):
     item_key: ItemKey
-    unit: ItemText
     sort_order: SortOrder = 0
     enabled: bool = Field(default=True, strict=True)
 
@@ -89,11 +94,18 @@ class PricingHourWrite(PriceInput):
         return None if value == "" else value
 
 
+def null_unit_as_empty_string(value):
+    return "" if value is None else value
+
+
+ResponseUnit = Annotated[str, BeforeValidator(null_unit_as_empty_string)]
+
+
 class PricingItem(ApiSchema):
     item_key: str
     name_zh: str | None
     name_en: str | None
-    unit: str
+    unit: ResponseUnit
     sort_order: int
     enabled: bool
 
@@ -118,7 +130,7 @@ class CurrentPrice(PriceValue):
     item_key: str
     name_zh: str | None
     name_en: str | None
-    unit: str
+    unit: ResponseUnit
 
 
 class PricingHour(ApiSchema):

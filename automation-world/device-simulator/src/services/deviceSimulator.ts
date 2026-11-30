@@ -12,6 +12,7 @@ export interface Rule {
     phase: number;
     seed: string;
     halfPeriodMs: number;
+    decimalPlaces?: number;
 }
 export interface Policy {
     mode?: 'hold' | 'fixed' | 'ramp' | 'sine' | 'random' | 'toggle' | null;
@@ -84,6 +85,7 @@ export interface Instance {
     policy: Policy;
     dbs: Db[];
     namesConfirmation: string | null;
+    catalog?: Json;
 }
 export interface SourceVersion {
     versionId: string;
@@ -168,6 +170,7 @@ export interface RuntimePoint {
     name: string;
     dataType: string;
     value: Json;
+    displayValue?: string | null;
     pointSeq: string;
     source: number;
     updatedNs: string;
@@ -332,3 +335,5 @@ export const chooseCatalogImport = () => call<ImportCatalogFile | 'cancelled'>('
 export const previewCatalogImport = (payload:{fileToken:string;expectedEtag:string;host:string;port:number;rack:number;slot:number;connectionConfirmed:boolean}) => call<Preview>('ds_catalog_import_preview', operation(payload));
 export const confirmCatalogImport = (fileToken:string, preview:Preview) => call<SaveResult>('ds_catalog_import_confirm', operation({fileToken, token:preview.token, expectedEtag:preview.expectedEtag, candidateSha256:preview.candidateSha256}));
 export const cancelCatalogImport = (fileToken:string) => call('ds_catalog_import_cancel', operation({fileToken}));
+export const previewCatalogDetach = (expectedEtag: string, instanceId: string) => call<Preview>('ds_catalog_detach_preview', operation({expectedEtag, instanceId}));
+export const confirmCatalogDetach = (preview: Preview) => call<SaveResult>('ds_catalog_detach_confirm', operation({token:preview.token, expectedEtag:preview.expectedEtag, candidateSha256:preview.candidateSha256}));

@@ -8,7 +8,7 @@ from ..consumption_domain import ConsumerError
 from ..crud import async_consumption as consumption_crud
 from ..crud import async_v2 as crud
 from ..crud import async_source_registry as registry
-from ..v2_domain import V2Error, public_points, real_number, validate_times, wire_time
+from ..v2_domain import FLOAT_TYPES, V2Error, public_points, real_number, validate_times, wire_time
 
 
 def receipt(sample, outcome):
@@ -140,7 +140,8 @@ def latest_item(row, source_type):
     return {
         'pointId': row.point_id.decode('utf-8'),
         'name': row.point_name or row.point_id.decode('utf-8'), 'dataType': row.data_type,
-        'value': real_number(row.value_json) if row.data_type == 'REAL' and row.quality == 'good' else row.value_json,
+        'value': real_number(row.value_json, row.data_type)
+        if row.data_type in FLOAT_TYPES and row.quality == 'good' else row.value_json,
         'quality': row.quality, 'reason': row.reason,
         'observedAt': wire_time(row.observed_at), 'instanceId': row.instance_id.decode('utf-8'),
         'sourceGeneration': row.source_generation.decode('utf-8'), 'sourceSeq': str(row.source_seq),

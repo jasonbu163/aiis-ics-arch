@@ -1,10 +1,7 @@
-"""单价稳定内置项目键与上海时间边界。"""
+"""单价上海时间边界。"""
 from datetime import datetime, timezone
 
 from app.energy.schemas.energy_price import OUTPUT_ZONE, canonical_hour_start, history_bounds
-
-
-BUILTIN_ITEMS = ("electric", "hydrogen", "argon")
 
 
 def storage_time(instant):

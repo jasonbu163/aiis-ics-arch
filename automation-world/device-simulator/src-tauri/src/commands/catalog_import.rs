@@ -1,6 +1,8 @@
-//! 原生文件选择与目录导入薄桥；前端不能提交文件系统路径。
+//! 目录导入与解除绑定的桌面 IPC，文件选择由原生对话框完成。
 use super::*;
-use ds_runtime::services::catalog_import::{self, CancelIntent, ConfirmIntent, PreviewIntent};
+use ds_runtime::services::catalog_import::{
+    self, CancelIntent, ConfirmIntent, DetachIntent, PreviewIntent,
+};
 use tauri_plugin_dialog::DialogExt;
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -70,6 +72,43 @@ pub async fn ds_catalog_import_cancel(
         false,
         "ds_catalog_import_cancel",
         catalog_import::cancel,
+    )
+    .await)
+}
+
+#[tauri::command]
+pub async fn ds_catalog_detach_preview(
+    s: State<'_, Desktop>,
+    request: dto::Operation<DetachIntent>,
+) -> Result<Reply, String> {
+    Ok(operation(
+        s.runtime.clone(),
+        request,
+        false,
+        "ds_catalog_detach_preview",
+        |app, p| runtime_queries::value(catalog_import::preview_detach(&app.configuration, p)?),
+    )
+    .await)
+}
+
+#[tauri::command]
+pub async fn ds_catalog_detach_confirm(
+    s: State<'_, Desktop>,
+    request: dto::Operation<dto::Confirmation>,
+) -> Result<Reply, String> {
+    Ok(operation(
+        s.runtime.clone(),
+        request,
+        true,
+        "ds_catalog_detach_confirm",
+        |app, p| {
+            runtime_queries::value(app.configuration.confirm(
+                "catalog_detach",
+                &p.token,
+                &p.expected_etag,
+                &p.candidate_sha256,
+            )?)
+        },
     )
     .await)
 }

@@ -215,8 +215,11 @@ fn offset_and_full_structure_golden() {
     .unwrap();
     assert_eq!(c.dbs[0].length, 10);
     let old = c.points.clone();
+    let real_id = &old.iter().find(|p| p.data_type == "REAL").unwrap().id;
+    c.point_upload_decimal_places.insert(real_id.clone(), 4);
     let txt = include_str!("../../../tests/fixtures/local-acquisition/flat.db")
-        .replace(" b0 : Bool;", " extra : Bool;\n b0 : Bool;");
+        .replace(" b0 : Bool;", " extra : Bool;\n b0 : Bool;")
+        .replace("realValue : Real;", "realValue : DInt;");
     let changed = tia_source::plan(
         &c,
         &crate::domain::source_import::ImportRequest {
@@ -240,6 +243,10 @@ fn offset_and_full_structure_golden() {
         },
     )
     .unwrap();
+    assert!(!changed
+        .configuration
+        .point_upload_decimal_places
+        .contains_key(real_id));
     for pt in &old {
         let new = changed
             .configuration
@@ -1116,12 +1123,23 @@ fn connection_test_restores_intent_and_point_diagnosis_keeps_ledger_empty() {
     e.request(vec![target.clone()], "connection", true, rev, None)
         .unwrap();
     thread::sleep(Duration::from_millis(1100));
-    e.request(vec![target.clone()], "diagnose", false, rev, Some(point))
-        .unwrap();
+    e.request(
+        vec![target.clone()],
+        "diagnose",
+        false,
+        rev,
+        Some(point.clone()),
+    )
+    .unwrap();
     thread::sleep(Duration::from_millis(80));
     let op = e.operations.lock().unwrap().back().unwrap().clone();
     assert_eq!(op.phase, "applied");
-    assert!(op.result.unwrap()["points"].is_object());
+    let result = op.result.unwrap();
+    assert_eq!(result["realDisplayValue"], "1.2345679");
+    assert_eq!(
+        result["points"]["1"][&point]["value"],
+        json!(f32::from_bits(0x3f9e0652) as f64)
+    );
     assert!(e.states.lock().unwrap()[&target].connected);
     assert!(e.history(HistoryQuery::default()).unwrap()["items"]
         .as_array()

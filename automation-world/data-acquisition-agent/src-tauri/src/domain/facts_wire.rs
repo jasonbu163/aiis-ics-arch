@@ -265,6 +265,14 @@ fn definition_check(d: &Value) -> Result<()> {
     Ok(())
 }
 pub(crate) fn value_check(f: &Value) -> Result<()> {
+    check_value(f, false)
+}
+
+pub(crate) fn value_check_v2(f: &Value) -> Result<()> {
+    check_value(f, true)
+}
+
+fn check_value(f: &Value, allow_lreal: bool) -> Result<()> {
     keys_exact(
         f,
         &["definition", "value", "observedAt", "quality", "reason"],
@@ -295,6 +303,7 @@ pub(crate) fn value_check(f: &Value) -> Result<()> {
         "BOOL" | "BYTE" | "USINT" | "CHAR" => Some(1),
         "INT" | "UINT" | "WORD" => Some(2),
         "DINT" | "UDINT" | "DWORD" | "REAL" => Some(4),
+        "LREAL" if allow_lreal => Some(8),
         _ => string_max.map(|n| n + 2),
     };
     let address = &d["address"];
@@ -338,6 +347,9 @@ pub(crate) fn value_check(f: &Value) -> Result<()> {
             .map(|n| (-2147483648..=2147483647).contains(&n))
             .unwrap_or(false),
         "UDINT" | "DWORD" => value.as_u64().map(|n| n <= 4294967295).unwrap_or(false),
+        "LREAL" => value
+            .as_number()
+            .is_some_and(|n| n.as_str().parse::<f64>().is_ok_and(f64::is_finite)),
         "REAL" => {
             if let Value::Number(n) = value {
                 let n = pf::decimal(&n.to_string())?;

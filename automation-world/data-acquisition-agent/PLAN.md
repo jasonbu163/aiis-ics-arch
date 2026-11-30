@@ -6,6 +6,7 @@ This PLAN owns DAA implementation tasks. The [AW PLAN](../PLAN.md) owns cross-pr
 
 | Task ID | Status | Spec | Latest fact / next gate |
 | --- | --- | --- | --- |
+| DAA-020 | `qa_passed` (r2) · `qa_passed` (r1) | [Manual Entry of DS Points](plans/DAA-020-manual-lreal-point/spec.md) | Independent Verification passed. Human Owner acceptance pending. [Independent Verification](plans/DAA-020-manual-lreal-point/checklist.md) |
 | DAA-019 | `qa_passed` (r3 docs); r2 `qa_blocked` | [r3 bidirectional JSON (closeout)](plans/DAA-019-plc-json-bidirectional/spec.md) | QA2 blocked on historical and same-import evidence; [checklist](plans/DAA-019-plc-json-bidirectional/checklist.md). Closeout document review passed; Human Owner final acceptance pending. |
 | DAA-018 | `qa_passed` (r4 docs); r3 `qa_blocked` | [r4 bilingual names (closeout)](plans/DAA-018-bilingual-point-display-names/spec.md) | QA2 verified the preview-bypass rework; mandatory native checks remain paused after an isolation incident. Closeout document review passed; Human Owner final acceptance pending. |
 | DAA-017 | `qa_passed` (r5) | [r5 import spec](plans/DAA-017-plc-json-import/spec.md) | QA2 passed after the corrected DS→DAA native joint retest; Human Owner acceptance is pending. |

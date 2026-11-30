@@ -132,7 +132,7 @@ pub(crate) fn collect(
             .find(|d| d.id == point.db_id)
             .ok_or("db_missing")?;
         let a = point.address.as_ref().ok_or("address_required")?;
-        let n = width(&point.data_type).ok_or("unsupported_type")?;
+        let n = acquisition_width(&point.data_type).ok_or("unsupported_type")?;
         let mut b = Vec::new();
         let mut quality = "good".to_string();
         let mut observed = started.clone();

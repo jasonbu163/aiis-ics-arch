@@ -27,8 +27,8 @@ function initial() {
     return {etag:'e1',issues:[],active:null,loaded:null,used:null,previous:null,phase:'loaded',draft:{schemaVersion:1,plcs:[{id:'A',name:'A'},{id:'B',name:'B'}],dbs:[{id:'DB71',plcId:'A',number:71,name:'Alpha'},{id:'DB88',plcId:'A',number:88,name:'Beta'},{id:'B-DB71',plcId:'B',number:71,name:'Other'}],groups:[{id:'fast',plcId:'A',name:'Fast_500',intervalMs:500,enabled:true},{id:'slow',plcId:'A',name:'Slow_1000',intervalMs:1000,enabled:true}],points,sources:[],storage:{}}};
 }
 async function fixture(t) {
-    const server={view:initial(),calls:[],previews:[],failSave:null,failConfirm:null,failReload:null,operations:[],diagnose:null,testConnection:null,readFacts:null};
-    const service={bootstrap:{localStorage:true,origin:'fixture'},LocalCommandError,
+    const server={view:initial(),calls:[],previews:[],failSave:null,failConfirm:null,failReload:null,manualFailure:null,operations:[],diagnose:null,testConnection:null,readFacts:null};
+    const service={bootstrap:{localStorage:true,origin:'fixture',manualPointAvailable:true},LocalCommandError,
         async localCall(command,request) {
             server.calls.push({command,request:clone(request??null)});
             if(command==='daa_get_configuration') {
@@ -46,6 +46,26 @@ async function fixture(t) {
             }
             throw Error('unexpected test IPC: '+command);
         },
+        async addManualPoints(request) {
+            server.calls.push({command:'daa_add_manual_points',request:clone(request)});
+            assert.equal(request.expectedEtag,server.view.etag);
+            const failure=server.manualFailure;
+            if(failure && !failure.afterCommit) throw failure.error;
+            const ids = server.view.draft.manualPointIds ??= [];
+            const rows = request.rows.slice(0, failure?.commitCount ?? request.rows.length);
+            for (const row of rows) {
+                const id = 'manual-' + ids.length;
+                ids.push(id);
+                server.view.draft.points.push({
+                    id, plcId:'A', dbId:request.dbId, name:row.name, dataType:row.dataType,
+                    sourcePath:'__manual_' + id, groupId:null, enabled:false, comment:'',
+                    address:{offset:row.byteOffset,bit:row.bitOffset ?? null,origin:'manual',confirmed:true}
+                });
+            }
+            server.view.etag='e'+(Number(server.view.etag.slice(1))+1);
+            if(failure) throw failure.error;
+            return clone(server.view);
+        },
         async previewPointNames(request) {
             server.previews.push(clone(request));assert.equal(request.expectedEtag,server.view.etag);
             return {canConfirm:true,rows:[],readiness:[],previewToken:'owned-token'};
@@ -53,12 +73,17 @@ async function fixture(t) {
         async confirmPointNames(request) {
             if(server.failConfirm) { const error=server.failConfirm;server.failConfirm=null;throw error; }
             assert.equal(request.expectedEtag,server.view.etag);
-            const {displayNames,...patch}=clone(request.patch);
+            const {displayNames,uploadDecimalPlaces,...patch}=clone(request.patch);
             Object.assign(server.view.draft.points.find(p=>p.id===request.pointIds[0]),patch);
             if(displayNames) {
                 const names=server.view.draft.pointDisplayNames??={};
                 if(displayNames['zh-CN']||displayNames['en-US']) names[request.pointIds[0]]=displayNames;
                 else delete names[request.pointIds[0]];
+            }
+            if(uploadDecimalPlaces!==undefined) {
+                const settings=server.view.draft.pointUploadDecimalPlaces??={};
+                if(uploadDecimalPlaces===null) delete settings[request.pointIds[0]];
+                else settings[request.pointIds[0]]=uploadDecimalPlaces;
             }
             server.view.etag='e'+(Number(server.view.etag.slice(1))+1);
             return clone(server.view);
@@ -144,6 +169,7 @@ test('point names are edited independently and an absent address stays absent',a
     const preview=server.previews.at(-1);
     assert.equal(preview.patch.address,null);
     assert.deepEqual(preview.patch.displayNames,{'zh-CN':' 中文 ','en-US':' English '});
+    assert.equal('uploadDecimalPlaces' in preview.patch,false);
     assert.equal(server.view.draft.pointDisplayNames,undefined);
     assert.equal(await local.confirmNames(),true);
     assert.equal(server.view.draft.points[0].address,null);
@@ -151,6 +177,27 @@ test('point names are edited independently and an absent address stays absent',a
     assert.deepEqual(server.view.draft.pointDisplayNames.p0,{'zh-CN':' 中文 ','en-US':' English '});
     assert.equal('displayNames' in server.view.draft.points[0],false);
 });
+for (const dataType of ['REAL', 'LREAL']) {
+    test(`${dataType} upload places are initialized from the draft, confirmed, and cleared by unrestricted`,async t=>{
+        const f=await fixture(t), {local,server}=f, script=mountLocalScript(t,f);
+        server.view.draft.points[1].dataType=dataType;
+        await local.reload();
+        await script.editLocalPoint(local.draft.points[1]);
+        assert.equal(script.pointEditorUploadPlaces.value,'unrestricted');
+        script.pointEditorUploadPlaces.value=4;
+        await new Promise(resolve=>setTimeout(resolve,220));
+        assert.equal(server.previews.at(-1).patch.uploadDecimalPlaces,4);
+        assert.equal(await local.confirmNames(),true);
+        assert.equal(local.draft.pointUploadDecimalPlaces.p1,4);
+        await script.editLocalPoint(local.draft.points[1]);
+        assert.equal(script.pointEditorUploadPlaces.value,4);
+        script.pointEditorUploadPlaces.value='unrestricted';
+        await new Promise(resolve=>setTimeout(resolve,220));
+        assert.equal(server.previews.at(-1).patch.uploadDecimalPlaces,null);
+        assert.equal(await local.confirmNames(),true);
+        assert.equal(local.draft.pointUploadDecimalPlaces.p1,undefined);
+    });
+}
 test('overlong UTF-8 names cannot reuse a valid preview and cancellation does not save',async t=>{
     const f=await fixture(t), {local,server}=f, script=mountLocalScript(t,f);
     await script.editLocalPoint(local.draft.points[0]);
@@ -316,6 +363,19 @@ function completedDiagnosis(operation, point, value, quality = 'good', reason = 
         }
     };
 }
+
+test('point diagnosis uses the Rust REAL display text from the current result', async t => {
+    const { local, server, script, point } = await diagnosisFixture(t);
+    const op = pendingDiagnosis('op-real');
+    server.diagnose = () => diagnosisReply(op);
+    await script.startPointDiagnosis(point);
+    const completed = completedDiagnosis(op, { ...point, dataType: 'REAL' }, 23.45669937133789);
+    completed.result.realDisplayValue = '23.4567';
+    server.operations = [completed];
+    await local.refresh();
+    assert.equal(script.pointDiagnosis.value.reading.value, '23.4567');
+    assert.equal(completed.result.points[71][point.id].value, 23.45669937133789);
+});
 
 test('point diagnosis follows this click and renders false and zero from the active definition', async t => {
     const { local, server, script, point } = await diagnosisFixture(t);
@@ -524,4 +584,82 @@ test('PLC test and diagnosis translations have symmetric keys and timeout placeh
             assert.deepEqual(zh[section][key].match(/\{[^}]+\}/g), en[section][key].match(/\{[^}]+\}/g));
         }
     }
+});
+
+const manualRows = [
+    { name: 'ManualFlag', dataType: 'BOOL', byteOffset: 8, bitOffset: 1 },
+    { name: 'ManualText', dataType: 'STRING[1]', byteOffset: 9 },
+];
+
+async function manualFixture(t) {
+    const f = await fixture(t);
+    Object.assign(f.server.view.draft.dbs[0], { complete: true, length: 8, sourceId: 's' });
+    f.server.view.draft.sources = [{ id: 's', name: 'alpha.db' }];
+    await f.local.reload();
+    return f;
+}
+
+test('manual point entry uses the saved DB and sends one mixed batch without activation', async t => {
+    const f = await manualFixture(t), { local, server } = f;
+    const s = mountLocalScript(t, f);
+    assert.equal(s.manualDb.value, undefined);
+    local.selectedDb = 'DB71';
+    assert.equal(s.manualDb.value.name, 'Alpha');
+    s.openManualPoint();
+    assert.equal(local.editing, true);
+    assert.equal(s.manualScope.value.length, 8);
+    s.cancelManualPoint();
+    local.draft.dbs[0].length = 16;
+    s.openManualPoint();
+    assert.equal(s.manualEditor.value, false);
+    assert.equal(await local.saveManualPoints({dbId:'DB71', rows:manualRows}), false);
+    await local.save();
+    s.openManualPoint();
+    assert.equal(s.manualScope.value.length, 16);
+    assert.equal(await local.saveManualPoints({dbId:'DB71', rows:manualRows}), true);
+    assert.deepEqual(server.calls.filter(c => c.command === 'daa_add_manual_points'), [
+        {command:'daa_add_manual_points',request:{dbId:'DB71',rows:manualRows,expectedEtag:'e2'}},
+    ]);
+    assert.deepEqual(local.draft.manualPointIds, ['manual-0','manual-1']);
+    assert.equal(local.view.active, null);
+    assert.ok(local.draft.points.filter(p => p.id.startsWith('manual-')).every(p => !p.enabled && p.groupId === null));
+});
+
+for (const [scenario, afterCommit, commitCount, expected, locked] of [
+    ['committed', true, 2, 'manual_point_found', false],
+    ['absent', false, 0, 'manual_point_absent', false],
+    ['partial', true, 1, '', true],
+]) {
+    test('uncertain batch reload reconciles ' + scenario, async t => {
+        const {local,server} = await manualFixture(t);
+        local.selectedDb = 'DB71';
+        server.manualFailure = {error:new Error('link_lost'),afterCommit,commitCount};
+        const input = { dbId:'DB71', rows:manualRows };
+        assert.equal(await local.saveManualPoints(input), false);
+        assert.equal(local.mutationUnknown,true);
+        assert.equal(local.draft.manualPointIds, undefined);
+        await local.saveManualPoints(input);
+        assert.equal(server.calls.filter(c=>c.command==='daa_add_manual_points').length,1);
+        await local.reload();
+        assert.equal(local.mutationUnknown,locked);
+        assert.equal(local.notice,expected);
+        if (locked) {
+            assert.equal(local.error,'manual_point_mismatch');
+            assert.deepEqual(local.manualPointDifferences,[2]);
+            assert.equal(await local.saveManualPoints(input),false);
+        }
+    });
+}
+
+test('batch exposes authoritative row diagnostics and retains input for correction', async t => {
+    const {local,server}=await manualFixture(t);
+    local.selectedDb='DB71';
+    const error = Object.assign(new LocalCommandError('manual_point_overlap'), {row:2, conflictRow:1});
+    server.manualFailure={error,afterCommit:false};
+    const input={dbId:'DB71',rows:manualRows};
+    assert.equal(await local.saveManualPoints(input),false);
+    assert.equal(local.manualPointRowError.row,2);
+    assert.equal(local.manualPointRowError.conflictRow,1);
+    assert.equal(local.mutationUnknown,false);
+    assert.equal(local.draft.manualPointIds,undefined);
 });

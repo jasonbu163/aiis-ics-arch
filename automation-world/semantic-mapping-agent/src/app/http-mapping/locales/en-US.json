@@ -85,6 +85,7 @@
   "useLatest": "Use latest endpoint",
   "useHistory": "Use history detail",
   "historyId": "History record ID",
+  "acquisitionConfigRevision": "Acquisition config revision",
   "selectFromResponse": "Select points from response",
   "addSelection": "Add selected point",
   "noPointCandidates": "No scalar point candidates found",

@@ -27,7 +27,7 @@ The predecessor used `instances` and `sources`; r3 checks the three identifiers 
 
 The predecessor's `readScopes` is retained as pre-migration reconciliation material. See the [v2 contract](../../../contracts/published/http-api/plc-facts-v2/README.md).
 
-To preserve the original decimal precision, both v2 JSON value fields internally store a `good` REAL as validated numeric text. Reads validate it by `dataType` and emit a JSON number. Other point types retain their JSON types. This representation preserves negative zero and scientific notation without expanding very small exponents.
+To preserve the original decimal precision, both v2 JSON value fields internally store `good` REAL and LREAL values as validated numeric text. Reads validate it by `dataType` and emit a JSON number. Other point types retain their JSON types. This representation preserves negative zero and scientific notation without expanding very small exponents.
 
 `2c4e6a8b0d12` introduced the tables, and `4e6a8b0d2f14` named them. The r3 head is `7b9d1f3a5c7e`. Each `plc_facts_history` row stores one complete sample and each `plc_facts_latest` row stores one latest point. At that earlier stage, the profile and database revision had to match exactly. The [v1 contract](../../../contracts/published/http-api/plc-facts-v1/README.md) documents the retired routes, seven tables and maintenance commands. BE-010 credentials use their own scope and must match their target revision. See [ARCH-ACQ-003](../../../plans/ARCH-ACQ-003-acquisition-data-optional-filters/spec.md) and [v2 maintenance](../../scripts/plc_facts_maintenance/README.md).
 

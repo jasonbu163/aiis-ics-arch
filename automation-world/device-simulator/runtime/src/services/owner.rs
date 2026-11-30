@@ -502,7 +502,20 @@ impl Owner {
     }
     pub fn values(&self, offset: usize, limit: usize) -> Value {
         let s = self.state.lock().unwrap();
-        let rows=s.config.dbs.iter().flat_map(|(number,db)|db.points.iter().enumerate().map(move|(index,p)|(*number,index,p))).skip(offset).take(limit.min(100)).map(|(number,index,p)|{let state=&s.image.dbs[&number].points[index];json!({"pointId":p.config.id,"dbNumber":number,"byte":p.byte,"bit":p.bit,"name":p.config.name,"dataType":p.config.data_type,"value":s.image.typed(number,index,p).ok(),"pointSeq":state.seq.to_string(),"source":state.source as i32,"updatedNs":state.updated.to_string(),"updatedAt":clock::calendar_timestamp_at(state.updated_at),"effective":p.policy})}).collect::<Vec<_>>();
+        let rows = s.config.dbs.iter().flat_map(|(number, db)| {
+            db.points.iter().enumerate().map(move |(index, point)| (*number, index, point))
+        }).skip(offset).take(limit.min(100)).map(|(number, index, point)| {
+            let state = &s.image.dbs[&number].points[index];
+            let value = s.image.typed(number, index, point).ok();
+            let display_value = value.as_ref().and_then(|v| typed_value::display_float(&point.config.data_type, v));
+            json!({
+                "pointId": point.config.id, "dbNumber": number, "byte": point.byte, "bit": point.bit,
+                "name": point.config.name, "dataType": point.config.data_type,
+                "value": value, "displayValue": display_value, "pointSeq": state.seq.to_string(),
+                "source": state.source as i32, "updatedNs": state.updated.to_string(),
+                "updatedAt": clock::calendar_timestamp_at(state.updated_at), "effective": point.policy,
+            })
+        }).collect::<Vec<_>>();
         json!({"instanceId":self.instance,"loadedRevision":s.image.loaded_revision,"epoch":s.image.epoch.to_string(),"seq":s.image.seq.to_string(),"rows":rows,"total":s.config.point_index.len(),"stale":false})
     }
     pub fn write_point(

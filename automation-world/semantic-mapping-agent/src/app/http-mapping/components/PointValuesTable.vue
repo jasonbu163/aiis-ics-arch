@@ -23,14 +23,27 @@ const columns = computed(() => [
 <template>
   <HttpTable :table-id="tableId" :columns="columns" :total="values.length" :caption="ui.parsedPoints">
     <tr v-for="point in values" :key="point.pointKey">
-      <td>{{ point.pointKey }}</td>
-      <td><code>{{ point.value === null ? ui.missing : jsonText(point.value) }}</code></td>
+      <td>
+        {{ point.pointKey }}
+        <template v-if="point.acquisition">
+          <br><small>{{ point.acquisition.dataType }} · {{ point.acquisition.pointId }}</small>
+        </template>
+      </td>
+      <td><code>{{ point.value == null ? ui.missing : point.acquisition?.numberText ?? jsonText(point.value) }}</code></td>
       <td>
         <StatusCapsule v-if="point.quality" :label="point.quality === 'good' ? ui.qualityGood : point.quality === 'bad' ? ui.qualityBad : point.quality"
           :tone="point.quality === 'good' ? 'success' : 'warning'" />
         <template v-else>{{ ui.missing }}</template>
       </td>
-      <td>{{ formatBusinessTime(point.observedAt) }}</td><td>{{ point.sampleId ?? ui.missing }}</td><td>{{ point.errorCode ?? ui.missing }}</td>
+      <td>{{ formatBusinessTime(point.observedAt) }}</td>
+      <td>
+        {{ point.sampleId ?? ui.missing }}
+        <template v-if="point.acquisition">
+          <br><small>{{ ui.historyId }} {{ point.acquisition.historyId }}</small>
+          <br><small>{{ ui.acquisitionConfigRevision }} {{ point.acquisition.configRevision ?? ui.missing }}</small>
+        </template>
+      </td>
+      <td>{{ [point.errorCode, point.acquisition?.reason].filter(Boolean).join(' · ') || ui.missing }}</td>
     </tr>
   </HttpTable>
 </template>

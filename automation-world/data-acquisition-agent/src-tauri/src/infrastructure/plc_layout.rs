@@ -31,11 +31,9 @@ fn layout(
         depth,
     )
 }
-pub(crate) fn preview(c: &Configuration, db_id: &str) -> LocalResult<Vec<OffsetChange>> {
-    let d = c.dbs.iter().find(|d| d.id == db_id).ok_or("db_missing")?;
-    super::tia_source::verify_db(c, d)?;
+pub(crate) fn standard_layout(d: &Db) -> LocalResult<aiis_tia_import_core::LayoutPlan> {
     let tree = super::tia_source::parser::tree_to_core(&d.tree);
-    let plan = aiis_tia_import_core::layout_standard(
+    aiis_tia_import_core::layout_standard(
         &aiis_tia_import_core::ExpandedDb {
             name: d.name.clone(),
             leaves: aiis_tia_import_core::structured_leaves(&tree),
@@ -44,7 +42,154 @@ pub(crate) fn preview(c: &Configuration, db_id: &str) -> LocalResult<Vec<OffsetC
         },
         aiis_tia_import_core::LayoutProfile::SiemensStep7V20StandardWordV1,
     )
-    .map_err(|v| v[0].code.clone())?;
+    .map_err(|v| v[0].code.clone())
+}
+
+pub(crate) fn validate_manual_points(c: &Configuration, runtime_version: u32) -> LocalResult<()> {
+    if !c.manual_point_ids.is_empty() && runtime_version != 4 {
+        return Err("manual_point_runtime".into());
+    }
+    let mut db_ids = BTreeSet::new();
+    for id in &c.manual_point_ids {
+        let p = c
+            .points
+            .iter()
+            .find(|p| &p.id == id)
+            .ok_or("manual_point_origin_invalid")?;
+        let db = c
+            .dbs
+            .iter()
+            .find(|db| db.id == p.db_id)
+            .ok_or("manual_point_origin_invalid")?;
+        validate_manual_point(c, db, p)?;
+        db_ids.insert(p.db_id.as_str());
+    }
+    for db in c.dbs.iter().filter(|d| db_ids.contains(d.id.as_str())) {
+        super::tia_source::verify_db(c, db)?;
+        let plan = standard_layout(db).ok();
+        check_manual_occupancy(c, db, plan.as_ref(), false)?;
+    }
+    Ok(())
+}
+
+pub(crate) struct ManualOccupancyError {
+    pub code: String,
+    pub points: Option<[(String, std::ops::Range<u32>); 2]>,
+}
+
+impl From<String> for ManualOccupancyError {
+    fn from(code: String) -> Self {
+        Self { code, points: None }
+    }
+}
+
+fn bit_span(start: u32, width: u32, bit: Option<u8>) -> std::ops::Range<u32> {
+    match bit {
+        Some(bit) => {
+            let first = start * 8 + u32::from(bit);
+            first..first + 1
+        }
+        None => start * 8..(start + width) * 8,
+    }
+}
+
+pub(crate) fn check_manual_occupancy(
+    c: &Configuration,
+    db: &Db,
+    plan: Option<&aiis_tia_import_core::LayoutPlan>,
+    proposed: bool,
+) -> LocalResult<()> {
+    manual_occupancy(c, db, plan, proposed).map_err(|error| error.code)
+}
+
+// 已确认源地址优先，推算预览还要检查拟采用的源地址。
+pub(crate) fn manual_occupancy(
+    c: &Configuration,
+    db: &Db,
+    plan: Option<&aiis_tia_import_core::LayoutPlan>,
+    proposed: bool,
+) -> Result<(), ManualOccupancyError> {
+    let points = || c.points.iter().filter(|p| p.db_id == db.id);
+    let mut reserved = Vec::new();
+    let collision = |first: &(std::ops::Range<u32>, &Point),
+                     second: &(std::ops::Range<u32>, &Point)| {
+        ManualOccupancyError {
+            code: "manual_point_overlap".into(),
+            points: Some([
+                (first.1.id.clone(), first.0.clone()),
+                (second.1.id.clone(), second.0.clone()),
+            ]),
+        }
+    };
+    for p in points().filter(|p| c.manual_point_ids.contains(&p.id)) {
+        validate_manual_point(c, db, p)?;
+        let address = p.address.as_ref().unwrap();
+        let width = manual_point_width(&p.data_type).unwrap();
+        reserved.push((bit_span(address.offset, width, address.bit), p));
+    }
+    if reserved.is_empty() {
+        return Ok(());
+    }
+    reserved.sort_unstable_by_key(|(span, _)| span.start);
+    for pair in reserved.windows(2) {
+        if pair[0].0.end > pair[1].0.start {
+            return Err(collision(&pair[0], &pair[1]));
+        }
+    }
+    let inferred: std::collections::BTreeMap<_, _> = plan
+        .into_iter()
+        .flat_map(|plan| &plan.leaves)
+        .map(|r| (r.path.as_str(), (r.byte, r.bit)))
+        .collect();
+    for p in points().filter(|p| !c.manual_point_ids.contains(&p.id)) {
+        let width = acquisition_width(&p.data_type)
+            .ok_or_else(|| "manual_point_layout_unknown".to_owned())?;
+        let check = |start: u32, bit: Option<u8>| -> Result<(), ManualOccupancyError> {
+            start
+                .checked_add(width)
+                .filter(|v| *v <= 65536)
+                .ok_or_else(|| "manual_point_layout_unknown".to_owned())?;
+            if (p.data_type == "BOOL" && !bit.is_some_and(|b| b <= 7))
+                || (p.data_type != "BOOL" && bit.is_some())
+            {
+                return Err("manual_point_layout_unknown".to_owned().into());
+            }
+            let span = bit_span(start, width, bit);
+            let index = reserved.partition_point(|(range, _)| range.end <= span.start);
+            if let Some(manual) = reserved
+                .get(index)
+                .filter(|(range, _)| range.start < span.end)
+            {
+                return Err(collision(manual, &(span, p)));
+            }
+            Ok(())
+        };
+        let address = p
+            .address
+            .as_ref()
+            .filter(|a| a.confirmed || (proposed && a.origin == "manual"));
+        if let Some(a) = address {
+            if !(matches!(a.origin.as_str(), "manual" | "inferred") && !a.reason.trim().is_empty())
+            {
+                return Err("manual_point_layout_unknown".to_owned().into());
+            }
+            check(a.offset, a.bit)?;
+        }
+        if proposed || address.is_none() {
+            let (start, bit) = inferred
+                .get(p.source_path.as_str())
+                .ok_or_else(|| "manual_point_layout_unknown".to_owned())?;
+            check(*start, *bit)?;
+        }
+    }
+    Ok(())
+}
+
+pub(crate) fn preview(c: &Configuration, db_id: &str) -> LocalResult<Vec<OffsetChange>> {
+    let d = c.dbs.iter().find(|d| d.id == db_id).ok_or("db_missing")?;
+    super::tia_source::verify_db(c, d)?;
+    let plan = standard_layout(d)?;
+    check_manual_occupancy(c, d, Some(&plan), true)?;
     let length = plan.length;
     let rows = plan.leaves.into_iter().map(|r| (r.path, r.byte, r.bit));
     if length == 0 || length > d.length || length > 65536 {
@@ -178,7 +323,12 @@ pub(crate) fn confirm(c: &mut Configuration, db_id: &str, ids: &[String]) -> Loc
                 .address = Some(x.proposed);
         }
     }
-    if all {
+    if all
+        && !c
+            .points
+            .iter()
+            .any(|p| p.db_id == db_id && c.manual_point_ids.contains(&p.id))
+    {
         if let Some(n) = length {
             c.dbs
                 .iter_mut()

@@ -1,0 +1,114 @@
+[
+  {
+    "path": "/integration/energy/task-usage",
+    "query": {
+      "taskNo": " task-0042 ",
+      "meterId": "meter-01",
+      "groupKey": "electricity",
+      "metricKey": "totalEnergy"
+    },
+    "status": 200,
+    "response": {
+      "code": 200,
+      "message": "success",
+      "data": {
+        "taskNo": "TASK-0042",
+        "items": [
+          {
+            "meterId": "meter-01",
+            "groupKey": "electricity",
+            "metricKey": "totalEnergy",
+            "measurementMode": "cumulative",
+            "unit": "kWh",
+            "state": "observed",
+            "reason": null,
+            "amount": 10,
+            "from": "2026-11-27T11:01:00.000000+08:00",
+            "to": "2026-11-27T11:03:00.000000+08:00",
+            "latest": 1010,
+            "latestObservedAt": "2026-11-27T11:03:00.000000+08:00"
+          }
+        ]
+      }
+    },
+    "method": "GET"
+  },
+  {
+    "path": "/integration/energy/task-usage",
+    "query": {
+      "taskNo": "TASK-0042",
+      "meterId": "meter-01",
+      "groupKey": "electricity",
+      "metricKey": "activePower"
+    },
+    "status": 200,
+    "response": {
+      "code": 200,
+      "message": "success",
+      "data": {
+        "taskNo": "TASK-0042",
+        "items": [
+          {
+            "meterId": "meter-01",
+            "groupKey": "electricity",
+            "metricKey": "activePower",
+            "measurementMode": "instantaneous",
+            "unit": "kW",
+            "state": "reading",
+            "reason": "instantaneous_not_usage",
+            "amount": null,
+            "from": null,
+            "to": null,
+            "latest": 0,
+            "latestObservedAt": "2026-11-27T11:03:00.000000+08:00"
+          }
+        ]
+      }
+    },
+    "method": "GET"
+  },
+  {
+    "path": "/integration/energy/task-usage",
+    "query": {
+      "taskNo": "UNSEEN-1"
+    },
+    "status": 200,
+    "response": {
+      "code": 200,
+      "message": "success",
+      "data": {
+        "taskNo": "UNSEEN-1",
+        "items": []
+      }
+    },
+    "method": "GET"
+  },
+  {
+    "path": "/integration/energy/task-usage",
+    "query": {
+      "taskNo": "?"
+    },
+    "status": 422,
+    "response": {
+      "code": 422,
+      "message": "equipment_observation.invalid_task",
+      "data": null,
+      "errorCode": "equipment_observation.invalid_task"
+    },
+    "method": "GET"
+  },
+  {
+    "path": "/integration/energy/task-usage",
+    "query": {
+      "taskNo": "TASK-0042"
+    },
+    "status": 503,
+    "response": {
+      "code": 503,
+      "message": "equipment_observation.not_ready",
+      "data": null,
+      "errorCode": "equipment_observation.not_ready"
+    },
+    "method": "GET"
+  }
+]

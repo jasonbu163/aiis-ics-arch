@@ -1,4 +1,4 @@
-<!-- 事实来源管理 GET 地址、采集条件与稳定点位定义，手工测试只读。 -->
+<!-- 事实来源管理 GET 地址、历史样本选择和稳定点位定义，手工测试只读。 -->
 <script setup lang="ts">
 import { ConsoleActionButton, ConsoleCard, StatusCapsule } from "@aw-ui";
 import { computed, ref, watch } from "vue";
@@ -50,6 +50,7 @@ function buildDraft(source?: HttpSource) {
     responsePath: source?.responsePath ?? "",
     conditionPath: source?.responseCondition?.path ?? "",
     conditionValue: jsonText(source?.responseCondition?.equals),
+    acquisitionHistoryId: source?.acquisitionHistoryId,
     points: source?.points.map(pointDraft) ?? [],
   };
 }
@@ -79,7 +80,7 @@ function edit(source?: HttpSource) {
   optionsError.value = "";
   plc.value = "";
   db.value = undefined;
-  historyId.value = "";
+  historyId.value = source?.acquisitionHistoryId ?? "";
   openPoint.value = -1;
   editor.value = true;
 }
@@ -110,16 +111,27 @@ const databases = computed(() => options.value.find(item => item.plcId === plc.v
 function chooseAcquisition(history: boolean) {
   try {
     const base = formatBackendBaseUrl(loadBackendConnectionProfile());
-    const path = history ? `/history/${encodeURIComponent(historyId.value.trim())}` : "/latest";
+    const id = history ? historyId.value.trim() : undefined;
+    const path = id ? `/history/${encodeURIComponent(id)}` : "/latest";
     draft.value.url = `${base}/api/v1/acquisition-data${path}`;
     draft.value.conditionPath = "/code";
     draft.value.conditionValue = "200";
     draft.value.responsePath = "/data";
+    draft.value.acquisitionHistoryId = id;
     draft.value.query = history ? [] : [{ key: "plcId", value: plc.value }, { key: "dbNumber", value: String(db.value) }];
     optionsError.value = "";
   } catch (caught) {
     optionsError.value = describeError(caught);
   }
+}
+
+function clearChangedHistoryUrl() {
+  const id = draft.value.acquisitionHistoryId;
+  if (!id) return;
+  try {
+    if (new URL(draft.value.url).pathname === `/api/v1/acquisition-data/history/${id}`) return;
+  } catch { /* 保存时校验 URL。 */ }
+  draft.value.acquisitionHistoryId = undefined;
 }
 
 function addPoint() {
@@ -145,6 +157,7 @@ async function save() {
       sourceKey: entry.sourceKey.trim(), name: entry.name.trim(), url: entry.url.trim(), enabled: entry.enabled,
       query: Object.fromEntries(pairs), intervalMs: entry.intervalMs, timeoutMs: entry.timeoutMs,
       responsePath: entry.responsePath.trim() || null,
+      acquisitionHistoryId: entry.acquisitionHistoryId,
       responseCondition: entry.conditionPath || entry.conditionValue
         ? { path: entry.conditionPath.trim(), equals: readJsonScalar(entry.conditionValue) } : null,
       points: entry.points.map(pointDefinition),
@@ -239,7 +252,9 @@ function addCandidate() {
       <div class="http-form-grid">
         <label class="field"><span>{{ ui.key }}</span><input v-model.trim="draft.sourceKey" :readonly="!!editingId" required></label>
         <label class="field"><span>{{ ui.name }}</span><input v-model.trim="draft.name" required></label>
-        <label class="field http-wide"><span>{{ ui.fullUrl }}</span><input v-model.trim="draft.url" required></label>
+        <label class="field http-wide"><span>{{ ui.fullUrl }}</span><input v-model.trim="draft.url" @change="clearChangedHistoryUrl" required>
+          <small v-if="draft.acquisitionHistoryId">{{ ui.historyId }} {{ draft.acquisitionHistoryId }}</small>
+        </label>
         <label class="field"><span>{{ ui.interval }}</span><input v-model.number="draft.intervalMs" type="number" min="1" max="86400000" step="1" required></label>
         <label class="field"><span>{{ ui.timeout }}</span><input v-model.number="draft.timeoutMs" type="number" min="1" max="60000" step="1" required></label>
         <label class="http-checkbox"><input v-model="draft.enabled" type="checkbox"><span>{{ ui.enabled }}</span></label>
@@ -259,8 +274,10 @@ function addCandidate() {
           <option v-for="number in databases" :key="number" :value="number">{{ number }}</option>
         </select></label>
         <ConsoleActionButton :disabled="!db" @click="chooseAcquisition(false)">{{ ui.useLatest }}</ConsoleActionButton>
+      </div>
+      <div class="http-row-fields">
         <label class="field"><span>{{ ui.historyId }}</span><input v-model.trim="historyId"></label>
-        <ConsoleActionButton :disabled="!db || !historyId" @click="chooseAcquisition(true)">{{ ui.useHistory }}</ConsoleActionButton>
+        <ConsoleActionButton :disabled="!historyId" @click="chooseAcquisition(true)">{{ ui.useHistory }}</ConsoleActionButton>
       </div>
 
       <section class="http-dialog-section">

@@ -3,7 +3,7 @@
   <BaseCard :title="tr('title')">
     <template #actions>
       <div class="table-actions">
-        <ActionButton variant="primary" :disabled="loading || !!loadError || saving || !meters.length" @click="open()">
+        <ActionButton variant="primary" :disabled="loading || !!loadError || saving || groupError || !meters.length" @click="open()">
           {{ obs('add') }}
         </ActionButton>
         <el-tooltip :content="obs('resetWidths')" placement="top">
@@ -25,6 +25,9 @@
         </div>
       </el-form-item>
     </el-form>
+    <el-alert v-if="groupError" :title="t('energy.samplingGroups.loadFailed')" type="warning" :closable="false" show-icon>
+      <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
+    </el-alert>
     <el-alert v-if="loadError" :title="obs('loadFailed')" type="error" :closable="false" show-icon>
       <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
     </el-alert>
@@ -37,7 +40,9 @@
       <el-table-column prop="meterId" :label="obs('meter')" :min-width="columns.widths.meterId">
         <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
       </el-table-column>
-      <el-table-column prop="groupKey" :label="obs('group')" :min-width="columns.widths.groupKey" />
+      <el-table-column prop="groupKey" :label="obs('group')" :min-width="columns.widths.groupKey">
+        <template #default="{ row }">{{ groupLabel(row.groupKey) }}</template>
+      </el-table-column>
       <el-table-column prop="series" :label="tr('series')" :min-width="columns.widths.series">
         <template #default="{ row }">
           <div v-for="item in row.series" :key="item.metricKey">
@@ -50,7 +55,7 @@
       <el-table-column prop="enabled" :label="tr('status')" :min-width="columns.widths.enabled">
         <template #default="{ row }">{{ tr(row.enabled ? 'active' : 'inactive') }}</template>
       </el-table-column>
-      <el-table-column :label="obs('actions')" width="100" :resizable="false">
+      <el-table-column :label="obs('actions')" width="100" fixed="right" :resizable="false" align="center">
         <template #default="{ row }">
           <div class="row-actions">
             <ActionButton variant="row" size="small" :disabled="loading || saving" @click="open(row)">{{ obs('edit') }}</ActionButton>
@@ -77,12 +82,13 @@
           <div class="dialog-form-grid">
             <el-form-item :label="obs('meter')">
               <el-select v-model="form.meterId" filterable @change="changeMeter">
-                <el-option v-for="meter in meters" :key="meter.meterId" :value="meter.meterId" :label="name(meter)" />
+                <el-option v-for="meter in meters" :key="meter.meterId" :value="meter.meterId"
+                  :label="name(meter) === meter.meterId ? meter.meterId : obs('metricOptionLabel', { name: name(meter), key: meter.meterId })" />
               </el-select>
             </el-form-item>
             <el-form-item :label="obs('group')">
               <el-select v-model="form.groupKey" filterable @change="form.series = []">
-                <el-option v-for="group in formGroups" :key="group" :value="group" :label="group" />
+                <el-option v-for="group in formGroups" :key="group" :value="group" :label="groupLabel(group)" />
               </el-select>
             </el-form-item>
           </div>
@@ -140,7 +146,7 @@ import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
-import { createEnergyCurveGroup, energyConfigs, energyCurveGroups, energyMeters, updateEnergyCurveGroup } from '../api/observations'
+import { createEnergyCurveGroup, energyConfigs, energyCurveGroups, energyMeters, energySamplingGroups, updateEnergyCurveGroup } from '../api/observations'
 import { curveIssue, curveTitle } from './energyCurveGroups'
 
 const { t, locale } = useI18n()
@@ -155,12 +161,25 @@ const columns = useTableColumnWidths('energy.curve-groups', {
 const draft = reactive({ meterId: '', keyword: '' })
 const submitted = ref({ ...draft })
 const rows = ref([]), meters = ref([]), definitions = ref([])
+const groupCatalog = ref([]), groupError = ref(false)
+function groupLabel(key) {
+  const item = groupCatalog.value.find(row => row.groupKey === key)
+  return item ? obs('metricOptionLabel', { name: name(item), key }) : key
+}
 const loading = ref(true), loadError = ref(false), saving = ref(false), dialog = ref(false)
 const form = reactive({}), original = ref(null), formIssue = ref('')
 const meterLabel = id => name(meters.value.find(meter => meter.meterId === id) || { meterId: id })
 const availableFor = (meter, group) => definitions.value.filter(item => item.meterId === meter && item.groupKey === group)
 const formMetrics = computed(() => availableFor(form.meterId, form.groupKey).filter(item => item.valueType === 'number'))
-const formGroups = computed(() => [...new Set(definitions.value.filter(item => item.meterId === form.meterId).map(item => item.groupKey))])
+const formGroups = computed(() => {
+  const configured = new Set(definitions.value.filter(item => item.meterId === form.meterId).map(item => item.groupKey))
+  const originalKey = original.value?.meterId === form.meterId ? original.value?.groupKey : undefined
+  const keys = groupCatalog.value.filter(item =>
+    item.groupKey === originalKey || (item.enabled && configured.has(item.groupKey))
+  ).map(item => item.groupKey)
+  if (originalKey && !keys.includes(originalKey)) keys.push(originalKey)
+  return keys
+})
 const originalIssue = computed(() => curveIssue(original.value.series, availableFor(original.value.meterId, original.value.groupKey)))
 const visibleRows = computed(() => {
   const keyword = submitted.value.keyword
@@ -187,13 +206,16 @@ async function load() {
   loading.value = true
   loadError.value = false
   try {
-    const [configs, catalog, metrics] = await Promise.all([
-      energyCurveGroups({ meterId: submitted.value.meterId || undefined }), energyMeters(), energyConfigs()
+    const [configs, catalog, metrics, groups] = await Promise.all([
+      energyCurveGroups({ meterId: submitted.value.meterId || undefined }), energyMeters(), energyConfigs(),
+      energySamplingGroups().catch(() => null)
     ])
     if (request !== generation) return
     rows.value = configs
     meters.value = catalog.filter(meter => meter.readRoles.includes('admin'))
     definitions.value = metrics
+    groupCatalog.value = groups || []
+    groupError.value = groups === null
   } catch {
     if (request === generation) loadError.value = true
   } finally {
@@ -252,6 +274,7 @@ async function save() {
     if (!alive) return
     const reason = error.response?.data?.errorCode
     if (reason === 'equipment_observation.configuration_conflict') formIssue.value = 'conflict'
+    else if (reason === 'equipment_observation.sampling_group_unavailable') formIssue.value = 'samplingGroupUnavailable'
     else if (reason === 'equipment_observation.curve_units') formIssue.value = 'mixedUnits'
     else if (reason === 'equipment_observation.curve_items') formIssue.value = 'invalidMetrics'
     else if (reason === 'equipment_observation.invalid_request') formIssue.value = 'invalidFields'

@@ -1,7 +1,11 @@
 //! 九场景保值与真实selected重开：独立期望值，不依赖日志恢复或固定DB41/57。
 use ds_runtime::{
     app::App,
-    domain::{configuration::*, layout},
+    domain::{
+        configuration::*,
+        layout,
+        request::{Request, Source},
+    },
     infrastructure::logging::Evidence,
     services::{
         apply::{self, ApplyConfirmation, ApplyIntent},
@@ -154,7 +158,25 @@ fn real_services_selected_reopen_idempotence_and_snapshot_generation_cas() {
     let root =
         PathBuf::from(std::env::var_os("DS_TEST_RUN_ROOT").expect("owned root")).join(uuid());
     let app = App::open(&root).unwrap();
-    let i = config();
+    let mut i = config();
+    let lreal_id = uuid();
+    let lreal_initial = 1.2345678901234567_f64;
+    i.dbs[0].points.push(
+        serde_json::from_value(json!({
+            "id": lreal_id, "name": "Double", "dataType": "LREAL", "byte": 8,
+            "manual": true, "manualReason": "eight byte LREAL", "policy": {
+                "owner": "client", "clientWrite": true, "initial": lreal_initial
+            }
+        }))
+        .unwrap(),
+    );
+    i.dbs[1].points.push(
+        serde_json::from_value(json!({
+            "id": uuid(), "name": "Single", "dataType": "REAL", "byte": 4,
+            "manual": true, "manualReason": "four byte REAL", "policy": {"initial": 692.0816}
+        }))
+        .unwrap(),
+    );
     let id = i.id.clone();
     let state = app.configuration.get().unwrap();
     let mut w = state.workspace;
@@ -242,6 +264,14 @@ fn real_services_selected_reopen_idempotence_and_snapshot_generation_cas() {
     .unwrap();
     let instance = app.instance(&id).unwrap();
     assert!(instance.stopped());
+    let values = instance.context.owner.values(0, 100);
+    let rows = values["rows"].as_array().unwrap();
+    let real = rows.iter().find(|row| row["dataType"] == "REAL").unwrap();
+    let lreal = rows.iter().find(|row| row["pointId"] == lreal_id).unwrap();
+    assert_eq!(real["value"], json!(692.0816_f32 as f64));
+    assert_eq!(real["displayValue"], "692.0816");
+    assert_eq!(lreal["displayValue"], "1.2345678901234567");
+    assert_eq!(lreal["value"], json!(lreal_initial));
     assert_eq!(
         instance.context.owner.capture().unwrap().values[&i.dbs[0].points[0].id],
         5
@@ -297,6 +327,29 @@ fn real_services_selected_reopen_idempotence_and_snapshot_generation_cas() {
     assert_eq!(instance.context.owner.epoch_revision().0, 1);
     // stale保存和真实SQL写锁失败不能先关闭owner/删除manager或改变hold值。
     instance.context.owner.control("start", 0);
+    let owner = &instance.context.owner;
+    let mut write = Request {
+        source: Source::Client,
+        db: 73,
+        start: 8,
+        size: 8,
+        ..Request::default()
+    };
+    let written = 9.876543210987654_f64;
+    write.data[..8].copy_from_slice(&written.to_be_bytes());
+    assert!(owner.call(write).ok);
+    let (epoch, revision) = owner.epoch_revision();
+    let read = owner.call(Request {
+        source: Source::Read,
+        db: 73,
+        start: 8,
+        size: 8,
+        epoch,
+        revision,
+        ..Request::default()
+    });
+    assert!(read.ok);
+    assert_eq!(read.data[..8], written.to_be_bytes());
     let point = &i.dbs[0].points[0].id;
     instance
         .context
@@ -390,6 +443,10 @@ fn real_services_selected_reopen_idempotence_and_snapshot_generation_cas() {
     let reopened = App::open(&root).unwrap();
     let instance = reopened.instance(&id).unwrap();
     assert!(instance.stopped());
+    assert_eq!(
+        instance.context.owner.capture().unwrap().values[&lreal_id],
+        json!(lreal_initial)
+    );
     assert_eq!(
         instance.context.owner.capture().unwrap().values[&i.dbs[0].points[0].id],
         5

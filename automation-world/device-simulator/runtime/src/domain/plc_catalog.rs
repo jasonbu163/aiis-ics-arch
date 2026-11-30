@@ -1,7 +1,7 @@
 //! 逐 PLC 交换合同：从已保存配置验证完整声明，保留停用点和独立语言字段。
 use crate::domain::{
     configuration::{hash_bytes, InstanceConfig, Workspace},
-    layout, typed_value,
+    layout,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -49,7 +49,10 @@ fn valid_id(id: &str) -> bool {
     })
 }
 fn valid_type(kind: &str) -> Option<usize> {
-    let width = typed_value::width(kind).ok()?;
+    if kind == "LREAL" {
+        return None;
+    }
+    let width = aiis_tia_import_core::width(kind)? as usize;
     if kind.starts_with("STRING[") && kind != format!("STRING[{}]", width - 2) {
         return None;
     }

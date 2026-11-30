@@ -12,6 +12,9 @@ use crate::{
     },
 };
 impl LocalEngine {
+    pub fn manual_point_available(&self) -> LocalResult<bool> {
+        self.storage.call(true, |s| Ok(s.runtime_version()? == 4))
+    }
     pub fn configuration(&self) -> LocalResult<ConfigurationView> {
         let mut view = self.storage.call(true, |s| s.configuration())?;
         view.loaded = self
@@ -36,6 +39,7 @@ impl LocalEngine {
         }
         // 普通保存只能保留显示名，或清除随 PLC 明确删除的旧点映射。
         let mut allowed_names = previous.draft.point_display_names.clone();
+        let mut allowed_manual = previous.draft.manual_point_ids.clone();
         for point in &previous.draft.points {
             if !draft.plcs.iter().any(|p| p.id == point.plc_id)
                 && !draft.points.iter().any(|p| p.id == point.id)
@@ -43,6 +47,9 @@ impl LocalEngine {
                 allowed_names.remove(&point.id);
                 draft.point_display_names.remove(&point.id);
                 draft.point_legacy_display_names.remove(&point.id);
+                draft.point_upload_decimal_places.remove(&point.id);
+                allowed_manual.remove(&point.id);
+                draft.manual_point_ids.remove(&point.id);
             }
         }
         draft.catalog_bindings.retain(|binding| {
@@ -53,9 +60,164 @@ impl LocalEngine {
         if draft.point_display_names != allowed_names {
             return Err("name_preview_required".into());
         }
+        if draft.manual_point_ids != allowed_manual {
+            return Err("manual_point_origin_invalid".into());
+        }
         protect_derived(&previous.draft, &draft)?;
         self.save_candidate(draft, etag)
     }
+
+    pub fn add_manual_point(
+        &self,
+        db_id: String,
+        name: String,
+        data_type: String,
+        byte_offset: u32,
+        etag: String,
+    ) -> LocalResult<ConfigurationView> {
+        // Preserve the r1 validation order and the single-LREAL IPC contract.
+        if self.configuration()?.etag != etag {
+            return Err("draft_conflict".into());
+        }
+        if !self.manual_point_available()? {
+            return Err("manual_point_runtime".into());
+        }
+        if data_type != "LREAL" {
+            return Err("manual_point_type".into());
+        }
+        self.add_manual_points(
+            db_id,
+            vec![ManualPointRow {
+                name,
+                data_type,
+                byte_offset,
+                bit_offset: None,
+            }],
+            etag,
+        )
+        .map_err(|error| error.error_code)
+    }
+
+    pub fn add_manual_points(
+        &self,
+        db_id: String,
+        rows: Vec<ManualPointRow>,
+        etag: String,
+    ) -> Result<ConfigurationView, ManualPointError> {
+        let view = self.configuration()?;
+        if view.etag != etag {
+            return Err("draft_conflict".into());
+        }
+        if !self.manual_point_available()? {
+            return Err("manual_point_runtime".into());
+        }
+        if rows.is_empty() {
+            return Err("manual_point_empty".into());
+        }
+        let mut draft = view.draft;
+        let db = draft
+            .dbs
+            .iter()
+            .find(|db| db.id == db_id)
+            .ok_or("db_missing")?;
+        if draft
+            .catalog_bindings
+            .iter()
+            .any(|binding| binding.local_db_id == db_id)
+        {
+            return Err("catalog_derived_conflict".into());
+        }
+        tia_source::verify_db(&draft, db)?;
+        let plc_count = draft
+            .points
+            .iter()
+            .filter(|point| point.plc_id == db.plc_id)
+            .count();
+        if rows.len() > 4096usize.saturating_sub(plc_count) {
+            return Err("plc_limits".into());
+        }
+        let first = draft.points.len();
+        for (index, row) in rows.into_iter().enumerate() {
+            let row_number = index + 1;
+            let width = manual_point_width(&row.data_type)
+                .ok_or_else(|| ManualPointError::at("manual_point_type", row_number))?;
+            if (row.data_type == "BOOL" && !row.bit_offset.is_some_and(|bit| bit <= 7))
+                || (row.data_type != "BOOL" && row.bit_offset.is_some())
+            {
+                return Err(ManualPointError::at("address_invalid", row_number));
+            }
+            aiis_tia_import_core::validate_manual_name(&row.name)
+                .map_err(|_| ManualPointError::at("point_name_invalid", row_number))?;
+            let required = u64::from(row.byte_offset) + u64::from(width);
+            if required > u64::from(db.length.min(65536)) {
+                let mut error = ManualPointError::at("manual_point_range", row_number);
+                error.required_length = Some(required);
+                return Err(error);
+            }
+            if let Some((position, other)) = draft
+                .points
+                .iter()
+                .enumerate()
+                .find(|(_, point)| point.plc_id == db.plc_id && point.name == row.name)
+            {
+                let mut error = ManualPointError::at("point_name_conflict", row_number);
+                error.conflict_name = Some(other.name.clone());
+                error.conflict_row = (position >= first).then(|| position - first + 1);
+                return Err(error);
+            }
+            let point_id = id();
+            draft.points.push(Point {
+                source_path: manual_point_path(&point_id),
+                id: point_id.clone(),
+                plc_id: db.plc_id.clone(),
+                db_id: db_id.clone(),
+                name: row.name,
+                name_mode: Some(crate::domain::point_naming::NameMode::Manual),
+                data_type: row.data_type,
+                comment: String::new(),
+                enabled: false,
+                group_id: None,
+                address: Some(Address {
+                    offset: row.byte_offset,
+                    bit: row.bit_offset,
+                    confirmed: true,
+                    origin: "manual".into(),
+                    reason: "manual_point_creation".into(),
+                }),
+            });
+            draft.manual_point_ids.insert(point_id);
+        }
+        let plan = plc_layout::standard_layout(db).ok();
+        plc_layout::manual_occupancy(&draft, db, plan.as_ref(), false).map_err(|error| {
+            let mut result = ManualPointError::from(error.code);
+            if let Some([(a, a_span), (b, b_span)]) = error.points {
+                let position = |id| {
+                    draft
+                        .points
+                        .iter()
+                        .position(|point| point.id == id)
+                        .unwrap()
+                };
+                let (a, b) = (position(a), position(b));
+                let (row, other, span) = if a > b {
+                    (a, b, b_span)
+                } else {
+                    (b, a, a_span)
+                };
+                result.row = (row >= first).then(|| row - first + 1);
+                result.conflict_row = (other >= first).then(|| other - first + 1);
+                result.conflict_name = Some(draft.points[other].name.clone());
+                result.conflict_first_byte = Some(span.start / 8);
+                result.conflict_last_byte = Some((span.end - 1) / 8);
+                result.conflict_bit = (span.end - span.start == 1).then_some(span.start % 8);
+            }
+            result
+        })?;
+        let saved = self.save_candidate(draft, etag)?;
+        self.invalidate_previews();
+        Ok(saved)
+    }
+
     pub(super) fn save_candidate(
         &self,
         mut draft: Configuration,
@@ -65,10 +227,16 @@ impl LocalEngine {
             .configuration_mutation
             .lock()
             .map_err(|_| "configuration_busy")?;
-        validate_display_names(&draft)?;
+        validate_point_settings(&draft)?;
         let previous = self.configuration()?;
         if previous.etag != etag {
             return Err("draft_conflict".into());
+        }
+        if !draft.manual_point_ids.is_empty() {
+            plc_layout::validate_manual_points(
+                &draft,
+                self.storage.call(true, |s| s.runtime_version())?,
+            )?;
         }
         protect_catalog_derived(&previous.draft, &draft)?;
         crate::domain::plc_catalog::verify_bindings(&draft)?;

@@ -1,0 +1,2407 @@
+diff --git a/CODE_INDEX.md b/CODE_INDEX.md
+index 8d7faa15e176c36b415341465ddaaa04c29ed455..246a02d74b7081f2cc4b5e00adc1ac637c932ffb 100644
+--- a/CODE_INDEX.md
++++ b/CODE_INDEX.md
+@@ -40,6 +40,13 @@ source topology or important entrypoints change.
+ - `backend/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py` — additive energy registration successor.
+ - `frontend-js/src/app/energy/components/EnergyWriteSources.vue` — energy configuration write registration tab.
+ - `contracts/published/http-api/energy-registered-ingest-v1/` — token-free batch and Bearer registration contract.
++- `contracts/published/http-api/energy-registered-ingest-v2/` — group-first request shape and shared receipt contract.
++- `backend/app/equipment_observation/models/energy_sampling_group.py` / `services/energy_sampling_groups.py` — shared bilingual catalog and locked reference validation.
++- `backend/app/equipment_observation/api/energy_sampling_group_contract.py` — strict administrator catalog schema and error responses.
++- `backend/alembic/versions/20261128_1600_2acfa1b798e4_energy_sampling_groups.py` — guarded legacy-key backfill and recovery.
++- `frontend-js/src/app/energy/components/EnergySamplingGroups.vue` — catalog management, filters and compact editor.
++- `backend/tests/test_energy_sampling_groups.py` / `backend/tests_mysql/test_energy_sampling_groups_mysql.py` — catalog authorization, backfill, transactional locking and receipt tests.
++- `frontend-js/tests/module-registry/energy-sampling-groups.test.mjs` — workspace order, catalog options and bilingual labels.
+ - `backend/app/equipment_observation/services/energy_public_reads.py` / `api/energy_public_read_contract.py` — token-free latest and historical sample projection and OpenAPI shapes.
+ - `backend/app/equipment_observation/services/async_energy_task_usage.py` — task-attributed usage and boundary checks in one MySQL read view.
+ - `backend/tests/test_energy_task_usage.py` / `backend/tests_mysql/test_energy_task_usage_mysql.py` — usage calculation, contract and isolated MySQL coverage.
+diff --git a/backend/alembic/versions/20261128_1600_2acfa1b798e4_energy_sampling_groups.py b/backend/alembic/versions/20261128_1600_2acfa1b798e4_energy_sampling_groups.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff51d4de3ad9687426c0282c67af1853c19a467d
+--- /dev/null
++++ b/backend/alembic/versions/20261128_1600_2acfa1b798e4_energy_sampling_groups.py
+@@ -0,0 +1,118 @@
++"""ARCH-ENERGY-009：建立采样组目录并回填现有精确组键。"""
++import os
++
++import sqlalchemy as sa
++from alembic import context, op
++from sqlalchemy.dialects.mysql import VARCHAR
++
++from common.integration.envelope import identifier
++
++
++revision = "2acfa1b798e4"
++down_revision = "b5a134be681f"
++branch_labels = None
++depends_on = None
++
++TABLE = "energy_sampling_groups"
++SOURCES = ("energy_metric_configs", "energy_consumption_main", "energy_curve_group_configs")
++KEY_LAYOUT = ("varchar(64)", "utf8mb4", "utf8mb4_bin", "NO", None, "")
++
++
++def _columns(db, table):
++    return {
++        name: tuple(row)
++        for name, *row in db.execute(sa.text("""
++            SELECT COLUMN_NAME, COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME,
++                   IS_NULLABLE, COLUMN_DEFAULT, EXTRA
++            FROM information_schema.COLUMNS
++            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table
++        """), {"table": table})
++    }
++
++
++def _target():
++    if context.is_offline_mode():
++        raise RuntimeError("energy sampling groups require online MySQL")
++    db = op.get_bind()
++    if db.dialect.name != "mysql":
++        raise RuntimeError("energy sampling groups require MySQL")
++    schema, uuid = db.execute(sa.text("SELECT DATABASE(), @@server_uuid")).one()
++    expected_uuid = os.environ.get("ENERGY_SAMPLING_GROUP_EXPECTED_SERVER_UUID")
++    if (not schema or schema.lower() in {"mysql", "sys", "information_schema", "performance_schema"}
++            or schema != os.environ.get("ENERGY_SAMPLING_GROUP_EXPECTED_SCHEMA")
++            or not expected_uuid or str(uuid).lower() != expected_uuid.lower()):
++        raise RuntimeError("energy sampling group target mismatch")
++    if op.get_context().get_current_heads() != (down_revision,):
++        raise RuntimeError("energy sampling group revision mismatch")
++    return db
++
++
++def _verified_keys(db, inspector):
++    keys = set()
++    for table in SOURCES:
++        if (_columns(db, table).get("group_key") != KEY_LAYOUT
++                or inspector.get_table_options(table).get("mysql_engine") != "InnoDB"):
++            raise RuntimeError("unexpected energy sampling group predecessor layout")
++        # 按字节去重，避免 PAD SPACE 排序规则掩盖末尾空白。
++        query = sa.text(f"SELECT DISTINCT CAST(group_key AS BINARY) FROM {table}")
++        for value in db.execute(query).scalars():
++            try:
++                keys.add(identifier(bytes(value).decode("utf-8"), 64))
++            except (TypeError, ValueError) as exc:
++                raise RuntimeError("invalid legacy energy sampling group key") from exc
++    return keys
++
++
++def _existing_keys(db, inspector, keys):
++    options = inspector.get_table_options(TABLE)
++    collation = db.execute(sa.text("""
++        SELECT TABLE_COLLATION FROM information_schema.TABLES
++        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND TABLE_TYPE = 'BASE TABLE'
++    """), {"table": TABLE}).scalar_one_or_none()
++    expected = {
++        "group_key": KEY_LAYOUT,
++        "name_zh": ("varchar(128)", "utf8mb4", collation, "NO", None, ""),
++        "name_en": ("varchar(128)", "utf8mb4", collation, "NO", None, ""),
++        "sort_order": ("bigint", None, None, "NO", "0", ""),
++        "enabled": ("tinyint(1)", None, None, "NO", "1", ""),
++    }
++    if (not collation or not collation.startswith("utf8mb4_")
++            or _columns(db, TABLE) != expected or options.get("mysql_engine") != "InnoDB"
++            or inspector.get_pk_constraint(TABLE).get("constrained_columns") != ["group_key"]
++            or inspector.get_indexes(TABLE) or inspector.get_foreign_keys(TABLE)
++            or inspector.get_check_constraints(TABLE)):
++        raise RuntimeError("unexpected energy sampling group table layout")
++    existing = set()
++    for key, zh, en, order, enabled in db.execute(sa.text(
++            f"SELECT group_key, name_zh, name_en, sort_order, enabled FROM {TABLE}")):
++        if (key not in keys or not zh.strip() or not en.strip() or zh != zh.strip() or en != en.strip()
++                or not -9007199254740991 <= order <= 9007199254740991 or enabled not in (0, 1)):
++            raise RuntimeError("unexplained energy sampling group row")
++        existing.add(key)
++    return existing
++
++
++def upgrade():
++    db = _target()
++    inspector = sa.inspect(db)
++    keys = _verified_keys(db, inspector)
++    if inspector.has_table(TABLE):
++        existing = _existing_keys(db, inspector, keys)
++    else:
++        existing = set()
++        op.create_table(
++            TABLE,
++            sa.Column("group_key", VARCHAR(64, charset="utf8mb4", collation="utf8mb4_bin"), primary_key=True),
++            sa.Column("name_zh", sa.String(128), nullable=False),
++            sa.Column("name_en", sa.String(128), nullable=False),
++            sa.Column("sort_order", sa.BigInteger(), nullable=False, server_default=sa.text("0")),
++            sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("1")),
++            mysql_engine="InnoDB", mysql_charset="utf8mb4",
++        )
++    to_insert = [{"key": key} for key in sorted(keys - existing)]
++    if to_insert:
++        db.execute(sa.text(f"INSERT INTO {TABLE} (group_key, name_zh, name_en) VALUES (:key, :key, :key)"), to_insert)
++
++
++def downgrade():
++    raise RuntimeError("retain energy sampling groups when rolling back application code")
+diff --git a/backend/app/equipment_observation/README.md b/backend/app/equipment_observation/README.md
+index 29abadf36a8f8c1ac1604c6ee3fa7c586bab70d3..fbb618b7ffc407da28fe0ddb94d9924ee52ce537 100644
+--- a/backend/app/equipment_observation/README.md
++++ b/backend/app/equipment_observation/README.md
+@@ -16,6 +16,8 @@ The standalone write-source registration and anonymous read/write contract are d
+ 
+ Energy runtime verifies the configured MySQL server and schema identity and no longer depends on the global migration revision or the equipment source table. Administrators register independent energy sources. [Energy registered batch ingest](../../../contracts/published/http-api/energy-registered-ingest-v1/README.md) documents the token-free multi-meter POST, one receipt and atomic sample writes.
+ 
++Energy sampling groups provide an administrator-maintained bilingual catalog. Enabled groups can be used for new metric or curve references. Existing writes, history and references remain usable after catalog disablement. Migration `2acfa1b798e4` follows `b5a134be681f` and backfills existing keys from metrics, curves and samples. Set `ENERGY_SAMPLING_GROUP_EXPECTED_SCHEMA` and `ENERGY_SAMPLING_GROUP_EXPECTED_SERVER_UUID` in an independently approved maintenance window. Retain the catalog when rolling back the application. The [group-first endpoint](../../../contracts/published/http-api/energy-registered-ingest-v2/README.md) shares the original batch receipts.
++
+ The energy integration surface also exposes token-free GETs for the latest sample per meter and group and for paginated history. The older POST on the history path retains its machine Bearer authentication. Web reads and management continue to use user Bearer authentication. [Public energy reads](../../../contracts/published/http-api/energy-public-reads-v1/README.md)
+ 
+ Energy administrators can add or update meter names and read roles. Apply the guarded `9e0c5d41b7a2` migration before adopting this service revision. Supply `ENERGY_METER_EXPECTED_SCHEMA` and `ENERGY_METER_EXPECTED_SERVER_UUID` for the independently approved target. Unedited profile meters remain available under their original scopes. [Energy meter management](../../../contracts/published/http-api/energy-meters-v1/README.md)
+diff --git a/backend/app/equipment_observation/README.zh-CN.md b/backend/app/equipment_observation/README.zh-CN.md
+index 26802b89c0c313667cb12627c7449d1a59879003..9c93a56881fc2188393a2bea65eb3b72eee25e1b 100644
+--- a/backend/app/equipment_observation/README.zh-CN.md
++++ b/backend/app/equipment_observation/README.zh-CN.md
+@@ -16,6 +16,8 @@
+ 
+ 能耗日常运行核对所配置的 MySQL 服务和库名，只按自身业务依赖读写。管理员独立登记能耗来源。[能耗登记来源批量写入](../../../contracts/published/http-api/energy-registered-ingest-v1/README.zh-CN.md)说明免 Token 多表 POST、单一回执与事务内样本写入。
+ 
++能耗采样组目录由管理员维护中英文名、排序和启停。启用组可用于新建指标和曲线引用，停用后既有引用、写入及历史查询仍可用。后继迁移 `2acfa1b798e4` 从 `b5a134be681f` 升级，回填指标、曲线、样本的既有键。在独立批准的维护窗口设置 `ENERGY_SAMPLING_GROUP_EXPECTED_SCHEMA` 和 `ENERGY_SAMPLING_GROUP_EXPECTED_SERVER_UUID`。应用回退时保留目录。[组优先入口](../../../contracts/published/http-api/energy-registered-ingest-v2/README.zh-CN.md)和原入口共享批次回执。
++
+ 能耗集成新增免 Token GET，可按表计及采样组读取最新样本，也可按采集时间范围分页读取历史。同路径的旧 POST 继续使用机器 Bearer，Web 查询和管理继续使用登录用户 Bearer。[能耗公有读取](../../../contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md)
+ 
+ 管理员可以新增表计、修改名称和可读角色。采用本服务版本前，应在独立批准的目标库应用受保护迁移 `9e0c5d41b7a2`，执行时显式指定 `ENERGY_METER_EXPECTED_SCHEMA` 和 `ENERGY_METER_EXPECTED_SERVER_UUID`。尚未编辑的 profile 表计继续沿用原名称和角色范围。[能耗表计管理](../../../contracts/published/http-api/energy-meters-v1/README.zh-CN.md)
+diff --git a/backend/app/equipment_observation/api/energy_sampling_group_contract.py b/backend/app/equipment_observation/api/energy_sampling_group_contract.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e7b754ad1f0c7ad873ca590bc0cbc6203fa5f0e
+--- /dev/null
++++ b/backend/app/equipment_observation/api/energy_sampling_group_contract.py
+@@ -0,0 +1,59 @@
++"""采样组目录管理的严格输入与 Energy Swagger 响应。"""
++from typing import Annotated
++
++from pydantic import Field, StringConstraints
++
++from ..schemas import Input, Key
++
++
++Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=128)]
++SortOrder = Annotated[int, Field(ge=-9007199254740991, le=9007199254740991)]
++
++
++class CreateEnergySamplingGroup(Input):
++    group_key: Key
++    name_zh: Name
++    name_en: Name
++    sort_order: SortOrder = 0
++    enabled: bool = True
++
++
++class PatchEnergySamplingGroup(Input):
++    name_zh: Name = Field(default_factory=str)
++    name_en: Name = Field(default_factory=str)
++    sort_order: SortOrder = Field(default_factory=int)
++    enabled: bool = Field(default_factory=bool)
++
++
++class EnergySamplingGroupResponse(Input):
++    code: int
++    message: str
++    data: CreateEnergySamplingGroup
++
++
++class EnergySamplingGroupListResponse(Input):
++    code: int
++    message: str
++    data: list[CreateEnergySamplingGroup]
++
++
++class EnergySamplingGroupError(Input):
++    code: int
++    message: str
++    data: None
++    error_code: str
++
++
++GROUP_READ_ERRORS = {
++    status: {"description": description, "model": EnergySamplingGroupError}
++    for status, description in (
++        (401, "User Bearer required"), (403, "Administrator permission required"),
++        (503, "Energy data unavailable or commit result unknown"),
++    )
++}
++GROUP_CHANGE_ERRORS = {
++    **GROUP_READ_ERRORS,
++    422: {"description": "Invalid request", "model": EnergySamplingGroupError},
++}
++GROUP_CREATE_ERRORS = {**GROUP_CHANGE_ERRORS, 409: {"description": "Group key already exists", "model": EnergySamplingGroupError}}
++GROUP_PATCH_ERRORS = {**GROUP_CHANGE_ERRORS, 404: {"description": "Group not found", "model": EnergySamplingGroupError}}
+diff --git a/backend/app/equipment_observation/api/routes.py b/backend/app/equipment_observation/api/routes.py
+index 462fd082a2d75be9b897acfe674a0bf41303d199..38cd88f92c62e9b197cb4f232c8696c7cd3f5aae 100644
+--- a/backend/app/equipment_observation/api/routes.py
++++ b/backend/app/equipment_observation/api/routes.py
+@@ -23,14 +23,18 @@ from ..machine_openapi import request_body
+ from ..profile import allowed_meter, authenticate, get_profile, permitted_energy, require_energy_target
+ from ..schemas import (Card, CardPatch, Curve, CurvePatch, EnergyMetric as EnergyMetricInput,
+                        EnergyMetricPatch, Group, GroupPatch, HistoryReview, Metric, MetricPatch, Remark, Slot, SlotPatch)
+-from ..services import (async_energy_curve_groups, async_energy_task_usage, configuration, energy_meters, energy_public_reads, energy_reads, energy_registered_ingest, energy_write_sources,
++from ..services import (async_energy_curve_groups, async_energy_task_usage, configuration, energy_meters, energy_public_reads, energy_reads, energy_registered_ingest, energy_sampling_groups, energy_write_sources,
+                         ingest_v2, reads, registered_ingest, write_sources)
+ from .energy_curve_contract import (CURVE_ERRORS, EnergyCurveCreate, EnergyCurveError, EnergyCurveListResponse,
+                                     EnergyCurvePatch, EnergyCurveResponse)
+ from .energy_meter_contract import (CreateEnergyMeter, EnergyMeterError, EnergyMeterListResponse,
+                                     EnergyMeterResponse, METER_CHANGE_ERRORS, METER_READ_ERRORS, PatchEnergyMeter)
+ from .energy_public_read_contract import ENERGY_HISTORY_READ, ENERGY_TASK_USAGE_READ, LATEST_ENERGY_READ
+-from .write_source_contract import CreateWriteSource, ENERGY_WRITE_REQUEST, PatchWriteSource, WRITE_REQUEST
++from .energy_sampling_group_contract import (
++    GROUP_CREATE_ERRORS, GROUP_PATCH_ERRORS, GROUP_READ_ERRORS, CreateEnergySamplingGroup,
++    EnergySamplingGroupListResponse, EnergySamplingGroupResponse, PatchEnergySamplingGroup,
++)
++from .write_source_contract import CreateWriteSource, ENERGY_GROUP_FIRST_REQUEST, ENERGY_WRITE_REQUEST, PatchWriteSource, WRITE_REQUEST
+ 
+ 
+ class ObservationRoute(APIRoute):
+@@ -49,7 +53,8 @@ class ObservationRoute(APIRoute):
+                 ("/integration/energy/latest", "/integration/energy/samples")
+             ))
+             curve_route = is_energy and "/curve-configs" in path
+-            stable_validation = (public_energy_read or curve_route
++            sampling_group_route = path.endswith("/energy/sampling-groups")
++            stable_validation = (public_energy_read or curve_route or sampling_group_route
+                                  or path.endswith(("/integration/observations", "/integration/observations/latest"))
+                                  or path.endswith("/integration/energy/registered-samples")
+                                  or path.endswith("/energy/meters")
+@@ -65,7 +70,7 @@ class ObservationRoute(APIRoute):
+                 try:
+                     return await handler(request)
+                 except HTTPException as exc:
+-                    if not curve_route or exc.status_code not in (401, 403):
++                    if not (curve_route or sampling_group_route) or exc.status_code not in (401, 403):
+                         raise
+                     reject("unauthenticated" if exc.status_code == 401 else "forbidden", exc.status_code)
+                 except RequestValidationError:
+@@ -356,11 +361,9 @@ async def patch_metric_group(key: str, item: GroupPatch, user=Depends(get_curren
+     return response(await configuration.save_group(db, item, key))
+ 
+ 
+-@router.post("/integration/energy/registered-samples", openapi_extra=ENERGY_WRITE_REQUEST,
+-             summary="Public — Write registered energy samples")
+-async def write_registered_energy(request: Request, db: AsyncSession = Depends(get_db)):
++async def _write_energy_batch(request, db, *, group_first=False):
+     document = await strict_body(request, decimal_only=True)
+-    result = await energy_registered_ingest.submit(db, energy_profile(), document)
++    result = await energy_registered_ingest.submit(db, energy_profile(), document, group_first=group_first)
+     try:
+         log_event("INFO", "energy.registered_ingest", source_key=result["sourceKey"],
+                   outcome=result["outcome"], sample_count=len(result["records"]))
+@@ -369,6 +372,42 @@ async def write_registered_energy(request: Request, db: AsyncSession = Depends(g
+     return response(result)
+ 
+ 
++@router.post("/integration/energy/registered-samples", openapi_extra=ENERGY_WRITE_REQUEST,
++             summary="Public — Write registered energy samples")
++async def write_registered_energy(request: Request, db: AsyncSession = Depends(get_db)):
++    return await _write_energy_batch(request, db)
++
++
++@router.post("/integration/energy/registered-samples/v2", openapi_extra=ENERGY_GROUP_FIRST_REQUEST,
++             summary="Public — Write registered energy samples by group")
++async def write_registered_energy_by_group(request: Request, db: AsyncSession = Depends(get_db)):
++    return await _write_energy_batch(request, db, group_first=True)
++
++
++@router.get("/energy/sampling-groups", summary="Management — List energy sampling groups",
++            response_model=EnergySamplingGroupListResponse, responses=GROUP_READ_ERRORS)
++async def list_energy_sampling_groups(user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
++    await verify_energy_target(db, energy_profile()["target"])
++    return response(await energy_sampling_groups.list_groups(db))
++
++
++@router.post("/energy/sampling-groups", summary="Management — Add energy sampling group",
++             response_model=EnergySamplingGroupResponse, responses=GROUP_CREATE_ERRORS)
++async def add_energy_sampling_group(item: CreateEnergySamplingGroup, user=Depends(get_current_active_admin),
++                                    db: AsyncSession = Depends(get_db)):
++    await verify_energy_target(db, energy_profile()["target"])
++    return response(await energy_sampling_groups.create(db, item))
++
++
++@router.patch("/energy/sampling-groups", summary="Management — Update energy sampling group",
++              response_model=EnergySamplingGroupResponse, responses=GROUP_PATCH_ERRORS)
++async def patch_energy_sampling_group(item: PatchEnergySamplingGroup,
++                                      group_key: str = Query(alias="groupKey", min_length=1, max_length=64),
++                                      user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
++    await verify_energy_target(db, energy_profile()["target"])
++    return response(await energy_sampling_groups.patch(db, group_key, item))
++
++
+ @router.get("/energy/write-sources", summary="Management — List energy write sources")
+ async def list_energy_write_sources(user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
+     await verify_energy_target(db, energy_profile()["target"])
+@@ -507,6 +546,19 @@ async def patch_energy_config(meter_id: str, group_key: str, metric_key: str, it
+     return response(await configuration.save_energy_metric(db, item, (meter_id, group_key, metric_key)))
+ 
+ 
++@router.patch("/energy/metric-configs", summary="Management — Update energy metric configuration by key")
++async def patch_energy_config_at_key(
++    item: EnergyMetricPatch,
++    meter_id: str = Query(alias="meterId", min_length=1, max_length=64),
++    group_key: str = Query(alias="groupKey", min_length=1, max_length=64),
++    metric_key: str = Query(alias="metricKey", min_length=1, max_length=64),
++    user=Depends(get_current_active_admin),
++    db: AsyncSession = Depends(get_db),
++):
++    # 查询参数保留有斜杠、点段或百分号的业务键。
++    return await patch_energy_config(identifier(meter_id), identifier(group_key), identifier(metric_key), item, user, db)
++
++
+ @router.get("/energy/consumption/samples")
+ async def energy_samples(meter_id: str = Query(alias="meterId"), group_key: str | None = Query(None, alias="groupKey"),
+                          start: str | None = Query(None, alias="from"), end: str | None = Query(None, alias="to"),
+diff --git a/backend/app/equipment_observation/api/write_source_contract.py b/backend/app/equipment_observation/api/write_source_contract.py
+index 32c3432fcf0533d6094d6bd7c31b2b3a3048e8ee..0b01d53163b2bfacc2a7442b09f7e8479cef76ff 100644
+--- a/backend/app/equipment_observation/api/write_source_contract.py
++++ b/backend/app/equipment_observation/api/write_source_contract.py
+@@ -1,4 +1,5 @@
+ """登记管理输入与匿名写入的 OpenAPI 请求形状。"""
++from copy import deepcopy
+ from typing import Annotated
+ 
+ from pydantic import Field
+@@ -92,3 +93,25 @@ ENERGY_WRITE_REQUEST["responses"] = {
+         ("415", "Unsupported media type"), ("422", "Invalid batch"), ("503", "Unavailable or commit unknown"),
+     )},
+ }
++
++ENERGY_GROUP_FIRST_REQUEST = deepcopy(ENERGY_WRITE_REQUEST)
++ENERGY_GROUP_FIRST_REQUEST["security"] = []
++_group_first_json = ENERGY_GROUP_FIRST_REQUEST["requestBody"]["content"]["application/json"]
++_group_first_json["schema"]["properties"]["items"]["description"] = "Sampling group key, then meter ID."
++_group_first_json["example"] = {
++    "sourceKey": "energy008-manual",
++    "target": "energy",
++    "taskNo": "ENERGY-ACCEPT-20261128",
++    "observedAt": "2026-11-28T08:00:00+08:00",
++    "items": {
++        "electricity": {
++            "meter-01": {"quality": "good", "values": {"totalEnergy": 1300}},
++            "meter-02": {"quality": "good", "values": {"totalEnergy": 820}},
++            "meter-03": {"quality": "good", "values": {"totalEnergy": 480}},
++        },
++        "industrial_water": {"water-01": {"quality": "good", "values": {"totalVolume": 217}}},
++        "hydrogen": {"hydrogen-01": {"quality": "good", "values": {"totalVolume": 512}}},
++        "argon": {"argon-01": {"quality": "good", "values": {"totalVolume": 705}}},
++        "natural_gas": {"natural-gas-01": {"quality": "good", "values": {"totalVolume": 940}}},
++    },
++}
+diff --git a/backend/app/equipment_observation/models/__init__.py b/backend/app/equipment_observation/models/__init__.py
+index ce0f75583539e1fab455851a43d5ad8902a1377a..7216f7b94093a5ea1f91eb4c951ee3fbdd00b5f3 100644
+--- a/backend/app/equipment_observation/models/__init__.py
++++ b/backend/app/equipment_observation/models/__init__.py
+@@ -1,8 +1,9 @@
+ """设备状态与过程历史持久模型。"""
+ from .energy_curve_group import EnergyCurveGroup
+ from .energy_meter import EnergyMeter
++from .energy_sampling_group import EnergySamplingGroup
+ from .energy_write_source import EnergyWriteSource
+ from .records import CardConfig, CurveGroup, EnergyMetric, EnergyReceipt, EnergySample, HistorySample, LatestSnapshot, MetricConfig, MetricGroup, Receipt, SlotBinding
+ from .write_source import WriteSource
+ 
+-__all__ = ["CardConfig", "CurveGroup", "EnergyCurveGroup", "EnergyMeter", "EnergyMetric", "EnergyReceipt", "EnergySample", "EnergyWriteSource", "HistorySample", "LatestSnapshot", "MetricConfig", "MetricGroup", "Receipt", "SlotBinding", "WriteSource"]
++__all__ = ["CardConfig", "CurveGroup", "EnergyCurveGroup", "EnergyMeter", "EnergyMetric", "EnergyReceipt", "EnergySample", "EnergySamplingGroup", "EnergyWriteSource", "HistorySample", "LatestSnapshot", "MetricConfig", "MetricGroup", "Receipt", "SlotBinding", "WriteSource"]
+diff --git a/backend/app/equipment_observation/models/energy_sampling_group.py b/backend/app/equipment_observation/models/energy_sampling_group.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d3edea4e5cd8da2f0f5594369680e64586df9cf
+--- /dev/null
++++ b/backend/app/equipment_observation/models/energy_sampling_group.py
+@@ -0,0 +1,17 @@
++"""跨表计复用的能耗采样组目录。"""
++from sqlalchemy import BigInteger, Boolean, Column, String, text
++from sqlalchemy.dialects.mysql import VARCHAR
++
++from database import Base
++
++
++class EnergySamplingGroup(Base):
++    __tablename__ = "energy_sampling_groups"
++
++    group_key = Column(VARCHAR(64, charset="utf8mb4", collation="utf8mb4_bin"), primary_key=True)
++    name_zh = Column(String(128), nullable=False)
++    name_en = Column(String(128), nullable=False)
++    sort_order = Column(BigInteger(), nullable=False, server_default=text("0"))
++    enabled = Column(Boolean(), nullable=False, server_default=text("1"))
++
++    __table_args__ = {"mysql_engine": "InnoDB", "mysql_charset": "utf8mb4"}
+diff --git a/backend/app/equipment_observation/services/async_energy_curve_groups.py b/backend/app/equipment_observation/services/async_energy_curve_groups.py
+index ec9a00862afdf80cae0fc88102e232312934bec1..63bdda16bb61bb8092b922b9a281b0a107666205 100644
+--- a/backend/app/equipment_observation/services/async_energy_curve_groups.py
++++ b/backend/app/equipment_observation/services/async_energy_curve_groups.py
+@@ -6,6 +6,7 @@ from ..domain import identifier, reject
+ from ..models import EnergyCurveGroup
+ from ..profile import allowed_meter
+ from .energy_meters import effective_profile
++from .energy_sampling_groups import require_enabled
+ from .write_sources import commit
+ 
+ 
+@@ -30,10 +31,12 @@ async def list_groups(db, profile, user, meter, *, enabled_only):
+     return [_data(row) for row in await crud.list_groups(db, meter_ids, enabled_only)]
+ 
+ 
+-async def _validate(db, profile, user, values):
++async def _validate(db, profile, user, values, *, new_reference):
+     meter = identifier(values["meter_id"])
+     group = identifier(values["group_key"])
+     allowed_meter(profile, user, meter)
++    if new_reference:
++        await require_enabled(db, group)
+     for field in ("title_zh", "title_en"):
+         values[field] = values[field].strip()
+     if not values["title_zh"] and not values["title_en"]:
+@@ -58,7 +61,7 @@ async def create(db, profile, user, item):
+     key = identifier(item.curve_group_key)
+     values = item.model_dump(exclude={"curve_group_key"})
+     values["series"] = [entry.model_dump(by_alias=True) for entry in item.series]
+-    await _validate(db, profile, user, values)
++    await _validate(db, profile, user, values, new_reference=True)
+     row = EnergyCurveGroup(curve_group_key=key, **values)
+     db.add(row)
+     try:
+@@ -89,7 +92,8 @@ async def patch(db, profile, user, key, item):
+     allowed_meter(profile, user, row.meter_id)
+     values = {field: getattr(row, field) for field in _FIELDS}
+     values.update(changes)
+-    await _validate(db, profile, user, values)
++    changed_reference = (values["meter_id"], values["group_key"]) != (row.meter_id, row.group_key)
++    await _validate(db, profile, user, values, new_reference=changed_reference)
+     for field, value in values.items():
+         setattr(row, field, value)
+     result = _data(row)
+diff --git a/backend/app/equipment_observation/services/configuration.py b/backend/app/equipment_observation/services/configuration.py
+index c023c97c318fd9ca87528c9b128acd174cac1cad..bfc7d51daed4f573b026858fc982431c3a742907 100644
+--- a/backend/app/equipment_observation/services/configuration.py
++++ b/backend/app/equipment_observation/services/configuration.py
+@@ -4,6 +4,7 @@ from sqlalchemy.exc import IntegrityError
+ 
+ from ..domain import identifier, reject
+ from ..models import CardConfig, CurveGroup, EnergyMetric, MetricConfig, MetricGroup, SlotBinding
++from .energy_sampling_groups import require_enabled
+ 
+ 
+ def metric_data(row):
+@@ -112,6 +113,7 @@ async def save_energy_metric(db, item, identity=None):
+         for key in ("meter_id", "group_key", "metric_key", "quantity_key"):
+             identifier(changes[key])
+         _energy_rules(changes.get("rules", {}))
++        await require_enabled(db, item.group_key)
+         row = EnergyMetric(**item.model_dump())
+         db.add(row)
+     else:
+diff --git a/backend/app/equipment_observation/services/energy_registered_ingest.py b/backend/app/equipment_observation/services/energy_registered_ingest.py
+index ea62f5433aea7e0a272f48260ab92c05ebdc50ff..d4c270ccd0d69b504609409400530252edfda4c1 100644
+--- a/backend/app/equipment_observation/services/energy_registered_ingest.py
++++ b/backend/app/equipment_observation/services/energy_registered_ingest.py
+@@ -27,7 +27,18 @@ def _time(value, reason):
+         reject(reason)
+ 
+ 
+-def normalize(document):
++def _meter_first(items):
++    meters = {}
++    for group, group_items in items.items():
++        identifier(group)
++        if not isinstance(group_items, dict) or not group_items:
++            reject("values")
++        for meter, fields in group_items.items():
++            meters.setdefault(meter, {})[group] = fields
++    return meters
++
++
++def normalize(document, *, group_first=False):
+     if (not isinstance(document, dict) or set(document) - {"taskNo"} != _REQUIRED_FIELDS
+             or document["target"] != "energy"):
+         reject()
+@@ -39,6 +50,8 @@ def normalize(document):
+     items = document["items"]
+     if not isinstance(items, dict) or not items:
+         reject("values")
++    if group_first:
++        items = _meter_first(items)
+     groups = {}
+     canonical_items = {}
+     for meter, meter_items in items.items():
+@@ -99,8 +112,8 @@ async def _validated_samples(db, meters, groups):
+     return configs
+ 
+ 
+-async def submit(db, profile, document):
+-    result, when, digest, event_id, groups = normalize(document)
++async def submit(db, profile, document, *, group_first=False):
++    result, when, digest, event_id, groups = normalize(document, group_first=group_first)
+     task = result.pop("taskNo", None)
+     for attempt in range(3):
+         try:
+diff --git a/backend/app/equipment_observation/services/energy_sampling_groups.py b/backend/app/equipment_observation/services/energy_sampling_groups.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a20b091d21c9ecd2e04ba1992052f27c0c0b1823
+--- /dev/null
++++ b/backend/app/equipment_observation/services/energy_sampling_groups.py
+@@ -0,0 +1,57 @@
++"""采样组目录管理和配置引用事务锁。"""
++from sqlalchemy import select
++from sqlalchemy.exc import IntegrityError
++
++from ..domain import identifier, reject
++from ..models import EnergySamplingGroup
++from .write_sources import commit
++
++
++def _data(row):
++    return {"groupKey": row.group_key, "nameZh": row.name_zh, "nameEn": row.name_en,
++            "sortOrder": row.sort_order, "enabled": row.enabled}
++
++
++async def list_groups(db):
++    rows = (await db.execute(select(EnergySamplingGroup)
++                              .order_by(EnergySamplingGroup.sort_order, EnergySamplingGroup.group_key))).scalars()
++    return [_data(row) for row in rows]
++
++
++async def require_enabled(db, key):
++    row = await db.get(EnergySamplingGroup, key, with_for_update=True)
++    if row is None or not row.enabled:
++        reject("sampling_group_unavailable")
++
++
++async def create(db, item):
++    identifier(item.group_key)
++    row = EnergySamplingGroup(**item.model_dump())
++    db.add(row)
++    try:
++        await db.flush()
++    except IntegrityError as exc:
++        duplicate = (exc.orig.args[:1] == (1062,)
++                     or getattr(exc.orig, "sqlite_errorname", "") == "SQLITE_CONSTRAINT_PRIMARYKEY")
++        if not duplicate:
++            raise
++        await db.rollback()
++        reject("configuration_conflict", 409)
++    result = _data(row)
++    await commit(db)
++    return result
++
++
++async def patch(db, key, item):
++    identifier(key)
++    changes = item.model_dump(exclude_unset=True)
++    if not changes:
++        reject()
++    row = await db.get(EnergySamplingGroup, key, with_for_update=True)
++    if row is None:
++        reject("not_found", 404)
++    for field, value in changes.items():
++        setattr(row, field, value)
++    result = _data(row)
++    await commit(db)
++    return result
+diff --git a/backend/tests/test_energy_curve_groups.py b/backend/tests/test_energy_curve_groups.py
+index 619cb5b5028de6384d346d609a8053c985fcd5fd..3a3de044d137a565fa97f1254db9acffe065277a 100644
+--- a/backend/tests/test_energy_curve_groups.py
++++ b/backend/tests/test_energy_curve_groups.py
+@@ -130,7 +130,7 @@ async def test_title_metric_curve_validation_and_schema_failure(curve_app):
+         ({"series": [series("missing")]}, "curve_items"),
+         ({"series": [series("primary"), series("unrelated")]}, "curve_units"),
+         ({"series": [series("primary"), series("count")]}, "curve_units"),
+-        ({"groupKey": "missing"}, "curve_items"),
++        ({"groupKey": "missing"}, "sampling_group_unavailable"),
+         ({"series": [series("primary", style="dotted")]}, "invalid_request"),
+     ]
+     async with client_for(app) as client:
+diff --git a/backend/tests/test_energy_meters.py b/backend/tests/test_energy_meters.py
+index 94f306d768dd4892d207204e641e32d04e3c45d3..703fdddabb2a3c5dfc5e504a8750df6061b09be6 100644
+--- a/backend/tests/test_energy_meters.py
++++ b/backend/tests/test_energy_meters.py
+@@ -27,6 +27,8 @@ async def test_empty_meter_profile_accepts_new_configuration_without_reload(app_
+         assert created.json()["data"] == {**payload, "readRoles": ["admin"]}
+         assert (await client.get(options, headers=ADMIN)).json()["data"] == [payload]
+         assert (await client.get(options, headers=OPERATOR)).json()["data"] == []
++        group = {"groupKey": "water", "nameZh": "水", "nameEn": "Water"}
++        assert (await client.post("/energy/sampling-groups", headers=ADMIN, json=group)).status_code == 200
+         saved = await client.post("/energy/metric-configs", headers=ADMIN, json=metric)
+         assert saved.status_code == 200, saved.text
+         params = {"meterId": payload["meterId"]}
+diff --git a/backend/tests/test_energy_price_migration.py b/backend/tests/test_energy_price_migration.py
+index 278ae9a89fbeed102f7c9a5a5638656c961039b3..5e2d868ef13eac8f128e5e1318129844a015b90b 100644
+--- a/backend/tests/test_energy_price_migration.py
++++ b/backend/tests/test_energy_price_migration.py
+@@ -101,7 +101,8 @@ def test_pricing_revision_layout_matches_runtime_models():
+     nullable_unit = load_price(VERSIONS_DIR / "20261126_1600_32ab7e787d26_nullable_energy_price_unit.py")
+     assert nullable_unit.down_revision == successor.revision
+     graph = ScriptDirectory.from_config(Config("alembic.ini"))
+-    assert graph.get_heads() == ["b5a134be681f"]
++    assert graph.get_heads() == ["2acfa1b798e4"]
++    assert graph.get_revision("2acfa1b798e4").down_revision == "b5a134be681f"
+     assert graph.get_revision("b5a134be681f").down_revision == nullable_unit.revision
+     from sqlalchemy.dialects.mysql import dialect
+     from sqlalchemy.schema import CreateTable
+diff --git a/backend/tests/test_energy_sampling_groups.py b/backend/tests/test_energy_sampling_groups.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..457f2f049f14deb73ed51614d2fc28e0ca6b9687
+--- /dev/null
++++ b/backend/tests/test_energy_sampling_groups.py
+@@ -0,0 +1,165 @@
++"""验证采样组 API、配置引用与同一批次的双入口合同。"""
++from copy import deepcopy
++import json
++
++import pytest
++from sqlalchemy import text
++
++from tests.test_energy_curve_groups import assert_error, curve_app, payload  # noqa: F401
++from tests.test_energy_registered_ingest import ADMIN, MANAGE, OPERATOR, WRITE, batch, client_for, install_auth, metrics
++from tests.test_equipment_observation_r10_flow import app_and_db  # noqa: F401
++
++
++pytestmark = pytest.mark.no_db
++GROUPS = "/energy/sampling-groups"
++GROUP_FIRST = WRITE + "/v2"
++CURVES = "/energy/curve-configs"
++METRICS = "/energy/metric-configs"
++
++
++def body(key, **changes):
++    return {"groupKey": key, "nameZh": " 采样组 ", "nameEn": " Group ", **changes}
++
++
++def group_first(document):
++    items = {}
++    for meter, groups in document["items"].items():
++        for group, sample in groups.items():
++            items.setdefault(group, {})[meter] = sample
++    return {**document, "items": items}
++
++
++@pytest.mark.asyncio
++async def test_catalog_permissions_exact_key_and_order(app_and_db):
++    app, _, _, _ = app_and_db
++    install_auth(app)
++    async with client_for(app) as client:
++        for method in ("GET", "POST", "PATCH"):
++            assert_error(await client.request(method, GROUPS, json={}), 401, "unauthenticated")
++            assert_error(await client.request(method, GROUPS, headers=OPERATOR, json={}), 403, "forbidden")
++        keys = [".", "..", "%2e", "水/一", "Power", "power"]
++        for index, key in enumerate(keys):
++            created = await client.post(GROUPS, headers=ADMIN, json=body(key, sortOrder=-1))
++            assert created.status_code == 200, created.text
++            assert created.json()["data"] == {"groupKey": key, "nameZh": "采样组", "nameEn": "Group",
++                                              "sortOrder": -1, "enabled": True}
++            changed = await client.patch(GROUPS, headers=ADMIN, params={"groupKey": key},
++                                         json={"nameEn": f"Group {index}", "enabled": False})
++            assert changed.status_code == 200, changed.text
++            assert changed.json()["data"]["groupKey"] == key
++        listed = (await client.get(GROUPS, headers=ADMIN)).json()["data"]
++        assert [row["groupKey"] for row in listed] == sorted(keys) + ["electricity"]
++        assert {row["groupKey"]: row["nameEn"] for row in listed[:-1]} == {
++            key: f"Group {index}" for index, key in enumerate(keys)
++        }
++        assert all(not row["enabled"] for row in listed[:-1])
++        for bad in (body("bad "), body("bad\x01"), body("x", nameEn="  "), body("x", enabled=1),
++                    body("x", sortOrder=9007199254740992), {"groupKey": "x"}):
++            assert_error(await client.post(GROUPS, headers=ADMIN, json=bad), 422, "invalid_request")
++        assert_error(await client.post(GROUPS, headers=ADMIN, json=body(".")), 409, "configuration_conflict")
++        for bad in ({}, {"groupKey": "new"}, {"enabled": None}, {"sortOrder": True}, {"nameZh": None}):
++            assert_error(await client.patch(GROUPS, headers=ADMIN, params={"groupKey": "."}, json=bad),
++                         422, "invalid_request")
++        assert_error(await client.patch(GROUPS, headers=ADMIN, params={"groupKey": "missing"}, json={"enabled": True}),
++                     404, "not_found")
++        schema = app.openapi()["paths"]["/api/v1" + GROUPS]
++        assert {op["tags"][0] for op in schema.values()} == {"Energy"}
++        assert all(op["security"] == [{"HTTPBearer": []}] for op in schema.values())
++        assert schema["patch"]["parameters"][0]["in"] == "query"
++
++
++@pytest.mark.asyncio
++async def test_disabled_group_only_blocks_new_configuration(curve_app):
++    app, _, _ = curve_app
++    async with client_for(app) as client:
++        metric = {"meterId": "meter1", "groupKey": "electricity", "metricKey": "test", "slotNo": 8,
++                  "nameZh": "指标", "nameEn": "Metric", "valueType": "number", "quantityKey": "power",
++                  "enabled": True, "measurementMode": "instantaneous", "unit": "kW"}
++        assert (await client.post(METRICS, headers=ADMIN, json=metric)).status_code == 200
++        curve = await client.post(CURVES, headers=ADMIN, json=payload())
++        assert curve.status_code == 200, curve.text
++        assert (await client.patch(GROUPS, headers=ADMIN, params={"groupKey": "electricity"},
++                                   json={"enabled": False})).status_code == 200
++        assert_error(await client.post(METRICS, headers=ADMIN, json={**metric, "slotNo": 9, "metricKey": "new"}),
++                     422, "sampling_group_unavailable")
++        assert_error(await client.post(CURVES, headers=ADMIN, json=payload("new")), 422, "sampling_group_unavailable")
++        assert_error(await client.patch(CURVES + "/power", headers=ADMIN, json={"meterId": "meter2"}),
++                     422, "sampling_group_unavailable")
++        for patch in ({"titleEn": "Power"}, {"meterId": "meter1", "groupKey": "electricity", "sortOrder": 2}):
++            assert (await client.patch(CURVES + "/power", headers=ADMIN, json=patch)).status_code == 200
++        assert (await client.patch(METRICS + "/meter1/electricity/test", headers=ADMIN,
++                                   json={"nameEn": "Updated"})).status_code == 200
++
++
++@pytest.mark.asyncio
++async def test_v2_strict_request_and_shared_receipts_without_catalog(app_and_db):
++    app, session, _, _ = app_and_db
++    install_auth(app)
++    metrics(session)
++    session.execute(text("DROP TABLE energy_sampling_groups"))
++    session.commit()
++    async with client_for(app) as client:
++        assert (await client.post(MANAGE, headers=ADMIN, json={"sourceKey": "Line.A"})).status_code == 200
++        first = batch()
++        old = await client.post(WRITE, json=first)
++        assert old.status_code == 200, old.text
++        equivalent = group_first(first)
++        equivalent.update(taskNo=None, observedAt="2026-11-24T04:00:00Z")
++        equivalent["items"]["electricity"]["meter2"]["values"]["activePower"] = 0.0
++        equivalent["items"]["electricity"]["meter2"]["quality"] = "unknown"
++        assert (await client.post(GROUP_FIRST, json=equivalent)).json() == old.json()
++
++        second = {**first, "observedAt": "2026-11-24T12:01:00+08:00", "taskNo": " abc "}
++        new = await client.post(GROUP_FIRST, json=group_first(second))
++        assert new.status_code == 200, new.text
++        assert (await client.post(WRITE, json={**second, "taskNo": "ABC"})).json() == new.json()
++        for changed in (
++            {**equivalent, "taskNo": "changed"},
++            {**equivalent, "items": {"electricity": {"meter2": equivalent["items"]["electricity"]["meter2"]}}},
++        ):
++            assert_error(await client.post(GROUP_FIRST, json=changed), 409, "event_conflict")
++        for items in ({}, {"electricity": {}}, {"electricity": []}):
++            assert_error(await client.post(GROUP_FIRST, json={**equivalent, "items": items}), 422, "values")
++        assert_error(await client.post(GROUP_FIRST, content='{"items":{},"items":{}}',
++                                       headers={"content-type": "application/json"}), 422, "invalid_request")
++        assert_error(await client.post(GROUP_FIRST, content=" " * 65537,
++                                       headers={"content-type": "application/json"}), 413, "payload_too_large")
++        assert_error(await client.post(GROUP_FIRST, content=json.dumps(equivalent)), 415, "media_type")
++        uncertain = deepcopy(second)
++        uncertain["observedAt"] = "2026-11-24T12:02:00+08:00"
++        uncertain["items"]["meter3"] = uncertain["items"]["meter2"]
++        assert_error(await client.post(GROUP_FIRST, json=group_first(uncertain)), 422, "metric_scope")
++    assert session.execute(text("SELECT COUNT(*) FROM energy_ingest_receipts")).scalar_one() == 2
++    assert session.execute(text("SELECT COUNT(*) FROM energy_consumption_main")).scalar_one() == 4
++
++
++@pytest.mark.asyncio
++async def test_metric_patch_query_preserves_disabled_group_keys(app_and_db):
++    app, _, _, _ = app_and_db
++    install_auth(app)
++    keys = [".", "..", "%2e", "QA/电力"]
++    async with client_for(app) as client:
++        for group in keys:
++            assert (await client.post(GROUPS, headers=ADMIN, json=body(group))).status_code == 200
++            metric = {"meterId": "meter1", "groupKey": group, "metricKey": "qa009", "slotNo": 1,
++                      "nameZh": "指标", "nameEn": "Original", "valueType": "number",
++                      "quantityKey": "power", "measurementMode": "instantaneous", "enabled": True}
++            assert (await client.post(METRICS, headers=ADMIN, json=metric)).status_code == 200
++            assert (await client.patch(GROUPS, headers=ADMIN, params={"groupKey": group},
++                                       json={"enabled": False})).status_code == 200
++            params = {key: metric[key] for key in ("meterId", "groupKey", "metricKey")}
++            assert (await client.patch(METRICS, params=params, json={"nameEn": "Denied"})).status_code == 401
++            assert (await client.patch(METRICS, headers=OPERATOR, params=params, json={"nameEn": "Denied"})).status_code == 403
++            changed = await client.patch(METRICS, headers=ADMIN, params=params, json={"nameEn": "Updated " + group})
++            assert changed.status_code == 200, changed.text
++            assert changed.json()["data"]["groupKey"] == group
++        listed = (await client.get(METRICS, headers=ADMIN, params={"meterId": "meter1"})).json()["data"]
++        assert {row["groupKey"]: row["nameEn"] for row in listed} == {group: "Updated " + group for group in keys}
++        schema = app.openapi()["paths"]
++        legacy = schema["/api/v1" + METRICS + "/{meter_id}/{group_key}/{metric_key}"]["patch"]
++        exact = schema["/api/v1" + METRICS]["patch"]
++        assert {param["in"] for param in legacy["parameters"]} == {"path"}
++        assert {(param["name"], param["in"]) for param in exact["parameters"]} == {
++            ("meterId", "query"), ("groupKey", "query"), ("metricKey", "query"),
++        }
++        assert exact["security"] == legacy["security"] == [{"HTTPBearer": []}]
+diff --git a/backend/tests/test_equipment_observation_r10_flow.py b/backend/tests/test_equipment_observation_r10_flow.py
+index 3e0d8445efa70972214981cbd6cffc5d830413f5..1a0582b058372c4afb847d2927b60ad8aded24b3 100644
+--- a/backend/tests/test_equipment_observation_r10_flow.py
++++ b/backend/tests/test_equipment_observation_r10_flow.py
+@@ -53,12 +53,14 @@ def app_and_db(monkeypatch):
+         'CREATE TABLE equipment_main (id INTEGER PRIMARY KEY AUTOINCREMENT, equipment_id TEXT NOT NULL, task_no TEXT NOT NULL, observed_at DATETIME NOT NULL, quality TEXT NOT NULL, source_sample_key BLOB NOT NULL, ingest_receipt_id INTEGER NOT NULL, local_values JSON NOT NULL, remark TEXT, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, UNIQUE(equipment_id,task_no))',
+         'CREATE TABLE monitor_main (id INTEGER PRIMARY KEY AUTOINCREMENT, equipment_id TEXT NOT NULL, task_no TEXT NOT NULL, observed_at DATETIME NOT NULL, quality TEXT NOT NULL, source_sample_key BLOB NOT NULL, ingest_receipt_id INTEGER NOT NULL, local_values JSON NOT NULL, remark TEXT, review_mark TEXT, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)',
+         'CREATE TABLE energy_meters (meter_id TEXT PRIMARY KEY, name_zh TEXT NOT NULL, name_en TEXT NOT NULL, read_roles JSON NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)',
++        'CREATE TABLE energy_sampling_groups (group_key TEXT NOT NULL PRIMARY KEY, name_zh TEXT NOT NULL, name_en TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, enabled BOOLEAN NOT NULL DEFAULT 1)',
+         'CREATE TABLE energy_metric_configs (meter_id TEXT NOT NULL,group_key TEXT NOT NULL,metric_key TEXT NOT NULL,slot_no INTEGER NOT NULL,name_zh TEXT NOT NULL,name_en TEXT NOT NULL,value_type TEXT NOT NULL,quantity_key TEXT NOT NULL,measurement_mode TEXT NOT NULL,unit TEXT,decimals INTEGER,enabled BOOLEAN NOT NULL,list_visible BOOLEAN NOT NULL DEFAULT 0,list_order INTEGER,rules JSON NOT NULL,first_used_at DATETIME,PRIMARY KEY(meter_id,group_key,metric_key), UNIQUE(meter_id,group_key,slot_no))',
+         'CREATE TABLE energy_consumption_main (id INTEGER PRIMARY KEY AUTOINCREMENT,meter_id TEXT NOT NULL,group_key TEXT NOT NULL,observed_at DATETIME NOT NULL,task_no TEXT,quality TEXT NOT NULL,interval_start_at DATETIME,interval_end_at DATETIME,ingest_receipt_id INTEGER NOT NULL,local_values JSON NOT NULL,remark TEXT,review_mark TEXT,created_at DATETIME NOT NULL,updated_at DATETIME NOT NULL)',
+     ]
+     with engine.begin() as conn:
+         for statement in statements: conn.execute(text(statement))
+     session = Session(engine, expire_on_commit=False)
++    session.execute(text("INSERT INTO energy_sampling_groups (group_key, name_zh, name_en) VALUES ('electricity', '电力', 'Electricity')"))
+     group_specs = [('production', 'production'), ('heatZone1', 'temperature'), ('washTank1', 'cleaning'), ('driveRoll1', 'drive')]
+     for name, category in group_specs:
+         session.add(MetricGroup(group_key=name, category=category, name_zh=name, name_en=name, enabled=True, sort_order=0))
+diff --git a/backend/tests/test_openapi_router_tags.py b/backend/tests/test_openapi_router_tags.py
+index 08d234676b18348f59702403611e7d8ee9ddd3dd..b526c36b9e87d5b42a9c5f1ce2b0c4dc92061b7d 100644
+--- a/backend/tests/test_openapi_router_tags.py
++++ b/backend/tests/test_openapi_router_tags.py
+@@ -67,12 +67,14 @@ def test_energy_swagger_group_and_authentication_labels():
+         ("/api/v1/integration/energy/samples", "get"),
+         ("/api/v1/integration/energy/task-usage", "get"),
+         ("/api/v1/integration/energy/registered-samples", "post"),
++        ("/api/v1/integration/energy/registered-samples/v2", "post"),
+     }
+     assert public <= {(path, method) for path, methods in paths.items() for method in methods}
+     for path, methods in paths.items():
+         is_energy = path == "/api/v1/energy" or path.startswith(("/api/v1/energy/", "/api/v1/integration/energy/"))
+         is_management = path.startswith(("/api/v1/energy/write-sources", "/api/v1/energy/metric-configs",
+-                                        "/api/v1/energy/admin/", "/api/v1/energy/curve-configs")) or path == "/api/v1/energy/meters"
++                                        "/api/v1/energy/admin/", "/api/v1/energy/curve-configs"))
++        is_management = is_management or path in ("/api/v1/energy/meters", "/api/v1/energy/sampling-groups")
+         for method, operation in methods.items():
+             tags = operation.get("tags", [])
+             if not is_energy:
+diff --git a/backend/tests_mysql/test_energy_curve_groups_mysql.py b/backend/tests_mysql/test_energy_curve_groups_mysql.py
+index c28bd78de20636d4a6f98aeb1cfb6c510403be07..f2a269a906230d857df126ab2226d88b12edf37d 100644
+--- a/backend/tests_mysql/test_energy_curve_groups_mysql.py
++++ b/backend/tests_mysql/test_energy_curve_groups_mysql.py
+@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+ from sqlalchemy.orm import Session
+ 
+ from app.equipment_observation.api import routes
++from app.equipment_observation.models import EnergySamplingGroup
+ from app.equipment_observation.models import EnergyMetric, EnergyReceipt, EnergySample, HistorySample, LatestSnapshot, Receipt
+ from database import get_db
+ from tests.test_energy_curve_groups import CONSUMPTION, MANAGEMENT, TABLE, assert_error, payload, seed_curve_metrics, series
+@@ -86,6 +87,11 @@ async def test_curve_migration_guarded_successor_and_http(target, monkeypatch):
+     assert inspect(engine).get_foreign_keys(TABLE) == []
+     assert snapshot(engine) == before
+ 
++    # 旧迁移的独立验收完成，补齐当前 API 创建指标/曲线所需的目录表。
++    EnergySamplingGroup.__table__.create(engine)
++    with engine.begin() as db:
++        db.execute(text("INSERT INTO energy_sampling_groups (group_key, name_zh, name_en) VALUES ('electricity', '电力', 'Electricity')"))
++
+     async_engine = create_async_engine(async_url)
+     sessions = async_sessionmaker(async_engine, expire_on_commit=False, autoflush=False)
+ 
+diff --git a/backend/tests_mysql/test_energy_meters_mysql.py b/backend/tests_mysql/test_energy_meters_mysql.py
+index 87c798ab3acf099ca35dd8c5bb6fe7de8a074e89..cb5eabaedca9de86d250176c7b8ff38dfb30ae2c 100644
+--- a/backend/tests_mysql/test_energy_meters_mysql.py
++++ b/backend/tests_mysql/test_energy_meters_mysql.py
+@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+ from sqlalchemy.orm import Session
+ 
+ from app.equipment_observation.api import routes
++from app.equipment_observation.models import EnergySamplingGroup
+ from database import get_db
+ from tests.test_energy_public_reads import HISTORY, LATEST, seed_samples
+ from tests.test_energy_registered_ingest import ADMIN, MANAGE, OPERATOR, WRITE, batch, install_auth, metrics
+@@ -48,6 +49,11 @@ async def test_meter_migration_permissions_and_atomic_updates(target, monkeypatc
+     code, log = migrate(SUCCESSOR)
+     assert code == 0, log
+ 
++    # 旧迁移的独立验收完成，补齐当前 API 创建指标/曲线所需的目录表。
++    EnergySamplingGroup.__table__.create(engine)
++    with engine.begin() as db:
++        db.execute(text("INSERT INTO energy_sampling_groups (group_key, name_zh, name_en) VALUES ('electricity', '电力', 'Electricity')"))
++
+     async_engine = create_async_engine(async_url)
+     sessions = async_sessionmaker(async_engine, expire_on_commit=False, autoflush=False)
+ 
+diff --git a/backend/tests_mysql/test_energy_sampling_groups_mysql.py b/backend/tests_mysql/test_energy_sampling_groups_mysql.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a64c529f4697c68df42e121bd8d20351dc54131f
+--- /dev/null
++++ b/backend/tests_mysql/test_energy_sampling_groups_mysql.py
+@@ -0,0 +1,244 @@
++"""在指纹限定的 MySQL 上验证采样组回填、事务锁及跨版本收包。"""
++import asyncio
++from copy import deepcopy
++from datetime import datetime
++from pathlib import Path
++import json
++import os
++import shutil
++import subprocess
++import sys
++from uuid import UUID, uuid4
++
++from fastapi import FastAPI
++import httpx
++import pytest
++from sqlalchemy import create_engine, inspect, text
++from sqlalchemy.engine import URL
++from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
++from sqlalchemy.orm import Session
++
++from app.equipment_observation.api import routes
++from app.equipment_observation.models import (
++    EnergyCurveGroup, EnergyMeter, EnergyMetric, EnergyReceipt, EnergySample, EnergySamplingGroup, EnergyWriteSource,
++)
++from app.equipment_observation.services.energy_write_sources import storage_identity
++from database import Base, get_db
++from tests.test_energy_curve_groups import assert_error
++from tests.test_energy_registered_ingest import ADMIN, MANAGE, WRITE, install_auth
++from tests.test_energy_sampling_groups import GROUP_FIRST, GROUPS, METRICS
++from tests_mysql.test_energy_registered_ingest_mysql import ROOT, fixture_profile, query
++
++
++PREDECESSOR = "b5a134be681f"
++REVISION = "2acfa1b798e4"
++SUCCESSOR = "energy009_unrelated"
++STAMP = datetime(2026, 11, 28, 8)
++EXAMPLE = Path(__file__).resolve().parents[2] / "contracts/published/http-api/energy-registered-ingest-v2/examples/batch.json"
++
++
++@pytest.fixture
++def migration_target(tmp_path):
++    port, server, password, ack = (os.getenv(f"OBS010_TEST_{key}") for key in ("PORT", "UUID", "PASSWORD", "ACK"))
++    if not all((port, server, password, ack)):
++        pytest.skip("requires an explicitly confirmed isolated MySQL instance")
++    assert port.isdecimal() and 20000 <= int(port) <= 65535 and str(UUID(server)) == server
++    assert ack == f"ARCH-OBS-010-r1:127.0.0.1:{port}:{server}"
++    schema = "energy009_" + uuid4().hex
++    url = URL.create("mysql+pymysql", "root", password, "127.0.0.1", int(port))
++    root = create_engine(url)
++    with root.begin() as db:
++        assert db.execute(text("SELECT @@server_uuid")).scalar_one() == server
++        db.execute(text(f"CREATE DATABASE `{schema}` DEFAULT CHARACTER SET utf8mb4"))
++    url = url.set(database=schema)
++    engine = create_engine(url)
++    profile = fixture_profile({"serverUuid": server, "schema": schema, "schemaRevision": PREDECESSOR})
++    shutil.copytree(ROOT / "alembic", tmp_path / "alembic", ignore=shutil.ignore_patterns("__pycache__"))
++    shutil.copyfile(ROOT / "alembic.ini", tmp_path / "alembic.ini")
++    (tmp_path / "alembic/versions/energy009_unrelated.py").write_text(
++        "from alembic import op\nimport sqlalchemy as sa\n"
++        f"revision = '{SUCCESSOR}'\ndown_revision = '{REVISION}'\n"
++        "def upgrade():\n    op.create_table('energy009_unrelated', sa.Column('id', sa.Integer, primary_key=True))\n"
++    )
++    env = {
++        **os.environ, "PYTHONPATH": str(ROOT), "PRIMARY_DATABASE": "mysql", "MYSQL_ENABLED": "true",
++        "MYSQL_HOST": "127.0.0.1", "MYSQL_PORT": port, "MYSQL_USER": "root", "MYSQL_PASSWORD": password,
++        "MYSQL_DATABASE": schema, "TEST_MYSQL_DATABASE": schema, "TESTING": "true",
++        "MYSQL_ROOT_USER": "root", "MYSQL_ROOT_PASSWORD": password,
++        "ENERGY_SAMPLING_GROUP_EXPECTED_SCHEMA": schema, "ENERGY_SAMPLING_GROUP_EXPECTED_SERVER_UUID": server,
++        "JWT_SECRET_KEY": "isolated-energy-009-fixture", "ADMIN_BOOTSTRAP_ENABLED": "false",
++    }
++
++    def migrate(revision, operation="upgrade", *, expected_server=server):
++        result = subprocess.run(
++            [sys.executable, "-m", "alembic", operation, revision], cwd=tmp_path,
++            env={**env, "ENERGY_SAMPLING_GROUP_EXPECTED_SERVER_UUID": expected_server},
++            capture_output=True, text=True, timeout=35,
++        )
++        return result.returncode, (result.stdout + result.stderr).replace(password, "[redacted]")
++
++    try:
++        models = (EnergyMeter, EnergyMetric, EnergyReceipt, EnergySample, EnergyWriteSource, EnergyCurveGroup)
++        Base.metadata.create_all(engine, tables=[model.__table__ for model in models])
++        query(engine, "CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)")
++        query(engine, "INSERT INTO alembic_version VALUES (:rev)", rev=PREDECESSOR)
++        yield engine, url.set(drivername="mysql+aiomysql"), profile, migrate
++    finally:
++        engine.dispose()
++        with root.begin() as db:
++            db.execute(text(f"DROP DATABASE `{schema}`"))
++        root.dispose()
++
++
++def test_empty_recovery_validation_and_downgrade(migration_target):
++    engine, _, _, migrate = migration_target
++    result, log = migrate(REVISION, expected_server=str(uuid4()))
++    assert result and "target mismatch" in log
++    assert not inspect(engine).has_table("energy_sampling_groups")
++    EnergySamplingGroup.__table__.create(engine)
++    code, log = migrate(REVISION)
++    assert code == 0, log
++    assert query(engine, "SELECT * FROM energy_sampling_groups") == []
++    code, log = migrate(PREDECESSOR, "downgrade")
++    assert code and "retain energy sampling groups" in log
++    assert query(engine, "SELECT version_num FROM alembic_version") == [(REVISION,)]
++
++
++def meter_first(document):
++    items = {}
++    for group, meters in document["items"].items():
++        for meter, sample in meters.items():
++            items.setdefault(meter, {})[group] = sample
++    return {**document, "items": items}
++
++
++def before_image(engine):
++    return {table: query(engine, f"SELECT * FROM {table} ORDER BY {order}")
++            for table, order in (("energy_consumption_main", "id"), ("energy_ingest_receipts", "id"),
++                                 ("energy_metric_configs", "meter_id, group_key, metric_key"),
++                                 ("energy_curve_group_configs", "curve_group_key"))}
++
++
++def prepare(engine, profile, document):
++    with Session(engine) as db:
++        source = document["sourceKey"]
++        db.add(EnergyWriteSource(source_key=source, storage_identity=storage_identity(source),
++                                 enabled=True, created_at=STAMP, updated_at=STAMP))
++        for group, meters in document["items"].items():
++            for meter, sample in meters.items():
++                profile["meters"][meter] = {"meterId": meter, "nameZh": meter, "nameEn": meter}
++                profile["meterReadScopes"]["admin"].append(meter)
++                for key in sample["values"]:
++                    db.add(EnergyMetric(meter_id=meter, group_key=group, metric_key=key, slot_no=1,
++                                        name_zh=key, name_en=key, value_type="number", quantity_key=group,
++                                        measurement_mode="cumulative", enabled=True,
++                                        unit="kWh" if group == "electricity" else "m³",
++                                        rules={"continuityConfirmed": True, "maxGapSeconds": 300}))
++        db.add(EnergyCurveGroup(curve_group_key="curve-only", title_zh="保留", title_en="", meter_id="meter-01",
++                                group_key="CurveOnly", enabled=True, sort_order=0, series=[]))
++        # 仅曲线引用且仅大小写不同，不可在回填中归并。
++        db.add(EnergyCurveGroup(curve_group_key="case", title_zh="保留", title_en="", meter_id="meter-01",
++                                group_key="curveonly", enabled=True, sort_order=0, series=[]))
++        db.add(EnergyCurveGroup(curve_group_key="bad", title_zh="异常", title_en="", meter_id="meter-01",
++                                group_key="CurveOnly ", enabled=True, sort_order=0, series=[]))
++        db.commit()
++
++
++@pytest.mark.asyncio
++async def test_real_backfill_shared_receipts_and_configuration_lock(migration_target, monkeypatch):
++    engine, async_url, profile, migrate = migration_target
++    document = json.loads(EXAMPLE.read_text())["request"]
++    prepare(engine, profile, document)
++    monkeypatch.setattr(routes, "get_profile", lambda: profile)
++    async_engine = create_async_engine(async_url, isolation_level="READ COMMITTED")
++    lost_ack = False
++
++    class FixtureSession(AsyncSession):
++        async def commit(self):
++            nonlocal lost_ack
++            await super().commit()
++            if lost_ack and any(isinstance(row, EnergyReceipt) for row in self.identity_map.values()):
++                lost_ack = False
++                raise RuntimeError("synthetic lost commit acknowledgment")
++
++    sessions = async_sessionmaker(async_engine, class_=FixtureSession, expire_on_commit=False, autoflush=False)
++
++    async def db():
++        async with sessions() as session:
++            yield session
++
++    app = FastAPI()
++    app.include_router(routes.router, prefix="/api/v1")
++    app.dependency_overrides[get_db] = db
++    install_auth(app)
++    try:
++        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://fixture/api/v1") as client:
++            async def send(path, data):
++                response = await client.post(path, json=data)
++                assert response.status_code == 200, response.text
++                assert len(response.json()["data"]["records"]) == 7
++                return response.json()
++
++            first = meter_first(document)
++            await send(WRITE, {k: v for k, v in first.items() if k != "taskNo"} | {"observedAt": "2026-11-28T07:59:00+08:00"})
++            old_receipt = await send(WRITE, first)
++            query(engine, "UPDATE energy_consumption_main SET group_key='sample-only' WHERE task_no IS NULL AND meter_id='water-01'")
++            code, log = migrate(REVISION)
++            assert code and "invalid legacy energy sampling group key" in log
++            assert not inspect(engine).has_table("energy_sampling_groups")
++            query(engine, "DELETE FROM energy_curve_group_configs WHERE curve_group_key='bad'")
++            before = before_image(engine)
++            EnergySamplingGroup.__table__.create(engine)
++            query(engine, "INSERT INTO energy_sampling_groups VALUES ('electricity','电力','Electricity',5,1)")
++            code, log = migrate(SUCCESSOR)
++            assert code == 0, log
++            assert before_image(engine) == before
++            catalog = (await client.get(GROUPS, headers=ADMIN)).json()["data"]
++            assert {row["groupKey"] for row in catalog} == set(document["items"]) | {"CurveOnly", "curveonly", "sample-only"}
++            assert catalog[-1] == {"groupKey": "electricity", "nameZh": "电力", "nameEn": "Electricity",
++                                   "sortOrder": 5, "enabled": True}
++            assert await send(GROUP_FIRST, document) == old_receipt
++
++            second = deepcopy(document)
++            second["observedAt"] = "2026-11-28T08:01:00+08:00"
++            for meters in second["items"].values():
++                for sample in meters.values():
++                    key, value = next(iter(sample["values"].items()))
++                    sample["values"][key] = value + 10
++            results = await asyncio.gather(send(GROUP_FIRST, second), send(WRITE, meter_first(second)))
++            assert results[0] == results[1]
++            assert query(engine, "SELECT COUNT(*), COUNT(DISTINCT ingest_receipt_id) FROM energy_consumption_main") == [(21, 3)]
++            assert query(engine, "SELECT DISTINCT contract_version, result_version FROM energy_ingest_receipts") == [
++                ("aiis.energy-registered/v1", "r1")
++            ]
++            latest = await client.get("/integration/energy/latest", params={"meterId": "meter-01", "groupKey": "electricity"})
++            assert latest.status_code == 200 and latest.json()["data"]["items"][0]["values"]["totalEnergy"] == 1310
++            history = await client.get("/integration/energy/samples", params={"meterId": "meter-01", "groupKey": "electricity",
++                                       "from": document["observedAt"], "to": "2026-11-28T08:02:00+08:00"})
++            assert history.status_code == 200 and len(history.json()["data"]["items"]) == 2
++            usage = await client.get("/integration/energy/task-usage", params={"taskNo": document["taskNo"]})
++            assert usage.status_code == 200, usage.text
++            assert [row["amount"] for row in usage.json()["data"]["items"]] == [10] * 7
++
++            metric = {"meterId": "meter-01", "groupKey": "electricity", "metricKey": "test", "slotNo": 2,
++                      "nameZh": "指标", "nameEn": "Metric", "valueType": "number", "quantityKey": "electricity",
++                      "enabled": True, "measurementMode": "instantaneous"}
++            # 先在真实事务持有目录行锁并停用，HTTP 新引用应等提交后读取最新状态。
++            async with sessions() as lock:
++                row = await lock.get(EnergySamplingGroup, "electricity", with_for_update=True)
++                row.enabled = False
++                await lock.flush()
++                creation = asyncio.create_task(client.post(METRICS, headers=ADMIN, json=metric))
++                await asyncio.sleep(0.05)
++                assert not creation.done()
++                await lock.commit()
++            assert_error(await creation, 422, "sampling_group_unavailable")
++            assert await send(GROUP_FIRST, document) == old_receipt
++
++            third = {**second, "observedAt": "2026-11-28T08:02:00+08:00"}
++            lost_ack = True
++            assert_error(await client.post(GROUP_FIRST, json=third), 503, "commit_unknown")
++            assert await send(WRITE, meter_first(third)) == await send(GROUP_FIRST, third)
++            assert query(engine, "SELECT COUNT(*), COUNT(DISTINCT ingest_receipt_id) FROM energy_consumption_main") == [(28, 4)]
++    finally:
++        await async_engine.dispose()
+diff --git a/contracts/README.md b/contracts/README.md
+index 5d166727594ffefb25b8160c9cd4607360f232b1..1a14e386b22fb68ce81ad2ec4a999337586a71af 100644
+--- a/contracts/README.md
++++ b/contracts/README.md
+@@ -85,6 +85,8 @@ The eight-operation business integration contract is historical. The four old de
+ 
+ [Energy registered ingest v1](published/http-api/energy-registered-ingest-v1/README.md) describes independent administrator registration and token-free multi-meter POST with atomic receipts, an OpenAPI snapshot and synthetic examples.
+ 
++[Energy group-first registered ingest v2](published/http-api/energy-registered-ingest-v2/README.md) organizes each batch by sampling group then meter and replays equivalent v1 receipts.
++
+ [Public energy reads v1](published/http-api/energy-public-reads-v1/README.md) describes the token-free latest and history GETs, with OpenAPI, synthetic response vectors, and Python and SMA examples.
+ 
+ ## Quality results v1
+diff --git a/contracts/README.zh-CN.md b/contracts/README.zh-CN.md
+index 743595e868d9258f2f56e8bf093e94ef7932dfeb..be903a565938448a1eb6f1ef0ac194be95c84119 100644
+--- a/contracts/README.zh-CN.md
++++ b/contracts/README.zh-CN.md
+@@ -89,6 +89,8 @@ PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读
+ 
+ [能耗登记来源写入 v1](published/http-api/energy-registered-ingest-v1/README.zh-CN.md) 提供独立管理员登记、免 Token 多表 POST 整包回执、OpenAPI 和合成示例。
+ 
++[能耗组优先登记写入 v2](published/http-api/energy-registered-ingest-v2/README.zh-CN.md) 将批次按采样组、表计组织，等价跨版本重试复用原回执。
++
+ [能耗公有读取 v1](published/http-api/energy-public-reads-v1/README.zh-CN.md) 说明最新样本和历史分页的免 Token GET，提供 OpenAPI、合成回包以及 Python 和 SMA 示例。
+ 
+ ## CA 到 Field Flow 候选合同
+diff --git a/contracts/published/http-api/energy-registered-ingest-v2/README.md b/contracts/published/http-api/energy-registered-ingest-v2/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..999ed6ce6830a138cfb80c19ab72d16701a2b2c4
+--- /dev/null
++++ b/contracts/published/http-api/energy-registered-ingest-v2/README.md
+@@ -0,0 +1,9 @@
++# Energy group-first registered ingest v2
++
++[中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Synthetic batch](examples/batch.json)
++
++POST `/api/v1/integration/energy/registered-samples/v2` with UTF-8 `application/json` from an approved internal network. Use an enabled registered `sourceKey`. The operation requires no Bearer token. The [v1 endpoint](../energy-registered-ingest-v1/README.md) uses `items[meterId][groupKey]`. On v2 use `items[groupKey][meterId]`.
++
++Keep `sourceKey`, `target: "energy"`, `observedAt`, optional `taskNo`, and `items`. Each leaf contains `values`, optional `quality`, and interval endpoints when the metric needs them. Existing source registration, strict parsing and the 65,536-byte limit apply. Default quality is `unknown`. Time normalization, interval semantics and the receipt response follow v1.
++
++Submit all meter and group samples for one source and observed instant as one batch. The two entrypoints use one normalized request digest and receipt identity. Either can replay an equivalent submission, including a v1 receipt from before upgrade. Both return the same `receiptId` and meter/group `recordId` values. Sending different content at the same instant, including a second partial batch, returns HTTP 409. When the commit result is unknown, retry the equivalent original batch. On application rollback, transpose the groups and meters to v1 and retry with the original source, time and task attribution.
+diff --git a/contracts/published/http-api/energy-registered-ingest-v2/README.zh-CN.md b/contracts/published/http-api/energy-registered-ingest-v2/README.zh-CN.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..ca95052761076965841a23190486a8107dbbb1a4
+--- /dev/null
++++ b/contracts/published/http-api/energy-registered-ingest-v2/README.zh-CN.md
+@@ -0,0 +1,9 @@
++# 能耗组优先登记写入 v2
++
++[English](README.md) · [OpenAPI](openapi.json) · [合成批次](examples/batch.json)
++
++在获准的内网以 UTF-8 `application/json` 调用 POST `/api/v1/integration/energy/registered-samples/v2`，使用已登记且启用的 `sourceKey`。入口免 Bearer。[v1 入口](../energy-registered-ingest-v1/README.zh-CN.md)使用 `items[meterId][groupKey]`，v2 使用 `items[groupKey][meterId]`。
++
++保留 `sourceKey`、`target: "energy"`、`observedAt`、可选 `taskNo` 和 `items`。叶子包含 `values`、可选质量 `quality`，需要区间的指标同时填写区间起止。沿用来源登记、严格 JSON、65,536 字节限制、默认质量 `unknown`，时区和区间规则及回执形状均按 v1。
++
++同一来源同一采集时刻的各表计和组应一次提交。两个入口共享规范正文摘要与回执身份。等价重试在任一入口都取回原 `receiptId` 和各表计、组的原 `recordId`，涵盖升级前的 v1 回执。同一来源同一时刻提交不同内容（包括拆成多包）返回 409。提交结果未知时重发等价原包。应用回退后可把组和表计互换层级，保留原来源、采集时刻和任务归属，走 v1 重试。
+diff --git a/contracts/published/http-api/energy-registered-ingest-v2/examples/batch.json b/contracts/published/http-api/energy-registered-ingest-v2/examples/batch.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..59850c49c896b5a46127904bf747359dbcf236e0
+--- /dev/null
++++ b/contracts/published/http-api/energy-registered-ingest-v2/examples/batch.json
+@@ -0,0 +1,113 @@
++{
++  "method": "POST",
++  "path": "/api/v1/integration/energy/registered-samples/v2",
++  "status": 200,
++  "request": {
++    "sourceKey": "energy008-manual",
++    "target": "energy",
++    "taskNo": "ENERGY-ACCEPT-20261128",
++    "observedAt": "2026-11-28T08:00:00+08:00",
++    "items": {
++      "electricity": {
++        "meter-01": {
++          "quality": "good",
++          "values": {
++            "totalEnergy": 1300
++          }
++        },
++        "meter-02": {
++          "quality": "good",
++          "values": {
++            "totalEnergy": 820
++          }
++        },
++        "meter-03": {
++          "quality": "good",
++          "values": {
++            "totalEnergy": 480
++          }
++        }
++      },
++      "industrial_water": {
++        "water-01": {
++          "quality": "good",
++          "values": {
++            "totalVolume": 217
++          }
++        }
++      },
++      "hydrogen": {
++        "hydrogen-01": {
++          "quality": "good",
++          "values": {
++            "totalVolume": 512
++          }
++        }
++      },
++      "argon": {
++        "argon-01": {
++          "quality": "good",
++          "values": {
++            "totalVolume": 705
++          }
++        }
++      },
++      "natural_gas": {
++        "natural-gas-01": {
++          "quality": "good",
++          "values": {
++            "totalVolume": 940
++          }
++        }
++      }
++    }
++  },
++  "response": {
++    "code": 200,
++    "message": "success",
++    "data": {
++      "sourceKey": "energy008-manual",
++      "target": "energy",
++      "observedAt": "2026-11-28T08:00:00.000000+08:00",
++      "outcome": "stored",
++      "receiptId": "1",
++      "records": [
++        {
++          "meterId": "argon-01",
++          "groupKey": "argon",
++          "recordId": "1"
++        },
++        {
++          "meterId": "hydrogen-01",
++          "groupKey": "hydrogen",
++          "recordId": "2"
++        },
++        {
++          "meterId": "meter-01",
++          "groupKey": "electricity",
++          "recordId": "3"
++        },
++        {
++          "meterId": "meter-02",
++          "groupKey": "electricity",
++          "recordId": "4"
++        },
++        {
++          "meterId": "meter-03",
++          "groupKey": "electricity",
++          "recordId": "5"
++        },
++        {
++          "meterId": "natural-gas-01",
++          "groupKey": "natural_gas",
++          "recordId": "6"
++        },
++        {
++          "meterId": "water-01",
++          "groupKey": "industrial_water",
++          "recordId": "7"
++        }
++      ]
++    }
++  }
++}
+diff --git a/contracts/published/http-api/energy-registered-ingest-v2/openapi.json b/contracts/published/http-api/energy-registered-ingest-v2/openapi.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..62856a61a932b72e29f025b59ca9265597541189
+--- /dev/null
++++ b/contracts/published/http-api/energy-registered-ingest-v2/openapi.json
+@@ -0,0 +1,420 @@
++{
++  "openapi": "3.1.0",
++  "info": {
++    "title": "AIIS Energy Group-First Registered Ingest",
++    "version": "2.0.0"
++  },
++  "servers": [
++    {
++      "url": "/api/v1"
++    }
++  ],
++  "paths": {
++    "/integration/energy/registered-samples/v2": {
++      "post": {
++        "tags": [
++          "Energy"
++        ],
++        "summary": "Public — Write registered energy samples by group",
++        "operationId": "write_registered_energy_by_group_api_v1_integration_energy_registered_samples_v2_post",
++        "requestBody": {
++          "content": {
++            "application/json": {
++              "schema": {
++                "properties": {
++                  "sourceKey": {
++                    "type": "string",
++                    "pattern": "^[A-Za-z0-9_.-]{1,64}$"
++                  },
++                  "target": {
++                    "const": "energy"
++                  },
++                  "taskNo": {
++                    "type": [
++                      "string",
++                      "null"
++                    ],
++                    "description": "Optional ASCII task number. Trim and uppercase to match [A-Z0-9_.-]{1,50}."
++                  },
++                  "observedAt": {
++                    "type": "string",
++                    "format": "date-time"
++                  },
++                  "items": {
++                    "additionalProperties": {
++                      "additionalProperties": {
++                        "properties": {
++                          "values": {
++                            "additionalProperties": {
++                              "type": "number"
++                            },
++                            "type": "object",
++                            "minProperties": 1
++                          },
++                          "quality": {
++                            "enum": [
++                              "good",
++                              "bad",
++                              "unknown",
++                              null
++                            ]
++                          },
++                          "intervalStartAt": {
++                            "type": "string",
++                            "format": "date-time"
++                          },
++                          "intervalEndAt": {
++                            "type": "string",
++                            "format": "date-time"
++                          }
++                        },
++                        "additionalProperties": false,
++                        "type": "object",
++                        "required": [
++                          "values"
++                        ]
++                      },
++                      "type": "object",
++                      "minProperties": 1
++                    },
++                    "type": "object",
++                    "minProperties": 1,
++                    "description": "Sampling group key, then meter ID."
++                  }
++                },
++                "additionalProperties": false,
++                "type": "object",
++                "required": [
++                  "sourceKey",
++                  "target",
++                  "observedAt",
++                  "items"
++                ]
++              },
++              "example": {
++                "sourceKey": "energy008-manual",
++                "target": "energy",
++                "taskNo": "ENERGY-ACCEPT-20261128",
++                "observedAt": "2026-11-28T08:00:00+08:00",
++                "items": {
++                  "electricity": {
++                    "meter-01": {
++                      "quality": "good",
++                      "values": {
++                        "totalEnergy": 1300
++                      }
++                    },
++                    "meter-02": {
++                      "quality": "good",
++                      "values": {
++                        "totalEnergy": 820
++                      }
++                    },
++                    "meter-03": {
++                      "quality": "good",
++                      "values": {
++                        "totalEnergy": 480
++                      }
++                    }
++                  },
++                  "industrial_water": {
++                    "water-01": {
++                      "quality": "good",
++                      "values": {
++                        "totalVolume": 217
++                      }
++                    }
++                  },
++                  "hydrogen": {
++                    "hydrogen-01": {
++                      "quality": "good",
++                      "values": {
++                        "totalVolume": 512
++                      }
++                    }
++                  },
++                  "argon": {
++                    "argon-01": {
++                      "quality": "good",
++                      "values": {
++                        "totalVolume": 705
++                      }
++                    }
++                  },
++                  "natural_gas": {
++                    "natural-gas-01": {
++                      "quality": "good",
++                      "values": {
++                        "totalVolume": 940
++                      }
++                    }
++                  }
++                }
++              }
++            }
++          },
++          "required": true
++        },
++        "responses": {
++          "200": {
++            "description": "Stored or replayed batch",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "properties": {
++                    "code": {
++                      "const": 200
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "properties": {
++                        "sourceKey": {
++                          "type": "string",
++                          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
++                        },
++                        "target": {
++                          "const": "energy"
++                        },
++                        "observedAt": {
++                          "type": "string",
++                          "format": "date-time"
++                        },
++                        "outcome": {
++                          "const": "stored"
++                        },
++                        "receiptId": {
++                          "type": "string"
++                        },
++                        "records": {
++                          "items": {
++                            "properties": {
++                              "meterId": {
++                                "type": "string"
++                              },
++                              "groupKey": {
++                                "type": "string"
++                              },
++                              "recordId": {
++                                "type": "string"
++                              }
++                            },
++                            "type": "object",
++                            "required": [
++                              "meterId",
++                              "groupKey",
++                              "recordId"
++                            ]
++                          },
++                          "type": "array",
++                          "minItems": 1
++                        }
++                      },
++                      "type": "object",
++                      "required": [
++                        "sourceKey",
++                        "target",
++                        "observedAt",
++                        "outcome",
++                        "receiptId",
++                        "records"
++                      ]
++                    }
++                  },
++                  "type": "object",
++                  "required": [
++                    "code",
++                    "message",
++                    "data"
++                  ]
++                }
++              }
++            }
++          },
++          "403": {
++            "description": "Source not enabled",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "properties": {
++                    "code": {
++                      "const": 403
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "type": "null"
++                    },
++                    "errorCode": {
++                      "type": "string"
++                    }
++                  },
++                  "type": "object",
++                  "required": [
++                    "code",
++                    "message",
++                    "data",
++                    "errorCode"
++                  ]
++                }
++              }
++            }
++          },
++          "409": {
++            "description": "Batch identity conflict",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "properties": {
++                    "code": {
++                      "const": 409
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "type": "null"
++                    },
++                    "errorCode": {
++                      "type": "string"
++                    }
++                  },
++                  "type": "object",
++                  "required": [
++                    "code",
++                    "message",
++                    "data",
++                    "errorCode"
++                  ]
++                }
++              }
++            }
++          },
++          "413": {
++            "description": "Payload too large",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "properties": {
++                    "code": {
++                      "const": 413
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "type": "null"
++                    },
++                    "errorCode": {
++                      "type": "string"
++                    }
++                  },
++                  "type": "object",
++                  "required": [
++                    "code",
++                    "message",
++                    "data",
++                    "errorCode"
++                  ]
++                }
++              }
++            }
++          },
++          "415": {
++            "description": "Unsupported media type",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "properties": {
++                    "code": {
++                      "const": 415
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "type": "null"
++                    },
++                    "errorCode": {
++                      "type": "string"
++                    }
++                  },
++                  "type": "object",
++                  "required": [
++                    "code",
++                    "message",
++                    "data",
++                    "errorCode"
++                  ]
++                }
++              }
++            }
++          },
++          "422": {
++            "description": "Invalid batch",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "properties": {
++                    "code": {
++                      "const": 422
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "type": "null"
++                    },
++                    "errorCode": {
++                      "type": "string"
++                    }
++                  },
++                  "type": "object",
++                  "required": [
++                    "code",
++                    "message",
++                    "data",
++                    "errorCode"
++                  ]
++                }
++              }
++            }
++          },
++          "503": {
++            "description": "Unavailable or commit unknown",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "properties": {
++                    "code": {
++                      "const": 503
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "type": "null"
++                    },
++                    "errorCode": {
++                      "type": "string"
++                    }
++                  },
++                  "type": "object",
++                  "required": [
++                    "code",
++                    "message",
++                    "data",
++                    "errorCode"
++                  ]
++                }
++              }
++            }
++          }
++        },
++        "security": []
++      }
++    }
++  }
++}
+diff --git a/frontend-js/README.md b/frontend-js/README.md
+index 2e9a8e496f2dc22718ab57b7fba806bf5bc8d12e..e2a52f467d43075d8dab29f346ba97ae3192e36b 100644
+--- a/frontend-js/README.md
++++ b/frontend-js/README.md
+@@ -267,6 +267,8 @@ The Quality list shows structured task results. Authorized users can create one
+ 
+ In **Energy Management → Configuration → Write registration**, administrators manage source keys, names and enabled state with the existing user session. Meter metrics remain in their own tab. [Energy ingest contract](../contracts/published/http-api/energy-registered-ingest-v1/README.md)
+ 
++**Energy Management → Configuration** opens on **Sampling Groups**. The card order is Sampling Groups, Meters, Meter Metric Configuration, Curve Settings, Write Registration, and Price Item Configuration. Enabled groups are offered for new metric and applicable curve references.
++
+ In **Energy Management → Configuration → Curve settings**, administrators configure one meter and sampling group per chart. **Energy Statistics** can use a saved group or query by meter. It uses the first enabled series for the summary. [Energy curve groups](../contracts/published/http-api/energy-curve-groups-v1/README.md)
+ 
+ With filters blank, **Energy Statistics** shows up to 20 recent samples from the readable meter and sampling group with the most recent capture time. The chart header identifies the meter. Hover over the reading to preview usage and capture time, or click to pin the details. Auto refresh is off when the page opens. Enable it to refresh every five seconds while viewing recent samples. A fixed history range pauses it.
+diff --git a/frontend-js/README.zh-CN.md b/frontend-js/README.zh-CN.md
+index e1f98dc0ecbe9f3d966ec39ee7de77705abe13fd..45390fa8a9fb98f5f6533a99fbefe89bdeef7b0d 100644
+--- a/frontend-js/README.zh-CN.md
++++ b/frontend-js/README.zh-CN.md
+@@ -246,6 +246,8 @@ runtime。runtime 不挂载源码或 `node_modules`，`/api/v1` 反向代理到
+ 
+ 管理员在「能耗管理 → 配置管理 → 写入登记」通过现有登录会话维护来源标识、名称和启用状态。表计指标保留独立选项。[能耗写入合同](../contracts/published/http-api/energy-registered-ingest-v1/README.zh-CN.md)
+ 
++「能耗管理 → 配置管理」默认展示采样组配置，随后按表计管理、表计指标配置、曲线设置、写入登记、单价项目配置排列。新建表计指标及曲线引用时，可选择适用的启用采样组。
++
+ 管理员在「能耗管理 → 配置管理 → 曲线设置」为一块表计及其一个采样组配置一张图。「能耗统计」支持按已保存曲线组或按表计查询。选组时，汇总取第一条启用曲线。[能耗曲线组](../contracts/published/http-api/energy-curve-groups-v1/README.zh-CN.md)
+ 
+ 筛选留空时，「能耗统计」按可读范围内最近的采集时刻定位表计和采样组，并显示该组最近最多 20 条采样。曲线卡头显示实际表计，悬停读数标签可查看采集时间和时段用量，点击可固定详情。自动刷新默认关闭，开启后每五秒刷新最近采样，查询固定历史区间时暂停。
+diff --git a/frontend-js/src/app/energy/api/observations.js b/frontend-js/src/app/energy/api/observations.js
+index daf56dde918080ff2439551bbcbb5a17e4992322..099ccf9a61937829fdc6f605a2d4b0581f1ef3f8 100644
+--- a/frontend-js/src/app/energy/api/observations.js
++++ b/frontend-js/src/app/energy/api/observations.js
+@@ -9,7 +9,8 @@ export const energySamples = params => request.get('/energy/consumption/samples'
+ export const energySummary = params => request.get('/energy/consumption/summary', { ...quiet, params })
+ export const energyConfigs = params => request.get('/energy/metric-configs', { ...quiet, params })
+ export const createEnergyConfig = data => request.post('/energy/metric-configs', data)
+-export const updateEnergyConfig = (meter, group, key, data) => request.patch(`/energy/metric-configs/${encodeURIComponent(meter)}/${encodeURIComponent(group)}/${encodeURIComponent(key)}`, data)
++export const updateEnergyConfig = (meterId, groupKey, metricKey, data) =>
++  request.patch('/energy/metric-configs', data, { params: { meterId, groupKey, metricKey } })
+ export const energyAdminSamples = params => request.get('/energy/admin/consumption-samples', { ...quiet, params })
+ export const updateEnergySample = (id, data) => request.patch(`/energy/admin/consumption-samples/${encodeURIComponent(id)}`, data)
+ 
+@@ -21,6 +22,11 @@ export const createEnergyWriteSource = data => request.post('/energy/write-sourc
+ export const updateEnergyWriteSource = (key, data) => request.patch(sourcePath(key), data, quiet)
+ export const deleteEnergyWriteSource = key => request.delete(sourcePath(key), quiet)
+ 
++export const energySamplingGroups = () => request.get('/energy/sampling-groups', quiet)
++export const createEnergySamplingGroup = data => request.post('/energy/sampling-groups', data, quiet)
++export const updateEnergySamplingGroup = (groupKey, data) =>
++  request.patch('/energy/sampling-groups', data, { ...quiet, params: { groupKey } })
++
+ export const energyMeters = () => request.get('/energy/meters', quiet)
+ export const createEnergyMeter = data => request.post('/energy/meters', data, quiet)
+ export const updateEnergyMeter = data => request.patch('/energy/meters', data, quiet)
+diff --git a/frontend-js/src/app/energy/components/EnergyAdmin.vue b/frontend-js/src/app/energy/components/EnergyAdmin.vue
+index be2775ff2979ea787f39fcdce88c3a909e139706..a8ab8193b8a522a2cb227239ea4a24d1e514792e 100644
+--- a/frontend-js/src/app/energy/components/EnergyAdmin.vue
++++ b/frontend-js/src/app/energy/components/EnergyAdmin.vue
+@@ -3,7 +3,7 @@
+   <BaseCard v-bind="cardProps">
+     <template v-if="kind === 'config'" #actions>
+       <div class="table-actions">
+-        <ActionButton variant="primary" :disabled="!meters.length || saving || loading || failed" @click="openConfig()">{{ tr('add') }}</ActionButton>
++        <ActionButton variant="primary" :disabled="!meters.length || !enabledGroups.length || saving || loading || failed" @click="openConfig()">{{ tr('add') }}</ActionButton>
+         <el-tooltip :content="tr('resetWidths')" placement="top">
+           <ActionButton @click="widths.reset">{{ tr('resetWidthsButton') }}</ActionButton>
+         </el-tooltip>
+@@ -43,7 +43,10 @@
+       </div>
+     </form>
+     <el-alert v-if="failed" type="error" show-icon :closable="false" :title="t('energy.observation.loadFailed')">
+-      <ActionButton v-if="!isConfig && loadedSelection !== selection()" @click="load">{{ tr('retry') }}</ActionButton>
++      <ActionButton v-if="loadedSelection !== selection()" @click="isConfig ? loadConfig() : load()">{{ tr('retry') }}</ActionButton>
++    </el-alert>
++    <el-alert v-if="isConfig && groupError" :title="t('energy.samplingGroups.loadFailed')" type="warning" :closable="false" show-icon>
++      <ActionButton size="small" @click="loadConfig">{{ tr('retry') }}</ActionButton>
+     </el-alert>
+     <el-alert v-if="kind === 'config' && !failed && !loading && !meters.length" type="info" :closable="false" :title="t('energy.observation.noMeters')" />
+     <template v-if="kind === 'config'">
+@@ -52,7 +55,9 @@
+         <el-table-column prop="meterId" :label="t('energy.observation.meter')" :min-width="widths.widths.meterId">
+           <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
+         </el-table-column>
+-        <el-table-column prop="groupKey" :label="t('energy.observation.group')" :min-width="widths.widths.groupKey" />
++        <el-table-column prop="groupKey" :label="t('energy.observation.group')" :min-width="widths.widths.groupKey" >
++          <template #default="{ row }">{{ groupLabel(row.groupKey) }}</template>
++        </el-table-column>
+         <el-table-column prop="metricKey" :label="t('energy.observation.key')" :min-width="widths.widths.metricKey" />
+         <el-table-column prop="nameZh" :label="tr(locale.startsWith('en') ? 'nameEn' : 'nameZh')" :min-width="widths.widths.nameZh">
+           <template #default="{ row }">{{ locale.startsWith('en') ? row.nameEn : row.nameZh }}</template>
+@@ -99,7 +104,12 @@
+             <el-option v-for="item in meters" :key="item.meterId" :value="item.meterId" :label="meterLabel(item.meterId)" />
+           </el-select>
+         </el-form-item>
+-        <el-form-item :label="t('energy.observation.group')"><el-input v-model="form.groupKey" :disabled="editing" /></el-form-item>
++        <el-form-item :label="tr('group')">
++          <el-input v-if="editing" :model-value="groupLabel(form.groupKey)" disabled />
++          <el-select v-else v-model="form.groupKey" filterable>
++            <el-option v-for="item in enabledGroups" :key="item.groupKey" :value="item.groupKey" :label="groupLabel(item.groupKey)" />
++          </el-select>
++        </el-form-item>
+         <el-form-item :label="t('energy.observation.key')"><el-input v-model="form.metricKey" :disabled="editing" /></el-form-item>
+         <el-form-item :label="t('energy.observation.slot')"><el-input-number v-model="form.slotNo" :min="1" :max="100" :disabled="editing && !!form.firstUsedAt" /></el-form-item>
+         <el-form-item :label="t('energy.observation.nameZh')"><el-input v-model="form.nameZh" /></el-form-item>
+@@ -149,7 +159,7 @@
+       <template #footer>
+         <div class="core-dialog-footer">
+           <ActionButton :disabled="saving" @click="dialog = false">{{ t('energy.observation.cancel') }}</ActionButton>
+-          <ActionButton variant="primary" :loading="saving" :disabled="kind === 'config' && !form.meterId" @click="save">{{ t('energy.observation.save') }}</ActionButton>
++          <ActionButton variant="primary" :loading="saving" :disabled="isConfig && (!form.meterId || !form.groupKey)" @click="save">{{ t('energy.observation.save') }}</ActionButton>
+         </div>
+       </template>
+     </el-dialog>
+@@ -162,7 +172,7 @@ import ActionButton from '@/components/common/ActionButton.vue'
+ import BaseCard from '@/components/common/BaseCard.vue'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+ import { formatShanghaiDateTime } from '@/utils/date'
+-import { energyOptions, energyConfigs, createEnergyConfig, updateEnergyConfig, energyAdminSamples, updateEnergySample } from '../api/observations'
++import { energyOptions, energyConfigs, energySamplingGroups, createEnergyConfig, updateEnergyConfig, energyAdminSamples, updateEnergySample } from '../api/observations'
+ const props = defineProps({ kind: { type: String, required: true } })
+ const { t, locale } = useI18n()
+ const tr = key => t(`energy.observation.${key}`)
+@@ -191,6 +201,12 @@ const detailWidths = useTableColumnWidths('observation.energy.detail', {
+ })
+ const meter = ref(''), group = ref(''), meters = ref([]), configs = ref([]), samples = ref([])
+ const page = ref(1), total = ref(0), failed = ref(false), dialog = ref(false), saving = ref(false), editing = ref(false), loading = ref(!isConfig)
++const groupCatalog = ref([]), groupError = ref(false)
++const enabledGroups = computed(() => groupCatalog.value.filter(item => item.enabled))
++function groupLabel(key) {
++  const item = groupCatalog.value.find(row => row.groupKey === key)
++  return item ? t('energy.observation.metricOptionLabel', { name: locale.value.startsWith('en') ? item.nameEn : item.nameZh, key }) : key
++}
+ const form = reactive({})
+ const sampleFilters = reactive({ meter: '', group: '' })
+ const sampleDetail = ref(null)
+@@ -250,7 +266,7 @@ function openConfig(row) {
+   editing.value = !!row
+   editSelection = selection()
+   editTarget = row ? { meterId: row.meterId, groupKey: row.groupKey, metricKey: row.metricKey } : null
+-  assign(row ? JSON.parse(JSON.stringify(row)) : { meterId: submitted.value.meter || '', groupKey: submitted.value.group, metricKey: '', slotNo: 1,
++  assign(row ? JSON.parse(JSON.stringify(row)) : { meterId: submitted.value.meter || '', groupKey: enabledGroups.value.find(item => item.groupKey === submitted.value.group)?.groupKey || '', metricKey: '', slotNo: 1,
+     nameZh: '', nameEn: '', valueType: 'number', quantityKey: '', measurementMode: 'cumulative', unit: null, decimals: null,
+     enabled: true, listVisible: false, listOrder: null, rules: {} })
+   dialog.value = true
+@@ -278,13 +294,16 @@ async function loadConfig() {
+   const current = () => request === generation && selected === selection()
+   try {
+     const { meter, group } = submitted.value
+-    const [options, fields] = await Promise.all([
++    const [options, fields, groups] = await Promise.all([
+       energyOptions(),
+-      energyConfigs({ meterId: meter || undefined, groupKey: group || undefined })
++      energyConfigs({ meterId: meter || undefined, groupKey: group || undefined }),
++      energySamplingGroups().catch(() => null)
+     ])
+     if (!current()) return
+     meters.value = options
+     configs.value = fields
++    groupCatalog.value = groups || []
++    groupError.value = groups === null
+     loadedSelection = selected
+   } catch {
+     if (current()) failed.value = true
+diff --git a/frontend-js/src/app/energy/components/EnergyCurveGroups.vue b/frontend-js/src/app/energy/components/EnergyCurveGroups.vue
+index cc1186c747de38d70166907887e1b862b3a1839c..1383fdee27745b60326d7bb49d44b38680493d25 100644
+--- a/frontend-js/src/app/energy/components/EnergyCurveGroups.vue
++++ b/frontend-js/src/app/energy/components/EnergyCurveGroups.vue
+@@ -3,7 +3,7 @@
+   <BaseCard :title="tr('title')">
+     <template #actions>
+       <div class="table-actions">
+-        <ActionButton variant="primary" :disabled="loading || !!loadError || saving || !meters.length" @click="open()">
++        <ActionButton variant="primary" :disabled="loading || !!loadError || saving || groupError || !meters.length" @click="open()">
+           {{ obs('add') }}
+         </ActionButton>
+         <el-tooltip :content="obs('resetWidths')" placement="top">
+@@ -25,6 +25,9 @@
+         </div>
+       </el-form-item>
+     </el-form>
++    <el-alert v-if="groupError" :title="t('energy.samplingGroups.loadFailed')" type="warning" :closable="false" show-icon>
++      <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
++    </el-alert>
+     <el-alert v-if="loadError" :title="obs('loadFailed')" type="error" :closable="false" show-icon>
+       <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
+     </el-alert>
+@@ -37,7 +40,9 @@
+       <el-table-column prop="meterId" :label="obs('meter')" :min-width="columns.widths.meterId">
+         <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
+       </el-table-column>
+-      <el-table-column prop="groupKey" :label="obs('group')" :min-width="columns.widths.groupKey" />
++      <el-table-column prop="groupKey" :label="obs('group')" :min-width="columns.widths.groupKey">
++        <template #default="{ row }">{{ groupLabel(row.groupKey) }}</template>
++      </el-table-column>
+       <el-table-column prop="series" :label="tr('series')" :min-width="columns.widths.series">
+         <template #default="{ row }">
+           <div v-for="item in row.series" :key="item.metricKey">
+@@ -83,7 +88,7 @@
+             </el-form-item>
+             <el-form-item :label="obs('group')">
+               <el-select v-model="form.groupKey" filterable @change="form.series = []">
+-                <el-option v-for="group in formGroups" :key="group" :value="group" :label="group" />
++                <el-option v-for="group in formGroups" :key="group" :value="group" :label="groupLabel(group)" />
+               </el-select>
+             </el-form-item>
+           </div>
+@@ -141,7 +146,7 @@ import { useI18n } from 'vue-i18n'
+ import ActionButton from '@/components/common/ActionButton.vue'
+ import BaseCard from '@/components/common/BaseCard.vue'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+-import { createEnergyCurveGroup, energyConfigs, energyCurveGroups, energyMeters, updateEnergyCurveGroup } from '../api/observations'
++import { createEnergyCurveGroup, energyConfigs, energyCurveGroups, energyMeters, energySamplingGroups, updateEnergyCurveGroup } from '../api/observations'
+ import { curveIssue, curveTitle } from './energyCurveGroups'
+ 
+ const { t, locale } = useI18n()
+@@ -156,12 +161,25 @@ const columns = useTableColumnWidths('energy.curve-groups', {
+ const draft = reactive({ meterId: '', keyword: '' })
+ const submitted = ref({ ...draft })
+ const rows = ref([]), meters = ref([]), definitions = ref([])
++const groupCatalog = ref([]), groupError = ref(false)
++function groupLabel(key) {
++  const item = groupCatalog.value.find(row => row.groupKey === key)
++  return item ? obs('metricOptionLabel', { name: name(item), key }) : key
++}
+ const loading = ref(true), loadError = ref(false), saving = ref(false), dialog = ref(false)
+ const form = reactive({}), original = ref(null), formIssue = ref('')
+ const meterLabel = id => name(meters.value.find(meter => meter.meterId === id) || { meterId: id })
+ const availableFor = (meter, group) => definitions.value.filter(item => item.meterId === meter && item.groupKey === group)
+ const formMetrics = computed(() => availableFor(form.meterId, form.groupKey).filter(item => item.valueType === 'number'))
+-const formGroups = computed(() => [...new Set(definitions.value.filter(item => item.meterId === form.meterId).map(item => item.groupKey))])
++const formGroups = computed(() => {
++  const configured = new Set(definitions.value.filter(item => item.meterId === form.meterId).map(item => item.groupKey))
++  const originalKey = original.value?.meterId === form.meterId ? original.value?.groupKey : undefined
++  const keys = groupCatalog.value.filter(item =>
++    item.groupKey === originalKey || (item.enabled && configured.has(item.groupKey))
++  ).map(item => item.groupKey)
++  if (originalKey && !keys.includes(originalKey)) keys.push(originalKey)
++  return keys
++})
+ const originalIssue = computed(() => curveIssue(original.value.series, availableFor(original.value.meterId, original.value.groupKey)))
+ const visibleRows = computed(() => {
+   const keyword = submitted.value.keyword
+@@ -188,13 +206,16 @@ async function load() {
+   loading.value = true
+   loadError.value = false
+   try {
+-    const [configs, catalog, metrics] = await Promise.all([
+-      energyCurveGroups({ meterId: submitted.value.meterId || undefined }), energyMeters(), energyConfigs()
++    const [configs, catalog, metrics, groups] = await Promise.all([
++      energyCurveGroups({ meterId: submitted.value.meterId || undefined }), energyMeters(), energyConfigs(),
++      energySamplingGroups().catch(() => null)
+     ])
+     if (request !== generation) return
+     rows.value = configs
+     meters.value = catalog.filter(meter => meter.readRoles.includes('admin'))
+     definitions.value = metrics
++    groupCatalog.value = groups || []
++    groupError.value = groups === null
+   } catch {
+     if (request === generation) loadError.value = true
+   } finally {
+@@ -253,6 +274,7 @@ async function save() {
+     if (!alive) return
+     const reason = error.response?.data?.errorCode
+     if (reason === 'equipment_observation.configuration_conflict') formIssue.value = 'conflict'
++    else if (reason === 'equipment_observation.sampling_group_unavailable') formIssue.value = 'samplingGroupUnavailable'
+     else if (reason === 'equipment_observation.curve_units') formIssue.value = 'mixedUnits'
+     else if (reason === 'equipment_observation.curve_items') formIssue.value = 'invalidMetrics'
+     else if (reason === 'equipment_observation.invalid_request') formIssue.value = 'invalidFields'
+diff --git a/frontend-js/src/app/energy/components/EnergySamplingGroups.vue b/frontend-js/src/app/energy/components/EnergySamplingGroups.vue
+new file mode 100644
+index 0000000000000000000000000000000000000000..4f9f2958a02321b458a26593f4238eae436f39e8
+--- /dev/null
++++ b/frontend-js/src/app/energy/components/EnergySamplingGroups.vue
+@@ -0,0 +1,168 @@
++<!-- 能耗配置管理的采样组目录、关键词筛选和双语维护。 -->
++<template>
++  <BaseCard :title="tr('title')">
++    <template #actions>
++      <div class="table-actions">
++        <ActionButton variant="primary" :disabled="loading || saving || failed" @click="openEditor()">{{ obs('add') }}</ActionButton>
++        <el-tooltip :content="obs('resetWidths')" placement="top">
++          <ActionButton @click="columns.reset()">{{ obs('resetWidthsButton') }}</ActionButton>
++        </el-tooltip>
++      </div>
++    </template>
++    <el-form class="sampling-group-toolbar" label-position="top" @submit.prevent="keyword = draft.trim().toLowerCase()">
++      <el-form-item class="sampling-group-toolbar__keyword" :label="obs('configKeyword')">
++        <el-input v-model="draft" clearable />
++      </el-form-item>
++      <el-form-item>
++        <div class="table-actions">
++          <ActionButton variant="primary" native-type="submit">{{ obs('search') }}</ActionButton>
++          <ActionButton @click="resetFilters">{{ t('common.reset') }}</ActionButton>
++        </div>
++      </el-form-item>
++    </el-form>
++    <el-alert v-if="failed" :title="tr('loadFailed')" type="error" :closable="false" show-icon>
++      <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
++    </el-alert>
++    <el-table v-else :key="columns.version.value" v-loading="loading" :data="visibleRows" row-key="groupKey" border
++      :empty-text="loading ? t('common.loading') : tr(rows.length ? 'noMatching' : 'empty')" @header-dragend="resizeColumn">
++      <el-table-column prop="groupKey" :label="tr('key')" :min-width="columns.widths.groupKey" />
++      <el-table-column prop="nameZh" :label="obs('nameZh')" :min-width="columns.widths.nameZh" />
++      <el-table-column prop="nameEn" :label="obs('nameEn')" :min-width="columns.widths.nameEn" />
++      <el-table-column prop="sortOrder" :label="t('energy.curves.sortOrder')" :min-width="columns.widths.sortOrder" />
++      <el-table-column prop="enabled" :label="t('energy.curves.status')" :min-width="columns.widths.enabled">
++        <template #default="{ row }">{{ t(row.enabled ? 'energy.curves.active' : 'energy.curves.inactive') }}</template>
++      </el-table-column>
++      <el-table-column :label="obs('actions')" width="100" fixed="right" :resizable="false" align="center">
++        <template #default="{ row }">
++          <div class="row-actions">
++            <ActionButton variant="row" size="small" :disabled="loading || saving" @click="openEditor(row)">{{ obs('edit') }}</ActionButton>
++          </div>
++        </template>
++      </el-table-column>
++    </el-table>
++    <el-dialog v-model="dialog" :title="tr(editing ? 'editTitle' : 'addTitle')" align-center
++      class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))"
++      :show-close="false" :close-on-click-modal="true" :before-close="beforeClose">
++      <el-form label-position="top" :disabled="saving" @submit.prevent="save">
++        <el-alert v-if="lengthInvalid || issue" :title="tr(lengthInvalid ? 'lengthError' : issue)"
++          type="error" :closable="false" show-icon />
++        <section class="dialog-section">
++          <div class="dialog-form-grid">
++            <el-form-item :label="tr('key')"><el-input v-model="form.groupKey" :disabled="!!editing" /></el-form-item>
++            <el-form-item :label="obs('nameZh')"><el-input v-model="form.nameZh" /></el-form-item>
++            <el-form-item :label="obs('nameEn')"><el-input v-model="form.nameEn" /></el-form-item>
++            <el-form-item :label="t('energy.curves.sortOrder')">
++              <el-input-number v-model="form.sortOrder" :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" />
++            </el-form-item>
++            <el-form-item :label="obs('enabled')"><el-switch v-model="form.enabled" :aria-label="obs('enabled')" /></el-form-item>
++          </div>
++        </section>
++      </el-form>
++      <template #footer>
++        <div class="core-dialog-footer">
++          <ActionButton :disabled="saving" @click="dialog = false">{{ obs('cancel') }}</ActionButton>
++          <ActionButton variant="primary" :loading="saving" :disabled="!valid" @click="save">{{ obs('save') }}</ActionButton>
++        </div>
++      </template>
++    </el-dialog>
++  </BaseCard>
++</template>
++
++<script setup>
++import { computed, onMounted, reactive, ref } from 'vue'
++import { useI18n } from 'vue-i18n'
++import ActionButton from '@/components/common/ActionButton.vue'
++import BaseCard from '@/components/common/BaseCard.vue'
++import { useTableColumnWidths } from '@/utils/tableColumnWidths'
++import { createEnergySamplingGroup, energySamplingGroups, updateEnergySamplingGroup } from '../api/observations'
++
++const { t } = useI18n()
++const tr = key => t(`energy.samplingGroups.${key}`)
++const obs = key => t(`energy.observation.${key}`)
++const columns = useTableColumnWidths('energy.sampling-groups', {
++  groupKey: { width: 150, minWidth: 120 }, nameZh: { width: 140, minWidth: 110 },
++  nameEn: { width: 140, minWidth: 110 }, sortOrder: { width: 96, minWidth: 80 },
++  enabled: { width: 106, minWidth: 96 }
++})
++const rows = ref([]), draft = ref(''), keyword = ref('')
++const loading = ref(false), saving = ref(false), failed = ref(false), issue = ref('')
++const dialog = ref(false), editing = ref(null)
++const blank = () => ({ groupKey: '', nameZh: '', nameEn: '', sortOrder: 0, enabled: true })
++const form = reactive(blank())
++// 保留键及输入文本，按后端字符串规范化后的码点计数。
++const stripName = value => value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
++const names = computed(() => ({ nameZh: stripName(form.nameZh), nameEn: stripName(form.nameEn) }))
++const lengthInvalid = computed(() => [...form.groupKey].length > 64
++  || Object.values(names.value).some(name => [...name].length > 128))
++const valid = computed(() => !lengthInvalid.value && form.groupKey && form.groupKey === form.groupKey.trim()
++  && names.value.nameZh && names.value.nameEn && Number.isSafeInteger(form.sortOrder))
++const visibleRows = computed(() => rows.value.filter(row =>
++  [row.groupKey, row.nameZh, row.nameEn].some(value => value.toLowerCase().includes(keyword.value))
++))
++
++function resizeColumn(newWidth, oldWidth, column) {
++  columns.onHeaderDragEnd(columns.widths[column.property] + newWidth - oldWidth, oldWidth, column)
++  column.width = undefined
++}
++function resetFilters() {
++  draft.value = ''
++  keyword.value = ''
++}
++function openEditor(row) {
++  editing.value = row || null
++  issue.value = ''
++  Object.assign(form, row || blank())
++  dialog.value = true
++}
++function beforeClose(done) {
++  if (!saving.value) done()
++}
++async function load() {
++  if (loading.value) return
++  loading.value = true
++  failed.value = false
++  try {
++    rows.value = await energySamplingGroups()
++  } catch {
++    failed.value = true
++  } finally {
++    loading.value = false
++  }
++}
++async function save() {
++  if (!dialog.value || saving.value || !valid.value) return
++  const { groupKey, sortOrder, enabled } = form
++  const fields = { ...names.value, sortOrder, enabled }
++  issue.value = ''
++  saving.value = true
++  try {
++    if (editing.value) {
++      const changes = Object.fromEntries(Object.entries(fields).filter(([key, value]) => editing.value[key] !== value))
++      if (Object.keys(changes).length) await updateEnergySamplingGroup(groupKey, changes)
++    } else {
++      await createEnergySamplingGroup({ groupKey, ...fields })
++    }
++    dialog.value = false
++    await load()
++  } catch (error) {
++    issue.value = error.response?.data?.errorCode === 'equipment_observation.configuration_conflict'
++      ? 'conflict' : 'saveFailed'
++  } finally {
++    saving.value = false
++  }
++}
++onMounted(load)
++</script>
++
++<style scoped>
++.sampling-group-toolbar {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: flex-end;
++  gap: var(--space-xs) var(--space-md);
++  margin: 0 calc(-1 * var(--space-lg)) var(--space-md);
++  padding-inline: var(--space-lg);
++  border-bottom: 1px solid var(--border-secondary);
++}
++.sampling-group-toolbar__keyword { flex: 1 1 180px; min-width: 0; }
++</style>
+diff --git a/frontend-js/src/app/energy/locales/en-US.json b/frontend-js/src/app/energy/locales/en-US.json
+index 944f1528fd3ef2db1c7dce112c9dedb82ff8022d..dd1a7e5b1ad1c68bf3e8ff9267505abef72df2c8 100644
+--- a/frontend-js/src/app/energy/locales/en-US.json
++++ b/frontend-js/src/app/energy/locales/en-US.json
+@@ -4,6 +4,7 @@
+   "configuration": "Configuration",
+   "consumption": "Energy Stats",
+   "curves": {
++    "samplingGroupUnavailable": "Sampling group is disabled or unavailable",
+     "title": "Curve settings",
+     "selector": "Curve group",
+     "key": "Curve group key",
+@@ -44,6 +45,18 @@
+     "noValues": "The selected samples have no values to plot.",
+     "gaps": "Some metric values are missing. The chart shows gaps."
+   },
++  "samplingGroups": {
++    "lengthError": "Group keys allow up to 64 characters and each name up to 128.",
++    "title": "Sampling Groups",
++    "key": "Group key",
++    "addTitle": "Add sampling group",
++    "editTitle": "Edit sampling group",
++    "empty": "No sampling groups",
++    "noMatching": "No matching sampling groups",
++    "loadFailed": "Could not load the sampling group directory",
++    "conflict": "This sampling group key already exists",
++    "saveFailed": "Could not save the sampling group"
++  },
+   "meters": {
+     "title": "Meter management",
+     "key": "Meter ID",
+diff --git a/frontend-js/src/app/energy/locales/zh-CN.json b/frontend-js/src/app/energy/locales/zh-CN.json
+index 8794a36813569352a8539f9bb9f993baf5c8aacc..52593f26d5d2ab0e003514c4eff4be2c5bf9122c 100644
+--- a/frontend-js/src/app/energy/locales/zh-CN.json
++++ b/frontend-js/src/app/energy/locales/zh-CN.json
+@@ -4,6 +4,7 @@
+   "configuration": "配置管理",
+   "consumption": "能耗统计",
+   "curves": {
++    "samplingGroupUnavailable": "采样组已停用或不存在",
+     "title": "曲线设置",
+     "selector": "曲线组",
+     "key": "曲线组键",
+@@ -44,6 +45,18 @@
+     "noValues": "所选样本中没有可绘制的指标值。",
+     "gaps": "部分指标值缺测，曲线保留断点。"
+   },
++  "samplingGroups": {
++    "lengthError": "组键最多 64 个字符，每个名称最多 128 个字符。",
++    "title": "采样组配置",
++    "key": "组键",
++    "addTitle": "新增采样组",
++    "editTitle": "编辑采样组",
++    "empty": "暂无采样组",
++    "noMatching": "没有匹配的采样组",
++    "loadFailed": "采样组目录加载失败",
++    "conflict": "该采样组键已存在",
++    "saveFailed": "采样组保存失败"
++  },
+   "meters": {
+     "title": "表计管理",
+     "key": "表计标识",
+diff --git a/frontend-js/src/app/energy/views/admin.vue b/frontend-js/src/app/energy/views/admin.vue
+index f151ea44b6dad5e0ba4afdcfd219f2270f2e6810..c8bdf4fe6b2c63d29dbb0db5079c2fdc81240d9c 100644
+--- a/frontend-js/src/app/energy/views/admin.vue
++++ b/frontend-js/src/app/energy/views/admin.vue
+@@ -1,16 +1,18 @@
+-<!-- 能耗配置管理上卡切换表计管理、表计指标配置、写入登记、曲线设置与单价项目配置。 -->
++<!-- 能耗配置管理首开采样组，并按配置用途排列工作区。 -->
+ <template>
+   <div class="page-layout energy-configuration">
+     <BaseCard :title="t('energy.configuration')" compact>
+       <el-radio-group v-model="active" class="card-action-segmented" :aria-label="t('energy.configuration')">
++        <el-radio-button value="groups">{{ t('energy.samplingGroups.title') }}</el-radio-button>
+         <el-radio-button value="meters">{{ t('energy.meters.title') }}</el-radio-button>
+         <el-radio-button value="metrics">{{ t('energy.observation.energyConfig') }}</el-radio-button>
++        <el-radio-button value="curves">{{ t('energy.curves.title') }}</el-radio-button>
+         <el-radio-button value="sources">{{ t('energy.writeSources.title') }}</el-radio-button>
+         <el-radio-button value="prices">{{ t('energy.pricing.items') }}</el-radio-button>
+-        <el-radio-button value="curves">{{ t('energy.curves.title') }}</el-radio-button>
+       </el-radio-group>
+     </BaseCard>
+-    <EnergyMeters v-if="active === 'meters'" />
++    <EnergySamplingGroups v-if="active === 'groups'" />
++    <EnergyMeters v-else-if="active === 'meters'" />
+     <EnergyAdmin v-else-if="active === 'metrics'" kind="config" />
+     <EnergyWriteSources v-else-if="active === 'sources'" />
+     <EnergyPriceItems v-else-if="active === 'prices'" />
+@@ -22,6 +24,7 @@
+ import { ref } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ import BaseCard from '@/components/common/BaseCard.vue'
++import EnergySamplingGroups from '../components/EnergySamplingGroups.vue'
+ import EnergyMeters from '../components/EnergyMeters.vue'
+ import EnergyAdmin from '../components/EnergyAdmin.vue'
+ import EnergyPriceItems from '../components/EnergyPriceItems.vue'
+@@ -29,7 +32,7 @@ import EnergyCurveGroups from '../components/EnergyCurveGroups.vue'
+ import EnergyWriteSources from '../components/EnergyWriteSources.vue'
+ 
+ const { t } = useI18n()
+-const active = ref('metrics')
++const active = ref('groups')
+ </script>
+ 
+ <style scoped>
+diff --git a/frontend-js/tests/module-registry/energy-sampling-groups.test.mjs b/frontend-js/tests/module-registry/energy-sampling-groups.test.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..fba4a0784d530a589bf9961824006b0ff1086230
+--- /dev/null
++++ b/frontend-js/tests/module-registry/energy-sampling-groups.test.mjs
+@@ -0,0 +1,49 @@
++/** 锁定采样组工作区入口、原始组键查询参数及配置选项来源。 */
++import assert from 'node:assert/strict'
++import { readFileSync } from 'node:fs'
++import { test } from 'node:test'
++
++const read = relative => readFileSync(new URL(`../../src/app/energy/${relative}`, import.meta.url), 'utf8')
++
++test('configuration opens on the sampling group catalog with ordered workspaces', () => {
++  const page = read('views/admin.vue')
++  const order = [...page.matchAll(/<el-radio-button value="([^"]+)"/g)].map(match => match[1])
++  assert.deepEqual(order, ['groups', 'meters', 'metrics', 'curves', 'sources', 'prices'])
++  assert.match(page, /const active = ref\('groups'\)/)
++  assert.match(page, /<EnergySamplingGroups v-if="active === 'groups'"/)
++  for (const key of order.slice(1)) assert.ok(page.includes(`v-else-if="active === '${key}'"`))
++})
++
++test('new configuration uses enabled catalog groups and existing references keep their keys', () => {
++  const admin = read('components/EnergyAdmin.vue')
++  assert.match(admin, /groupCatalog\.value\.filter\(item => item\.enabled\)/)
++  assert.match(admin, /v-if="editing" :model-value="groupLabel\(form\.groupKey\)" disabled/)
++  const curves = read('components/EnergyCurveGroups.vue')
++  assert.match(curves, /original\.value\?\.meterId === form\.meterId/)
++  assert.match(curves, /item\.groupKey === originalKey \|\| \(item\.enabled && configured\.has\(item\.groupKey\)\)/)
++  const facade = read('api/observations.js')
++  assert.match(facade, /request\.patch\('\/energy\/sampling-groups', data, \{ \.\.\.quiet, params: \{ groupKey \} \}\)/)
++  assert.match(facade, /request\.patch\('\/energy\/metric-configs', data, \{ params: \{ meterId, groupKey, metricKey \} \}\)/)
++})
++
++test('catalog table preserves widths, fixed actions, compact editor and two locales', () => {
++  const page = read('components/EnergySamplingGroups.vue')
++  assert.match(page, /useTableColumnWidths\('energy.sampling-groups'/)
++  assert.match(page, /fixed="right"/)
++  assert.match(page, /standard-form-dialog compact-form-dialog/)
++  assert.match(page, /:close-on-click-modal="true"/)
++  const zh = JSON.parse(read('locales/zh-CN.json')).samplingGroups
++  const en = JSON.parse(read('locales/en-US.json')).samplingGroups
++  assert.deepEqual(Object.keys(zh), Object.keys(en))
++  assert.equal(zh.title, '采样组配置')
++  assert.equal(en.title, 'Sampling Groups')
++})
++
++test('sampling group input preserves Unicode and checks the limits before saving', () => {
++  const page = read('components/EnergySamplingGroups.vue')
++  assert.doesNotMatch(page, /maxlength/)
++  assert.match(page, /\[\.\.\.form\.groupKey\]\.length > 64/)
++  assert.match(page, /Object\.values\(names\.value\)\.some\(name => \[\.\.\.name\]\.length > 128\)/)
++  assert.match(page, /!lengthInvalid\.value && form\.groupKey/)
++  assert.match(page, /lengthInvalid \? 'lengthError' : issue/)
++})
+diff --git a/frontend-js/tests/module-registry/energy-write-sources.test.mjs b/frontend-js/tests/module-registry/energy-write-sources.test.mjs
+index 08d4132fe190fc1b74d1d0451403a31308493a12..203c3c86cf8fc1dc64a214a889ab3e4d29f3cc26 100644
+--- a/frontend-js/tests/module-registry/energy-write-sources.test.mjs
++++ b/frontend-js/tests/module-registry/energy-write-sources.test.mjs
+@@ -6,15 +6,15 @@ import manifest from '../../src/app/energy/manifest.js'
+ 
+ const source = filepath => readFile(new URL('../../src/app/energy/' + filepath, import.meta.url), 'utf8')
+ 
+-test('energy admin opens meter metrics by default and keeps the existing workspaces in order alongside pricing and curves', async () => {
++test('energy admin opens the sampling catalog and still hosts the existing workspaces', async () => {
+   const [view, metrics, meters, en, zh] = await Promise.all([
+     source('views/admin.vue'), source('components/EnergyAdmin.vue'), source('components/EnergyMeters.vue'),
+     source('locales/en-US.json').then(JSON.parse), source('locales/zh-CN.json').then(JSON.parse)
+   ])
+   const workspaces = [...view.matchAll(/<el-radio-button value="(\w+)"/g)].map(match => match[1])
+-  assert.deepEqual(workspaces, ['meters', 'metrics', 'sources', 'prices', 'curves'])
+-  assert.match(view, /const active = ref\('metrics'\)/)
+-  assert.match(view, /<EnergyMeters v-if="active === 'meters'" \/>/)
++  assert.deepEqual(workspaces, ['groups', 'meters', 'metrics', 'curves', 'sources', 'prices'])
++  assert.match(view, /const active = ref\('groups'\)/)
++  assert.match(view, /<EnergyMeters v-else-if="active === 'meters'" \/>/)
+   assert.match(view, /<EnergyAdmin v-else-if="active === 'metrics'" kind="config" \/>/)
+   assert.doesNotMatch(metrics, /manage-meters/)
+   assert.doesNotMatch(meters, /meter\('back'\)/)
+diff --git a/frontend-js/tests/module-registry/equipment-observation-columns.test.mjs b/frontend-js/tests/module-registry/equipment-observation-columns.test.mjs
+index 1e89d2ad6a53d5d423402af8ee808910ba6ba2b4..411934c5d40556e34d96923554d5ef8bc6cbbd96 100644
+--- a/frontend-js/tests/module-registry/equipment-observation-columns.test.mjs
++++ b/frontend-js/tests/module-registry/equipment-observation-columns.test.mjs
+@@ -103,6 +103,10 @@ test('actual list setup saves independent display settings and restores stable c
+   } finally { scope.stop(); delete globalThis.localStorage }
+ })
+ 
++const energySamplingGroups = async () => ['electricity', 'power'].map(groupKey => ({
++  groupKey, nameZh: groupKey, nameEn: groupKey, enabled: true
++}))
++
+ test('energy settings save column order and the sample list respects it', async () => {
+   const source = await readFile(new URL('../../src/app/energy/components/EnergyAdmin.vue', import.meta.url), 'utf8')
+   const { descriptor } = parse(source)
+@@ -127,7 +131,7 @@ test('energy settings save column order and the sample list respects it', async
+   const deps = {
+     vue: { ...vue, onMounted: fn => hooks.push(fn) }, 'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
+     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
+-    '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': api
++    '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': { energySamplingGroups, ...api }
+   }
+   const scope = vue.effectScope()
+   try {
+@@ -162,7 +166,7 @@ async function energyAdminFixture(kind, api) {
+   const deps = { vue: { ...vue, onMounted: fn => { mount = fn }, onBeforeUnmount: () => {} },
+     'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
+     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
+-    '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': api }
++    '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': { energySamplingGroups, ...api } }
+   const scope = vue.effectScope()
+   const component = new Function('deps', script)(deps)
+   const state = scope.run(() => component.setup({ kind, active: true }, { expose() {} }))

@@ -6,15 +6,15 @@ import manifest from '../../src/app/energy/manifest.js'
 
 const source = filepath => readFile(new URL('../../src/app/energy/' + filepath, import.meta.url), 'utf8')
 
-test('energy admin opens meter metrics by default and keeps the existing workspaces in order alongside pricing and curves', async () => {
+test('energy admin opens the sampling catalog and still hosts the existing workspaces', async () => {
   const [view, metrics, meters, en, zh] = await Promise.all([
     source('views/admin.vue'), source('components/EnergyAdmin.vue'), source('components/EnergyMeters.vue'),
     source('locales/en-US.json').then(JSON.parse), source('locales/zh-CN.json').then(JSON.parse)
   ])
   const workspaces = [...view.matchAll(/<el-radio-button value="(\w+)"/g)].map(match => match[1])
-  assert.deepEqual(workspaces, ['meters', 'metrics', 'sources', 'prices', 'curves'])
-  assert.match(view, /const active = ref\('metrics'\)/)
-  assert.match(view, /<EnergyMeters v-if="active === 'meters'" \/>/)
+  assert.deepEqual(workspaces, ['groups', 'meters', 'metrics', 'curves', 'sources', 'prices'])
+  assert.match(view, /const active = ref\('groups'\)/)
+  assert.match(view, /<EnergyMeters v-else-if="active === 'meters'" \/>/)
   assert.match(view, /<EnergyAdmin v-else-if="active === 'metrics'" kind="config" \/>/)
   assert.doesNotMatch(metrics, /manage-meters/)
   assert.doesNotMatch(meters, /meter\('back'\)/)

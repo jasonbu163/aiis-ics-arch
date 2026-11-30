@@ -6,6 +6,7 @@
 
 | Task ID | 状态 | 规格 | 最新事实 / 下一 gate |
 | --- | --- | --- | --- |
+| DAA-020 | `qa_passed`（r2） · `qa_passed`（r1） | [手工录入 DS 点位](plans/DAA-020-manual-lreal-point/spec.md) | 独立验证通过，待 Human Owner 最终验收。 [独立验证](plans/DAA-020-manual-lreal-point/checklist.md) |
 | DAA-019 | `qa_passed`（r3 文档）；r2 `qa_blocked` | [r3 双向 JSON（收尾）](plans/DAA-019-plc-json-bidirectional/spec.md) | QA2 因历史与同次导入证据未闭合而阻塞，见 [checklist](plans/DAA-019-plc-json-bidirectional/checklist.md)。本次文档复核通过，待 Human Owner 最终验收。 |
 | DAA-018 | `qa_passed`（r4 文档）；r3 `qa_blocked` | [r4 双语显示名（收尾）](plans/DAA-018-bilingual-point-display-names/spec.md) | QA2 已复核预览绕过修复；必需的原生检查因隔离事件仍暂停。本次文档复核通过，待 Human Owner 最终验收。 |
 | DAA-017 | `qa_passed`（r5） | [r5 导入规格](plans/DAA-017-plc-json-import/spec.md) | 返修后的 DS→DAA 原生联测完成，QA2 已通过；待 Human Owner 验收。 |

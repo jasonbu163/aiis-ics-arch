@@ -1,9 +1,12 @@
-<!-- DAA点位：支持选点命名与分组、保存草稿后编辑，并显示本次只读诊断结果。 -->
+<!-- DAA 点位：手工新增、技术名和采集组编辑、浮点上报设置与只读诊断。 -->
 <template>
   <template v-if="local">
 
     <ConsoleCard title-key="common.local.pointsGroups" body-class="console-card__body--table">
-      <template #actions><ConsoleActionButton label-key="plc.naming.resetPointWidths" @click="resetPointWidths" /></template>
+      <template #actions>
+        <ConsoleActionButton v-if="manualDb" label-key="plc.manualPoint.add" tone="primary" :disabled="local.busy || local.dirty || local.editing || local.mutationUnknown || !!local.conflictVersion" @click="openManualPoint" />
+        <ConsoleActionButton label-key="plc.naming.resetPointWidths" @click="resetPointWidths" />
+      </template>
       <template #tools>
         <ElForm label-position="top" class="daa-local-filters" @submit.prevent>
           <ElFormItem :label="t('common.local.plc')"><ElSelect v-model="local.selectedPlc" :disabled="!!pointEditor" append-to="#daa-feedback" @change="changePointScope"><ElOption v-for="p in local.plcs" :key="p.id" :label="p.name" :value="p.id" /></ElSelect></ElFormItem>
@@ -13,6 +16,7 @@
       </template>
       <el-alert v-if="local.pointEditUnknown" :title="t('plc.naming.editResultUnknown')" type="warning" :closable="false" show-icon><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
       <el-alert v-if="local.catalogUnknown" :title="t('plc.catalog.unknown')" type="warning" :closable="false" show-icon><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
+      <el-alert v-if="local.manualPointUnknown && !manualEditor" :title="t('plc.manualPoint.unknown')" type="warning" :closable="false" show-icon><p v-if="local.manualPointDifferences.length">{{ t('plc.manualPoint.differences', { rows: local.manualPointDifferences.join(', ') }) }}</p><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
       <div class="console-action-group daa-name-tools"><span>{{ t('plc.naming.selected', { count: local.selectedPoints.length }) }}</span><ConsoleActionButton label-key="plc.naming.preview" :disabled="local.busy || local.dirty || local.editing || local.mutationUnknown || !local.selectedPoints.length" @click="local.previewNames" /></div>
       <PointNamePreviewDialog :local="local" />
       <ConsoleTableShell v-model:current-page="local.pointPage" v-model:page-size="local.pointPageSize" :page-sizes="[10,20,50]" :total="local.points.length" layout="total, sizes, prev, pager, next">
@@ -21,7 +25,13 @@
             <template #header><ElCheckbox :model-value="pageSelection.checked" :indeterminate="pageSelection.indeterminate" :disabled="local.busy || local.editing || !local.pagedPoints.length" :aria-label="t('plc.naming.selectPage')" :title="t('plc.naming.selectPage')" @change="selectPageNames(!!$event)" /></template>
             <template #default="{ row }"><ElCheckbox :model-value="local.selectedNameIds.includes(row.id)" :disabled="local.busy || local.editing" :aria-label="t('plc.naming.selectPoint', { path: row.sourcePath })" @change="local.toggleNamePoint(row.id, !!$event)" /></template>
           </el-table-column>
-          <el-table-column column-key="name" :label="t('plc.naming.technicalName')" :width="widths.name" :min-width="160"><template #default="{ row }"><strong>{{ row.name || t('plc.naming.modes.pending') }}</strong><small class="muted-cell">{{ row.sourcePath }}</small><el-tag size="small" effect="plain" :type="row.nameMode === 'pending' ? 'warning' : 'info'">{{ t(row.address?.origin === 'catalog' ? 'plc.catalog.catalogOrigin' : 'plc.naming.modes.' + (row.nameMode ?? 'legacy')) }}</el-tag></template></el-table-column>
+          <el-table-column column-key="name" :label="t('plc.naming.technicalName')" :width="widths.name" :min-width="160">
+            <template #default="{ row }">
+              <strong>{{ row.name || t('plc.naming.modes.pending') }}</strong>
+              <small v-if="!local.draft?.manualPointIds?.includes(row.id)" class="muted-cell">{{ row.sourcePath }}</small>
+              <el-tag size="small" effect="plain" :type="row.nameMode === 'pending' ? 'warning' : 'info'">{{ t(local.draft?.manualPointIds?.includes(row.id) ? 'plc.manualPoint.origin' : row.address?.origin === 'catalog' ? 'plc.catalog.catalogOrigin' : 'plc.naming.modes.' + (row.nameMode ?? 'legacy')) }}</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column column-key="displayName" :label="t('plc.naming.displayName')" :width="widths.displayName" :min-width="140"><template #default="{ row }">{{ local.draft?.pointDisplayNames?.[row.id]?.[locale === 'zh-CN' ? 'zh-CN' : 'en-US'] ?? '' }}</template></el-table-column>
           <el-table-column column-key="dataType" prop="dataType" :label="t('common.local.type')" :width="widths.dataType" :min-width="80" />
           <el-table-column column-key="address" :label="t('common.local.addressSummary')" :width="widths.address" :min-width="120"><template #default="{ row }"><span v-if="row.address?.confirmed">DB{{ local.draft?.dbs.find(d => d.id === row.dbId)?.number }} / {{ row.address.offset }}<template v-if="row.address.bit !== null">.{{ row.address.bit }}</template></span><el-tag v-else type="warning" effect="plain">{{ t('common.local.addressUnconfirmed') }}</el-tag><small v-if="row.address?.origin === 'manual'" class="muted-cell">{{ t('common.local.protected') }}</small></template></el-table-column>
@@ -38,6 +48,7 @@
         </el-table>
       </ConsoleTableShell>
       <Teleport to="#daa-feedback">
+        <ManualPointDialog v-if="manualEditor && manualScope" :local="local" :scope="manualScope" @close="cancelManualPoint" />
         <ElDialog :model-value="!!pointDiagnosis" :title="t('common.local.diagnose')" :append-to-body="false" :close-on-click-modal="false" width="min(520px, calc(100vw - 32px))" class="daa-name-dialog" @update:model-value="$event || closePointDiagnosis()">
           <div v-if="pointDiagnosis" class="console-stack">
             <strong class="daa-confirm-message">{{ pointDiagnosis.target }}</strong>
@@ -59,7 +70,7 @@
           </div>
           <template #footer><div class="console-action-group"><ConsoleActionButton label-key="plc.diagnosis.close" @click="closePointDiagnosis" /></div></template>
         </ElDialog>
-        <ElDialog :model-value="!!pointEditor" :title="t('common.local.editPoint') + ' · ' + (pointEditor?.sourcePath ?? '')" :append-to-body="false" :close-on-click-modal="false" :close-on-press-escape="!local.busy" :show-close="!local.busy" width="min(780px, calc(100vw - 32px))" class="daa-name-dialog" @update:model-value="$event || cancelLocalPoint()">
+        <ElDialog :model-value="!!pointEditor" :title="t('common.local.editPoint') + ' · ' + (pointEditor?.sourcePath ?? '')" :append-to-body="false" :close-on-click-modal="!local.busy" :close-on-press-escape="!local.busy" :show-close="!local.busy" width="min(780px, calc(100vw - 32px))" class="daa-name-dialog" @update:model-value="$event || cancelLocalPoint()">
           <div v-if="pointEditor && pointEditor.address" class="console-stack">
             <el-alert v-if="local.error" :title="local.label(local.error)" type="error" :closable="false" show-icon />
             <el-alert v-if="local.pointEditUnknown" :title="t('plc.naming.editResultUnknown')" type="warning" :closable="false" show-icon><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
@@ -70,12 +81,19 @@
           <ElFormItem :label="t('plc.naming.displayNameEn')"><ElInput v-model="pointEditorNames['en-US']" /></ElFormItem>
           <ElFormItem :label="t('common.local.group')"><ElSelect :model-value="pointEditor.groupId ?? ''" @update:model-value="pointEditor.groupId = String($event) || null" append-to="#daa-feedback"><ElOption :label="t('common.local.unassigned')" value="" /><ElOption v-for="g in local.groups" :key="g.id" :label="g.name" :value="g.id" /></ElSelect></ElFormItem>
           <ElFormItem :label="t('common.local.enabled')"><ElSwitch v-model="pointEditor.enabled" /></ElFormItem>
+          <ElFormItem v-if="isFloatingPoint(pointEditor.dataType)" :label="t('plc.reporting.decimalPlaces')">
+            <ElSelect v-model="pointEditorUploadPlaces" append-to="#daa-feedback">
+              <ElOption :label="t('plc.reporting.unrestricted')" value="unrestricted" />
+              <ElOption v-for="places in 6" :key="places" :label="t('plc.reporting.placeCount', { count: places })" :value="places" />
+            </ElSelect>
+          </ElFormItem>
           <ElFormItem :label="t('common.local.offset')"><ElInputNumber v-model="pointEditor.address.offset" :disabled="catalogPoint" :min="0" :max="65535" :precision="0" controls-position="right" @change="manualPointAddress" /></ElFormItem>
           <ElFormItem v-if="pointEditor.dataType === 'BOOL'" :label="t('common.local.bit')"><ElInputNumber :model-value="pointEditor.address.bit ?? 0" :disabled="catalogPoint" @update:model-value="pointEditor.address.bit = Number($event)" :min="0" :max="7" :precision="0" controls-position="right" @change="manualPointAddress" /></ElFormItem>
           <ElFormItem :label="t('common.local.reason')"><ElInput v-model="pointEditor.address.reason" :disabled="catalogPoint" @input="manualPointAddress" /></ElFormItem>
           <ElFormItem :label="t('common.local.confirmed')"><ElSwitch v-model="pointEditor.address.confirmed" :disabled="catalogPoint" @change="addressTouched = true" /></ElFormItem>
           <ElFormItem :label="t('common.local.comment')" class="daa-local-form-wide"><ElInput v-model="pointEditor.comment" type="textarea" :rows="2" /></ElFormItem>
         </ElForm>
+        <p v-if="isFloatingPoint(pointEditor.dataType)" class="daa-capability-note">{{ t('plc.reporting.decimalPlacesHint') }}</p>
         <p v-if="!displayNamesValid" class="daa-capability-note">{{ t('plc.naming.displayNameLimit') }}</p>
         <p v-if="catalogPoint" class="daa-capability-note">{{ t('plc.catalog.lockedFields') }}</p>
         <p v-if="pointEditor.id in (local.draft?.pointLegacyDisplayNames ?? {})" class="daa-capability-note">{{ t('plc.catalog.legacy') }}: {{ local.draft?.pointLegacyDisplayNames?.[pointEditor.id] }}</p>
@@ -131,6 +149,7 @@ import { computed } from 'vue';
 import { Refresh } from '@element-plus/icons-vue';
 import { useI18n } from 'vue-i18n';
 import ConsoleActionButton from '../../../../components/console/ConsoleActionButton.vue';
+import ManualPointDialog from '../../components/ManualPointDialog.vue';
 import ConsoleCard from '../../../../components/console/ConsoleCard.vue';
 import ConsoleTableShell from '../../../../components/console/ConsoleTableShell.vue';
 const { t, locale } = useI18n();
@@ -157,7 +176,32 @@ async function removeLocalGroup(id: string) {
 const pointEditor = ref<Point | null>(null);
 const catalogPoint = computed(() => pointEditor.value?.address?.origin === 'catalog');
 const selectedDbIsCatalog = computed(() => !!local?.draft?.catalogBindings?.some(binding => binding.localDbId === local.selectedDb));
+const manualDb = computed(() => {
+    if (!local?.bootstrap.manualPointAvailable || !local.selectedPlc || selectedDbIsCatalog.value) return undefined;
+    const db = local.dbs.find(d => d.id === local.selectedDb && d.plcId === local.selectedPlc && d.complete);
+    return db && local.draft?.sources.some(s => s.id === db.sourceId && /\.db$/i.test(s.name)) ? db : undefined;
+});
+const manualEditor = ref(false);
+const manualScope = computed(() => {
+    const db = manualDb.value;
+    if (!local || !db) return undefined;
+    return { dbId: db.id, db: db.name + ' · DB' + db.number, plc: local.plcs.find(p => p.id === db.plcId)?.name ?? '', length: db.length };
+});
+function openManualPoint() {
+    const db = manualDb.value;
+    if (!local || !db || local.busy || local.dirty || local.editing || local.mutationUnknown || local.conflictVersion) return;
+    local.error = '';
+    local.editing = true;
+    local.manualPointRowError = null;
+    manualEditor.value = true;
+}
+function cancelManualPoint() {
+    if (!local || !manualEditor.value) return;
+    manualEditor.value = false;
+    local.editing = false;
+}
 const pointEditorNames = ref<PointDisplayNames>({ 'zh-CN': '', 'en-US': '' });
+const pointEditorUploadPlaces = ref<number | 'unrestricted'>('unrestricted');
 const addressWasMissing = ref(false), addressTouched = ref(false);
 const displayNamesValid = computed(() => Object.values(pointEditorNames.value).every(value => new TextEncoder().encode(value).length <= 256));
 interface DiagnosisFact {
@@ -180,7 +224,7 @@ const pointDiagnosis = computed<PointDiagnosis | null>(() => {
     const view = { target: current.target, operationId: current.operationId, reason: current.reason, reading: null };
     if (current.status !== 'applied') return { ...view, status: current.status };
     // applied 只表示操作完成，实际读数是否成功由点位质量决定。
-    const result = current.result as { diagnosticId: string; revision: string; points: Record<string, Record<string, DiagnosisFact>> } | null;
+    const result = current.result as { diagnosticId: string; revision: string; points: Record<string, Record<string, DiagnosisFact>>; realDisplayValue?: string | null } | null;
     if (current.pointId && result?.diagnosticId === current.operationId && result.revision === current.revision) {
         for (const [dbNumber, points] of Object.entries(result.points ?? {})) {
             const fact: DiagnosisFact | undefined = points?.[current.pointId];
@@ -192,7 +236,7 @@ const pointDiagnosis = computed<PointDiagnosis | null>(() => {
                 status: good ? (fact.value == null ? 'unavailable' : 'success') : 'failed',
                 reason: good ? null : fact.reason ?? fact.quality,
                 reading: {
-                    value: good ? sampleValue(fact.value) : '—',
+                    value: good ? sampleValue(fact.value, isFloatingPoint(fact.definition.dataType) ? result.realDisplayValue : undefined) : '—',
                     address: address?.confirmed ? `DB${dbNumber} / ${address.offset}${address.bit == null ? '' : '.' + address.bit}` : '—',
                     dataType: fact.definition.dataType,
                     quality: fact.quality,
@@ -212,6 +256,8 @@ function startPointDiagnosis(point: Point) {
     return local.startDiagnostic('diagnose', point.plcId, `${plcName} · ${point.name || point.sourcePath || point.id}`, point.id);
 }
 
+function isFloatingPoint(type?: string) { return type === 'REAL' || type === 'LREAL'; }
+
 function changePointScope() { if (local) { local.selectedDb = ''; local.pointPage = 1; local.sources = []; local.identification = null; local.mappings = []; local.preview = null; local.offsets = []; } pointEditor.value = null; }
 async function editLocalPoint(p: Point) {
     const copy = await local?.preparePointEdit(p.id);
@@ -222,6 +268,7 @@ async function editLocalPoint(p: Point) {
     addressTouched.value = false;
     if (!copy.address) copy.address = { offset: 0, bit: copy.dataType === 'BOOL' ? 0 : null, confirmed: false, origin: 'manual', reason: '' };
     pointEditorNames.value = { ...(local?.draft?.pointDisplayNames?.[copy.id] ?? { 'zh-CN': '', 'en-US': '' }) };
+    pointEditorUploadPlaces.value = local?.draft?.pointUploadDecimalPlaces?.[copy.id] ?? 'unrestricted';
     pointEditor.value = copy;
 }
 function manualPointAddress() { if (pointEditor.value?.address) { addressTouched.value = true; pointEditor.value.address.origin = 'manual'; pointEditor.value.address.confirmed = false; } }
@@ -230,11 +277,22 @@ async function applyLocalPoint() {
     if (await local?.confirmNames()) pointEditor.value = null;
 }
 
-watch(() => [local?.view, local?.selectedPlc, local?.selectedDb], cancelLocalPoint, { flush: 'sync' });
+watch(() => [local?.view, local?.selectedPlc, local?.selectedDb], () => {
+    cancelLocalPoint();
+}, { flush: 'sync' });
+watch(() => [local?.selectedPlc, local?.selectedDb], cancelManualPoint, { flush: 'sync' });
+watch(manualScope, scope => { if (!scope) cancelManualPoint(); });
 
-watch([pointEditor, pointEditorNames, addressTouched], ([v, names]) => { if (local) { local.editing = !!v; const candidate = v && addressWasMissing.value && !addressTouched.value ? { ...v, address: null } : v; local.stagePointEdit(displayNamesValid.value ? candidate : null, names); } }, { deep: true, flush: 'sync' });
+watch([pointEditor, pointEditorNames, pointEditorUploadPlaces, addressTouched], ([v, names, places]) => {
+    if (!local) return;
+    local.editing = !!v;
+    const candidate = v && addressWasMissing.value && !addressTouched.value ? { ...v, address: null } : v;
+    const uploadPlaces = isFloatingPoint(v?.dataType) ? places : undefined;
+    local.stagePointEdit(displayNamesValid.value ? candidate : null, names, uploadPlaces === 'unrestricted' ? null : uploadPlaces);
+}, { deep: true, flush: 'sync' });
 onUnmounted(() => {
     closePointDiagnosis();
     cancelLocalPoint();
+    cancelManualPoint();
 });
 </script>

@@ -3,7 +3,7 @@
   <el-dialog :model-value="modelValue" :title="t('simulator.pointEditor')" :append-to-body="false" width="min(760px, calc(100vw - 32px))" :close-on-click-modal="false" @close="cancel">
     <el-form v-if="form" label-position="top" class="ds-form-grid" data-testid="point-editor">
       <el-form-item :label="t('simulator.name')">
-        <el-input v-model="form.name" data-testid="point-name" maxlength="100" />
+        <el-input v-model="form.name" data-testid="point-name" maxlength="100" :disabled="structureLocked" />
       </el-form-item>
       <el-form-item :label="t('simulator.displayName')">
         <el-input v-model="form.displayName" data-testid="point-legacy-display-name" />
@@ -18,18 +18,18 @@
         <el-input v-model="description" data-testid="point-description" type="textarea" />
       </el-form-item>
       <el-form-item :label="t('simulator.dataType')">
-        <el-select v-model="kind" data-testid="point-type" :disabled="!form.manual">
+        <el-select v-model="kind" data-testid="point-type" :disabled="structureLocked || !form.manual">
           <el-option v-for="type in types" :key="type" :value="type" :label="type" />
         </el-select>
       </el-form-item>
       <el-form-item v-if="kind==='STRING'" :label="t('simulator.stringLength')">
-        <el-input-number v-model="stringLength" :min="1" :max="254" :disabled="!form.manual" />
+        <el-input-number v-model="stringLength" :min="1" :max="254" :disabled="structureLocked || !form.manual" />
       </el-form-item>
       <el-form-item :label="t('simulator.byte')">
-        <el-input-number v-model="form.byte" data-testid="point-byte" :min="0" :max="65535" />
+        <el-input-number v-model="form.byte" data-testid="point-byte" :min="0" :max="65535" :disabled="structureLocked" />
       </el-form-item>
       <el-form-item v-if="kind==='BOOL'" :label="t('simulator.bit')">
-        <el-input-number v-model="form.bit" data-testid="point-bit" :min="0" :max="7" />
+        <el-input-number v-model="form.bit" data-testid="point-bit" :min="0" :max="7" :disabled="structureLocked" />
       </el-form-item>
       <el-form-item :label="t('simulator.manualReason')">
         <el-input v-model="form.manualReason" data-testid="point-reason" maxlength="1000" />
@@ -52,9 +52,11 @@ import { useI18n } from 'vue-i18n';
 import type { Point } from '../../../services/deviceSimulator';
 import { simulatorKey } from '../../../console/composables/useDeviceSimulator';
 import ConsoleActionButton from '../../../components/console/ConsoleActionButton.vue';
+import { isFloat } from '../policyEditing';
 const props = defineProps<{
     modelValue: boolean;
     point: Point | null;
+    structureLocked?: boolean;
 }>(), emit = defineEmits<{
     'update:modelValue': [
         value: boolean
@@ -65,7 +67,7 @@ const props = defineProps<{
 }>();
 const { t } = useI18n(), local = inject(simulatorKey)!, form = ref<Point | null>(null), invalid = ref(false), kind = ref('BOOL'), stringLength = ref(20);
 const displayNameZh = ref(''), displayNameEn = ref(''), description = ref(''), invalidMetadata = ref(false);
-const types = ['BOOL', 'BYTE', 'USINT', 'CHAR', 'WORD', 'UINT', 'INT', 'DWORD', 'UDINT', 'DINT', 'REAL', 'STRING'];
+const types = ['BOOL', 'BYTE', 'USINT', 'CHAR', 'WORD', 'UINT', 'INT', 'DWORD', 'UDINT', 'DINT', 'REAL', 'LREAL', 'STRING'];
 function cleanup() { local.editing = false; local.finishEditor = null; local.discardEditor = null; }
 function cancel() { cleanup(); emit('update:modelValue', false); }
 function commit() { if (!form.value) return false;
@@ -86,6 +88,7 @@ function commit() { if (!form.value) return false;
     if (description.value) form.value.description = description.value;
     else delete form.value.description;
     if (typeChanged) form.value.dataType = kind.value === 'STRING' ? `STRING[${stringLength.value}]` : kind.value;
+    if (typeChanged && !isFloat(kind.value)) delete form.value.policy.rule?.decimalPlaces;
     if (typeChanged || addressChanged) {
         if (kind.value !== 'BOOL') form.value.bit = null;
         else if (form.value.bit === null) form.value.bit = 0;

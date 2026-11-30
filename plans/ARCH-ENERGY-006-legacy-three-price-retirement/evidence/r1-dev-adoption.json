@@ -1,0 +1,140 @@
+{
+  "task": "ARCH-ENERGY-006",
+  "revision": "r1",
+  "recordedAt": "2026-11-26T10:51:35+08:00",
+  "operator": "same-session lifecycle coordinator",
+  "scope": "Owner-approved local dev adoption and read-only business regression",
+  "approvedPlanSha256": "77503c569cda5e38ff7eb2ce19bee2e8631b1e0f9c9f87e299ff317ac876fe7e",
+  "source": {
+    "baseline": "f0c5e396b01fb109b2c0d84f3d00ebd201eede34",
+    "patchSha256": "7dbf868555c3738f46f8d75d736b3b1ce69e687df5b049a3290d2ae2f9840e79",
+    "manifestSha256": "8a697a13b8186bd07279e45dffdcae806f2decffb9dfe9c73510ef1874a51043",
+    "beforeAndAfterPathsVerified": 32,
+    "integratedInFormalWorkingTree": true,
+    "commitCreated": false,
+    "alembicHead": "6d2e8c4a1b70"
+  },
+  "database": {
+    "endpoint": "127.0.0.1:3307",
+    "mysqlVersion": "8.4.6",
+    "serverUuidSha256": "ac2319a3fdc8255b61b8d7d1d02ae64f13f818c656edad50da5a10d8a8dc7e55",
+    "before": "7cb6e40f3d19",
+    "after": "6d2e8c4a1b70",
+    "deletedPrices": 9,
+    "deletedEmptyHourHeaders": 3,
+    "retiredTables": [
+      "energy_price_hours",
+      "energy_prices"
+    ],
+    "energyTableCount": 9,
+    "keptPriceProjects": 3,
+    "preservedObservationRowsAndConfigsMatched": true,
+    "preservedTableCountsAndTriggersMatched": true
+  },
+  "backup": {
+    "path": "/Users/jason/Desktop/DreamCode/aiis-ics-arch/backend/data/dev-backups/arch-energy-006-r1-adoption.tYYUkw/dev-before-6d2e8c4a1b70.sql",
+    "sha256": "e4636eeb4e0b1f06fdee6328144c9e3b3ab123e789596e9ef079ead43df9bd23",
+    "bytes": 437478,
+    "tableCount": 73,
+    "rows": 867,
+    "triggerCount": 3,
+    "revision": "7cb6e40f3d19",
+    "client": "mysqldump  Ver 8.4.6 for Linux on aarch64 (MySQL Community Server - GPL)",
+    "verification": "mysqldump exit 0, dump end marker, predecessor revision, each base table row count, three trigger definitions and 0600 file mode",
+    "restoreDrillPerformed": false,
+    "firstCountCheck": "The counter missed two INSERT statements with explicit column names. Corrected the counter and regenerated and verified the backup before data changes."
+  },
+  "service": {
+    "launcherPid": 26181,
+    "log": "/Users/jason/Desktop/DreamCode/aiis-ics-arch/backend/logs/arch-energy-006-dev-restart-20261126-104957.log",
+    "healthStatus": "healthy",
+    "previousSupervisorPid": 86326,
+    "vitePid": 98598
+  },
+  "browser": {
+    "origin": "http://127.0.0.1:5190",
+    "viewport": [
+      1440,
+      900
+    ],
+    "language": "zh-CN",
+    "routeChecks": [
+      "/auxiliary/price",
+      "/energy/observations/admin",
+      "/monitor/consumption",
+      "/equipment/temperature",
+      "/monitor/temperature"
+    ],
+    "reads": {
+      "/equipment/observation-options": {
+        "http": 200,
+        "total": 1,
+        "sha256": "b76dd0abcc6eb258ecdaba411c703c93309025fbac8fcd6232ac4d2d10b81ff9"
+      },
+      "/equipment/admin/latest-snapshots?page=1&pageSize=20": {
+        "http": 200,
+        "total": 5,
+        "sha256": "ec0e17ef5f0e2588db3cffd20df2fc15e1d5d27b7fea2e54839ffd717819f28b"
+      },
+      "/monitor/observation-options": {
+        "http": 200,
+        "total": 1,
+        "sha256": "b76dd0abcc6eb258ecdaba411c703c93309025fbac8fcd6232ac4d2d10b81ff9"
+      },
+      "/monitor/history-samples?page=1&pageSize=20": {
+        "http": 200,
+        "total": 23,
+        "sha256": "e8f4fe324f2bead329b0d9e4021998e510321bc1b318fdadd89f94525437da83"
+      },
+      "/monitor/curve-configs": {
+        "http": 200,
+        "total": 12,
+        "sha256": "5c22c8edb9bf4e581db8094501adc2183cb931cb9eaa048f8d9378fd9b1662cf"
+      },
+      "/energy/consumption/options": {
+        "http": 200,
+        "total": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/energy/consumption/curve-configs": {
+        "http": 200,
+        "total": 0,
+        "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "/integration/energy/latest": {
+        "http": 200,
+        "total": 0,
+        "sha256": "eef46741adfc3a9f76294d3b78f37a45f113092ac9d44ee77c7a038a88ff09a1"
+      }
+    },
+    "priceItems": 3,
+    "priceCards": 2,
+    "historyColumns": 2,
+    "historyTotal": 0,
+    "enabledCardsUnpriced": true,
+    "retiredGetStatuses": [
+      404,
+      404
+    ],
+    "retiredPostOpenApiAbsent": true,
+    "anonymousDynamicGets": [
+      401,
+      401,
+      401
+    ],
+    "dbOrBusinessWrites": 0
+  },
+  "sourceChecks": {
+    "gitDiffCheckExitCode": 0,
+    "backendFocusedNoDb": {
+      "exitCode": 0,
+      "passed": 72,
+      "deselected": 2
+    },
+    "frontendFocused": {
+      "exitCode": 0,
+      "passed": 45
+    }
+  },
+  "ownerTrialAndAcceptance": "pending"
+}

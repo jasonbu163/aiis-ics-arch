@@ -1,12 +1,13 @@
-//! 完整 PLC 目录原文选择、监听确认及草稿原子提交；不连接来源、不启动实例。
+//! PLC 目录导入、解除绑定及草稿原子提交；复用来源和配置版本保护。
 use crate::{
     app::App,
     domain::{
         configuration::*,
+        layout,
         plc_catalog::{self, CatalogBinding, CatalogDbMapping, CatalogPointMapping},
         source::SourceVersion,
     },
-    services::configuration::Preview,
+    services::configuration::{Configuration, Preview},
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -52,6 +53,58 @@ pub struct ConfirmIntent {
 pub struct CancelIntent {
     pub file_token: String,
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DetachIntent {
+    pub expected_etag: String,
+    pub instance_id: String,
+}
+
+pub fn preview_detach(service: &Configuration, intent: DetachIntent) -> Result<Preview, String> {
+    let mut state = service.get()?;
+    if state.etag != intent.expected_etag {
+        return Err(format!("etag_conflict:{}", state.etag));
+    }
+    let instance = state
+        .workspace
+        .instances
+        .iter_mut()
+        .find(|instance| instance.id == intent.instance_id)
+        .ok_or("instance_not_found")?;
+    let binding = instance.catalog.take().ok_or("catalog_detach_unbound")?;
+    for db in &mut instance.dbs {
+        let confirmed = db.address_confirmation.take().filter(|previous| {
+            previous.structure_sha256 == layout::structure_signature(db)
+                && previous.layout_sha256 == layout::layout_signature(db)
+        });
+        db.manual = true;
+        for point in &mut db.points {
+            point.manual = true;
+            point.source_path.clear();
+        }
+        // 转换只改变来源和手工标志，已有有效的地址确认可沿用。
+        db.address_confirmation = confirmed.map(|mut previous| {
+            previous.structure_sha256 = layout::structure_signature(db);
+            previous.layout_sha256 = layout::layout_signature(db);
+            previous
+        });
+    }
+    let details = json!({
+        "instanceId": instance.id,
+        "instanceName": instance.name,
+        "dbCount": instance.dbs.len(),
+        "pointCount": instance.dbs.iter().map(|db| db.points.len()).sum::<usize>(),
+        "sourceSha256": binding.source_sha256,
+    });
+    service.preview(
+        "catalog_detach",
+        &intent.expected_etag,
+        state.workspace,
+        details,
+    )
+}
+
 fn read(path: &Path) -> Result<Vec<u8>, String> {
     let file = File::open(path).map_err(|_| "catalog_file_unavailable")?;
     if !file

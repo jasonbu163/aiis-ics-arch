@@ -57,7 +57,7 @@ fn issue(i: core::Diagnostic) -> Issue {
     }
 }
 pub(super) fn scan(src: &SourceDocument) -> LocalResult<Vec<Declaration>> {
-    core::parser::scan(&core::SourceDocument {
+    core::parser::scan_with_lreal(&core::SourceDocument {
         name: src.name.clone(),
         content: src.content.clone(),
     })

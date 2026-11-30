@@ -53,12 +53,14 @@ def app_and_db(monkeypatch):
         'CREATE TABLE equipment_main (id INTEGER PRIMARY KEY AUTOINCREMENT, equipment_id TEXT NOT NULL, task_no TEXT NOT NULL, observed_at DATETIME NOT NULL, quality TEXT NOT NULL, source_sample_key BLOB NOT NULL, ingest_receipt_id INTEGER NOT NULL, local_values JSON NOT NULL, remark TEXT, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, UNIQUE(equipment_id,task_no))',
         'CREATE TABLE monitor_main (id INTEGER PRIMARY KEY AUTOINCREMENT, equipment_id TEXT NOT NULL, task_no TEXT NOT NULL, observed_at DATETIME NOT NULL, quality TEXT NOT NULL, source_sample_key BLOB NOT NULL, ingest_receipt_id INTEGER NOT NULL, local_values JSON NOT NULL, remark TEXT, review_mark TEXT, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)',
         'CREATE TABLE energy_meters (meter_id TEXT PRIMARY KEY, name_zh TEXT NOT NULL, name_en TEXT NOT NULL, read_roles JSON NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)',
+        'CREATE TABLE energy_sampling_groups (group_key TEXT NOT NULL PRIMARY KEY, name_zh TEXT NOT NULL, name_en TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, enabled BOOLEAN NOT NULL DEFAULT 1)',
         'CREATE TABLE energy_metric_configs (meter_id TEXT NOT NULL,group_key TEXT NOT NULL,metric_key TEXT NOT NULL,slot_no INTEGER NOT NULL,name_zh TEXT NOT NULL,name_en TEXT NOT NULL,value_type TEXT NOT NULL,quantity_key TEXT NOT NULL,measurement_mode TEXT NOT NULL,unit TEXT,decimals INTEGER,enabled BOOLEAN NOT NULL,list_visible BOOLEAN NOT NULL DEFAULT 0,list_order INTEGER,rules JSON NOT NULL,first_used_at DATETIME,PRIMARY KEY(meter_id,group_key,metric_key), UNIQUE(meter_id,group_key,slot_no))',
-        'CREATE TABLE energy_consumption_main (id INTEGER PRIMARY KEY AUTOINCREMENT,meter_id TEXT NOT NULL,group_key TEXT NOT NULL,observed_at DATETIME NOT NULL,quality TEXT NOT NULL,interval_start_at DATETIME,interval_end_at DATETIME,ingest_receipt_id INTEGER NOT NULL,local_values JSON NOT NULL,remark TEXT,review_mark TEXT,created_at DATETIME NOT NULL,updated_at DATETIME NOT NULL)',
+        'CREATE TABLE energy_consumption_main (id INTEGER PRIMARY KEY AUTOINCREMENT,meter_id TEXT NOT NULL,group_key TEXT NOT NULL,observed_at DATETIME NOT NULL,task_no TEXT,quality TEXT NOT NULL,interval_start_at DATETIME,interval_end_at DATETIME,ingest_receipt_id INTEGER NOT NULL,local_values JSON NOT NULL,remark TEXT,review_mark TEXT,created_at DATETIME NOT NULL,updated_at DATETIME NOT NULL)',
     ]
     with engine.begin() as conn:
         for statement in statements: conn.execute(text(statement))
     session = Session(engine, expire_on_commit=False)
+    session.execute(text("INSERT INTO energy_sampling_groups (group_key, name_zh, name_en) VALUES ('electricity', '电力', 'Electricity')"))
     group_specs = [('production', 'production'), ('heatZone1', 'temperature'), ('washTank1', 'cleaning'), ('driveRoll1', 'drive')]
     for name, category in group_specs:
         session.add(MetricGroup(group_key=name, category=category, name_zh=name, name_en=name, enabled=True, sort_order=0))
@@ -443,6 +445,7 @@ async def test_meter_configuration_ingest_and_separate_statistics(app_and_db):
         second = await client.get('/energy/consumption/summary', params={**params, 'meterId':'meter2'})
         assert first.status_code == second.status_code == 200
         assert first.json()['data']['amount'] == 6 and second.json()['data']['amount'] == 5
+        assert first.json()['data']['latestObservedAt'] == '2026-11-17T09:00:00.000000+08:00'
         power = await client.get('/energy/consumption/summary', params={**params, 'meterId':'meter1','metricKey':'power'})
         assert power.json()['data']['amount'] is None and power.json()['data']['reason'] == 'instantaneous_not_usage'
         assert (await client.patch('/energy/metric-configs/meter1/electricity/reading', json={'unit':'MWh'})).status_code == 409
@@ -459,6 +462,95 @@ async def test_ordinary_energy_reader_is_limited_to_granted_meters_and_cannot_ma
         assert (await client.get('/energy/consumption/samples', params={'meterId':'meter1'})).status_code == 200
         assert (await client.get('/energy/consumption/samples', params={'meterId':'meter2'})).status_code == 403
         assert (await client.get('/energy/metric-configs', params={'meterId':'meter1'})).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_energy_admin_samples_list_all_readable_meters_when_meter_is_blank(app_and_db):
+    app, session, profile, _ = app_and_db
+    profile['meters']['meter3'] = {'meterId': 'meter3', 'nameZh': '表3', 'nameEn': 'Meter 3'}
+    for meter, group, hour, reading in [
+        ('meter1', 'power', 8, 100),
+        ('meter1', 'water', 9, 25),
+        ('meter2', 'power', 9, 400),
+        ('meter3', 'power', 10, 999),
+    ]:
+        stamp = datetime(2026, 11, 17, hour)
+        session.add(EnergyMetric(meter_id=meter, group_key=group, metric_key='reading', slot_no=1,
+                                 name_zh='读数', name_en='Reading', value_type='number', quantity_key=group,
+                                 measurement_mode='cumulative', unit='m³' if group == 'water' else 'kWh',
+                                 enabled=True, rules={}))
+        session.add(EnergySample(meter_id=meter, group_key=group, observed_at=stamp, quality='good',
+                                 local_values={'01': reading}, ingest_receipt_id=1,
+                                 created_at=stamp, updated_at=stamp))
+    session.commit()
+    path = '/energy/admin/consumption-samples'
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1') as client:
+        async def read(**params):
+            result = await client.get(path, params=params)
+            assert result.status_code == 200, result.text
+            return result.json()['data']
+
+        first = await read(pageSize=2)
+        assert first['total'] == 3 and first['totalPages'] == 2
+        assert [(row['meterId'], row['groupKey'], row['values'][0]['value']) for row in first['items']] == [
+            ('meter2', 'power', 400), ('meter1', 'water', 25),
+        ]
+        assert await read(meterId='', pageSize=2) == first
+        assert [row['meterId'] for row in (await read(page=2, pageSize=2))['items']] == ['meter1']
+        assert [row['meterId'] for row in (await read(groupKey='power'))['items']] == ['meter2', 'meter1']
+        assert (await read(meterId='meter2'))['items'] == first['items'][:1]
+        assert (await client.get(path, params={'meterId': 'meter3'})).status_code == 403
+        assert (await client.get('/energy/consumption/samples')).status_code == 422
+
+        profile['meterReadScopes']['admin'] = []
+        assert await read() == {'items': [], 'total': 0, 'page': 1, 'pageSize': 20, 'totalPages': 0}
+        app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(role='operator')
+        assert (await client.get(path)).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_energy_latest_target_uses_capture_time_filters_and_the_readable_meter_scope(app_and_db):
+    app, session, profile, _ = app_and_db
+    before = datetime(2026, 11, 17, 8)
+    recent = datetime(2026, 11, 17, 9, 0, 0, 123456)
+    configs = [('meter1', 'electricity', 'reading'), ('meter1', 'water', 'volume'),
+               ('meter2', 'electricity', 'reading')]
+    for meter, group, metric_key in configs:
+        session.add(EnergyMetric(meter_id=meter, group_key=group, metric_key=metric_key,
+                                 name_zh=metric_key, name_en=metric_key, slot_no=1, value_type='number',
+                                 quantity_key=group, measurement_mode='cumulative', enabled=True, rules={}))
+    for meter, group, observed in [
+        ('meter1', 'electricity', recent), ('meter2', 'electricity', recent),
+        ('meter1', 'water', before), ('meter2', 'electricity', before),
+    ]:
+        session.add(EnergySample(meter_id=meter, group_key=group, observed_at=observed, quality='good',
+                                 local_values={'01': 12}, ingest_receipt_id=1, created_at=recent, updated_at=recent))
+    session.commit()
+    path = '/energy/consumption/latest-target'
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1') as client:
+        response = await client.get(path)
+        assert response.status_code == 200, response.text
+        assert response.json()['data'] == {'meterId': 'meter2', 'groupKey': 'electricity',
+                                          'observedAt': '2026-11-17T09:00:00.123456+08:00'}
+        for params in [{'groupKey': 'water'}, {'metricKey': 'volume'}, {
+            'meterId': 'meter1', 'from': '2026-11-17T07:00:00+08:00', 'to': '2026-11-17T08:30:00+08:00'
+        }]:
+            found = await client.get(path, params=params)
+            assert found.json()['data']['meterId'] == 'meter1'
+            assert found.json()['data']['groupKey'] == 'water'
+        assert (await client.get(path, params={'metricKey': 'missing'})).json()['data'] is None
+
+        app.state.role_api_permissions = {'operator': {'energy-consumption-read'}}
+        app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(role='operator')
+        profile['meterReadScopes']['operator'] = ['meter1']
+        assert (await client.get(path)).json()['data']['meterId'] == 'meter1'
+        assert (await client.get(path, params={'meterId': 'meter2'})).status_code == 403
+        definitions = await client.get('/energy/consumption/definitions')
+        assert {item['meterId'] for item in definitions.json()['data']} == {'meter1'}
+        assert (await client.get('/energy/consumption/definitions', params={'meterId': 'meter2'})).status_code == 403
+        profile['meterReadScopes']['operator'] = []
+        assert (await client.get(path)).json()['data'] is None
+        assert (await client.get('/energy/consumption/definitions')).json()['data'] == []
 
 
 @pytest.mark.asyncio

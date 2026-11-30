@@ -19,12 +19,12 @@ def test_f_has_exact_58_tables_and_price_has_one_owner():
         module=load(path);module.op=recorder;module.upgrade()
     assert len(recorder.metadata.tables)==58
     from tests.test_observation_retirement import RETIRED_TABLES
-    retired=RETIRED_TABLES | {"plc_db_block_raw_snapshots", "plc_db_block_latest_snapshots"}
+    retired=RETIRED_TABLES | {"plc_db_block_raw_snapshots", "plc_db_block_latest_snapshots",
+                              "energy_prices", "energy_price_hours"}
     assert (set(recorder.metadata.tables)-retired).issubset(Base.metadata.tables)
     assert retired.isdisjoint(Base.metadata.tables)
-    from app.energy.models import EnergyPrice,EnergyPriceHour
-    assert EnergyPrice.__module__=='app.energy.models.energy_price'
-    assert EnergyPriceHour.__module__=='app.energy.models.energy_price_hour'
+    from app.energy.models import EnergyPriceItem, EnergyPriceItemHour
+    assert EnergyPriceItemHour.__module__ == EnergyPriceItem.__module__ == "app.energy.models.energy_pricing"
     manifests={m.name:m for m in get_module_manifests()}
     assert manifests['hr'].enabled is False
     assert manifests['auxiliary'].permissions==('auxiliary',)

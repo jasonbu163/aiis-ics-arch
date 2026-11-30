@@ -23,6 +23,22 @@ struct Save {
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AddManualPoint {
+    db_id: String,
+    name: String,
+    data_type: String,
+    byte_offset: u32,
+    expected_etag: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct AddManualPoints {
+    db_id: String,
+    rows: Vec<Value>,
+    expected_etag: String,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Offsets {
     db_id: String,
     expected_etag: Option<String>,
@@ -103,6 +119,16 @@ pub(crate) fn dispatch(
         "daa_save_draft" => {
             let r: Save = parse(request)?;
             value(engine.save(r.draft, r.expected_etag)?)
+        }
+        "daa_add_manual_point" => {
+            let r: AddManualPoint = parse(request)?;
+            value(engine.add_manual_point(
+                r.db_id,
+                r.name,
+                r.data_type,
+                r.byte_offset,
+                r.expected_etag,
+            )?)
         }
         "daa_import_sources" => {
             let r: crate::domain::source_import::ImportRequest = parse(request)?;
@@ -204,7 +230,7 @@ pub(crate) fn daa_get_bootstrap(state: tauri::State<'_, LocalState>) -> Result<V
         return Err(error.clone());
     }
     Ok(
-        json!({"schemaVersion":1,"mode":state.bootstrap.mode,"origin":if state.bootstrap.validation{"fixture"}else{"native"},"localStorage":state.engine.is_some(),"readAllowed":state.bootstrap.read_allowed,"uploadAvailable":state.engine.as_ref().and_then(|e|e.delivery_available().ok()).unwrap_or(false),"version":env!("CARGO_PKG_VERSION"),"identity":"com.aiis.aw.dataacquisitionagent","ignoredKeys":state.bootstrap.ignored_keys}),
+        json!({"schemaVersion":1,"mode":state.bootstrap.mode,"origin":if state.bootstrap.validation{"fixture"}else{"native"},"localStorage":state.engine.is_some(),"readAllowed":state.bootstrap.read_allowed,"uploadAvailable":state.engine.as_ref().and_then(|e|e.delivery_available().ok()).unwrap_or(false),"manualPointAvailable":state.engine.as_ref().and_then(|e|e.manual_point_available().ok()).unwrap_or(false),"version":env!("CARGO_PKG_VERSION"),"identity":"com.aiis.aw.dataacquisitionagent","ignoredKeys":state.bootstrap.ignored_keys}),
     )
 }
 #[derive(serde::Serialize)]
@@ -271,6 +297,73 @@ pub(crate) async fn daa_save_draft(
     request: Value,
 ) -> IpcResult {
     invoke(state, "daa_save_draft", request).await
+}
+#[tauri::command]
+pub(crate) async fn daa_add_manual_point(
+    state: tauri::State<'_, LocalState>,
+    request: Value,
+) -> IpcResult {
+    invoke(state, "daa_add_manual_point", request).await
+}
+#[derive(serde::Serialize)]
+#[serde(untagged)]
+pub(crate) enum ManualBatchFailure {
+    Global(LocalFailure),
+    Row(ManualPointError),
+}
+
+#[tauri::command]
+pub(crate) async fn daa_add_manual_points(
+    state: tauri::State<'_, LocalState>,
+    request: Value,
+) -> Result<Value, ManualBatchFailure> {
+    let global = |code: String| {
+        ManualBatchFailure::Global(LocalFailure {
+            error_code: code,
+            current_etag: None,
+            current_active_revision: None,
+        })
+    };
+    let engine = state.engine.clone().ok_or_else(|| {
+        global(
+            state
+                .startup_error
+                .clone()
+                .unwrap_or_else(|| "wrong_runtime_mode".into()),
+        )
+    })?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let fail = |code| ManualBatchFailure::Global(failure(&engine, code));
+        if serde_json::to_vec(&request)
+            .map_err(|_| fail("invalid_request".into()))?
+            .len()
+            > 16 * 1024 * 1024
+        {
+            return Err(fail("request_limits".into()));
+        }
+        let input: AddManualPoints = parse(request).map_err(fail)?;
+        let rows = input
+            .rows
+            .into_iter()
+            .enumerate()
+            .map(|(index, row)| {
+                parse::<ManualPointRow>(row)
+                    .map_err(|code| ManualBatchFailure::Row(ManualPointError::at(&code, index + 1)))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let view = engine
+            .add_manual_points(input.db_id, rows, input.expected_etag)
+            .map_err(|error| {
+                if error.row.is_some() {
+                    ManualBatchFailure::Row(error)
+                } else {
+                    fail(error.error_code)
+                }
+            })?;
+        value(view).map_err(fail)
+    })
+    .await
+    .map_err(|_| global("local_operation_failed".into()))?
 }
 #[tauri::command]
 pub(crate) async fn daa_import_sources(

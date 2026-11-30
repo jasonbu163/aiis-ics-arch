@@ -102,6 +102,8 @@ pub fn run() {
             commands::catalog_import::ds_catalog_import_preview,
             commands::catalog_import::ds_catalog_import_confirm,
             commands::catalog_import::ds_catalog_import_cancel,
+            commands::catalog_import::ds_catalog_detach_preview,
+            commands::catalog_import::ds_catalog_detach_confirm,
             commands::import::ds_preview_import,
             commands::import::ds_confirm_import,
             commands::import::ds_preview_layout,

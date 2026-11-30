@@ -21,7 +21,7 @@
           <el-table-column column-key="dataType" min-width="110" prop="dataType" :label="t('simulator.dataType')" />
           <el-table-column column-key="value" min-width="160" align="right" :label="t('simulator.value')">
             <template #default="{row}">
-              <span :data-testid="'value-'+row.name">{{ row.value }}</span>
+              <span :data-testid="'value-'+row.name">{{ displayValue(row) }}</span>
             </template>
           </el-table-column>
           <el-table-column column-key="pointSeq" min-width="130" align="right" prop="pointSeq" :label="t('simulator.pointSeq')" />
@@ -66,9 +66,15 @@ import ConsoleActionButton from '../../../../components/console/ConsoleActionBut
 import ConsoleTableShell from '../../../../components/console/ConsoleTableShell.vue';
 import ConnectionPanel from '../../components/ConnectionPanel.vue';
 import ValueWriteDialog from '../../components/ValueWriteDialog.vue';
-const local = inject(simulatorKey)!, { t } = useI18n(), page = ref(1), writing = ref<RuntimePoint | null>(null), maintenance = ref(false), values = computed(() => local.snapshot?.values?.instanceId === local.instanceId ? local.snapshot.values : null);
+import { isFloat } from '../../policyEditing';
+const local = inject(simulatorKey)!, { t, n } = useI18n(), page = ref(1), writing = ref<RuntimePoint | null>(null), maintenance = ref(false), values = computed(() => local.snapshot?.values?.instanceId === local.instanceId ? local.snapshot.values : null);
 watch([page, () => local.valueLimit], () => { local.valueOffset = (page.value - 1) * local.valueLimit; void local.refresh(); });
 watch(() => local.instanceId, () => { page.value = 1; local.valueOffset = 0; void local.refresh(); });
+function displayValue(row: RuntimePoint) {
+    const places = row.effective.rule?.decimalPlaces;
+    if (!isFloat(row.dataType) || typeof row.value !== 'number' || places === undefined) return row.displayValue ?? row.value;
+    return n(row.value, { useGrouping: false, minimumFractionDigits: places, maximumFractionDigits: places });
+}
 function canWrite(row: RuntimePoint, maint: boolean) { const e = row.effective; return !local.busy && !local.snapshot?.stale && ['running', 'paused'].includes(local.runtime?.state || '') && e.mode === 'hold' && (maint ? !!e.uiMaintenance && ['client', 'none'].includes(e.owner || '') : e.owner === 'ui' && !!e.uiWrite); }
 function fieldLabel(field: string) { const keys: Record<string, string> = { client_read: 'clientRead', client_write: 'clientWrite', ui_write: 'uiWrite', ui_maintenance: 'uiMaintenance', initial: 'initial', mode: 'mode', owner: 'owner', rule: 'ruleParameters' }; return t('simulator.' + (keys[field] || 'policy')); }
 function originLabel(origin: string) { const [level, identity] = origin.split(':'); return t('simulator.levels.' + level) + (identity ? ' · ' + identity : ''); }

@@ -6,6 +6,7 @@ DAA implementation tasks have one local bundle each. Only existing role document
 
 | Task | Status | PM scope | Development | Verification |
 | --- | --- | --- | --- | --- |
+| DAA-020 Manual Entry of DS Points | `qa_passed` (r2) · `qa_passed` (r1) | [Manual Entry of DS Points](DAA-020-manual-lreal-point/spec.md) | [Development handoff](DAA-020-manual-lreal-point/tasks.md) | Independent Verification passed. Human Owner acceptance pending. [Independent Verification](DAA-020-manual-lreal-point/checklist.md) |
 | DAA-019 Bidirectional PLC JSON | `qa_passed` (r3 docs); r2 `qa_blocked` | [r3 spec (closeout)](DAA-019-plc-json-bidirectional/spec.md) | [tasks](DAA-019-plc-json-bidirectional/tasks.md); `developer_handoff` | [QA2](DAA-019-plc-json-bidirectional/checklist.md); `qa_blocked`; r3 document review `qa_passed`, Human Owner acceptance pending |
 | DAA-018 Bilingual Point Display Names | `qa_passed` (r4 docs); r3 `qa_blocked` | [r4 spec (closeout)](DAA-018-bilingual-point-display-names/spec.md) | [tasks](DAA-018-bilingual-point-display-names/tasks.md); rework handed off, native isolation incident recorded | [checklist](DAA-018-bilingual-point-display-names/checklist.md); QA1 `qa_failed`, QA2 `qa_blocked`; r4 document review `qa_passed`, Human Owner acceptance pending |
 | DAA-017 Per-PLC Point JSON Import | `qa_passed` (r5) | [r5 spec](DAA-017-plc-json-import/spec.md) | [tasks](DAA-017-plc-json-import/tasks.md); correction handed off | [checklist](DAA-017-plc-json-import/checklist.md); QA1 `qa_failed`, QA2 `qa_passed`; Owner acceptance pending |

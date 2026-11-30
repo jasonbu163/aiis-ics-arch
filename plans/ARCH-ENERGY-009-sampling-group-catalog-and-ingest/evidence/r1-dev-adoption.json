@@ -1,0 +1,229 @@
+{
+  "backup": {
+    "bytes": 2094747,
+    "energyDataVerified": true,
+    "fileMode": "0600",
+    "path": "/Users/jason/Desktop/DreamCode/aiis-ics-arch/backend/data/dev-backups/arch-energy-009-dev-adoption.n_77hb6p/dev-before-b5a134be681f.sql",
+    "perTableCountsVerified": true,
+    "restorationPredecessor": "b5a134be681f",
+    "restoreInstanceNetwork": "none",
+    "restoredAndVerified": true,
+    "rows": 3711,
+    "sha256": "3aa21bfaaceb7e8c8cb827f78baae2048e33ee73e1c5722e91f6d8417c2dc74c",
+    "tableCount": 71,
+    "triggerCount": 3
+  },
+  "databaseAfter": {
+    "endpoint": "127.0.0.1:3307",
+    "energy": {
+      "energy_consumption_main": {
+        "dataSha256": "cd715058ea27c5af9e74888b91012ef65af28c6525cff6372b9dd6932d7e2beb",
+        "rows": 2,
+        "structureSha256": "b991df810773cc536e4ec5ce8fe01969624961274bfaa3342be608378565e51e"
+      },
+      "energy_curve_group_configs": {
+        "dataSha256": "74918f85cc67c3f4378d650b43b4be1f8271e7fa68554283167f7cbc7b6a7cdd",
+        "rows": 1,
+        "structureSha256": "17765de44bd5438568fb12b9a62bdc6f646a9b8201c2da2a3eb9959152f89ee5"
+      },
+      "energy_ingest_receipts": {
+        "dataSha256": "0634f6bd35f0721044b7c52cea71faf69d46ccbe306cf43d2a4c8531c5051152",
+        "rows": 2,
+        "structureSha256": "fa6b45942417a3dbf4498aaaa24f269a693b0c66d49a2a588bbab899ee62ba1c"
+      },
+      "energy_metric_configs": {
+        "dataSha256": "375b23aa306a7ba6290e00453f135dfef0382dcb3b4bf8c283d5317f39276c67",
+        "rows": 3,
+        "structureSha256": "6904f8e68e83e82f209957b52e3f500d23541c449c67d49972ca28e286a93975"
+      }
+    },
+    "groupCount": 1,
+    "groupKeySha256": "fd2bf7f3813f51f336eec215453a7c21ddd14d1241ae8b1403be0ac16299d66a",
+    "mysqlVersion": "8.4.6",
+    "revision": "2acfa1b798e4",
+    "schema": "industrial_level_2_system",
+    "serverUuidSha256": "ac2319a3fdc8255b61b8d7d1d02ae64f13f818c656edad50da5a10d8a8dc7e55"
+  },
+  "databaseBefore": {
+    "endpoint": "127.0.0.1:3307",
+    "energy": {
+      "energy_consumption_main": {
+        "dataSha256": "cd715058ea27c5af9e74888b91012ef65af28c6525cff6372b9dd6932d7e2beb",
+        "rows": 2,
+        "structureSha256": "b991df810773cc536e4ec5ce8fe01969624961274bfaa3342be608378565e51e"
+      },
+      "energy_curve_group_configs": {
+        "dataSha256": "74918f85cc67c3f4378d650b43b4be1f8271e7fa68554283167f7cbc7b6a7cdd",
+        "rows": 1,
+        "structureSha256": "17765de44bd5438568fb12b9a62bdc6f646a9b8201c2da2a3eb9959152f89ee5"
+      },
+      "energy_ingest_receipts": {
+        "dataSha256": "0634f6bd35f0721044b7c52cea71faf69d46ccbe306cf43d2a4c8531c5051152",
+        "rows": 2,
+        "structureSha256": "fa6b45942417a3dbf4498aaaa24f269a693b0c66d49a2a588bbab899ee62ba1c"
+      },
+      "energy_metric_configs": {
+        "dataSha256": "375b23aa306a7ba6290e00453f135dfef0382dcb3b4bf8c283d5317f39276c67",
+        "rows": 3,
+        "structureSha256": "6904f8e68e83e82f209957b52e3f500d23541c449c67d49972ca28e286a93975"
+      }
+    },
+    "groupCount": 1,
+    "groupKeySha256": "fd2bf7f3813f51f336eec215453a7c21ddd14d1241ae8b1403be0ac16299d66a",
+    "mysqlVersion": "8.4.6",
+    "revision": "b5a134be681f",
+    "schema": "industrial_level_2_system",
+    "serverUuidSha256": "ac2319a3fdc8255b61b8d7d1d02ae64f13f818c656edad50da5a10d8a8dc7e55"
+  },
+  "manualAcceptance": "pending Human Owner",
+  "migrationChecks": {
+    "backfilledGroupCount": 1,
+    "exactExistingKeysVerified": true,
+    "oldDataMatchesAfterReadOnlyRegression": true,
+    "oldStructuresAndRowsMatch": true,
+    "onlyAddedTable": "energy_sampling_groups"
+  },
+  "readOnlyRegression": {
+    "browser": {
+      "defaultOnEntryReloadAndReentry": "采样组配置",
+      "existingSampleCount": 2,
+      "nonReadMethodsAttempted": 0,
+      "observedReadOnlyPaths": [
+        "/api/v1/energy/admin/consumption-samples",
+        "/api/v1/energy/consumption/curve-configs",
+        "/api/v1/energy/consumption/definitions",
+        "/api/v1/energy/consumption/latest-target",
+        "/api/v1/energy/consumption/options",
+        "/api/v1/energy/consumption/samples",
+        "/api/v1/energy/curve-configs",
+        "/api/v1/energy/meters",
+        "/api/v1/energy/metric-configs",
+        "/api/v1/energy/pricing/items",
+        "/api/v1/energy/sampling-groups",
+        "/api/v1/energy/write-sources"
+      ],
+      "tabs": [
+        "采样组配置",
+        "表计管理",
+        "表计指标配置",
+        "曲线设置",
+        "写入登记",
+        "单价项目配置"
+      ],
+      "viewportChecks": [
+        "1440×900",
+        "1024×768"
+      ]
+    },
+    "businessWrites": 0,
+    "getChecks": {
+      "/energy/admin/consumption-samples": {
+        "dataSha256": "fe8d07cf78a798dc2a3a88042530fbcc821e5416bec8d33b5b8609ed0b0cffb5",
+        "httpStatus": 200,
+        "items": 2
+      },
+      "/energy/consumption/definitions": {
+        "dataSha256": "8f624f72092688b4a50496ba0c36617766185b3853845d5d633e2961a702051d",
+        "httpStatus": 200,
+        "items": 3
+      },
+      "/energy/consumption/latest-target": {
+        "dataSha256": "d02b552780c89546a088fc29c0d0b3d7d7e88d1be943d7eba6f15b19e09f9b6a",
+        "httpStatus": 200,
+        "items": 0
+      },
+      "/energy/consumption/options": {
+        "dataSha256": "50a270da326d6a957a5969ad372ad73d7dd85862dd9b81b36c6e4464e94a3521",
+        "httpStatus": 200,
+        "items": 7
+      },
+      "/energy/curve-configs": {
+        "dataSha256": "33e668132a97d6b4db3b2dcb501e19ee8785522b73b954c3a0228df45a0f28f2",
+        "httpStatus": 200,
+        "items": 1
+      },
+      "/energy/meters": {
+        "dataSha256": "6c18d354bcdea2623445db3c3de291b03cb30c13e51415fde35ddf39a38e2834",
+        "httpStatus": 200,
+        "items": 7
+      },
+      "/energy/metric-configs": {
+        "dataSha256": "8f624f72092688b4a50496ba0c36617766185b3853845d5d633e2961a702051d",
+        "httpStatus": 200,
+        "items": 3
+      },
+      "/energy/pricing/current": {
+        "dataSha256": "5b955b2fe5be2e733a2364d43772124ec4f18fc5a1ae057b1699749bf055565e",
+        "httpStatus": 200,
+        "items": 4
+      },
+      "/energy/pricing/items": {
+        "dataSha256": "3163681bf77668e91eb8b70e064ab106999e3e13fc022e2066c604311c4cf2e0",
+        "httpStatus": 200,
+        "items": 4
+      },
+      "/energy/sampling-groups": {
+        "dataSha256": "43a03f2bd54faa00698a268be37f53a5fa7bfe3f252a6c34cf73e08e7e6ea225",
+        "httpStatus": 200,
+        "items": 1
+      },
+      "/energy/write-sources": {
+        "dataSha256": "91eab2d13ae89f496a13c1316929fe98bfbc77615cb7f5357b4c0596c2bff5b3",
+        "httpStatus": 200,
+        "items": 1
+      },
+      "/integration/energy/latest": {
+        "dataSha256": "2d92c06955df1f46a023fec610c878d533084f69c9f7898d5f889490fe3b1e56",
+        "httpStatus": 200,
+        "items": 1
+      },
+      "/integration/energy/samples": {
+        "dataSha256": "d2d41b3195f46bd6d2225c1ea85e3c064ec1eea7ca541cebd460192214a3017b",
+        "httpStatus": 200,
+        "items": 2
+      },
+      "/integration/energy/task-usage": {
+        "dataSha256": "2f641c087dc979c674eff35ba21e77e970c7ed49ef8fb7cd4211d8e0275f31a4",
+        "httpStatus": 200,
+        "items": 1
+      }
+    },
+    "writeContractPresentInLiveOpenApi": true
+  },
+  "recordedAt": "2026-11-30T08:55:19+08:00",
+  "resources": {
+    "adoptionScratchRemoved": true,
+    "browserSessionStateRemoved": true,
+    "developmentCandidateRemoved": true,
+    "isolatedRestoreRemoved": true,
+    "reproduciblePatchRetained": "plans/ARCH-ENERGY-009-sampling-group-catalog-and-ingest/evidence/r1-candidate/ARCH-ENERGY-009-r1-rework2.patch",
+    "temporaryBrowserClosed": true
+  },
+  "revision": "r1",
+  "runtime": {
+    "backendLauncherPid": 72946,
+    "backendListeners": [
+      72948,
+      72952
+    ],
+    "backendPort": 8000,
+    "frontendListeners": [
+      98598
+    ],
+    "frontendPort": 5190,
+    "logPath": "/Users/jason/Desktop/DreamCode/aiis-ics-arch/backend/logs/arch-energy-009-r1-jbGfb6I7.log",
+    "restoredAt": "2026-11-30T08:50:36+08:00",
+    "stopToHealthySeconds": 13.0,
+    "stoppedAt": "2026-11-30T08:50:23+08:00"
+  },
+  "scope": "approved local dev adoption",
+  "source": {
+    "commitCreated": false,
+    "integratedInFormalWorkingTree": true,
+    "manifestSha256": "69ee9c43fc8ea1822d391c48cef4bfab46a45b4e928f1e6a63a36da02f612c1c",
+    "patchSha256": "fff1999b84f7972ae0fb892e82b3b4f4045644e5f056488b89cc54615c1b4f45",
+    "postimagesVerified": 40
+  },
+  "stage": "adopted_local_dev",
+  "task": "ARCH-ENERGY-009"
+}

@@ -139,7 +139,8 @@
       "performance": "Performance display and editing",
       "deleteTitle": "Delete field",
       "deletePrompt": "Delete the field below?",
-      "externalReferences": "Review external references such as MES and SMA before deleting."
+      "externalReferences": "Review external references such as MES and SMA before deleting.",
+      "numberPrecision": "Enter up to five decimal places."
     },
     "fieldHelp": {
       "label": "Help for {section}",

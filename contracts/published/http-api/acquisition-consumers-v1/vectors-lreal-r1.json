@@ -1,0 +1,212 @@
+{
+  "cases": [
+    {
+      "name": "create-retained",
+      "request": {
+        "dbNumber": 21,
+        "plcId": "fixture-source",
+        "startMode": "retained",
+        "target": {
+          "dbNumber": 21,
+          "instanceId": "fixture-external",
+          "kind": "plc-facts-v2",
+          "plcId": "fixture-target",
+          "sourceGeneration": "g1"
+        }
+      },
+      "requestSchema": "CreateConsumerIn",
+      "response": {
+        "code": 200,
+        "data": {
+          "consumerId": "c0000000-0000-4000-8000-000000000001",
+          "desiredState": "paused",
+          "excludedHistory": {
+            "count": "1",
+            "firstEventSeq": "2",
+            "lastEventSeq": "2"
+          },
+          "lastConfirmedSeq": "0",
+          "startAt": "2026-11-19T15:00:00+08:00",
+          "startSeq": "3"
+        },
+        "message": "success"
+      },
+      "responseSchema": "StandardResponse_ConsumerCreatedOut_"
+    },
+    {
+      "deliveryId": "d5af5af0-2c60-57de-80ec-78135baba08d",
+      "deliveryTarget": {
+        "dbNumber": 21,
+        "instanceId": "fixture-external",
+        "kind": "plc-facts-v2",
+        "plcId": "fixture-target",
+        "sampleId": "d5af5af0-2c60-57de-80ec-78135baba08d",
+        "sourceGeneration": "g1",
+        "sourceSeq": "1"
+      },
+      "eventSeq": "1",
+      "name": "ready-identity"
+    },
+    {
+      "name": "ack-first-commit",
+      "request": {
+        "code": 200,
+        "contractVersion": "plc-facts/v2",
+        "httpStatus": 200,
+        "instanceId": "fixture-external",
+        "operationId": "c0000000-0000-4000-8000-000000000002",
+        "outcome": "created",
+        "sampleId": "d5af5af0-2c60-57de-80ec-78135baba08d",
+        "status": "committed"
+      },
+      "requestSchema": "AckIn",
+      "response": {
+        "code": 200,
+        "data": {
+          "confirmedAt": "2026-11-19T15:01:00+08:00",
+          "deliveryId": "d5af5af0-2c60-57de-80ec-78135baba08d",
+          "lastConfirmedSeq": "1",
+          "status": "confirmed"
+        },
+        "message": "success"
+      },
+      "responseSchema": "StandardResponse_ConfirmedOut_"
+    },
+    {
+      "name": "included-event-expired",
+      "response": {
+        "code": 410,
+        "data": {
+          "eventSeq": "2",
+          "lastConfirmedSeq": "1"
+        },
+        "errorCode": "acquisition_consumer.gap",
+        "message": "acquisition_consumer.gap"
+      },
+      "status": 410
+    },
+    {
+      "name": "known-identity-cross-scope",
+      "response": {
+        "code": 403,
+        "data": null,
+        "errorCode": "acquisition_consumer.scope_rejected",
+        "message": "acquisition_consumer.scope_rejected"
+      },
+      "status": 403
+    },
+    {
+      "name": "ready-lreal",
+      "responseSchema": "StandardResponse_Union_ReadyOut__EmptyOut__",
+      "expectedTokens": {
+        "process_value": "1.2345678901234567",
+        "negative_zero": "-0.0",
+        "positive_limit": "1.7976931348623157e+308",
+        "subnormal": "5e-324",
+        "scientific": "2.000010001E+140"
+      },
+      "response": {
+        "code": 200,
+        "message": "success",
+        "data": {
+          "status": "ready",
+          "eventSeq": "1",
+          "deliveryId": "d5af5af0-2c60-57de-80ec-78135baba08d",
+          "target": {
+            "dbNumber": 21,
+            "instanceId": "fixture-external",
+            "kind": "plc-facts-v2",
+            "plcId": "fixture-target",
+            "sampleId": "d5af5af0-2c60-57de-80ec-78135baba08d",
+            "sourceGeneration": "g1",
+            "sourceSeq": "1"
+          },
+          "sample": {
+            "id": "1",
+            "sourceType": "daa",
+            "pointCount": 8,
+            "sampledAt": "2026-11-10T10:00:02.125000+08:00",
+            "storedAt": "2026-11-10T10:00:03.000000+08:00",
+            "instanceId": "daa-a",
+            "sampleId": "sample-102-db21",
+            "plcId": "PLC-A",
+            "dbNumber": 21,
+            "groupId": "temperature",
+            "configRevision": "rev-12",
+            "sourceGeneration": "gen-a",
+            "sourceSeq": "102",
+            "points": [
+              {
+                "pointId": "furnace_temp",
+                "name": "炉温",
+                "dataType": "REAL",
+                "value": 820.5,
+                "quality": "good",
+                "observedAt": "2026-11-10T10:00:02.120+08:00"
+              },
+              {
+                "pointId": "heating_ready",
+                "name": "加热就绪",
+                "dataType": "BOOL",
+                "value": false,
+                "quality": "good",
+                "observedAt": "2026-11-10T10:00:02.125+08:00"
+              },
+              {
+                "pointId": "process_value",
+                "name": "process_value",
+                "dataType": "LREAL",
+                "value": 1.2345678901234567,
+                "quality": "good",
+                "observedAt": "2026-11-10T10:00:02.125+08:00"
+              },
+              {
+                "pointId": "negative_zero",
+                "name": "negative_zero",
+                "dataType": "LREAL",
+                "value": -0.0,
+                "quality": "good",
+                "observedAt": "2026-11-10T10:00:02.125+08:00"
+              },
+              {
+                "pointId": "positive_limit",
+                "name": "positive_limit",
+                "dataType": "LREAL",
+                "value": 1.7976931348623157e+308,
+                "quality": "good",
+                "observedAt": "2026-11-10T10:00:02.125+08:00"
+              },
+              {
+                "pointId": "subnormal",
+                "name": "subnormal",
+                "dataType": "LREAL",
+                "value": 5e-324,
+                "quality": "good",
+                "observedAt": "2026-11-10T10:00:02.125+08:00"
+              },
+              {
+                "pointId": "scientific",
+                "name": "scientific",
+                "dataType": "LREAL",
+                "value": 2.000010001E+140,
+                "quality": "good",
+                "observedAt": "2026-11-10T10:00:02.125+08:00"
+              },
+              {
+                "pointId": "unavailable_double",
+                "name": "unavailable_double",
+                "dataType": "LREAL",
+                "value": null,
+                "quality": "bad",
+                "reason": "bad_non_finite",
+                "observedAt": "2026-11-10T10:00:02.125+08:00"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "contractVersion": "acquisition-consumers/v1",
+  "syntheticConsumerId": "c0000000-0000-4000-8000-000000000001"
+}

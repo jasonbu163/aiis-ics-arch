@@ -244,7 +244,8 @@ async def test_raw_http_numbers_preserve_decimal_bounds_and_atomicity(client, en
         ))
 
     before = await get(http, route, 'PRECISION')
-    for invalid in (b'9999999999.0001001', b'1e-400', b'10000000000', b'-10000000000',
+    for invalid in (b'384.0876464843751', b'1e-13', b'1e-400', b'9999999999.999995',
+                    b'-9999999999.999995', b'10000000000', b'-10000000000',
                     b'1000000000000000000000000000000000', b'1e1000000000',
                     b'1e-1000000000', b'1e9999999999999999999999999999', b'-1e-9999999999999999999999999999', b'1' + b'0' * 5000):
         rejection(await post_number(invalid), 422, 'invalid_request', 'items.amount', 'number_out_of_range')
@@ -257,8 +258,16 @@ async def test_raw_http_numbers_preserve_decimal_bounds_and_atomicity(client, en
     rejection(bad_json, 422, 'invalid_request', reason='json_invalid')
     assert await get(http, route, 'PRECISION') == before
 
-    for token, expected in ((b'9999999999.9999', Decimal('9999999999.9999')),
-                            (b'-9999999999.9999', Decimal('-9999999999.9999')),
+    for token, expected in ((b'123.12000000000', Decimal('123.12')),
+                            (b'123.12345', Decimal('123.12345')),
+                            (b'123.123456', Decimal('123.12346')),
+                            (b'-123.123455', Decimal('-123.12346')),
+                            (b'384.087646484375', Decimal('384.08765')),
+                            (b'9999999999.999994', Decimal('9999999999.99999')),
+                            (b'9999999999.99998', Decimal('9999999999.99998')),
+                            (b'-9999999999.999994', Decimal('-9999999999.99999')),
+                            (b'0.000004999', 0), (b'1e-12', 0),
+                            (b'0.000005', Decimal('0.00001')), (b'-0.000005', Decimal('-0.00001')),
                             (b'1e-4', Decimal('0.0001')), (b'1200.00e-3', Decimal('1.2')),
                             (b'9999999999', 9999999999), (b'0', 0), (b'null', None)):
         result = await post_number(token)
@@ -266,8 +275,42 @@ async def test_raw_http_numbers_preserve_decimal_bounds_and_atomicity(client, en
         result = json.loads(result.content, parse_float=Decimal)['data'][key]
         assert result['items'] == {'amount': expected, 'flag': False, 'text': '0007'}
         assert type(result['items']['amount']) is type(expected)
+        readback = await http.get(route + '/by-task/PRECISION')
+        assert json.loads(readback.content, parse_float=Decimal)['data']['items']['amount'] == expected
         stored = session.scalar(select(model).where(model.task_no == 'PRECISION'))
-        assert stored.sync_values.get('01') == (None if expected is None else str(expected))
+        assert stored.sync_values.get('01') == (None if expected is None else format(expected, 'f') if isinstance(expected, Decimal) else str(expected))
+
+
+async def test_rounded_local_and_shared_values_are_written_and_synced_once(client):
+    http, session, _, _ = client
+    await configure(http, 'shared', field('shared_sync', 1, 'amount', 'number', performanceOwner='automated', syncEnabled=True),
+                    field('shared_sync', 2, 'privateAmount', 'number', performanceOwner='automated'))
+    await configure(http, 'plan', field('plan_local', 1, 'planAmount', 'number'))
+    await configure(http, 'performance', field('performance_local', 1, 'performanceAmount', 'number', performanceOwner='automated'))
+    headers = {'Content-Type': 'application/json'}
+    create = await http.post(PLAN + '/upsert', headers=headers, content=b'{"taskNo":"ROUND-SYNC","items":{"planAmount":123.123456,"privateAmount":3}}')
+    assert data(create)['plan']['items']['planAmount'] == 123.12346
+
+    async def report(raw):
+        response = await http.post(PERF + '/upsert', headers=headers, content=(
+            b'{"taskNo":"ROUND-SYNC","items":{"amount":' + raw + b',"privateAmount":5.000009,"performanceAmount":-0.000005}}'
+        ))
+        return data(response)
+
+    first = await report(b'384.087646484375')
+    assert first['performance']['items'] == {'amount': 384.08765, 'privateAmount': 5.00001, 'performanceAmount': -0.00001}
+    assert (await get(http, PLAN, 'ROUND-SYNC'))['items'] == {'amount': 384.08765, 'privateAmount': 3, 'planAmount': 123.12346}
+    again = await report(b'384.087650001')
+    assert again['outcome'] == again['planSync']['outcome'] == 'unchanged'
+    assert again['performance']['updatedAt'] == first['performance']['updatedAt']
+    await put(http, PLAN, 'ROUND-SYNC', items={'amount': 1})
+    repair = await report(b'384.08765')
+    assert repair['outcome'] == 'unchanged' and repair['planSync']['fieldsChanged'] == ['amount']
+    plan = session.scalar(select(Plan).where(Plan.task_no == 'ROUND-SYNC'))
+    performance = session.scalar(select(Performance).where(Performance.task_no == 'ROUND-SYNC'))
+    assert plan.sync_values['01'] == performance.sync_values['01'] == '384.08765'
+    assert plan.local_values['01'] == '123.12346'
+    assert performance.local_values['01'] == '-0.00001'
 
 
 async def test_raw_task_upserts_preserve_authentication_and_strict_metadata(client):
@@ -368,6 +411,43 @@ async def test_partial_writes_current_configuration_and_independent_times(client
     assert (await get(http, PLAN, 'job-7'))['items']['checked'] is None
     assert session.scalar(select(func.count()).select_from(Plan)) == 1
     assert session.scalar(select(func.count()).select_from(Performance)) == 1
+
+
+async def test_integration_performance_defaults_omitted_status_on_existing_task(client):
+    http, _, _, _ = client
+    await fields(http)
+    task = 'DEFAULT-RUNNING'
+    await put(http, PLAN, task)
+    await put(http, PERF, task, items={'length': 12})
+
+    for status in ('new', 'running', 'error', 'completed'):
+        result = await put(http, PERF, task, productionStatus=status)
+        assert result['performance']['productionStatus'] == status
+        assert (await get(http, PLAN, task))['productionStatus'] == status
+
+    manual = await put(http, '/performances', task, items={'checked': True})
+    assert manual['performance']['productionStatus'] == 'completed'
+    before = [await get(http, route, task) for route in (PLAN, PERF)]
+    for status in (None, '', 'Running'):
+        rejection(await http.post(PERF + '/upsert', json={
+            'taskNo': task, 'productionStatus': status, 'items': {'length': 99}
+        }), 422, 'invalid_request')
+        assert [await get(http, route, task) for route in (PLAN, PERF)] == before
+
+    report = await put(http, PERF, task, items={'length': 13})
+    assert report['performance']['productionStatus'] == 'running'
+    assert report['planSync']['statusChanged']
+    assert report['planSync']['fieldsChanged'] == ['length']
+    for route in (PLAN, PERF):
+        row = await get(http, route, task)
+        assert row['productionStatus'] == 'running' and row['items']['length'] == 13
+
+    await put(http, PERF, task, productionStatus='completed')
+    reopened = await put(http, PERF, task)
+    assert reopened['performance']['productionStatus'] == 'running'
+    assert reopened['planSync']['statusChanged'] and reopened['planSync']['fieldsChanged'] == []
+    assert reopened['performance']['items']['length'] == 13
+    assert (await get(http, PLAN, task))['productionStatus'] == 'running'
 
 
 @pytest.mark.parametrize('writeback', [False, True])

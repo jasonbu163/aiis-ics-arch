@@ -58,7 +58,7 @@ pub(crate) async fn collect(
         drop(active);
         let value: Value =
             serde_json::from_slice(&raw).map_err(|_| "SMA_HTTP_SOURCE_JSON_INVALID")?;
-        let readings = domain::extract_points(source, &value);
+        let readings = domain::extract_points(source, &value, &raw);
         test.response = Some(value);
         test.points = readings?;
         Ok(())

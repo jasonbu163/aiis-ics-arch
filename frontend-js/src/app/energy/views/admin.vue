@@ -1,16 +1,18 @@
-<!-- 能耗配置管理上卡切换表计管理、表计指标配置、写入登记、曲线设置与单价项目配置。 -->
+<!-- 能耗配置管理首开采样组，并按配置用途排列工作区。 -->
 <template>
   <div class="page-layout energy-configuration">
     <BaseCard :title="t('energy.configuration')" compact>
       <el-radio-group v-model="active" class="card-action-segmented" :aria-label="t('energy.configuration')">
+        <el-radio-button value="groups">{{ t('energy.samplingGroups.title') }}</el-radio-button>
         <el-radio-button value="meters">{{ t('energy.meters.title') }}</el-radio-button>
         <el-radio-button value="metrics">{{ t('energy.observation.energyConfig') }}</el-radio-button>
+        <el-radio-button value="curves">{{ t('energy.curves.title') }}</el-radio-button>
         <el-radio-button value="sources">{{ t('energy.writeSources.title') }}</el-radio-button>
         <el-radio-button value="prices">{{ t('energy.pricing.items') }}</el-radio-button>
-        <el-radio-button value="curves">{{ t('energy.curves.title') }}</el-radio-button>
       </el-radio-group>
     </BaseCard>
-    <EnergyMeters v-if="active === 'meters'" />
+    <EnergySamplingGroups v-if="active === 'groups'" />
+    <EnergyMeters v-else-if="active === 'meters'" />
     <EnergyAdmin v-else-if="active === 'metrics'" kind="config" />
     <EnergyWriteSources v-else-if="active === 'sources'" />
     <EnergyPriceItems v-else-if="active === 'prices'" />
@@ -22,6 +24,7 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseCard from '@/components/common/BaseCard.vue'
+import EnergySamplingGroups from '../components/EnergySamplingGroups.vue'
 import EnergyMeters from '../components/EnergyMeters.vue'
 import EnergyAdmin from '../components/EnergyAdmin.vue'
 import EnergyPriceItems from '../components/EnergyPriceItems.vue'
@@ -29,7 +32,7 @@ import EnergyCurveGroups from '../components/EnergyCurveGroups.vue'
 import EnergyWriteSources from '../components/EnergyWriteSources.vue'
 
 const { t } = useI18n()
-const active = ref('metrics')
+const active = ref('groups')
 </script>
 
 <style scoped>

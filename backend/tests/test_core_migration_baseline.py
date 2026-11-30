@@ -201,7 +201,8 @@ def test_core_baseline_executes_real_operations_and_matches_metadata() -> None:
     """The parity assertion must consume migration operations, not a second schema list."""
     import_model_packages()
     retired = {"plc_db_block_raw_snapshots", "plc_db_block_latest_snapshots", "monitor_collector_states"}
-    assert ((EXPECTED_CORE_TABLES - retired) | {"energy_prices", "energy_price_hours"}).issubset(Base.metadata.tables)
+    assert (EXPECTED_CORE_TABLES - retired).issubset(Base.metadata.tables)
+    assert {"energy_prices", "energy_price_hours"}.isdisjoint(Base.metadata.tables)
     assert retired.isdisjoint(Base.metadata.tables)
 
     migration = _load_migration()

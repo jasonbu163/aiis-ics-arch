@@ -446,3 +446,36 @@ fn daa019_active_version_and_reimport_preserve_old_samples_queue_and_receipt() {
     );
     e.shutdown();
 }
+
+#[test]
+fn manual_point_lreal_blocks_catalog_json_instead_of_being_omitted() {
+    use super::source_import_tests::manual_source_db;
+    let root = profile("daa020-catalog-export");
+    let e = engine(&root);
+    let udt = include_str!("../../../tests/fixtures/source-import-minimal/minimal.udt");
+    let mut v = manual_source_db(&e, udt);
+    let plc = v.draft.plcs[0].id.clone();
+    let db = v.draft.dbs[0].id.clone();
+    v.draft.dbs[0].length = 16;
+    let v = e.save(v.draft, v.etag).unwrap();
+    let request = || PreviewRequest {
+        state: "saved_draft".into(),
+        plc_ids: vec![plc.clone()],
+        filenames: [(plc.clone(), "Test.json".into())].into_iter().collect(),
+    };
+    let before = e.catalog_export_preview(request()).unwrap();
+    assert!(before["rows"][0]["issues"].as_array().unwrap().is_empty());
+    let saved = e
+        .add_manual_point(db, "Lreal_Demo".into(), "LREAL".into(), 8, v.etag)
+        .unwrap();
+    let manual = saved.draft.points.last().unwrap();
+    let result = e.catalog_export_preview(request()).unwrap();
+    let row = &result["rows"][0];
+    assert!(row["document"].is_null() && row["fileSha256"].is_null());
+    assert!(row["issues"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|issue| issue["code"] == "catalog_type_invalid" && issue["pointId"] == manual.id));
+    e.shutdown();
+}

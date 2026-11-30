@@ -27,7 +27,7 @@ source topology or important entrypoints change.
 - `backend/app/energy/manifest.py` — unique price owner and independent read/manage permissions.
 - `backend/app/energy/api/energy_price.py` — current/date-filtered history/hourly upsert HTTP APIs.
 - `backend/app/energy/models/energy_price.py` / `schemas/energy_price.py` — constrained snapshot persistence and local JSON number contract.
-- `backend/app/energy/crud/async_energy_price.py` / `services/async_energy_price.py` — shared project-hour transaction SQL and legacy three-price view.
+- `backend/app/energy/crud/async_energy_price.py` — transactional dynamic item-hour queries and writes.
 - `backend/alembic/versions/20261013_1200_a6c8e0f2b4d6_add_public_energy_prices.py` — one-table successor to the unchanged Core root.
 - `backend/tests/test_energy_price_api.py` / `test_energy_price_service.py` / `test_energy_price_migration.py` — no-DB HTTP, transaction, SQL and metadata checks.
 - `backend/app/equipment_observation/` — configurable equipment cards, multi-region history, independent energy statistics, administration and source-independent ingest.
@@ -40,7 +40,16 @@ source topology or important entrypoints change.
 - `backend/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py` — additive energy registration successor.
 - `frontend-js/src/app/energy/components/EnergyWriteSources.vue` — energy configuration write registration tab.
 - `contracts/published/http-api/energy-registered-ingest-v1/` — token-free batch and Bearer registration contract.
+- `contracts/published/http-api/energy-registered-ingest-v2/` — group-first request shape and shared receipt contract.
+- `backend/app/equipment_observation/models/energy_sampling_group.py` / `services/energy_sampling_groups.py` — shared bilingual catalog and locked reference validation.
+- `backend/app/equipment_observation/api/energy_sampling_group_contract.py` — strict administrator catalog schema and error responses.
+- `backend/alembic/versions/20261128_1600_2acfa1b798e4_energy_sampling_groups.py` — guarded legacy-key backfill and recovery.
+- `frontend-js/src/app/energy/components/EnergySamplingGroups.vue` — catalog management, filters and compact editor.
+- `backend/tests/test_energy_sampling_groups.py` / `backend/tests_mysql/test_energy_sampling_groups_mysql.py` — catalog authorization, backfill, transactional locking and receipt tests.
+- `frontend-js/tests/module-registry/energy-sampling-groups.test.mjs` — workspace order, catalog options and bilingual labels.
 - `backend/app/equipment_observation/services/energy_public_reads.py` / `api/energy_public_read_contract.py` — token-free latest and historical sample projection and OpenAPI shapes.
+- `backend/app/equipment_observation/services/async_energy_task_usage.py` — task-attributed usage and boundary checks in one MySQL read view.
+- `backend/tests/test_energy_task_usage.py` / `backend/tests_mysql/test_energy_task_usage_mysql.py` — usage calculation, contract and isolated MySQL coverage.
 - `backend/tests/test_energy_public_reads.py` / `backend/tests_mysql/test_energy_public_reads_mysql.py` — isolated HTTP, MySQL, pagination and consumer-example checks.
 - `contracts/published/http-api/energy-public-reads-v1/` — read-only integration contract, OpenAPI, and synthetic examples.
 - `backend/app/equipment_observation/models/energy_meter.py` — independent persisted meter definitions and read roles.
@@ -55,6 +64,7 @@ source topology or important entrypoints change.
 - `backend/alembic/versions/20261125_1400_af6d8b2c4e90_energy_curve_groups.py` — guarded energy curve group successor.
 - `backend/tests/test_energy_curve_groups.py` / `backend/tests_mysql/test_energy_curve_groups_mysql.py` — isolated HTTP and MySQL migration, scope and concurrency checks.
 - `frontend-js/src/app/energy/components/EnergyCurveGroups.vue` / `views/consumption.vue` — curve management editor and saved or manual statistics.
+- `frontend-js/src/app/energy/components/EnergyCurveStatus.vue` — latest reading and usage details with hover preview and click to pin.
 - `contracts/published/http-api/energy-curve-groups-v1/` — energy curve configuration and statistics read contract.
 - `backend/app/equipment_observation/machine_openapi.py` — v2 machine request schemas shared by the live OpenAPI routes.
 - `backend/app/plc_facts/services/observation_evidence.py` — retained r8 task attribution helper; r10 observation ingest does not require PLC evidence.
@@ -168,7 +178,7 @@ documentation initialization in this repository.
 
 ## ARCH-ENERGY-001 configurable pricing
 
-- `backend/app/energy/models/energy_pricing.py` and `backend/app/energy/pricing.py` — project, price and legacy hour metadata models with Shanghai time boundaries.
+- `backend/app/energy/models/energy_pricing.py` and `backend/app/energy/pricing.py` — project, price and hour metadata models with Shanghai time boundaries.
 - `backend/app/energy/api/energy_pricing.py` / `schemas/energy_pricing.py` / `services/async_energy_pricing.py` — authenticated configuration, current prices and actual history.
 - `backend/alembic/versions/20261125_1800_7cb6e40f3d19_configurable_energy_pricing.py` — guarded UTC import, reconciliation and pristine rollback.
 - `frontend-js/src/app/energy/components/EnergyPriceItems.vue` / `api/pricing.js` — project configuration and pricing API facade.
@@ -387,3 +397,11 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
 - `backend/tests/test_quality_results.py`, `test_quality_revision_guards.py`, and `backend/tests_mysql/test_quality_results_mysql.py` — synthetic HTTP, migration, and revision compatibility checks.
 - `frontend-js/tests/module-registry/quality-results.test.mjs` — quality page component checks.
 - `contracts/published/http-api/quality-results-v1/` — scoped HTTP OpenAPI and synthetic examples.
+
+## ARCH-ENERGY-006 legacy price retirement
+
+- `backend/alembic/versions/20261126_0900_6d2e8c4a1b70_retire_legacy_energy_prices.py` — guarded structural retirement and reviewed DDL resume.
+- `backend/alembic/versions/20261126_1600_32ab7e787d26_nullable_energy_price_unit.py` — nullable pricing unit with reversible blank normalization.
+- `backend/alembic/versions/20261127_1100_b5a134be681f_energy_sample_task_usage.py` — nullable task attribution and task lookup index for independent energy samples.
+- `backend/scripts/energy_price_retirement/main.py` — evidence-bound planning and approved transactional cleanup of imported prices.
+- `backend/app/energy/api/energy_price.py` — shared exact-number and time-parameter parsing for dynamic pricing HTTP.

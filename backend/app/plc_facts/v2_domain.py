@@ -6,6 +6,7 @@ from decimal import Decimal
 from enum import StrEnum
 import hashlib
 import json
+from math import isfinite
 import re
 
 from pydantic import ValidationError
@@ -23,6 +24,7 @@ INTEGER_LIMITS = {
     'DINT': (-2147483648, 2147483647),
     'DWORD': (0, 4294967295), 'UDINT': (0, 4294967295),
 }
+FLOAT_TYPES = ('REAL', 'LREAL')
 JSON_NUMBER = re.compile(r'-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\Z')
 
 
@@ -124,6 +126,14 @@ def finite_binary32(value):
         return False
 
 
+def finite_binary64(value):
+    """按 binary64 的最近值舍入判断是否有限。"""
+    try:
+        return isfinite(float(str(value)))
+    except (OverflowError, ValueError):
+        return False
+
+
 def validate_value(point):
     kind, value = point.data_type, point.value
     if kind in INTEGER_LIMITS:
@@ -133,6 +143,8 @@ def validate_value(point):
         valid = type(value) is bool
     elif kind == 'REAL':
         valid = (type(value) is int or isinstance(value, RealNumber)) and finite_binary32(value)
+    elif kind == 'LREAL':
+        valid = (type(value) is int or isinstance(value, RealNumber)) and finite_binary64(value)
     elif kind == 'CHAR':
         valid = isinstance(value, str) and len(value) == 1 and value.isascii()
     else:
@@ -166,7 +178,7 @@ def parse_sample(body):
             if isinstance(data.get('points'), list):
                 for point in data['points']:
                     if (isinstance(point, dict) and isinstance(point.get('value'), RealNumber)
-                            and point['value'].token == '-0' and point.get('dataType') != 'REAL'):
+                            and point['value'].token == '-0' and point.get('dataType') not in FLOAT_TYPES):
                         point['value'] = 0
         sample = SampleV2In.model_validate(data)
         for field in ('instance_id', 'sample_id', 'plc_id', 'source_generation'):
@@ -217,7 +229,7 @@ def validate_times(sample, now):
     return observed, expires
 
 
-def real_number(value):
+def real_number(value, kind='REAL'):
     """校验内部数值文本，原样恢复 JSON number。"""
     if type(value) in (int, float, str, RealNumber):
         token = str(value)
@@ -225,14 +237,15 @@ def real_number(value):
         raise V2Error('not_ready', 503)
     if not JSON_NUMBER.fullmatch(token):
         raise V2Error('not_ready', 503)
-    if not finite_binary32(value):
+    finite = finite_binary32 if kind == 'REAL' else finite_binary64
+    if not finite(value):
         raise V2Error('not_ready', 503)
     return RealNumber(token)
 
 
 def stored_value(point):
-    if point.data_type == 'REAL' and point.quality == 'good':
-        return str(real_number(point.value))
+    if point.data_type in FLOAT_TYPES and point.quality == 'good':
+        return str(real_number(point.value, point.data_type))
     return point.value
 
 
@@ -240,8 +253,8 @@ def stored_points(points):
     result = []
     for point in points:
         item = dict(point)
-        if item['dataType'] == 'REAL' and item['quality'] == 'good':
-            item['value'] = str(real_number(item['value']))
+        if item['dataType'] in FLOAT_TYPES and item['quality'] == 'good':
+            item['value'] = str(real_number(item['value'], item['dataType']))
         result.append(item)
     return result
 
@@ -250,16 +263,16 @@ def public_points(points):
     result = []
     for point in points:
         item = dict(point)
-        if item.get('dataType') == 'REAL' and item.get('quality') == 'good':
-            item['value'] = real_number(item.get('value'))
+        if item.get('dataType') in FLOAT_TYPES and item.get('quality') == 'good':
+            item['value'] = real_number(item.get('value'), item['dataType'])
         result.append(item)
     return result
 
 
 def json_bytes(value):
-    """编码受控响应，REAL 用校验过的数字 token 输出。"""
+    """编码受控响应，浮点值用校验过的数字 token 输出。"""
     if isinstance(value, RealNumber):
-        return str(real_number(value)).encode('ascii')
+        return str(real_number(value, 'LREAL')).encode('ascii')
     if isinstance(value, dict):
         return b'{' + b','.join(json_bytes(key) + b':' + json_bytes(item) for key, item in value.items()) + b'}'
     if isinstance(value, (list, tuple)):

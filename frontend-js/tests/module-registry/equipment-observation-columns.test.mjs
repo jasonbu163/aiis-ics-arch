@@ -103,6 +103,10 @@ test('actual list setup saves independent display settings and restores stable c
   } finally { scope.stop(); delete globalThis.localStorage }
 })
 
+const energySamplingGroups = async () => ['electricity', 'power'].map(groupKey => ({
+  groupKey, nameZh: groupKey, nameEn: groupKey, enabled: true
+}))
+
 test('energy settings save column order and the sample list respects it', async () => {
   const source = await readFile(new URL('../../src/app/energy/components/EnergyAdmin.vue', import.meta.url), 'utf8')
   const { descriptor } = parse(source)
@@ -127,7 +131,7 @@ test('energy settings save column order and the sample list respects it', async 
   const deps = {
     vue: { ...vue, onMounted: fn => hooks.push(fn) }, 'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
-    '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': api
+    '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': { energySamplingGroups, ...api }
   }
   const scope = vue.effectScope()
   try {
@@ -158,15 +162,73 @@ async function energyAdminFixture(kind, api) {
     }).replace('export default', 'return')
   const store = new Map()
   globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) }
-  const deps = { vue: { ...vue, onMounted: () => {}, onBeforeUnmount: () => {} },
+  let mount
+  const deps = { vue: { ...vue, onMounted: fn => { mount = fn }, onBeforeUnmount: () => {} },
     'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
-    '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': api }
+    '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': { energySamplingGroups, ...api } }
   const scope = vue.effectScope()
   const component = new Function('deps', script)(deps)
   const state = scope.run(() => component.setup({ kind, active: true }, { expose() {} }))
-  return { state, close() { scope.stop(); delete globalThis.localStorage } }
+  return { state, mount, close() { scope.stop(); delete globalThis.localStorage } }
 }
+
+test('energy data defaults to all meters and scopes same-key metric columns to their own meters', async () => {
+  const meters = [{ meterId: 'A' }, { meterId: 'B' }]
+  const fields = meters.map(({ meterId }) => ({
+    meterId, groupKey: 'power', metricKey: 'total', slotNo: 1, nameZh: '累计电量',
+    nameEn: 'Cumulative electricity', unit: 'kWh', listVisible: true
+  }))
+  const records = meters.map(({ meterId }, index) => ({
+    id: String(index + 1), meterId, groupKey: 'power', values: [{ metricKey: 'total', value: index * 15 }]
+  }))
+  const calls = [], writes = []
+  const { state, mount, close } = await energyAdminFixture('samples', {
+    energyOptions: async () => meters,
+    energyConfigs: async ({ meterId }) => fields.filter(field => !meterId || field.meterId === meterId),
+    energyAdminSamples: async params => {
+      calls.push(params)
+      const items = records.filter(row => !params.meterId || row.meterId === params.meterId)
+      return { items, total: items.length }
+    },
+    updateEnergySample: async (id, changes) => { writes.push([id, changes]) }
+  })
+  try {
+    await mount()
+    assert.equal(state.sampleFilters.meter, '')
+    assert.deepEqual(calls[0], { meterId: undefined, groupKey: undefined, page: 1, pageSize: 20 })
+    const [a, b] = state.visibleColumns.value
+    const aKey = state.fieldKey(a)
+    assert.notEqual(aKey, state.fieldKey(b))
+    assert.equal(state.metricTitle(b), '累计电量 (kWh) · B')
+    assert.equal(state.metricValue(state.samples.value[0], a), '0')
+    assert.equal(state.metricValue(state.samples.value[0], b), '—')
+    assert.equal(state.metricValue(state.samples.value[1], b), '15')
+    state.widths.value.onHeaderDragEnd(224, 160, { property: aKey })
+    state.openSample(state.samples.value[1])
+    assert.equal(state.dialog.value, true)
+    state.form.remark = 'review'
+    await state.save()
+    assert.deepEqual(writes, [['2', { remark: 'review', reviewMark: null }]])
+
+    state.page.value = 2
+    await state.load()
+    assert.equal(calls.at(-1).page, 2)
+    assert.equal(state.widths.value.widths[aKey], 224)
+    state.sampleFilters.group = ' power '
+    await state.searchSamples()
+    assert.deepEqual(calls.at(-1), { meterId: undefined, groupKey: 'power', page: 1, pageSize: 20 })
+    state.sampleFilters.meter = 'B'
+    await state.searchSamples()
+    assert.equal(calls.at(-1).meterId, 'B')
+    assert.equal(state.fieldKey(state.visibleColumns.value[0]), 'metric:power:total')
+    assert.deepEqual(state.samples.value.map(row => row.meterId), ['B'])
+    await state.resetSamples()
+    assert.deepEqual(calls.at(-1), calls[0])
+    assert.equal(state.sampleFilters.meter, '')
+    assert.equal(state.widths.value.widths[aKey], 224)
+  } finally { close() }
+})
 
 test('energy config selection rejects out-of-order results and stale edit targets', async () => {
   const requests = { A: deferred(), B: deferred() }, counts = {}, writes = []
@@ -209,17 +271,18 @@ test('energy samples retain current meter, group and page across delayed results
   const pending = new Map(), writes = [], sampleCalls = []
   const field = (meterId, groupKey = 'power') => ({ meterId, groupKey, metricKey: 'reading', slotNo: 1, rules: {}, listVisible: true })
   const key = p => `${p.meterId}:${p.groupKey || 'all'}:${p.page}`
-  const api = { energyOptions: async () => [], energyConfigs: async ({ meterId, groupKey }) => [field(meterId, groupKey || 'power')],
+  const api = { energyOptions: async () => [{ meterId: 'A' }, { meterId: 'B' }],
+    energyConfigs: async ({ meterId, groupKey }) => [field(meterId, groupKey || 'power')],
     energyAdminSamples: p => { sampleCalls.push(key(p)); const request = deferred(); pending.set(key(p), request); return request.promise },
     createEnergyConfig: async () => {}, updateEnergyConfig: async () => {}, updateEnergySample: async (...args) => { writes.push(args) } }
   const { state, close } = await energyAdminFixture('samples', api)
   const settle = async () => { await vue.nextTick(); await Promise.resolve(); await vue.nextTick() }
   const row = (meterId, id, groupKey = 'power') => ({ id, meterId, groupKey, values: [], remark: '', reviewMark: '' })
   try {
-    state.meter.value = 'A'; await settle()
-    state.meter.value = 'B'; await settle()
-    pending.get('B:all:1').resolve({ items: [row('B', 'b')], total: 1 }); await settle()
-    pending.get('A:all:1').resolve({ items: [row('A', 'a')], total: 1 }); await settle()
+    state.sampleFilters.meter = 'A'; const a = state.searchSamples(); await settle()
+    state.sampleFilters.meter = 'B'; const b = state.searchSamples(); await settle()
+    pending.get('B:all:1').resolve({ items: [row('B', 'b')], total: 1 }); await b
+    pending.get('A:all:1').resolve({ items: [row('A', 'a')], total: 1 }); await a
     assert.deepEqual(state.samples.value.map(item => item.id), ['b'])
     assert.deepEqual(state.configs.value.map(item => item.meterId), ['B'])
     state.openSample(row('A', 'a')); await state.save(); assert.equal(writes.length, 0)
@@ -267,14 +330,15 @@ test('energy retry and an obsolete save failure cannot alter the new selection',
 
 test('superseded energy configuration request cannot start a sample request for the new meter', async () => {
   const a = deferred(), calls = []
-  const api = { energyOptions: async () => [], energyConfigs: ({ meterId }) => meterId === 'A' ? a.promise : Promise.resolve([]),
+  const api = { energyOptions: async () => [{ meterId: 'A' }, { meterId: 'B' }],
+    energyConfigs: ({ meterId }) => meterId === 'A' ? a.promise : Promise.resolve([]),
     energyAdminSamples: async p => { calls.push(p.meterId); return { items: [], total: 0 } }, createEnergyConfig: async () => {},
     updateEnergyConfig: async () => {}, updateEnergySample: async () => {} }
   const { state, close } = await energyAdminFixture('samples', api)
   try {
-    state.meter.value = 'A'; await vue.nextTick()
-    state.meter.value = 'B'; await vue.nextTick(); await Promise.resolve(); await vue.nextTick()
-    a.resolve([]); await vue.nextTick(); await Promise.resolve(); await vue.nextTick()
+    state.sampleFilters.meter = 'A'; const first = state.searchSamples(); await vue.nextTick()
+    state.sampleFilters.meter = 'B'; await state.searchSamples()
+    a.resolve([]); await first
     assert.deepEqual(calls, ['B'])
   } finally { close() }
 })
@@ -371,7 +435,8 @@ test('actual ECharts time axis retains microsecond order and missing or simultan
   } finally { chart?.dispose(); scope.stop() }
 })
 
-async function energyPageFixture(api, { translate = key => key, parseDate = value => value } = {}) {
+async function energyPageFixture(api, { translate = key => key, parseDate = value => value,
+  schedule = setInterval, unschedule = clearInterval } = {}) {
   const source = await readFile(new URL('../../src/app/energy/views/consumption.vue', import.meta.url), 'utf8')
   const { descriptor } = parse(source)
   const script = compileScript(descriptor, { id: 'energy-races' }).content
@@ -379,23 +444,25 @@ async function energyPageFixture(api, { translate = key => key, parseDate = valu
       if (binding.startsWith('{')) binding = binding.replace(/\bas\b/g, ':')
       return `const ${binding} = deps[${JSON.stringify(name)}]`
     }).replace('export default', 'return')
-  let unmount
+  let mount, unmount
   const deps = {
-    vue: { ...vue, onMounted: () => {}, onBeforeUnmount: fn => { unmount = fn } },
+    vue: { ...vue, onMounted: fn => { mount = fn }, onBeforeUnmount: fn => { unmount = fn } },
     'vue-i18n': { useI18n: () => ({ t: translate, locale: vue.ref('zh-CN') }) },
     '@/components/common/ActionButton.vue': {}, '@/components/common/BaseCard.vue': {},
     '@/utils/date': { shanghaiInputToRfc3339: parseDate },
     '@/app/monitor/components/observations/CurveChart.vue': {},
-    '../api/observations': { energyConsumptionCurveGroups: async () => [], ...api },
+    '../components/EnergyCurveStatus.vue': {},
+    '../api/observations': { energyOptions: async () => [{ meterId: 'meter' }],
+      energyConsumptionCurveGroups: async () => [], energyLatestTarget: async () => null, ...api },
     '../components/energyCurveGroups': { curveIssue, curveTitle }
   }
   const scope = vue.effectScope()
-  const component = new Function('deps', script)(deps)
+  const component = new Function('deps', 'setInterval', 'clearInterval', script)(deps, schedule, unschedule)
   const state = scope.run(() => component.setup({}, { expose() {} }))
-  return { state, scope, unmount }
+  return { state, scope, mount, unmount }
 }
 
-test('energy statistics require a strictly increasing Shanghai range in both languages', async () => {
+test('energy statistics reject incomplete or non-increasing Shanghai history ranges in both languages', async () => {
   const expected = {
     'zh-CN': '请填写完整有效的起止时间，结束时间必须晚于开始时间',
     'en-US': 'Enter both times. The end time must be later than the start time.'
@@ -406,7 +473,7 @@ test('energy statistics require a strictly increasing Shanghai range in both lan
     const messages = JSON.parse(await readFile(new URL(`../../src/app/energy/locales/${locale}.json`, import.meta.url), 'utf8'))
     const calls = []
     const api = {
-      energyDefinitions: async () => [{ groupKey: 'power', metricKey: 'reading' }],
+      energyDefinitions: async () => [{ meterId: 'meter', groupKey: 'power', metricKey: 'reading' }],
       energySamples: async params => {
         calls.push(['samples', params.from, params.to])
         return { items: [], totalPages: 0 }
@@ -421,9 +488,10 @@ test('energy statistics require a strictly increasing Shanghai range in both lan
       parseDate: shanghaiInputToRfc3339
     })
     try {
+      await state.loadCatalog()
       state.meter.value = 'meter'
-      await state.loadDefinitions()
-      for (const invalidRange of [[start, start], [end, start]]) {
+      state.group.value = 'power'
+      for (const invalidRange of [[start], ['', end], [start, start], [end, start]]) {
         state.range.value = invalidRange
         await state.load()
         assert.equal(state.rangeError.value, message, locale)
@@ -441,68 +509,195 @@ test('energy statistics require a strictly increasing Shanghai range in both lan
   }
 })
 
+test('energy statistics open on the latest readable meter with all filters blank and restore recent samples', async () => {
+  const from = '2026-11-27T11:01:00.123001+08:00'
+  const to = '2026-11-27T11:01:00.123002+08:00'
+  const calls = []
+  let items = [
+    { id: '2', observedAt: to, quality: 'good', values: [{ metricKey: 'totalEnergy', value: 1010 }] },
+    { id: '1', observedAt: from, quality: 'good', values: [{ metricKey: 'totalEnergy', value: 1000 }] }
+  ]
+  const selection = { meterId: 'meter-02', groupKey: 'electricity' }
+  const { state, scope, mount } = await energyPageFixture({
+    energyOptions: async () => [{ meterId: 'meter-01' }, { meterId: 'meter-02' }],
+    energyDefinitions: async () => [{ ...selection, metricKey: 'totalEnergy', unit: 'kWh' }],
+    energyLatestTarget: async params => {
+      calls.push(['latest', params])
+      return selection
+    },
+    energySamples: async params => {
+      calls.push(['samples', params])
+      return { items, totalPages: 3 }
+    },
+    energySummary: async params => {
+      calls.push(['summary', params])
+      return { latest: 1010, amount: 10 }
+    }
+  })
+  try {
+    await mount()
+    const blank = ['latest', { meterId: undefined, groupKey: undefined, metricKey: undefined }]
+    const request = ['samples', { ...selection, page: 1, pageSize: 20 }]
+    assert.deepEqual(calls, [blank, request, ['summary', { ...selection, metricKey: 'totalEnergy', from, to }]])
+    assert.deepEqual([state.curveKey.value, state.meter.value, state.group.value, state.metric.value], ['', '', '', ''])
+    assert.equal(state.result.value.target.meterId, 'meter-02')
+    assert.equal(state.range.value, null)
+    assert.deepEqual(state.chartRange.value, [from, to])
+    assert.equal(state.summary.value.latest, 1010)
+    assert.deepEqual(state.chartGroups.value[0].series[0].points.map(point => point.value), [1000, 1010])
+
+    state.range.value = ['2026-11-27T00:00:00+08:00', '2026-11-28T00:00:00+08:00']
+    items = items.slice(0, 1)
+    calls.length = 0
+    await state.restore()
+    assert.deepEqual(calls, [blank, request])
+    assert.equal(state.range.value, null)
+    assert.equal(state.summary.value.latest, 1010)
+    assert.equal(state.summary.value.amount, null)
+    assert.equal(state.summary.value.reason, 'insufficient_samples')
+    assert.equal(state.emptyMessage.value, '')
+    assert.deepEqual(state.chartGroups.value[0].series[0].points.map(point => point.value), [1010])
+
+    calls.length = 0
+    state.meter.value = 'meter-02'
+    await vue.nextTick()
+    state.meter.value = ''
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(calls, [blank, request])
+    assert.equal(state.summary.value.latest, 1010)
+  } finally { scope.stop() }
+})
+
 function deferred() {
   let resolve, reject
   const promise = new Promise((done, fail) => { resolve = done; reject = fail })
   return { promise, resolve, reject }
 }
 
-test('late meter definitions and errors cannot replace the currently selected meter', async () => {
-  const requests = []
-  const api = { energyOptions: async () => [], energyDefinitions: meter => {
-    const waiting = deferred(); requests.push({ meter, ...waiting }); return waiting.promise
-  }, energySamples: async () => ({ items: [], totalPages: 0 }), energySummary: async () => ({}) }
-  const { state, scope } = await energyPageFixture(api)
-  const metric = (groupKey, metricKey, nameZh) => ({ groupKey, metricKey, nameZh, nameEn: nameZh, quantityKey: 'energy', unit: 'kWh' })
+test('energy auto refresh follows recent captures, skips overlap, and pauses for fixed history', async () => {
+  const reading = { groupKey: 'power', metricKey: 'reading' }
+  const observedAt = '2026-11-27T11:03:00+08:00'
+  const requests = [], timers = new Map()
+  const pendingSample = deferred(), sampleRequested = deferred()
+  let newest = 'A', nextTimer = 0
+  const { state, scope, mount, unmount } = await energyPageFixture({
+    energyOptions: async () => [{ meterId: 'A' }, { meterId: 'B' }],
+    energyDefinitions: async () => ['A', 'B'].map(meterId => ({ meterId, ...reading })),
+    energyLatestTarget: async params => {
+      requests.push(params)
+      return { meterId: newest, groupKey: reading.groupKey }
+    },
+    energySamples: async ({ meterId, from }) => {
+      if (meterId === 'B' && !from) {
+        sampleRequested.resolve()
+        await pendingSample.promise
+      }
+      const value = meterId === 'A' ? 1000 : 1010
+      const items = [{ id: '1', observedAt, quality: 'good', values: [{ metricKey: reading.metricKey, value }] }]
+      return { items, totalPages: 1 }
+    },
+    energySummary: async () => ({ latest: 1010 })
+  }, {
+    schedule: (tick, interval) => {
+      assert.equal(interval, 5000)
+      timers.set(++nextTimer, tick)
+      return nextTimer
+    },
+    unschedule: timer => timers.delete(timer)
+  })
   try {
-    state.meter.value = 'A'; await vue.nextTick()
-    state.meter.value = 'B'; await vue.nextTick()
-    requests.find(request => request.meter === 'B').resolve([metric('groupB', 'readingB', 'Meter B')])
-    await vue.nextTick(); await vue.nextTick()
-    requests.find(request => request.meter === 'A').resolve([metric('groupA', 'readingA', 'Meter A')])
-    await vue.nextTick(); await vue.nextTick()
-    assert.equal(state.meter.value, 'B')
-    assert.equal(state.group.value, 'groupB')
-    assert.equal(state.metric.value, 'readingB')
-    assert.equal(state.definitions.value[0].nameZh, 'Meter B')
-    state.meter.value = 'A'; await vue.nextTick()
-    state.meter.value = 'B'; await vue.nextTick()
-    requests.filter(request => request.meter === 'B').at(-1).resolve([metric('groupB', 'readingB', 'Meter B')])
-    await vue.nextTick(); await vue.nextTick()
-    requests.filter(request => request.meter === 'A').at(-1).reject(new Error('late failure'))
-    await vue.nextTick(); await vue.nextTick()
-    assert.equal(state.failureStage.value, '')
-    assert.equal(state.definitions.value[0].nameZh, 'Meter B')
+    await mount()
+    assert.equal(timers.size, 0)
+    assert.equal(state.summary.value.latest, 1000)
+    state.autoRefresh.value = true
+    await vue.nextTick()
+    assert.equal(timers.size, 1)
+    const [tick] = timers.values()
+    newest = 'B'
+    const refresh = tick()
+    await sampleRequested.promise
+    assert.equal(state.summary.value.latest, 1000)
+    await tick()
+    assert.equal(requests.length, 2)
+    pendingSample.resolve()
+    await refresh
+    assert.equal(state.result.value.target.meterId, 'B')
+    assert.equal(state.summary.value.latest, 1010)
+
+    const from = '2026-11-27T00:00:00+08:00', to = '2026-11-28T00:00:00+08:00'
+    state.range.value = [from, to]
+    await vue.nextTick()
+    assert.equal(timers.size, 0)
+    await tick()
+    assert.equal(requests.length, 2)
+    await state.load()
+    assert.deepEqual({ from: requests.at(-1).from, to: requests.at(-1).to }, { from, to })
+    state.range.value = null
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(timers.size, 1)
+    assert.equal(state.summary.value.latest, 1010)
+    assert.equal(requests.at(-1).from, undefined)
+    unmount()
+    assert.equal(timers.size, 0)
+    await tick()
+    assert.equal(requests.length, 4)
   } finally { scope.stop() }
 })
 
-test('initialization and retry share an in-flight definition request for the selected meter', async () => {
+test('a delayed automatic target cannot replace a manually selected energy meter', async () => {
+  const latest = deferred(), requests = []
+  const { state, scope } = await energyPageFixture({
+    energyOptions: async () => [{ meterId: 'A' }, { meterId: 'B' }],
+    energyDefinitions: async () => ['A', 'B'].map(meterId => ({ meterId, groupKey: 'power', metricKey: 'reading' })),
+    energyLatestTarget: () => latest.promise,
+    energySamples: async params => {
+      requests.push(params.meterId)
+      return { items: [], totalPages: 0 }
+    }
+  })
+  try {
+    await state.loadCatalog()
+    const stale = state.load()
+    state.meter.value = 'B'
+    state.group.value = 'power'
+    await state.load()
+    latest.resolve({ meterId: 'A', groupKey: 'power' })
+    await stale
+    assert.deepEqual(requests, ['B'])
+    assert.equal(state.result.value.target.meterId, 'B')
+    assert.equal(state.failureStage.value, '')
+  } finally { scope.stop() }
+})
+
+test('initialization and retry share the readable catalog request and recover from failure', async () => {
   const requests=[]
   const api={ energyOptions:async () => [{ meterId:'A' }], energyDefinitions:meter => {
     const wait=deferred(); requests.push({ meter, ...wait }); return wait.promise
   }, energySamples:async () => ({ items:[], totalPages:0 }), energySummary:async () => ({}) }
   const { state, scope } = await energyPageFixture(api)
   try {
-    const first=state.retry(); await vue.nextTick(); await vue.nextTick()
+    const first=state.retry(), shared=state.retry()
     assert.equal(requests.length,1)
-    requests[0].reject(new Error('fixture failure')); await first
-    assert.equal(state.failureStage.value,'definitions')
-    const second=state.retry(); await vue.nextTick(); await vue.nextTick()
+    requests[0].reject(new Error('fixture failure')); await Promise.all([first, shared])
+    assert.equal(state.failureStage.value,'catalog')
+    const second=state.retry()
     assert.equal(requests.length,2)
-    requests[1].resolve([{ groupKey:'A', metricKey:'reading', nameZh:'读数', nameEn:'Reading', quantityKey:'energy', unit:'kWh' }])
+    requests[1].resolve([{ meterId:'A', groupKey:'power', metricKey:'reading', nameZh:'读数', nameEn:'Reading', quantityKey:'energy', unit:'kWh' }])
     await second
     assert.equal(state.failureStage.value,'')
-    assert.equal(state.group.value,'A')
+    assert.deepEqual(state.groups.value, ['power'])
+    assert.equal(state.group.value, '')
   } finally { scope.stop() }
 })
 
 test('manual statistics can retry while the curve catalog is unresolved', async () => {
   const catalog = deferred()
-  const unit = { groupKey: 'power', metricKey: 'usage' }
+  const unit = { meterId: 'A', groupKey: 'power', metricKey: 'usage' }
   const { state, scope } = await energyPageFixture({
     energyOptions: async () => [{ meterId: 'A' }],
     energyConsumptionCurveGroups: () => catalog.promise,
     energyDefinitions: async () => [unit],
+    energyLatestTarget: async () => ({ meterId: 'A', groupKey: 'power' }),
     energySamples: async () => ({ items: [], totalPages: 0 }),
     energySummary: async () => ({ latest: 0, amount: null })
   })
@@ -522,8 +717,8 @@ test('manual statistics can retry while the curve catalog is unresolved', async 
 test('energy statistics hide empty charts while retaining a successful summary and drawable zero', async () => {
   const options = deferred()
   const metrics = [
-    { groupKey: 'power', metricKey: 'usage', nameZh: '能耗', quantityKey: 'energy', unit: 'kWh' },
-    { groupKey: 'power', metricKey: 'load', nameZh: '功率', quantityKey: 'power', unit: 'kW' }
+    { meterId: 'A', groupKey: 'power', metricKey: 'usage', nameZh: '能耗', quantityKey: 'energy', unit: 'kWh' },
+    { meterId: 'A', groupKey: 'power', metricKey: 'load', nameZh: '功率', quantityKey: 'power', unit: 'kW' }
   ]
   let items = []
   const { state, scope } = await energyPageFixture({
@@ -537,7 +732,10 @@ test('energy statistics hide empty charts while retaining a successful summary a
     assert.equal(state.emptyMessage.value, 'common.loading')
     options.resolve([{ meterId: 'A' }])
     await first
-    assert.equal(state.emptyMessage.value, 'energy.observation.chooseRange')
+    assert.equal(state.emptyMessage.value, 'energy.curves.noSamples')
+    assert.equal(state.summary.value, null)
+    state.meter.value = 'A'
+    state.group.value = 'power'
     state.range.value = ['2026-11-24T00:00:00+08:00', '2026-11-24T01:00:00+08:00']
     assert.equal(state.emptyMessage.value, 'energy.observation.queryCurves')
     await state.load()
@@ -562,12 +760,14 @@ test('leaving energy statistics prevents a delayed query from restoring the summ
   const summaryRequested = deferred()
   const { state, scope, unmount } = await energyPageFixture({
     energyOptions: async () => [{ meterId: 'A' }],
-    energyDefinitions: async () => [{ groupKey: 'power', metricKey: 'usage' }],
+    energyDefinitions: async () => [{ meterId: 'A', groupKey: 'power', metricKey: 'usage' }],
     energySamples: async () => ({ items: [], totalPages: 0 }),
     energySummary: () => { summaryRequested.resolve(); return summary.promise }
   })
   try {
     await state.retry()
+    state.meter.value = 'A'
+    state.group.value = 'power'
     state.range.value = ['2026-11-24T00:00:00+08:00', '2026-11-24T01:00:00+08:00']
     const query = state.load()
     await summaryRequested.promise
@@ -581,9 +781,9 @@ test('leaving energy statistics prevents a delayed query from restoring the summ
 
 test('changing between groups with the same metric invalidates in-flight values and summaries', async () => {
   const calls = [], first = deferred(), secondSummary = deferred()
-  const metrics = ['A', 'B'].map(groupKey => ({ groupKey, metricKey: 'reading', nameZh: `Group ${groupKey}`,
+  const metrics = ['A', 'B'].map(groupKey => ({ meterId: 'meter', groupKey, metricKey: 'reading', nameZh: `Group ${groupKey}`,
     nameEn: `Group ${groupKey}`, quantityKey: 'energy', unit: 'kWh' }))
-  const api = { energyOptions: async () => [], energyDefinitions: async () => metrics,
+  const api = { energyDefinitions: async () => metrics,
     energySamples: async params => {
       calls.push(['samples', params.groupKey])
       if (params.groupKey === 'A') return first.promise
@@ -595,7 +795,8 @@ test('changing between groups with the same metric invalidates in-flight values 
     } }
   const { state, scope } = await energyPageFixture(api)
   try {
-    state.meter.value = 'meter'; await state.loadDefinitions()
+    await state.loadCatalog()
+    state.meter.value = 'meter'; state.group.value = 'A'
     state.range.value = ['2026-11-17T00:00:00+08:00','2026-11-18T00:00:00+08:00']
     await vue.nextTick()
     const oldRequest = state.load()
@@ -615,10 +816,10 @@ test('changing between groups with the same metric invalidates in-flight values 
 
 test('late summaries, page results and errors cannot replace the current group and locale', async () => {
   const staleSummary = deferred(), stalePage = deferred(), calls = []
-  const metrics = ['A', 'B'].map(groupKey => ({ groupKey, metricKey:'reading', nameZh:`区域${groupKey}`,
+  const metrics = ['A', 'B'].map(groupKey => ({ meterId:'meter', groupKey, metricKey:'reading', nameZh:`区域${groupKey}`,
     nameEn:`Area ${groupKey}`, quantityKey:'energy', unit:'kWh' }))
   let mode = 'summary'
-  const api = { energyOptions: async () => [], energyDefinitions: async () => metrics,
+  const api = { energyDefinitions: async () => metrics,
     energySamples: async params => {
       calls.push(['samples', params.groupKey, params.page])
       if (mode === 'page' && params.groupKey === 'A' && params.page === 2) return stalePage.promise
@@ -632,7 +833,8 @@ test('late summaries, page results and errors cannot replace the current group a
     } }
   const { state, scope } = await energyPageFixture(api)
   try {
-    state.meter.value='meter'; await state.loadDefinitions()
+    await state.loadCatalog()
+    state.meter.value='meter'; state.group.value='A'
     state.range.value=['2026-11-17T00:00:00+08:00','2026-11-18T00:00:00+08:00']
     const old = state.load(); await vue.nextTick(); await vue.nextTick()
     assert.ok(calls.some(([kind, group]) => kind === 'summary' && group === 'A'))

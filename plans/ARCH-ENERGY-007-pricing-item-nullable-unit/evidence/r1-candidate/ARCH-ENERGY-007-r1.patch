@@ -1,0 +1,509 @@
+diff --git a/CODE_INDEX.md b/CODE_INDEX.md
+index 3b1aeeb..abee087 100644
+--- a/CODE_INDEX.md
++++ b/CODE_INDEX.md
+@@ -391,5 +391,6 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
+ ## ARCH-ENERGY-006 legacy price retirement
+ 
+ - `backend/alembic/versions/20261126_0900_6d2e8c4a1b70_retire_legacy_energy_prices.py` — guarded structural retirement and reviewed DDL resume.
++- `backend/alembic/versions/20261126_1600_32ab7e787d26_nullable_energy_price_unit.py` — nullable pricing unit with reversible blank normalization.
+ - `backend/scripts/energy_price_retirement/main.py` — evidence-bound planning and approved transactional cleanup of imported prices.
+ - `backend/app/energy/api/energy_price.py` — shared exact-number and time-parameter parsing for dynamic pricing HTTP.
+diff --git a/backend/alembic/versions/20261126_1600_32ab7e787d26_nullable_energy_price_unit.py b/backend/alembic/versions/20261126_1600_32ab7e787d26_nullable_energy_price_unit.py
+new file mode 100644
+index 0000000..92241c2
+--- /dev/null
++++ b/backend/alembic/versions/20261126_1600_32ab7e787d26_nullable_energy_price_unit.py
+@@ -0,0 +1,46 @@
++"""允许单价项目的单位为空，并归一历史空值。"""
++from alembic import context, op
++from sqlalchemy import text
++from sqlalchemy.dialects.mysql import VARCHAR
++
++
++revision = "32ab7e787d26"
++down_revision = "6d2e8c4a1b70"
++branch_labels = None
++depends_on = None
++
++ITEMS = "energy_price_items"
++
++
++def _unit_column():
++    if context.is_offline_mode():
++        raise RuntimeError("nullable energy price unit requires an online MySQL target")
++    db = op.get_bind()
++    if db.dialect.name != "mysql":
++        raise RuntimeError("nullable energy price unit requires MySQL")
++    column = db.execute(text("""
++        SELECT COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, COLUMN_DEFAULT,
++               COLUMN_COMMENT, IS_NULLABLE, EXTRA
++        FROM information_schema.columns
++        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND COLUMN_NAME = 'unit'
++    """), {"table": ITEMS}).one_or_none()
++    if not column or column[0] != "varchar(128)" or not column[1] or not column[2] or column[3] is not None or column[6]:
++        raise RuntimeError("unexpected energy price unit column definition")
++    return VARCHAR(128, charset=column[1], collation=column[2]), column[4], column[5] == "YES"
++
++
++def upgrade():
++    existing_type, comment, nullable = _unit_column()
++    # MySQL can commit the ALTER before the data update or revision stamp.
++    if not nullable:
++        op.alter_column(ITEMS, "unit", existing_type=existing_type, existing_nullable=False,
++                        existing_comment=comment, nullable=True)
++    op.execute("UPDATE energy_price_items SET unit = NULL WHERE OCTET_LENGTH(unit) = 0")
++
++
++def downgrade():
++    existing_type, comment, nullable = _unit_column()
++    if nullable:
++        op.execute("UPDATE energy_price_items SET unit = '' WHERE unit IS NULL")
++        op.alter_column(ITEMS, "unit", existing_type=existing_type, existing_nullable=True,
++                        existing_comment=comment, nullable=False)
+diff --git a/backend/app/energy/README.md b/backend/app/energy/README.md
+index a962b4c..3c38c20 100644
+--- a/backend/app/energy/README.md
++++ b/backend/app/energy/README.md
+@@ -19,6 +19,12 @@ All new business timestamps are fixed `+08:00` `DATETIME(6)`. The hour is determ
+ 
+ If MySQL commits only part of the DDL, keep the maintenance window active and reconcile the retained data and schema. After independent confirmation, resume the same operation with `ENERGY_PRICE_RETIRE_RECOVERY_CONFIRMED=<schema>:<uuid>:7cb6e40f3d19`. The retired data can only be recovered from approved recovery material.
+ 
++## Adopting the nullable unit revision
++
++In an approved maintenance window, verify the target database and predecessor `6d2e8c4a1b70`. Verify the backup and drain old pricing readers and writers. Apply Alembic revision `32ab7e787d26` and compare the pricing item, hour and detail rows. Activate the verified version before restoring pricing traffic because the previous service requires a non-null database value.
++
++After interruption, confirm the actual column definition, revision and retained rows before retrying. An approved downgrade normalizes NULL units to empty strings through Alembic before restoring NOT NULL and reopening the old service.
++
+ ## Historical reference for the BE004 append-to-hour conversion
+ 
+ The historical SQL below documents the predecessor conversion. The r2 migration imports the UTC hourly table and leaves the older append archive intact.
+diff --git a/backend/app/energy/README.zh-CN.md b/backend/app/energy/README.zh-CN.md
+index 7bcb421..7dff08e 100644
+--- a/backend/app/energy/README.zh-CN.md
++++ b/backend/app/energy/README.zh-CN.md
+@@ -19,6 +19,12 @@
+ 
+ MySQL 中断时可能已有部分 DDL 提交。继续保持维护窗口，核对保留数据与实际结构。独立确认中断阶段后可用 `ENERGY_PRICE_RETIRE_RECOVERY_CONFIRMED=<schema>:<uuid>:7cb6e40f3d19` 原操作续行。已清退的数据只能按获批恢复材料处理。
+ 
++## 在获批窗口采用可空单位
++
++确认目标库身份和前驱 `6d2e8c4a1b70`，完成备份核验后暂停旧版价格读写。通过 Alembic 应用 `32ab7e787d26`，核对留存的项目、小时头及价格明细。现有服务要求数据库单位为非空字段，恢复单价访问前切换到已验证版本。
++
++迁移中断后先对照实际列定义、版本和价格事实，再在同一目标上重跑。经批准降级时，Alembic 先把 NULL 单位归一为空字符串，再恢复 NOT NULL。完成对账后再开启旧版访问。
++
+ ## BE004 旧追加表归并历史参考
+ 
+ 以下 SQL 记录前驱的历史操作。r2 导入 UTC 小时表，保留更早的追加归档。
+diff --git a/backend/app/energy/models/energy_pricing.py b/backend/app/energy/models/energy_pricing.py
+index dd7a3da..ca8113c 100644
+--- a/backend/app/energy/models/energy_pricing.py
++++ b/backend/app/energy/models/energy_pricing.py
+@@ -20,7 +20,7 @@ class EnergyPriceItem(Base):
+     item_key: Mapped[str] = mapped_column(ITEM_KEY, primary_key=True)
+     name_zh: Mapped[str | None] = mapped_column(String(128))
+     name_en: Mapped[str | None] = mapped_column(String(128))
+-    unit: Mapped[str] = mapped_column(String(128))
++    unit: Mapped[str | None] = mapped_column(String(128))
+     sort_order: Mapped[int] = mapped_column(BigInteger)
+     enabled: Mapped[bool] = mapped_column(Boolean)
+ 
+diff --git a/backend/app/energy/schemas/energy_pricing.py b/backend/app/energy/schemas/energy_pricing.py
+index e206c29..19e85cd 100644
+--- a/backend/app/energy/schemas/energy_pricing.py
++++ b/backend/app/energy/schemas/energy_pricing.py
+@@ -3,7 +3,7 @@ from datetime import datetime
+ from decimal import Decimal
+ from typing import Annotated
+ 
+-from pydantic import ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
++from pydantic import BeforeValidator, ConfigDict, Field, StringConstraints, field_serializer, field_validator, model_validator
+ 
+ from app.energy.schemas.energy_price import (
+     OUTPUT_ZONE, PriceInput, exact_price, json_safe_validation_input,
+@@ -25,6 +25,11 @@ class PricingItemPatch(ApiSchema):
+     sort_order: SortOrder | None = None
+     enabled: bool | None = Field(default=None, strict=True)
+ 
++    @field_validator("unit")
++    @classmethod
++    def blank_unit_as_null(cls, value):
++        return value or None
++
+     @field_validator("name_zh", "name_en", mode="before")
+     @classmethod
+     def optional_name(cls, value):
+@@ -38,7 +43,6 @@ class PricingItemPatch(ApiSchema):
+ 
+ class PricingItemCreate(PricingItemPatch):
+     item_key: ItemKey
+-    unit: UnitText = ""
+     sort_order: SortOrder = 0
+     enabled: bool = Field(default=True, strict=True)
+ 
+@@ -90,11 +94,18 @@ class PricingHourWrite(PriceInput):
+         return None if value == "" else value
+ 
+ 
++def null_unit_as_empty_string(value):
++    return "" if value is None else value
++
++
++ResponseUnit = Annotated[str, BeforeValidator(null_unit_as_empty_string)]
++
++
+ class PricingItem(ApiSchema):
+     item_key: str
+     name_zh: str | None
+     name_en: str | None
+-    unit: str
++    unit: ResponseUnit
+     sort_order: int
+     enabled: bool
+ 
+@@ -119,7 +130,7 @@ class CurrentPrice(PriceValue):
+     item_key: str
+     name_zh: str | None
+     name_en: str | None
+-    unit: str
++    unit: ResponseUnit
+ 
+ 
+ class PricingHour(ApiSchema):
+diff --git a/backend/app/energy/services/async_energy_pricing.py b/backend/app/energy/services/async_energy_pricing.py
+index fc9389a..e4fe21c 100644
+--- a/backend/app/energy/services/async_energy_pricing.py
++++ b/backend/app/energy/services/async_energy_pricing.py
+@@ -34,11 +34,12 @@ async def save_item(db, payload, operator, key=None):
+             if item is None:
+                 raise BusinessException(PricingError.MISSING, 422)
+             values = payload.model_dump(exclude_unset=True)
+-            if any(field in values and values[field] is None for field in ("unit", "sort_order", "enabled")):
++            if any(field in values and values[field] is None for field in ("sort_order", "enabled")):
+                 raise BusinessException(PricingError.INVALID, 422)
+             if not (values.get("name_zh", item.name_zh) or values.get("name_en", item.name_en)):
+                 raise BusinessException(PricingError.INVALID, 422)
+-            if "unit" in values and values["unit"] != item.unit and await crud.item_has_price(db, key):
++            unit = values.get("unit")
++            if unit is not None and unit != item.unit and await crud.item_has_price(db, key):
+                 raise BusinessException(PricingError.UNIT, 422)
+             for field, value in values.items():
+                 setattr(item, field, value)
+diff --git a/backend/tests/test_energy_price_api.py b/backend/tests/test_energy_price_api.py
+index b16ce0d..23ec778 100644
+--- a/backend/tests/test_energy_price_api.py
++++ b/backend/tests/test_energy_price_api.py
+@@ -37,19 +37,23 @@ async def test_exact_old_routes_absent_from_app_and_openapi():
+             assert (await client.request(method, path)).status_code == 404
+ 
+ 
+-@pytest.mark.parametrize("fields,unit", [({}, ""), ({"unit": ""}, ""), ({"unit": " CNY/m³ "}, "CNY/m³")])
++@pytest.mark.parametrize("fields,unit", [
++    ({}, None), ({"unit": None}, None), ({"unit": ""}, None),
++    ({"unit": "  "}, None), ({"unit": " CNY/m³ "}, "CNY/m³"),
++])
+ async def test_item_creation_accepts_a_blank_unit(fields, unit):
+     app, session = app_for()
+     session.add = Mock()
+     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+         response = await client.post(PRICING + "/items", json={"itemKey": "water", "nameZh": "工业用水", **fields})
+     assert response.status_code == 200, response.text
+-    assert response.json()["data"]["unit"] == unit
++    assert response.json()["data"]["unit"] == (unit or "")
+     assert session.add.call_args.args[0].unit == unit
+     session.commit.assert_awaited_once()
+ 
+ 
+-async def test_clearing_item_unit_preserves_the_existing_price_lock(monkeypatch):
++@pytest.mark.parametrize("blank", [None, "", "  "])
++async def test_clearing_item_unit_preserves_the_existing_price_lock(monkeypatch, blank):
+     app, session = app_for()
+     item = SimpleNamespace(item_key="water", name_zh="工业用水", name_en=None,
+                            unit="CNY/m³", sort_order=0, enabled=True)
+@@ -63,15 +67,29 @@ async def test_clearing_item_unit_preserves_the_existing_price_lock(monkeypatch)
+         assert renamed.json()["data"]["unit"] == "CNY/m³"
+         lookup.assert_not_awaited()
+ 
+-        locked = await client.patch(path, json={"unit": ""})
++        equivalent = await client.patch(path, json={"unit": " CNY/m³ "})
++        assert equivalent.status_code == 200
++        lookup.assert_not_awaited()
++
++        locked = await client.patch(path, json={"unit": "CNY/L"})
+         assert locked.status_code == 422
+         assert locked.json()["errorCode"] == "energy.pricing_unit_in_use"
+         assert item.unit == "CNY/m³"
+ 
+-        lookup.return_value = False
+-        cleared = await client.patch(path, json={"unit": ""})
++        cleared = await client.patch(path, json={"unit": blank})
+         assert cleared.status_code == 200
+-        assert cleared.json()["data"]["unit"] == item.unit == ""
++        assert cleared.json()["data"]["unit"] == ""
++        assert item.unit is None
++
++        restored = await client.patch(path, json={"unit": "CNY/m³"})
++        assert restored.status_code == 422
++        assert restored.json()["errorCode"] == "energy.pricing_unit_in_use"
++        assert item.unit is None
++
++        lookup.return_value = False
++        restored = await client.patch(path, json={"unit": "CNY/m³"})
++        assert restored.status_code == 200
++        assert restored.json()["data"]["unit"] == item.unit == "CNY/m³"
+ 
+ 
+ async def test_dates_are_validated_before_pricing_history(monkeypatch):
+diff --git a/backend/tests/test_energy_price_migration.py b/backend/tests/test_energy_price_migration.py
+index 7fa82c9..ca4b8f5 100644
+--- a/backend/tests/test_energy_price_migration.py
++++ b/backend/tests/test_energy_price_migration.py
+@@ -98,7 +98,9 @@ def test_pricing_revision_layout_matches_runtime_models():
+     assert module.down_revision == "af6d8b2c4e90"
+     successor = load_price(VERSIONS_DIR / "20261126_0900_6d2e8c4a1b70_retire_legacy_energy_prices.py")
+     assert successor.down_revision == module.revision
+-    assert ScriptDirectory.from_config(Config("alembic.ini")).get_heads() == [successor.revision]
++    nullable_unit = load_price(VERSIONS_DIR / "20261126_1600_32ab7e787d26_nullable_energy_price_unit.py")
++    assert nullable_unit.down_revision == successor.revision
++    assert ScriptDirectory.from_config(Config("alembic.ini")).get_heads() == [nullable_unit.revision]
+     from sqlalchemy.dialects.mysql import dialect
+     from sqlalchemy.schema import CreateTable
+ 
+@@ -112,6 +114,9 @@ def test_pricing_revision_layout_matches_runtime_models():
+             assert any(tuple(constraint.columns.keys()) == ("hour_start",)
+                        for constraint in model.constraints if constraint.__class__.__name__ == "UniqueConstraint")
+             continue
++        if table.name == "energy_price_items":
++            assert not table.c.unit.nullable and model.c.unit.nullable
++            table.c.unit.nullable = True
+         assert str(CreateTable(table).compile(dialect=mysql)) == str(CreateTable(model).compile(dialect=mysql))
+         assert {(index.name, tuple(index.columns.keys())) for index in table.indexes} == {
+             (index.name, tuple(index.columns.keys())) for index in model.indexes
+diff --git a/backend/tests_mysql/test_energy_pricing_mysql.py b/backend/tests_mysql/test_energy_pricing_mysql.py
+index bdde2f8..2544020 100644
+--- a/backend/tests_mysql/test_energy_pricing_mysql.py
++++ b/backend/tests_mysql/test_energy_pricing_mysql.py
+@@ -390,3 +390,107 @@ def test_evidence_bound_cleanup_retains_edits_and_rolls_back_on_failure(target):
+         cleanup.dispose()
+         restoration.dispose()
+         query(engine, f"DROP DATABASE `{source_db}`")
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize("target", [RETIREMENT], indirect=True)
++async def test_nullable_unit_migration_recovery_and_live_contract(target, monkeypatch):
++    engine, async_url, migrate, _ = target
++    nullable = "32ab7e787d26"
++    run_migration(migrate, PREDECESSOR)
++    seed_legacy_prices(engine, full=False)
++    run_migration(migrate, REVISION)
++    run_migration(migrate, RETIREMENT)
++    for key, unit in (("industrial_water", "CNY/m³"), ("empty", ""), ("spaces", "  ")):
++        with engine.begin() as conn:
++            conn.execute(text("""INSERT INTO energy_price_items (item_key, name_zh, unit, sort_order, enabled)
++                VALUES (:key, '工业用水', :unit, 0, 1)"""), {"key": key, "unit": unit})
++    monkeypatch.setattr(energy_price, "utc_now", lambda: FIXED_NOW)
++
++    def price_facts():
++        return (query(engine, "SELECT * FROM energy_price_hour_meta ORDER BY id"),
++                query(engine, "SELECT * FROM energy_price_item_hours ORDER BY item_key,hour_start"))
++
++    def projects():
++        return query(engine, """SELECT item_key, name_zh, name_en, sort_order, enabled
++            FROM energy_price_items ORDER BY item_key""")
++
++    def unit_attributes():
++        return query(engine, """SELECT COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME,
++            COLUMN_DEFAULT, COLUMN_COMMENT, IS_NULLABLE FROM information_schema.columns
++            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'energy_price_items' AND COLUMN_NAME = 'unit'""")[0]
++
++    async_engine = create_async_engine(async_url)
++    sessions = async_sessionmaker(async_engine, expire_on_commit=False, autoflush=False)
++
++    async def db():
++        async with sessions() as session:
++            yield session
++
++    app = create_app(testing=True)
++    app.dependency_overrides[get_db] = db
++    admin = jwt_header("test_admin")
++
++    try:
++        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
++                                    base_url="http://fixture/api/v1", headers=admin) as client:
++            async def write(when, amount, key="industrial_water"):
++                result = await client.post(PRICING + "/hours", json={
++                    "observedAt": when, "remark": "hour-note",
++                    "items": {key: {"price": amount, "remark": "water-note"}},
++                })
++                assert result.status_code == 200, result.text
++
++            await write("2026-11-24T08:00:00+08:00", "1.4321")
++            before = price_facts()
++            project_rows = projects()
++            columns = unit_attributes()
++            # 触发器故意拦住归一化，模拟列变更已提交、Alembic 仍在前驱。
++            query(engine, """CREATE TRIGGER unit_fail_update BEFORE UPDATE ON energy_price_items
++                FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'synthetic unit interruption'""")
++            code, log = migrate(nullable)
++            assert code != 0 and "synthetic unit interruption" in log
++            assert query(engine, "SELECT version_num FROM alembic_version") == [(RETIREMENT,)]
++            assert unit_attributes() == (*columns[:-1], "YES")
++            assert price_facts() == before
++            query(engine, "DROP TRIGGER unit_fail_update")
++            run_migration(migrate, nullable)
++            assert projects() == project_rows
++            assert query(engine, "SELECT item_key, unit FROM energy_price_items ORDER BY item_key") == [
++                ("argon", "CNY/Nm³"), ("electric", "CNY/kWh"), ("empty", None), ("hydrogen", "CNY/Nm³"),
++                ("industrial_water", "CNY/m³"), ("spaces", "  "),
++            ]
++            assert price_facts() == before
++            item = PRICING + "/items/industrial_water"
++            clear = await client.patch(item, json={
++                "nameZh": "工业用水（元/m³）", "nameEn": "Industrial Water (CNY/m³)", "unit": None,
++            })
++            assert clear.status_code == 200, clear.text
++            assert clear.json()["data"]["unit"] == ""
++            assert price_facts() == before
++            assert (await client.patch(item, json={"unit": "CNY/m³"})).status_code == 422
++
++            await write("2026-11-24T08:00:00+08:00", "0.8100", "electric")
++            electric = PRICING + "/items/electric"
++            cleared, _ = await asyncio.gather(
++                client.patch(electric, json={"unit": ""}),
++                write("2026-11-24T09:00:00+08:00", "2.4321", "electric"),
++            )
++            assert cleared.status_code == 200, cleared.text
++            for path in ("/items", "/current", "/hours"):
++                response = await client.get(PRICING + path)
++                assert response.status_code == 200, response.text
++                result = response.json()["data"]
++                if path == "/hours":
++                    result = result["columns"]
++                assert next(row for row in result if row["itemKey"] == "industrial_water")["unit"] == ""
++            after = price_facts()
++            assert len(after[1]) == len(before[1]) + 2
++            assert query(engine, "SELECT unit FROM energy_price_items WHERE item_key='electric'") == [(None,)]
++            assert query(engine, "SELECT unit FROM energy_price_items WHERE item_key='industrial_water'") == [(None,)]
++            run_migration(migrate, RETIREMENT, "downgrade")
++            assert price_facts() == after
++            assert unit_attributes() == columns
++            assert query(engine, "SELECT unit FROM energy_price_items WHERE item_key='industrial_water'") == [("",)]
++    finally:
++        await async_engine.dispose()
+diff --git a/contracts/published/http-api/energy-pricing-v1/README.md b/contracts/published/http-api/energy-pricing-v1/README.md
+index 39a364d..6a88ac7 100644
+--- a/contracts/published/http-api/energy-pricing-v1/README.md
++++ b/contracts/published/http-api/energy-pricing-v1/README.md
+@@ -13,9 +13,9 @@ All methods use a logged-in user's Bearer token. Read and write permissions are
+ 
+ Success uses the shared `code`, `message`, `data` and `timestamp` envelope. Missing authentication returns 401, forbidden access 403, a duplicate item key 409 and invalid input 422.
+ 
+-Project definitions have `itemKey`, `nameZh`, `nameEn`, `unit`, `sortOrder` and `enabled`. The case-sensitive key is trimmed on input and is immutable. Supply at least one name. The page uses the other name when its language is missing. Percent-encode the key for PATCH. Use `%252e` and `%252e%252e` for the literal keys `.` and `..`. Use `%25%32%65` and `%25%32%65%25%32%65` for the literal keys `%2e` and `%2e%2e`. Omitted PATCH fields keep their values. Once the item has any price, its unit is fixed. Lists sort by `sortOrder` then `itemKey`.
++Project definitions have `itemKey`, `nameZh`, `nameEn`, `unit`, `sortOrder` and `enabled`. The case-sensitive key is trimmed on input and is immutable. Supply at least one name. The page uses the other name when its language is missing. Percent-encode the key for PATCH. Use `%252e` and `%252e%252e` for the literal keys `.` and `..`. Use `%25%32%65` and `%25%32%65%25%32%65` for the literal keys `%2e` and `%2e%2e`. Omitted PATCH fields keep their values. Priced items allow clearing the unit and resubmitting the same value. To set a different nonblank unit on a priced item, create a new item. Lists sort by `sortOrder` then `itemKey`.
+ 
+-Omitting `unit` on creation or supplying an empty string saves `""`. A PATCH with `"unit": ""` clears the unit before the first price has been recorded. The interface displays a supplied unit as saved in either language. With a blank unit, the names can include language-specific unit text.
++Creation with omitted, null, or blank unit saves SQL NULL. PATCH with null or a blank unit clears it, including on a priced item. An omitted PATCH unit preserves the stored value. Responses always return a string, with `""` representing SQL NULL. A nonblank unit displays as saved. With a blank unit, the names can include language-specific unit text.
+ 
+ Send `items` as a map of keys to `{price, remark?}`. At least one entry is required. Prices accept JSON numbers or decimal strings between 0 and 999999.9999 with at most four effective fractional places. No rounding is applied. JSON responses use numbers. An omitted project is left intact. In submitted projects, omitted `remark` preserves the existing remark in that hour. Empty or null remarks clear the field. Top-level `remark` follows the same omission and clearing rules. `observedAt` is an ISO datetime with an offset and optional seconds and up to six fractional digits. Null or omission captures server time once. Future events are rejected.
+ 
+diff --git a/contracts/published/http-api/energy-pricing-v1/README.zh-CN.md b/contracts/published/http-api/energy-pricing-v1/README.zh-CN.md
+index c18df46..98f7a4a 100644
+--- a/contracts/published/http-api/energy-pricing-v1/README.zh-CN.md
++++ b/contracts/published/http-api/energy-pricing-v1/README.zh-CN.md
+@@ -13,9 +13,9 @@
+ 
+ 成功使用共有的 `code`、`message`、`data` 和 `timestamp` 信封。未认证为 401，权限不足为 403，项目键重复为 409，输入无效为 422。
+ 
+-项目定义包含 `itemKey`、`nameZh`、`nameEn`、`unit`、`sortOrder` 和 `enabled`。项目键区分大小写，去首尾空白，保存后不可改。至少填写一个名称，界面当前语言缺失时显示另一名称。PATCH 时对项目键做 URL 百分号编码。字面键 `.` 与 `..` 分别使用 `%252e` 与 `%252e%252e`，字面键 `%2e` 与 `%2e%2e` 分别使用 `%25%32%65` 与 `%25%32%65%25%32%65`。PATCH 省略字段保留原值。项目已有单价时其单位不可更改。项目按排序与稳定项目键升序返回。
++项目定义包含 `itemKey`、`nameZh`、`nameEn`、`unit`、`sortOrder` 和 `enabled`。项目键区分大小写，去首尾空白，保存后不可改。至少填写一个名称，界面当前语言缺失时显示另一名称。PATCH 时对项目键做 URL 百分号编码。字面键 `.` 与 `..` 分别使用 `%252e` 与 `%252e%252e`，字面键 `%2e` 与 `%2e%2e` 分别使用 `%25%32%65` 与 `%25%32%65%25%32%65`。PATCH 省略字段保留原值。项目已有单价时，可以清空单位或提交相同单位。需要设置不同的非空单位时请另建项目。项目按排序与稳定项目键升序返回。
+ 
+-新增项目时省略 `unit` 或传入空字符串，均保存为 `""`。首次录价前可通过 PATCH 传入 `"unit": ""` 清空单位。已填写的单位在中英文界面都按保存值显示。单位留空时，可在两种名称里分别填写单位文字。
++新增时省略单位、传入 null 或空字符串，均存 SQL NULL。PATCH 省略单位时保留原值，传入 null 或空字符串时清空，包括已有单价的项目。响应始终返回字符串，SQL NULL 返回 `""`。非空单位按保存值显示，单位为空时可在两种名称中分别填写单位文字。
+ 
+ `items` 是项目键到 `{price, remark?}` 的非空映射。价格接受 JSON number 或十进制字符串，范围 0–999999.9999，有效小数位最多四位，超限拒绝。响应中的价格为 JSON number。本次未提交的项目保留该小时原值。已提交项目省略 `remark` 时保留该项目的原备注，null 或空串清除。顶层 `remark` 使用相同规则。`observedAt` 为带偏移的 ISO 时间，可带秒及最多六位小数；省略或 null 取一次服务端当前时刻，拒绝未来时刻。
+ 
+diff --git a/contracts/published/http-api/energy-pricing-v1/openapi.json b/contracts/published/http-api/energy-pricing-v1/openapi.json
+index 6452a38..c7617d0 100644
+--- a/contracts/published/http-api/energy-pricing-v1/openapi.json
++++ b/contracts/published/http-api/energy-pricing-v1/openapi.json
+@@ -440,10 +440,16 @@
+             "title": "Nameen"
+           },
+           "unit": {
+-            "type": "string",
+-            "maxLength": 128,
+-            "title": "Unit",
+-            "default": ""
++            "anyOf": [
++              {
++                "type": "string",
++                "maxLength": 128
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Unit"
+           },
+           "sortOrder": {
+             "type": "integer",
+diff --git a/frontend-js/src/app/energy/components/EnergyPriceItems.vue b/frontend-js/src/app/energy/components/EnergyPriceItems.vue
+index 2138d57..7c3ccb2 100644
+--- a/frontend-js/src/app/energy/components/EnergyPriceItems.vue
++++ b/frontend-js/src/app/energy/components/EnergyPriceItems.vue
+@@ -132,7 +132,7 @@ function beforeClose(done) {
+ 
+ function openEditor(row) {
+   editing.value = row || null
+-  Object.assign(form, row ? { ...row, nameZh: row.nameZh || '', nameEn: row.nameEn || '' } : blank())
++  Object.assign(form, row ? { ...row, nameZh: row.nameZh || '', nameEn: row.nameEn || '', unit: row.unit ?? '' } : blank())
+   dialog.value = true
+ }
+ 
+@@ -151,7 +151,7 @@ async function load() {
+ async function save() {
+   if (!dialog.value || !valid.value) return
+   const data = {
+-    nameZh: form.nameZh.trim() || null, nameEn: form.nameEn.trim() || null, unit: form.unit.trim(),
++    nameZh: form.nameZh.trim() || null, nameEn: form.nameEn.trim() || null, unit: form.unit.trim() || null,
+     sortOrder: form.sortOrder, enabled: form.enabled
+   }
+   const item = editing.value
+@@ -163,7 +163,7 @@ async function save() {
+     await load()
+   } catch (error) {
+     const code = error.response?.data?.errorCode
+-    ElMessage.error(tr(code === 'energy.pricing_item_exists' ? 'itemConflict' : code === 'energy.pricing_unit_in_use' ? 'unitHint' : 'itemSaveError'))
++    ElMessage.error(tr(code === 'energy.pricing_item_exists' ? 'itemConflict' : code === 'energy.pricing_unit_in_use' ? 'unitChangeBlocked' : 'itemSaveError'))
+   } finally {
+     saving.value = false
+   }
+diff --git a/frontend-js/src/app/energy/locales/en-US.json b/frontend-js/src/app/energy/locales/en-US.json
+index aa70631..1448bb6 100644
+--- a/frontend-js/src/app/energy/locales/en-US.json
++++ b/frontend-js/src/app/energy/locales/en-US.json
+@@ -232,7 +232,8 @@
+     "status": "Status",
+     "enabled": "Enabled",
+     "disabled": "Disabled",
+-    "unitHint": "Once a price is recorded, create a new item to use a different unit.",
++    "unitHint": "You can clear the unit and include it in each item name.",
++    "unitChangeBlocked": "You can clear the unit on a priced item. Create a new item to set a different unit.",
+     "nameHint": "Enter a name in at least one language.",
+     "itemsLoadError": "Could not load pricing items",
+     "itemSaveError": "Could not save the pricing item",
+diff --git a/frontend-js/src/app/energy/locales/zh-CN.json b/frontend-js/src/app/energy/locales/zh-CN.json
+index 48ff08f..e7f357f 100644
+--- a/frontend-js/src/app/energy/locales/zh-CN.json
++++ b/frontend-js/src/app/energy/locales/zh-CN.json
+@@ -232,7 +232,8 @@
+     "status": "状态",
+     "enabled": "启用",
+     "disabled": "停用",
+-    "unitHint": "已有价格的项目无法更改单位。需要更改时请新增项目。",
++    "unitHint": "可清空单位，并在中英文名称里分别填写单位。",
++    "unitChangeBlocked": "已有价格的项目可清空单位。如需设置不同的单位，请新增项目。",
+     "nameHint": "至少填写一种语言的名称。",
+     "itemsLoadError": "单价项目加载失败",
+     "itemSaveError": "单价项目保存失败",

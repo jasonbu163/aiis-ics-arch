@@ -34,11 +34,12 @@ async def save_item(db, payload, operator, key=None):
             if item is None:
                 raise BusinessException(PricingError.MISSING, 422)
             values = payload.model_dump(exclude_unset=True)
-            if any(field in values and values[field] is None for field in ("unit", "sort_order", "enabled")):
+            if any(field in values and values[field] is None for field in ("sort_order", "enabled")):
                 raise BusinessException(PricingError.INVALID, 422)
             if not (values.get("name_zh", item.name_zh) or values.get("name_en", item.name_en)):
                 raise BusinessException(PricingError.INVALID, 422)
-            if "unit" in values and values["unit"] != item.unit and await crud.item_has_price(db, key):
+            unit = values.get("unit")
+            if unit is not None and unit != item.unit and await crud.item_has_price(db, key):
                 raise BusinessException(PricingError.UNIT, 422)
             for field, value in values.items():
                 setattr(item, field, value)

@@ -157,7 +157,7 @@ async function send() {
           <div class="http-section-header"><h3>{{ ui.request }}</h3></div>
           <p class="http-request-line"><strong>{{ preview.request.method }}</strong> <code>{{ preview.request.url }}</code></p>
           <pre v-if="preview.request.headers.length" class="http-code">{{ preview.request.headers.map(([name, value]) => name + ': ' + value).join('\n') }}</pre>
-          <pre v-if="preview.request.body != null" class="http-code">{{ jsonText(preview.request.body) }}</pre>
+          <pre v-if="preview.request.body != null" class="http-code">{{ preview.request.bodyText ?? jsonText(preview.request.body) }}</pre>
         </section>
         <PreviewSources :sources="preview.sources" :diagnostics="preview.diagnostics" />
       </template>

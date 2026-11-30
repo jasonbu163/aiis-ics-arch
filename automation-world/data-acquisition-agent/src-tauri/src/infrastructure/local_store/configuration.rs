@@ -2,7 +2,8 @@
 use super::{sql_error, Stores};
 use crate::domain::{
     local_configuration::{
-        id, validate_display_names, validate_for_runtime, Configuration, LocalResult,
+        id, validate_for_runtime, validate_point_settings, Configuration, LocalResult,
+        RealUploadFormat,
     },
     local_runtime::{
         ConfigurationSnapshot, ConfigurationView, StartupSettings, STARTUP_PRIVATE_ID,
@@ -176,7 +177,7 @@ impl Stores {
             .map_err(sql_error)?;
         let draft: Configuration =
             serde_json::from_str(&payload).map_err(|_| "configuration_corrupt")?;
-        validate_display_names(&draft).map_err(|_| "configuration_corrupt")?;
+        validate_point_settings(&draft).map_err(|_| "configuration_corrupt")?;
         self.verify_catalog_archives(&draft)?;
         let (active, previous): (Option<String>, Option<String>) = self
             .config
@@ -464,7 +465,7 @@ impl Stores {
         c: &Configuration,
         expected: &str,
     ) -> LocalResult<ConfigurationView> {
-        validate_display_names(c)?;
+        validate_point_settings(c)?;
         if c.sources.iter().any(|s| {
             s.name
                 .starts_with(crate::domain::yaml_migration::PRIVATE_NAME)
@@ -551,7 +552,7 @@ impl Stores {
             return Err("revision_corrupt".into());
         }
         let c: Configuration = serde_json::from_str(&payload).map_err(|_| "revision_corrupt")?;
-        validate_display_names(&c).map_err(|_| "revision_corrupt")?;
+        validate_point_settings(&c).map_err(|_| "revision_corrupt")?;
         self.verify_catalog_archives(&c)?;
         Ok(c)
     }
@@ -565,12 +566,15 @@ impl Stores {
         if view.etag != expected_etag || view.active.as_deref() != expected_active {
             return Err("activation_conflict".into());
         }
+        let runtime_version = self.runtime_version()?;
         let c = if rollback {
             self.revision(view.previous.as_deref().ok_or("previous_missing")?)?
         } else {
-            view.draft
+            let mut candidate = view.draft;
+            candidate.real_upload_format = (runtime_version == 4).then_some(RealUploadFormat::F32);
+            candidate
         };
-        if !validate_for_runtime(&c, self.runtime_version()?).is_empty() {
+        if !validate_for_runtime(&c, runtime_version).is_empty() {
             return Err("configuration_invalid".into());
         }
         let payload = encode(&c)?;

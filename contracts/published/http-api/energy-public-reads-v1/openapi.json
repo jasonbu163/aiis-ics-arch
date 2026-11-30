@@ -464,6 +464,289 @@
         },
         "security": []
       }
+    },
+    "/integration/energy/task-usage": {
+      "get": {
+        "tags": [
+          "Energy"
+        ],
+        "summary": "Public — Get observed energy usage by task",
+        "operationId": "public_energy_task_usage_api_v1_integration_energy_task_usage_get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "metricKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metrickey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Observed energy usage by task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "taskNo",
+                        "items"
+                      ],
+                      "properties": {
+                        "taskNo": {
+                          "type": "string",
+                          "pattern": "^[A-Z0-9_.-]{1,50}$"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "metricKey",
+                              "measurementMode",
+                              "unit",
+                              "state",
+                              "reason",
+                              "amount",
+                              "from",
+                              "to",
+                              "latest",
+                              "latestObservedAt"
+                            ],
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "metricKey": {
+                                "type": "string"
+                              },
+                              "measurementMode": {
+                                "enum": [
+                                  "cumulative",
+                                  "interval",
+                                  "instantaneous"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "enum": [
+                                  "observed",
+                                  "incomplete",
+                                  "reading"
+                                ]
+                              },
+                              "reason": {
+                                "enum": [
+                                  null,
+                                  "instantaneous_not_usage",
+                                  "unit_unknown",
+                                  "insufficient_samples",
+                                  "task_boundary",
+                                  "continuity_unknown",
+                                  "gap_rule_unknown",
+                                  "bad_or_missing_sample",
+                                  "same_time_conflict",
+                                  "sample_gap",
+                                  "counter_decreased",
+                                  "interval_overlap",
+                                  "interval_gap",
+                                  "amount_out_of_range"
+                                ]
+                              },
+                              "amount": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "from": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "to": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "latest": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "latestObservedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid task usage query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 422
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "enum": [
+                        "equipment_observation.invalid_request",
+                        "equipment_observation.invalid_task"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 503
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "const": "equipment_observation.not_ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
     }
   }
 }

@@ -4,6 +4,8 @@
 
 [OpenAPI](openapi.json) · [JSON Schema](schema.json) · [验收向量](vectors.json) · [样本 POST 和回执](../plc-facts-v2/README.zh-CN.md) · [English](README.md)
 
+LREAL r1 快照为现有 `next` 样本增加 LREAL 点。质量为 `good` 时返回原始 binary64 数字词法，质量为 `bad` 时返回空值及原因。URL、服务授权、租约和 ACK 沿用现有合同。 [LREAL OpenAPI](openapi-lreal-r1.json) · [LREAL JSON Schema](schema-lreal-r1.json) · [LREAL 验收向量](vectors-lreal-r1.json)
+
 ## 请求顺序
 
 1. `PUT /api/v1/acquisition-consumers/{consumerId}` 固定源 PLC/DB 和专属的 `external` 目标，起点选 `now` 或 `retained`。前者只消费创建起点之后的提交，后者还包括起点时仍有效的回填历史。重复创建返回原起点。

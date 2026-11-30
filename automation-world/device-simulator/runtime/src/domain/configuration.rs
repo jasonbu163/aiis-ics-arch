@@ -342,6 +342,9 @@ pub fn validate(workspace: &Workspace) -> Result<(), String> {
             for point in &db.points {
                 take_id(&point.id)?;
                 typed_value::width(&point.data_type)?;
+                if point.data_type == "LREAL" && !point.manual {
+                    return Err("unsupported_type".into());
+                }
                 if point.name.len() > 100
                     || point.display_name.len() > 256
                     || point

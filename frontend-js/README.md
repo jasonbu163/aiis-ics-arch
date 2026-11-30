@@ -267,4 +267,8 @@ The Quality list shows structured task results. Authorized users can create one 
 
 In **Energy Management → Configuration → Write registration**, administrators manage source keys, names and enabled state with the existing user session. Meter metrics remain in their own tab. [Energy ingest contract](../contracts/published/http-api/energy-registered-ingest-v1/README.md)
 
+**Energy Management → Configuration** opens on **Sampling Groups**. The card order is Sampling Groups, Meters, Meter Metric Configuration, Curve Settings, Write Registration, and Price Item Configuration. Enabled groups are offered for new metric and applicable curve references.
+
 In **Energy Management → Configuration → Curve settings**, administrators configure one meter and sampling group per chart. **Energy Statistics** can use a saved group or query by meter. It uses the first enabled series for the summary. [Energy curve groups](../contracts/published/http-api/energy-curve-groups-v1/README.md)
+
+With filters blank, **Energy Statistics** shows up to 20 recent samples from the readable meter and sampling group with the most recent capture time. The chart header identifies the meter. Hover over the reading to preview usage and capture time, or click to pin the details. Auto refresh is off when the page opens. Enable it to refresh every five seconds while viewing recent samples. A fixed history range pauses it.

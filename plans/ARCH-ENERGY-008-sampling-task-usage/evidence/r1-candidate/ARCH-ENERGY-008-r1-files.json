@@ -1,0 +1,135 @@
+{
+  "task": "ARCH-ENERGY-008",
+  "revision": "r1",
+  "private_baseline": "7542680b01d17dcbc4f2737411206c1f484c7a28",
+  "spec_sha256": "ec70143f6e3211fd912c03753944bb3a456278cbd5dbbd45d54b28d1f2c18d05",
+  "formal_source_git_head_at_capture": "f0c5e396b01fb109b2c0d84f3d00ebd201eede34",
+  "patch_sha256": "3dbf0dff90e1475498fe34b1b23c2426a2230e747006d0eebb86b7e161dad8e8",
+  "files": [
+    {
+      "path": "CODE_INDEX.md",
+      "preimage_sha256": "cc53b2f05ee45ca0bb549702d60180c96dcdb8f6f694b0184f2bffa26cad6b89",
+      "postimage_sha256": "98da68279e8a4f495ab84679c6b6a42252e0333ffab747f0da168ec91ba2f2e5"
+    },
+    {
+      "path": "backend/alembic/versions/20261127_1100_b5a134be681f_energy_sample_task_usage.py",
+      "preimage_sha256": null,
+      "postimage_sha256": "d142327257587527e72a89966424f1a507ddb2b64040d4f958b5dba146507b88"
+    },
+    {
+      "path": "backend/app/equipment_observation/README.md",
+      "preimage_sha256": "2ec51b6abb43665ed403dc827f2b1eae1fffe25f1bf64150c9b089b3a6e357fd",
+      "postimage_sha256": "f0c043044c761af835abc219b3fd738929bcac0c4c3d1970cfb81c770e4471fe"
+    },
+    {
+      "path": "backend/app/equipment_observation/README.zh-CN.md",
+      "preimage_sha256": "9edd3778f46efcf087cb59e221a3182da7fbd242ab6f4c218f8ee514c8d0c067",
+      "postimage_sha256": "4ec99cfefba8f8ed59e0e929298bc1cff7a675c892b096e642b4875ca8c56027"
+    },
+    {
+      "path": "backend/app/equipment_observation/api/energy_public_read_contract.py",
+      "preimage_sha256": "284fe06fd102809e5d082091b5e49a39b8a4ec66564d10fe8c86a6ec0f04733e",
+      "postimage_sha256": "8f91d9898f4c5e5b4a2eb6498af21bdaf86a7e28eff3f2d1a4804d5e3ee9df34"
+    },
+    {
+      "path": "backend/app/equipment_observation/api/routes.py",
+      "preimage_sha256": "43f1e8b23b6b235777bca89875a6056886fc4b683108f48a5e928eea8084bc98",
+      "postimage_sha256": "aa3319925fa88c673f5067ac077e503484336ab5ab9cc91352a9d66302f541b3"
+    },
+    {
+      "path": "backend/app/equipment_observation/api/write_source_contract.py",
+      "preimage_sha256": "52860d6c861c612cff5dfdbd082c0be0482feb7c4bb866d0d47fa6cb4fff613b",
+      "postimage_sha256": "eae10e402094ee207cf87f33fe2ea1ee79e13bd3ed06834d5a4e861a6472ad8b"
+    },
+    {
+      "path": "backend/app/equipment_observation/models/records.py",
+      "preimage_sha256": "91168200142451f72ecdbafbaeb0f0acc95b6eca3a549e179b1e91a510a2e25d",
+      "postimage_sha256": "d0d2e00ae1a7ecb844a146fc4172d28120869b586469612bc2e1d67fd7c72322"
+    },
+    {
+      "path": "backend/app/equipment_observation/services/async_energy_task_usage.py",
+      "preimage_sha256": null,
+      "postimage_sha256": "35763242fc73f9ab138ccd4b276437698bf5e1503a16c33a05bd30001e424526"
+    },
+    {
+      "path": "backend/app/equipment_observation/services/energy_registered_ingest.py",
+      "preimage_sha256": "cf11e35d1552897f5aee57e676749f3619b37ef3856ef8f02c318003e04d3b4c",
+      "postimage_sha256": "7575af17d91a642640a7806d64499974915ef9159ad532727ee084d7145f0312"
+    },
+    {
+      "path": "backend/app/equipment_observation/services/energy_statistics.py",
+      "preimage_sha256": "af5601fdcc89298f71b8adfae07af0465786c7f746fd8ae905653011df09778c",
+      "postimage_sha256": "c093448044fd8c160b6c1fa3813268bc8a8da0d3378216e23cef5a212c5fab29"
+    },
+    {
+      "path": "backend/tests/test_energy_price_migration.py",
+      "preimage_sha256": "45edae8e2e8cd48bee8d7061290d18a3ab269e64d18113479321f70e91deaa59",
+      "postimage_sha256": "408234a4facd13f9a5cf16e99abdc15289a7aee1834b19ea1ce6b2048702de49"
+    },
+    {
+      "path": "backend/tests/test_energy_public_reads.py",
+      "preimage_sha256": "51b5c6a77cf5e7fdd638a5592cc01c843f715fe5a91411b0579df52c287ddd62",
+      "postimage_sha256": "a9a0a69de7073858d6bb16b01505239516bddc4fa7be5e9c0e1dcbe25ed5b13f"
+    },
+    {
+      "path": "backend/tests/test_energy_task_usage.py",
+      "preimage_sha256": null,
+      "postimage_sha256": "7c955f7fb2774f0f13a42ee8f4364e56af5f1631cd3a0b188e922eb56e287a59"
+    },
+    {
+      "path": "backend/tests/test_equipment_observation_r10_flow.py",
+      "preimage_sha256": "ecd39f2a3044b443a1b81ee031e8403360d3f4db2958f23745d2f0cb9380e57f",
+      "postimage_sha256": "ea5b8e86d4992f5e949c8c07c851ebb9ef8da4f64138f59141a707f5a5c67905"
+    },
+    {
+      "path": "backend/tests/test_openapi_router_tags.py",
+      "preimage_sha256": "6123187136762db4a101d38501e48f5194efac6bc178e1dcdd5e1e5e07976d26",
+      "postimage_sha256": "1cd253fe0a51fe186491819a2428da1eecbde7531b9b9720e2aa60363a0a2d72"
+    },
+    {
+      "path": "backend/tests_mysql/test_energy_task_usage_mysql.py",
+      "preimage_sha256": null,
+      "postimage_sha256": "8e692c354477cf8ac62a973d973996608879d5a7eb79b0e8df4b89d83e37ee4b"
+    },
+    {
+      "path": "contracts/published/http-api/energy-public-reads-v1/README.md",
+      "preimage_sha256": "557b4e8be302feceab848098bc401a20d143a651dc157c2d48e40d46a4525f31",
+      "postimage_sha256": "bc6cf3741cebe50ebc8071ccc45e0329ecd567f8ae520816360efdbc53d9a0eb"
+    },
+    {
+      "path": "contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md",
+      "preimage_sha256": "60b190e688406692313a2fe5dfd81341138d5f0bd20e7356a4bad2345ed1fc8e",
+      "postimage_sha256": "3db35c7eecd3b9c9d6c379d2055beefea5aa83f3b2226a270bac9706d9643240"
+    },
+    {
+      "path": "contracts/published/http-api/energy-public-reads-v1/examples/task-usage.json",
+      "preimage_sha256": null,
+      "postimage_sha256": "b86785e8b9ba41d267f11c3fcec8bc4c122586e186c231e93e822eb319b94237"
+    },
+    {
+      "path": "contracts/published/http-api/energy-public-reads-v1/openapi.json",
+      "preimage_sha256": "5fab02e844e78fde90acd6b4eee83798f6714e85d8bd39a0bfde06511b6f051b",
+      "postimage_sha256": "d2e5ba055a16801c6025fb5aeea032696af3d8389f881e0b44d5e45449a9b9cd"
+    },
+    {
+      "path": "contracts/published/http-api/energy-registered-ingest-v1/README.md",
+      "preimage_sha256": "b0eaa85a2a35ab17de857d42aa2b8acb46b56c6c7bad0d22ea015943767ec7bb",
+      "postimage_sha256": "2a813d4e6e45d7516018c10a842dc1b34f387f3d7912f9ad11d2a7c6903924a2"
+    },
+    {
+      "path": "contracts/published/http-api/energy-registered-ingest-v1/README.zh-CN.md",
+      "preimage_sha256": "3068b12a9ef1ea185abc59d3d0d722c5dc94bc5129e072892355cb907cdf5527",
+      "postimage_sha256": "b53f46550490be8c82ef1e94cc3d63d34e4fccf758ec6d5e1d6e7626bfc65fe5"
+    },
+    {
+      "path": "contracts/published/http-api/energy-registered-ingest-v1/examples/task-batch.json",
+      "preimage_sha256": null,
+      "postimage_sha256": "b1ae014eecf375c5c3adbd5d112d500b7355c8788ad166544ec50173dcc0e485"
+    },
+    {
+      "path": "contracts/published/http-api/energy-registered-ingest-v1/openapi.json",
+      "preimage_sha256": "6cccfca39a6eceed9b13b36cb50903f13e6592b7a113d53be68e3c69cb2dfb65",
+      "postimage_sha256": "d901df872b19a8687420cc10b114d115db8f7784633acec790042a8b3fccd23b"
+    }
+  ]
+}

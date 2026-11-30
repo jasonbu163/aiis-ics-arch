@@ -40,7 +40,8 @@ def test_values_preserve_zero_false_empty_and_type_boundaries():
     assert encode_value(field('string'), '\U0001f600' * 255) == '\U0001f600' * 255
     assert encode_value(field('string', True), None) is None
     assert merge_values({'01':'x','02':'false'}, {'01':None,'03':'0'}) == {'02':'false','03':'0'}
-    for definition, value in ((field('number'), True), (field('number'), 1.00001),
+    assert encode_value(field('number'), 1.00001) == '1.00001'
+    for definition, value in ((field('number'), True), (field('number'), 1.0000000000001),
                               (field('number'), 10000000000), (field('string'), None),
                               (field('string'), '界'*256), (field('string'), '\ud800')):
         with pytest.raises(TaskError) as exc:

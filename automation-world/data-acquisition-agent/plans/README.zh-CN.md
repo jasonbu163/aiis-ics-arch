@@ -6,6 +6,7 @@ DAA 实施任务各有唯一的本地 bundle。这里只链接已存在的角色
 
 | 任务 | 状态 | PM 范围 | Development | Verification |
 | --- | --- | --- | --- | --- |
+| DAA-020 手工录入 DS 点位 | `qa_passed`（r2） · `qa_passed`（r1） | [手工录入 DS 点位](DAA-020-manual-lreal-point/spec.md) | [开发交接](DAA-020-manual-lreal-point/tasks.md) | 独立验证通过，待 Human Owner 最终验收。 [独立验证](DAA-020-manual-lreal-point/checklist.md) |
 | DAA-019 双向 PLC JSON | `qa_passed`（r3 文档）；r2 `qa_blocked` | [r3 规格（收尾）](DAA-019-plc-json-bidirectional/spec.md) | [tasks](DAA-019-plc-json-bidirectional/tasks.md)；`developer_handoff` | [QA2](DAA-019-plc-json-bidirectional/checklist.md)；`qa_blocked`；r3 文档复核 `qa_passed`，待 Human Owner 验收 |
 | DAA-018 点位中英文显示名 | `qa_passed`（r4 文档）；r3 `qa_blocked` | [r4 规格（收尾）](DAA-018-bilingual-point-display-names/spec.md) | [tasks](DAA-018-bilingual-point-display-names/tasks.md)；返工已交接，原生隔离事件已记录 | [checklist](DAA-018-bilingual-point-display-names/checklist.md)；QA1 `qa_failed`，QA2 `qa_blocked`；r4 文档复核 `qa_passed`，待 Human Owner 验收 |
 | DAA-017 按 PLC 导入点位 JSON | `qa_passed`（r5） | [r5 规格](DAA-017-plc-json-import/spec.md) | [tasks](DAA-017-plc-json-import/tasks.md)；返修已交接 | [checklist](DAA-017-plc-json-import/checklist.md)；QA1 `qa_failed`，QA2 `qa_passed`，待 Owner 验收 |

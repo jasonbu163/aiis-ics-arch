@@ -1100,3 +1100,76 @@ async def test_all_consumer_mutations_are_recoverable_on_both_sides_of_commit(ru
                 {'desiredState': 'running'}, 'operation_conflict')
     final = await snapshot()
     assert final['lastConfirmedSeq'] == '1' and final['pending'] is None and final['lease'] is None
+
+
+@pytest.mark.asyncio
+async def test_lreal_preserves_wire_tokens_in_mysql_facts_and_consumer(runtime):
+    from app.plc_facts.v2_domain import RealNumber
+
+    http, schema, now, grant, make_target, _ = runtime
+    plc = 'lreal-source'
+    add_source(schema, plc)
+    document = sample(plc, 1, now)
+    expected = {'double': '1.2345678901234567', 'signed-zero': '-0.0',
+                'large': '1.7976931348623157e+308', 'tiny': '5e-324', 'scientific': '2.000010001E+140'}
+    observed = document['points'][0]['observedAt']
+    document['points'].extend(
+        {'pointId': identity, 'value': 'TOKEN_' + identity, 'dataType': 'LREAL',
+         'quality': 'good', 'observedAt': observed}
+        for identity in expected
+    )
+    document['points'].extend([
+        {'pointId': 'single', 'dataType': 'REAL', 'value': 23.4567, 'quality': 'good', 'observedAt': observed},
+        {'pointId': 'invalid', 'dataType': 'LREAL', 'value': None, 'quality': 'bad',
+         'reason': 'bad_non_finite', 'observedAt': observed},
+    ])
+    raw = bytes_body(document)
+    for identity, token in expected.items():
+        raw = raw.replace(f'"TOKEN_{identity}"'.encode(), token.encode())
+
+    assert response(await push(http, document, raw=raw))['outcome'] == 'created'
+    assert response(await push(http, document, raw=raw))['outcome'] == 'duplicate'
+    response(await push(http, document, raw=raw + b' '), 409, 'plc_facts_v2.sample_content_conflict')
+
+    params = {'plcId': plc, 'dbNumber': 21}
+    history = response(await http.get('/api/v1/acquisition-data/history', params=params))
+    assert len(history['items']) == 1
+    detail = await http.get('/api/v1/acquisition-data/history/' + history['items'][0]['id'])
+    latest = await http.get('/api/v1/acquisition-data/latest', params=params)
+    browse = await http.get('/api/v1/acquisition-data/latest/browse', params=params)
+    consumer = API + '/' + str(uuid4())
+    headers = grant(consumer.rsplit('/', 1)[1], plc)
+    response(await http.put(consumer, json=make_target(plc), headers=headers))
+    leased = await start(http, consumer, headers)
+    response(await http.get(consumer + '/next'), 401, 'acquisition_consumer.authentication_required')
+    read_next = await http.get(consumer + '/next', headers=leased)
+
+    for reply, path in ((detail, ('points',)), (latest, ('items',)), (browse, ('items',)),
+                        (read_next, ('sample', 'points'))):
+        response(reply)
+        items = json.loads(reply.content, parse_float=RealNumber)['data']
+        for key in path:
+            items = items[key]
+        points = {point['pointId']: point for point in items}
+        for identity, token in expected.items():
+            point = points[identity]
+            assert (point['dataType'], point['quality']) == ('LREAL', 'good')
+            assert isinstance(point['value'], RealNumber) and point['value'].token == token
+        assert (points['invalid']['dataType'], points['invalid']['value'], points['invalid']['reason']) == (
+            'LREAL', None, 'bad_non_finite')
+        assert points['single']['value'].token == '23.4567'
+        assert points['zero']['value'] == 0
+
+    assert dict(run_sql(schema, """
+        SELECT CONVERT(point_id USING utf8mb4), JSON_UNQUOTE(value_json)
+        FROM acq_plc_facts_latest
+        WHERE plc_id=%s AND data_type='LREAL' AND quality='good'
+    """, (plc,))) == expected
+    for index, token in enumerate((b'1.8e308', b'-1.8e308', b'NaN', b'"1.25"', b'false', b'null'), 2):
+        rejected = raw.replace(b'1.2345678901234567', token)
+        rejected = rejected.replace(b'"sourceSeq":"1"', f'"sourceSeq":"{index}"'.encode())
+        rejected = rejected.replace(f'"sampleId":"{plc}-g1-1"'.encode(), f'"sampleId":"{plc}-g1-{index}"'.encode())
+        response(await push(http, document, raw=rejected), 422, 'plc_facts_v2.invalid_request')
+    response(await push(http, sample(plc, 20, now, generation='unknown')), 403, 'plc_facts_v2.scope_rejected')
+    assert run_sql(schema, "SELECT COUNT(*) FROM acq_plc_facts_history WHERE plc_id=%s", (plc,)) == ((1,),)
+    assert run_sql(schema, "SELECT COUNT(*) FROM acq_consumption_events WHERE plc_id=%s", (plc,)) == ((1,),)

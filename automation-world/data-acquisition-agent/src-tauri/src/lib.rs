@@ -115,6 +115,8 @@ pub fn run() {
             commands::local_acquisition::daa_get_yaml_migration,
             commands::local_acquisition::daa_retry_yaml_migration,
             commands::local_acquisition::daa_save_draft,
+            commands::local_acquisition::daa_add_manual_point,
+            commands::local_acquisition::daa_add_manual_points,
             commands::local_acquisition::daa_preview_point_names,
             commands::local_acquisition::daa_confirm_point_names,
             commands::local_acquisition::daa_import_sources,

@@ -307,6 +307,7 @@ fn prepare(
         url: url.into(),
         headers: request.headers,
         body: request.body,
+        body_text: None,
         timeout_ms: target["timeoutMs"].as_u64().unwrap_or(5_000),
         receipt: deserialize(&target["receipt"])?,
     })

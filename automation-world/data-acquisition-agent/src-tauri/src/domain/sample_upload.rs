@@ -1,13 +1,15 @@
 //! PLC facts v2 单 DB 样本构造和响应判断；不读写存储、不执行网络。
 use super::{
     facts_canonical as pf, facts_wire,
-    local_configuration::{width, Configuration, LocalResult},
-    local_sample::{CycleManifest, SamplePayload},
+    local_configuration::{
+        acquisition_width, Configuration, LocalResult, RealUploadFormat, UPLOAD_DECIMAL_PLACES,
+    },
+    local_sample::{real32_json, CycleManifest, SamplePayload},
 };
 use chrono::{DateTime, Datelike, Duration, FixedOffset, Months};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
-use std::collections::BTreeSet;
+use serde_json::{Number, Value};
+use std::{borrow::Cow, collections::BTreeSet};
 
 pub(crate) const CONTRACT: &str = "plc-facts/v2";
 pub(crate) const BODY_LIMIT: usize = 524_288;
@@ -160,7 +162,7 @@ struct Point<'a> {
     point_id: &'a str,
     name: &'a str,
     data_type: &'a str,
-    value: &'a Value,
+    value: Cow<'a, Value>,
     quality: &'static str,
     observed_at: &'a str,
     reason: Option<&'a str>,
@@ -333,7 +335,7 @@ pub(crate) fn build_with_identity(
             || fact.definition.id != *id
             || !db_points.iter().any(|p| **p == fact.definition)
             || fact.definition.name.len() > 100
-            || width(&fact.definition.data_type).is_none()
+            || acquisition_width(&fact.definition.data_type).is_none()
         {
             return Err("sample_point_invalid".into());
         }
@@ -349,12 +351,27 @@ pub(crate) fn build_with_identity(
         };
         let mut value = serde_json::to_value(fact).map_err(|_| "encoding_failed")?;
         value["quality"] = Value::String(quality.into());
-        facts_wire::value_check(&value).map_err(|_| "sample_point_invalid")?;
+        facts_wire::value_check_v2(&value).map_err(|_| "sample_point_invalid")?;
+        let kind = fact.definition.data_type.as_str();
+        let value = if quality == "good" && matches!(kind, "REAL" | "LREAL") {
+            match (
+                config.point_upload_decimal_places.get(id),
+                config.real_upload_format,
+            ) {
+                (Some(&places), _) => Cow::Owned(round_float_for_upload(&fact.value, places)?),
+                (None, Some(RealUploadFormat::F32)) if kind == "REAL" => {
+                    Cow::Owned(real32_json(&fact.value).ok_or("sample_point_invalid")?)
+                }
+                (None, _) => Cow::Borrowed(&fact.value),
+            }
+        } else {
+            Cow::Borrowed(&fact.value)
+        };
         points.push(Point {
             point_id: id,
             name: &fact.definition.name,
             data_type: &fact.definition.data_type,
-            value: &fact.value,
+            value,
             quality,
             observed_at: &fact.observed_at,
             reason: fact.reason.as_deref(),
@@ -383,6 +400,51 @@ pub(crate) fn build_with_identity(
         return Err("sample_body_too_large".into());
     }
     Ok(body)
+}
+
+/// 按十进制数字舍入，避免 JSON 序列化时重新出现二进制浮点尾数。
+fn round_float_for_upload(value: &Value, places: u8) -> LocalResult<Value> {
+    if !UPLOAD_DECIMAL_PLACES.contains(&places) {
+        return Err("point_upload_decimal_places_invalid".into());
+    }
+    let mut token = pf::decimal(&value.to_string())?;
+    // 大数的最短科学计数形式已是整数，保留原数字以通过冻结正文的数字限制。
+    if token.len() > 256 && !token.contains('.') {
+        return Ok(value.clone());
+    }
+    let (sign, magnitude) = token
+        .strip_prefix('-')
+        .map_or(("", token.as_str()), |v| ("-", v));
+    let digits = usize::from(places);
+    if let Some((whole, fraction)) = magnitude
+        .split_once('.')
+        .filter(|(_, part)| part.len() > digits)
+    {
+        let (kept, discarded) = fraction.split_at(digits);
+        let fraction: u32 = kept.parse().map_err(|_| "sample_point_invalid")?;
+        let rounded = fraction + u32::from(discarded.as_bytes()[0] >= b'5');
+        token = if rounded == 10_u32.pow(places.into()) {
+            // 进位仅操作十进制整数位，避免浮点二次舍入或整数溢出。
+            let trailing_nines = whole.len() - whole.trim_end_matches('9').len();
+            let digits = whole.len() - trailing_nines;
+            let zeros = "0".repeat(trailing_nines);
+            if digits == 0 {
+                format!("{sign}1{zeros}")
+            } else {
+                let digit = char::from(whole.as_bytes()[digits - 1] + 1);
+                format!("{sign}{}{digit}{zeros}", &whole[..digits - 1])
+            }
+        } else if whole == "0" && rounded == 0 {
+            "0".into()
+        } else {
+            let rounded = format!("{sign}{whole}.{rounded:0digits$}");
+            rounded.trim_end_matches('0').trim_end_matches('.').into()
+        };
+    }
+    token
+        .parse::<Number>()
+        .map(Value::Number)
+        .map_err(|_| "sample_point_invalid".into())
 }
 
 fn wire_time(raw: &str) -> LocalResult<DateTime<FixedOffset>> {
@@ -698,6 +760,55 @@ mod tests {
             deadline(&first).unwrap().to_rfc3339(),
             "2027-02-09T10:00:02.123+08:00"
         );
+    }
+
+    #[test]
+    fn real32_json_uses_shortest_digits_and_reads_back_original_bits() {
+        let example = real32_json(&json!(23.4567_f32 as f64)).unwrap();
+        assert_eq!(example.to_string(), "23.4567");
+        for value in [
+            23.4567,
+            -0.0,
+            f32::from_bits(1),
+            -f32::MIN_POSITIVE,
+            f32::MAX,
+        ] {
+            let stored = json!(value as f64);
+            let output = real32_json(&stored).unwrap();
+            let token = output.as_number().unwrap().as_str();
+            assert_eq!(token.parse::<f32>().unwrap().to_bits(), value.to_bits());
+        }
+        assert!(real32_json(&Value::Null).is_none());
+        assert!(real32_json(&serde_json::from_str("3.5e38").unwrap()).is_none());
+    }
+
+    #[test]
+    fn real_reporting_rounds_decimal_tokens_without_padding() {
+        for (raw, places, expected) in [
+            ("23.45669937133789", 4, "23.4567"),
+            ("23.450000762939453", 4, "23.45"),
+            ("1.25", 1, "1.3"),
+            ("-1.25", 1, "-1.3"),
+            ("-9.99995", 4, "-10"),
+            ("9.999994e-7", 6, "0.000001"),
+            ("-1.401298464324817e-45", 6, "0"),
+            ("23.456789012345", 4, "23.4568"),
+            ("999.9999995", 6, "1000"),
+            ("-199.99995", 4, "-200"),
+            ("5e-324", 6, "0"),
+            ("1.7976931348623157e+308", 6, "1.7976931348623157e+308"),
+            (
+                "3.4028234663852886e38",
+                6,
+                "340282346638528860000000000000000000000",
+            ),
+        ] {
+            let input = serde_json::from_str(raw).unwrap();
+            assert_eq!(
+                round_float_for_upload(&input, places).unwrap().to_string(),
+                expected
+            );
+        }
     }
 
     #[test]

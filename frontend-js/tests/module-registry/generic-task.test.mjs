@@ -927,3 +927,39 @@ test('localized dialog copy has paired keys across both modules', async () => {
   })))
   for (const result of keys) assert.deepEqual(result, keys[0])
 })
+
+test('task editor validates original number input before submitting changed values', async () => {
+  const amount = field('plan_local', 1, 'constructor')
+  const row = { ...details, items: { constructor: 123.1 } }
+  const p = mount(page, 'plan', { api: {
+    getConfig: async () => ({ ...config, fields: [amount] }),
+    detail: async () => row
+  } })
+  try {
+    await p.state.openDetail(row, 'edit')
+    assert.equal(p.state.numberPrecisionError(amount), '')
+    assert.equal(p.state.displayValue(p.state.form.value.items.constructor), '123.1')
+    assert.deepEqual(p.state.changedValues(), { taskNo: row.taskNo })
+
+    // JS Number 已无法保留第六位，仍按输入的原始字符串提示。
+    p.state.trackNumberInput(amount, { target: { value: '9999999999.999991' } })
+    p.state.form.value.items.constructor = 9999999999.99999
+    assert.equal(p.state.numberPrecisionError(amount), 'plan.workflow.dialog.numberPrecision')
+    await p.state.save()
+    assert.equal(p.calls.filter(([name]) => name === 'upsert').length, 0)
+
+    p.state.trackNumberInput(amount, { target: { value: '123.1234500' } })
+    p.state.form.value.items.constructor = 123.12345
+    assert.equal(p.state.numberPrecisionError(amount), '')
+    assert.deepEqual(p.state.changedValues(), { taskNo: row.taskNo, items: { constructor: 123.12345 } })
+
+    p.state.trackNumberInput(amount, { target: { value: '1e-6' } })
+    assert.equal(p.state.numberPrecisionError(amount), 'plan.workflow.dialog.numberPrecision')
+    p.state.clearField(amount)
+    assert.equal(p.state.numberPrecisionError(amount), '')
+    assert.deepEqual(p.state.changedValues(), { taskNo: row.taskNo, items: { constructor: null } })
+    await p.state.newPlan()
+    assert.equal(p.state.form.value.items.constructor, undefined)
+    assert.deepEqual(p.state.changedValues(), { taskNo: '' })
+  } finally { p.close() }
+})

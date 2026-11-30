@@ -22,6 +22,23 @@ pub(crate) struct PointFact {
     pub quality: String,
     pub reason: Option<String>,
 }
+impl PointFact {
+    pub(crate) fn real_display_text(&self) -> Option<String> {
+        if self.quality != "good" {
+            return None;
+        }
+        match self.definition.data_type.as_str() {
+            "REAL" => real32_json(&self.value).map(|value| value.to_string()),
+            "LREAL" => self.value.as_number().map(ToString::to_string),
+            _ => None,
+        }
+    }
+}
+/// 直接将原数字解析为 f32，serde_json 按 binary32 的往返精度输出。
+pub(crate) fn real32_json(value: &Value) -> Option<Value> {
+    let real = value.as_number()?.as_str().parse::<f32>().ok()?;
+    real.is_finite().then(|| Value::from(real))
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ReadTiming {

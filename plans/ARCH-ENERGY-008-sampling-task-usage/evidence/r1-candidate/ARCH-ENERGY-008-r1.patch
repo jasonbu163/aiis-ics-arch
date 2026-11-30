@@ -1,0 +1,1621 @@
+diff --git a/CODE_INDEX.md b/CODE_INDEX.md
+index abee0875f39151ea80b94408a4a7cd5cdc7ceda5..c09b90a7c76b69740eab964f0e137089aab1578a 100644
+--- a/CODE_INDEX.md
++++ b/CODE_INDEX.md
+@@ -41,6 +41,8 @@ source topology or important entrypoints change.
+ - `frontend-js/src/app/energy/components/EnergyWriteSources.vue` — energy configuration write registration tab.
+ - `contracts/published/http-api/energy-registered-ingest-v1/` — token-free batch and Bearer registration contract.
+ - `backend/app/equipment_observation/services/energy_public_reads.py` / `api/energy_public_read_contract.py` — token-free latest and historical sample projection and OpenAPI shapes.
++- `backend/app/equipment_observation/services/async_energy_task_usage.py` — task-attributed usage and boundary checks in one MySQL read view.
++- `backend/tests/test_energy_task_usage.py` / `backend/tests_mysql/test_energy_task_usage_mysql.py` — usage calculation, contract and isolated MySQL coverage.
+ - `backend/tests/test_energy_public_reads.py` / `backend/tests_mysql/test_energy_public_reads_mysql.py` — isolated HTTP, MySQL, pagination and consumer-example checks.
+ - `contracts/published/http-api/energy-public-reads-v1/` — read-only integration contract, OpenAPI, and synthetic examples.
+ - `backend/app/equipment_observation/models/energy_meter.py` — independent persisted meter definitions and read roles.
+@@ -392,5 +394,6 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
+ 
+ - `backend/alembic/versions/20261126_0900_6d2e8c4a1b70_retire_legacy_energy_prices.py` — guarded structural retirement and reviewed DDL resume.
+ - `backend/alembic/versions/20261126_1600_32ab7e787d26_nullable_energy_price_unit.py` — nullable pricing unit with reversible blank normalization.
++- `backend/alembic/versions/20261127_1100_b5a134be681f_energy_sample_task_usage.py` — nullable task attribution and task lookup index for independent energy samples.
+ - `backend/scripts/energy_price_retirement/main.py` — evidence-bound planning and approved transactional cleanup of imported prices.
+ - `backend/app/energy/api/energy_price.py` — shared exact-number and time-parameter parsing for dynamic pricing HTTP.
+diff --git a/backend/alembic/versions/20261127_1100_b5a134be681f_energy_sample_task_usage.py b/backend/alembic/versions/20261127_1100_b5a134be681f_energy_sample_task_usage.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..a19d91c111f43f3ab5c89444ecac3ec3dc1df46e
+--- /dev/null
++++ b/backend/alembic/versions/20261127_1100_b5a134be681f_energy_sample_task_usage.py
+@@ -0,0 +1,70 @@
++"""能耗样本增加可空任务归属与任务索引，保留历史事实和回执。"""
++import os
++
++from alembic import context, op
++from sqlalchemy import text
++
++
++revision = "b5a134be681f"
++down_revision = "32ab7e787d26"
++branch_labels = None
++depends_on = None
++
++_TABLE = "energy_consumption_main"
++_INDEX = "ix_energy_sample_task_meter_time"
++_COLUMNS = ("task_no", "meter_id", "group_key", "observed_at", "id")
++
++
++def _layout(expected_revision):
++    if context.is_offline_mode():
++        raise RuntimeError("energy sample task usage requires online MySQL")
++    db = op.get_bind()
++    if db.dialect.name != "mysql":
++        raise RuntimeError("energy sample task usage requires MySQL")
++    schema = os.environ.get("ENERGY_TASK_USAGE_EXPECTED_SCHEMA")
++    server = os.environ.get("ENERGY_TASK_USAGE_EXPECTED_SERVER_UUID")
++    actual_schema, actual_server = db.execute(text("SELECT DATABASE(), @@server_uuid")).one()
++    if not schema or not server or (schema, server.lower()) != (actual_schema, str(actual_server).lower()):
++        raise RuntimeError("energy sample task usage target identity mismatch")
++    if op.get_context().get_current_heads() != (expected_revision,):
++        raise RuntimeError("energy sample task usage revision mismatch")
++
++    column = db.execute(text("""
++        SELECT COLUMN_TYPE, COLLATION_NAME, IS_NULLABLE, COLUMN_DEFAULT, EXTRA
++        FROM information_schema.COLUMNS
++        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND COLUMN_NAME = 'task_no'
++    """), {"table": _TABLE}).one_or_none()
++    index = db.execute(text("""
++        SELECT COLUMN_NAME, NON_UNIQUE, SUB_PART, COLLATION, IS_VISIBLE, INDEX_TYPE
++        FROM information_schema.STATISTICS
++        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = :table AND INDEX_NAME = :index
++        ORDER BY SEQ_IN_INDEX
++    """), {"table": _TABLE, "index": _INDEX}).all()
++    if column is not None and column != ("varchar(50)", "utf8mb4_bin", "YES", None, ""):
++        raise RuntimeError("unexpected energy sample task column definition")
++    if index and (column is None or index != [(key, 1, None, "A", "YES", "BTREE") for key in _COLUMNS]):
++        raise RuntimeError("unexpected energy sample task index definition")
++    return db, column is not None, bool(index)
++
++
++def upgrade():
++    _, has_column, has_index = _layout(down_revision)
++    if not has_column:
++        op.execute(f"ALTER TABLE {_TABLE} ADD COLUMN task_no VARCHAR(50) COLLATE utf8mb4_bin NULL")
++    if not has_index:
++        op.create_index(_INDEX, _TABLE, list(_COLUMNS))
++
++
++def downgrade():
++    db, has_column, has_index = _layout(revision)
++    if not has_column:
++        return
++    # 持有写锁至结构切换，以免在非空检查与 DROP 之间写入任务号。
++    db.execute(text(f"LOCK TABLES {_TABLE} WRITE"))
++    try:
++        if db.execute(text(f"SELECT 1 FROM {_TABLE} WHERE task_no IS NOT NULL LIMIT 1")).first():
++            raise RuntimeError("energy sample task usage downgrade would discard assigned samples")
++        drop_index = f"DROP INDEX {_INDEX}, " if has_index else ""
++        db.execute(text(f"ALTER TABLE {_TABLE} {drop_index}DROP COLUMN task_no"))
++    finally:
++        db.execute(text("UNLOCK TABLES"))
+diff --git a/backend/app/equipment_observation/README.md b/backend/app/equipment_observation/README.md
+index 7d67fbf71b7d3d700aacbbf5cb7d4300880e3f9d..6f79faf0a9d81de817159a3e790783a5204664c3 100644
+--- a/backend/app/equipment_observation/README.md
++++ b/backend/app/equipment_observation/README.md
+@@ -4,7 +4,7 @@
+ 
+ The manifest registers machine ingestion, human reads and administrator configuration. In r10, SMA, a third party or another authorized program use the same source-independent v2 contract; PLC facts and task-point evidence are not prerequisites. This describes the backend contract, not implementation or operation of a particular SMA or PLC. `sourceRefs` is optional sender-declared metadata, not verified provenance. The published [v1 contract](../../../contracts/published/http-api/equipment-observation-v1/README.md) is historical. The post-retirement source rejects v1 events after identity and scope checks and never replays v1 receipts. Equipment and process requests use the configured database connection. They no longer preflight a global migration revision or target metadata from the private profile. The profile continues to govern business access.
+ 
+-`equipment_main` keeps the latest complete multi-group snapshot per equipment and task; `monitor_main` appends configured historical measurements for a task; `energy_consumption_main` appends independent meter samples without a task. Events supply their original `observedAt`; the server preserves the event time and converts offset-bearing timestamps to the project time zone. Persistent receipts and independent target/event retries provide idempotency as described in the v2 contract. A latest request can clear omitted groups and therefore requires authorization for its full replacement scope.
++`equipment_main` keeps the latest complete multi-group snapshot per equipment and task; `monitor_main` appends configured historical measurements for a task; `energy_consumption_main` appends independent meter samples with optional sender-declared task attribution. Events supply their original `observedAt`; the server preserves the event time and converts offset-bearing timestamps to the project time zone. Persistent receipts and independent target/event retries provide idempotency as described in the v2 contract. A latest request can clear omitted groups and therefore requires authorization for its full replacement scope.
+ 
+ Equipment and process observations share the `observation_metric_*` configuration tables and write receipts to `observation_ingest_receipts`. Meter samples use `energy_ingest_receipts` independently. The migration preserves existing IDs and retry results.
+ 
+@@ -21,3 +21,5 @@ The energy integration surface also exposes token-free GETs for the latest sampl
+ Energy administrators can add or update meter names and read roles. Apply the guarded `9e0c5d41b7a2` migration before adopting this service revision. Supply `ENERGY_METER_EXPECTED_SCHEMA` and `ENERGY_METER_EXPECTED_SERVER_UUID` for the independently approved target. Unedited profile meters remain available under their original scopes. [Energy meter management](../../../contracts/published/http-api/energy-meters-v1/README.md)
+ 
+ Energy curve groups save an ordered list of numeric metrics for one meter and sampling group. The existing meter scopes govern management and statistics reads. Apply `af6d8b2c4e90` after `9e0c5d41b7a2` on an independently approved target and supply `ENERGY_CURVE_EXPECTED_SCHEMA` and `ENERGY_CURVE_EXPECTED_SERVER_UUID`. The migration adds one configuration table. Keep it when rolling back application code. [Energy curve groups contract](../../../contracts/published/http-api/energy-curve-groups-v1/README.md)
++
++Registered energy samples can carry one optional task number per batch. The public task-usage GET reads the stored attribution and current metric rules. Adopt migration `b5a134be681f` after `32ab7e787d26` on the independently approved target before starting this backend version. Set `ENERGY_TASK_USAGE_EXPECTED_SCHEMA` and `ENERGY_TASK_USAGE_EXPECTED_SERVER_UUID` for the Alembic operation. The migration preserves unassigned history. Keep the new structure when rolling back application code.
+diff --git a/backend/app/equipment_observation/README.zh-CN.md b/backend/app/equipment_observation/README.zh-CN.md
+index 64455a498816291382d6be3d1466c0b508413afd..cc4e00704f1ed51ee2415f1b60bfc8cff48c4dab 100644
+--- a/backend/app/equipment_observation/README.zh-CN.md
++++ b/backend/app/equipment_observation/README.zh-CN.md
+@@ -4,7 +4,7 @@
+ 
+ 本模块通过 manifest 注册机器写入、人工查询和管理员配置。r10 中，SMA、第三方或其他获授权程序使用同一套与来源无关的 v2 合同；PLC 事实和任务点证据不再是前置条件。这里说明的是后端合同，不代表某个 SMA 或 PLC 已实现接入。`sourceRefs` 是发送方可选声明的元数据，后端不验证其血缘。已发布的 [v1 合同](../../../contracts/published/http-api/equipment-observation-v1/README.zh-CN.md) 保留为历史记录。清退版本在校验身份和授权范围后明确拒绝旧 v1 事件，且不重放旧回执。设备状态和过程监控使用已配置的数据库连接，日常请求不再预检全库迁移版本或私有 profile 中的目标元数据。私有 profile 继续约束业务权限，
+ 
+-`equipment_main` 按设备和任务保存最新的多区域完整快照；`monitor_main` 为任务追加配置为留存的过程数据；`energy_consumption_main` 为表计追加独立能耗样本，不依赖任务。事件须传入真实 `observedAt`；服务端保留事件时间，并将带偏移的时间转换为项目时区。持久回执和按目标／事件独立重试的规则以 v2 合同为准。实时整包会清除未包含的区域，写入方必须具有完整覆盖范围的权限。
++`equipment_main` 按设备和任务保存最新的多区域完整快照；`monitor_main` 为任务追加配置为留存的过程数据；`energy_consumption_main` 为表计追加独立能耗样本，可保留发送方声明的任务号。事件须传入真实 `observedAt`；服务端保留事件时间，并将带偏移的时间转换为项目时区。持久回执和按目标／事件独立重试的规则以 v2 合同为准。实时整包会清除未包含的区域，写入方必须具有完整覆盖范围的权限。
+ 
+ 设备和过程共用 `observation_metric_*` 配置表，写入回执保存到 `observation_ingest_receipts`。表计样本独立使用 `energy_ingest_receipts`。迁移保留原 ID 和重试结果。
+ 
+@@ -21,3 +21,5 @@
+ 管理员可以新增表计、修改名称和可读角色。采用本服务版本前，应在独立批准的目标库应用受保护迁移 `9e0c5d41b7a2`，执行时显式指定 `ENERGY_METER_EXPECTED_SCHEMA` 和 `ENERGY_METER_EXPECTED_SERVER_UUID`。尚未编辑的 profile 表计继续沿用原名称和角色范围。[能耗表计管理](../../../contracts/published/http-api/energy-meters-v1/README.zh-CN.md)
+ 
+ 能耗曲线组保存一块表计、一个采样组下的有序数值指标。配置和统计读取沿用表计范围。应用迁移时，对独立获批的目标从 `9e0c5d41b7a2` 升至 `af6d8b2c4e90`，指定 `ENERGY_CURVE_EXPECTED_SCHEMA` 和 `ENERGY_CURVE_EXPECTED_SERVER_UUID`。迁移增加一张配置表，应用代码回退时保留该表。[能耗曲线组接口合同](../../../contracts/published/http-api/energy-curve-groups-v1/README.zh-CN.md)
++
++能耗登记写入可为整包样本提供一个任务号。公有任务用量接口读取已保存的归属和当前指标规则。采用此后端前，先在独立获批的目标库上从 `32ab7e787d26` 执行 `b5a134be681f`，为 Alembic 提供 `ENERGY_TASK_USAGE_EXPECTED_SCHEMA` 和 `ENERGY_TASK_USAGE_EXPECTED_SERVER_UUID`。历史样本保留且归属为空。应用回退时保留新结构。
+diff --git a/backend/app/equipment_observation/api/energy_public_read_contract.py b/backend/app/equipment_observation/api/energy_public_read_contract.py
+index 17d8c3806ee3bea1f31995b26ae9fc6548a8ad76..4a1f631e1ba54eaea2aad418ee4eeefd3e7decd0 100644
+--- a/backend/app/equipment_observation/api/energy_public_read_contract.py
++++ b/backend/app/equipment_observation/api/energy_public_read_contract.py
+@@ -43,3 +43,33 @@ ENERGY_HISTORY_READ = _contract(
+     pageSize={"type": "integer", "minimum": 1, "maximum": 100},
+     totalPages={"type": "integer", "minimum": 0},
+ )
++
++
++_TASK = {"type": "string", "pattern": "^[A-Z0-9_.-]{1,50}$"}
++_NULLABLE_TIME = {"type": ["string", "null"], "format": "date-time"}
++_USAGE_FIELDS = {
++    "meterId": {"type": "string"}, "groupKey": {"type": "string"}, "metricKey": {"type": "string"},
++    "measurementMode": {"enum": ["cumulative", "interval", "instantaneous"]}, "unit": {"type": ["string", "null"]},
++    "state": {"enum": ["observed", "incomplete", "reading"]},
++    "reason": {"enum": [
++        None, "instantaneous_not_usage", "unit_unknown", "insufficient_samples", "task_boundary",
++        "continuity_unknown", "gap_rule_unknown", "bad_or_missing_sample", "same_time_conflict",
++        "sample_gap", "counter_decreased", "interval_overlap", "interval_gap", "amount_out_of_range",
++    ]},
++    "amount": {"type": ["number", "null"]}, "from": _NULLABLE_TIME, "to": _NULLABLE_TIME,
++    "latest": {"type": ["number", "null"]}, "latestObservedAt": _NULLABLE_TIME,
++}
++
++ENERGY_TASK_USAGE_READ = {
++    "200": _response(200, "Observed energy usage by task", {
++        "type": "object", "additionalProperties": False, "required": ["taskNo", "items"],
++        "properties": {"taskNo": _TASK, "items": {"type": "array", "items": {
++            "type": "object", "additionalProperties": False,
++            "required": list(_USAGE_FIELDS), "properties": _USAGE_FIELDS,
++        }}},
++    }),
++    "422": _response(422, "Invalid task usage query", {
++        "enum": ["equipment_observation.invalid_request", "equipment_observation.invalid_task"],
++    }),
++    "503": _response(503, "Energy data unavailable", {"const": "equipment_observation.not_ready"}),
++}
+diff --git a/backend/app/equipment_observation/api/routes.py b/backend/app/equipment_observation/api/routes.py
+index 22f242dfe331c2ed96457405664345e32c54dfc7..f9ed8408b2f7a999ac023c4f94098749f03a46b7 100644
+--- a/backend/app/equipment_observation/api/routes.py
++++ b/backend/app/equipment_observation/api/routes.py
+@@ -23,13 +23,13 @@ from ..machine_openapi import request_body
+ from ..profile import allowed_meter, authenticate, get_profile, permitted_energy, require_energy_target
+ from ..schemas import (Card, CardPatch, Curve, CurvePatch, EnergyMetric as EnergyMetricInput,
+                        EnergyMetricPatch, Group, GroupPatch, HistoryReview, Metric, MetricPatch, Remark, Slot, SlotPatch)
+-from ..services import (async_energy_curve_groups, configuration, energy_meters, energy_public_reads, energy_reads, energy_registered_ingest, energy_write_sources,
++from ..services import (async_energy_curve_groups, async_energy_task_usage, configuration, energy_meters, energy_public_reads, energy_reads, energy_registered_ingest, energy_write_sources,
+                         ingest_v2, reads, registered_ingest, write_sources)
+ from .energy_curve_contract import (CURVE_ERRORS, EnergyCurveCreate, EnergyCurveError, EnergyCurveListResponse,
+                                     EnergyCurvePatch, EnergyCurveResponse)
+ from .energy_meter_contract import (CreateEnergyMeter, EnergyMeterError, EnergyMeterListResponse,
+                                     EnergyMeterResponse, METER_CHANGE_ERRORS, METER_READ_ERRORS, PatchEnergyMeter)
+-from .energy_public_read_contract import ENERGY_HISTORY_READ, LATEST_ENERGY_READ
++from .energy_public_read_contract import ENERGY_HISTORY_READ, ENERGY_TASK_USAGE_READ, LATEST_ENERGY_READ
+ from .write_source_contract import CreateWriteSource, ENERGY_WRITE_REQUEST, PatchWriteSource, WRITE_REQUEST
+ 
+ 
+@@ -43,10 +43,11 @@ class ObservationRoute(APIRoute):
+         handler = super().get_route_handler()
+         path = self.path
+         is_energy = "/energy/" in path
++        is_task_usage = path.endswith("/integration/energy/task-usage")
+         async def protected(request):
+-            public_energy_read = request.method == "GET" and path.endswith(
++            public_energy_read = request.method == "GET" and (is_task_usage or path.endswith(
+                 ("/integration/energy/latest", "/integration/energy/samples")
+-            )
++            ))
+             curve_route = is_energy and "/curve-configs" in path
+             stable_validation = (public_energy_read or curve_route
+                                  or path.endswith(("/integration/observations", "/integration/observations/latest"))
+@@ -86,6 +87,10 @@ class ObservationRoute(APIRoute):
+                 return JSONResponse(status_code=exc.status, content={"code": exc.status, "message": code,
+                                     "data": None, "errorCode": code},
+                                     headers={"WWW-Authenticate": "Bearer"} if exc.status == 401 else None)
++            finally:
++                if is_task_usage:
++                    # Uvicorn 在 ASGI 响应开始时从 scope 生成访问日志。
++                    request.scope["query_string"] = b""
+         return protected
+ 
+ 
+@@ -250,6 +255,16 @@ async def public_energy_history(meter: str = Query(alias="meterId", min_length=1
+     return response(await energy_public_reads.history(db, energy_profile(), meter, group, start, end, page, size))
+ 
+ 
++@router.get("/integration/energy/task-usage", responses=ENERGY_TASK_USAGE_READ, openapi_extra={"security": []},
++            summary="Public — Get observed energy usage by task")
++async def public_energy_task_usage(task: str = Query(alias="taskNo"),
++                                   meter: str | None = Query(None, alias="meterId", min_length=1, max_length=64),
++                                   group: str | None = Query(None, alias="groupKey", min_length=1, max_length=64),
++                                   metric: str | None = Query(None, alias="metricKey", min_length=1, max_length=64),
++                                   db: AsyncSession = Depends(get_db)):
++    return response(await async_energy_task_usage.summarize(db, energy_profile(), task, meter, group, metric))
++
++
+ @router.post("/integration/observations", openapi_extra=WRITE_REQUEST)
+ async def write_observation(request: Request, db: AsyncSession = Depends(get_db)):
+     document = await strict_body(request, decimal_only=True)
+diff --git a/backend/app/equipment_observation/api/write_source_contract.py b/backend/app/equipment_observation/api/write_source_contract.py
+index 7426aaf7d29282f77eb5bff27f8f076012eb52f9..32c3432fcf0533d6094d6bd7c31b2b3a3048e8ee 100644
+--- a/backend/app/equipment_observation/api/write_source_contract.py
++++ b/backend/app/equipment_observation/api/write_source_contract.py
+@@ -56,6 +56,7 @@ ENERGY_WRITE_REQUEST = {
+         "properties": {
+             "sourceKey": {"type": "string", "pattern": SOURCE_PATTERN},
+             "target": {"const": "energy"},
++            "taskNo": {"type": ["string", "null"], "description": "Optional ASCII task number. Trim and uppercase to match [A-Z0-9_.-]{1,50}."},
+             "observedAt": {"type": "string", "format": "date-time"},
+             "items": {"type": "object", "minProperties": 1, "additionalProperties": {
+                 "type": "object", "minProperties": 1, "additionalProperties": _ENERGY_GROUP,
+diff --git a/backend/app/equipment_observation/models/records.py b/backend/app/equipment_observation/models/records.py
+index f16b6c8809cb3dc0e8a0d42faafdb1990e4c1dd7..bec3469f417ac846be2898c044c6b875cb24efaa 100644
+--- a/backend/app/equipment_observation/models/records.py
++++ b/backend/app/equipment_observation/models/records.py
+@@ -169,6 +169,7 @@ class EnergySample(Base):
+     meter_id = Column(String(64, collation="utf8mb4_bin"), nullable=False)
+     group_key = Column(String(64, collation="utf8mb4_bin"), nullable=False)
+     observed_at = Column(DATETIME(fsp=6), nullable=False)
++    task_no = Column(String(50, collation="utf8mb4_bin"))
+     quality = Column(String(16), nullable=False)
+     interval_start_at = Column(DATETIME(fsp=6))
+     interval_end_at = Column(DATETIME(fsp=6))
+@@ -180,5 +181,6 @@ class EnergySample(Base):
+     updated_at = Column(DATETIME(fsp=6), nullable=False, server_default=STAMP, onupdate=func.now(6))
+     __table_args__ = (
+         Index("ix_energy_sample_meter_time", "meter_id", "group_key", "observed_at", "id"),
++        Index("ix_energy_sample_task_meter_time", "task_no", "meter_id", "group_key", "observed_at", "id"),
+         CheckConstraint("review_mark IS NULL OR review_mark IN ('abnormal','reviewed')", name="ck_energy_review_mark"),
+     )
+diff --git a/backend/app/equipment_observation/services/async_energy_task_usage.py b/backend/app/equipment_observation/services/async_energy_task_usage.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..5735d8af307199c7c8a23178909737b37bb67920
+--- /dev/null
++++ b/backend/app/equipment_observation/services/async_energy_task_usage.py
+@@ -0,0 +1,153 @@
++"""按任务汇总表计指标，在一条语句内读取计量配置与边界事实。"""
++from collections import defaultdict
++from decimal import localcontext
++
++from sqlalchemy import and_, case, func, literal, or_, select
++
++from ..domain import ObservationError, identifier, task_no, wire_time
++from ..models import EnergyMetric, EnergySample
++from . import energy_statistics, v2_domain
++from .guard import verify_energy_target
++
++
++def _snapshot_query(task, meter, group, metric):
++    sample, config = EnergySample, EnergyMetric
++    scope = [sample.task_no == task]
++    for column, value in ((sample.meter_id, meter), (sample.group_key, group)):
++        if value is not None:
++            scope.extend((column == value, func.length(column) == len(value.encode("utf-8"))))
++    bounds = select(
++        sample.meter_id, sample.group_key,
++        func.min(sample.observed_at).label("first_at"), func.max(sample.observed_at).label("last_at"),
++        func.min(case((sample.interval_start_at < sample.interval_end_at, sample.interval_start_at))).label("left_at"),
++        func.max(case((sample.interval_start_at < sample.interval_end_at, sample.interval_end_at))).label("right_at"),
++    ).where(*scope).group_by(sample.meter_id, sample.group_key).cte("task_bounds")
++
++    def same_group(model):
++        return and_(model.meter_id == bounds.c.meter_id, model.group_key == bounds.c.group_key)
++
++    # 任务号索引读取本任务事实，表计时间索引定位可能的外部冲突。
++    windows = or_(sample.observed_at.between(bounds.c.first_at, bounds.c.last_at),
++                  and_(sample.interval_start_at < bounds.c.right_at,
++                       sample.interval_end_at > bounds.c.left_at))
++    sample_fields = (
++        sample.id, sample.task_no, sample.observed_at, sample.quality,
++        sample.interval_start_at, sample.interval_end_at, sample.local_values,
++    )
++    config_fields = (config.metric_key, config.slot_no, config.measurement_mode, config.unit, config.rules)
++    samples = select(
++        sample.meter_id, sample.group_key, *sample_fields,
++        *(literal(None, type_=column.type).label(column.key) for column in config_fields),
++    )
++    relevant_samples = samples.where(*scope)
++    other_samples = samples.join(bounds, same_group(sample)).where(
++        or_(sample.task_no.is_(None), sample.task_no != task), windows,
++    )
++    # UNION ALL 使配置与样本共享 MySQL 的语句快照，同时避免指标和历史行的笛卡尔积。
++    configs = select(config.meter_id, config.group_key, *(literal(None) for _ in sample_fields),
++                     *config_fields).join(bounds, same_group(config))
++    if metric is not None:
++        configs = configs.where(config.metric_key == metric, func.length(config.metric_key) == len(metric.encode("utf-8")))
++    return relevant_samples.union_all(other_samples, configs)
++
++
++def _series(samples, slot):
++    rows = []
++    for sample in samples:
++        value = sample.local_values.get(slot)
++        rows.append({"observedAt": sample.observed_at, "recordId": sample.id, "quality": sample.quality,
++                     "intervalStartAt": sample.interval_start_at, "intervalEndAt": sample.interval_end_at,
++                     "value": value if type(value) in (int, float) else None})
++    return rows
++
++
++def _has_interval(row):
++    start, end = row["intervalStartAt"], row["intervalEndAt"]
++    return start is not None and end is not None and start < end
++
++
++def _overlaps(row, start, end):
++    return _has_interval(row) and row["intervalStartAt"] < end and row["intervalEndAt"] > start
++
++
++def _usage(config, rows, others):
++    mode, unit = config.measurement_mode, config.unit
++    if mode == "instantaneous":
++        return "instantaneous_not_usage", None, None, None
++    if not unit:
++        return "unit_unknown", None, None, None
++    if mode == "cumulative":
++        start, end = rows[0]["observedAt"], rows[-1]["observedAt"]
++        if start == end:
++            return "insufficient_samples", None, None, None
++        if any(start <= row.observed_at <= end for row in others):
++            return "task_boundary", None, None, None
++    else:
++        valued = [row for row in rows if row["value"] is not None]
++        intervals = [row for row in valued if _has_interval(row)]
++        if not intervals:
++            return "bad_or_missing_sample", None, None, None
++        start = min(row["intervalStartAt"] for row in intervals)
++        end = max(row["intervalEndAt"] for row in intervals)
++        slot = f"{config.slot_no:02d}"
++        if any(type(row.local_values.get(slot)) in (int, float)
++               and row.interval_start_at is not None and row.interval_end_at is not None
++               and row.interval_start_at < row.interval_end_at
++               and row.interval_start_at < end and row.interval_end_at > start for row in others):
++            return "task_boundary", None, None, None
++        if len(valued) != len(intervals) or any(row["value"] is None and _overlaps(row, start, end) for row in rows):
++            return "bad_or_missing_sample", None, None, None
++    # binary64 的十进制表示覆盖约 633 个数量级，保留求和及相减的有效尾数。
++    with localcontext() as ctx:
++        ctx.prec = 700
++        summary = energy_statistics.summarize(mode, unit, rows, start, end, config.rules or {})
++    if summary["reason"] is not None:
++        return summary["reason"], None, None, None
++    try:
++        amount = v2_domain.scalar(summary["amount"], "number")
++    except ObservationError:
++        return "amount_out_of_range", None, None, None
++    return None, amount, start, end
++
++
++def _item(config, samples, others):
++    rows = _series(samples, f"{config.slot_no:02d}")
++    if not any(row["value"] is not None for row in rows):
++        return None
++    latest, _ = energy_statistics.latest_reading(rows)
++    reason, amount, start, end = _usage(config, rows, others)
++    state = "incomplete" if reason else "observed"
++    if config.measurement_mode == "instantaneous":
++        state = "reading"
++    return {
++        "meterId": config.meter_id, "groupKey": config.group_key, "metricKey": config.metric_key,
++        "measurementMode": config.measurement_mode, "unit": config.unit or None, "state": state, "reason": reason,
++        "amount": amount, "from": wire_time(start), "to": wire_time(end),
++        "latest": v2_domain.scalar(latest, "number") if latest is not None else None,
++        "latestObservedAt": wire_time(rows[-1]["observedAt"]) if latest is not None else None,
++    }
++
++
++async def summarize(db, profile, task, meter, group, metric):
++    task = task_no(task)
++    meter, group, metric = (identifier(value) if value is not None else None for value in (meter, group, metric))
++    await verify_energy_target(db, profile["target"])
++    rows = (await db.execute(_snapshot_query(task, meter, group, metric))).all()
++    own, other, configs = defaultdict(list), defaultdict(list), []
++    for row in rows:
++        key = row.meter_id, row.group_key
++        if row.id is None:
++            configs.append(row)
++        else:
++            (own if row.task_no == task else other)[key].append(row)
++    for samples in own.values():
++        samples.sort(key=lambda row: (row.observed_at, row.id))
++    items = []
++    for config in sorted(configs, key=lambda row: tuple(
++        value.encode("utf-8") for value in (row.meter_id, row.group_key, row.metric_key)
++    )):
++        key = config.meter_id, config.group_key
++        item = _item(config, own[key], other[key])
++        if item is not None:
++            items.append(item)
++    return {"taskNo": task, "items": items}
+diff --git a/backend/app/equipment_observation/services/energy_registered_ingest.py b/backend/app/equipment_observation/services/energy_registered_ingest.py
+index ecb96342fb224022a9763771eea3d813e404efdc..ea62f5433aea7e0a272f48260ab92c05ebdc50ff 100644
+--- a/backend/app/equipment_observation/services/energy_registered_ingest.py
++++ b/backend/app/equipment_observation/services/energy_registered_ingest.py
+@@ -6,7 +6,7 @@ from sqlalchemy.exc import DBAPIError
+ 
+ from common.integration.canonical import canonical_bytes
+ from common.integration.envelope import fact_time
+-from ..domain import ObservationError, identifier, reject, wire_time
++from ..domain import ObservationError, identifier, reject, task_no, wire_time
+ from ..models import EnergyMetric, EnergyReceipt, EnergySample
+ from . import energy_write_sources, v2_domain
+ from .energy_meters import catalog
+@@ -16,6 +16,7 @@ from .write_sources import commit, source_key
+ 
+ CONTRACT_VERSION = "aiis.energy-registered/v1"
+ RESULT_VERSION = "r1"
++_REQUIRED_FIELDS = {"sourceKey", "target", "observedAt", "items"}
+ _GROUP_FIELDS = {"values", "quality", "intervalStartAt", "intervalEndAt"}
+ 
+ 
+@@ -27,11 +28,14 @@ def _time(value, reason):
+ 
+ 
+ def normalize(document):
+-    if (not isinstance(document, dict) or set(document) != {"sourceKey", "target", "observedAt", "items"}
++    if (not isinstance(document, dict) or set(document) - {"taskNo"} != _REQUIRED_FIELDS
+             or document["target"] != "energy"):
+         reject()
+     key = source_key(document["sourceKey"])
+     when = _time(document["observedAt"], "invalid_observed_at")
++    task = document.get("taskNo")
++    if task is not None:
++        task = task_no(task)
+     items = document["items"]
+     if not isinstance(items, dict) or not items:
+         reject("values")
+@@ -68,6 +72,8 @@ def normalize(document):
+                                             "intervalStartAt": wire_time(start), "intervalEndAt": wire_time(end)}
+     stamp = wire_time(when)
+     result = {"sourceKey": key, "target": "energy", "observedAt": stamp}
++    if task is not None:
++        result["taskNo"] = task
+     try:
+         digest = hashlib.sha256(canonical_bytes(dict(result, items=canonical_items))).digest()
+     except (ValueError, TypeError, UnicodeError):
+@@ -95,6 +101,7 @@ async def _validated_samples(db, meters, groups):
+ 
+ async def submit(db, profile, document):
+     result, when, digest, event_id, groups = normalize(document)
++    task = result.pop("taskNo", None)
+     for attempt in range(3):
+         try:
+             await verify_energy_target(db, profile["target"])
+@@ -128,7 +135,7 @@ async def submit(db, profile, document):
+                         config.first_used_at = now
+                 samples.append(EnergySample(meter_id=meter, group_key=group, observed_at=when,
+                                             interval_start_at=item["start"], interval_end_at=item["end"],
+-                                            quality=item["quality"], local_values=values, ingest_receipt_id=receipt.id,
++                                            quality=item["quality"], task_no=task, local_values=values, ingest_receipt_id=receipt.id,
+                                             created_at=now, updated_at=now))
+             db.add_all(samples)
+             await db.flush()
+diff --git a/backend/app/equipment_observation/services/energy_statistics.py b/backend/app/equipment_observation/services/energy_statistics.py
+index dbf0cdb21b93ba6bc61b308d6e212653936b8f6b..c1ba064736cc17191b3be1d97314e50df97e4c95 100644
+--- a/backend/app/equipment_observation/services/energy_statistics.py
++++ b/backend/app/equipment_observation/services/energy_statistics.py
+@@ -16,11 +16,8 @@ def _value(value):
+         return None
+ 
+ 
+-def summarize(mode, unit, rows, start, end, rules):
+-    """rows 为单一表计、单一组、单一指标的已解码原始事件。"""
+-    if start >= end:
+-        raise ValueError("invalid interval")
+-    ordered = sorted(rows, key=lambda row: row["observedAt"])
++def latest_reading(ordered):
++    """读取最后采集时刻的读数。调用方已按采集时刻排序。"""
+     latest, latest_state = None, "missing"
+     if ordered:
+         last_time = ordered[-1]["observedAt"]
+@@ -32,6 +29,15 @@ def summarize(mode, unit, rows, start, end, rules):
+             latest_state = "conflict"
+         else:
+             latest, latest_state = values[0], "known"
++    return latest, latest_state
++
++
++def summarize(mode, unit, rows, start, end, rules):
++    """rows 为单一表计、单一组、单一指标的已解码原始事件。"""
++    if start >= end:
++        raise ValueError("invalid interval")
++    ordered = sorted(rows, key=lambda row: row["observedAt"])
++    latest, latest_state = latest_reading(ordered)
+     if mode == "instantaneous":
+         return {"state": "reading", "reason": "instantaneous_not_usage", "amount": None,
+                 "latest": latest, "latestState": latest_state}
+@@ -68,7 +74,7 @@ def summarize(mode, unit, rows, start, end, rules):
+         intervals = [row for row in ordered if row.get("intervalStartAt") is not None
+                      and row.get("intervalEndAt") is not None
+                      and row["intervalStartAt"] < end and row["intervalEndAt"] > start]
+-        intervals.sort(key=lambda row: (row["intervalStartAt"], row["intervalEndAt"]))
++        intervals.sort(key=lambda row: (row["intervalStartAt"], row["intervalEndAt"], row.get("recordId", 0)))
+         cursor, amount = start, Decimal(0)
+         for row in intervals:
+             left, right = row["intervalStartAt"], row["intervalEndAt"]
+diff --git a/backend/tests/test_energy_price_migration.py b/backend/tests/test_energy_price_migration.py
+index ca4b8f5e4f0a2f5d6688d9518c95679912e99f50..278ae9a89fbeed102f7c9a5a5638656c961039b3 100644
+--- a/backend/tests/test_energy_price_migration.py
++++ b/backend/tests/test_energy_price_migration.py
+@@ -100,7 +100,9 @@ def test_pricing_revision_layout_matches_runtime_models():
+     assert successor.down_revision == module.revision
+     nullable_unit = load_price(VERSIONS_DIR / "20261126_1600_32ab7e787d26_nullable_energy_price_unit.py")
+     assert nullable_unit.down_revision == successor.revision
+-    assert ScriptDirectory.from_config(Config("alembic.ini")).get_heads() == [nullable_unit.revision]
++    graph = ScriptDirectory.from_config(Config("alembic.ini"))
++    assert graph.get_heads() == ["b5a134be681f"]
++    assert graph.get_revision("b5a134be681f").down_revision == nullable_unit.revision
+     from sqlalchemy.dialects.mysql import dialect
+     from sqlalchemy.schema import CreateTable
+ 
+diff --git a/backend/tests/test_energy_public_reads.py b/backend/tests/test_energy_public_reads.py
+index b4cd0a9eb51a69a8d4186634b5f0c2730deb02b8..044e3f01d27af79e1c9e065d05f8321de5cd3f5f 100644
+--- a/backend/tests/test_energy_public_reads.py
++++ b/backend/tests/test_energy_public_reads.py
+@@ -155,7 +155,7 @@ def test_public_openapi_snapshot_and_sample_vectors():
+     runtime = app.openapi()["paths"]
+     published = json.loads((CONTRACT / "openapi.json").read_text(encoding="utf-8"))
+     assert published["servers"] == [{"url": "/api/v1"}]
+-    assert set(published["paths"]) == {LATEST, HISTORY}
++    assert set(published["paths"]) == {LATEST, HISTORY, "/integration/energy/task-usage"}
+     for path in (LATEST, HISTORY):
+         operation = runtime["/api/v1" + path]["get"]
+         assert published["paths"][path] == {"get": operation}
+diff --git a/backend/tests/test_energy_task_usage.py b/backend/tests/test_energy_task_usage.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..beb9fc3d6cbd1e4fc64ddb203d9a773190464d3f
+--- /dev/null
++++ b/backend/tests/test_energy_task_usage.py
+@@ -0,0 +1,149 @@
++"""能耗任务用量的纯规则、请求规范化和发布合同自检。"""
++from datetime import datetime, timedelta
++from decimal import Decimal
++from pathlib import Path
++from types import SimpleNamespace
++import json
++
++from fastapi import FastAPI
++import pytest
++
++from app.equipment_observation.api.routes import router
++from app.equipment_observation.domain import ObservationError
++from app.equipment_observation.services.async_energy_task_usage import _item
++from app.equipment_observation.services.energy_registered_ingest import normalize
++
++
++pytestmark = pytest.mark.no_db
++BASE = datetime(2026, 11, 27, 11)
++CONTRACTS = Path(__file__).resolve().parents[2] / "contracts/published/http-api"
++TASK_USAGE = "/integration/energy/task-usage"
++REGISTERED = "/integration/energy/registered-samples"
++
++
++def stamp(minute):
++    return BASE + timedelta(minutes=minute)
++
++
++def sample(minute, value, *, quality="good", span=None, record_id=0):
++    left, right = span if span is not None else (None, None)
++    return SimpleNamespace(id=record_id, observed_at=stamp(minute), quality=quality,
++                           interval_start_at=stamp(left) if left is not None else None,
++                           interval_end_at=stamp(right) if right is not None else None,
++                           local_values={} if value is None else {"01": value})
++
++
++def metric(mode, *, unit="kWh", rules=None):
++    return SimpleNamespace(meter_id="meter-01", group_key="electricity", metric_key="totalEnergy",
++                           measurement_mode=mode, slot_no=1, unit=unit,
++                           rules={"continuityConfirmed": True, "maxGapSeconds": 120} if rules is None else rules)
++
++
++@pytest.mark.parametrize(("rows", "others", "rules", "reason", "amount", "latest"), [
++    ([sample(1, 1000), sample(3, 1010)], [], None, None, 10, 1010),
++    ([sample(1, 1000), sample(2, 1000)], [], None, None, 0, 1000),
++    ([sample(1, 1000)], [], None, "insufficient_samples", None, 1000),
++    ([sample(1, 1000), sample(1, 1000), sample(2, 1010)], [], None, None, 10, 1010),
++    ([sample(1, 1000), sample(1, 1001), sample(2, 1010)], [], None, "same_time_conflict", None, 1010),
++    ([sample(1, 1000), sample(2, 1010), sample(2, 1011)], [], None, "same_time_conflict", None, None),
++    ([sample(1, 1000), sample(2, 999)], [], None, "counter_decreased", None, 999),
++    ([sample(1, 1000), sample(2, 1001, quality="unknown")], [], None, "bad_or_missing_sample", None, None),
++    ([sample(1, 1000), sample(2, None)], [], None, "bad_or_missing_sample", None, None),
++    ([sample(1, 1000), sample(2, 1001)], [], {}, "continuity_unknown", None, 1001),
++    ([sample(1, 1000), sample(2, 1001)], [], {"continuityConfirmed": True}, "gap_rule_unknown", None, 1001),
++    ([sample(1, 1000), sample(4, 1001)], [], None, "sample_gap", None, 1001),
++    ([sample(1, 1000), sample(3, 1010)], [sample(1, None)], None, "task_boundary", None, 1010),
++])
++def test_cumulative(rows, others, rules, reason, amount, latest):
++    item = _item(metric("cumulative", rules=rules), rows, others)
++    assert (item["reason"], item["amount"], item["latest"]) == (reason, amount, latest)
++    assert (item["from"] is not None, item["to"] is not None) == (amount is not None,) * 2
++    assert (item["latestObservedAt"] is not None) == (latest is not None)
++
++
++@pytest.mark.parametrize(("rows", "others", "reason", "amount"), [
++    ([sample(2, 2.5, span=(1, 2))], [], None, 2.5),
++    ([sample(2, 2.5, span=(1, 2)), sample(3, -0.5, span=(2, 3))], [], None, 2),
++    ([sample(2, 2.5, span=(1, 2)), sample(4, 1, span=(3, 4))], [], "interval_gap", None),
++    ([sample(3, 2.5, span=(1, 3)), sample(4, 1, span=(2, 4))], [], "interval_overlap", None),
++    ([sample(3, 2.5, span=(1, 3), record_id=2), sample(4, 1, span=(1, 3), record_id=3),
++      sample(5, 1, span=(1, 3), record_id=1, quality="bad")], [], "bad_or_missing_sample", None),
++    ([sample(3, 2.5, span=(1, 3)), sample(4, None, span=(2, 4))], [], "bad_or_missing_sample", None),
++    ([sample(2, 2.5, span=(1, 2)), sample(3, 1, span=(2, None))], [], "bad_or_missing_sample", None),
++    ([sample(2, 2.5, span=(1, 2)), sample(3, 1, span=(3, 2))], [], "bad_or_missing_sample", None),
++    ([sample(3, 2.5, span=(1, 3))], [sample(4, 1, span=(2, 4))], "task_boundary", None),
++    ([sample(2, 2.5, span=(1, 2))], [sample(4, 1, span=(2, 4))], None, 2.5),
++    ([sample(2, 1e308, span=(1, 2)), sample(3, 1e308, span=(2, 3))], [], "amount_out_of_range", None),
++    ([sample(2, 1e308, span=(1, 2)), sample(3, 1e-320, span=(2, 3))], [], "amount_out_of_range", None),
++])
++def test_interval(rows, others, reason, amount):
++    item = _item(metric("interval"), rows, others)
++    assert (item["reason"], item["amount"]) == (reason, amount)
++    assert (item["from"] is not None, item["to"] is not None) == (amount is not None,) * 2
++
++
++def test_unit_reason_precedes_boundary_and_zero_instantaneous():
++    rows = [sample(1, 0), sample(2, 0)]
++    other = [sample(1, None)]
++    for unit in (None, ""):
++        missing = _item(metric("cumulative", unit=unit), rows, other)
++        assert (missing["reason"], missing["unit"]) == ("unit_unknown", None)
++    assert _item(metric("cumulative"), rows, other)["reason"] == "task_boundary"
++    item = _item(metric("instantaneous"), rows, other)
++    assert (item["state"], item["reason"], item["amount"], item["latest"], item["latestObservedAt"]) == (
++        "reading", "instantaneous_not_usage", None, 0, "2026-11-27T11:02:00.000000+08:00")
++    assert _item(metric("instantaneous"), [sample(1, None)], []) is None
++
++
++def test_task_number_normalization_and_legacy_digest():
++    document = {"sourceKey": "line", "target": "energy", "observedAt": "2026-11-27T11:01:00+08:00",
++                "items": {"meter-01": {"electricity": {"quality": "good", "values": {"totalEnergy": 1000}}}}}
++    old = normalize(document)
++    assert normalize(dict(document, taskNo=None)) == old
++    tagged = normalize(dict(document, taskNo=" 000a "))
++    assert tagged[0]["taskNo"] == "000A"
++    assert tagged[2] != old[2] and tagged[3] == old[3]
++    equivalent = dict(document, taskNo="000A", observedAt="2026-11-27T03:01:00Z",
++                      items={"meter-01": {"electricity": {"quality": "good", "values": {"totalEnergy": Decimal("1000.0")}}}})
++    assert normalize(equivalent)[2:4] == tagged[2:4]
++    for invalid in ("", " ", "a" * 51, "任务", "x?", False, 23, []):
++        with pytest.raises(ObservationError, match="invalid_task"):
++            normalize(dict(document, taskNo=invalid))
++
++
++def test_published_runtime_contracts_and_vectors():
++    app = FastAPI()
++    app.include_router(router, prefix="/api/v1")
++    paths = app.openapi()["paths"]
++    for contract, path, method in (("energy-public-reads-v1", TASK_USAGE, "get"),
++                                   ("energy-registered-ingest-v1", REGISTERED, "post")):
++        published = json.loads((CONTRACTS / contract / "openapi.json").read_text())
++        operation = paths["/api/v1" + path][method]
++        snapshot = published["paths"][path][method]
++        if method == "post":
++            for part in (snapshot["requestBody"], snapshot["responses"]["200"]):
++                del part["content"]["application/json"]["example"]
++        assert snapshot == operation
++        assert operation["tags"] == ["Energy"]
++        if method == "get":
++            assert operation["security"] == []
++            vectors = json.loads((CONTRACTS / contract / "examples/task-usage.json").read_text())
++            for vector in vectors:
++                schema = operation["responses"][str(vector["status"])]["content"]["application/json"]["schema"]
++                response = vector["response"]
++                assert set(response) == set(schema["required"])
++                assert response["code"] == schema["properties"]["code"]["const"]
++                if vector["status"] == 200:
++                    data_schema = schema["properties"]["data"]
++                    assert set(response["data"]) == set(data_schema["required"])
++                    assert all(set(item) == set(data_schema["properties"]["items"]["items"]["required"])
++                               for item in response["data"]["items"])
++                else:
++                    error_schema = schema["properties"]["errorCode"]
++                    assert response["message"] == response["errorCode"]
++                    assert response["errorCode"] in (error_schema.get("enum") or [error_schema["const"]])
++        else:
++            vector = json.loads((CONTRACTS / contract / "examples/task-batch.json").read_text())
++            schema = operation["requestBody"]["content"]["application/json"]["schema"]
++            assert set(vector["request"]) == set(schema["required"]) | {"taskNo"}
++            assert "null" in schema["properties"]["taskNo"]["type"]
+diff --git a/backend/tests/test_equipment_observation_r10_flow.py b/backend/tests/test_equipment_observation_r10_flow.py
+index 663118b120bb7bc1db69af7a30179deac3d5e0e7..b6dd7982cf450c3b23d14ab9636dda0afe0ab27f 100644
+--- a/backend/tests/test_equipment_observation_r10_flow.py
++++ b/backend/tests/test_equipment_observation_r10_flow.py
+@@ -54,7 +54,7 @@ def app_and_db(monkeypatch):
+         'CREATE TABLE monitor_main (id INTEGER PRIMARY KEY AUTOINCREMENT, equipment_id TEXT NOT NULL, task_no TEXT NOT NULL, observed_at DATETIME NOT NULL, quality TEXT NOT NULL, source_sample_key BLOB NOT NULL, ingest_receipt_id INTEGER NOT NULL, local_values JSON NOT NULL, remark TEXT, review_mark TEXT, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)',
+         'CREATE TABLE energy_meters (meter_id TEXT PRIMARY KEY, name_zh TEXT NOT NULL, name_en TEXT NOT NULL, read_roles JSON NOT NULL, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL)',
+         'CREATE TABLE energy_metric_configs (meter_id TEXT NOT NULL,group_key TEXT NOT NULL,metric_key TEXT NOT NULL,slot_no INTEGER NOT NULL,name_zh TEXT NOT NULL,name_en TEXT NOT NULL,value_type TEXT NOT NULL,quantity_key TEXT NOT NULL,measurement_mode TEXT NOT NULL,unit TEXT,decimals INTEGER,enabled BOOLEAN NOT NULL,list_visible BOOLEAN NOT NULL DEFAULT 0,list_order INTEGER,rules JSON NOT NULL,first_used_at DATETIME,PRIMARY KEY(meter_id,group_key,metric_key), UNIQUE(meter_id,group_key,slot_no))',
+-        'CREATE TABLE energy_consumption_main (id INTEGER PRIMARY KEY AUTOINCREMENT,meter_id TEXT NOT NULL,group_key TEXT NOT NULL,observed_at DATETIME NOT NULL,quality TEXT NOT NULL,interval_start_at DATETIME,interval_end_at DATETIME,ingest_receipt_id INTEGER NOT NULL,local_values JSON NOT NULL,remark TEXT,review_mark TEXT,created_at DATETIME NOT NULL,updated_at DATETIME NOT NULL)',
++        'CREATE TABLE energy_consumption_main (id INTEGER PRIMARY KEY AUTOINCREMENT,meter_id TEXT NOT NULL,group_key TEXT NOT NULL,observed_at DATETIME NOT NULL,task_no TEXT,quality TEXT NOT NULL,interval_start_at DATETIME,interval_end_at DATETIME,ingest_receipt_id INTEGER NOT NULL,local_values JSON NOT NULL,remark TEXT,review_mark TEXT,created_at DATETIME NOT NULL,updated_at DATETIME NOT NULL)',
+     ]
+     with engine.begin() as conn:
+         for statement in statements: conn.execute(text(statement))
+diff --git a/backend/tests/test_openapi_router_tags.py b/backend/tests/test_openapi_router_tags.py
+index 44f64406c4aa07a139c66fa3bec0d8cb18d59422..08d234676b18348f59702403611e7d8ee9ddd3dd 100644
+--- a/backend/tests/test_openapi_router_tags.py
++++ b/backend/tests/test_openapi_router_tags.py
+@@ -65,6 +65,7 @@ def test_energy_swagger_group_and_authentication_labels():
+     public = {
+         ("/api/v1/integration/energy/latest", "get"),
+         ("/api/v1/integration/energy/samples", "get"),
++        ("/api/v1/integration/energy/task-usage", "get"),
+         ("/api/v1/integration/energy/registered-samples", "post"),
+     }
+     assert public <= {(path, method) for path, methods in paths.items() for method in methods}
+diff --git a/backend/tests_mysql/test_energy_task_usage_mysql.py b/backend/tests_mysql/test_energy_task_usage_mysql.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..bddf2f6c0e4a9eaaf1f507b1ed08ad7b98b6e253
+--- /dev/null
++++ b/backend/tests_mysql/test_energy_task_usage_mysql.py
+@@ -0,0 +1,309 @@
++"""在经指纹核验的专属 MySQL 上验证任务用量真实路由与迁移恢复。"""
++import asyncio
++from copy import deepcopy
++from datetime import datetime
++import os
++import shutil
++import subprocess
++import sys
++from uuid import UUID, uuid4
++
++from fastapi import FastAPI
++import httpx
++import pytest
++from sqlalchemy import create_engine, event, text
++from sqlalchemy.engine import URL
++from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
++from sqlalchemy.orm import Session
++
++from app.equipment_observation.api import routes
++from app.equipment_observation.models import EnergyMeter, EnergyMetric, EnergyReceipt, EnergySample, EnergyWriteSource
++from app.equipment_observation.services.energy_write_sources import storage_identity
++from database import Base, get_db
++from tests_mysql.test_energy_registered_ingest_mysql import ROOT, fixture_profile, query
++
++
++PREDECESSOR = "32ab7e787d26"
++REVISION = "b5a134be681f"
++SUCCESSOR = "energy008_unrelated"
++USAGE = "/integration/energy/task-usage"
++WRITE = "/integration/energy/registered-samples"
++SOURCE = "obs008-source"
++STAMP = datetime(2026, 11, 27, 11)
++CONFIGS = (
++    ("meter1", "power", "energy", 1, "cumulative", "kWh"),
++    ("meter1", "power", "unitless", 2, "cumulative", ""),
++    ("meter1", "power", "instant", 3, "instantaneous", "kW"),
++    ("meter1", "other", "energy", 1, "cumulative", "MJ"),
++    ("meter2", "water", "increment", 1, "interval", "m³"),
++    ("meter2", "water", "other", 2, "interval", "m³"),
++    ("电表-01", "电量", "累计电量", 1, "cumulative", "kWh"),
++)
++
++
++@pytest.fixture
++def fixture_mysql(tmp_path):
++    port, server, password, ack = (os.getenv(f"OBS010_TEST_{key}") for key in ("PORT", "UUID", "PASSWORD", "ACK"))
++    if not all((port, server, password, ack)):
++        pytest.skip("requires an explicitly confirmed isolated OBS-010 MySQL instance")
++    assert port.isdecimal() and 20000 <= int(port) <= 65535 and str(UUID(server)) == server
++    assert ack == f"ARCH-OBS-010-r1:127.0.0.1:{port}:{server}"
++    schema = "energy008_" + uuid4().hex
++    url = URL.create("mysql+pymysql", "root", password, "127.0.0.1", int(port))
++    root = create_engine(url)
++    with root.begin() as db:
++        assert db.execute(text("SELECT @@server_uuid")).scalar_one() == server
++        db.execute(text(f"CREATE DATABASE `{schema}` DEFAULT CHARACTER SET utf8mb4"))
++    url = url.set(database=schema)
++    engine = create_engine(url)
++    profile = fixture_profile({"serverUuid": server, "schema": schema, "schemaRevision": "e9f3b5d7c021"})
++    profile["meters"]["电表-01"] = {"meterId": "电表-01", "nameZh": "电表", "nameEn": "Electrical meter"}
++    shutil.copytree(ROOT / "alembic", tmp_path / "alembic", ignore=shutil.ignore_patterns("__pycache__"))
++    shutil.copyfile(ROOT / "alembic.ini", tmp_path / "alembic.ini")
++    (tmp_path / "alembic/versions/energy008_unrelated.py").write_text(
++        "from alembic import op\nimport sqlalchemy as sa\n"
++        f"revision = '{SUCCESSOR}'\ndown_revision = '{REVISION}'\n"
++        "def upgrade():\n    op.create_table('energy008_unrelated', sa.Column('id', sa.Integer, primary_key=True))\n"
++        "def downgrade():\n    op.drop_table('energy008_unrelated')\n"
++    )
++    env = {
++        **os.environ, "PYTHONPATH": str(ROOT), "PRIMARY_DATABASE": "mysql", "MYSQL_ENABLED": "true",
++        "MYSQL_HOST": "127.0.0.1", "MYSQL_PORT": port, "MYSQL_USER": "root", "MYSQL_PASSWORD": password,
++        "MYSQL_DATABASE": schema, "TEST_MYSQL_DATABASE": schema, "TESTING": "true",
++        "MYSQL_ROOT_USER": "root", "MYSQL_ROOT_PASSWORD": password,
++        "ENERGY_TASK_USAGE_EXPECTED_SCHEMA": schema, "ENERGY_TASK_USAGE_EXPECTED_SERVER_UUID": server,
++        "JWT_SECRET_KEY": "isolated-energy-008-fixture", "ADMIN_BOOTSTRAP_ENABLED": "false",
++    }
++
++    def migrate(operation, revision, *, expected_server=server):
++        result = subprocess.run(
++            [sys.executable, "-m", "alembic", operation, revision], cwd=tmp_path,
++            env={**env, "ENERGY_TASK_USAGE_EXPECTED_SERVER_UUID": expected_server},
++            capture_output=True, text=True, timeout=30,
++        )
++        return result.returncode, (result.stdout + result.stderr).replace(password, "[redacted]")
++
++    try:
++        models = (EnergyMeter, EnergyMetric, EnergyReceipt, EnergySample, EnergyWriteSource)
++        Base.metadata.create_all(engine, tables=[model.__table__ for model in models])
++        query(engine, "ALTER TABLE energy_consumption_main DROP INDEX ix_energy_sample_task_meter_time, DROP COLUMN task_no")
++        query(engine, "CREATE TABLE alembic_version (version_num VARCHAR(32) PRIMARY KEY)")
++        query(engine, "INSERT INTO alembic_version VALUES (:rev)", rev=PREDECESSOR)
++        yield engine, url.set(drivername="mysql+aiomysql"), profile, migrate
++    finally:
++        engine.dispose()
++        with root.begin() as db:
++            db.execute(text(f"DROP DATABASE `{schema}`"))
++        root.dispose()
++
++
++def test_partial_upgrade_recovery_and_safe_downgrade(fixture_mysql):
++    engine, _, _, migrate = fixture_mysql
++    query(engine, "ALTER TABLE energy_consumption_main ADD COLUMN task_no VARCHAR(50) COLLATE utf8mb4_bin NULL")
++    code, log = migrate("upgrade", REVISION, expected_server=str(uuid4()))
++    assert code != 0 and "target identity mismatch" in log
++    assert query(engine, "SELECT version_num FROM alembic_version") == [(PREDECESSOR,)]
++    assert query(engine, "SHOW INDEX FROM energy_consumption_main WHERE Key_name='ix_energy_sample_task_meter_time'") == []
++    for action, version in (("upgrade", REVISION), ("upgrade", REVISION), ("downgrade", PREDECESSOR)):
++        code, log = migrate(action, version)
++        assert code == 0, log
++    assert query(engine, "SHOW COLUMNS FROM energy_consumption_main LIKE 'task_no'") == []
++    assert query(engine, "SHOW INDEX FROM energy_consumption_main WHERE Key_name='ix_energy_sample_meter_time'")
++
++
++def body(minute, task, items):
++    return {"sourceKey": SOURCE, "target": "energy", "taskNo": task,
++            "observedAt": f"2026-11-27T11:{minute:02}:00+08:00", "items": items}
++
++
++def readings(energy, **other):
++    return {"meter1": {"power": {"quality": "good", "values": {"energy": energy, **other}}}}
++
++
++def interval(left, right, increment, *, key="increment"):
++    return {"meter2": {"water": {"quality": "good", "values": {key: increment},
++             "intervalStartAt": f"2026-11-27T11:{left:02}:00+08:00",
++             "intervalEndAt": f"2026-11-27T11:{right:02}:00+08:00"}}}
++
++
++@pytest.mark.asyncio
++async def test_task_usage_http_snapshot_and_registered_atomicity(fixture_mysql, monkeypatch):
++    engine, async_url, profile, migrate = fixture_mysql
++    code, log = migrate("upgrade", SUCCESSOR)
++    assert code == 0, log
++    monkeypatch.setattr(routes, "get_profile", lambda: profile)
++    with Session(engine) as db:
++        for name in (SOURCE, "other-source"):
++            db.add(EnergyWriteSource(source_key=name, storage_identity=storage_identity(name), enabled=True,
++                                     created_at=STAMP, updated_at=STAMP))
++        for meter, group, key, slot, mode, unit in CONFIGS:
++            db.add(EnergyMetric(meter_id=meter, group_key=group, metric_key=key, slot_no=slot, name_zh=key,
++                                name_en=key, value_type="number", quantity_key="energy", measurement_mode=mode,
++                                unit=unit, enabled=True, rules={"continuityConfirmed": True, "maxGapSeconds": 180}))
++        db.commit()
++
++    async_engine = create_async_engine(async_url, isolation_level="READ COMMITTED")
++    commit_unknown = False
++
++    class FixtureSession(AsyncSession):
++        async def commit(self):
++            nonlocal commit_unknown
++            await super().commit()
++            if commit_unknown and any(isinstance(obj, EnergyReceipt) for obj in self.identity_map.values()):
++                commit_unknown = False
++                raise RuntimeError("synthetic lost commit acknowledgment")
++
++    sessions = async_sessionmaker(async_engine, class_=FixtureSession, expire_on_commit=False, autoflush=False)
++
++    async def database():
++        async with sessions() as db:
++            yield db
++
++    app = FastAPI()
++    app.include_router(routes.router, prefix="/api/v1")
++    app.dependency_overrides[get_db] = database
++
++    try:
++        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://fixture/api/v1") as client:
++            async def post(document):
++                result = await client.post(WRITE, json=document)
++                assert result.status_code == 200, result.text
++                return result.json()
++
++            async def usage(task, **filters):
++                reply = await client.get(USAGE, params={"taskNo": task, **filters})
++                assert reply.status_code == 200, reply.text
++                return reply.json()["data"]
++
++            first = body(1, " 000a ", readings(1000, unitless=5))
++            second = body(3, "000A", {**readings(1010, unitless=6, instant=0), **interval(1, 3, 2.5)})
++            concurrent = await asyncio.gather(post(second), post(second))
++            assert concurrent[0] == concurrent[1] and len(concurrent[0]["data"]["records"]) == 2
++            await post(first)
++            equivalent = deepcopy(second)
++            equivalent.update(taskNo=" 000a ", observedAt="2026-11-27T03:03:00Z")
++            equivalent["items"] = dict(reversed(list(equivalent["items"].items())))
++            equivalent["items"]["meter1"]["power"]["values"]["energy"] = 1010.0
++            assert await post(equivalent) == concurrent[0]
++            for modification in (dict(second, taskNo="000B"), {k: v for k, v in second.items() if k != "taskNo"}):
++                response = await client.post(WRITE, json=modification)
++                assert response.status_code == 409 and response.json()["errorCode"].endswith("event_conflict")
++            assert query(engine, "SELECT COUNT(*),COUNT(DISTINCT ingest_receipt_id) FROM energy_consumption_main WHERE task_no='000A'") == [(3, 2)]
++            checks = await usage(" 000a ")
++            by_key = {r["metricKey"]: r for r in checks["items"]}
++            assert (by_key["energy"]["amount"], by_key["energy"]["latest"], by_key["increment"]["amount"]) == (10, 1010, 2.5)
++            assert (by_key["instant"]["amount"], by_key["instant"]["latest"]) == (None, 0)
++            assert checks["taskNo"] == "000A"
++            assert await usage(".") == {"taskNo": ".", "items": []}
++            assert await usage("..") == {"taskNo": "..", "items": []}
++            for params, reason in (({}, "invalid_request"), ({"taskNo":"中"}, "invalid_task"),
++                                   ({"taskNo":"a" * 51}, "invalid_task"),
++                                   ({"taskNo":"000A","metricKey":" bad"}, "invalid_request"),
++                                   ({"taskNo":"000A","meterId":"bad\u200d"}, "invalid_request")):
++                response = await client.get(USAGE, params=params)
++                assert response.status_code == 422 and response.json()["errorCode"] == "equipment_observation." + reason
++            for bad in (50, True, "x" * 51, "?", ""):
++                response = await client.post(WRITE, json=body(4, bad, readings(1011)))
++                assert response.status_code == 422 and response.json()["errorCode"].endswith("invalid_task")
++
++            for minute in (4, 5):
++                await post(body(minute, "UTF8", {"电表-01": {"电量": {"quality": "good", "values": {"累计电量": 100 + minute}}},
++                                                 "meter1": {"other": {"quality": "good", "values": {"energy": 100 + minute}}}}))
++            keys = {"taskNo":"UTF8", "meterId":"电表-01", "groupKey":"电量", "metricKey":"累计电量"}
++            encoded = await client.get(USAGE, params=keys)
++            assert "%E7%94%B5" in str(encoded.request.url)
++            assert encoded.json()["data"]["items"][0]["amount"] == 1
++            assert (await client.get(USAGE, params=keys, headers={"Authorization":"Bearer invalid"})).json() == encoded.json()
++            assert await usage("UTF8", meterId="电表-01", groupKey="电量", metricKey="累计电量X") == {"taskNo":"UTF8","items":[]}
++            assert (await usage("UTF8"))["items"][0]["unit"] == "MJ"
++            assert (await usage("UTF8", meterId="Meter1"))["items"] == []
++            query(engine, "UPDATE energy_metric_configs SET enabled=0 WHERE metric_key='累计电量'")
++            assert (await client.get(USAGE, params=keys)).json() == encoded.json()
++
++            attributed_conflict = body(5, "OTHER", {"电表-01": {
++                "电量": {"quality": "good", "values": {"累计电量": 105}}
++            }})
++            # 停用项仍可读，先恢复配置以验证其他发送方可写。
++            query(engine, "UPDATE energy_metric_configs SET enabled=1 WHERE metric_key='累计电量'")
++            attributed_conflict["sourceKey"] = "other-source"
++            await post(attributed_conflict)
++            response = (await client.get(USAGE, params=keys)).json()["data"]["items"][0]
++            assert (response["reason"], response["latest"]) == ("task_boundary", 105)
++
++            await post(body(6, "UNKNOWN", interval(3, 4, 7)))
++            assert (await usage("000A", metricKey="increment"))["items"][0]["amount"] == 2.5
++            await post(body(7, None, interval(2, 4, 7)))
++            assert (await usage("000A", metricKey="increment"))["items"][0]["reason"] == "task_boundary"
++
++            for minute, left, right in ((12, 10, 11), (13, 11, 12)):
++                document = body(minute, "OVERFLOW", interval(left, right, 1e308))
++                document["items"]["meter2"]["water"]["values"]["other"] = 2
++                await post(document)
++            overflows = {row["metricKey"]: row for row in (await usage("OVERFLOW"))["items"]}
++            assert overflows["increment"]["reason"] == "amount_out_of_range"
++            assert overflows["other"]["amount"] == 4
++
++            query(engine, """CREATE TRIGGER obs008_fail_second BEFORE INSERT ON energy_consumption_main
++                FOR EACH ROW BEGIN IF NEW.meter_id = 'meter2' THEN
++                SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'energy008 isolated second insert failure'; END IF; END""")
++            failed = body(8, "ATOMIC", {**readings(1030), **interval(7, 8, 3)})
++            before = query(engine, "SELECT COUNT(*) FROM energy_ingest_receipts")
++            assert (await client.post(WRITE, json=failed)).status_code == 503
++            assert query(engine, "SELECT COUNT(*) FROM energy_ingest_receipts") == before
++            query(engine, "DROP TRIGGER obs008_fail_second")
++            commit_unknown = True
++            uncertain = await client.post(WRITE, json=failed)
++            assert uncertain.status_code == 503 and uncertain.json()["errorCode"].endswith("commit_unknown")
++            retry = await post(failed)
++            assert await post(failed) == retry and len(retry["data"]["records"]) == 2
++
++            # 并发提交在唯一事实读取开始前可见；无后续单独的边界或配置读。
++            statements = []
++            injected = False
++
++            @event.listens_for(async_engine.sync_engine, "before_cursor_execute")
++            def concurrent_writer(_conn, _cursor, statement, _params, _context, _executemany):
++                nonlocal injected
++                statements.append(statement)
++                if "WITH task_bounds AS" not in statement or injected:
++                    return
++                injected = True
++                query(engine, """INSERT INTO energy_consumption_main
++                    (meter_id,group_key,task_no,observed_at,quality,local_values,ingest_receipt_id)
++                    SELECT 'meter1','power',NULL,'2026-11-27 11:02:00','good',JSON_OBJECT('01',1005),id
++                    FROM energy_ingest_receipts ORDER BY id LIMIT 1""")
++
++            try:
++                crossed = await usage("000A", meterId="meter1", groupKey="power")
++            finally:
++                event.remove(async_engine.sync_engine, "before_cursor_execute", concurrent_writer)
++            by_key = {r["metricKey"]: r for r in crossed["items"]}
++            assert injected and len(statements) == 2 and "WITH task_bounds AS" in statements[1]
++            assert (by_key["energy"]["reason"], by_key["energy"]["latest"]) == ("task_boundary", 1010)
++            assert (by_key["unitless"]["reason"], by_key["unitless"]["unit"]) == ("unit_unknown", None)
++            assert (await usage("UTF8", meterId="meter1", groupKey="other"))["items"][0]["amount"] == 1
++
++            before = query(engine, "SELECT id,task_no,local_values FROM energy_consumption_main ORDER BY id")
++            await usage("000A")
++            assert query(engine, "SELECT id,task_no,local_values FROM energy_consumption_main ORDER BY id") == before
++            monkeypatch.setattr(routes, "get_profile", lambda: {**profile, "target": {**profile["target"], "serverUuid": str(uuid4())}})
++            assert (await client.get(USAGE, params={"taskNo":"000A"})).status_code == 503
++            monkeypatch.setattr(routes, "get_profile", lambda: profile)
++            with monkeypatch.context() as closed:
++                from app.equipment_observation.domain import reject
++
++                def unavailable():
++                    reject("not_ready", 503)
++
++                closed.setattr(routes, "get_profile", unavailable)
++                assert (await client.get(USAGE, params={"taskNo":"000A"})).status_code == 503
++            query(engine, "RENAME TABLE energy_metric_configs TO energy008_hidden_metrics")
++            assert (await client.get(USAGE, params={"taskNo":"000A"})).json()["errorCode"].endswith("not_ready")
++            query(engine, "RENAME TABLE energy008_hidden_metrics TO energy_metric_configs")
++            code, log = migrate("downgrade", PREDECESSOR)
++            assert code != 0 and "would discard assigned samples" in log
++            assert query(engine, "SELECT version_num FROM alembic_version") == [(REVISION,)]
++            assert query(engine, "SELECT id,task_no,local_values FROM energy_consumption_main ORDER BY id") == before
++            assert await post(failed) == retry
++    finally:
++        await async_engine.dispose()
+diff --git a/contracts/published/http-api/energy-public-reads-v1/README.md b/contracts/published/http-api/energy-public-reads-v1/README.md
+index 7bfdae42d25c613d633db404888c2407bd80d4fc..76d28cd9617947727a91b8e5e4a09d3bd4df0b32 100644
+--- a/contracts/published/http-api/energy-public-reads-v1/README.md
++++ b/contracts/published/http-api/energy-public-reads-v1/README.md
+@@ -2,7 +2,7 @@
+ 
+ [中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Request and response vectors](examples/reads.json) · [Specification](../../../../plans/ARCH-ENERGY-003-public-energy-reads/spec.md) · [Provider](../../../../backend/app/equipment_observation/services/energy_public_reads.py)
+ 
+-Use these read-only endpoints on the controlled internal network. Neither GET requires or consults `Authorization`. The registered batch POST is also token-free. The older `POST /api/v1/integration/energy/samples` at the same path as the new history GET still requires its machine Bearer token. Web and administration APIs retain user Bearer authentication and their original permission checks. [Registered batch write](../energy-registered-ingest-v1/README.md) · [Existing Bearer write](../equipment-observation-v2/README.md)
++Use these read-only endpoints on the controlled internal network. The public GETs do not require or consult `Authorization`. The registered batch POST is also token-free. The older `POST /api/v1/integration/energy/samples` at the same path as the new history GET still requires its machine Bearer token. Web and administration APIs retain user Bearer authentication and their original permission checks. [Registered batch write](../energy-registered-ingest-v1/README.md) · [Existing Bearer write](../equipment-observation-v2/README.md)
+ 
+ | Endpoint with `/api/v1` prefix | Parameters and behavior |
+ | --- | --- |
+@@ -55,3 +55,11 @@ while True:
+ ## SMA mapping example
+ 
+ For a fixed meter and group, request `/api/v1/integration/energy/latest?meterId=meter-02&groupKey=electricity`, use `/data` as the response root, and map the number at `/items/0/values/activePower`. Use `/items/0/observedAt` and `/items/0/quality` for the timestamp and quality. This query returns at most one item. An empty array or omitted metric is missing data. Select both meter and group when identifying one entry, since a meter can have several groups. [SMA mapping implementation](../../../../automation-world/semantic-mapping-agent/src-tauri/src/domain/http_mapping/mod.rs)
++
++## Task usage
++
++`GET /api/v1/integration/energy/task-usage?taskNo=TASK-0042` accepts optional `meterId`, `groupKey` and `metricKey` filters. They intersect, match case-sensitively and accept UTF-8 identifiers of 1–64 characters without surrounding whitespace or Unicode Category C characters. The required task number is normalized as on registered writes. A valid unmatched query returns the normalized `taskNo` and empty `items`. A missing task number or invalid filter returns 422 `invalid_request`. An explicitly invalid task number returns 422 `invalid_task`. Unavailable energy dependencies or target identity return 503 `not_ready`, using the `equipment_observation.` prefix.
++
++Each item covers one meter, group and numeric metric. Items sort by those three keys in UTF-8 order. Cumulative usage uses the first and last samples with confirmed continuity. Another task or an unassigned sample in that window yields `task_boundary`. Interval usage sums contiguous stored intervals and checks overlaps by actual interval edges. Instantaneous metrics expose readings. `state` is `observed`, `incomplete` or `reading`. The latest reading requires good quality and agreement across all task samples at its latest group timestamp. Missing amount, bounds, reading, timestamp or unit render as `null`. Times use six fractional digits and `+08:00`.
++
++For SMA, set all three scope filters to get at most one item. Map `/data/items/0/amount`, `/data/items/0/latest` and `/data/items/0/latestObservedAt`. Preserve numeric zero. An empty array or null value represents missing data. [Task query vectors](examples/task-usage.json)
+diff --git a/contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md b/contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md
+index 0095336168bae07d83fae273344c56d5e7a22c98..17c6065ac21c9afcc6839fd2a9c0416ca9fc5427 100644
+--- a/contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md
++++ b/contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md
+@@ -2,7 +2,7 @@
+ 
+ [English](README.md) · [OpenAPI](openapi.json) · [请求与回包样例](examples/reads.json) · [规格](../../../../plans/ARCH-ENERGY-003-public-energy-reads/spec.md) · [后端实现](../../../../backend/app/equipment_observation/services/energy_public_reads.py)
+ 
+-在受控内网使用这两条只读接口。公有 GET 不需要 `Authorization`，登记批量 POST 同样免 Token。历史读取同路径的旧 `POST /api/v1/integration/energy/samples` 继续使用机器 Bearer。Web 和管理 API 沿用登录用户 Bearer 及原有权限。[登记批量写入](../energy-registered-ingest-v1/README.zh-CN.md) · [已有 Bearer 写入](../equipment-observation-v2/README.zh-CN.md)
++在受控内网使用以下只读接口。公有 GET 不需要 `Authorization`，登记批量 POST 同样免 Token。历史读取同路径的旧 `POST /api/v1/integration/energy/samples` 继续使用机器 Bearer。Web 和管理 API 沿用登录用户 Bearer 及原有权限。[登记批量写入](../energy-registered-ingest-v1/README.zh-CN.md) · [已有 Bearer 写入](../equipment-observation-v2/README.zh-CN.md)
+ 
+ | 接口（前缀 `/api/v1`） | 参数与行为 |
+ | --- | --- |
+@@ -55,3 +55,11 @@ while True:
+ ## SMA 映射示例
+ 
+ 固定表计和采样组时，请求 `/api/v1/integration/energy/latest?meterId=meter-02&groupKey=electricity`，响应根设为 `/data`，数字点位路径设为 `/items/0/values/activePower`。时间和质量路径分别为 `/items/0/observedAt` 和 `/items/0/quality`。这组筛选最多返回一条记录，空数组或未传该指标都表示缺测。一个表计可以有多组，定位单条记录时按表计和组同时筛选。[SMA 映射实现](../../../../automation-world/semantic-mapping-agent/src-tauri/src/domain/http_mapping/mod.rs)
++
++## 任务用量
++
++`GET /api/v1/integration/energy/task-usage?taskNo=TASK-0042` 可选 `meterId`、`groupKey` 和 `metricKey` 筛选。多键取交集，按原值区分大小写，接受 1–64 个 UTF-8 字符，排除首尾空白和 Unicode C 类字符。必填任务号沿用登记写入的规范化规则。合法但无匹配时返回规范 `taskNo` 和空 `items`。缺少任务号或筛选键非法返回 422 `invalid_request`，显式任务号非法返回 422 `invalid_task`。实际依赖不可用或库身份不匹配返回 503 `not_ready`。错误码均带 `equipment_observation.` 前缀。
++
++每项对应一个表计、采样组和数值指标，并按三键的 UTF-8 顺序排序。累计用量根据首末采样及连续性证据计算，跨度内有其他任务或无归属样本时返回 `task_boundary`。区间按实际端点检查归属和重叠后汇总连续增量。瞬时指标提供读数。`state` 为 `observed`、`incomplete` 或 `reading`。最新读数要求本任务最新组采集时刻的全部样本为良好且同指标读数一致。缺失的用量、边界、读数、时间和单位以 `null` 表示，时间统一使用六位小数和 `+08:00`。
++
++SMA 固定三个筛选键时至多返回一项，映射 `/data/items/0/amount`、`/data/items/0/latest` 和 `/data/items/0/latestObservedAt`。数值 0 有效。空数组或字段为 `null` 表示缺测。[任务用量向量](examples/task-usage.json)
+diff --git a/contracts/published/http-api/energy-public-reads-v1/examples/task-usage.json b/contracts/published/http-api/energy-public-reads-v1/examples/task-usage.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..93590ce3c1562acc340bbc2c181e83894dc6cc42
+--- /dev/null
++++ b/contracts/published/http-api/energy-public-reads-v1/examples/task-usage.json
+@@ -0,0 +1,114 @@
++[
++  {
++    "path": "/integration/energy/task-usage",
++    "query": {
++      "taskNo": " task-0042 ",
++      "meterId": "meter-01",
++      "groupKey": "electricity",
++      "metricKey": "totalEnergy"
++    },
++    "status": 200,
++    "response": {
++      "code": 200,
++      "message": "success",
++      "data": {
++        "taskNo": "TASK-0042",
++        "items": [
++          {
++            "meterId": "meter-01",
++            "groupKey": "electricity",
++            "metricKey": "totalEnergy",
++            "measurementMode": "cumulative",
++            "unit": "kWh",
++            "state": "observed",
++            "reason": null,
++            "amount": 10,
++            "from": "2026-11-27T11:01:00.000000+08:00",
++            "to": "2026-11-27T11:03:00.000000+08:00",
++            "latest": 1010,
++            "latestObservedAt": "2026-11-27T11:03:00.000000+08:00"
++          }
++        ]
++      }
++    },
++    "method": "GET"
++  },
++  {
++    "path": "/integration/energy/task-usage",
++    "query": {
++      "taskNo": "TASK-0042",
++      "meterId": "meter-01",
++      "groupKey": "electricity",
++      "metricKey": "activePower"
++    },
++    "status": 200,
++    "response": {
++      "code": 200,
++      "message": "success",
++      "data": {
++        "taskNo": "TASK-0042",
++        "items": [
++          {
++            "meterId": "meter-01",
++            "groupKey": "electricity",
++            "metricKey": "activePower",
++            "measurementMode": "instantaneous",
++            "unit": "kW",
++            "state": "reading",
++            "reason": "instantaneous_not_usage",
++            "amount": null,
++            "from": null,
++            "to": null,
++            "latest": 0,
++            "latestObservedAt": "2026-11-27T11:03:00.000000+08:00"
++          }
++        ]
++      }
++    },
++    "method": "GET"
++  },
++  {
++    "path": "/integration/energy/task-usage",
++    "query": {
++      "taskNo": "UNSEEN-1"
++    },
++    "status": 200,
++    "response": {
++      "code": 200,
++      "message": "success",
++      "data": {
++        "taskNo": "UNSEEN-1",
++        "items": []
++      }
++    },
++    "method": "GET"
++  },
++  {
++    "path": "/integration/energy/task-usage",
++    "query": {
++      "taskNo": "?"
++    },
++    "status": 422,
++    "response": {
++      "code": 422,
++      "message": "equipment_observation.invalid_task",
++      "data": null,
++      "errorCode": "equipment_observation.invalid_task"
++    },
++    "method": "GET"
++  },
++  {
++    "path": "/integration/energy/task-usage",
++    "query": {
++      "taskNo": "TASK-0042"
++    },
++    "status": 503,
++    "response": {
++      "code": 503,
++      "message": "equipment_observation.not_ready",
++      "data": null,
++      "errorCode": "equipment_observation.not_ready"
++    },
++    "method": "GET"
++  }
++]
+diff --git a/contracts/published/http-api/energy-public-reads-v1/openapi.json b/contracts/published/http-api/energy-public-reads-v1/openapi.json
+index 79b1385351b1fac3ef3e5e40973fe2ecaafdfc80..de305dde8be5a618d82120e95f8a198062e5d980 100644
+--- a/contracts/published/http-api/energy-public-reads-v1/openapi.json
++++ b/contracts/published/http-api/energy-public-reads-v1/openapi.json
+@@ -464,6 +464,289 @@
+         },
+         "security": []
+       }
++    },
++    "/integration/energy/task-usage": {
++      "get": {
++        "tags": [
++          "Energy"
++        ],
++        "summary": "Public — Get observed energy usage by task",
++        "operationId": "public_energy_task_usage_api_v1_integration_energy_task_usage_get",
++        "parameters": [
++          {
++            "name": "taskNo",
++            "in": "query",
++            "required": true,
++            "schema": {
++              "type": "string",
++              "title": "Taskno"
++            }
++          },
++          {
++            "name": "meterId",
++            "in": "query",
++            "required": false,
++            "schema": {
++              "anyOf": [
++                {
++                  "type": "string",
++                  "minLength": 1,
++                  "maxLength": 64
++                },
++                {
++                  "type": "null"
++                }
++              ],
++              "title": "Meterid"
++            }
++          },
++          {
++            "name": "groupKey",
++            "in": "query",
++            "required": false,
++            "schema": {
++              "anyOf": [
++                {
++                  "type": "string",
++                  "minLength": 1,
++                  "maxLength": 64
++                },
++                {
++                  "type": "null"
++                }
++              ],
++              "title": "Groupkey"
++            }
++          },
++          {
++            "name": "metricKey",
++            "in": "query",
++            "required": false,
++            "schema": {
++              "anyOf": [
++                {
++                  "type": "string",
++                  "minLength": 1,
++                  "maxLength": 64
++                },
++                {
++                  "type": "null"
++                }
++              ],
++              "title": "Metrickey"
++            }
++          }
++        ],
++        "responses": {
++          "200": {
++            "description": "Observed energy usage by task",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "type": "object",
++                  "additionalProperties": false,
++                  "required": [
++                    "code",
++                    "message",
++                    "data"
++                  ],
++                  "properties": {
++                    "code": {
++                      "const": 200
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "type": "object",
++                      "additionalProperties": false,
++                      "required": [
++                        "taskNo",
++                        "items"
++                      ],
++                      "properties": {
++                        "taskNo": {
++                          "type": "string",
++                          "pattern": "^[A-Z0-9_.-]{1,50}$"
++                        },
++                        "items": {
++                          "type": "array",
++                          "items": {
++                            "type": "object",
++                            "additionalProperties": false,
++                            "required": [
++                              "meterId",
++                              "groupKey",
++                              "metricKey",
++                              "measurementMode",
++                              "unit",
++                              "state",
++                              "reason",
++                              "amount",
++                              "from",
++                              "to",
++                              "latest",
++                              "latestObservedAt"
++                            ],
++                            "properties": {
++                              "meterId": {
++                                "type": "string"
++                              },
++                              "groupKey": {
++                                "type": "string"
++                              },
++                              "metricKey": {
++                                "type": "string"
++                              },
++                              "measurementMode": {
++                                "enum": [
++                                  "cumulative",
++                                  "interval",
++                                  "instantaneous"
++                                ]
++                              },
++                              "unit": {
++                                "type": [
++                                  "string",
++                                  "null"
++                                ]
++                              },
++                              "state": {
++                                "enum": [
++                                  "observed",
++                                  "incomplete",
++                                  "reading"
++                                ]
++                              },
++                              "reason": {
++                                "enum": [
++                                  null,
++                                  "instantaneous_not_usage",
++                                  "unit_unknown",
++                                  "insufficient_samples",
++                                  "task_boundary",
++                                  "continuity_unknown",
++                                  "gap_rule_unknown",
++                                  "bad_or_missing_sample",
++                                  "same_time_conflict",
++                                  "sample_gap",
++                                  "counter_decreased",
++                                  "interval_overlap",
++                                  "interval_gap",
++                                  "amount_out_of_range"
++                                ]
++                              },
++                              "amount": {
++                                "type": [
++                                  "number",
++                                  "null"
++                                ]
++                              },
++                              "from": {
++                                "type": [
++                                  "string",
++                                  "null"
++                                ],
++                                "format": "date-time"
++                              },
++                              "to": {
++                                "type": [
++                                  "string",
++                                  "null"
++                                ],
++                                "format": "date-time"
++                              },
++                              "latest": {
++                                "type": [
++                                  "number",
++                                  "null"
++                                ]
++                              },
++                              "latestObservedAt": {
++                                "type": [
++                                  "string",
++                                  "null"
++                                ],
++                                "format": "date-time"
++                              }
++                            }
++                          }
++                        }
++                      }
++                    }
++                  }
++                }
++              }
++            }
++          },
++          "422": {
++            "description": "Invalid task usage query",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "type": "object",
++                  "additionalProperties": false,
++                  "required": [
++                    "code",
++                    "message",
++                    "data",
++                    "errorCode"
++                  ],
++                  "properties": {
++                    "code": {
++                      "const": 422
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "type": "null"
++                    },
++                    "errorCode": {
++                      "enum": [
++                        "equipment_observation.invalid_request",
++                        "equipment_observation.invalid_task"
++                      ]
++                    }
++                  }
++                }
++              }
++            }
++          },
++          "503": {
++            "description": "Energy data unavailable",
++            "content": {
++              "application/json": {
++                "schema": {
++                  "type": "object",
++                  "additionalProperties": false,
++                  "required": [
++                    "code",
++                    "message",
++                    "data",
++                    "errorCode"
++                  ],
++                  "properties": {
++                    "code": {
++                      "const": 503
++                    },
++                    "message": {
++                      "type": "string"
++                    },
++                    "data": {
++                      "type": "null"
++                    },
++                    "errorCode": {
++                      "const": "equipment_observation.not_ready"
++                    }
++                  }
++                }
++              }
++            }
++          }
++        },
++        "security": []
++      }
+     }
+   }
+ }
+diff --git a/contracts/published/http-api/energy-registered-ingest-v1/README.md b/contracts/published/http-api/energy-registered-ingest-v1/README.md
+index 9beed8b296d77bea22572aea56ba1491b66ba5a7..5870ef5b3d7c1f38c891d11c4ca3c83814b7ae01 100644
+--- a/contracts/published/http-api/energy-registered-ingest-v1/README.md
++++ b/contracts/published/http-api/energy-registered-ingest-v1/README.md
+@@ -32,3 +32,9 @@ The dedicated `energy_write_sources` table keeps retired keys and an internal id
+ Revision `b52e9c416a07` follows `a1c307f8d2e4` and requires explicit matching `ENERGY_WRITE_EXPECTED_SCHEMA` and `ENERGY_WRITE_EXPECTED_SERVER_UUID`. Keep the registration, samples and receipts when reverting application code. The migration refuses downgrade to protect stored facts. Actual target migration and service switch require separate authorization.
+ 
+ [Routes](../../../../backend/app/equipment_observation/api/routes.py) · [Batch transaction](../../../../backend/app/equipment_observation/services/energy_registered_ingest.py) · [Migration](../../../../backend/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py)
++
++## Optional task attribution
++
++A top-level `taskNo` applies to every sample in the batch. A string must be ASCII and match `[A-Z0-9_.-]{1,50}` after trimming and uppercasing. Leading zeros are retained. An invalid value returns 422 `equipment_observation.invalid_task`. Use an omitted field or JSON `null` for unassigned samples. Any valid task number can be stored independently of plan and performance records.
++
++Omission and `null` use the original request digest. A non-null normalized task number becomes part of the digest while the source and collection time still identify the event. Adding, removing or changing attribution for the same event returns 409 `equipment_observation.event_conflict`. An equivalent retry keeps the receipt and record IDs. For an application rollback, preserve the migrated task column and retry a previously tagged batch only after restoring a compatible version. [Tagged example](examples/task-batch.json) · [Task usage query](../energy-public-reads-v1/README.md#task-usage)
+diff --git a/contracts/published/http-api/energy-registered-ingest-v1/README.zh-CN.md b/contracts/published/http-api/energy-registered-ingest-v1/README.zh-CN.md
+index 1e537e55f1d68c086fb155fe4298ae2596022f72..c1b5874002f9b09cf8871fd0956248c57d4d2878 100644
+--- a/contracts/published/http-api/energy-registered-ingest-v1/README.zh-CN.md
++++ b/contracts/published/http-api/energy-registered-ingest-v1/README.zh-CN.md
+@@ -32,3 +32,9 @@
+ `b52e9c416a07` 的前驱为 `a1c307f8d2e4`。显式迁移要求匹配的 `ENERGY_WRITE_EXPECTED_SCHEMA` 和 `ENERGY_WRITE_EXPECTED_SERVER_UUID`。若回退应用代码，保留已登记来源、样本和回执。迁移拒绝降级以保护数据。实际库迁移及服务切换另外授权。
+ 
+ [路由](../../../../backend/app/equipment_observation/api/routes.py) · [批次事务](../../../../backend/app/equipment_observation/services/energy_registered_ingest.py) · [迁移](../../../../backend/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py)
++
++## 可选任务归属
++
++顶层 `taskNo` 作用于整包所有样本。字符串须为 ASCII，去首尾空白并转大写后匹配 `[A-Z0-9_.-]{1,50}`，保留前导零。非法值返回 422 `equipment_observation.invalid_task`。省略或传 JSON `null` 表示无归属。格式合法的任务号可独立存储，无需先建立计划或实绩。
++
++省略与 `null` 沿用原摘要。非空规范任务号计入摘要，事件仍由来源和采集时刻识别。同一事件新增、移除或更换任务号时返回 409 `equipment_observation.event_conflict`，等价重试保留原回执和记录 ID。回退应用时保留新列，已提交的带任务号原包待兼容版本恢复后再重放。[带任务号示例](examples/task-batch.json) · [按任务查询](../energy-public-reads-v1/README.zh-CN.md#任务用量)
+diff --git a/contracts/published/http-api/energy-registered-ingest-v1/examples/task-batch.json b/contracts/published/http-api/energy-registered-ingest-v1/examples/task-batch.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..69f19af475b5e270a3238cc1ab8e3f36b4900181
+--- /dev/null
++++ b/contracts/published/http-api/energy-registered-ingest-v1/examples/task-batch.json
+@@ -0,0 +1,52 @@
++{
++  "request": {
++    "sourceKey": "energy-line-01",
++    "target": "energy",
++    "observedAt": "2026-11-24T12:00:00+08:00",
++    "items": {
++      "meter-01": {
++        "electricity": {
++          "quality": "good",
++          "intervalStartAt": "2026-11-24T11:00:00+08:00",
++          "intervalEndAt": "2026-11-24T12:00:00+08:00",
++          "values": {
++            "intervalEnergy": 120
++          }
++        }
++      },
++      "meter-02": {
++        "electricity": {
++          "quality": "good",
++          "values": {
++            "totalEnergy": 9820,
++            "activePower": 0
++          }
++        }
++      }
++    },
++    "taskNo": " task-0042 "
++  },
++  "response": {
++    "code": 200,
++    "message": "success",
++    "data": {
++      "sourceKey": "energy-line-01",
++      "target": "energy",
++      "observedAt": "2026-11-24T12:00:00.000000+08:00",
++      "outcome": "stored",
++      "receiptId": "7001",
++      "records": [
++        {
++          "meterId": "meter-01",
++          "groupKey": "electricity",
++          "recordId": "1048"
++        },
++        {
++          "meterId": "meter-02",
++          "groupKey": "electricity",
++          "recordId": "1049"
++        }
++      ]
++    }
++  }
++}
+diff --git a/contracts/published/http-api/energy-registered-ingest-v1/openapi.json b/contracts/published/http-api/energy-registered-ingest-v1/openapi.json
+index e981c497096ea60c29efe4cbcda35a5434d09893..5fc6c85115d6c1ac9cc2965918e10d4030913c84 100644
+--- a/contracts/published/http-api/energy-registered-ingest-v1/openapi.json
++++ b/contracts/published/http-api/energy-registered-ingest-v1/openapi.json
+@@ -188,6 +188,13 @@
+                   "target": {
+                     "const": "energy"
+                   },
++                  "taskNo": {
++                    "type": [
++                      "string",
++                      "null"
++                    ],
++                    "description": "Optional ASCII task number. Trim and uppercase to match [A-Z0-9_.-]{1,50}."
++                  },
+                   "observedAt": {
+                     "type": "string",
+                     "format": "date-time"

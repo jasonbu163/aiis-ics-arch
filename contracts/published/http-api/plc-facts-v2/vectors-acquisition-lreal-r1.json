@@ -1,0 +1,119 @@
+{
+  "sample": {
+    "contractVersion": "plc-facts/v2",
+    "instanceId": "daa-a",
+    "sampleId": "sample-102-db21",
+    "plcId": "PLC-A",
+    "dbNumber": 21,
+    "groupId": "temperature",
+    "configRevision": "rev-12",
+    "sourceGeneration": "gen-a",
+    "sourceSeq": "102",
+    "points": [
+      {
+        "pointId": "furnace_temp",
+        "name": "炉温",
+        "dataType": "REAL",
+        "value": 820.5,
+        "quality": "good",
+        "observedAt": "2026-11-10T10:00:02.120+08:00"
+      },
+      {
+        "pointId": "heating_ready",
+        "name": "加热就绪",
+        "dataType": "BOOL",
+        "value": false,
+        "quality": "good",
+        "observedAt": "2026-11-10T10:00:02.125+08:00"
+      },
+      {
+        "pointId": "process_value",
+        "name": "process_value",
+        "dataType": "LREAL",
+        "value": 1.2345678901234567,
+        "quality": "good",
+        "observedAt": "2026-11-10T10:00:02.125+08:00"
+      },
+      {
+        "pointId": "negative_zero",
+        "name": "negative_zero",
+        "dataType": "LREAL",
+        "value": -0.0,
+        "quality": "good",
+        "observedAt": "2026-11-10T10:00:02.125+08:00"
+      },
+      {
+        "pointId": "positive_limit",
+        "name": "positive_limit",
+        "dataType": "LREAL",
+        "value": 1.7976931348623157e+308,
+        "quality": "good",
+        "observedAt": "2026-11-10T10:00:02.125+08:00"
+      },
+      {
+        "pointId": "subnormal",
+        "name": "subnormal",
+        "dataType": "LREAL",
+        "value": 5e-324,
+        "quality": "good",
+        "observedAt": "2026-11-10T10:00:02.125+08:00"
+      },
+      {
+        "pointId": "scientific",
+        "name": "scientific",
+        "dataType": "LREAL",
+        "value": 2.000010001E+140,
+        "quality": "good",
+        "observedAt": "2026-11-10T10:00:02.125+08:00"
+      },
+      {
+        "pointId": "unavailable_double",
+        "name": "unavailable_double",
+        "dataType": "LREAL",
+        "value": null,
+        "quality": "bad",
+        "reason": "bad_non_finite",
+        "observedAt": "2026-11-10T10:00:02.125+08:00"
+      }
+    ]
+  },
+  "created": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "contractVersion": "plc-facts/v2",
+      "instanceId": "daa-a",
+      "sampleId": "sample-102-db21",
+      "status": "committed",
+      "outcome": "created"
+    }
+  },
+  "duplicate": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "contractVersion": "plc-facts/v2",
+      "instanceId": "daa-a",
+      "sampleId": "sample-102-db21",
+      "status": "committed",
+      "outcome": "duplicate"
+    }
+  },
+  "expectedTokens": {
+    "process_value": "1.2345678901234567",
+    "negative_zero": "-0.0",
+    "positive_limit": "1.7976931348623157e+308",
+    "subnormal": "5e-324",
+    "scientific": "2.000010001E+140"
+  },
+  "rejectedValueTokens": [
+    "1.8e308",
+    "-1.8e308",
+    "NaN",
+    "Infinity",
+    "-Infinity",
+    "\"1.25\"",
+    "false",
+    "null"
+  ]
+}

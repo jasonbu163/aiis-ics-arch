@@ -59,7 +59,7 @@
 
     <el-dialog :model-value="detailOpen" :title="dialogTitle" width="min(760px, calc(100vw - 24px))"
       class="standard-form-dialog task-detail-dialog" align-center
-      :show-close="false" :close-on-click-modal="false" :before-close="closeDetail">
+      :show-close="false" :close-on-click-modal="true" :before-close="closeDetail">
       <template #header="{ titleId, titleClass }">
         <h2 :id="titleId" ref="dialogHeading" :class="titleClass" tabindex="-1">{{ dialogTitle }}</h2>
         <div v-if="mode === 'view' && canSupplement" class="detail-actions">
@@ -120,13 +120,13 @@
             <h3>{{ tr('dialog.business') }}</h3>
             <el-row :gutter="16" class="detail-form-row">
               <el-col v-for="field in formFields" :key="fieldKey(field)" :span="12">
-                <el-form-item :label="fieldLabel(field)">
+                <el-form-item :label="fieldLabel(field)" :error="numberPrecisionError(field)" @input.capture="trackNumberInput(field, $event)">
                   <el-input v-if="field.type === 'string'" v-model="form.items[field.name]" :maxlength="255" :disabled="!fieldEditable(field)" />
-                  <el-input-number v-else-if="field.type === 'number'" v-model="form.items[field.name]" :precision="4" :disabled="!fieldEditable(field)" controls-position="right" />
+                  <el-input-number v-else-if="field.type === 'number'" v-model="form.items[field.name]" :disabled="!fieldEditable(field)" controls-position="right" />
                   <el-select v-else v-model="form.items[field.name]" :disabled="!fieldEditable(field)" :clearable="field.isNullable" @clear="form.items[field.name] = null">
                     <el-option :label="tr('yes')" :value="true" /><el-option :label="tr('no')" :value="false" />
                   </el-select>
-                  <el-button v-if="mode !== 'new' && field.isNullable && fieldEditable(field)" link :disabled="saving" @click="form.items[field.name] = null">{{ tr('clearValue') }}</el-button>
+                  <el-button v-if="mode !== 'new' && field.isNullable && fieldEditable(field)" link :disabled="saving" @click="clearField(field)">{{ tr('clearValue') }}</el-button>
                 </el-form-item>
               </el-col>
               <el-col :span="24"><el-form-item :label="tr('remark')"><el-input v-model="form.remark" type="textarea" :maxlength="500" :disabled="!canEditRemark" /></el-form-item></el-col>
@@ -193,6 +193,7 @@ const detailOpen = ref(false)
 const record = ref(null), form = ref(null), original = ref(null), mode = ref('view'), planFields = ref(null)
 const detailTarget = ref(null), detailLoading = ref(false), detailError = ref(''), saveError = ref('')
 const dialogHeading = ref(null), saveAlert = ref(null)
+const numberInputs = reactive(new Map())
 const formFields = computed(() => mode.value === 'supplement' ? planFields.value ?? [] : recordFields.value)
 const fixedColumns = computed(() => props.kind === 'plan'
   ? ['taskNo', 'targetKey', 'productionStatus', 'priority', 'createdAt', 'updatedAt']
@@ -237,6 +238,23 @@ function fieldEditable(field) {
   if (canEditOrders.value) return field.planEditable
   return props.kind === 'performance' && field.performanceOwner === 'manual' && field.performanceEditable && canEditRemark.value
 }
+function trackNumberInput(field, event) {
+  if (field.type === 'number' && typeof event.target?.value === 'string') numberInputs.set(field.name, event.target.value)
+}
+function clearField(field) {
+  numberInputs.delete(field.name)
+  form.value.items[field.name] = null
+}
+function numberPrecisionError(field) {
+  if (field.type !== 'number' || !fieldEditable(field)) return ''
+  const raw = numberInputs.get(field.name) ?? String(form.value?.items[field.name] ?? '')
+  const [coefficient, exponent = '0'] = raw.toLowerCase().split('e')
+  const digits = coefficient.replace(/^[+-]/, '').replace('.', '')
+  if (!/[1-9]/.test(digits)) return ''
+  const trailingZeros = digits.length - digits.replace(/0+$/, '').length
+  const fractionalDigits = (coefficient.split('.')[1]?.length ?? 0) - Number(exponent) - trailingZeros
+  return fractionalDigits > 5 ? tr('dialog.numberPrecision') : ''
+}
 function errorLabel(error) {
   const key = error.response?.data?.errorCode?.replace('task.', '')
   return key && te(`${props.kind}.workflow.errors.${key}`) ? tr(`errors.${key}`) : tr('requestFailed')
@@ -262,10 +280,12 @@ async function load() {
 function search() { filters.page = 1; load() }
 function resetFilters() { Object.assign(filters, defaults); load() }
 function setForm(row) {
+  numberInputs.clear()
+  const items = Object.assign(Object.create(null), row?.items)
   const initial = { taskNo: row?.taskNo ?? '', targetKey: row?.targetKey ?? '', priority: row?.priority ?? 5,
-    remark: row?.remark ?? null, productionStatus: row?.productionStatus ?? null, items: { ...row?.items }, backfillExisting: false }
+    remark: row?.remark ?? null, productionStatus: row?.productionStatus ?? null, items, backfillExisting: false }
   original.value = initial
-  form.value = { ...initial, items: { ...initial.items } }
+  form.value = { ...initial, items: Object.assign(Object.create(null), items) }
 }
 let intent = 0
 function resetDetail(nextMode, target = null) {
@@ -368,6 +388,7 @@ function changedValues() {
 }
 async function save() {
   if (!detailOpen.value || mode.value === 'view' || saving.value || !canEditRemark.value) return
+  if (formFields.value.some(numberPrecisionError)) return
   const id = intent
   saving.value = true
   saveError.value = ''

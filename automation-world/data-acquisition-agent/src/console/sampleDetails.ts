@@ -1,4 +1,4 @@
-/** 历史样本只读展示：仅从原样本及冻结上下文取值；JSON美化只改变字符串外的空白。 */
+/** 历史样本只读展示：REAL/LREAL 优先采用 Rust 的显示文本，完整 JSON 仍取原样本。 */
 import type { RawSample } from '../services/localAcquisition'
 
 type JsonObject = Record<string, unknown>
@@ -11,8 +11,8 @@ function name(context: JsonObject, collection: string, id: string): string {
   const items = context[collection]
   return Array.isArray(items) ? text(object(items.find(item => object(item).id === id)).name) || id : id
 }
-export function sampleValue(value: unknown): string {
-  return value === null || value === undefined ? '—' : JSON.stringify(value)
+export function sampleValue(value: unknown, realDisplayValue?: string | null): string {
+  return value === null || value === undefined ? '—' : realDisplayValue ?? JSON.stringify(value)
 }
 export function sampleDetails(raw: RawSample) {
   const payload = parseObject(raw.payload), context = parseObject(raw.context)
@@ -24,7 +24,7 @@ export function sampleDetails(raw: RawSample) {
       name: text(definition.name) || text(definition.sourcePath) || id,
       sourcePath: text(definition.sourcePath),
       dataType: text(definition.dataType),
-      value: sampleValue(fact.value),
+      value: sampleValue(fact.value, definition.dataType === 'REAL' || definition.dataType === 'LREAL' ? raw.realDisplayValues?.[id] : undefined),
       address: Number.isInteger(address.offset) ? `${address.offset}${Number.isInteger(address.bit) ? `.${address.bit}` : ''}` : '—',
       observedAt: text(fact.observedAt),
       quality: text(fact.quality),

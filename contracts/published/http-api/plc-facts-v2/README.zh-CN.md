@@ -4,7 +4,9 @@
 
 `POST /api/v1/integration/plc-facts/samples` 是采集原值的通用写入入口。DAA、第三方和备用采集程序可以通过它提交已经采到的 PLC 数据。手工构造合成样本也能独立验证后端的上报、去重、实时值和历史查询。
 
-当前开发阶段，样本 POST 和五个 GET 都无需 Bearer。每次 POST 提交一个实例、一个 PLC、一个 DB 的一次完整采集样本，点数为 1–512。正文使用 UTF-8 `application/json`，最多 524288 字节。同一次采集包含多个 DB 时，各 DB 分别 POST、分别确认。 [开发 OpenAPI](openapi-acquisition-dev-r4.json) · [请求 Schema](schema-acquisition-r2.json) · [DAA 请求与回执向量](vectors-acquisition-r2.json)
+当前开发阶段，样本 POST 和五个 GET 都无需 Bearer。每次 POST 提交一个实例、一个 PLC、一个 DB 的一次完整采集样本，点数为 1–512。正文使用 UTF-8 `application/json`，最多 524288 字节。同一次采集包含多个 DB 时，各 DB 分别 POST、分别确认。 [开发 OpenAPI](openapi-acquisition-dev-r5.json) · [请求 Schema](schema-acquisition-lreal-r1.json) · [LREAL 请求与回执向量](vectors-acquisition-lreal-r1.json)
+
+r5 OpenAPI 在 r4 的样本类型中新增 LREAL。质量为 `good` 时，LREAL 值是按 IEEE 754 binary64 舍入后仍有限的 JSON 数字。读取保留原数字词法，包括负零和科学计数法。质量为 `bad` 时，值为空并提供原因。URL 和 `plc-facts/v2` 版本沿用现有合同。使用旧类型列表校验的接收端需先更新合同。 [上一版 OpenAPI](openapi-acquisition-dev-r4.json) · [上一版请求 Schema](schema-acquisition-r2.json)
 
 ## 来源登记
 
@@ -36,7 +38,7 @@
 | 字段 | 填写规则 | 用途 |
 | --- | --- | --- |
 | `pointId` | 必填，使用稳定标识，在同一份样本内唯一。 | 在 PLC 和 DB 下定位点位，支持精确读取单点最新值。 |
-| `dataType` | 必填，例如 `INT`、`BOOL`、`REAL`。 | 声明 PLC 原值类型，后端据此校验值的 JSON 类型和范围。 |
+| `dataType` | 必填，例如 `INT`、`BOOL`、`REAL`、`LREAL`。 | 声明 PLC 原值类型，后端据此校验值的 JSON 类型和范围。 |
 | `value` | 必填。`good` 填与类型匹配的原值，`bad` 填 `null`。 | 保存采集到的原始值。`INT` 使用 JSON 数字，`BOOL` 使用 JSON 布尔值。 |
 | `quality` | 必填，填 `good` 或 `bad`。 | 告诉读端该值是否有效，并区分正常的 `0`、`false` 和采集失败。 |
 | `observedAt` | 必填，日期和时间用 `T` 分隔，带 `+08:00`，可保留至微秒。 | 记录原采集时间，用于历史查询和计算原值保留期限。补传沿用原时间。 |

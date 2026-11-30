@@ -25,17 +25,17 @@
     </el-alert>
     <el-table v-else :key="columns.version.value" v-loading="loading" :data="visibleRows"
       :empty-text="source(rows.length ? 'noMatching' : 'empty')" row-key="sourceKey" border
-      @header-dragend="columns.onHeaderDragEnd">
-      <el-table-column prop="sourceKey" :label="source('key')" :width="columns.widths.sourceKey" :min-width="140" />
-      <el-table-column prop="name" :label="source('name')" :width="columns.widths.name" :min-width="125">
+      @header-dragend="resizeColumn">
+      <el-table-column prop="sourceKey" :label="source('key')" :min-width="columns.widths.sourceKey" />
+      <el-table-column prop="name" :label="source('name')" :min-width="columns.widths.name">
         <template #default="{ row }">{{ row.name || '—' }}</template>
       </el-table-column>
-      <el-table-column prop="enabled" :label="source('status')" :width="columns.widths.enabled" :min-width="90">
+      <el-table-column prop="enabled" :label="source('status')" :min-width="columns.widths.enabled">
         <template #default="{ row }">
           <el-tag :type="row.enabled ? 'success' : 'info'">{{ source(row.enabled ? 'enabled' : 'disabled') }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column :label="tr('actions')" width="230" :resizable="false">
+      <el-table-column :label="tr('actions')" width="230" fixed="right" :resizable="false" align="center">
         <template #default="{ row }">
           <div class="row-actions">
             <ActionButton variant="row" :disabled="saving || loading" @click="openEditor(row)">{{ tr('edit') }}</ActionButton>
@@ -131,6 +131,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+function resizeColumn(newWidth, oldWidth, column) {
+  // 保存拖动偏移，表格继续按可用宽度分配剩余空间。
+  columns.onHeaderDragEnd(columns.widths[column.property] + newWidth - oldWidth, oldWidth, column)
+  column.width = undefined
 }
 
 function resetFilters() {

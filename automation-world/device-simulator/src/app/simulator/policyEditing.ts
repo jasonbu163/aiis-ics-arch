@@ -1,12 +1,18 @@
 /** 草稿策略展示与编辑预校验；仅解释既有覆盖/类型合同，不执行规则，Rust仍作最终准入。 */
 import type { Db, Instance, Json, Point, Policy, Rule } from '../../services/deviceSimulator';
+export const MAX_FLOAT_DECIMAL_PLACES = 6;
 export const policyFields = ['mode', 'owner', 'clientRead', 'clientWrite', 'uiWrite', 'uiMaintenance', 'initial', 'rule'] as const;
 export type PolicyField = typeof policyFields[number];
 export type BatchPatch = Partial<Record<PolicyField, { action: 'keep' | 'set' | 'inherit'; value?: unknown }>>;
 export interface DraftRow { db: Db; point: Point; }
 export interface Effective { policy: Policy; sources: Record<PolicyField, string>; errors: string[]; }
 export const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value));
-const bounds: Record<string, [number, number]> = { BOOL: [0, 1], BYTE: [0, 255], USINT: [0, 255], WORD: [0, 65535], UINT: [0, 65535], INT: [-32768, 32767], DWORD: [0, 4294967295], UDINT: [0, 4294967295], DINT: [-2147483648, 2147483647], REAL: [-3.4028234663852886e38, 3.4028234663852886e38] };
+const bounds: Record<string, [number, number]> = { BOOL: [0, 1], BYTE: [0, 255], USINT: [0, 255], WORD: [0, 65535], UINT: [0, 65535], INT: [-32768, 32767], DWORD: [0, 4294967295], UDINT: [0, 4294967295], DINT: [-2147483648, 2147483647], REAL: [-3.4028234663852886e38, 3.4028234663852886e38], LREAL: [-Number.MAX_VALUE, Number.MAX_VALUE] };
+export function isFloat(type?: string): boolean { return type === 'REAL' || type === 'LREAL'; }
+function decimalSteps(value: number, scale: number) {
+    const whole = Math.abs(value) >= 2 ** 52 / scale ? Math.trunc(value) : 0;
+    return {whole, steps: Math.round((value - whole) * scale)};
+}
 export function defaultScalar(type: string): Json { return type === 'BOOL' ? false : type === 'CHAR' ? '\0' : type.startsWith('STRING[') ? '' : 0; }
 export function scalarError(type: string, value: unknown): string | null {
     if (type === 'BOOL') return typeof value === 'boolean' ? null : 'value_bool';
@@ -19,7 +25,7 @@ export function scalarError(type: string, value: unknown): string | null {
     const range = bounds[type];
     if (!range) return 'unsupported_type';
     if (typeof value !== 'number' || !Number.isFinite(value)) return 'value_type';
-    return value < range[0] || value > range[1] || type !== 'REAL' && !Number.isInteger(value) ? 'value_range' : null;
+    return value < range[0] || value > range[1] || !isFloat(type) && !Number.isInteger(value) ? 'value_range' : null;
 }
 export function parseScalar(type: string | undefined, text: string): Json {
     let value: Json;
@@ -46,6 +52,7 @@ function width(type: string): number {
     if (['BOOL', 'BYTE', 'USINT', 'CHAR'].includes(type)) return 1;
     if (['WORD', 'UINT', 'INT'].includes(type)) return 2;
     if (['DWORD', 'UDINT', 'DINT', 'REAL'].includes(type)) return 4;
+    if (type === 'LREAL') return 8;
     if (/^STRING\[\d+\]$/.test(type)) return Number(type.slice(7, -1)) + 2;
     return 0;
 }
@@ -79,12 +86,24 @@ export function effectivePolicy(instance: Instance, db: Db, point: Point): Effec
         else {
             if (r.kind !== policy.mode) errors.push('rule_mode');
             if (!Number.isInteger(r.periodMs) || !Number.isInteger(r.halfPeriodMs) || r.periodMs < 100 || r.halfPeriodMs < 100 || r.periodMs > 4294967295 || r.halfPeriodMs > 4294967295 || !Number.isFinite(r.phase) || new TextEncoder().encode(r.seed).length > 100) errors.push('rule_parameters');
+            const places = r.decimalPlaces;
+            const validPlaces = places !== undefined && isFloat(point.dataType) && r.kind !== 'toggle' && Number.isInteger(places) && places >= 0 && places <= MAX_FLOAT_DECIMAL_PLACES;
+            if (places !== undefined && !validPlaces) errors.push('rule_decimal_places');
             if (r.kind === 'fixed') { const e = scalarError(point.dataType, r.fixedValue); if (e) errors.push(e); }
             else if (r.kind === 'toggle') { if (point.dataType !== 'BOOL') errors.push('rule_type'); }
             else {
                 const range = bounds[point.dataType];
                 if (!range) errors.push('rule_type');
-                else if (!Number.isFinite(r.min) || !Number.isFinite(r.max) || r.min > r.max || r.min < range[0] || r.max > range[1] || point.dataType !== 'REAL' && (!Number.isInteger(r.min) || !Number.isInteger(r.max))) errors.push('rule_range');
+                else if (!Number.isFinite(r.min) || !Number.isFinite(r.max) || r.min > r.max || r.min < range[0] || r.max > range[1] || !isFloat(point.dataType) && (!Number.isInteger(r.min) || !Number.isInteger(r.max))) errors.push('rule_range');
+                else if (validPlaces) {
+                    const scale = 10 ** places;
+                    const lower = decimalSteps(r.min, scale), upper = decimalSteps(r.max, scale);
+                    const roundedMin = lower.whole + lower.steps / scale;
+                    const roundedMax = upper.whole + upper.steps / scale;
+                    const first = roundedMin < r.min ? lower.whole + (lower.steps + 1) / scale : roundedMin;
+                    const last = roundedMax > r.max ? upper.whole + (upper.steps - 1) / scale : roundedMax;
+                    if (first > last) errors.push('rule_decimal_range');
+                }
             }
         }
     }

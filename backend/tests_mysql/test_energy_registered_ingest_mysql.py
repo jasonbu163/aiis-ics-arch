@@ -69,6 +69,9 @@ def target(monkeypatch, tmp_path, request):
         "ENERGY_CURVE_EXPECTED_SCHEMA": schema, "ENERGY_CURVE_EXPECTED_SERVER_UUID": server,
         "ENERGY_PRICING_EXPECTED_SCHEMA": schema, "ENERGY_PRICING_EXPECTED_SERVER_UUID": server,
         "ENERGY_PRICING_WRITE_WINDOW": f"{schema}:{server}:UTC",
+        "ENERGY_PRICE_RETIRE_EXPECTED_SCHEMA": schema,
+        "ENERGY_PRICE_RETIRE_EXPECTED_SERVER_UUID": server,
+        "ENERGY_PRICE_RETIRE_WRITE_WINDOW": f"{schema}:{server}:7cb6e40f3d19",
         "JWT_SECRET_KEY": "obs010-isolated-credential", "ADMIN_BOOTSTRAP_ENABLED": "false",
     }
 
@@ -82,12 +85,14 @@ def target(monkeypatch, tmp_path, request):
         "def downgrade():\n    op.drop_table('obs010_unrelated')\n"
     )
 
-    def migrate(revision, operation="upgrade", expected_server=server):
+    def migrate(revision, operation="upgrade", expected_server=server, recovery=False):
         result = subprocess.run([sys.executable, "-m", "alembic", operation, revision],
             cwd=tmp_path, env={**env, "ENERGY_WRITE_EXPECTED_SERVER_UUID": expected_server,
                                "ENERGY_METER_EXPECTED_SERVER_UUID": expected_server,
                                "ENERGY_CURVE_EXPECTED_SERVER_UUID": expected_server,
-                               "ENERGY_PRICING_EXPECTED_SERVER_UUID": expected_server},
+                               "ENERGY_PRICING_EXPECTED_SERVER_UUID": expected_server,
+                               "ENERGY_PRICE_RETIRE_EXPECTED_SERVER_UUID": expected_server,
+                               "ENERGY_PRICE_RETIRE_RECOVERY_CONFIRMED": f"{schema}:{server}:7cb6e40f3d19" if recovery else ""},
             capture_output=True, text=True, timeout=30)
         return result.returncode, (result.stdout + result.stderr).replace(password, "[redacted]")
 

@@ -190,3 +190,31 @@ fn independent_scan_expand_layout_consumer() {
     )
     .is_err());
 }
+
+#[test]
+fn lreal_layout_is_word_aligned_and_legacy_scan_keeps_rejecting_it() {
+    let source = SourceDocument {
+        name: "double.db".into(),
+        content: "DATA_BLOCK Double { S7_Optimized_Access := 'FALSE' } VAR before: INT; precise: LREAL; after: REAL; END_VAR BEGIN END_DATA_BLOCK".into(),
+    };
+    let legacy = parser::scan(&source).unwrap();
+    assert_eq!(legacy[0].issues[0].code, "unsupported_type");
+    let mut declarations = parser::scan_with_lreal(&source).unwrap();
+    let reference = DeclarationRef {
+        input_id: "lreal".into(),
+        declaration_index: 0,
+    };
+    let catalog = SourceCatalog {
+        declarations: vec![(reference.clone(), declarations.remove(0))],
+    };
+    let db = expand_db(&catalog, &reference, &[]).unwrap();
+    let plan = layout_standard(&db, LayoutProfile::SiemensStep7V20StandardWordV1).unwrap();
+    let actual: Vec<_> = plan.leaves.iter().map(|p| (p.path.as_str(), p.byte)).collect();
+    assert_eq!(actual, [("before", 0), ("precise", 2), ("after", 10)]);
+    assert_eq!(plan.length, 14);
+    assert_eq!(width("LREAL"), Some(8));
+    let mut cursor = 65530 * 8;
+    assert!(layout::layout_nodes(&db.tree[1..2], &mut cursor, &mut vec![], 0)
+        .unwrap_err()
+        .starts_with("layout_overflow"));
+}

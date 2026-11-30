@@ -769,8 +769,11 @@ fn actor_loop(
                                 "s7"
                             },
                         )?;
+                        let real_display_value = data.points.values().find_map(|points| {
+                            points.get(&point).and_then(|fact| fact.real_display_text())
+                        });
                         Ok(
-                            json!({"diagnosticId":operation,"revision":loaded.revision,"points":data.points,"testedAt":data.finished_at}),
+                            json!({"diagnosticId":operation,"revision":loaded.revision,"points":data.points,"testedAt":data.finished_at,"realDisplayValue":real_display_value}),
                         )
                     }
                 }

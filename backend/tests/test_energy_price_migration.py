@@ -28,17 +28,18 @@ def test_successor_operations_match_full_sixteen_table_metadata():
     assert recorder.operations[-2:]==[("create_table","energy_price_hours"),("create_index","ix_energy_price_hours_observed_at_id","energy_price_hours",("observed_at","id"),False)]
     assert set(recorder.metadata.tables)==EXPECTED_CORE_TABLES|{"energy_prices","energy_price_hours"}
     from tests.test_observation_retirement import RETIRED_TABLES
-    retired=RETIRED_TABLES | {"plc_db_block_raw_snapshots", "plc_db_block_latest_snapshots"}
+    retired=RETIRED_TABLES | {"plc_db_block_raw_snapshots", "plc_db_block_latest_snapshots",
+                              "energy_prices", "energy_price_hours"}
     assert (set(recorder.metadata.tables)-retired).issubset(Base.metadata.tables)
     assert retired.isdisjoint(Base.metadata.tables)
     for name in set(recorder.metadata.tables)-retired:
         assert _table_signature(recorder.metadata.tables[name])==_table_signature(Base.metadata.tables[name]),name
-    table=Base.metadata.tables["energy_prices"]
+    table=recorder.metadata.tables["energy_prices"]
     assert len([c for c in table.constraints if c.__class__.__name__=="CheckConstraint"])==7
     for name in ("electric_price","hydrogen_price","argon_price"):
         assert table.c[name].default is None and table.c[name].server_default is None
         assert not table.c[name].nullable
-    hourly=Base.metadata.tables["energy_price_hours"]
+    hourly=recorder.metadata.tables["energy_price_hours"]
     assert not hourly.c.observed_at.nullable and not hourly.c.hour_start.nullable
     assert str(hourly.c.created_at.server_default.arg)=="(UTC_TIMESTAMP(6))"
     assert str(hourly.c.updated_at.server_default.arg)=="(UTC_TIMESTAMP(6))"
@@ -95,18 +96,31 @@ def test_documented_merge_sql_synthetic_winner_archive_and_conflict_guard():
 def test_pricing_revision_layout_matches_runtime_models():
     module = load_price(VERSIONS_DIR / "20261125_1800_7cb6e40f3d19_configurable_energy_pricing.py")
     assert module.down_revision == "af6d8b2c4e90"
-    assert ScriptDirectory.from_config(Config("alembic.ini")).get_heads() == [module.revision]
+    successor = load_price(VERSIONS_DIR / "20261126_0900_6d2e8c4a1b70_retire_legacy_energy_prices.py")
+    assert successor.down_revision == module.revision
+    nullable_unit = load_price(VERSIONS_DIR / "20261126_1600_32ab7e787d26_nullable_energy_price_unit.py")
+    assert nullable_unit.down_revision == successor.revision
+    graph = ScriptDirectory.from_config(Config("alembic.ini"))
+    assert graph.get_heads() == ["2acfa1b798e4"]
+    assert graph.get_revision("2acfa1b798e4").down_revision == "b5a134be681f"
+    assert graph.get_revision("b5a134be681f").down_revision == nullable_unit.revision
     from sqlalchemy.dialects.mysql import dialect
     from sqlalchemy.schema import CreateTable
 
     mysql = dialect()
     for table in module.target_tables():
-        source = str(CreateTable(table).compile(dialect=mysql))
         model = Base.metadata.tables[table.name]
-        current = str(CreateTable(model).compile(dialect=mysql))
-        assert {line.rstrip(",") for line in source.splitlines()} == {
-            line.rstrip(",") for line in current.splitlines()
-        }
-        assert {(i.name, tuple(i.columns.keys())) for i in table.indexes} == {
-            (i.name, tuple(i.columns.keys())) for i in model.indexes
+        if table.name == successor.HOUR:
+            assert set(model.c.keys()) == successor.HOUR_COLUMNS
+            assert not model.indexes
+            assert {column.name for column in model.primary_key} == {"id"}
+            assert any(tuple(constraint.columns.keys()) == ("hour_start",)
+                       for constraint in model.constraints if constraint.__class__.__name__ == "UniqueConstraint")
+            continue
+        if table.name == "energy_price_items":
+            assert not table.c.unit.nullable and model.c.unit.nullable
+            table.c.unit.nullable = True
+        assert str(CreateTable(table).compile(dialect=mysql)) == str(CreateTable(model).compile(dialect=mysql))
+        assert {(index.name, tuple(index.columns.keys())) for index in table.indexes} == {
+            (index.name, tuple(index.columns.keys())) for index in model.indexes
         }

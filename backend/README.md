@@ -339,7 +339,7 @@ own operational authorization; its entry first performs the permission configura
 
 Process reads require `monitor-observation-read`, device reads require `equipment-observation-read`, and meter reads require `energy-consumption-read`, each with its configured device or meter scope. Review and remove a retired `monitor` grant during approved maintenance. This change adds no replacement grants automatically.
 
-Dynamic price adoption uses explicit revision `7cb6e40f3d19` and retains the three legacy price routes. Use the [module adoption and rollback instructions](app/energy/README.md) for target and data gates.
+Explicit successor `6d2e8c4a1b70` follows `7cb6e40f3d19` and retires the fixed three-price sources and compatibility metadata. See the [module adoption instructions](app/energy/README.md) for the structural migration and separately approved data cleanup.
 
 ## Public module admission
 

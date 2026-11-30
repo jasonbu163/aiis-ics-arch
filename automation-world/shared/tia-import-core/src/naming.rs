@@ -52,6 +52,7 @@ pub fn type_suffix(t: &str) -> Result<&'static str, String> {
         "UDINT" => "UDInt",
         "DWORD" => "DWord",
         "REAL" => "Real",
+        "LREAL" => "LReal",
         _ if t.starts_with("STRING[") && width(t).is_some() => "String",
         _ => return Err("unsupported_type".into()),
     })

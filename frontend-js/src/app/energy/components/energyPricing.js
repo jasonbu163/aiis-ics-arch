@@ -29,9 +29,3 @@ export const validPrice = value => typeof value === 'number' || typeof value ===
 
 export const priceItemName = (item, locale) => locale.startsWith('zh')
   ? item.nameZh || item.nameEn : item.nameEn || item.nameZh
-
-export function priceItemUnit(item, t) {
-  if (item.itemKey === 'electric' && item.unit === 'CNY/kWh') return t('energy.price.units.electric')
-  if (['hydrogen', 'argon'].includes(item.itemKey) && item.unit === 'CNY/Nm³') return t('energy.price.units.gas')
-  return item.unit
-}

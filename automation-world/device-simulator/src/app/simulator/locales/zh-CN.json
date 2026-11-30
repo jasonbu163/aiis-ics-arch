@@ -104,6 +104,8 @@
   "phase": "相位（周期）",
   "seed": "随机种子",
   "halfPeriodMs": "翻转半周期（毫秒）",
+  "ruleDecimalPlaces": "模拟小数位数",
+  "ruleDecimalPlacesDefault": "不限制",
   "clientRead": "客户端读取",
   "clientWrite": "客户端写入",
   "uiWrite": "界面普通写入",
@@ -337,7 +339,8 @@
     "instance_not_stopped": "请先停止实例并等待连接与队列释放。",
     "value_rejected_or_cas_conflict": "本次写入被策略或版本校验拒绝，请刷新后重新确认。",
     "string_layout_manual_required": "含 STRING 的完整 DB 不能自动推导地址；请逐点人工核对并确认理由。",
-    "catalog_binding_invalid": "目录点身份、点集或布局不可修改。请恢复已保存草稿；布局变更需另立任务。",
+    "catalog_binding_invalid": "目录实例的 DB 和点位结构受保护。请恢复已保存草稿，再到实例页解除目录绑定。",
+    "catalog_detach_unbound": "此实例已是手工配置或未绑定 PLC JSON。",
     "catalog_source_invalid": "无法验证目录来源归档。",
     "derived_structure_read_only": "来源结构只能重导或明确转为手工结构后编辑。",
     "profile_in_use": "此 DS profile 已由另一进程占用。",
@@ -418,6 +421,8 @@
     "source_optimized": "源文件、声明或闭包绑定无效，请核对完整输入。",
     "storage_busy_or_closed": "DS 本地存储未完成操作，原件已保留，请检查占用与容量。",
     "rule_range": "规则范围不符合点位类型。请核对最小值、最大值及整数范围。",
+    "rule_decimal_places": "REAL 或 LREAL 的数值规则可选 0 到 6 位小数。",
+    "rule_decimal_range": "最小值和最大值之间没有符合该小数位数的数值。请增加小数位数或调整范围。",
     "preserve_encode_failed": "配置参数、权限或确认状态不满足本次操作，请检查相关项。",
     "profile_lock_unavailable": "配置参数、权限或确认状态不满足本次操作，请检查相关项。",
     "manual_layout_preserved": "配置参数、权限或确认状态不满足本次操作，请检查相关项。",
@@ -569,10 +574,17 @@
       "preview": "加载预览引用"
     }
   },
+  "catalogDetach": {
+    "action": "解除目录绑定并转为手工实例",
+    "confirm": "解除绑定并保存草稿",
+    "cleanDraft": "请先处理草稿中未保存的改动。",
+    "structureHint": "此实例绑定了 PLC JSON。要编辑 DB 或点位结构，请到「实例」选择它并解除目录绑定。",
+    "hint": "将 {instance} 的 {dbs} 个 DB 和 {points} 个点转为手工配置，保留点名、地址、启用状态和模拟策略。确认后保存草稿。已保存和已加载版本保留，原始结构路径可在旧版核对。"
+  },
   "catalogImport": {
     "open": "导入 PLC JSON",
     "choose": "选择 PLC JSON",
-    "hint": "文件是点位目录，不证明 PLC 物理布局。导入只新建停机草稿，DB 和点默认停用；请确认名称和布局后显式保存版本。 目录点的技术名、类型、地址和点集不可修改；显示信息和模拟设置仍可编辑。",
+    "hint": "文件是点位目录，不证明 PLC 物理布局。导入只新建停机草稿，DB 和点默认停用。请确认名称和布局后显式保存版本。目录绑定期间可编辑显示信息和模拟设置。要修改结构，请先在实例页解除目录绑定。",
     "file": "文件：{name} · {bytes} 字节 · SHA-256 {sha}",
     "origin": "外部来源：{kind} · profile {profile} · PLC {plc}",
     "version": "来源版本：{producer} · {state} {id} · payload SHA-256 {sha} · {time}",

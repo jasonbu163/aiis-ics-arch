@@ -4,11 +4,13 @@ import request from '@/utils/request'
 const quiet = { suppressErrorMessage: true }
 export const energyOptions = () => request.get('/energy/consumption/options', quiet)
 export const energyDefinitions = meterId => request.get('/energy/consumption/definitions', { ...quiet, params: { meterId } })
+export const energyLatestTarget = params => request.get('/energy/consumption/latest-target', { ...quiet, params })
 export const energySamples = params => request.get('/energy/consumption/samples', { ...quiet, params })
 export const energySummary = params => request.get('/energy/consumption/summary', { ...quiet, params })
 export const energyConfigs = params => request.get('/energy/metric-configs', { ...quiet, params })
 export const createEnergyConfig = data => request.post('/energy/metric-configs', data)
-export const updateEnergyConfig = (meter, group, key, data) => request.patch(`/energy/metric-configs/${encodeURIComponent(meter)}/${encodeURIComponent(group)}/${encodeURIComponent(key)}`, data)
+export const updateEnergyConfig = (meterId, groupKey, metricKey, data) =>
+  request.patch('/energy/metric-configs', data, { params: { meterId, groupKey, metricKey } })
 export const energyAdminSamples = params => request.get('/energy/admin/consumption-samples', { ...quiet, params })
 export const updateEnergySample = (id, data) => request.patch(`/energy/admin/consumption-samples/${encodeURIComponent(id)}`, data)
 
@@ -19,6 +21,11 @@ export const energyWriteSources = () => request.get('/energy/write-sources', qui
 export const createEnergyWriteSource = data => request.post('/energy/write-sources', data, quiet)
 export const updateEnergyWriteSource = (key, data) => request.patch(sourcePath(key), data, quiet)
 export const deleteEnergyWriteSource = key => request.delete(sourcePath(key), quiet)
+
+export const energySamplingGroups = () => request.get('/energy/sampling-groups', quiet)
+export const createEnergySamplingGroup = data => request.post('/energy/sampling-groups', data, quiet)
+export const updateEnergySamplingGroup = (groupKey, data) =>
+  request.patch('/energy/sampling-groups', data, { ...quiet, params: { groupKey } })
 
 export const energyMeters = () => request.get('/energy/meters', quiet)
 export const createEnergyMeter = data => request.post('/energy/meters', data, quiet)

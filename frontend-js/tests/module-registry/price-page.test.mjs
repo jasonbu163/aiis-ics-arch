@@ -209,14 +209,17 @@ test('late history and current requests cannot replace newer responses or update
   assert.deepEqual(q.state.current.value, [])
 })
 
-test('language fallback, original localized units, and static locale key symmetry', () => {
+test('localized names support blank units and filled units display as saved', () => {
   const zh = page({}, 'zh-CN')
   const en = page({}, 'en-US')
   assert.equal(zh.state.name({ ...water, nameZh: null }), 'Water')
   assert.equal(en.state.name({ ...water, nameEn: null }), '工业用水')
-  assert.equal(zh.state.unit(electric), '元/kWh')
-  assert.equal(en.state.unit(electric), 'CNY/kWh')
-  assert.equal(zh.state.unit({ ...electric, unit: 'custom unit' }), 'custom unit')
+  assert.equal(zh.state.label(electric), '电能单价 (CNY/kWh)')
+  assert.equal(en.state.label(electric), 'Electricity Price (CNY/kWh)')
+  const localized = { ...water, unit: '', nameZh: '工业用水（元/m³）', nameEn: 'Industrial Water (CNY/m³)' }
+  assert.equal(zh.state.label(localized), localized.nameZh)
+  assert.equal(en.state.label(localized), localized.nameEn)
+  assert.match(descriptor.template.content, /v-if="item.unit"/)
   assert.equal(zh.t('energy.price.historyLatest'), '最近一条记录')
   assert.equal(en.t('energy.price.historyLatest'), 'Latest record')
   const keys = (locale, namespace) => Object.keys(registry.messages[locale].energy[namespace]).sort()

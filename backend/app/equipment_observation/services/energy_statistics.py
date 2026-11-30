@@ -16,11 +16,8 @@ def _value(value):
         return None
 
 
-def summarize(mode, unit, rows, start, end, rules):
-    """rows 为单一表计、单一组、单一指标的已解码原始事件。"""
-    if start >= end:
-        raise ValueError("invalid interval")
-    ordered = sorted(rows, key=lambda row: row["observedAt"])
+def latest_reading(ordered):
+    """读取最后采集时刻的读数。调用方已按采集时刻排序。"""
     latest, latest_state = None, "missing"
     if ordered:
         last_time = ordered[-1]["observedAt"]
@@ -32,6 +29,15 @@ def summarize(mode, unit, rows, start, end, rules):
             latest_state = "conflict"
         else:
             latest, latest_state = values[0], "known"
+    return latest, latest_state
+
+
+def summarize(mode, unit, rows, start, end, rules):
+    """rows 为单一表计、单一组、单一指标的已解码原始事件。"""
+    if start >= end:
+        raise ValueError("invalid interval")
+    ordered = sorted(rows, key=lambda row: row["observedAt"])
+    latest, latest_state = latest_reading(ordered)
     if mode == "instantaneous":
         return {"state": "reading", "reason": "instantaneous_not_usage", "amount": None,
                 "latest": latest, "latestState": latest_state}
@@ -68,7 +74,7 @@ def summarize(mode, unit, rows, start, end, rules):
         intervals = [row for row in ordered if row.get("intervalStartAt") is not None
                      and row.get("intervalEndAt") is not None
                      and row["intervalStartAt"] < end and row["intervalEndAt"] > start]
-        intervals.sort(key=lambda row: (row["intervalStartAt"], row["intervalEndAt"]))
+        intervals.sort(key=lambda row: (row["intervalStartAt"], row["intervalEndAt"], row.get("recordId", 0)))
         cursor, amount = start, Decimal(0)
         for row in intervals:
             left, right = row["intervalStartAt"], row["intervalEndAt"]

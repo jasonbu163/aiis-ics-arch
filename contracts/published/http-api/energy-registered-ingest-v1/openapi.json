@@ -188,6 +188,13 @@
                   "target": {
                     "const": "energy"
                   },
+                  "taskNo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Optional ASCII task number. Trim and uppercase to match [A-Z0-9_.-]{1,50}."
+                  },
                   "observedAt": {
                     "type": "string",
                     "format": "date-time"

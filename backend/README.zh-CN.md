@@ -326,7 +326,7 @@ MySQL root 维护通过 `MYSQL_ROOT_USER`/`MYSQL_ROOT_PASSWORD` 和 `MYSQL_HOST`
 
 过程读取使用 `monitor-observation-read`，设备状态读取使用 `equipment-observation-read`，表计读取使用 `energy-consumption-read`，并分别核对设备或表计范围。部署配置中若还有旧 `monitor` 权限，应在获批维护中审查并移除；本次没有自动添加替代权限。
 
-可配置单价通过显式后继 `7cb6e40f3d19` 采用，保留旧三价接口。[模块采用及回退说明](app/energy/README.zh-CN.md) 记录目标和数据条件。
+可配置单价的后继 `6d2e8c4a1b70` 接续 `7cb6e40f3d19`，清退固定三价来源和兼容字段。[模块采用说明](app/energy/README.zh-CN.md) 记录结构变更和目标数据清理的独立条件。
 
 ## 公共模块接入
 

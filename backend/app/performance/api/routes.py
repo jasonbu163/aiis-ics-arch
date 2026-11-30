@@ -39,7 +39,9 @@ async def detail(request: Request, id: int, db: AsyncSession = Depends(get_db), 
 
 @router.post('/integration/performances/upsert', response_model=Envelope[PerformanceResult])
 async def integration_performance_upsert(body: PerformanceUpsert, db: AsyncSession = Depends(get_db)):
-    result = await upsert_performance(db, body.model_dump(exclude_unset=True), human=False)
+    payload = body.model_dump(exclude_unset=True)
+    payload['productionStatus'] = body.productionStatus
+    result = await upsert_performance(db, payload, human=False)
     await commit(db)
     audit_event('generic_task_observation', task_no=result['performance']['taskNo'], producer_id=body.producerId,
                 observation_seq=body.observationSeq, outcome=result['outcome'])

@@ -25,6 +25,7 @@ export interface HttpSourceInput {
   enabled: boolean;
   responsePath?: string | null;
   responseCondition?: ResponseCondition | null;
+  acquisitionHistoryId?: string;
   points: HttpPointDefinition[];
 }
 export interface HttpSource extends HttpSourceInput { id: string }
@@ -35,6 +36,14 @@ export interface PointValue {
   observedAt: string | null;
   sampleId: string | null;
   errorCode: string | null;
+  acquisition?: {
+    historyId: string;
+    configRevision: string | null;
+    pointId: string;
+    dataType: string;
+    reason: string | null;
+    numberText: string | null;
+  };
 }
 export interface SourceTestResult {
   sourceKey: string;
@@ -68,6 +77,7 @@ export interface PostRequest {
   url: string;
   headers: [string, string][];
   body: unknown;
+  bodyText?: string;
 }
 export interface PostPreview {
   token: string | null;

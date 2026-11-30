@@ -76,28 +76,29 @@
         <el-select v-model="local.dbId" data-testid="points-db" :placeholder="t('simulator.db')">
           <el-option v-for="d in local.selected?.dbs" :key="d.id" :value="d.id" :label="d.name+' · DB'+d.number" />
         </el-select>
-        <ConsoleActionButton label-key="simulator.newDb" data-testid="db-add" :disabled="!local.selected" @click="addDb" />
+        <ConsoleActionButton label-key="simulator.newDb" data-testid="db-add" :disabled="!local.selected || catalogBound" @click="addDb" />
       </div>
+      <el-alert v-if="catalogBound" :title="t('simulator.catalogDetach.structureHint')" type="info" :closable="false" />
       <div v-if="db" class="console-stack">
         <el-form label-position="top" class="ds-form-grid">
           <el-form-item :label="t('simulator.name')">
-            <el-input v-model="db.name" data-testid="db-name" maxlength="100" />
+            <el-input v-model="db.name" data-testid="db-name" maxlength="100" :disabled="catalogBound" />
           </el-form-item>
           <el-form-item :label="t('simulator.dbNumber')">
-            <el-input-number v-model="db.number" data-testid="db-number" :min="1" :max="65535" />
+            <el-input-number v-model="db.number" data-testid="db-number" :min="1" :max="65535" :disabled="catalogBound" />
           </el-form-item>
           <el-form-item :label="t('simulator.dbLength')">
-            <el-input-number v-model="db.length" data-testid="db-length" :min="1" :max="65536" />
+            <el-input-number v-model="db.length" data-testid="db-length" :min="1" :max="65536" :disabled="catalogBound" />
           </el-form-item>
           <el-form-item :label="t('simulator.enabled')">
             <el-switch v-model="db.enabled" />
           </el-form-item>
         </el-form>
         <div class="ds-actions">
-          <ConsoleActionButton label-key="simulator.addPoint" data-testid="point-add" :disabled="!db.manual" @click="addPoint" />
-          <ConsoleActionButton label-key="simulator.toManual" :disabled="db.manual" @click="manualOpen=true" />
-          <ConsoleActionButton label-key="simulator.removeDb" tone="danger" @click="deleteDbOpen=true" />
-          <ConsoleActionButton label-key="simulator.standardLayout" data-testid="standard-layout" :disabled="local.dirty||local.busy||db.manual" @click="previewLayout('standard')" />
+          <ConsoleActionButton label-key="simulator.addPoint" data-testid="point-add" :disabled="catalogBound || !db.manual" @click="addPoint" />
+          <ConsoleActionButton label-key="simulator.toManual" :disabled="catalogBound || db.manual" @click="manualOpen=true" />
+          <ConsoleActionButton label-key="simulator.removeDb" tone="danger" :disabled="catalogBound" @click="deleteDbOpen=true" />
+          <ConsoleActionButton label-key="simulator.standardLayout" data-testid="standard-layout" :disabled="catalogBound || local.dirty||local.busy||db.manual" @click="previewLayout('standard')" />
           <ConsoleActionButton label-key="simulator.manualLayout" data-testid="layout-open" :disabled="local.dirty||local.busy" @click="layoutOpen=true" />
           <ConsoleActionButton label-key="simulator.previewNames" data-testid="names-open" :disabled="local.dirty||local.busy||!selected.size" @click="previewNames" />
           <ConsoleActionButton label-key="simulator.confirmInitialPolicy" data-testid="points-confirm-initial" :disabled="local.busy||!selected.size" @click="local.save(Array.from(selected))" />
@@ -128,7 +129,7 @@
               <template #default="{row}">
                 <div class="ds-actions">
                 <ConsoleActionButton label-key="simulator.edit" size="small" data-testid="point-edit" @click="edit(row)" />
-                <ConsoleActionButton label-key="simulator.remove" size="small" tone="danger" :disabled="!db.manual" @click="deleting=row" />
+                <ConsoleActionButton label-key="simulator.remove" size="small" tone="danger" :disabled="catalogBound || !db.manual" @click="deleting=row" />
                 </div>
               </template>
             </el-table-column>
@@ -137,8 +138,8 @@
       </div>
       <el-empty v-else :image-size="64" :description="t('simulator.selectDb')" />
     </ConsoleCard>
-    <SourceImportPanel />
-    <PointEditor v-model="editorOpen" :point="editor" @confirm="keep" />
+    <SourceImportPanel v-if="!catalogBound" />
+    <PointEditor v-model="editorOpen" :point="editor" :structure-locked="catalogBound" @confirm="keep" />
     <PointNamePreviewDialog :preview="candidate" :busy="local.busy" @cancel="candidate=null" @confirm="confirmPreview" />
     <el-dialog v-model="layoutOpen" :title="t('simulator.manualLayout')" :append-to-body="false">
       <el-input v-model="reason" data-testid="layout-reason" :placeholder="t('simulator.manualReason')" maxlength="1000" />
@@ -168,6 +169,7 @@ import PointEditor from '../../components/PointEditor.vue';
 import PointNamePreviewDialog from '../../components/PointNamePreviewDialog.vue';
 const local = inject(simulatorKey)!, { t, locale } = useI18n(), db = computed(() => local.selectedDb), page = ref(1), pageSize = ref(10), selected = ref(new Set<string>()), editorOpen = ref(false), editor = ref<ipc.Point | null>(null), deleting = ref<ipc.Point | null>(null), candidate = ref<ipc.Preview | null>(null), layoutOpen = ref(false), reason = ref(''), manualOpen = ref(false), deleteDbOpen = ref(false);
 const rows = computed(() => db.value?.points.slice((page.value - 1) * pageSize.value, page.value * pageSize.value) || []);
+const catalogBound = computed(() => !!local.selected?.catalog);
 const reviewedDb = computed(() => local.saveReview?.configuration.workspace.instances.find(i => i.id === local.instanceId)?.dbs.find(d => d.id === local.dbId));
 const reviewedInstance = computed(() => local.saveReview?.configuration.workspace.instances.find(i => i.id === local.instanceId));
 const reviewedRows = computed(() => reviewedDb.value?.points.slice((page.value - 1) * pageSize.value, page.value * pageSize.value) || []);

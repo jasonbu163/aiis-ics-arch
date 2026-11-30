@@ -4,7 +4,9 @@
 
 `POST /api/v1/integration/plc-facts/samples` accepts raw PLC data from DAA, third-party producers and backup collectors. A synthetic sample can exercise backend ingestion, deduplication, latest values and history independently of a collector.
 
-The sample POST and all five GETs require no Bearer credential in the current development stage. Each POST submits one complete DB sample from one instance and PLC, with 1–512 points and up to 524288 bytes of UTF-8 `application/json`. Submit each DB separately and track its receipt separately when a collection round covers multiple DBs. [Development OpenAPI](openapi-acquisition-dev-r4.json) · [Request schema](schema-acquisition-r2.json) · [DAA request and receipt vectors](vectors-acquisition-r2.json)
+The sample POST and all five GETs require no Bearer credential in the current development stage. Each POST submits one complete DB sample from one instance and PLC, with 1–512 points and up to 524288 bytes of UTF-8 `application/json`. Submit each DB separately and track its receipt separately when a collection round covers multiple DBs. [Development OpenAPI](openapi-acquisition-dev-r5.json) · [Request schema](schema-acquisition-lreal-r1.json) · [LREAL request and receipt vectors](vectors-acquisition-lreal-r1.json)
+
+The r5 OpenAPI adds LREAL to the r4 sample type set. A good LREAL is a JSON number that rounds to a finite IEEE 754 binary64 value. Reads preserve the original numeric token, including negative zero and scientific notation. Bad LREAL points carry null and a reason. URLs and the `plc-facts/v2` version remain the same. Receivers pinned to an older type list need the new contract before handling LREAL points. [Previous OpenAPI](openapi-acquisition-dev-r4.json) · [Previous request schema](schema-acquisition-r2.json)
 
 ## Source registration
 
@@ -36,7 +38,7 @@ Identifiers match by exact bytes and use 1–128 UTF-8 bytes. They start and end
 | Field | Requirement | Purpose |
 | --- | --- | --- |
 | `pointId` | Required. Use a stable identifier unique within the sample. | Locates the point within a PLC and DB for exact latest-value reads. |
-| `dataType` | Required. Examples include `INT`, `BOOL` and `REAL`. | Declares the PLC value type for JSON type and range validation. |
+| `dataType` | Required. Examples include `INT`, `BOOL`, `REAL` and `LREAL`. | Declares the PLC value type for JSON type and range validation. |
 | `value` | Required. Send a matching raw value for `good` and `null` for `bad`. | Carries the raw observation. Use a JSON number for `INT` and a JSON boolean for `BOOL`. |
 | `quality` | Required. Use `good` or `bad`. | Tells readers whether the value is valid so they can distinguish real zero or `false` from a failed read. |
 | `observedAt` | Required. Separate date and time with `T`, include `+08:00` and use up to microsecond precision. | Records the original observation time for history and retention. Backfill retains this time. |

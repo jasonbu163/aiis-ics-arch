@@ -1,6 +1,6 @@
 """通用任务字段、任务号、类型化值及时间的纯规则。"""
 from datetime import datetime
-from decimal import Context, Decimal, InvalidOperation
+from decimal import Context, Decimal, InvalidOperation, ROUND_HALF_UP
 import re
 from app.task.errors import TaskError, TaskErrorCode
 from common.integration.envelope import BUSINESS_TIMEZONE
@@ -80,12 +80,19 @@ def encode_value(definition, value, path=None):
                 invalid(path, 'number_out_of_range')
             if not number:
                 return '0'
-            if not -4 <= number.adjusted() <= 9:
+            if number.adjusted() > 9:
                 invalid(path, 'number_out_of_range')
-            exact = number.quantize(Decimal('0.0001'), context=Context(prec=15))
-            if exact != number:
+            _, digits, exponent = number.as_tuple()
+            for digit in reversed(digits):
+                if exponent >= -12 or digit:
+                    break
+                exponent += 1
+            if exponent < -12:
                 invalid(path, 'number_out_of_range')
-            return format(exact, 'f').rstrip('0').rstrip('.')
+            rounded = number.quantize(Decimal('0.00001'), context=Context(prec=16, rounding=ROUND_HALF_UP))
+            if rounded.adjusted() > 9:
+                invalid(path, 'number_out_of_range')
+            return format(rounded, 'f').rstrip('0').rstrip('.') if rounded else '0'
         except (InvalidOperation, ValueError):
             invalid(path, 'number_out_of_range')
     invalid()

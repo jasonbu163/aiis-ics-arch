@@ -52,7 +52,17 @@ The backend stores Plans and Performance in `plan_main` and `performance_main`, 
 
 The stable field key, such as `productCode`, is used in API `items`. Chinese and English names are displayed in the UI. A key starts with a lowercase English letter, followed by English letters, digits, or underscores; it has at most 64 characters. System-reserved keys such as `taskNo`, `productionStatus`, and `items` cannot be used for custom fields. Shared and local keys belonging to the same module must not collide, even when a field is disabled or hidden. After saving, a field key, slot, type, or unit cannot be changed in place; create a new field for a different meaning.
 
-Supported types are string (up to 255 Unicode characters), number (up to 10 integer digits and 4 fractional digits), and Boolean (`true` / `false`). The values `0`, `false`, and an empty string are not missing values.
+Supported types are string (up to 255 Unicode characters), number (up to 10 integer digits and up to 5 stored fractional digits), and Boolean (`true` / `false`). The values `0`, `false`, and an empty string are not missing values.
+
+Plan and Performance POST requests accept up to 12 fractional digits for custom numbers, excluding trailing zeros and counting digits after exponent expansion. Values with up to five fractional digits retain their value. Values with six through twelve use decimal half-up rounding to five places, with ties away from zero. More than twelve fractional digits or a rounded result outside the ten-integer-digit range returns `422 task.invalid_request` (`number_out_of_range`) and writes nothing from the request. Performance writeback uses the same rounded value. Plan and Performance pages accept up to five places for manual entry. Lists, details, and editors display `123.1` without padding.
+
+To verify API precision, first configure `measuredTemperature` as an enabled, writable number field, then send this JSON.
+
+```json
+{ "taskNo": "GUIDE-PRECISION", "items": { "measuredTemperature": 384.087646484375 } }
+```
+
+The stored and readback value is `384.08765`.
 
 Each module has at most one record per normalized `taskNo`. The server trims leading and trailing whitespace and converts letters to uppercase. A task number has 1–50 characters: English letters, digits, hyphens, underscores, and periods. Plan and Performance are stored separately; Performance can exist without a same-number Plan.
 
@@ -163,13 +173,13 @@ Submit the following to `POST /api/v1/integration/performances/upsert`:
 }
 ```
 
-A newly created Performance defaults to `running` when status is omitted. Inspect `data.performance` and `data.planSync` in the response body, then query both records again: `completedLength` is written back according to its switch; `currentSpeed` is Performance-local. Without an actual observation time, the last observed time displays `—`.
+On both creates and updates, the Performance integration POST defaults an omitted `productionStatus` to `running`. Inspect `data.performance` and `data.planSync` in the response body, then query both records again. `completedLength` is written back according to its switch, while `currentSpeed` is stored on Performance. Without an actual observation time, the last observed time displays `—`.
 
 Find A in the Performance List: “Has Plan” should be yes. Open details to inspect its fields. The Plan displays the written-back completed length. Fields not configured as visible in the list can be inspected in details or in the `items` returned by the appropriate by-task GET.
 
 ### 7.5 Complete and partially update
 
-The same endpoint accepts only the fields being changed. For example:
+Use the same endpoint to send the status when production finishes.
 
 ```json
 {
@@ -178,13 +188,13 @@ The same endpoint accepts only the fields being changed. For example:
 }
 ```
 
-After success, both Performance and its same-number Plan have status `completed`; stored length and speed remain. Repeated requests merge only submitted fields; an explicit `null` clears a field only when its definition permits it. The new-record default does not mean an existing Performance becomes `running` when an update omits status.
+After success, both Performance and its same-number Plan have status `completed`, and stored length and speed remain. A subsequent report that omits status sets it to `running`, even if it contains only the task number. Explicit statuses must be `new`, `running`, `completed`, or `error`. An invalid status returns `422` and writes nothing. Omitted business value fields retain their values, and `null` clears only fields whose definitions permit it.
 
 `producerId`, `targetKey`, `fieldConfigVersion`, `observationSeq`, and `observedAt` may be omitted under the contract. An unknown target is left blank, not automatically assigned. Supply `observedAt` with a timezone offset only when the actual observation time is known; do not substitute request time. If a request submits automatic values without an observation time, the last observed time becomes missing. The API outputs `+08:00`; pages display Shanghai time to seconds.
 
 `createdAt` is record creation time. `updatedAt` changes only when that record actually changes. `lastObservedAt` is the observation time supplied with the latest collection report, not the screen refresh time. When a request submits only status and omits `observedAt`, the previous observation time is retained.
 
-Updates follow the order successfully processed by the server. Neither `observationSeq` nor observation time provides deduplication or ordering: a delayed valid request may overwrite a newer value or status, and a valid `running` after `completed` also overwrites it. `task.commit_unknown` means the result is unknown; first query by task number, then decide whether to resend.
+Updates follow the order successfully processed by the server. Neither `observationSeq` nor observation time controls deduplication or ordering. A late report that omits status can move a completed task back to running, so submit `completed` after the final ordinary report if the task should remain complete. If the response contains `task.commit_unknown`, query by task number before deciding whether to resend.
 
 ## 8. Report without a Plan and create one later
 
