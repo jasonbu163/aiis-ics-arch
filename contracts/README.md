@@ -81,11 +81,11 @@ The eight-operation business integration contract is historical. The four old de
 
 [Generic task workflow v2 candidate](published/http-api/generic-task-workflow-v2/README.md) adds partial updates, current field definitions, ordinary plan GET, optional backfill and atomic performance feedback. Switching requires updating v1 callers. The candidate preserves v1 artifacts and documents the retired paths and target-adoption gates.
 
-## Energy registered ingest v1
+## Energy registered ingest
 
-[Energy registered ingest v1](published/http-api/energy-registered-ingest-v1/README.md) describes independent administrator registration and token-free multi-meter POST with atomic receipts, an OpenAPI snapshot and synthetic examples.
+[Current group-first contract](published/http-api/energy-registered-ingest/README.md) documents group-first writes at the original path, atomic receipts and cutover.
 
-[Energy group-first registered ingest v2](published/http-api/energy-registered-ingest-v2/README.md) organizes each batch by sampling group then meter and replays equivalent v1 receipts.
+Historical write snapshots cover [meter-first v1](published/http-api/energy-registered-ingest-v1/README.md) and [group-first /v2](published/http-api/energy-registered-ingest-v2/README.md). See v1 for sender registration.
 
 [Public energy reads v1](published/http-api/energy-public-reads-v1/README.md) describes the token-free latest and history GETs, with OpenAPI, synthetic response vectors, and Python and SMA examples.
 
@@ -102,3 +102,5 @@ The eight-operation business integration contract is historical. The four old de
 [Energy curve groups v1](published/http-api/energy-curve-groups-v1/README.md) documents administrator configuration and scoped statistics reads.
 
 [Energy pricing v1](published/http-api/energy-pricing-v1/README.md) documents configured price items, current prices and actual hourly writes.
+
+[Maintenance Records Integration API v1](published/http-api/maintenance-records-v1/README.md) defines scoped machine creates and reads of stop, fault and maintenance records.

@@ -150,7 +150,7 @@ async def check_curves(client, engine, migrate, before):
 
     assert (await client.post(MANAGE, headers=ADMIN, json={"sourceKey": "Line.A"})).status_code == 200
     batch = {"sourceKey": "Line.A", "target": "energy", "observedAt": "2026-11-24T12:00:30+08:00",
-             "items": {"meter1": {"electricity": {"values": {"primary": 0}}}}}
+             "items": {"electricity": {"meter1": {"values": {"primary": 0}}}}}
     stored = await client.post(WRITE, json=batch)
     assert stored.status_code == 200, stored.text
     assert (await client.post(WRITE, json=batch)).json() == stored.json()

@@ -57,32 +57,33 @@
       <div class="shared-table-wrap">
         <el-table :key="columns.version.value" v-loading="loading" :data="pageRows" :row-key="identity"
           :empty-text="config && fields.length ? tr('shared.noMatches') : groupText('noFields')"
-          border stripe class="vibe-table" @header-dragend="columns.onHeaderDragEnd">
-          <el-table-column width="54" :resizable="false">
+          border stripe class="vibe-table" :row-class-name="selectionRowClass" @header-dragend="columns.onHeaderDragEnd">
+          <el-table-column width="54" align="center" :resizable="false">
             <template #header>
-              <el-checkbox :model-value="wholePage" :indeterminate="someOnPage && !wholePage" :disabled="!pageRows.length"
+              <el-checkbox class="table-cell-checkbox" :model-value="wholePage" :indeterminate="someOnPage && !wholePage" :disabled="!pageRows.length"
                 :aria-label="tr('shared.selectPage')" @change="selectPage" />
             </template>
             <template #default="{ row }">
-              <el-checkbox :model-value="selections.has(identity(row))" :aria-label="tr('shared.selectRow', { name: row.name })"
+              <el-checkbox class="table-cell-checkbox" :model-value="selections.has(identity(row))" :aria-label="tr('shared.selectRow', { name: row.name })"
                 @change="value => selectRow(row, value)" />
             </template>
           </el-table-column>
           <el-table-column v-for="(label, key) in columnLabels" :key="key" :prop="key" :label="tr(label)"
-            :width="columns.widths[key]" :min-width="columnDefinitions[key].minWidth" show-overflow-tooltip>
+            :width="columnDefinitions[key].flexible ? undefined : columns.widths[key]"
+            :min-width="columnDefinitions[key].flexible ? columns.widths[key] : columnDefinitions[key].minWidth" show-overflow-tooltip>
             <template #default="{ row }">
               <el-tag v-if="key === 'enabled'" :type="row.enabled ? 'success' : 'info'" effect="plain">{{ tr(row.enabled ? 'shared.enabled' : 'shared.disabled') }}</el-tag>
               <template v-else>{{ cell(row, key) }}</template>
             </template>
           </el-table-column>
-          <el-table-column :label="tr('actions')" width="130" fixed="right" :resizable="false">
+          <TableActionColumn :label="tr('actions')">
             <template #default="{ row }">
               <div class="row-actions">
                 <ActionButton variant="row" :disabled="loading" @click="openEdit('single', [row])">{{ tr('shared.edit') }}</ActionButton>
                 <ActionButton size="small" variant="danger" :disabled="loading" @click="openDelete('single', [row])">{{ tr('deleteField') }}</ActionButton>
               </div>
             </template>
-          </el-table-column>
+          </TableActionColumn>
         </el-table>
       </div>
 
@@ -139,6 +140,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -166,7 +168,7 @@ const settings = fieldSettings[settingsKind]
 const nameLocales = { labelZh: 'zh-CN', labelEn: 'en-US' }
 const columnLabels = { name:'fieldName', labelZh:'labelZh', labelEn:'labelEn', slotNo:'slot', type:'type', unit:'unit',
   ...(settings.owners.length ? { performanceOwner:'owner' } : {}), enabled:'enabled' }
-const columnDefinitions = { name:{width:190,minWidth:130}, labelZh:{width:146,minWidth:110}, labelEn:{width:174,minWidth:130}, slotNo:{width:80,minWidth:64},
+const columnDefinitions = { name:{width:190,minWidth:130}, labelZh:{width:146,minWidth:110,flexible:true}, labelEn:{width:174,minWidth:130,flexible:true}, slotNo:{width:80,minWidth:64},
   type:{width:100,minWidth:85}, unit:{width:90,minWidth:65}, performanceOwner:{width:130,minWidth:110}, enabled:{width:104,minWidth:84} }
 const columns = useTableColumnWidths(isLocal ? `generic-task.local-fields.${settingsKind}` : 'generic-task.shared-fields', columnDefinitions)
 const identity = row => `${row.scope}/${row.slotNo}/${row.name}`
@@ -196,6 +198,7 @@ const filtered = computed(() => {
 const pageRows = computed(() => filtered.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
 watch([() => filtered.value.length, pageSize], () => { page.value = Math.min(page.value, Math.max(1, Math.ceil(filtered.value.length / pageSize.value))) })
 const selections = ref(new Set())
+const selectionRowClass = ({ row }) => selections.value.has(identity(row)) ? 'is-batch-selected' : ''
 const selectedRows = computed(() => fields.value.filter(row => selections.value.has(identity(row))))
 const wholePage = computed(() => !!pageRows.value.length && pageRows.value.every(row => selections.value.has(identity(row))))
 const someOnPage = computed(() => pageRows.value.some(row => selections.value.has(identity(row))))
@@ -421,7 +424,7 @@ watch(() => props.module, () => {
 .shared-filters :deep(.el-select) { width: 100%; min-width: 0; }
 .shared-selection { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 14px var(--shared-inset) 10px; }
 .shared-table-wrap { min-width: 0; margin-inline: var(--shared-inset); }
-.shared-field-page :deep(.el-pagination) { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px var(--shared-inset) 0; justify-content: flex-end; }
+.shared-field-page :deep(.el-pagination) { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px var(--shared-inset) 0; justify-content: flex-start; }
 .shared-description { margin: 0 0 12px; }
 .shared-targets, .shared-reconciliation ul { padding-inline-start: 20px; margin: 8px 0; overflow-wrap: anywhere; }
 .shared-dialog :deep(.el-alert) { margin-bottom: 10px; }

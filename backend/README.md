@@ -14,7 +14,8 @@ app/
 ├── schema_maintenance/
 ├── monitor/          # collector status plus owned business integrations
 ├── plc_facts/        # independent anonymous facts provider
-├── auxiliary/        # shifts and stop records
+├── auxiliary/        # shifts
+├── maintenance/      # stop, fault and maintenance records
 ├── energy/           # unique price owner
 ├── aiis_demo/        # opt-in reference module
 └── module_registry.py
@@ -22,7 +23,7 @@ app/
 
 Every ordinary module opts in with app/<module>/manifest.py. enabled=False hides its API routes; Registry discovery never creates tables. New tables require an explicit Alembic revision or approved schema-maintenance action. user and control_agent remain explicit security/runtime boundaries in app/router.py.
 
-The monitor Core surface returns collector health; the old PLC DB-block raw/latest endpoint is retired. The public monitor history queries require the separate monitor-business-read key; HMI and customer-specific rules/data remain in consuming projects. Public modules may own reusable domain Models / Schemas / Services / CRUD and business APIs; [energy](app/energy/README.md) owns prices and auxiliary owns shifts/stop records, without customer data or rules.
+The monitor Core surface returns collector health; the old PLC DB-block raw/latest endpoint is retired. The public monitor history queries require the separate monitor-business-read key; HMI and customer-specific rules/data remain in consuming projects. Public modules may own reusable domain Models / Schemas / Services / CRUD and business APIs; [energy](app/energy/README.md) owns prices and auxiliary owns shifts and maintenance owns stop, fault and maintenance records, without customer data or rules.
 
 ## Runtime boundaries
 

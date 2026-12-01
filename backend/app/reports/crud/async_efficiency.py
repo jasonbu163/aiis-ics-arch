@@ -10,7 +10,7 @@ import datetime
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auxiliary.models import StopRecord
+from app.maintenance.models import StopRecord
 from app.performance.models import Performance
 from common.data_keys import PerformanceRecordSource
 

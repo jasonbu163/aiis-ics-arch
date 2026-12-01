@@ -1,11 +1,14 @@
 """在指纹限定的 MySQL 上验证采样组回填、事务锁及跨版本收包。"""
 import asyncio
+from contextlib import asynccontextmanager
 from copy import deepcopy
 from datetime import datetime
 from pathlib import Path
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 from uuid import UUID, uuid4
@@ -17,6 +20,7 @@ from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
+import uvicorn
 
 from app.equipment_observation.api import routes
 from app.equipment_observation.models import (
@@ -25,8 +29,8 @@ from app.equipment_observation.models import (
 from app.equipment_observation.services.energy_write_sources import storage_identity
 from database import Base, get_db
 from tests.test_energy_curve_groups import assert_error
-from tests.test_energy_registered_ingest import ADMIN, MANAGE, WRITE, install_auth
-from tests.test_energy_sampling_groups import GROUP_FIRST, GROUPS, METRICS
+from tests.test_energy_registered_ingest import ADMIN, MANAGE, WRITE, install_auth, meter_first
+from tests.test_energy_sampling_groups import GROUPS, METRICS
 from tests_mysql.test_energy_registered_ingest_mysql import ROOT, fixture_profile, query
 
 
@@ -34,7 +38,7 @@ PREDECESSOR = "b5a134be681f"
 REVISION = "2acfa1b798e4"
 SUCCESSOR = "energy009_unrelated"
 STAMP = datetime(2026, 11, 28, 8)
-EXAMPLE = Path(__file__).resolve().parents[2] / "contracts/published/http-api/energy-registered-ingest-v2/examples/batch.json"
+EXAMPLE = Path(__file__).resolve().parents[2] / "contracts/published/http-api/energy-registered-ingest/examples/batch.json"
 
 
 @pytest.fixture
@@ -104,14 +108,6 @@ def test_empty_recovery_validation_and_downgrade(migration_target):
     assert query(engine, "SELECT version_num FROM alembic_version") == [(REVISION,)]
 
 
-def meter_first(document):
-    items = {}
-    for group, meters in document["items"].items():
-        for meter, sample in meters.items():
-            items.setdefault(meter, {})[group] = sample
-    return {**document, "items": items}
-
-
 def before_image(engine):
     return {table: query(engine, f"SELECT * FROM {table} ORDER BY {order}")
             for table, order in (("energy_consumption_main", "id"), ("energy_ingest_receipts", "id"),
@@ -179,7 +175,7 @@ async def test_real_backfill_shared_receipts_and_configuration_lock(migration_ta
                 assert len(response.json()["data"]["records"]) == 7
                 return response.json()
 
-            first = meter_first(document)
+            first = document
             await send(WRITE, {k: v for k, v in first.items() if k != "taskNo"} | {"observedAt": "2026-11-28T07:59:00+08:00"})
             old_receipt = await send(WRITE, first)
             query(engine, "UPDATE energy_consumption_main SET group_key='sample-only' WHERE task_no IS NULL AND meter_id='water-01'")
@@ -197,7 +193,7 @@ async def test_real_backfill_shared_receipts_and_configuration_lock(migration_ta
             assert {row["groupKey"] for row in catalog} == set(document["items"]) | {"CurveOnly", "curveonly", "sample-only"}
             assert catalog[-1] == {"groupKey": "electricity", "nameZh": "电力", "nameEn": "Electricity",
                                    "sortOrder": 5, "enabled": True}
-            assert await send(GROUP_FIRST, document) == old_receipt
+            assert await send(WRITE, document) == old_receipt
 
             second = deepcopy(document)
             second["observedAt"] = "2026-11-28T08:01:00+08:00"
@@ -205,7 +201,7 @@ async def test_real_backfill_shared_receipts_and_configuration_lock(migration_ta
                 for sample in meters.values():
                     key, value = next(iter(sample["values"].items()))
                     sample["values"][key] = value + 10
-            results = await asyncio.gather(send(GROUP_FIRST, second), send(WRITE, meter_first(second)))
+            results = await asyncio.gather(send(WRITE, second), send(WRITE, second))
             assert results[0] == results[1]
             assert query(engine, "SELECT COUNT(*), COUNT(DISTINCT ingest_receipt_id) FROM energy_consumption_main") == [(21, 3)]
             assert query(engine, "SELECT DISTINCT contract_version, result_version FROM energy_ingest_receipts") == [
@@ -233,12 +229,114 @@ async def test_real_backfill_shared_receipts_and_configuration_lock(migration_ta
                 assert not creation.done()
                 await lock.commit()
             assert_error(await creation, 422, "sampling_group_unavailable")
-            assert await send(GROUP_FIRST, document) == old_receipt
+            assert await send(WRITE, document) == old_receipt
 
             third = {**second, "observedAt": "2026-11-28T08:02:00+08:00"}
             lost_ack = True
-            assert_error(await client.post(GROUP_FIRST, json=third), 503, "commit_unknown")
-            assert await send(WRITE, meter_first(third)) == await send(GROUP_FIRST, third)
+            assert_error(await client.post(WRITE, json=third), 503, "commit_unknown")
+            assert await send(WRITE, third) == await send(WRITE, third)
             assert query(engine, "SELECT COUNT(*), COUNT(DISTINCT ingest_receipt_id) FROM energy_consumption_main") == [(28, 4)]
+    finally:
+        await async_engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_predecessor_receipts_replay_and_application_rollback(migration_target, monkeypatch):
+    predecessor = os.getenv("ENERGY010_TEST_PREDECESSOR")
+    if not predecessor:
+        pytest.skip("requires the frozen pre-cutover backend source")
+
+    def load_predecessor(filename):
+        directory = Path(predecessor) / "app/equipment_observation/api"
+        name = f"app.equipment_observation.api.{filename}"
+        spec = spec_from_file_location(name, directory / f"{filename}.py")
+        module = module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+    engine, async_url, profile, migrate = migration_target
+    document = json.loads(EXAMPLE.read_text())["request"]
+    prepare(engine, profile, document)
+    query(engine, "DELETE FROM energy_curve_group_configs WHERE curve_group_key='bad'")
+    code, log = migrate(REVISION)
+    assert code == 0, log
+    with monkeypatch.context() as imports:
+        old_contract = load_predecessor("write_source_contract")
+        imports.setitem(sys.modules, old_contract.__name__, old_contract)
+        old_routes = load_predecessor("routes")
+    monkeypatch.setattr(old_routes, "get_profile", lambda: profile)
+    monkeypatch.setattr(routes, "get_profile", lambda: profile)
+
+    async_engine = create_async_engine(async_url, isolation_level="READ COMMITTED")
+    sessions = async_sessionmaker(async_engine, expire_on_commit=False, autoflush=False)
+
+    async def db():
+        async with sessions() as session:
+            yield session
+
+    @asynccontextmanager
+    async def client(router):
+        app = FastAPI()
+        app.include_router(router, prefix="/api/v1")
+        app.dependency_overrides[get_db] = db
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            base = f"http://127.0.0.1:{listener.getsockname()[1]}/api/v1"
+            server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False, ws="none"))
+            run = asyncio.create_task(server.serve(sockets=[listener]))
+            try:
+                async with asyncio.timeout(5):
+                    while not server.started:
+                        await asyncio.sleep(0.01)
+                async with httpx.AsyncClient(base_url=base, trust_env=False) as http:
+                    yield http
+            finally:
+                server.should_exit = True
+                await asyncio.wait_for(run, 5)
+
+    async def send(http, path, payload):
+        response = await http.post(path, json=payload)
+        assert response.status_code == 200, response.text
+        records = response.json()["data"]["records"]
+        assert len(records) == 7
+        assert records == sorted(records, key=lambda item: (item["meterId"], item["groupKey"]))
+        return response.json()
+
+    second = {**document, "observedAt": "2026-11-28T08:01:00+08:00"}
+    third = {**document, "observedAt": "2026-11-28T08:02:00+08:00"}
+    fourth = {**document, "observedAt": "2026-11-28T08:03:00+08:00"}
+    try:
+        async with client(old_routes.router) as before, client(routes.router) as after:
+            meter_receipt = await send(before, WRITE, meter_first(document))
+            group_receipt = await send(before, WRITE + "/v2", second)
+            assert meter_receipt == json.loads(EXAMPLE.read_text())["response"]
+            assert meter_receipt["data"]["receiptId"] != group_receipt["data"]["receiptId"]
+            old_facts = before_image(engine)
+            assert len(old_facts["energy_ingest_receipts"]) == 2
+            assert len(old_facts["energy_consumption_main"]) == 14
+
+            assert await send(after, WRITE, document) == meter_receipt
+            assert await send(after, WRITE, second) == group_receipt
+            assert (await after.post(WRITE + "/v2", json=third)).status_code == 404
+            assert_error(await after.post(WRITE, json=meter_first(third)), 422, "metric_scope")
+            changed = deepcopy(document)
+            changed["items"]["electricity"]["meter-01"]["values"]["totalEnergy"] += 1
+            for invalid in (changed, {**document, "taskNo": "DIFFERENT"}):
+                assert_error(await after.post(WRITE, json=invalid), 409, "event_conflict")
+            # Compare all stored columns, including digest, contract and result versions.
+            assert before_image(engine) == old_facts
+
+            fresh, replay = await asyncio.gather(send(after, WRITE, third), send(after, WRITE, third))
+            assert fresh == replay
+            candidate_facts = before_image(engine)
+            assert len(candidate_facts["energy_ingest_receipts"]) == 3
+            assert len(candidate_facts["energy_consumption_main"]) == 21
+            assert await send(before, WRITE, meter_first(third)) == fresh
+            assert await send(before, WRITE + "/v2", third) == fresh
+            assert await send(after, WRITE, third) == fresh
+            assert before_image(engine) == candidate_facts
+            await send(after, WRITE, fourth)
+            assert query(engine, "SELECT COUNT(*) FROM energy_ingest_receipts") == [(4,)]
+            assert query(engine, "SELECT COUNT(*) FROM energy_consumption_main") == [(28,)]
     finally:
         await async_engine.dispose()

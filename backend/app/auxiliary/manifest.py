@@ -4,8 +4,8 @@ from app.module_registry import ModuleManifest
 manifest = ModuleManifest(
     core_contract="aiis.backend-module/v1",
     requires=(),
-    model_requires=(),
-    exports=('app.auxiliary.models:StopRecord',),
+    model_requires=('maintenance',),
+    exports=(),
     error_codes=('auxiliary.not_found', 'auxiliary.conflict'),
     name="auxiliary", enabled=True, order=60,
     routers=("app.auxiliary.api.routes:router",),

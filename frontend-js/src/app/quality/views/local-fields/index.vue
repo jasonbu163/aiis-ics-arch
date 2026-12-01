@@ -33,22 +33,23 @@
         <el-table v-else :key="columns.version.value" v-loading="loading" :data="visibleRows" row-key="name"
           stripe border class="vibe-table" :empty-text="label('empty')" @header-dragend="columns.onHeaderDragEnd">
           <el-table-column v-for="key in fieldColumns" :key="key" :prop="key" :label="label(key)"
-            :width="columns.widths[key]" :min-width="90" show-overflow-tooltip>
+            :width="flexibleColumns.has(key) ? undefined : columns.widths[key]"
+            :min-width="flexibleColumns.has(key) ? columns.widths[key] : 90" show-overflow-tooltip>
             <template #default="{ row }">{{ columnValue(row, key) }}</template>
           </el-table-column>
-          <el-table-column :label="label('actions')" width="150" :resizable="false" fixed="right">
+          <TableActionColumn :label="label('actions')">
             <template #default="{ row }">
               <div class="row-actions">
                 <ActionButton variant="row" @click="open('view', row)">{{ label('view') }}</ActionButton>
                 <ActionButton variant="row" @click="open('edit', row)">{{ label('edit') }}</ActionButton>
               </div>
             </template>
-          </el-table-column>
+          </TableActionColumn>
         </el-table>
       </div>
       <div class="pagination-scroll">
-        <el-pagination v-model:current-page="page" layout="total, prev, pager, next"
-          :page-size="20" :total="filtered.length" />
+        <el-pagination v-model:current-page="page" :page-size="pageSize" :page-sizes="[10, 20, 50, 100]"
+          layout="total, sizes, prev, pager, next" :total="filtered.length" @update:page-size="changePageSize" />
       </div>
     </BaseCard>
 
@@ -79,6 +80,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
@@ -103,16 +105,24 @@ const enabled = ref('')
 const activeKeywords = ref('')
 const activeEnabled = ref('')
 const page = ref(1)
+const pageSize = ref(20)
 const fieldColumns = ['name', 'labelZh', 'labelEn', 'type', 'unit', 'linkText', 'enabled', 'visible', 'editable', 'order']
+const flexibleColumns = new Set(['labelZh', 'labelEn'])
 const columns = useTableColumnWidths('quality.local-fields', Object.fromEntries(fieldColumns.map(key => [key, {
-  width: ['name', 'labelZh', 'labelEn', 'linkText'].includes(key) ? 155 : 104, minWidth: 90
+  width: ['name', 'labelZh', 'labelEn', 'linkText'].includes(key) ? 155 : 104, minWidth: 90,
+  flexible: flexibleColumns.has(key)
 }])))
 const filtered = computed(() => (config.value?.definitions ?? []).filter(field =>
   (!activeKeywords.value || [field.name, ...Object.values(field.labels)].some(value => value.toLowerCase().includes(activeKeywords.value))) &&
   (!activeEnabled.value || field.enabled === (activeEnabled.value === 'yes'))
 ))
-const visibleRows = computed(() => filtered.value.slice((page.value - 1) * 20, page.value * 20))
-watch(filtered, rows => { page.value = Math.min(page.value, Math.max(1, Math.ceil(rows.length / 20))) })
+const visibleRows = computed(() => filtered.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
+watch(filtered, rows => { page.value = Math.min(page.value, Math.max(1, Math.ceil(rows.length / pageSize.value))) })
+
+function changePageSize(size) {
+  pageSize.value = size
+  page.value = 1
+}
 
 function columnValue(field, key) {
   if (key === 'labelZh' || key === 'labelEn') return field.labels[key === 'labelZh' ? 'zh-CN' : 'en-US']
@@ -214,7 +224,7 @@ onMounted(load)
 .filter-form :deep(.el-form-item) { min-width: 0; margin: 0; }
 .table-scroll { padding: 20px var(--quality-inset) 0; overflow-x: auto; }
 .pagination-scroll { padding: 18px var(--quality-inset) 24px; overflow-x: auto; }
-.pagination-scroll :deep(.el-pagination) { justify-content: flex-end; width: max-content; min-width: 100%; }
+.pagination-scroll :deep(.el-pagination) { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 .field-feedback { margin-bottom: 12px; }
 .field-feedback pre { max-height: 180px; overflow: auto; white-space: pre-wrap; }
 @container (max-width: 680px) {

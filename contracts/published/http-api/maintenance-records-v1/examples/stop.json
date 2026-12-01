@@ -1,0 +1,9 @@
+{
+  "duration": 12,
+  "endTime": "2026-11-30T10:12:00+08:00",
+  "items": {
+    "affectedProcess": "Feed"
+  },
+  "lineCode": "LINE-01",
+  "startTime": "2026-11-30T10:00:00+08:00"
+}

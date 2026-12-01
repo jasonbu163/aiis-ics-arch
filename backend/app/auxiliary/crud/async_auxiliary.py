@@ -4,7 +4,6 @@
 主要功能:
     - 封装班组数据库读写
     - 封装班次数据库读写
-    - 封装停机记录数据库读写
     - 封装排班规则数据库读写
 """
 from typing import Any
@@ -12,7 +11,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auxiliary.models.auxiliary import Shift, ShiftRule, ShiftTeam, StopRecord
+from app.auxiliary.models.auxiliary import Shift, ShiftRule, ShiftTeam
 from common.async_crud_base import BaseService
 
 
@@ -23,7 +22,6 @@ class AuxiliaryCRUD:
         self.shift_teams = BaseService(db, ShiftTeam)
         self.shifts = BaseService(db, Shift)
         self.shift_rules = BaseService(db, ShiftRule)
-        self.stop_records = BaseService(db, StopRecord)
 
     async def list_shift_teams(self, page: int, page_size: int):
         return await self.shift_teams.list(page=page, page_size=page_size)
@@ -85,48 +83,3 @@ class AuxiliaryCRUD:
 
     async def update_shift_rule(self, id: int, data: dict[str, Any]):
         return await self.shift_rules.update(id, data)
-
-    async def list_stop_records(
-        self,
-        page: int,
-        page_size: int,
-        status: str | None,
-        shift: str | None = None,
-        start_time: Any | None = None,
-        end_time: Any | None = None,
-        stop_type: str | None = None,
-    ):
-        conditions = []
-        if status:
-            conditions.append(StopRecord.status == status)
-        if shift:
-            conditions.append(StopRecord.shift == shift)
-        if stop_type:
-            conditions.append(StopRecord.stop_type == stop_type)
-        if start_time:
-            conditions.append(StopRecord.start_time >= start_time)
-        if end_time:
-            conditions.append(StopRecord.start_time <= end_time)
-
-        query = select(StopRecord)
-        count_query = select(func.count()).select_from(StopRecord)
-        if conditions:
-            query = query.where(*conditions)
-            count_query = count_query.where(*conditions)
-
-        query = query.order_by(StopRecord.start_time.desc()).offset((page - 1) * page_size).limit(page_size)
-        items = (await self.stop_records.db.execute(query)).scalars().all()
-        total = (await self.stop_records.db.execute(count_query)).scalar_one()
-        return items, total
-
-    async def get_stop_record(self, id: int):
-        return await self.stop_records.get_by_id(id)
-
-    async def create_stop_record(self, data: dict[str, Any]):
-        return await self.stop_records.create(data)
-
-    async def update_stop_record(self, id: int, data: dict[str, Any]):
-        return await self.stop_records.update(id, data)
-
-    async def delete_stop_record(self, id: int) -> bool:
-        return await self.stop_records.delete(id)

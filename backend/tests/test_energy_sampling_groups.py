@@ -1,4 +1,4 @@
-"""验证采样组 API、配置引用与同一批次的双入口合同。"""
+"""验证采样组 API、配置引用与组优先登记写入合同。"""
 from copy import deepcopy
 import json
 
@@ -6,27 +6,18 @@ import pytest
 from sqlalchemy import text
 
 from tests.test_energy_curve_groups import assert_error, curve_app, payload  # noqa: F401
-from tests.test_energy_registered_ingest import ADMIN, MANAGE, OPERATOR, WRITE, batch, client_for, install_auth, metrics
+from tests.test_energy_registered_ingest import ADMIN, MANAGE, OPERATOR, WRITE, batch, client_for, install_auth, meter_first, metrics
 from tests.test_equipment_observation_r10_flow import app_and_db  # noqa: F401
 
 
 pytestmark = pytest.mark.no_db
 GROUPS = "/energy/sampling-groups"
-GROUP_FIRST = WRITE + "/v2"
 CURVES = "/energy/curve-configs"
 METRICS = "/energy/metric-configs"
 
 
 def body(key, **changes):
     return {"groupKey": key, "nameZh": " 采样组 ", "nameEn": " Group ", **changes}
-
-
-def group_first(document):
-    items = {}
-    for meter, groups in document["items"].items():
-        for group, sample in groups.items():
-            items.setdefault(group, {})[meter] = sample
-    return {**document, "items": items}
 
 
 @pytest.mark.asyncio
@@ -92,7 +83,7 @@ async def test_disabled_group_only_blocks_new_configuration(curve_app):
 
 
 @pytest.mark.asyncio
-async def test_v2_strict_request_and_shared_receipts_without_catalog(app_and_db):
+async def test_group_first_strict_request_and_replay_without_catalog(app_and_db):
     app, session, _, _ = app_and_db
     install_auth(app)
     metrics(session)
@@ -103,32 +94,34 @@ async def test_v2_strict_request_and_shared_receipts_without_catalog(app_and_db)
         first = batch()
         old = await client.post(WRITE, json=first)
         assert old.status_code == 200, old.text
-        equivalent = group_first(first)
+        equivalent = deepcopy(first)
         equivalent.update(taskNo=None, observedAt="2026-11-24T04:00:00Z")
         equivalent["items"]["electricity"]["meter2"]["values"]["activePower"] = 0.0
         equivalent["items"]["electricity"]["meter2"]["quality"] = "unknown"
-        assert (await client.post(GROUP_FIRST, json=equivalent)).json() == old.json()
+        assert (await client.post(WRITE, json=equivalent)).json() == old.json()
 
         second = {**first, "observedAt": "2026-11-24T12:01:00+08:00", "taskNo": " abc "}
-        new = await client.post(GROUP_FIRST, json=group_first(second))
+        new = await client.post(WRITE, json=second)
         assert new.status_code == 200, new.text
         assert (await client.post(WRITE, json={**second, "taskNo": "ABC"})).json() == new.json()
         for changed in (
             {**equivalent, "taskNo": "changed"},
             {**equivalent, "items": {"electricity": {"meter2": equivalent["items"]["electricity"]["meter2"]}}},
         ):
-            assert_error(await client.post(GROUP_FIRST, json=changed), 409, "event_conflict")
+            assert_error(await client.post(WRITE, json=changed), 409, "event_conflict")
         for items in ({}, {"electricity": {}}, {"electricity": []}):
-            assert_error(await client.post(GROUP_FIRST, json={**equivalent, "items": items}), 422, "values")
-        assert_error(await client.post(GROUP_FIRST, content='{"items":{},"items":{}}',
+            assert_error(await client.post(WRITE, json={**equivalent, "items": items}), 422, "values")
+        assert_error(await client.post(WRITE, content='{"items":{},"items":{}}',
                                        headers={"content-type": "application/json"}), 422, "invalid_request")
-        assert_error(await client.post(GROUP_FIRST, content=" " * 65537,
+        assert_error(await client.post(WRITE, content=" " * 65537,
                                        headers={"content-type": "application/json"}), 413, "payload_too_large")
-        assert_error(await client.post(GROUP_FIRST, content=json.dumps(equivalent)), 415, "media_type")
+        assert_error(await client.post(WRITE, content=json.dumps(equivalent)), 415, "media_type")
         uncertain = deepcopy(second)
         uncertain["observedAt"] = "2026-11-24T12:02:00+08:00"
-        uncertain["items"]["meter3"] = uncertain["items"]["meter2"]
-        assert_error(await client.post(GROUP_FIRST, json=group_first(uncertain)), 422, "metric_scope")
+        uncertain["items"]["electricity"]["meter3"] = uncertain["items"]["electricity"]["meter2"]
+        assert_error(await client.post(WRITE, json=uncertain), 422, "metric_scope")
+        assert_error(await client.post(WRITE, json=meter_first(uncertain)), 422, "metric_scope")
+        assert (await client.post(WRITE + "/v2", json=second)).status_code == 404
     assert session.execute(text("SELECT COUNT(*) FROM energy_ingest_receipts")).scalar_one() == 2
     assert session.execute(text("SELECT COUNT(*) FROM energy_consumption_main")).scalar_one() == 4
 

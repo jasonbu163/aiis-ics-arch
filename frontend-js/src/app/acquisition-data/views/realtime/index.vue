@@ -62,10 +62,10 @@
           <el-table-column prop="sourceType" :label="$t('acquisition-data.columns.sourceType')" :width="columns.widths.sourceType" :min-width="120">
             <template #default="{ row }">{{ $t(`acquisition-data.source.${sourceKey(row.sourceType)}`) }}</template>
           </el-table-column>
-          <el-table-column prop="name" :label="$t('acquisition-data.columns.pointName')" :width="columns.widths.name" :min-width="120">
+          <el-table-column prop="name" :label="$t('acquisition-data.columns.pointName')" :min-width="columns.widths.name">
             <template #default="{ row }">{{ row.name || row.pointId }}</template>
           </el-table-column>
-          <el-table-column prop="pointId" :label="$t('acquisition-data.columns.pointId')" :width="columns.widths.pointId" :min-width="120" />
+          <el-table-column prop="pointId" :label="$t('acquisition-data.columns.pointId')" :min-width="columns.widths.pointId" />
           <el-table-column prop="dataType" :label="$t('acquisition-data.columns.dataType')" :width="columns.widths.dataType" :min-width="90" />
           <el-table-column prop="value" :label="$t('acquisition-data.columns.value')" :width="columns.widths.value" :min-width="100">
             <template #default="{ row }">{{ rawValue(row.value) }}</template>
@@ -100,7 +100,7 @@ import { useAcquisitionScope, requestStatus, rawValue, qualityKey, sourceKey } f
 const { pageRoot, pagePadding, options, optionsState, plcId, dbNumber, dbNumbers, selection, loadOptions } = useAcquisitionScope()
 const columns = useTableColumnWidths('acquisition-data.realtime', {
   plcId: { width: 190, minWidth: 120 }, dbNumber: { width: 100, minWidth: 80 }, sourceType: { width: 140, minWidth: 120 },
-  name: { width: 190, minWidth: 120 }, pointId: { width: 190, minWidth: 120 },
+  name: { width: 190, minWidth: 120, flexible: true }, pointId: { width: 190, minWidth: 120, flexible: true },
   dataType: { width: 120, minWidth: 90 }, value: { width: 150, minWidth: 100 },
   quality: { width: 130, minWidth: 100 }, observedAt: { width: 200, minWidth: 170 }
 })
@@ -174,7 +174,7 @@ onBeforeUnmount(() => { sequence++; clearTimeout(searchTimer) })
 .filter-form :deep(.el-select), .filter-form :deep(.el-input) { width: 100%; }
 .table-scroll { width: 100%; padding: 20px var(--data-inset) 0; overflow-x: auto; }
 .pagination-scroll { width: 100%; padding: 18px var(--data-inset) 24px; overflow-x: auto; }
-.pagination { display: flex; justify-content: flex-end; width: max-content; min-width: 100%; }
+.pagination { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 .message { padding: 20px var(--data-inset); color: var(--text-secondary); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 @container (max-width: 640px) {
   .data-card { --data-inset: 16px; }

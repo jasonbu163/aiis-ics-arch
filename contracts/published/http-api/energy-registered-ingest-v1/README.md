@@ -2,6 +2,8 @@
 
 [中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Synthetic request and response](examples/batch.json) · [Approved specification](../../../../plans/ARCH-OBS-010-energy-registered-batch-ingest/spec.md)
 
+Historical contract for the pre-cutover meter-first operation. The sender registration section still applies. [Current group-first contract and cutover](../energy-registered-ingest/README.md)
+
 ## Register a sender
 
 An administrator uses **Energy Management → Configuration → Write registration**, or the user Bearer API below. The source key is case-sensitive and accepts 1–64 ASCII letters, digits, dots, underscores or hyphens. The name is optional and accepts up to 128 characters. New sources are enabled by default. The key cannot be edited or reused after deletion. Use the same two-level path encoding as [equipment registration](../observation-write-sources-v1/README.md#administration): the literal keys `.` and `..` become `%252E` and `%252E%252E`.

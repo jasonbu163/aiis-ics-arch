@@ -58,23 +58,3 @@ export async function getShiftRule() {
 export async function updateShiftRule(id, data) {
   return callApi(() => mockApi.updateShiftRule(id, data), () => request.put(`/shift-rules/${id}`, data), 'auxiliary.updateShiftRule')
 }
-
-export async function getStopRecordList(params) {
-  return callApi(() => mockApi.getStopRecordList(params), () => request.get('/stop-records', { params }), 'auxiliary.getStopRecordList')
-}
-
-export async function getStopRecordById(id) {
-  return callApi(() => mockApi.getStopRecordById(id), () => request.get(`/stop-records/${id}`), 'auxiliary.getStopRecordById')
-}
-
-export async function createStopRecord(data) {
-  return callApi(() => mockApi.createStopRecord(data), () => request.post('/stop-records', data), 'auxiliary.createStopRecord')
-}
-
-export async function updateStopRecord(id, data) {
-  return callApi(() => mockApi.updateStopRecord(id, data), () => request.put(`/stop-records/${id}`, data), 'auxiliary.updateStopRecord')
-}
-
-export async function deleteStopRecord(id) {
-  return callApi(() => mockApi.deleteStopRecord(id), () => request.delete(`/stop-records/${id}`), 'auxiliary.deleteStopRecord')
-}

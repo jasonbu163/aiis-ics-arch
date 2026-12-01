@@ -22,11 +22,20 @@ WRITE = "/integration/energy/registered-samples"
 
 def batch():
     return {"sourceKey": "Line.A", "target": "energy", "observedAt": "2026-11-24T12:00:00+08:00", "items": {
-        "meter2": {"electricity": {"values": {"totalEnergy": 9820, "activePower": 0}}},
-        "meter1": {"electricity": {"values": {"intervalEnergy": 120}, "quality": "good",
-                                   "intervalStartAt": "2026-11-24T11:00:00+08:00",
-                                   "intervalEndAt": "2026-11-24T12:00:00+08:00"}},
+        "electricity": {
+            "meter2": {"values": {"totalEnergy": 9820, "activePower": 0}},
+            "meter1": {"values": {"intervalEnergy": 120}, "quality": "good",
+                       "intervalStartAt": "2026-11-24T11:00:00+08:00", "intervalEndAt": "2026-11-24T12:00:00+08:00"},
+        },
     }}
+
+
+def meter_first(document):
+    items = {}
+    for group, meters in document["items"].items():
+        for meter, sample in meters.items():
+            items.setdefault(meter, {})[group] = sample
+    return {**document, "items": items}
 
 
 def metrics(session):
@@ -111,13 +120,13 @@ async def test_multi_meter_http_replay_summary_and_scope(app_and_db):
         session.commit()
         equivalent = deepcopy(request)
         equivalent["observedAt"] = "2026-11-24T04:00:00.0000000Z"
-        equivalent["items"]["meter1"]["electricity"]["intervalStartAt"] = "2026-11-24T03:00:00Z"
-        equivalent["items"]["meter1"]["electricity"]["values"]["intervalEnergy"] = 120.0
-        equivalent["items"]["meter2"]["electricity"]["quality"] = None
+        equivalent["items"]["electricity"]["meter1"]["intervalStartAt"] = "2026-11-24T03:00:00Z"
+        equivalent["items"]["electricity"]["meter1"]["values"]["intervalEnergy"] = 120.0
+        equivalent["items"]["electricity"]["meter2"]["quality"] = None
         replay = await client.post(WRITE, json=equivalent, headers={"Authorization": "deliberately ignored"})
         assert replay.json()["data"] == stored
         changed = deepcopy(request)
-        changed["items"].pop("meter2")
+        changed["items"]["electricity"].pop("meter2")
         response = await client.post(WRITE, json=changed)
         assert response.status_code == 409 and response.json()["errorCode"] == "equipment_observation.event_conflict"
         samples = "/energy/consumption/samples"
@@ -154,7 +163,7 @@ async def test_invalid_second_item_entirely_rejected(app_and_db):
               "intervalEndAt": "2026-11-24T12:00:00+08:00"}, "invalid_time_range"),
         ):
             request = batch()
-            request["items"]["meter2"]["electricity"] = fields
+            request["items"]["electricity"]["meter2"] = fields
             response = await client.post(WRITE, json=request)
             assert response.status_code == 422 and response.json()["errorCode"] == "equipment_observation." + reason
         invalid = batch()
@@ -169,12 +178,13 @@ async def test_invalid_second_item_entirely_rejected(app_and_db):
 
 def test_canonical_keys_offsets_and_exact_decimal():
     request = batch()
-    request["items"]["meter2"]["electricity"]["values"]["activePower"] = Decimal("0.000")
-    result, _, digest, event_id, _ = energy_registered_ingest.normalize(request)
+    request["items"]["electricity"]["meter2"]["values"]["activePower"] = Decimal("0.000")
+    result, _, digest, event_id, _ = energy_registered_ingest.normalize(request, group_first=True)
     equivalent = deepcopy(request)
-    equivalent["items"] = dict(reversed(list(equivalent["items"].items())))
-    equivalent["items"]["meter2"]["electricity"]["values"]["activePower"] = 0
-    equivalent["items"]["meter2"]["electricity"]["quality"] = "unknown"
+    meters = equivalent["items"]["electricity"]
+    equivalent["items"]["electricity"] = dict(reversed(list(meters.items())))
+    equivalent["items"]["electricity"]["meter2"]["values"]["activePower"] = 0
+    equivalent["items"]["electricity"]["meter2"]["quality"] = "unknown"
     equivalent["observedAt"] = "2026-11-24T04:00:00Z"
-    assert energy_registered_ingest.normalize(equivalent)[2:4] == (digest, event_id)
+    assert energy_registered_ingest.normalize(equivalent, group_first=True)[2:4] == (digest, event_id)
     assert result["observedAt"].endswith(".000000+08:00")

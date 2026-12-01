@@ -4,13 +4,12 @@
 主要功能:
     - 定义班组模型
     - 定义班次模型
-    - 定义停机记录模型
     - 定义排班规则模型
 """
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import Date, DateTime, ForeignKey, String
+from sqlalchemy import Date, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base, IntPk, Timestamp, UpdatedAt
@@ -53,24 +52,6 @@ class Shift(Base):
     team: Mapped["ShiftTeam"] = relationship(back_populates="shifts")
 
 
-class StopRecord(Base):
-    """停机记录模型"""
-
-    __tablename__ = "stop_records"
-
-    id: Mapped[IntPk]
-    start_time: Mapped[datetime] = mapped_column(DateTime, nullable=False, comment="开始时间")
-    end_time: Mapped[Optional[datetime]] = mapped_column(DateTime, comment="结束时间")
-    duration: Mapped[Optional[int]] = mapped_column(comment="持续时间(分钟)")
-    shift: Mapped[Optional[str]] = mapped_column(String(50), comment="班次")
-    operator: Mapped[Optional[str]] = mapped_column(String(50), comment="操作员")
-    reason: Mapped[Optional[str]] = mapped_column(String(500), comment="停机原因")
-    stop_type: Mapped[Optional[str]] = mapped_column(String(50), comment="停机类型")
-    status: Mapped[str] = mapped_column(String(20), default="active", comment="状态")
-    created_at: Mapped[Timestamp]
-    updated_at: Mapped[UpdatedAt]
-
-
 class ShiftRule(Base):
     """排班规则模型"""
 
@@ -90,3 +71,7 @@ class ShiftRule(Base):
 
     created_at: Mapped[Timestamp]
     updated_at: Mapped[UpdatedAt]
+
+
+# 旧报表与消费项目仍可使用旧导入路径。
+from app.maintenance.models.records import StopRecord  # noqa: E402,F401

@@ -14,7 +14,8 @@ app/
 ├── schema_maintenance/
 ├── monitor/          # collector 状态及自身业务集成
 ├── plc_facts/        # 独立匿名事实provider
-├── auxiliary/        # 班次与停机记录
+├── auxiliary/        # 班次
+├── maintenance/      # 停机、故障与保养记录
 ├── energy/           # 能源价唯一owner
 ├── aiis_demo/        # manifest 参考模块
 └── module_registry.py
@@ -22,7 +23,7 @@ app/
 
 普通模块通过 app/<module>/manifest.py opt-in。enabled=False 会隐藏模块 API；Registry 不会创建数据表。新增表必须走显式 Alembic revision 或获批的 schema-maintenance 动作。user 与 control_agent 是安全/运行时边界，继续在 app/router.py 显式挂载。
 
-monitor Core 保留 collector 健康状态，旧 PLC DB-block raw/latest 接口已退役。公共monitor历史查询使用独立monitor-business-read权限；客户专属HMI、规则与真实数据仍归消费项目。公共模块允许包含可复用领域 Model / Schema / Service / CRUD 与业务 API；[energy](app/energy/README.zh-CN.md) 唯一归属能源价，auxiliary归属班次/停机记录，不包含客户数据或独有规则。
+monitor Core 保留 collector 健康状态，旧 PLC DB-block raw/latest 接口已退役。公共monitor历史查询使用独立monitor-business-read权限；客户专属HMI、规则与真实数据仍归消费项目。公共模块允许包含可复用领域 Model / Schema / Service / CRUD 与业务 API；[energy](app/energy/README.zh-CN.md) 唯一归属能源价，auxiliary归属班次，maintenance归属停机、故障与保养记录，不包含客户数据或独有规则。
 
 ## 运行边界
 

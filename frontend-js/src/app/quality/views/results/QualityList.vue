@@ -49,7 +49,8 @@
         class="vibe-table" :empty-text="label('empty')" @header-dragend="columns.onHeaderDragEnd"
       >
         <el-table-column v-for="key in fixedKeys" :key="key" :prop="key" :label="label(key)"
-          :width="columns.widths[key]" :min-width="110" show-overflow-tooltip>
+          :width="identityKeys.includes(key) ? undefined : columns.widths[key]"
+          :min-width="identityKeys.includes(key) ? columns.widths[key] : 110" show-overflow-tooltip>
           <template #default="{ row }">{{ formatFixed(key, row[key]) }}</template>
         </el-table-column>
         <el-table-column v-for="field in visibleFields" :key="field.name" :prop="fieldKey(field)"
@@ -62,14 +63,14 @@
             <span v-else>{{ displayValue(field, row.items[field.name]) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="label('actions')" :width="canEdit ? 150 : 100" :resizable="false" fixed="right">
+        <TableActionColumn :label="label('actions')">
           <template #default="{ row }">
             <div class="row-actions">
               <ActionButton variant="row" @click="open(row.taskNo, false)">{{ label('details') }}</ActionButton>
               <ActionButton v-if="canEdit" variant="row" @click="open(row.taskNo, true)">{{ label('edit') }}</ActionButton>
             </div>
           </template>
-        </el-table-column>
+        </TableActionColumn>
       </el-table>
     </div>
     <div class="pagination-scroll">
@@ -155,6 +156,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import { QuestionFilled } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
@@ -186,7 +188,9 @@ const canWrite = computed(() => ['admin', 'supervisor', 'operator'].includes(use
 const canEdit = computed(() => canWrite.value && editableFields.value.length > 0)
 const columns = shallowRef()
 watch(() => visibleFields.value.map(fieldKey).join(','), () => {
-  const layout = Object.fromEntries(fixedKeys.map(key => [key, { width: key.endsWith('At') ? 180 : 150, minWidth: 110 }]))
+  const layout = Object.fromEntries(fixedKeys.map(key => [key, {
+    width: key.endsWith('At') ? 180 : 150, minWidth: 110, flexible: identityKeys.includes(key)
+  }]))
   for (const field of visibleFields.value) layout[fieldKey(field)] = { width: 155, minWidth: 100 }
   const bindings = useTableColumnWidths('quality.results', layout)
   columns.value = reactive(bindings)
@@ -389,7 +393,7 @@ onMounted(load)
 .help-content { max-width: min(340px, calc(100vw - 56px)); white-space: normal; overflow-wrap: anywhere; }
 .table-scroll { padding: 20px var(--quality-inset) 0; overflow-x: auto; }
 .pagination-scroll { padding: 18px var(--quality-inset) 24px; overflow-x: auto; }
-.pagination-scroll :deep(.el-pagination) { justify-content: flex-end; width: max-content; min-width: 100%; }
+.pagination-scroll :deep(.el-pagination) { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 .result-dialog-body { min-height: 60px; }
 .result-input { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
 .result-input :deep(.el-input) { flex: 1 1 120px; min-width: 0; }

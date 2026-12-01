@@ -23,23 +23,25 @@
     <el-alert v-if="failed" type="error" show-icon :title="tr('loadFailed')" :closable="false">
       <ActionButton size="small" @click="load">{{ tr('retry') }}</ActionButton>
     </el-alert>
-    <el-table v-else :key="columns.version.value" v-loading="loading" :data="visibleRows"
-      :empty-text="meter(rows.length ? 'noMatching' : 'empty')" row-key="meterId" border
-      @header-dragend="resizeColumn">
-      <el-table-column prop="meterId" :label="meter('key')" :min-width="columns.widths.meterId" />
-      <el-table-column prop="nameZh" :label="meter('nameZh')" :min-width="columns.widths.nameZh" />
-      <el-table-column prop="nameEn" :label="meter('nameEn')" :min-width="columns.widths.nameEn" />
-      <el-table-column prop="readRoles" :label="meter('roles')" :min-width="columns.widths.readRoles">
-        <template #default="{ row }">{{ row.readRoles.map(roleLabel).join(' / ') || '—' }}</template>
-      </el-table-column>
-      <el-table-column :label="tr('actions')" width="100" fixed="right" :resizable="false" align="center">
-        <template #default="{ row }">
-          <div class="row-actions">
-            <ActionButton size="small" variant="row" :disabled="saving || loading" @click="openEditor(row)">{{ tr('edit') }}</ActionButton>
-          </div>
-        </template>
-      </el-table-column>
-    </el-table>
+    <ClientPaginatedTable v-else :rows="visibleRows" :reset-key="keyword" v-slot="{ pageRows }">
+      <el-table :key="columns.version.value" v-loading="loading" :data="pageRows"
+        :empty-text="meter(rows.length ? 'noMatching' : 'empty')" row-key="meterId" border
+        @header-dragend="resizeColumn">
+        <el-table-column prop="meterId" :label="meter('key')" :min-width="columns.widths.meterId" />
+        <el-table-column prop="nameZh" :label="meter('nameZh')" :min-width="columns.widths.nameZh" />
+        <el-table-column prop="nameEn" :label="meter('nameEn')" :min-width="columns.widths.nameEn" />
+        <el-table-column prop="readRoles" :label="meter('roles')" :min-width="columns.widths.readRoles">
+          <template #default="{ row }">{{ row.readRoles.map(roleLabel).join(' / ') || '—' }}</template>
+        </el-table-column>
+        <TableActionColumn :label="tr('actions')">
+          <template #default="{ row }">
+            <div class="row-actions">
+              <ActionButton size="small" variant="row" :disabled="saving || loading" @click="openEditor(row)">{{ tr('edit') }}</ActionButton>
+            </div>
+          </template>
+        </TableActionColumn>
+      </el-table>
+    </ClientPaginatedTable>
 
     <el-dialog v-model="dialog" :title="meter(editing ? 'editTitle' : 'addTitle')" align-center
       class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))"
@@ -79,7 +81,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
+import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { createEnergyMeter, energyMeters, updateEnergyMeter } from '../api/observations'
 

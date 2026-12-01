@@ -20,20 +20,32 @@
           <el-table-column prop="sourceType" :label="t('acquisition-data.sourceConfig.sourceType')" :width="columns.widths.sourceType" min-width="110">
             <template #default="{ row }">{{ t(`acquisition-data.source.${row.sourceType}`) }}</template>
           </el-table-column>
-          <el-table-column prop="instanceId" :label="t('acquisition-data.sourceConfig.instanceId')" :width="columns.widths.instanceId" min-width="130" show-overflow-tooltip />
+          <el-table-column prop="instanceId" :label="t('acquisition-data.sourceConfig.instanceId')" :min-width="columns.widths.instanceId" show-overflow-tooltip />
           <el-table-column prop="sourceGeneration" :label="t('acquisition-data.sourceConfig.generation')" :width="columns.widths.sourceGeneration" min-width="130" show-overflow-tooltip />
-          <el-table-column prop="createdAt" :label="t('acquisition-data.sourceConfig.createdAt')" :width="columns.widths.createdAt" min-width="170">
+          <el-table-column prop="createdAt" :label="t('acquisition-data.sourceConfig.createdAt')" :min-width="columns.widths.createdAt">
             <template #default="{ row }">{{ formatShanghaiDateTime(row.createdAt) || '—' }}</template>
           </el-table-column>
-          <el-table-column :label="t('acquisition-data.columns.actions')" width="280" fixed="right" align="center">
+          <TableActionColumn :min-width="compactActions ? 108 : 0" :label="t('acquisition-data.columns.actions')">
             <template #default="{ row }">
-              <div class="row-actions">
+              <el-dropdown v-if="compactActions" trigger="click" @command="command => handleSourceAction(command, row)">
+                <ActionButton variant="row" :loading="deleting === row.plcId">{{ t('acquisition-data.columns.actions') }}</ActionButton>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="edit">{{ t('acquisition-data.sourceConfig.edit') }}</el-dropdown-item>
+                    <el-dropdown-item command="parameters">{{ t('acquisition-data.sourceConfig.parameters') }}</el-dropdown-item>
+                    <el-dropdown-item command="delete" divided :disabled="deleting === row.plcId">
+                      {{ t('acquisition-data.sourceConfig.delete') }}
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+              <div v-else class="row-actions">
                 <ActionButton variant="row" @click="openEdit(row)">{{ t('acquisition-data.sourceConfig.edit') }}</ActionButton>
                 <ActionButton variant="row" @click="showParameters(row)">{{ t('acquisition-data.sourceConfig.parameters') }}</ActionButton>
                 <ActionButton variant="danger" size="small" :loading="deleting === row.plcId" @click="removeSource(row)">{{ t('acquisition-data.sourceConfig.delete') }}</ActionButton>
               </div>
             </template>
-          </el-table-column>
+          </TableActionColumn>
         </el-table>
       </div>
       <div v-if="!loadError" class="pagination-scroll">
@@ -96,6 +108,7 @@ import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import { formatShanghaiDateTime } from '@/utils/date'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
@@ -104,6 +117,7 @@ import { createSource, getSources, updateSource } from '../../api/index'
 const { t } = useI18n()
 const pageRoot = ref(null)
 const pagePadding = ref(0)
+const compactActions = ref(false)
 const rows = ref([])
 const page = ref(1)
 const pageSize = ref(50)
@@ -121,8 +135,8 @@ const parametersInput = ref(null)
 const draft = reactive({ sourceType: 'daa', plcId: '', instanceId: '', sourceGeneration: '' })
 const columns = useTableColumnWidths('acquisition-data.sources', {
   plcId: { width: 180, minWidth: 130 }, sourceType: { width: 130, minWidth: 110 },
-  instanceId: { width: 180, minWidth: 130 }, sourceGeneration: { width: 180, minWidth: 130 },
-  createdAt: { width: 190, minWidth: 170 }
+  instanceId: { width: 180, minWidth: 130, flexible: true }, sourceGeneration: { width: 180, minWidth: 130 },
+  createdAt: { width: 190, minWidth: 170, flexible: true }
 })
 // Match backend edge whitespace; /u rejects lone surrogates but accepts valid pairs.
 const validId = value => {
@@ -150,6 +164,11 @@ async function load() {
 }
 function changePage(value) { page.value = value; load() }
 function changeSize(value) { pageSize.value = value; page.value = 1; load() }
+function handleSourceAction(command, row) {
+  if (command === 'edit') return openEdit(row)
+  if (command === 'parameters') return showParameters(row)
+  if (command === 'delete') return removeSource(row)
+}
 function openNew() {
   editing.value = null
   Object.assign(draft, { sourceType: 'daa', plcId: '', instanceId: '', sourceGeneration: '' })
@@ -254,12 +273,18 @@ async function save() {
   } finally { saving.value = false }
 }
 onMounted(() => {
-  const main = pageRoot.value?.closest('main')
+  const root = pageRoot.value
+  const main = root?.closest('main')
   const header = main?.parentElement?.querySelector('header.header')
-  if (main && header) {
-    const update = () => { pagePadding.value = Math.max(0, Math.ceil(header.getBoundingClientRect().bottom - pageRoot.value.getBoundingClientRect().top - main.scrollTop + 8)) }
+  if (root) {
+    const update = () => {
+      const bounds = root.getBoundingClientRect()
+      compactActions.value = bounds.width <= 420
+      if (main && header) pagePadding.value = Math.max(0, Math.ceil(header.getBoundingClientRect().bottom - bounds.top - main.scrollTop + 8))
+    }
     observer = new ResizeObserver(update)
-    observer.observe(main); observer.observe(header); observer.observe(pageRoot.value)
+    observer.observe(root)
+    if (main && header) { observer.observe(main); observer.observe(header) }
     update()
   }
   load()
@@ -279,7 +304,7 @@ onBeforeUnmount(() => { requestSequence++; observer?.disconnect() })
 .message { padding: 20px var(--data-inset); color: var(--text-secondary); }
 .table-scroll { padding: 20px var(--data-inset) 0; overflow-x: auto; }
 .pagination-scroll { padding: 18px var(--data-inset) 24px; overflow-x: auto; }
-.pagination { display: flex; justify-content: flex-end; width: max-content; min-width: 100%; }
+.pagination { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 @container (max-width: 640px) {
   .data-card { --data-inset: 16px; }
   .data-card :deep(.base-card__header) { padding-inline: var(--data-inset); }
@@ -287,7 +312,6 @@ onBeforeUnmount(() => { requestSequence++; observer?.disconnect() })
 @container (max-width: 320px) {
   .data-card { --data-inset: 8px; }
   .data-card :deep(.base-card__actions) { width: 100%; }
-  .table-scroll :deep(.el-table-fixed-column--right) { position: static !important; }
 }
 @media (max-width: 620px) { .source-fields { grid-template-columns: minmax(0, 1fr); } }
 </style>

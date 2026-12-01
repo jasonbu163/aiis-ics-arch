@@ -272,3 +272,5 @@ In **Energy Management → Configuration → Write registration**, administrator
 In **Energy Management → Configuration → Curve settings**, administrators configure one meter and sampling group per chart. **Energy Statistics** can use a saved group or query by meter. It uses the first enabled series for the summary. [Energy curve groups](../contracts/published/http-api/energy-curve-groups-v1/README.md)
 
 With filters blank, **Energy Statistics** shows up to 20 recent samples from the readable meter and sampling group with the most recent capture time. The chart header identifies the meter. Hover over the reading to preview usage and capture time, or click to pin the details. Auto refresh is off when the page opens. Enable it to refresh every five seconds while viewing recent samples. A fixed history range pauses it.
+
+The Maintenance menu owns stop records, fault logs, maintenance logs and admin-only field management. The old stop bookmark `/auxiliary/stop` and `auxiliary.stop` page grant still apply. Fault logs use `maintenance.fault`. Scheduling remains under Auxiliary Management.

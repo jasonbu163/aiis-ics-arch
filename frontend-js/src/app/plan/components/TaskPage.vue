@@ -36,20 +36,22 @@
       </div>
       <div class="table-scroll">
         <el-table :key="columns.version.value" v-loading="loading" :data="items" stripe border class="vibe-table" @header-dragend="columns.onHeaderDragEnd" @row-click="openDetail($event)">
-          <el-table-column v-for="col in fixedColumns" :key="col" :prop="col" :label="tr(col)" :width="columns.widths[col]" :min-width="100" show-overflow-tooltip>
+          <el-table-column v-for="col in fixedColumns" :key="col" :prop="col" :label="tr(col)"
+            :width="flexibleColumns.has(col) ? undefined : columns.widths[col]"
+            :min-width="flexibleColumns.has(col) ? columns.widths[col] : 100" show-overflow-tooltip>
             <template #default="{ row }">{{ displayFixed(row, col) }}</template>
           </el-table-column>
           <el-table-column v-for="field in visibleFields" :key="fieldKey(field)" :prop="fieldKey(field)" :label="fieldLabel(field)" :width="columns.widths[fieldKey(field)]" :min-width="100" show-overflow-tooltip>
             <template #default="{ row }">{{ displayValue(row.items?.[field.name]) }}</template>
           </el-table-column>
-          <el-table-column :label="tr('actions')" :width="canEditRecord ? 144 : 100" fixed="right">
+          <TableActionColumn :label="tr('actions')">
             <template #default="{ row }">
               <div class="row-actions" :class="{ 'task-row-actions-pair': canEditRecord }" @click.stop>
                 <ActionButton size="small" variant="row" class="task-row-detail" @click="openDetail(row)">{{ tr('detail') }}</ActionButton>
                 <ActionButton v-if="canEditRecord" size="small" variant="row" @click="openDetail(row, 'edit')">{{ tr('dialog.edit') }}</ActionButton>
               </div>
             </template>
-          </el-table-column>
+          </TableActionColumn>
         </el-table>
       </div>
       <div class="pagination-scroll">
@@ -160,6 +162,7 @@
 </template>
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -195,6 +198,7 @@ const detailTarget = ref(null), detailLoading = ref(false), detailError = ref(''
 const dialogHeading = ref(null), saveAlert = ref(null)
 const numberInputs = reactive(new Map())
 const formFields = computed(() => mode.value === 'supplement' ? planFields.value ?? [] : recordFields.value)
+const flexibleColumns = new Set(['taskNo', 'targetKey'])
 const fixedColumns = computed(() => props.kind === 'plan'
   ? ['taskNo', 'targetKey', 'productionStatus', 'priority', 'createdAt', 'updatedAt']
   : ['taskNo', 'targetKey', 'productionStatus', 'hasPlan', 'createdAt', 'lastObservedAt', 'updatedAt'])
@@ -202,7 +206,7 @@ const visibleFields = computed(() => fields.value.filter(f => f.enabled && f[`${
   .sort((a, b) => (a[`${props.kind}Order`] ?? a.slotNo) - (b[`${props.kind}Order`] ?? b.slotNo)))
 const fieldKey = field => `${field.scope}.${field.name}`
 const columns = computed(() => useTableColumnWidths(`generic-task.${props.kind}`, Object.fromEntries([
-  ...fixedColumns.value.map(key => [key, { width: key.endsWith('At') ? 180 : 150, minWidth: 100 }]),
+  ...fixedColumns.value.map(key => [key, { width: key.endsWith('At') ? 180 : 150, minWidth: 100, flexible: flexibleColumns.has(key) }]),
   ...visibleFields.value.map(field => [fieldKey(field), { width: 150, minWidth: 100 }])
 ])))
 const fieldLabel = field => `${field.labels?.[locale.value] || field.labels?.['en-US'] || field.name}${field.unit ? ` (${field.unit})` : ''}`
@@ -456,7 +460,7 @@ onBeforeUnmount(() => { closeDetail(); loadId += 1 })
   color: var(--text-primary);
 }
 .pagination-scroll { width: 100%; padding: 18px 24px 24px; overflow-x: auto; }
-.pagination { display: flex; justify-content: flex-end; width: max-content; min-width: 100%; }
+.pagination { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 @container (max-width: 730px) {
   .filter-conditions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-conditions > :first-child, .filter-actions { grid-column: 1 / -1; }

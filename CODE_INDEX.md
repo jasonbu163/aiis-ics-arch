@@ -39,8 +39,9 @@ source topology or important entrypoints change.
 - `backend/app/equipment_observation/services/energy_registered_ingest.py` — same-capture-time batch identity, receipt replay and atomic meter samples.
 - `backend/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py` — additive energy registration successor.
 - `frontend-js/src/app/energy/components/EnergyWriteSources.vue` — energy configuration write registration tab.
-- `contracts/published/http-api/energy-registered-ingest-v1/` — token-free batch and Bearer registration contract.
-- `contracts/published/http-api/energy-registered-ingest-v2/` — group-first request shape and shared receipt contract.
+- `contracts/published/http-api/energy-registered-ingest/` — current group-first registered batch contract on the original path.
+- `contracts/published/http-api/energy-registered-ingest-v1/` — historical meter-first write contract and current Bearer registration reference.
+- `contracts/published/http-api/energy-registered-ingest-v2/` — historical `/v2` group-first write contract and shared receipt vectors.
 - `backend/app/equipment_observation/models/energy_sampling_group.py` / `services/energy_sampling_groups.py` — shared bilingual catalog and locked reference validation.
 - `backend/app/equipment_observation/api/energy_sampling_group_contract.py` — strict administrator catalog schema and error responses.
 - `backend/alembic/versions/20261128_1600_2acfa1b798e4_energy_sampling_groups.py` — guarded legacy-key backfill and recovery.
@@ -110,6 +111,8 @@ source topology or important entrypoints change.
 - `frontend-js/src/app/energy/` — energy menu, statistics and configurable hourly prices, meter definitions and sample review; statistics reuse the process time-series chart.
 - `frontend-js/src/app/acquisition-data/views/sources/index.vue` — administrator source list, copyable parameters, confirmed takeover and deletion.
 - `frontend-js/src/utils/tableColumnWidths.js` — shared local column-width preferences keyed by table and field.
+- `frontend-js/src/components/common/ClientPaginatedTable.vue` — shared client-side pagination for already-loaded table rows, including empty results and scope changes.
+- `frontend-js/src/components/common/TableActionColumn.vue` — shared right-pinned action column sized to the widest visible button group or header.
 - `frontend-js/src/config/systemName.js` — independent bilingual build-time system names and optional login descriptions consumed through global i18n.
 - `frontend-js/src/App.vue` — root view and reactive system-name browser title.
 - `frontend-js/tests/module-registry/system-name.test.mjs` — independent name fallback, optional description and literal-text i18n contracts.
@@ -405,3 +408,9 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
 - `backend/alembic/versions/20261127_1100_b5a134be681f_energy_sample_task_usage.py` — nullable task attribution and task lookup index for independent energy samples.
 - `backend/scripts/energy_price_retirement/main.py` — evidence-bound planning and approved transactional cleanup of imported prices.
 - `backend/app/energy/api/energy_price.py` — shared exact-number and time-parameter parsing for dynamic pricing HTTP.
+
+### Maintenance records
+
+- `backend/app/maintenance/api/records.py` and `api/machine_auth.py` own the user and machine APIs.
+- `backend/app/maintenance/models/records.py` owns stop, fault and field definitions. `services/records.py` applies per-type validation and storage.
+- `frontend-js/src/app/maintenance/views/RecordsPage.vue` implements the three lists and dialogs. `FieldsPage.vue` manages per-type field definitions.

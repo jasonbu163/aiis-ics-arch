@@ -16,8 +16,17 @@ export function useTableColumnWidths(tableId, columns) {
   function onHeaderDragEnd(newWidth, oldWidth, column) {
     const field = column?.property
     if (!Object.hasOwn(columns, field) || !Number.isFinite(newWidth)) return
-    widths[field] = Math.max(columns[field].minWidth, Math.min(3000, Math.round(newWidth)))
-    column.width = column.realWidth = widths[field]
+    const { minWidth, flexible } = columns[field]
+    // 弹性列的实际宽度含自动分配部分，只把拖拽的变化量写入偏好。
+    const preferred = flexible && Number.isFinite(oldWidth) ? widths[field] + newWidth - oldWidth : newWidth
+    widths[field] = Math.max(minWidth, Math.min(3000, Math.round(preferred)))
+    column.realWidth = widths[field]
+    if (flexible) {
+      column.minWidth = widths[field]
+      column.width = undefined
+    } else {
+      column.width = widths[field]
+    }
     try { localStorage.setItem(key, JSON.stringify({ ...widths })) } catch { /* 不阻塞查询。 */ }
   }
 

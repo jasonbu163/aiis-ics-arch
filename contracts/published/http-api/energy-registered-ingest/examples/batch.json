@@ -1,0 +1,113 @@
+{
+  "method": "POST",
+  "path": "/api/v1/integration/energy/registered-samples",
+  "status": 200,
+  "request": {
+    "sourceKey": "energy008-manual",
+    "target": "energy",
+    "taskNo": "ENERGY-ACCEPT-20261128",
+    "observedAt": "2026-11-28T08:00:00+08:00",
+    "items": {
+      "electricity": {
+        "meter-01": {
+          "quality": "good",
+          "values": {
+            "totalEnergy": 1300
+          }
+        },
+        "meter-02": {
+          "quality": "good",
+          "values": {
+            "totalEnergy": 820
+          }
+        },
+        "meter-03": {
+          "quality": "good",
+          "values": {
+            "totalEnergy": 480
+          }
+        }
+      },
+      "industrial_water": {
+        "water-01": {
+          "quality": "good",
+          "values": {
+            "totalVolume": 217
+          }
+        }
+      },
+      "hydrogen": {
+        "hydrogen-01": {
+          "quality": "good",
+          "values": {
+            "totalVolume": 512
+          }
+        }
+      },
+      "argon": {
+        "argon-01": {
+          "quality": "good",
+          "values": {
+            "totalVolume": 705
+          }
+        }
+      },
+      "natural_gas": {
+        "natural-gas-01": {
+          "quality": "good",
+          "values": {
+            "totalVolume": 940
+          }
+        }
+      }
+    }
+  },
+  "response": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "sourceKey": "energy008-manual",
+      "target": "energy",
+      "observedAt": "2026-11-28T08:00:00.000000+08:00",
+      "outcome": "stored",
+      "receiptId": "1",
+      "records": [
+        {
+          "meterId": "argon-01",
+          "groupKey": "argon",
+          "recordId": "1"
+        },
+        {
+          "meterId": "hydrogen-01",
+          "groupKey": "hydrogen",
+          "recordId": "2"
+        },
+        {
+          "meterId": "meter-01",
+          "groupKey": "electricity",
+          "recordId": "3"
+        },
+        {
+          "meterId": "meter-02",
+          "groupKey": "electricity",
+          "recordId": "4"
+        },
+        {
+          "meterId": "meter-03",
+          "groupKey": "electricity",
+          "recordId": "5"
+        },
+        {
+          "meterId": "natural-gas-01",
+          "groupKey": "natural_gas",
+          "recordId": "6"
+        },
+        {
+          "meterId": "water-01",
+          "groupKey": "industrial_water",
+          "recordId": "7"
+        }
+      ]
+    }
+  }
+}

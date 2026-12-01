@@ -1,10 +1,5 @@
-/**
- * 文件路径: /frontend-next-js/src/app/maintenance/manifest.js
- * 功能描述: 保养模块前端 manifest，集中声明模块路由
- * 主要功能:
- *   - 暴露保养日志页面路由定义
- *   - 保持 router 实例和导航守卫仍由 src/router 统一管理
- */
+/** 维保三类业务页面与字段管理入口，保留原停机链接及授权键。 */
+const recordPage = () => import('./views/RecordsPage.vue')
 
 export const maintenanceModule = {
   name: 'maintenance',
@@ -13,14 +8,31 @@ export const maintenanceModule = {
   order: 90,
   routes: [
     {
-      path: 'maintenance/log',
-      name: 'MaintenanceLog',
-      component: () => import('./views/log/index.vue'),
+      path: 'auxiliary/stop', name: 'AuxiliaryStop', component: recordPage, props: { kind: 'stop-records' },
       meta: {
-        titleKey: 'maintenance.log.title',
-        pageId: 'maintenance.log',
-        parentTitleKey: 'maintenance.title',
-        navigation: { visible: true, order: 10, icon: 'Document' }
+        titleKey: 'maintenance.stop', pageId: 'auxiliary.stop', parentTitleKey: 'maintenance.title',
+        navigation: { visible: true, order: 10, icon: 'VideoPause' }
+      }
+    },
+    {
+      path: 'maintenance/faults', name: 'MaintenanceFaults', component: recordPage, props: { kind: 'fault-logs' },
+      meta: {
+        titleKey: 'maintenance.fault', pageId: 'maintenance.fault', parentTitleKey: 'maintenance.title',
+        navigation: { visible: true, order: 20, icon: 'Warning' }
+      }
+    },
+    {
+      path: 'maintenance/log', name: 'MaintenanceLog', component: recordPage, props: { kind: 'maintenance-logs' },
+      meta: {
+        titleKey: 'maintenance.log.title', pageId: 'maintenance.log', parentTitleKey: 'maintenance.title',
+        navigation: { visible: true, order: 30, icon: 'Document' }
+      }
+    },
+    {
+      path: 'maintenance/fields', name: 'MaintenanceFields', component: () => import('./views/FieldsPage.vue'),
+      meta: {
+        titleKey: 'maintenance.fields', pageId: 'maintenance.fields', parentTitleKey: 'maintenance.title', requiresAdmin: true,
+        navigation: { visible: true, order: 40, icon: 'Setting' }
       }
     }
   ]

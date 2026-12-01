@@ -1,0 +1,468 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AIIS Energy Group-First Registered Ingest",
+    "version": "3.0.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/integration/energy/registered-samples": {
+      "post": {
+        "tags": [
+          "Energy"
+        ],
+        "summary": "Public — Write registered energy samples by group",
+        "operationId": "write_registered_energy_api_v1_integration_energy_registered_samples_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "sourceKey": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                  },
+                  "target": {
+                    "const": "energy"
+                  },
+                  "taskNo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Optional ASCII task number. Trim and uppercase to match [A-Z0-9_.-]{1,50}."
+                  },
+                  "observedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "items": {
+                    "additionalProperties": {
+                      "additionalProperties": {
+                        "properties": {
+                          "values": {
+                            "additionalProperties": {
+                              "type": "number"
+                            },
+                            "type": "object",
+                            "minProperties": 1
+                          },
+                          "quality": {
+                            "enum": [
+                              "good",
+                              "bad",
+                              "unknown",
+                              null
+                            ]
+                          },
+                          "intervalStartAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "intervalEndAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "values"
+                        ]
+                      },
+                      "type": "object",
+                      "minProperties": 1
+                    },
+                    "type": "object",
+                    "minProperties": 1,
+                    "description": "Sampling group key, then meter ID."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "sourceKey",
+                  "target",
+                  "observedAt",
+                  "items"
+                ]
+              },
+              "example": {
+                "sourceKey": "energy008-manual",
+                "target": "energy",
+                "taskNo": "ENERGY-ACCEPT-20261128",
+                "observedAt": "2026-11-28T08:00:00+08:00",
+                "items": {
+                  "electricity": {
+                    "meter-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalEnergy": 1300
+                      }
+                    },
+                    "meter-02": {
+                      "quality": "good",
+                      "values": {
+                        "totalEnergy": 820
+                      }
+                    },
+                    "meter-03": {
+                      "quality": "good",
+                      "values": {
+                        "totalEnergy": 480
+                      }
+                    }
+                  },
+                  "industrial_water": {
+                    "water-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalVolume": 217
+                      }
+                    }
+                  },
+                  "hydrogen": {
+                    "hydrogen-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalVolume": 512
+                      }
+                    }
+                  },
+                  "argon": {
+                    "argon-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalVolume": 705
+                      }
+                    }
+                  },
+                  "natural_gas": {
+                    "natural-gas-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalVolume": 940
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Stored or replayed batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "properties": {
+                        "sourceKey": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                        },
+                        "target": {
+                          "const": "energy"
+                        },
+                        "observedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "outcome": {
+                          "const": "stored"
+                        },
+                        "receiptId": {
+                          "type": "string"
+                        },
+                        "records": {
+                          "items": {
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "recordId": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object",
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "recordId"
+                            ]
+                          },
+                          "type": "array",
+                          "minItems": 1
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "sourceKey",
+                        "target",
+                        "observedAt",
+                        "outcome",
+                        "receiptId",
+                        "records"
+                      ]
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "sourceKey": "energy008-manual",
+                    "target": "energy",
+                    "observedAt": "2026-11-28T08:00:00.000000+08:00",
+                    "outcome": "stored",
+                    "receiptId": "1",
+                    "records": [
+                      {
+                        "meterId": "argon-01",
+                        "groupKey": "argon",
+                        "recordId": "1"
+                      },
+                      {
+                        "meterId": "hydrogen-01",
+                        "groupKey": "hydrogen",
+                        "recordId": "2"
+                      },
+                      {
+                        "meterId": "meter-01",
+                        "groupKey": "electricity",
+                        "recordId": "3"
+                      },
+                      {
+                        "meterId": "meter-02",
+                        "groupKey": "electricity",
+                        "recordId": "4"
+                      },
+                      {
+                        "meterId": "meter-03",
+                        "groupKey": "electricity",
+                        "recordId": "5"
+                      },
+                      {
+                        "meterId": "natural-gas-01",
+                        "groupKey": "natural_gas",
+                        "recordId": "6"
+                      },
+                      {
+                        "meterId": "water-01",
+                        "groupKey": "industrial_water",
+                        "recordId": "7"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Source not enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "const": 403
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Batch identity conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "const": 409
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "const": 413
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "const": 415
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "const": 422
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable or commit unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "const": 503
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  }
+}

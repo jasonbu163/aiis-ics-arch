@@ -32,27 +32,29 @@
           </div>
         </template>
         <el-alert v-if="historyError" :title="t('energy.price.historyLoadError')" type="error" :closable="false" />
-        <el-table :key="columns.version.value" :data="history" row-key="hourStart" class="vibe-table" border scrollbar-always-on
-          v-loading="historyLoading" :empty-text="selectedDate ? t('energy.price.historyEmpty') : t('common.noData')"
-          @header-dragend="resizeHistoryColumn">
-          <el-table-column prop="hourStart" :label="t('energy.price.hourStart')" :width="columns.widths.hourStart" :min-width="165">
-            <template #default="{ row }">{{ businessDateTime(row.hourStart).slice(0, 16) }}</template>
-          </el-table-column>
-          <el-table-column v-for="item in historyColumns" :key="item.itemKey" :prop="columnKey(item)"
-            :label="label(item)" :width="columns.widths[columnKey(item)]" :min-width="150">
-            <template #default="{ row }">{{ displayPrice(valueFor(row, item.itemKey)?.price) }}</template>
-          </el-table-column>
-          <el-table-column prop="remark" :label="t('energy.price.remark')" :min-width="columns.widths.remark">
-            <template #default="{ row }">{{ row.remark || '—' }}</template>
-          </el-table-column>
-          <el-table-column :label="t('energy.observation.actions')" width="128" fixed="right" :resizable="false" align="center">
-            <template #default="{ row }">
-              <div v-if="historyColumns.some(item => valueFor(row, item.itemKey))" class="row-actions">
-                <ActionButton size="small" variant="row" @click="details = row">{{ tr('details') }}</ActionButton>
-              </div>
-            </template>
-          </el-table-column>
-        </el-table>
+        <ClientPaginatedTable :rows="history" :reset-key="selectedDate || ''" :page-sizes="[10, 20, 24]" v-slot="{ pageRows }">
+          <el-table :key="columns.version.value" :data="pageRows" row-key="hourStart" class="vibe-table" border scrollbar-always-on
+            v-loading="historyLoading" :empty-text="selectedDate ? t('energy.price.historyEmpty') : t('common.noData')"
+            @header-dragend="resizeHistoryColumn">
+            <el-table-column prop="hourStart" :label="t('energy.price.hourStart')" :width="columns.widths.hourStart" :min-width="165">
+              <template #default="{ row }">{{ businessDateTime(row.hourStart).slice(0, 16) }}</template>
+            </el-table-column>
+            <el-table-column v-for="item in historyColumns" :key="item.itemKey" :prop="columnKey(item)"
+              :label="label(item)" :width="columns.widths[columnKey(item)]" :min-width="150">
+              <template #default="{ row }">{{ displayPrice(valueFor(row, item.itemKey)?.price) }}</template>
+            </el-table-column>
+            <el-table-column prop="remark" :label="t('energy.price.remark')" :min-width="columns.widths.remark">
+              <template #default="{ row }">{{ row.remark || '—' }}</template>
+            </el-table-column>
+            <TableActionColumn :label="t('energy.observation.actions')">
+              <template #default="{ row }">
+                <div v-if="historyColumns.some(item => valueFor(row, item.itemKey))" class="row-actions">
+                  <ActionButton size="small" variant="row" @click="details = row">{{ tr('details') }}</ActionButton>
+                </div>
+              </template>
+            </TableActionColumn>
+          </el-table>
+        </ClientPaginatedTable>
       </BaseCard>
     </BaseCard>
 
@@ -124,7 +126,9 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
+import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { currentPrices, hourlyPrices, pricingItems, saveHourlyPrices } from '../api/pricing'
 import { businessDate, businessDateTime, encodeObservedAt, priceItemName, validPrice } from '../components/energyPricing'

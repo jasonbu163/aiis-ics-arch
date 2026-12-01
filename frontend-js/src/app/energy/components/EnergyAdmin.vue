@@ -50,27 +50,29 @@
     </el-alert>
     <el-alert v-if="kind === 'config' && !failed && !loading && !meters.length" type="info" :closable="false" :title="t('energy.observation.noMeters')" />
     <template v-if="kind === 'config'">
-      <el-table v-if="!failed" :key="widths.version.value" v-loading="loading" :data="filteredConfigs" :empty-text="emptyText"
-        border @header-dragend="resizeColumn">
-        <el-table-column prop="meterId" :label="t('energy.observation.meter')" :min-width="widths.widths.meterId">
-          <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
-        </el-table-column>
-        <el-table-column prop="groupKey" :label="t('energy.observation.group')" :min-width="widths.widths.groupKey" >
-          <template #default="{ row }">{{ groupLabel(row.groupKey) }}</template>
-        </el-table-column>
-        <el-table-column prop="metricKey" :label="t('energy.observation.key')" :min-width="widths.widths.metricKey" />
-        <el-table-column prop="nameZh" :label="tr(locale.startsWith('en') ? 'nameEn' : 'nameZh')" :min-width="widths.widths.nameZh">
-          <template #default="{ row }">{{ locale.startsWith('en') ? row.nameEn : row.nameZh }}</template>
-        </el-table-column>
-        <el-table-column prop="measurementMode" :label="t('energy.observation.measurementMode')" :min-width="widths.widths.measurementMode"><template #default="{ row }">{{ t(`energy.observation.mode.${row.measurementMode}`) }}</template></el-table-column>
-        <el-table-column prop="unit" :label="t('energy.observation.unit')" :min-width="widths.widths.unit" />
-        <el-table-column prop="enabled" :label="tr('enabled')" :min-width="widths.widths.enabled">
-          <template #default="{ row }">{{ tr(row.enabled ? 'yes' : 'no') }}</template>
-        </el-table-column>
-        <el-table-column :label="t('energy.observation.actions')" width="120" fixed="right" :resizable="false" align="center"><template #default="{ row }"><div class="row-actions">
-          <ActionButton size="small" variant="row" :disabled="saving" @click="openConfig(row)">{{ t('energy.observation.edit') }}</ActionButton>
-        </div></template></el-table-column>
-      </el-table>
+      <ClientPaginatedTable v-if="!failed" :rows="filteredConfigs" :reset-key="JSON.stringify(submitted)" v-slot="{ pageRows }">
+        <el-table :key="widths.version.value" v-loading="loading" :data="pageRows" :empty-text="emptyText"
+          border @header-dragend="resizeColumn">
+          <el-table-column prop="meterId" :label="t('energy.observation.meter')" :min-width="widths.widths.meterId">
+            <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
+          </el-table-column>
+          <el-table-column prop="groupKey" :label="t('energy.observation.group')" :min-width="widths.widths.groupKey" >
+            <template #default="{ row }">{{ groupLabel(row.groupKey) }}</template>
+          </el-table-column>
+          <el-table-column prop="metricKey" :label="t('energy.observation.key')" :min-width="widths.widths.metricKey" />
+          <el-table-column prop="nameZh" :label="tr(locale.startsWith('en') ? 'nameEn' : 'nameZh')" :min-width="widths.widths.nameZh">
+            <template #default="{ row }">{{ locale.startsWith('en') ? row.nameEn : row.nameZh }}</template>
+          </el-table-column>
+          <el-table-column prop="measurementMode" :label="t('energy.observation.measurementMode')" :min-width="widths.widths.measurementMode"><template #default="{ row }">{{ t(`energy.observation.mode.${row.measurementMode}`) }}</template></el-table-column>
+          <el-table-column prop="unit" :label="t('energy.observation.unit')" :min-width="widths.widths.unit" />
+          <el-table-column prop="enabled" :label="tr('enabled')" :min-width="widths.widths.enabled">
+            <template #default="{ row }">{{ tr(row.enabled ? 'yes' : 'no') }}</template>
+          </el-table-column>
+          <TableActionColumn :label="t('energy.observation.actions')"><template #default="{ row }"><div class="row-actions">
+            <ActionButton size="small" variant="row" :disabled="saving" @click="openConfig(row)">{{ t('energy.observation.edit') }}</ActionButton>
+          </div></template></TableActionColumn>
+        </el-table>
+      </ClientPaginatedTable>
     </template>
     <p v-else-if="loading" class="sample-message" role="status">{{ t('common.loading') }}</p>
     <p v-else-if="!failed && !meters.length" class="sample-message" role="status">{{ tr('noMeters') }}</p>
@@ -90,12 +92,13 @@
         :label="metricTitle(field)" :min-width="widths.widths[fieldKey(field)]">
         <template #default="{ row }">{{ metricValue(row, field) }}</template>
       </el-table-column>
-      <el-table-column :label="t('energy.observation.actions')" width="88" fixed="right" :resizable="false" align="center"><template #default="{ row }"><div class="row-actions">
+      <TableActionColumn :label="t('energy.observation.actions')"><template #default="{ row }"><div class="row-actions">
         <ActionButton size="small" variant="row" :disabled="saving" @click="openSample(row)">{{ tr('detail') }}</ActionButton>
-      </div></template></el-table-column>
+      </div></template></TableActionColumn>
     </el-table>
-    <el-pagination v-if="!isConfig && !loading && loadedSelection === selection()" v-model:current-page="page"
-      :disabled="saving" :page-size="20" :total="total" layout="total, prev, pager, next" @current-change="load" />
+    <el-pagination v-if="!isConfig && !failed" class="sample-pagination" :current-page="page" :page-size="pageSize"
+      :disabled="saving || loading" :page-sizes="[10, 20, 50, 100]" :total="total"
+      layout="total, sizes, prev, pager, next" @update:current-page="changePage" @update:page-size="changePageSize" />
     <el-dialog v-model="dialog" :title="tr(isConfig ? (editing ? 'edit' : 'add') : 'detail')" class="standard-form-dialog compact-form-dialog" width="min(680px, 94vw)" align-center
       :show-close="false" :close-on-click-modal="true" :before-close="beforeClose">
       <el-form v-if="kind === 'config'" label-position="top" class="dialog-form-grid">
@@ -169,7 +172,9 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
+import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { formatShanghaiDateTime } from '@/utils/date'
 import { energyOptions, energyConfigs, energySamplingGroups, createEnergyConfig, updateEnergyConfig, energyAdminSamples, updateEnergySample } from '../api/observations'
@@ -197,10 +202,11 @@ function resizeColumn(newWidth, oldWidth, column) {
   column.width = undefined
 }
 const detailWidths = useTableColumnWidths('observation.energy.detail', {
-  metricKey: { width: 180, minWidth: 130 }, value: { width: 120, minWidth: 100 }
+  metricKey: { width: 180, minWidth: 130 }, value: { width: 120, minWidth: 100, flexible: true }
 })
 const meter = ref(''), group = ref(''), meters = ref([]), configs = ref([]), samples = ref([])
 const page = ref(1), total = ref(0), failed = ref(false), dialog = ref(false), saving = ref(false), editing = ref(false), loading = ref(!isConfig)
+const pageSize = ref(20)
 const groupCatalog = ref([]), groupError = ref(false)
 const enabledGroups = computed(() => groupCatalog.value.filter(item => item.enabled))
 function groupLabel(key) {
@@ -234,7 +240,7 @@ function resetConfigFilters() { Object.assign(draft, blankFilters()); return sea
 let alive = true
 let generation = 0, loadedSelection = null, editSelection = null, editTarget = null
 function selection() {
-  return JSON.stringify(isConfig ? submitted.value : [meter.value, group.value, page.value])
+  return JSON.stringify(isConfig ? submitted.value : [meter.value, group.value, page.value, pageSize.value])
 }
 function invalidate(current, previous) {
   generation++; loadedSelection = null; editSelection = null; editTarget = null
@@ -281,6 +287,17 @@ function resetSamples() {
   Object.assign(sampleFilters, { meter: '', group: '' })
   return searchSamples()
 }
+function changePage(nextPage) {
+  if (nextPage === page.value) return
+  page.value = nextPage
+  return load()
+}
+function changePageSize(size) {
+  if (size === pageSize.value) return
+  pageSize.value = size
+  page.value = 1
+  return load()
+}
 function openSample(row) {
   if (loadedSelection !== selection() || saving.value || !samples.value.includes(row)) return
   sampleDetail.value = row
@@ -326,7 +343,7 @@ async function load() {
     const params = { meterId: meter.value || undefined, groupKey: group.value || undefined }
     const fields = await energyConfigs(params)
     if (!current()) return
-    const data = await energyAdminSamples({ ...params, page: page.value, pageSize: 20 })
+    const data = await energyAdminSamples({ ...params, page: page.value, pageSize: pageSize.value })
     if (!current()) return
     samples.value = data.items; total.value = data.total
     const columnWidths = Object.fromEntries(fields.map(field => [fieldKey(field), { width: 160, minWidth: 120 }]))
@@ -364,7 +381,7 @@ async function save() {
 if (isConfig) {
   onMounted(loadConfig)
 } else {
-  watch([meter, group, page], invalidate, { flush: 'sync' })
+  watch([meter, group, page, pageSize], invalidate, { flush: 'sync' })
   onMounted(load)
 }
 onBeforeUnmount(() => { alive = false; generation++; dialog.value = false })
@@ -402,6 +419,7 @@ onBeforeUnmount(() => { alive = false; generation++; dialog.value = false })
 }
 .sample-toolbar .table-actions { flex: 0 0 auto; margin-inline-start: auto; max-width: 100%; }
 .sample-message { color: var(--text-secondary); text-align: center; padding: var(--space-md); }
+.sample-pagination { justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; margin-top: 14px; }
 .sample-values-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); flex-wrap: wrap; }
 @media (max-width: 1279px) {
   :global(body:has(.energy-sample-card)) { min-width: 0; }

@@ -31,10 +31,10 @@
       </div>
       <div class="table-scroll">
         <el-table :key="columns.version.value" :data="detail.points" border stripe class="vibe-table" @header-dragend="columns.onHeaderDragEnd">
-          <el-table-column prop="name" :label="$t('acquisition-data.columns.pointName')" :width="columns.widths.name" :min-width="120">
+          <el-table-column prop="name" :label="$t('acquisition-data.columns.pointName')" :min-width="columns.widths.name">
             <template #default="{ row }">{{ row.name || row.pointId }}</template>
           </el-table-column>
-          <el-table-column prop="pointId" :label="$t('acquisition-data.columns.pointId')" :width="columns.widths.pointId" :min-width="120" />
+          <el-table-column prop="pointId" :label="$t('acquisition-data.columns.pointId')" :min-width="columns.widths.pointId" />
           <el-table-column prop="dataType" :label="$t('acquisition-data.columns.dataType')" :width="columns.widths.dataType" :min-width="90" />
           <el-table-column prop="value" :label="$t('acquisition-data.columns.value')" :width="columns.widths.value" :min-width="100">
             <template #default="{ row }">{{ rawValue(row.value) }}</template>
@@ -67,7 +67,7 @@ import { rawValue, qualityKey, sourceKey } from '../../composables/useAcquisitio
 defineProps({ visible: Boolean, state: String, detail: Object })
 defineEmits(['update:visible', 'retry'])
 const columns = useTableColumnWidths('acquisition-data.history.detail', {
-  name: { width: 190, minWidth: 120 }, pointId: { width: 190, minWidth: 120 },
+  name: { width: 190, minWidth: 120, flexible: true }, pointId: { width: 190, minWidth: 120, flexible: true },
   dataType: { width: 120, minWidth: 90 }, value: { width: 150, minWidth: 100 },
   quality: { width: 130, minWidth: 100 }, reason: { width: 150, minWidth: 100 },
   observedAt: { width: 200, minWidth: 170 }

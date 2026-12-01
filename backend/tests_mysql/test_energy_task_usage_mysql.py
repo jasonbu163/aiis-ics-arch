@@ -112,8 +112,12 @@ def test_partial_upgrade_recovery_and_safe_downgrade(fixture_mysql):
 
 
 def body(minute, task, items):
+    grouped = {}
+    for meter, groups in items.items():
+        for group, sample in groups.items():
+            grouped.setdefault(group, {})[meter] = sample
     return {"sourceKey": SOURCE, "target": "energy", "taskNo": task,
-            "observedAt": f"2026-11-27T11:{minute:02}:00+08:00", "items": items}
+            "observedAt": f"2026-11-27T11:{minute:02}:00+08:00", "items": grouped}
 
 
 def readings(energy, **other):
@@ -183,7 +187,7 @@ async def test_task_usage_http_snapshot_and_registered_atomicity(fixture_mysql, 
             equivalent = deepcopy(second)
             equivalent.update(taskNo=" 000a ", observedAt="2026-11-27T03:03:00Z")
             equivalent["items"] = dict(reversed(list(equivalent["items"].items())))
-            equivalent["items"]["meter1"]["power"]["values"]["energy"] = 1010.0
+            equivalent["items"]["power"]["meter1"]["values"]["energy"] = 1010.0
             assert await post(equivalent) == concurrent[0]
             for modification in (dict(second, taskNo="000B"), {k: v for k, v in second.items() if k != "taskNo"}):
                 response = await client.post(WRITE, json=modification)
@@ -237,7 +241,7 @@ async def test_task_usage_http_snapshot_and_registered_atomicity(fixture_mysql, 
 
             for minute, left, right in ((12, 10, 11), (13, 11, 12)):
                 document = body(minute, "OVERFLOW", interval(left, right, 1e308))
-                document["items"]["meter2"]["water"]["values"]["other"] = 2
+                document["items"]["water"]["meter2"]["values"]["other"] = 2
                 await post(document)
             overflows = {row["metricKey"]: row for row in (await usage("OVERFLOW"))["items"]}
             assert overflows["increment"]["reason"] == "amount_out_of_range"

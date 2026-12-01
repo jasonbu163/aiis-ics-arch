@@ -1,9 +1,9 @@
 Task ID: ARCH-ENERGY-010
-Revision: r1
-Status: draft
+Revision: r2
+Status: owner_approved
 Owner Role: PM
 Allowed Writers: PM, Human Owner
-Handoff: 提交 Human Owner 确认精确 r1。实施、目标服务采用及发送方切换各按对应授权推进
+Handoff: Human Owner 已批准精确 r2，交 Development 在 r1 候选上按 STD 调整两项 MySQL 测试造数并隔离验证。真实 dev 采用及发送方切换另行批准
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -13,7 +13,7 @@ Owner: Core 能耗管理
 Acceptance Chain Reference: Human Owner 精确范围批准 → Development handoff → fresh-context Verification → Human Owner 最终验收
 Related Task: ARCH-OBS-010、ARCH-ENERGY-009
 
-# 能耗组优先登记写入沿用原路径 · r1
+# 能耗组优先登记写入沿用原路径 · r2
 
 ## 1. 目标与现状
 
@@ -85,7 +85,31 @@ Content-Type: application/json
 
 选定目标的维护窗口前，核对已知调用方及当前配置，列出表计优先旧包、组优先旧路径及待确认批次的处理方式。协调暂停或完成旧配置下的在途请求，保留待补发正文与回执核对线索。切换后从实际接入路径核对新合同、样本历史及回执，确认后按新约定恢复发送。出现调用方未就绪、响应异常或队列处理不可确认时，停在相应步骤并报告，由 Human Owner 决定恢复前驱或继续切换。回退采用同一数据库及前驱的两条入口，按各自原有格式回放。
 
-2026-11-30（Asia/Shanghai），Human Owner 指定组优先合同沿用原接口名。本稿用于确认 R01–R05、验收及变更面。待 Human Owner 以任务 ID 和 r1 批准精确范围后由 Development 实施。正式采用、发送方配置更新及现场补发另行批准。Development 交接后由 fresh-context Verification 独立核验，再提交 Human Owner 最终验收。
+2026-11-30（Asia/Shanghai），Human Owner 指定组优先合同沿用原接口名。
+
+Human Owner 引用包含 ARCH-ENERGY-010 r1 和目标接口的交接说明，批准按 STD 实施 R01–R05 并在隔离环境验证。获批稿登记前的 SHA-256 为 `5356aa39f134f39e48e64cb1da1f9dbf974d2a68a4d80c56fcaf3d4bdd665595`。Human Owner 原话如下。
+
+> 批准先做清退吧。完成之后告诉我还有什么任务要做？
+
+正式采用、发送方配置更新及现场补发另行批准。Development 交接后由 fresh-context Verification 独立核验，再提交 Human Owner 最终验收。
 
 无临时资源。
 
+## 6. ARCH-ENERGY-010 r2 已批准增量
+
+2026-11-30（Asia/Shanghai），Development 在核对 r1 调用方时发现两条隔离 MySQL 回归直接构造了表计优先测试包。本增量基于已批准的 ARCH-ENERGY-010 r1，SHA-256 为 `e300ffd0d667808b53b23a50f2c7d891f4cff1627184b4826d405cd0576e9105`。
+
+2026-11-30（Asia/Shanghai），Human Owner 批准精确 r2，状态为 `owner_approved`。获批草案登记前的 SHA-256 为 `d379f5428c9c550ba78db2d5f804e6f9c3a6405c9489f7cac6727a98d6513afc`。Human Owner 原话如下。
+
+> 批准 ARCH-ENERGY-010 r2，仅调整这两项 MySQL 测试造数，继续隔离验证。dev 切换等我另行批准。
+
+r2 在第 3 节「聚焦回归」仅增加以下两份文件的合成造数调整。登记写入运行源码、合同、R01–R05、AC01–AC06 及真实采用边界均以 r1 为准。
+
+| 新增写入白名单 | 造数和原有验证目标 |
+| --- | --- |
+| `backend/tests_mysql/test_energy_curve_groups_mysql.py` | 将登记批次的 `items["meter1"]["electricity"]` 改为 `items["electricity"]["meter1"]`，保留 `primary: 0`。既有 `test_curve_migration_guarded_successor_and_http` 核对原路径写入返回 200、等价批次重放回应一致，并保留曲线读取、迁移保护和机器 Bearer 断言。 |
+| `backend/tests_mysql/test_energy_meters_mysql.py` | 基于组优先共享 `batch()`，在 `items["electricity"][新表计标识]` 追加 `{"values": {"reading": 0}}`。既有 `test_meter_migration_permissions_and_atomic_updates` 核对原路径写入返回 200、回执含三条记录和相同批次重放一致，并保留表计权限、兼容 profile 和机器 Bearer 断言。 |
+
+由 r1 白名单内的 `backend/tests/test_energy_registered_ingest.py` 提供面向现行合同的组优先共享 `batch()`。前驱写入和旧正文拒绝用例使用明确的表计优先夹具。`backend/tests_mysql/test_energy_public_reads_mysql.py` 列为运行验证项。其 `test_public_reads_on_mysql_and_loopback_http` 复用共享测试包，继续核对两条记录、等价重放和已有公有读取及鉴权断言。
+
+Human Owner 批准精确 r2 后，以既有候选运行源码加上上述合成造数调整，在隔离 MySQL 复验三个具名用例，并将结果纳入 AC06 和 Development 交接。fresh-context Verification 按对应获批版本独立核验。真实 dev 采用、发送方切换和最终验收沿用各自批准条件。

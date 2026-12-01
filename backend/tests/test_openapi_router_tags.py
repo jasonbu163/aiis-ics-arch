@@ -9,8 +9,9 @@ pytestmark = pytest.mark.no_db
 
 EXPECTED_TAGS = {
     "Energy",
-    "Auxiliary - Shift Teams", "Auxiliary - Shifts", "Auxiliary - Shift Rules", "Auxiliary - Stop Records",
+    "Auxiliary - Shift Teams", "Auxiliary - Shifts", "Auxiliary - Shift Rules",
     "Equipment observation", "Maintenance", "Maintenance - Logs",
+    "Maintenance - Stop Records", "Maintenance - Fault Logs", "Maintenance - Field Configs",
     "Performance", "Plan", "Task fields", "Project", "Quality", "Quality - Defects",
     "User - Auth",
     "User - Users",
@@ -30,7 +31,7 @@ def test_openapi_contains_only_public_core_operation_tags():
         for tag in operation.get("tags", [])
     }
     assert EXPECTED_TAGS.issubset(tags)
-    assert not {"Dashboard", "Performance - Split", "Performance - Lineage", "Reports"}.intersection(tags)
+    assert not {"Dashboard", "Performance - Split", "Performance - Lineage", "Reports", "Auxiliary - Stop Records"}.intersection(tags)
 
 
 def test_openapi_excludes_disabled_hr_routes_and_c2_stays_clean(tmp_path):
@@ -67,8 +68,8 @@ def test_energy_swagger_group_and_authentication_labels():
         ("/api/v1/integration/energy/samples", "get"),
         ("/api/v1/integration/energy/task-usage", "get"),
         ("/api/v1/integration/energy/registered-samples", "post"),
-        ("/api/v1/integration/energy/registered-samples/v2", "post"),
     }
+    assert "/api/v1/integration/energy/registered-samples/v2" not in paths
     assert public <= {(path, method) for path, methods in paths.items() for method in methods}
     for path, methods in paths.items():
         is_energy = path == "/api/v1/energy" or path.startswith(("/api/v1/energy/", "/api/v1/integration/energy/"))

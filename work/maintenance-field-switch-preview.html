@@ -1,0 +1,252 @@
+<style>
+  #maintenance-field-switch-preview .workspace-sample {
+    color-scheme: light dark;
+    --ws-canvas: light-dark(#eef0f7, #151822);
+    --ws-panel: light-dark(#fcfcfe, #1e212c);
+    --ws-border: light-dark(#e5e7ed, #383c4c);
+    --ws-button: light-dark(#fbfbfd, #252937);
+    --ws-text: light-dark(#171a25, #edf0f8);
+    --ws-secondary: light-dark(#515869, #c0c7d7);
+    --ws-accent: light-dark(#626ac9, #8188fa);
+    --ws-active-text: light-dark(#fff, #11152a);
+    --ws-hover: light-dark(#eeeffa, #303855);
+    --ws-shadow: light-dark(rgb(32 38 60 / 8%), rgb(0 0 0 / 22%));
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    color: var(--ws-text);
+  }
+
+  #maintenance-field-switch-preview .workspace-stage {
+    display: grid;
+    gap: 16px;
+    padding: clamp(8px, 2vw, 16px);
+    background: var(--ws-canvas);
+  }
+
+  #maintenance-field-switch-preview .workspace-switch,
+  #maintenance-field-switch-preview .field-list-header {
+    min-width: 0;
+    padding-inline: 24px;
+    border: 1px solid var(--ws-border);
+    border-radius: 20px;
+    background: var(--ws-panel);
+    box-shadow: 0 2px 5px var(--ws-shadow);
+  }
+
+  #maintenance-field-switch-preview .workspace-switch {
+    --ws-option-gap: 10px;
+    padding-block: 11px;
+  }
+
+  #maintenance-field-switch-preview .workspace-options {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: var(--ws-option-gap);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  #maintenance-field-switch-preview .workspace-choice {
+    position: relative;
+    display: grid;
+    min-width: 0;
+  }
+
+  #maintenance-field-switch-preview .workspace-choice input {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+  }
+
+  #maintenance-field-switch-preview .workspace-choice span,
+  #maintenance-field-switch-preview .reference-action {
+    box-sizing: border-box;
+    display: inline-flex;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 19px;
+    border: 1px solid var(--ws-border);
+    border-radius: 14px;
+    background: var(--ws-button);
+    color: var(--ws-secondary);
+    font-size: 14px;
+    font-weight: 590;
+    white-space: nowrap;
+  }
+
+  #maintenance-field-switch-preview .workspace-choice:hover span {
+    background: var(--ws-hover);
+    color: var(--ws-accent);
+  }
+
+  #maintenance-field-switch-preview .workspace-choice input:focus-visible + span {
+    outline: 2px solid var(--ws-accent);
+    outline-offset: 2px;
+  }
+
+  #maintenance-field-switch-preview .workspace-choice input:checked + span,
+  #maintenance-field-switch-preview .reference-primary {
+    border-color: transparent;
+    background: var(--ws-accent);
+    color: var(--ws-active-text);
+    box-shadow: 0 6px 14px color-mix(in srgb, var(--ws-accent) 20%, transparent);
+  }
+
+  #maintenance-field-switch-preview .workspace-equal .workspace-options {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #maintenance-field-switch-preview .workspace-underline .workspace-choice span {
+    border-color: transparent;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  #maintenance-field-switch-preview .workspace-underline .workspace-choice input:checked + span {
+    border-bottom: 2px solid var(--ws-accent);
+    background: transparent;
+    color: var(--ws-accent);
+    box-shadow: none;
+  }
+
+  #maintenance-field-switch-preview .field-list-header {
+    display: flex;
+    min-height: 68px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-block: 10px;
+    box-sizing: border-box;
+  }
+
+  #maintenance-field-switch-preview .field-list-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 590;
+    line-height: 1.35;
+  }
+
+  #maintenance-field-switch-preview .field-list-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  @media (max-width: 440px) {
+    #maintenance-field-switch-preview .workspace-switch,
+    #maintenance-field-switch-preview .field-list-header { padding-inline: 12px; }
+    #maintenance-field-switch-preview .workspace-options { gap: min(var(--ws-option-gap), 8px); }
+    #maintenance-field-switch-preview .workspace-choice span,
+    #maintenance-field-switch-preview .reference-action { padding-inline: 8px; }
+    #maintenance-field-switch-preview .field-list-header { align-items: flex-start; flex-direction: column; }
+    #maintenance-field-switch-preview .field-list-actions { gap: 8px; }
+  }
+
+  @media (pointer: coarse) {
+    #maintenance-field-switch-preview .workspace-choice span { min-height: 44px; }
+  }
+</style>
+
+<div class="viz-carousel viz-dotted-background" id="maintenance-field-switch-preview"
+  aria-label="字段管理上卡方案" data-previous-label="上一版" data-next-label="下一版">
+  <section class="workspace-sample" data-variant="独立按钮" aria-label="独立按钮">
+    <div class="workspace-stage">
+      <div class="workspace-switch" aria-label="上卡切换">
+        <fieldset class="workspace-options" aria-label="字段管理工作区">
+          <label class="workspace-choice"><input type="radio" name="independent-workspace" value="stop" checked><span>停机实绩</span></label>
+          <label class="workspace-choice"><input type="radio" name="independent-workspace" value="fault"><span>故障日志</span></label>
+          <label class="workspace-choice"><input type="radio" name="independent-workspace" value="log"><span>保养日志</span></label>
+        </fieldset>
+      </div>
+      <section class="field-list-header" aria-label="下方列表卡头参照">
+        <h3 class="field-list-title" aria-live="polite">停机实绩</h3>
+        <div class="field-list-actions">
+          <span class="reference-action reference-primary">新增字段</span>
+          <span class="reference-action">重置列宽</span>
+          <span class="reference-action">刷新</span>
+        </div>
+      </section>
+    </div>
+  </section>
+  <section class="workspace-sample workspace-equal" data-variant="等宽铺满" aria-label="等宽铺满" hidden>
+    <div class="workspace-stage">
+      <div class="workspace-switch" aria-label="上卡切换">
+        <fieldset class="workspace-options" aria-label="字段管理工作区">
+          <label class="workspace-choice"><input type="radio" name="equal-workspace" value="stop" checked><span>停机实绩</span></label>
+          <label class="workspace-choice"><input type="radio" name="equal-workspace" value="fault"><span>故障日志</span></label>
+          <label class="workspace-choice"><input type="radio" name="equal-workspace" value="log"><span>保养日志</span></label>
+        </fieldset>
+      </div>
+      <section class="field-list-header" aria-label="下方列表卡头参照">
+        <h3 class="field-list-title" aria-live="polite">停机实绩</h3>
+        <div class="field-list-actions">
+          <span class="reference-action reference-primary">新增字段</span>
+          <span class="reference-action">重置列宽</span>
+          <span class="reference-action">刷新</span>
+        </div>
+      </section>
+    </div>
+  </section>
+  <section class="workspace-sample workspace-underline" data-variant="下划线标签" aria-label="下划线标签" hidden>
+    <div class="workspace-stage">
+      <div class="workspace-switch" aria-label="上卡切换">
+        <fieldset class="workspace-options" aria-label="字段管理工作区">
+          <label class="workspace-choice"><input type="radio" name="underline-workspace" value="stop" checked><span>停机实绩</span></label>
+          <label class="workspace-choice"><input type="radio" name="underline-workspace" value="fault"><span>故障日志</span></label>
+          <label class="workspace-choice"><input type="radio" name="underline-workspace" value="log"><span>保养日志</span></label>
+        </fieldset>
+      </div>
+      <section class="field-list-header" aria-label="下方列表卡头参照">
+        <h3 class="field-list-title" aria-live="polite">停机实绩</h3>
+        <div class="field-list-actions">
+          <span class="reference-action reference-primary">新增字段</span>
+          <span class="reference-action">重置列宽</span>
+          <span class="reference-action">刷新</span>
+        </div>
+      </section>
+    </div>
+  </section>
+</div>
+
+<script>
+  (() => {
+    const root = document.getElementById('maintenance-field-switch-preview');
+    const workspaces = { stop: '停机实绩', fault: '故障日志', log: '保养日志' };
+    const variants = [...root.querySelectorAll('[data-variant]')];
+    const render = workspace => {
+      if (!Object.hasOwn(workspaces, workspace)) return;
+      for (const variant of variants) {
+        const option = variant.querySelector(`input[value="${workspace}"]`);
+        const title = variant.querySelector('.field-list-title');
+        option.checked = true;
+        if (title.textContent !== workspaces[workspace]) title.textContent = workspaces[workspace];
+      }
+    };
+
+    render(window.openai?.widgetState?.modelContent?.workspace);
+    root.addEventListener('change', event => {
+      const option = event.target;
+      if (!option.matches('.workspace-choice input:checked')) return;
+      render(option.value);
+      window.openai?.setWidgetState?.({ modelContent: { workspace: option.value } })?.catch(() => {});
+    });
+    window.addEventListener('openai:set_globals', event => {
+      render(event.detail?.globals?.widgetState?.modelContent?.workspace);
+    });
+
+    if (globalThis.Tweak) {
+      for (const variant of variants) {
+        const card = variant.querySelector('.workspace-switch');
+        const settings = { gap: 10 };
+        const onChange = () => card.style.setProperty('--ws-option-gap', `${settings.gap}px`);
+        const tune = new Tweak({ container: card, onChange });
+        tune.addSlider(settings, 'gap', { label: '选项间距', min: 6, max: 18, step: 1, unit: 'px' });
+      }
+    }
+  })();
+</script>

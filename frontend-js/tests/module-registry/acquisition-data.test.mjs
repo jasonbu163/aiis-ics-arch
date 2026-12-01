@@ -107,6 +107,23 @@ test('column widths isolate tables, restore valid fields and ignore stale or inv
   } finally { delete globalThis.localStorage }
 })
 
+test('dragging a flexible table column saves only its preferred width and preserves fill', () => {
+  const store = new Map()
+  globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) }
+  try {
+    const definitions = { name: { width: 180, minWidth: 120, flexible: true } }
+    const layout = useTableColumnWidths('test.flexible', definitions)
+    const column = { property: 'name', width: 320, realWidth: 320, minWidth: 180 }
+    layout.onHeaderDragEnd(320, 290, column)
+    assert.equal(layout.widths.name, 210)
+    assert.equal(column.width, undefined)
+    assert.equal(column.minWidth, 210)
+    assert.equal(useTableColumnWidths('test.flexible', definitions).widths.name, 210)
+    layout.reset()
+    assert.equal(useTableColumnWidths('test.flexible', definitions).widths.name, 180)
+  } finally { delete globalThis.localStorage }
+})
+
 // 执行实际的 SFC setup 和 scope composable，替换网络与生命周期；不复制页面业务逻辑。
 const scopeSource = await readFile(`${root}/src/app/acquisition-data/composables/useAcquisitionScope.js`, 'utf8')
 const sfcSources = Object.fromEntries(await Promise.all(['realtime', 'history', 'sources'].map(async name => [name,
@@ -255,7 +272,7 @@ test('actual history setup queries recent samples, filters independently and val
   assert.deepEqual(p.calls.at(-1), { plcId: 'PLC-A', page: 2, pageSize: 20 })
   p.state.changeSize(50); await tick()
   assert.deepEqual(p.calls.at(-1), { plcId: 'PLC-A', page: 1, pageSize: 50 })
-  assert.match(p.template, /columns\.actions[^\n]*fixed="right"/)
+  assert.match(p.template, /<TableActionColumn[^>]+columns\.actions/)
   for (const field of ['plcId', 'dbNumber', 'sourceType']) assert.match(p.template, new RegExp(`prop="${field}"`))
   p.unmount()
 })

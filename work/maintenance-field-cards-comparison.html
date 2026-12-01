@@ -1,0 +1,448 @@
+<div id="maintenance-field-cards-comparison" lang="zh-CN" role="region" aria-label="上下卡对照">
+  <p class="mfc-context">维保管理 <span aria-hidden="true">/</span> 字段管理</p>
+  <div class="mfc-pair">
+    <section class="mfc-example" aria-labelledby="mfc-standard-label" data-example="standard">
+      <header class="mfc-caption">
+        <h2 id="mfc-standard-label">共享默认样式</h2>
+        <span>分段控件 · 34 px</span>
+      </header>
+      <div class="mfc-stage"></div>
+    </section>
+    <section class="mfc-example" aria-labelledby="mfc-current-label" data-example="current">
+      <header class="mfc-caption">
+        <h2 id="mfc-current-label">当前页面</h2>
+        <span>独立按钮 · 40 px</span>
+      </header>
+      <div class="mfc-stage"></div>
+    </section>
+  </div>
+
+  <template class="mfc-layout-template">
+    <div class="mfc-card mfc-switch-card">
+      <div class="mfc-switch" role="radiogroup" aria-label="字段工作区">
+        <label class="mfc-choice">
+          <input type="radio" value="stop" checked>
+          <span class="cursor-interaction">停机实绩</span>
+        </label>
+        <label class="mfc-choice">
+          <input type="radio" value="fault">
+          <span class="cursor-interaction">故障日志</span>
+        </label>
+        <label class="mfc-choice">
+          <input type="radio" value="maintenance">
+          <span class="cursor-interaction">保养日志</span>
+        </label>
+      </div>
+    </div>
+    <section class="mfc-card mfc-main">
+      <header class="mfc-heading">
+        <h3 class="mfc-workspace">停机实绩</h3>
+        <div class="mfc-actions" aria-label="卡头操作样式">
+          <span class="mfc-action mfc-primary">新增字段</span>
+          <span class="mfc-action">重置列宽</span>
+          <span class="mfc-action">刷新</span>
+        </div>
+      </header>
+      <div class="mfc-body">
+        <div class="mfc-table-scroll">
+          <table class="mfc-table">
+            <thead>
+              <tr>
+                <th scope="col">字段键</th>
+                <th scope="col">中文名称</th>
+                <th scope="col">英文名称</th>
+                <th scope="col">值类型</th>
+                <th scope="col">列顺序</th>
+                <th scope="col">启用</th>
+                <th scope="col">必填</th>
+                <th scope="col">列表显示</th>
+                <th scope="col">网页可编辑</th>
+                <th scope="col">集成可写</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td colspan="11"><span class="mfc-empty">暂无记录</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </template>
+</div>
+
+<style>
+  #maintenance-field-cards-comparison {
+    --mfc-page: light-dark(#eff1f5, #08090a);
+    --mfc-surface: light-dark(#fcfcfd, #111214);
+    --mfc-secondary-surface: light-dark(#fff, #191a1c);
+    --mfc-fixed-surface: light-dark(#fff, #151617);
+    --mfc-ink: light-dark(#14171f, #f7f8f8);
+    --mfc-muted-ink: light-dark(#555d6b, #b6bdc7);
+    --mfc-accent: light-dark(#5e6ad2, #7170ff);
+    --mfc-accent-hover: light-dark(#4956bd, #828fff);
+    --mfc-on-accent: light-dark(#f7f8f8, #08090a);
+    --mfc-border: light-dark(rgb(17 24 39 / .08), rgb(255 255 255 / .08));
+    --mfc-rule: light-dark(rgb(17 24 39 / .06), rgb(255 255 255 / .06));
+    --mfc-scroll-thumb: light-dark(#c5c9d2, #4a4f59);
+    --mfc-shadow-ink: light-dark(rgb(15 23 42 / .05), rgb(0 0 0 / .3));
+    --mfc-action-shadow: 0 14px 30px rgb(94 106 210 / .22);
+    --mfc-pill-shadow: 0 8px 18px rgb(94 106 210 / .22);
+    --mfc-inset: 24px;
+    container: mfc-comparison / inline-size;
+    color: var(--mfc-ink);
+    font: 14px/1.5 "Inter Variable", Inter, "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  #maintenance-field-cards-comparison :where(div, section, header, label, span, table, th, td) {
+    box-sizing: border-box;
+  }
+
+  #maintenance-field-cards-comparison .mfc-context {
+    margin: 0 0 12px;
+    color: var(--mfc-muted-ink);
+    font-size: 13px;
+  }
+
+  #maintenance-field-cards-comparison .mfc-context span {
+    margin-inline: 5px;
+  }
+
+  #maintenance-field-cards-comparison .mfc-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  #maintenance-field-cards-comparison .mfc-example {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    min-width: 0;
+    container: mfc-example / inline-size;
+  }
+
+  #maintenance-field-cards-comparison .mfc-caption {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    padding: 0 2px 8px;
+  }
+
+  #maintenance-field-cards-comparison .mfc-caption h2 {
+    margin: 0;
+    color: var(--mfc-ink);
+    font-size: 15px;
+    font-weight: 590;
+  }
+
+  #maintenance-field-cards-comparison .mfc-caption span {
+    color: var(--mfc-muted-ink);
+    font-size: 12px;
+  }
+
+  #maintenance-field-cards-comparison .mfc-stage {
+    display: grid;
+    align-content: start;
+    gap: 16px;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 16px;
+    color-scheme: var(--mfc-scheme, inherit);
+    background: var(--mfc-page);
+    color: var(--mfc-ink);
+  }
+
+  #maintenance-field-cards-comparison .mfc-card {
+    min-width: 0;
+    border: 1px solid var(--mfc-border);
+    border-radius: 20px;
+    background: var(--mfc-surface);
+    box-shadow: 0 1px 2px var(--mfc-shadow-ink);
+  }
+
+  #maintenance-field-cards-comparison .mfc-switch-card {
+    display: flex;
+    align-items: center;
+    padding: 10px var(--mfc-inset);
+    min-height: 58px;
+  }
+
+  #maintenance-field-cards-comparison [data-example="current"] .mfc-switch-card {
+    padding-block: 12px;
+    min-height: 70px;
+  }
+
+  #maintenance-field-cards-comparison .mfc-switch {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    max-width: 100%;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--mfc-border);
+    border-radius: 12px;
+    background: var(--mfc-secondary-surface);
+  }
+
+  #maintenance-field-cards-comparison [data-example="current"] .mfc-switch {
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  #maintenance-field-cards-comparison .mfc-choice {
+    position: relative;
+    display: inline-flex;
+  }
+
+  #maintenance-field-cards-comparison .mfc-choice input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  #maintenance-field-cards-comparison .mfc-choice span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 26px;
+    padding-inline: 13px;
+    border-radius: 9px;
+    color: var(--mfc-muted-ink);
+    font-size: 12px;
+    font-weight: 510;
+    white-space: nowrap;
+  }
+
+  #maintenance-field-cards-comparison [data-example="current"] .mfc-choice span,
+  #maintenance-field-cards-comparison .mfc-action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding-inline: 18px;
+    border: 1px solid var(--mfc-border);
+    border-radius: 14px;
+    background: var(--mfc-secondary-surface);
+    color: var(--mfc-muted-ink);
+    font-size: 14px;
+    font-weight: 590;
+    white-space: nowrap;
+  }
+
+  #maintenance-field-cards-comparison .mfc-choice:hover input:not(:checked) + span {
+    color: var(--mfc-accent-hover);
+  }
+
+  #maintenance-field-cards-comparison .mfc-choice input:checked + span {
+    background: var(--mfc-accent);
+    color: var(--mfc-on-accent);
+    box-shadow: var(--mfc-pill-shadow);
+  }
+
+  #maintenance-field-cards-comparison [data-example="current"] .mfc-choice input:checked + span,
+  #maintenance-field-cards-comparison .mfc-primary {
+    padding-inline: 20px;
+    border-color: transparent;
+    background: var(--mfc-accent);
+    color: var(--mfc-on-accent);
+    box-shadow: var(--mfc-action-shadow);
+  }
+
+  #maintenance-field-cards-comparison .mfc-choice input:focus-visible + span {
+    outline: 2px solid var(--mfc-accent);
+    outline-offset: 2px;
+  }
+
+  #maintenance-field-cards-comparison .mfc-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    min-height: 68px;
+    padding: 10px var(--mfc-inset);
+    border-bottom: 1px solid var(--mfc-rule);
+  }
+
+  #maintenance-field-cards-comparison .mfc-workspace {
+    margin: 0;
+    color: var(--mfc-ink);
+    font-size: 16px;
+    font-weight: 590;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  #maintenance-field-cards-comparison .mfc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
+
+  #maintenance-field-cards-comparison .mfc-body {
+    padding: var(--mfc-inset);
+  }
+
+  #maintenance-field-cards-comparison .mfc-table-scroll {
+    container-type: inline-size;
+    overflow-x: auto;
+    border: 1px solid var(--mfc-rule);
+    scrollbar-width: thin;
+    scrollbar-color: var(--mfc-scroll-thumb) transparent;
+  }
+
+  #maintenance-field-cards-comparison .mfc-table {
+    width: max(100%, 1100px);
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+  }
+
+  #maintenance-field-cards-comparison .mfc-table th {
+    height: 50px;
+    padding: 0 11px;
+    border-bottom: 1px solid var(--mfc-rule);
+    border-right: 1px solid var(--mfc-rule);
+    color: var(--mfc-muted-ink);
+    font-size: 13px;
+    font-weight: 510;
+    text-align: start;
+    white-space: nowrap;
+  }
+
+  #maintenance-field-cards-comparison .mfc-table th:last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    width: 76px;
+    border-right: 0;
+    background: var(--mfc-fixed-surface);
+    box-shadow: -1px 0 var(--mfc-rule), -10px 0 22px var(--mfc-rule);
+  }
+
+  #maintenance-field-cards-comparison .mfc-table td {
+    padding: 0;
+  }
+
+  #maintenance-field-cards-comparison .mfc-empty {
+    position: sticky;
+    inset-inline-start: 0;
+    display: grid;
+    place-items: center;
+    width: 100cqw;
+    min-height: 59px;
+    color: var(--mfc-muted-ink);
+    font-size: 14px;
+  }
+
+  @container mfc-comparison (max-width: 779px) {
+    #maintenance-field-cards-comparison .mfc-pair {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @container mfc-example (max-width: 430px) {
+    #maintenance-field-cards-comparison .mfc-stage {
+      --mfc-inset: 18px;
+      padding: 8px;
+    }
+  }
+
+  @container mfc-example (max-width: 380px) {
+    #maintenance-field-cards-comparison .mfc-stage {
+      --mfc-inset: 12px;
+    }
+
+    #maintenance-field-cards-comparison [data-example="current"] .mfc-choice span,
+    #maintenance-field-cards-comparison .mfc-action {
+      padding-inline: 12px;
+    }
+
+    #maintenance-field-cards-comparison .mfc-actions,
+    #maintenance-field-cards-comparison [data-example="current"] .mfc-switch {
+      gap: 6px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    #maintenance-field-cards-comparison .mfc-choice span,
+    #maintenance-field-cards-comparison [data-example="current"] .mfc-choice span {
+      min-height: 44px;
+    }
+  }
+</style>
+
+<script>
+  (() => {
+    const root = document.getElementById('maintenance-field-cards-comparison');
+    const layout = root.querySelector('.mfc-layout-template');
+    const examples = [...root.querySelectorAll('[data-example]')];
+    const workspaceLabels = new Map(
+      [...layout.content.querySelectorAll('.mfc-choice')].map((choice) => [
+        choice.querySelector('input').value, choice.textContent.trim()
+      ])
+    );
+
+    for (const example of examples) {
+      const stage = example.querySelector('.mfc-stage');
+      const exampleName = example.dataset.example;
+      const workspaceId = 'mfc-workspace-' + exampleName;
+      const sectionId = 'mfc-section-' + exampleName;
+      stage.append(layout.content.cloneNode(true));
+      const heading = stage.querySelector('.mfc-workspace');
+      heading.id = workspaceId;
+      if (exampleName === 'standard') heading.setAttribute('aria-live', 'polite');
+      stage.querySelector('.mfc-main').id = sectionId;
+      stage.querySelector('.mfc-main').setAttribute('aria-labelledby', workspaceId);
+      stage.querySelector('.mfc-switch').setAttribute('aria-controls', sectionId);
+      stage.querySelector('.mfc-table').setAttribute('aria-labelledby', workspaceId);
+      for (const option of stage.querySelectorAll('input[type="radio"]')) {
+        option.name = workspaceId;
+      }
+    }
+
+    const options = [...root.querySelectorAll('input[type="radio"]')];
+    const headings = [...root.querySelectorAll('.mfc-workspace')];
+
+    function selectWorkspace(workspace) {
+      if (!workspaceLabels.has(workspace)) return;
+      for (const option of options) option.checked = option.value === workspace;
+      for (const heading of headings) heading.textContent = workspaceLabels.get(workspace);
+    }
+
+    selectWorkspace(window.openai?.widgetState?.modelContent?.workspace ?? 'stop');
+
+    root.addEventListener('change', (event) => {
+      if (!options.includes(event.target)) return;
+      const workspace = event.target.value;
+      selectWorkspace(workspace);
+      window.openai?.setWidgetState?.({ modelContent: { workspace } })?.catch(() => {});
+    });
+
+    window.addEventListener('openai:set_globals', (event) => {
+      selectWorkspace(event.detail?.globals?.widgetState?.modelContent?.workspace);
+    });
+
+    if (globalThis.Tweak) {
+      const appearance = { scheme: 'inherit' };
+      const tweak = new Tweak({
+        container: root,
+        onChange: () => { root.style.setProperty('--mfc-scheme', appearance.scheme); }
+      });
+      tweak.addSelect(appearance, 'scheme', {
+        label: '外观',
+        options: [
+          { label: '跟随会话', value: 'inherit' },
+          { label: '浅色', value: 'light' },
+          { label: '深色', value: 'dark' }
+        ]
+      });
+    }
+  })();
+</script>

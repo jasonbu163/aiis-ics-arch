@@ -2,6 +2,8 @@
 
 [English](README.md) · [OpenAPI](openapi.json) · [合成请求与响应](examples/batch.json) · [批准规格](../../../../plans/ARCH-OBS-010-energy-registered-batch-ingest/spec.md)
 
+历史合同，适用于沿用原路径切换前的表计优先入口。来源管理一节仍适用。 [现行组优先写入与切换说明](../energy-registered-ingest/README.zh-CN.md)
+
 ## 登记来源
 
 管理员从「能耗管理 → 配置管理 → 写入登记」操作，也可使用下列用户 Bearer API。标识区分大小写，允许 1–64 个 ASCII 字母、数字、点、下划线或连字符。名称可选，最多 128 字符。默认启用。标识不可修改，删除后不可再次使用。`.` 和 `..` 的路径分别使用 `%252E` 和 `%252E%252E`，与[设备登记合同](../observation-write-sources-v1/README.zh-CN.md#登记管理)一致。

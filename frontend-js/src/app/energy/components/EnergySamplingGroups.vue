@@ -23,23 +23,25 @@
     <el-alert v-if="failed" :title="tr('loadFailed')" type="error" :closable="false" show-icon>
       <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
     </el-alert>
-    <el-table v-else :key="columns.version.value" v-loading="loading" :data="visibleRows" row-key="groupKey" border
-      :empty-text="loading ? t('common.loading') : tr(rows.length ? 'noMatching' : 'empty')" @header-dragend="resizeColumn">
-      <el-table-column prop="groupKey" :label="tr('key')" :min-width="columns.widths.groupKey" />
-      <el-table-column prop="nameZh" :label="obs('nameZh')" :min-width="columns.widths.nameZh" />
-      <el-table-column prop="nameEn" :label="obs('nameEn')" :min-width="columns.widths.nameEn" />
-      <el-table-column prop="sortOrder" :label="t('energy.curves.sortOrder')" :min-width="columns.widths.sortOrder" />
-      <el-table-column prop="enabled" :label="t('energy.curves.status')" :min-width="columns.widths.enabled">
-        <template #default="{ row }">{{ t(row.enabled ? 'energy.curves.active' : 'energy.curves.inactive') }}</template>
-      </el-table-column>
-      <el-table-column :label="obs('actions')" width="100" fixed="right" :resizable="false" align="center">
-        <template #default="{ row }">
-          <div class="row-actions">
-            <ActionButton variant="row" size="small" :disabled="loading || saving" @click="openEditor(row)">{{ obs('edit') }}</ActionButton>
-          </div>
-        </template>
-      </el-table-column>
-    </el-table>
+    <ClientPaginatedTable v-else :rows="visibleRows" :reset-key="keyword" v-slot="{ pageRows }">
+      <el-table :key="columns.version.value" v-loading="loading" :data="pageRows" row-key="groupKey" border
+        :empty-text="loading ? t('common.loading') : tr(rows.length ? 'noMatching' : 'empty')" @header-dragend="resizeColumn">
+        <el-table-column prop="groupKey" :label="tr('key')" :min-width="columns.widths.groupKey" />
+        <el-table-column prop="nameZh" :label="obs('nameZh')" :min-width="columns.widths.nameZh" />
+        <el-table-column prop="nameEn" :label="obs('nameEn')" :min-width="columns.widths.nameEn" />
+        <el-table-column prop="sortOrder" :label="t('energy.curves.sortOrder')" :min-width="columns.widths.sortOrder" />
+        <el-table-column prop="enabled" :label="t('energy.curves.status')" :min-width="columns.widths.enabled">
+          <template #default="{ row }">{{ t(row.enabled ? 'energy.curves.active' : 'energy.curves.inactive') }}</template>
+        </el-table-column>
+        <TableActionColumn :label="obs('actions')">
+          <template #default="{ row }">
+            <div class="row-actions">
+              <ActionButton variant="row" size="small" :disabled="loading || saving" @click="openEditor(row)">{{ obs('edit') }}</ActionButton>
+            </div>
+          </template>
+        </TableActionColumn>
+      </el-table>
+    </ClientPaginatedTable>
     <el-dialog v-model="dialog" :title="tr(editing ? 'editTitle' : 'addTitle')" align-center
       class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))"
       :show-close="false" :close-on-click-modal="true" :before-close="beforeClose">
@@ -72,7 +74,9 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
+import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { createEnergySamplingGroup, energySamplingGroups, updateEnergySamplingGroup } from '../api/observations'
 

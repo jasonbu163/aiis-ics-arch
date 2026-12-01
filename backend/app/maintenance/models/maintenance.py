@@ -9,8 +9,10 @@
 import datetime
 from typing import List, Optional
 
-from sqlalchemy import Date, ForeignKey, String
+from sqlalchemy import JSON, Date, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from .time import ShanghaiDateTime
 
 from database import Base, IntPk, Timestamp, UpdatedAt
 
@@ -53,7 +55,9 @@ class MaintenanceLog(Base):
     operator: Mapped[Optional[str]] = mapped_column(String(100))
     remark: Mapped[Optional[str]] = mapped_column(String(500))
 
-    created_at: Mapped[Timestamp]
-    updated_at: Mapped[UpdatedAt]
+    source: Mapped[Optional[str]] = mapped_column(String(64))
+    custom_values: Mapped[Optional[dict]] = mapped_column(JSON)
+    created_at: Mapped[datetime.datetime] = mapped_column(ShanghaiDateTime(), server_default=func.now())
+    updated_at: Mapped[Optional[datetime.datetime]] = mapped_column(ShanghaiDateTime(), server_default=func.now())
 
     maintenance: Mapped["Maintenance"] = relationship("Maintenance", back_populates="maintenance_logs")

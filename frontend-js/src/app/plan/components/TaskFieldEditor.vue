@@ -24,8 +24,8 @@
         </el-table-column>
         <el-table-column prop="slotNo" :label="tr('slot')" :width="columns.widths.slotNo" :min-width="columnDefinitions.slotNo.minWidth"><template #default="{ row }"><el-input-number v-model="row.slotNo" :min="1" :max="100" :disabled="!row._new" controls-position="right" /></template></el-table-column>
         <el-table-column prop="type" :label="tr('type')" :width="columns.widths.type" :min-width="columnDefinitions.type.minWidth"><template #default="{ row }"><el-select v-model="row.type" :disabled="!row._new"><el-option v-for="type in types" :key="type" :value="type" :label="tr(`types.${type}`)" /></el-select></template></el-table-column>
-        <el-table-column prop="labelZh" :label="tr('labelZh')" :width="columns.widths.labelZh" :min-width="columnDefinitions.labelZh.minWidth"><template #default="{ row }"><el-input v-model="row.labels['zh-CN']" /></template></el-table-column>
-        <el-table-column prop="labelEn" :label="tr('labelEn')" :width="columns.widths.labelEn" :min-width="columnDefinitions.labelEn.minWidth"><template #default="{ row }"><el-input v-model="row.labels['en-US']" /></template></el-table-column>
+        <el-table-column prop="labelZh" :label="tr('labelZh')" :min-width="columns.widths.labelZh"><template #default="{ row }"><el-input v-model="row.labels['zh-CN']" /></template></el-table-column>
+        <el-table-column prop="labelEn" :label="tr('labelEn')" :min-width="columns.widths.labelEn"><template #default="{ row }"><el-input v-model="row.labels['en-US']" /></template></el-table-column>
         <el-table-column prop="unit" :label="tr('unit')" :width="columns.widths.unit" :min-width="columnDefinitions.unit.minWidth"><template #default="{ row }"><el-input v-model="row.unit" :disabled="!row._new" /></template></el-table-column>
         <el-table-column v-if="kind !== 'plan'" prop="performanceOwner" :label="tr('owner')" :width="columns.widths.performanceOwner" :min-width="definition('performanceOwner').minWidth">
           <template #default="{ row }">
@@ -34,19 +34,19 @@
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column v-for="name in boolNames" :key="name" :prop="name" :label="tr(name)" :width="columns.widths[name]" :min-width="definition(name).minWidth">
-          <template #default="{ row }"><el-checkbox v-model="row[name]" :disabled="optionDisabled(row, name)" /></template>
+        <el-table-column v-for="name in boolNames" :key="name" :prop="name" :label="tr(name)" :width="columns.widths[name]" :min-width="definition(name).minWidth" align="center">
+          <template #default="{ row }"><el-checkbox v-model="row[name]" class="table-cell-checkbox" :disabled="optionDisabled(row, name)" /></template>
         </el-table-column>
         <el-table-column v-for="name in orderNames" :key="name" :prop="name" :label="tr(name)" :width="columns.widths[name]" :min-width="definition(name).minWidth">
           <template #default="{ row }"><el-input-number v-model="row[name]" :min="0" :max="65535" :precision="0" :value-on-clear="null" :placeholder="tr('slotDefault')" controls-position="right" /></template>
         </el-table-column>
-        <el-table-column v-if="!draftRows" :label="tr('actions')" width="100" fixed="right">
+        <TableActionColumn v-if="!draftRows" :label="tr('actions')">
           <template #default="{ row }">
             <el-popconfirm v-if="!row._new" :title="tr('confirmFieldDelete')" :confirm-button-text="tr('deleteField')" :cancel-button-text="$t('common.cancel')" @confirm="deleteSaved(row)">
               <template #reference><el-button link type="danger" :disabled="saving">{{ tr('deleteField') }}</el-button></template>
             </el-popconfirm>
           </template>
-        </el-table-column>
+        </TableActionColumn>
       </el-table>
     </div>
     <div v-if="!draftRows" class="config-footer">
@@ -58,6 +58,7 @@
 </template>
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
@@ -80,7 +81,7 @@ let viewportQuery
 function updateViewport(event) { isNarrow.value = event.matches }
 const columnDefinitions = {
   name:{width:190,minWidth:150}, slotNo:{width:110,minWidth:90},
-  type:{width:130,minWidth:100}, labelZh:{width:160,minWidth:120}, labelEn:{width:160,minWidth:120},
+  type:{width:130,minWidth:100}, labelZh:{width:160,minWidth:120,flexible:true}, labelEn:{width:160,minWidth:120,flexible:true},
   unit:{width:110,minWidth:90}, performanceOwner:{width:170,minWidth:140},
   enabled:{width:105,minWidth:85}, isNullable:{width:105,minWidth:85}, syncEnabled:{width:110,minWidth:85},
   planEditable:{width:120,minWidth:95}, performanceEditable:{width:130,minWidth:105},

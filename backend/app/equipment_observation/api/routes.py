@@ -34,7 +34,7 @@ from .energy_sampling_group_contract import (
     GROUP_CREATE_ERRORS, GROUP_PATCH_ERRORS, GROUP_READ_ERRORS, CreateEnergySamplingGroup,
     EnergySamplingGroupListResponse, EnergySamplingGroupResponse, PatchEnergySamplingGroup,
 )
-from .write_source_contract import CreateWriteSource, ENERGY_GROUP_FIRST_REQUEST, ENERGY_WRITE_REQUEST, PatchWriteSource, WRITE_REQUEST
+from .write_source_contract import CreateWriteSource, ENERGY_WRITE_REQUEST, PatchWriteSource, WRITE_REQUEST
 
 
 class ObservationRoute(APIRoute):
@@ -361,27 +361,17 @@ async def patch_metric_group(key: str, item: GroupPatch, user=Depends(get_curren
     return response(await configuration.save_group(db, item, key))
 
 
-async def _write_energy_batch(request, db, *, group_first=False):
+@router.post("/integration/energy/registered-samples", openapi_extra=ENERGY_WRITE_REQUEST,
+             summary="Public — Write registered energy samples by group")
+async def write_registered_energy(request: Request, db: AsyncSession = Depends(get_db)):
     document = await strict_body(request, decimal_only=True)
-    result = await energy_registered_ingest.submit(db, energy_profile(), document, group_first=group_first)
+    result = await energy_registered_ingest.submit(db, energy_profile(), document, group_first=True)
     try:
         log_event("INFO", "energy.registered_ingest", source_key=result["sourceKey"],
                   outcome=result["outcome"], sample_count=len(result["records"]))
     except Exception:
         pass
     return response(result)
-
-
-@router.post("/integration/energy/registered-samples", openapi_extra=ENERGY_WRITE_REQUEST,
-             summary="Public — Write registered energy samples")
-async def write_registered_energy(request: Request, db: AsyncSession = Depends(get_db)):
-    return await _write_energy_batch(request, db)
-
-
-@router.post("/integration/energy/registered-samples/v2", openapi_extra=ENERGY_GROUP_FIRST_REQUEST,
-             summary="Public — Write registered energy samples by group")
-async def write_registered_energy_by_group(request: Request, db: AsyncSession = Depends(get_db)):
-    return await _write_energy_batch(request, db, group_first=True)
 
 
 @router.get("/energy/sampling-groups", summary="Management — List energy sampling groups",

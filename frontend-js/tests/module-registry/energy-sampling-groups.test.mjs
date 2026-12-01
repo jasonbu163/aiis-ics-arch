@@ -29,7 +29,9 @@ test('new configuration uses enabled catalog groups and existing references keep
 test('catalog table preserves widths, fixed actions, compact editor and two locales', () => {
   const page = read('components/EnergySamplingGroups.vue')
   assert.match(page, /useTableColumnWidths\('energy.sampling-groups'/)
-  assert.match(page, /fixed="right"/)
+  assert.match(page, /<TableActionColumn[^>]+obs\('actions'\)/)
+  const actionColumn = readFileSync(new URL('../../src/components/common/TableActionColumn.vue', import.meta.url), 'utf8')
+  assert.match(actionColumn, /<el-table-column[^>]+fixed="right"[^>]+align="center"/)
   assert.match(page, /standard-form-dialog compact-form-dialog/)
   assert.match(page, /:close-on-click-modal="true"/)
   const zh = JSON.parse(read('locales/zh-CN.json')).samplingGroups

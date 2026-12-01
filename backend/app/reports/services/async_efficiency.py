@@ -13,7 +13,7 @@ from typing import Optional
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auxiliary.models import StopRecord
+from app.maintenance.models import StopRecord
 from app.performance.models import Performance
 from app.plan.models import Plan
 from app.reports.crud.async_efficiency import EfficiencyCRUD

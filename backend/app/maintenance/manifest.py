@@ -13,7 +13,7 @@ manifest = ModuleManifest(
     core_contract="aiis.backend-module/v1",
     requires=(),
     model_requires=(),
-    exports=(),
+    exports=("app.maintenance.models:StopRecord", "app.maintenance.models.records:StopRecord",),
     error_codes=(),
     name="maintenance",
     enabled=True,
@@ -21,7 +21,7 @@ manifest = ModuleManifest(
     routers=(
         "app.maintenance.api.routes:router",
         "app.maintenance.api.routes:maintenance_router",
-        "app.maintenance.api.routes:maintenance_log_router",
+        "app.maintenance.api.records:router",
     ),
     models_package="app.maintenance.models",
     permissions=("maintenance",),

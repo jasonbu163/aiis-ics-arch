@@ -129,7 +129,7 @@ async def _check_http(client, engine, profile, original):
     assert (await client.post(MANAGE, headers=ADMIN, json={"sourceKey": "Line.A"})).status_code == 200
     document = batch()
     document["observedAt"] = "2026-11-24T12:59:00+08:00"
-    document["items"][payload["meterId"]] = {"electricity": {"values": {"reading": 0}}}
+    document["items"]["electricity"][payload["meterId"]] = {"values": {"reading": 0}}
     write = await client.post(WRITE, json=document)
     assert write.status_code == 200, write.text
     assert len(write.json()["data"]["records"]) == 3

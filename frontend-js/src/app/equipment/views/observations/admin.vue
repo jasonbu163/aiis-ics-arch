@@ -1,10 +1,17 @@
 <!-- 设备观察配置分类、筛选、列表和表单。 -->
 <template>
   <div class="page-layout config-page">
-    <BaseCard :title="tr('management')" compact>
-      <el-radio-group :model-value="active" class="card-action-segmented" :aria-label="tr('management')" @change="selectTab">
-        <el-radio-button v-for="item in tabs" :key="item" :value="item">{{ tr(item + 'Config') }}</el-radio-button>
-      </el-radio-group>
+    <BaseCard class="workspace-switch-card">
+      <template #title>
+        <el-radio-group :model-value="active" class="card-action-segmented card-action-segmented--independent"
+          :aria-label="tr('management')" @change="selectTab">
+          <el-radio-button v-for="item in tabs" :key="item" :value="item">
+            <ActionButton tag="span" :variant="active === item ? 'primary' : 'secondary'">
+              {{ tr(item + 'Config') }}
+            </ActionButton>
+          </el-radio-button>
+        </el-radio-group>
+      </template>
     </BaseCard>
     <BaseCard :title="tr(active + 'Config')">
       <template #actions>
@@ -43,78 +50,80 @@
         <ActionButton v-if="active === 'source'" size="small" @click="load">{{ tr('retryLoad') }}</ActionButton>
       </el-alert>
       <div v-else class="config-table" v-loading="loading">
-        <el-table v-if="active === 'group'" :key="'group:' + groupColumns.version.value" :data="visibleRows" :empty-text="emptyText" border @header-dragend="groupColumns.onHeaderDragEnd">
-          <el-table-column prop="groupKey" :label="t('equipment.observation.key')" :width="groupColumns.widths.groupKey" :min-width="140" />
-          <el-table-column prop="category" :label="t('equipment.observation.category')" :width="groupColumns.widths.category" :min-width="110" />
-          <el-table-column prop="nameZh" :label="t('equipment.observation.nameZh')" :width="groupColumns.widths.nameZh" :min-width="140" />
-          <el-table-column prop="nameEn" :label="t('equipment.observation.nameEn')" :width="groupColumns.widths.nameEn" :min-width="140" />
-          <el-table-column prop="enabled" :label="t('equipment.observation.enabled')" :width="groupColumns.widths.enabled" :min-width="100" />
-          <el-table-column :label="t('equipment.observation.actions')" width="120"><template #default="{ row }">
-            <div class="row-actions"><ActionButton size="small" variant="row" @click="open('group', row)">{{ t('equipment.observation.edit') }}</ActionButton></div>
-          </template></el-table-column>
-        </el-table>
-        <el-table v-else-if="active === 'metric'" :key="'metric:' + metricColumns.version.value" :data="visibleRows" :empty-text="emptyText" border @header-dragend="metricColumns.onHeaderDragEnd">
-          <el-table-column prop="metricKey" :label="t('equipment.observation.key')" :width="metricColumns.widths.metricKey" :min-width="140" />
-          <el-table-column prop="sourceGroupKey" :label="t('equipment.observation.group')" :width="metricColumns.widths.sourceGroupKey" :min-width="110" />
-          <el-table-column prop="nameZh" :label="t(locale.startsWith('en') ? 'equipment.observation.nameEn' : 'equipment.observation.nameZh')" :width="metricColumns.widths.nameZh" :min-width="140">
-            <template #default="{ row }">{{ locale.startsWith('en') ? row.nameEn : row.nameZh }}</template>
-          </el-table-column>
-          <el-table-column prop="valueType" :label="t('equipment.observation.type')" :width="metricColumns.widths.valueType" :min-width="90" />
-          <el-table-column prop="unit" :label="t('equipment.observation.unit')" :width="metricColumns.widths.unit" :min-width="80" />
-          <el-table-column :label="t('equipment.observation.actions')" width="120">
-            <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="open('metric', row)">{{ t('equipment.observation.edit') }}</ActionButton></div></template>
-          </el-table-column>
-        </el-table>
-        <el-table v-else-if="active === 'slot'" :key="'slot:' + slotColumns.version.value" :data="visibleRows" :empty-text="emptyText" border @header-dragend="slotColumns.onHeaderDragEnd">
-          <el-table-column prop="target" :label="tr('target')" :width="slotColumns.widths.target" :min-width="110">
-            <template #default="{ row }">{{ tr(row.target === 'latest' ? 'latest' : 'historyTarget') }}</template>
-          </el-table-column>
-          <el-table-column prop="groupKey" :label="tr('group')" :width="slotColumns.widths.groupKey" :min-width="140" />
-          <el-table-column prop="slotNo" :label="t('equipment.observation.slot')" :width="slotColumns.widths.slotNo" :min-width="80" />
-          <el-table-column prop="metricKey" :label="t('equipment.observation.key')" :width="slotColumns.widths.metricKey" :min-width="140" />
-          <el-table-column prop="enabled" :label="t('equipment.observation.enabled')" :width="slotColumns.widths.enabled" :min-width="100">
-            <template #default="{ row }"><el-switch :model-value="row.enabled" :disabled="saving" @change="toggleSlot(row, $event)" /></template>
-          </el-table-column>
-          <el-table-column prop="firstUsedAt" :label="tr('firstUsedAt')" :width="slotColumns.widths.firstUsedAt" :min-width="170">
-            <template #default="{ row }">{{ formatShanghaiDateTime(row.firstUsedAt) || '—' }}</template>
-          </el-table-column>
-        </el-table>
-        <el-table v-else-if="active === 'card'" :key="'card:' + cardColumns.version.value" :data="visibleRows" :empty-text="emptyText" border @header-dragend="cardColumns.onHeaderDragEnd">
-          <el-table-column prop="cardKey" :label="t('equipment.observation.key')" :width="cardColumns.widths.cardKey" :min-width="130" />
-          <el-table-column prop="pageKey" :label="t('equipment.observation.page')" :width="cardColumns.widths.pageKey" :min-width="100" />
-          <el-table-column prop="titleZh" :label="t(locale.startsWith('en') ? 'equipment.observation.titleEn' : 'equipment.observation.titleZh')" :width="cardColumns.widths.titleZh" :min-width="150">
-            <template #default="{ row }">{{ locale.startsWith('en') ? row.titleEn : row.titleZh }}</template>
-          </el-table-column>
-          <el-table-column prop="enabled" :label="t('equipment.observation.enabled')" :width="cardColumns.widths.enabled" :min-width="100" />
-          <el-table-column :label="t('equipment.observation.actions')" width="120">
-            <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="open('card', row)">{{ t('equipment.observation.edit') }}</ActionButton></div></template>
-          </el-table-column>
-        </el-table>
-        <el-table v-else-if="active === 'source'" :key="'source:' + sourceColumns.version.value" row-key="sourceKey"
-          :data="visibleRows" :empty-text="emptyText" border @header-dragend="sourceColumns.onHeaderDragEnd">
-          <el-table-column prop="sourceKey" :label="tr('sourceKey')" :width="sourceColumns.widths.sourceKey" :min-width="140" />
-          <el-table-column prop="name" :label="tr('sourceName')" :width="sourceColumns.widths.name" :min-width="140">
-            <template #default="{ row }">{{ row.name || '—' }}</template>
-          </el-table-column>
-          <el-table-column prop="enabled" :label="tr('sourceStatus')" :width="sourceColumns.widths.enabled" :min-width="110">
-            <template #default="{ row }">
-              <el-tag :type="row.enabled ? 'success' : 'info'">{{ tr(row.enabled ? 'sourceEnabled' : 'sourceDisabled') }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column :label="tr('actions')" width="240" :resizable="false">
-            <template #default="{ row }">
-              <div class="row-actions">
-                <ActionButton variant="row" :disabled="saving || loading" @click="open('source', row)">{{ tr('edit') }}</ActionButton>
-                <ActionButton size="small" :disabled="saving || loading" @click="changeSource(row, false)">
-                  {{ tr(row.enabled ? 'disableSource' : 'enableSource') }}
-                </ActionButton>
-                <ActionButton variant="danger" size="small" :disabled="saving || loading" @click="changeSource(row, true)">
-                  {{ tr('deleteSource') }}
-                </ActionButton>
-              </div>
-            </template>
-          </el-table-column>
-        </el-table>
+        <ClientPaginatedTable :rows="visibleRows" :reset-key="active + ':' + JSON.stringify(submitted[active])" v-slot="{ pageRows }">
+          <el-table v-if="active === 'group'" :key="'group:' + groupColumns.version.value" :data="pageRows" :empty-text="emptyText" border @header-dragend="groupColumns.onHeaderDragEnd">
+            <el-table-column prop="groupKey" :label="t('equipment.observation.key')" :width="groupColumns.widths.groupKey" :min-width="140" />
+            <el-table-column prop="category" :label="t('equipment.observation.category')" :width="groupColumns.widths.category" :min-width="110" />
+            <el-table-column prop="nameZh" :label="t('equipment.observation.nameZh')" :min-width="groupColumns.widths.nameZh" />
+            <el-table-column prop="nameEn" :label="t('equipment.observation.nameEn')" :min-width="groupColumns.widths.nameEn" />
+            <el-table-column prop="enabled" :label="t('equipment.observation.enabled')" :width="groupColumns.widths.enabled" :min-width="100" />
+            <TableActionColumn :label="t('equipment.observation.actions')"><template #default="{ row }">
+              <div class="row-actions"><ActionButton size="small" variant="row" @click="open('group', row)">{{ t('equipment.observation.edit') }}</ActionButton></div>
+            </template></TableActionColumn>
+          </el-table>
+          <el-table v-else-if="active === 'metric'" :key="'metric:' + metricColumns.version.value" :data="pageRows" :empty-text="emptyText" border @header-dragend="metricColumns.onHeaderDragEnd">
+            <el-table-column prop="metricKey" :label="t('equipment.observation.key')" :min-width="metricColumns.widths.metricKey" />
+            <el-table-column prop="sourceGroupKey" :label="t('equipment.observation.group')" :width="metricColumns.widths.sourceGroupKey" :min-width="110" />
+            <el-table-column prop="nameZh" :label="t(locale.startsWith('en') ? 'equipment.observation.nameEn' : 'equipment.observation.nameZh')" :min-width="metricColumns.widths.nameZh">
+              <template #default="{ row }">{{ locale.startsWith('en') ? row.nameEn : row.nameZh }}</template>
+            </el-table-column>
+            <el-table-column prop="valueType" :label="t('equipment.observation.type')" :width="metricColumns.widths.valueType" :min-width="90" />
+            <el-table-column prop="unit" :label="t('equipment.observation.unit')" :width="metricColumns.widths.unit" :min-width="80" />
+            <TableActionColumn :label="t('equipment.observation.actions')">
+              <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="open('metric', row)">{{ t('equipment.observation.edit') }}</ActionButton></div></template>
+            </TableActionColumn>
+          </el-table>
+          <el-table v-else-if="active === 'slot'" :key="'slot:' + slotColumns.version.value" :data="pageRows" :empty-text="emptyText" border @header-dragend="slotColumns.onHeaderDragEnd">
+            <el-table-column prop="target" :label="tr('target')" :width="slotColumns.widths.target" :min-width="110">
+              <template #default="{ row }">{{ tr(row.target === 'latest' ? 'latest' : 'historyTarget') }}</template>
+            </el-table-column>
+            <el-table-column prop="groupKey" :label="tr('group')" :width="slotColumns.widths.groupKey" :min-width="140" />
+            <el-table-column prop="slotNo" :label="t('equipment.observation.slot')" :width="slotColumns.widths.slotNo" :min-width="80" />
+            <el-table-column prop="metricKey" :label="t('equipment.observation.key')" :min-width="slotColumns.widths.metricKey" />
+            <el-table-column prop="enabled" :label="t('equipment.observation.enabled')" :width="slotColumns.widths.enabled" :min-width="100">
+              <template #default="{ row }"><el-switch :model-value="row.enabled" :disabled="saving" @change="toggleSlot(row, $event)" /></template>
+            </el-table-column>
+            <el-table-column prop="firstUsedAt" :label="tr('firstUsedAt')" :min-width="slotColumns.widths.firstUsedAt">
+              <template #default="{ row }">{{ formatShanghaiDateTime(row.firstUsedAt) || '—' }}</template>
+            </el-table-column>
+          </el-table>
+          <el-table v-else-if="active === 'card'" :key="'card:' + cardColumns.version.value" :data="pageRows" :empty-text="emptyText" border @header-dragend="cardColumns.onHeaderDragEnd">
+            <el-table-column prop="cardKey" :label="t('equipment.observation.key')" :min-width="cardColumns.widths.cardKey" />
+            <el-table-column prop="pageKey" :label="t('equipment.observation.page')" :width="cardColumns.widths.pageKey" :min-width="100" />
+            <el-table-column prop="titleZh" :label="t(locale.startsWith('en') ? 'equipment.observation.titleEn' : 'equipment.observation.titleZh')" :min-width="cardColumns.widths.titleZh">
+              <template #default="{ row }">{{ locale.startsWith('en') ? row.titleEn : row.titleZh }}</template>
+            </el-table-column>
+            <el-table-column prop="enabled" :label="t('equipment.observation.enabled')" :width="cardColumns.widths.enabled" :min-width="100" />
+            <TableActionColumn :label="t('equipment.observation.actions')">
+              <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="open('card', row)">{{ t('equipment.observation.edit') }}</ActionButton></div></template>
+            </TableActionColumn>
+          </el-table>
+          <el-table v-else-if="active === 'source'" :key="'source:' + sourceColumns.version.value" row-key="sourceKey"
+            :data="pageRows" :empty-text="emptyText" border @header-dragend="sourceColumns.onHeaderDragEnd">
+            <el-table-column prop="sourceKey" :label="tr('sourceKey')" :min-width="sourceColumns.widths.sourceKey" />
+            <el-table-column prop="name" :label="tr('sourceName')" :min-width="sourceColumns.widths.name">
+              <template #default="{ row }">{{ row.name || '—' }}</template>
+            </el-table-column>
+            <el-table-column prop="enabled" :label="tr('sourceStatus')" :width="sourceColumns.widths.enabled" :min-width="110">
+              <template #default="{ row }">
+                <el-tag :type="row.enabled ? 'success' : 'info'">{{ tr(row.enabled ? 'sourceEnabled' : 'sourceDisabled') }}</el-tag>
+              </template>
+            </el-table-column>
+            <TableActionColumn :label="tr('actions')">
+              <template #default="{ row }">
+                <div class="row-actions">
+                  <ActionButton variant="row" :disabled="saving || loading" @click="open('source', row)">{{ tr('edit') }}</ActionButton>
+                  <ActionButton size="small" :disabled="saving || loading" @click="changeSource(row, false)">
+                    {{ tr(row.enabled ? 'disableSource' : 'enableSource') }}
+                  </ActionButton>
+                  <ActionButton variant="danger" size="small" :disabled="saving || loading" @click="changeSource(row, true)">
+                    {{ tr('deleteSource') }}
+                  </ActionButton>
+                </div>
+              </template>
+            </TableActionColumn>
+          </el-table>
+        </ClientPaginatedTable>
       </div>
     </BaseCard>
     <el-dialog v-model="dialog" :title="t(editing ? 'equipment.observation.edit' : 'equipment.observation.add')"
@@ -195,7 +204,9 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
+import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { formatShanghaiDateTime } from '@/utils/date'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { metrics, createMetric, updateMetric, metricGroups, createMetricGroup, updateMetricGroup,
@@ -206,23 +217,23 @@ const { t, locale } = useI18n()
 const tr = key => t(`equipment.observation.${key}`)
 const groupColumns = useTableColumnWidths('observation.groups', {
   groupKey: { width: 180, minWidth: 140 }, category: { width: 130, minWidth: 110 },
-  nameZh: { width: 180, minWidth: 140 }, nameEn: { width: 180, minWidth: 140 }, enabled: { width: 110, minWidth: 100 }
+  nameZh: { width: 180, minWidth: 140, flexible: true }, nameEn: { width: 180, minWidth: 140, flexible: true }, enabled: { width: 110, minWidth: 100 }
 })
 const metricColumns = useTableColumnWidths('observation.metrics', {
-  metricKey: { width: 180, minWidth: 140 }, sourceGroupKey: { width: 140, minWidth: 110 },
-  nameZh: { width: 180, minWidth: 140 }, valueType: { width: 110, minWidth: 90 }, unit: { width: 90, minWidth: 80 }
+  metricKey: { width: 180, minWidth: 140, flexible: true }, sourceGroupKey: { width: 140, minWidth: 110 },
+  nameZh: { width: 180, minWidth: 140, flexible: true }, valueType: { width: 110, minWidth: 90 }, unit: { width: 90, minWidth: 80 }
 })
 const slotColumns = useTableColumnWidths('observation.slots', {
   target: { width: 120, minWidth: 110 }, groupKey: { width: 180, minWidth: 140 },
-  slotNo: { width: 90, minWidth: 80 }, metricKey: { width: 180, minWidth: 140 },
-  enabled: { width: 110, minWidth: 100 }, firstUsedAt: { width: 190, minWidth: 170 }
+  slotNo: { width: 90, minWidth: 80 }, metricKey: { width: 180, minWidth: 140, flexible: true },
+  enabled: { width: 110, minWidth: 100 }, firstUsedAt: { width: 190, minWidth: 170, flexible: true }
 })
 const cardColumns = useTableColumnWidths('observation.cards', {
-  cardKey: { width: 170, minWidth: 130 }, pageKey: { width: 130, minWidth: 100 },
-  titleZh: { width: 190, minWidth: 150 }, enabled: { width: 110, minWidth: 100 }
+  cardKey: { width: 170, minWidth: 130, flexible: true }, pageKey: { width: 130, minWidth: 100 },
+  titleZh: { width: 190, minWidth: 150, flexible: true }, enabled: { width: 110, minWidth: 100 }
 })
 const sourceColumns = useTableColumnWidths('observation.writeSources', {
-  sourceKey: { width: 190, minWidth: 140 }, name: { width: 190, minWidth: 140 }, enabled: { width: 145, minWidth: 110 }
+  sourceKey: { width: 190, minWidth: 140, flexible: true }, name: { width: 190, minWidth: 140, flexible: true }, enabled: { width: 145, minWidth: 110 }
 })
 const tabs = ['group', 'metric', 'slot', 'card', 'source']
 const columnsByTab = { group: groupColumns, metric: metricColumns, slot: slotColumns, card: cardColumns, source: sourceColumns }
@@ -403,10 +414,9 @@ onBeforeUnmount(() => { mounted = false; requestId++; dialog.value = false })
 </script>
 
 <style scoped>
-.config-page { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; container: observation-config / inline-size; }
+.config-page { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; container: observation-config / inline-size; }
 .config-page > :deep(.base-card) { height: auto; min-width: 0; }
-.config-page :deep(.base-card__header) { flex-wrap: wrap; padding-block: 10px; }
-.config-page :deep(.card-action-segmented.el-radio-group) { flex-wrap: wrap; height: auto; }
+.config-page :deep(.base-card:not(.workspace-switch-card) > .base-card__header) { flex-wrap: wrap; padding-block: 10px; }
 .config-toolbar {
   --config-card-inset: var(--space-lg);
   display: flex;
@@ -438,12 +448,6 @@ onBeforeUnmount(() => { mounted = false; requestId++; dialog.value = false })
   .config-page :deep(.base-card__actions) { flex: 1 1 100%; min-width: 0; justify-content: flex-start; }
   .config-page :deep(.table-actions) { max-width: 100%; min-width: 0; justify-content: flex-start; }
   .config-page :deep(.table-actions .action-button) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-  .config-page :deep(.card-action-segmented.el-radio-group) { max-width: 100%; }
-  .config-page :deep(.card-action-segmented .el-radio-button),
-  .config-page :deep(.card-action-segmented .el-radio-button__inner) { min-width: 0; max-width: 100%; }
-  .config-page :deep(.card-action-segmented .el-radio-button__inner) {
-    height: auto; min-height: 26px; white-space: normal; overflow-wrap: anywhere;
-  }
 }
 @media (max-width: 768px) {
   /* 展开侧栏时，为绝对定位的多行顶栏预留空间。 */

@@ -62,13 +62,13 @@
               <el-input :model-value="row.remark" @update:model-value="updateSplitTarget(row.clientId, 'remark', $event)" />
             </template>
           </el-table-column>
-          <el-table-column :label="$t('common.actions')" width="100" fixed="right">
+          <TableActionColumn :label="$t('common.actions')">
             <template #default="{ row }">
               <ActionButton variant="danger" size="small" @click="emit('removeSplitTarget', row.clientId)">
                 {{ $t('common.delete') }}
               </ActionButton>
             </template>
-          </el-table-column>
+          </TableActionColumn>
         </el-table>
       </template>
 
@@ -153,6 +153,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseCard from '@/components/common/BaseCard.vue'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 
 const props = defineProps({
   mode: {

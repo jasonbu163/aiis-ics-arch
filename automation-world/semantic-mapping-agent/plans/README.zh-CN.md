@@ -6,7 +6,7 @@
 
 | Task ID | 唯一规格 / 关系 | 实施记录 | 独立验证 |
 | --- | --- | --- | --- |
-| SMA-001 | [r3 整体实施规格](SMA-001-cu-integration-and-scope-cleanup/spec.md)，owner_approved | [rework-2 交接](SMA-001-cu-integration-and-scope-cleanup/tasks.md#rework-2-developer-handoff)。 | [QA3](SMA-001-cu-integration-and-scope-cleanup/checklist.md#qa3--rework-2-独立复验) 通过 14 项隔离验收，AC14 等待 Human Owner 实操（`qa_blocked`）。 |
+| SMA-001 | [r3 整体实施规格](SMA-001-cu-integration-and-scope-cleanup/spec.md)，owner_approved | [rework-2 交接](SMA-001-cu-integration-and-scope-cleanup/tasks.md#rework-2-developer-handoff) | [Owner 验收](SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3)，2026-11-30 完成 AC14 与最终验收（`owner_accepted`）。 |
 | SMA-002 | [r1 职责清理](SMA-002-scope-cleanup/spec.md)；SMA-001 获批子任务 | [tasks](SMA-002-scope-cleanup/tasks.md)；developer_handoff，精确候选 af7140357f2a81fa6a2870aed1c2d092dfe4e64ab7795dbf472cf62cdbcff6e2 | [checklist](SMA-002-scope-cleanup/checklist.md)；qa_passed、owner_accepted 仅对无漂移候选生效，B1 Owner 处置及事件历史保留 |
 | SMA-003 | [r1 CU 接入](SMA-003-cu-integration/spec.md)；精确 CU 阶段于 2026-11-04 获最终验收 | [tasks](SMA-003-cu-integration/tasks.md)；developer_handoff，候选 ae9b3c4900e6e3f326a61e700f1736d67338247716e609a559a90a598a1d8bcf | [checklist](SMA-003-cu-integration/checklist.md#owner-acceptance-r1)；owner_accepted / qa_passed，N1/N2 已关闭；历史失败、验证限制及资源保留边界维持 |
 | SMA-004 | [r1 配置独立化](SMA-004-local-configuration/spec.md)，owner_approved | [tasks](SMA-004-local-configuration/tasks.md)，rework-1 developer_handoff，53 项 9d514bc4 候选 | [验收记录](SMA-004-local-configuration/checklist.md)记录独立 QA2 和 2026-11-14 Owner 验收，含 QA1 历史及取证限制。 |

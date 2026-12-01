@@ -23,32 +23,34 @@
     <el-alert v-if="failed" type="error" show-icon :title="tr('loadFailed')" :closable="false">
       <ActionButton size="small" @click="load">{{ tr('retry') }}</ActionButton>
     </el-alert>
-    <el-table v-else :key="columns.version.value" v-loading="loading" :data="visibleRows"
-      :empty-text="source(rows.length ? 'noMatching' : 'empty')" row-key="sourceKey" border
-      @header-dragend="resizeColumn">
-      <el-table-column prop="sourceKey" :label="source('key')" :min-width="columns.widths.sourceKey" />
-      <el-table-column prop="name" :label="source('name')" :min-width="columns.widths.name">
-        <template #default="{ row }">{{ row.name || '—' }}</template>
-      </el-table-column>
-      <el-table-column prop="enabled" :label="source('status')" :min-width="columns.widths.enabled">
-        <template #default="{ row }">
-          <el-tag :type="row.enabled ? 'success' : 'info'">{{ source(row.enabled ? 'enabled' : 'disabled') }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column :label="tr('actions')" width="230" fixed="right" :resizable="false" align="center">
-        <template #default="{ row }">
-          <div class="row-actions">
-            <ActionButton variant="row" :disabled="saving || loading" @click="openEditor(row)">{{ tr('edit') }}</ActionButton>
-            <ActionButton size="small" :disabled="saving || loading" @click="changeSource(row)">
-              {{ source(row.enabled ? 'disable' : 'enable') }}
-            </ActionButton>
-            <ActionButton variant="danger" size="small" :disabled="saving || loading" @click="changeSource(row, true)">
-              {{ source('remove') }}
-            </ActionButton>
-          </div>
-        </template>
-      </el-table-column>
-    </el-table>
+    <ClientPaginatedTable v-else :rows="visibleRows" :reset-key="keyword" v-slot="{ pageRows }">
+      <el-table :key="columns.version.value" v-loading="loading" :data="pageRows"
+        :empty-text="source(rows.length ? 'noMatching' : 'empty')" row-key="sourceKey" border
+        @header-dragend="resizeColumn">
+        <el-table-column prop="sourceKey" :label="source('key')" :min-width="columns.widths.sourceKey" />
+        <el-table-column prop="name" :label="source('name')" :min-width="columns.widths.name">
+          <template #default="{ row }">{{ row.name || '—' }}</template>
+        </el-table-column>
+        <el-table-column prop="enabled" :label="source('status')" :min-width="columns.widths.enabled">
+          <template #default="{ row }">
+            <el-tag :type="row.enabled ? 'success' : 'info'">{{ source(row.enabled ? 'enabled' : 'disabled') }}</el-tag>
+          </template>
+        </el-table-column>
+        <TableActionColumn :label="tr('actions')">
+          <template #default="{ row }">
+            <div class="row-actions">
+              <ActionButton variant="row" :disabled="saving || loading" @click="openEditor(row)">{{ tr('edit') }}</ActionButton>
+              <ActionButton size="small" :disabled="saving || loading" @click="changeSource(row)">
+                {{ source(row.enabled ? 'disable' : 'enable') }}
+              </ActionButton>
+              <ActionButton variant="danger" size="small" :disabled="saving || loading" @click="changeSource(row, true)">
+                {{ source('remove') }}
+              </ActionButton>
+            </div>
+          </template>
+        </TableActionColumn>
+      </el-table>
+    </ClientPaginatedTable>
 
     <el-dialog v-model="dialog" :title="source(editing ? 'editTitle' : 'addTitle')" align-center
       class="standard-form-dialog compact-form-dialog" width="min(540px, calc(100vw - 32px))"
@@ -93,7 +95,9 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
+import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { createEnergyWriteSource, deleteEnergyWriteSource, energyWriteSources, updateEnergyWriteSource } from '../api/observations'
 

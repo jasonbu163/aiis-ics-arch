@@ -275,7 +275,7 @@ test('invalid schema, dynamic visible route and incomplete bilingual title fail'
 test('actual source preserves Core route identity, shell locales and default-disabled demo', async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url))
   const registry = await loadRegistry(root)
-  assert.deepEqual(registry.activeModuleNames.filter(name => name !== 'acquisition-data'), ['plan', 'performance', 'monitor', 'equipment', 'energy', 'auxiliary', 'quality', 'system', 'maintenance'])
+  assert.deepEqual(registry.activeModuleNames.filter(name => name !== 'acquisition-data'), ['plan', 'performance', 'monitor', 'equipment', 'energy', 'auxiliary', 'quality', 'maintenance', 'system'])
   assert.deepEqual(registry.routes.filter(route => !route.path.startsWith('acquisition-data/')).map(route => [route.name, route.path, route.meta.pageId]), [
     ['PlanList', 'plan/list', 'plan.list'],
     ['PlanLocalFields', 'plan/local-fields', 'plan.local-fields'],
@@ -298,14 +298,16 @@ test('actual source preserves Core route identity, shell locales and default-dis
     ['AuxiliaryPrice', 'auxiliary/price', 'auxiliary.price'],
     ['EnergyObservationData', 'energy/observations/data', 'energy.observations.data'],
     ['EnergyObservationAdmin', 'energy/observations/admin', 'energy.observations.admin'],
-    ['AuxiliaryStop', 'auxiliary/stop', 'auxiliary.stop'],
     ['AuxiliaryShift', 'auxiliary/shift', 'auxiliary.shift'],
     ['QualityList', 'quality/list', 'quality.list'],
     ['QualityLocalFields', 'quality/local-fields', 'quality.local-fields'],
     ['QualitySPC', 'quality/spc', 'quality.spc'],
     ['QualityControl', 'quality/control/:id', 'quality.control'],
-    ['SystemUser', 'system/user', 'system.user'],
-    ['MaintenanceLog', 'maintenance/log', 'maintenance.log']
+    ['AuxiliaryStop', 'auxiliary/stop', 'auxiliary.stop'],
+    ['MaintenanceFaults', 'maintenance/faults', 'maintenance.fault'],
+    ['MaintenanceLog', 'maintenance/log', 'maintenance.log'],
+    ['MaintenanceFields', 'maintenance/fields', 'maintenance.fields'],
+    ['SystemUser', 'system/user', 'system.user']
   ])
   assert.equal(registry.modules.find(module => module.name === 'aiis_demo').enabled, false)
   assert.equal(registry.modules.find(module => module.name === 'dashboard').enabled, false)
@@ -359,7 +361,10 @@ test('adapted modules retain order, owned bilingual titles and current visible l
     ['quality.list', 'quality.list', 10, 'List'],
     ['quality.local-fields', 'quality.localFields.title', 15, 'Setting'],
     ['quality.spc', 'quality.spc', 20, 'DataAnalysis'],
-    ['maintenance.log', 'maintenance.log.title', 10, 'Document']
+    ['auxiliary.stop', 'maintenance.stop', 10, 'VideoPause'],
+    ['maintenance.fault', 'maintenance.fault', 20, 'Warning'],
+    ['maintenance.log', 'maintenance.log.title', 30, 'Document'],
+    ['maintenance.fields', 'maintenance.fields', 40, 'Setting']
   ]
   const menu = accessibleNavigation(registry, admin)
   assert.deepEqual(menu.map(group => group.name), registry.activeModuleNames)

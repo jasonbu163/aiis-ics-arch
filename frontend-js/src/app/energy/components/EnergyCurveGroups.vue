@@ -31,38 +31,40 @@
     <el-alert v-if="loadError" :title="obs('loadFailed')" type="error" :closable="false" show-icon>
       <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
     </el-alert>
-    <el-table v-else :key="columns.version.value" v-loading="loading" :data="visibleRows"
-      :empty-text="emptyText" row-key="curveGroupKey" border @header-dragend="resizeColumn">
-      <el-table-column prop="curveGroupKey" :label="tr('key')" :min-width="columns.widths.curveGroupKey" />
-      <el-table-column prop="titleZh" :label="tr('groupTitle')" :min-width="columns.widths.titleZh">
-        <template #default="{ row }">{{ curveTitle(row, locale) }}</template>
-      </el-table-column>
-      <el-table-column prop="meterId" :label="obs('meter')" :min-width="columns.widths.meterId">
-        <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
-      </el-table-column>
-      <el-table-column prop="groupKey" :label="obs('group')" :min-width="columns.widths.groupKey">
-        <template #default="{ row }">{{ groupLabel(row.groupKey) }}</template>
-      </el-table-column>
-      <el-table-column prop="series" :label="tr('series')" :min-width="columns.widths.series">
-        <template #default="{ row }">
-          <div v-for="item in row.series" :key="item.metricKey">
-            {{ metricLabel(row, item.metricKey) }} · {{ tr(item.lineStyle) }}
-            <template v-if="!item.enabled"> · {{ tr('inactive') }}</template>
-          </div>
-        </template>
-      </el-table-column>
-      <el-table-column prop="sortOrder" :label="tr('sortOrder')" :min-width="columns.widths.sortOrder" />
-      <el-table-column prop="enabled" :label="tr('status')" :min-width="columns.widths.enabled">
-        <template #default="{ row }">{{ tr(row.enabled ? 'active' : 'inactive') }}</template>
-      </el-table-column>
-      <el-table-column :label="obs('actions')" width="100" fixed="right" :resizable="false" align="center">
-        <template #default="{ row }">
-          <div class="row-actions">
-            <ActionButton variant="row" size="small" :disabled="loading || saving" @click="open(row)">{{ obs('edit') }}</ActionButton>
-          </div>
-        </template>
-      </el-table-column>
-    </el-table>
+    <ClientPaginatedTable v-else :rows="visibleRows" :reset-key="JSON.stringify(submitted)" v-slot="{ pageRows }">
+      <el-table :key="columns.version.value" v-loading="loading" :data="pageRows"
+        :empty-text="emptyText" row-key="curveGroupKey" border @header-dragend="resizeColumn">
+        <el-table-column prop="curveGroupKey" :label="tr('key')" :min-width="columns.widths.curveGroupKey" />
+        <el-table-column prop="titleZh" :label="tr('groupTitle')" :min-width="columns.widths.titleZh">
+          <template #default="{ row }">{{ curveTitle(row, locale) }}</template>
+        </el-table-column>
+        <el-table-column prop="meterId" :label="obs('meter')" :min-width="columns.widths.meterId">
+          <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
+        </el-table-column>
+        <el-table-column prop="groupKey" :label="obs('group')" :min-width="columns.widths.groupKey">
+          <template #default="{ row }">{{ groupLabel(row.groupKey) }}</template>
+        </el-table-column>
+        <el-table-column prop="series" :label="tr('series')" :min-width="columns.widths.series">
+          <template #default="{ row }">
+            <div v-for="item in row.series" :key="item.metricKey">
+              {{ metricLabel(row, item.metricKey) }} · {{ tr(item.lineStyle) }}
+              <template v-if="!item.enabled"> · {{ tr('inactive') }}</template>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="sortOrder" :label="tr('sortOrder')" :min-width="columns.widths.sortOrder" />
+        <el-table-column prop="enabled" :label="tr('status')" :min-width="columns.widths.enabled">
+          <template #default="{ row }">{{ tr(row.enabled ? 'active' : 'inactive') }}</template>
+        </el-table-column>
+        <TableActionColumn :label="obs('actions')">
+          <template #default="{ row }">
+            <div class="row-actions">
+              <ActionButton variant="row" size="small" :disabled="loading || saving" @click="open(row)">{{ obs('edit') }}</ActionButton>
+            </div>
+          </template>
+        </TableActionColumn>
+      </el-table>
+    </ClientPaginatedTable>
 
     <el-dialog v-model="dialog" :title="tr(original ? 'editTitle' : 'addTitle')"
       class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 32px))" align-center
@@ -144,7 +146,9 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
+import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { createEnergyCurveGroup, energyConfigs, energyCurveGroups, energyMeters, energySamplingGroups, updateEnergyCurveGroup } from '../api/observations'
 import { curveIssue, curveTitle } from './energyCurveGroups'

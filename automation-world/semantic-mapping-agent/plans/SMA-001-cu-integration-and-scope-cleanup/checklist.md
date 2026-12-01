@@ -1,10 +1,10 @@
 Task ID: SMA-001
 Revision: r3
-Status: qa_blocked
-QA Verdict: qa_blocked
+Status: owner_accepted
+QA Verdict: qa_passed
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: QA3 隔离验证通过 14 项，AC14 等待 Human Owner 提供真实 dev 手工证据，最终验收待定
+Handoff: QA3 已完成隔离验证，Human Owner 补齐 AC14 并于 2026-11-30 验收 SMA-001 r3
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 
@@ -117,3 +117,29 @@ macOS arm64，隔离环境文件、SQLite、回环随机端口。沿用上文 AC
 **临时资源**　QA3 自有目录 `/private/tmp/sma001-qa3.6cEDlOhO` 中的日志、隔离前端副本、环境及 profile 在结论持久化后回收。已通知协调器原生夹具退出，可以清理两个共享驱动、恢复普通 ignored debug 构建。
 
 协调器随后确认两个共享驱动目录已回收，清除 TAURI_CONFIG 后运行普通 debug 的 Cargo build 退出 0，并核对产物包含普通端口 15192、无夹具标识。QA3 自有目录已回收。
+
+## Owner Acceptance r3
+
+2026-11-30（Asia/Shanghai），Human Owner 确认：“好的，验收 SMA-001 r3。确认 dev 的单次上报、同号计划回写和采集上报双开都通过。先把验收收尾，再带我一步一步测全线联动，taskNo 从 DS 的字符串点位取。”
+
+| 日期（上海时间） | 专用 dev 手工操作与主会话只读核对结果 |
+| --- | --- |
+| 2026-11-26 | Owner 分别预览并确认一次 QA-SMA-001、QA-SMA-002 的实绩 upsert。业务码为 200，planSync 为 synced，fieldsChanged 含 qaTempActual1，statusChanged 为 true。按任务号回读，同号计划与实绩均为 running，炉温 820.5，实绩 lastObservedAt 为 2026-11-10T21:56:44.308915+08:00。 |
+| 2026-11-30 | Owner 手测后端基线 820.65432，随后同时启动 SMA GET 与 POST。dev 采集源 PLC-BE012-DEV-441247C3 的 DB21 原始值为 820.123456。后端访问日志在 11:56:29–11:57:19 +08:00 间约每 5 秒记录一次周期 POST，HTTP 200。QA-SMA-002 的计划和实绩回读均为 820.12346，updatedAt 为当天 11:55:34 +08:00，实绩保留原 lastObservedAt。 |
+
+AC14 已关闭，SMA-001 r3 状态为 `owner_accepted`。AC01–AC13、AC15 沿用 2026-11-24 QA3 对 rework-2 的独立结果（162 文件，摘要 `fb8865a0478fb358fd0405595eac84eb75952e29a0b5bf42e80029bdae8cb974`）。本次记录依据 Owner 的 dev 操作和主会话回读，未对后续源码重新进行独立 QA。实际业务证据范围为专用 dev。由 DS 字符串点位提供 taskNo 的全线联动留待下一次手测。
+
+本次验收收尾无临时资源。
+
+## 补充手测：全线联动与运行中切换任务号
+
+2026-11-30（Asia/Shanghai），Human Owner 同意归档以下专用 dev 证据。Owner 操作 DS 和 SMA，协调会话只读核对 DAA、SMA 与后端。这组记录补充已验收的 r3；独立 QA 的候选和结论见 QA3。
+
+| 场景 | 现场样本与后端回读 |
+| --- | --- |
+| DS 字符串点位提供任务号，SMA 单次上报 | PLC-DEMO-01 的 DB21 样本包含 TaskNo＝QA-SMA-002、炉温 832.1728，采样时间 15:01:23.981，DAA 历史记录 1598，样本 ID 为 `310558d1-ecdf-4840-91bf-15cfcc109f63`。Owner 在 SMA 确认单次上报后，HTTP 和业务码均为 200，结果为 updated。计划和实绩回读均为 832.1728，实绩保留上述采样时间，更新时间为 16:38:16。 |
+| 周期采集与上报 | 核对的三组采样时间／炉温分别为 16:45:06.042／426.0162、16:45:18.972／832.068（DAA 历史记录 1703）、16:45:21.968／552.1107。每组计划和实绩回读均与样本相符。抽查时 SMA 三个输入来自同一样本 ID，快照版本从 145 推进到 155，周期 POST 约每 5 秒一次，HTTP 200。 |
+| 从 QA-SMA-002 切换到已有计划 QA-SMA-001 | Owner 通过 DS 普通界面写入并保持任务号。切换后，QA-SMA-002 回读仍为 16:47:30 的 832.1042。DAA 历史记录 2042 的样本 ID 为 `6b915cbf-055d-4b01-b3ec-bc43489dcce5`，采样时间 16:51:01.988；QA-SMA-001 计划和实绩于 16:51:02 更新为该样本炉温 314.0676。 |
+| 切换到无同号计划的 TEST-TEMP-TASKNO | 16:52:10.692，Owner 在 DS 运行时向 DB21 字节偏移 16 写入 TEST-TEMP-TASKNO，随后 DAA 最新样本与 SMA 均读到新任务号。16:52:59 按该号回读已有实绩，炉温为 300.1064；同号计划查询返回 HTTP 404。 |
+
+本次归档仅更新本清单。Agent 未执行 dev 写入。采集和上报的停止状态待 Owner 确认。无临时资源。

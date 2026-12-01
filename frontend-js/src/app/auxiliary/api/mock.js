@@ -31,16 +31,6 @@ const makeShift = (apiName, index) => createMockRecord(apiName, index, {
   shiftMode: 'two_shift'
 })
 
-const makeStopRecord = (apiName, index) => createMockRecord(apiName, index, {
-  startTime: mockNow(),
-  endTime: mockNow(),
-  duration: 999 + index,
-  shift: index === 1 ? 'dayShift' : 'nightShift',
-  operator: `${MOCK_LABEL}-OPERATOR-${index}`,
-  stopType: 'equipment',
-  reason: `${MOCK_LABEL}-STOP-REASON`
-})
-
 export async function getShiftTeamList(params) {
   const apiName = 'auxiliary.getShiftTeamList'
   return createMockPage(apiName, params, [makeShiftTeam(apiName, 1), makeShiftTeam(apiName, 2)])
@@ -99,25 +89,4 @@ export async function getShiftRule() {
 
 export async function updateShiftRule(id, data) {
   return createMockMutation('auxiliary.updateShiftRule', data, id)
-}
-
-export async function getStopRecordList(params) {
-  const apiName = 'auxiliary.getStopRecordList'
-  return createMockPage(apiName, params, [makeStopRecord(apiName, 1), makeStopRecord(apiName, 2)])
-}
-
-export async function getStopRecordById(id) {
-  return makeStopRecord('auxiliary.getStopRecordById', Number(id) || 1)
-}
-
-export async function createStopRecord(data) {
-  return createMockMutation('auxiliary.createStopRecord', data)
-}
-
-export async function updateStopRecord(id, data) {
-  return createMockMutation('auxiliary.updateStopRecord', data, id)
-}
-
-export async function deleteStopRecord(id) {
-  return createMockMutation('auxiliary.deleteStopRecord', {}, id)
 }

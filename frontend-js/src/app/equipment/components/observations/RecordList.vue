@@ -51,12 +51,13 @@
         :label="metricTitle(field)" :min-width="columns.widths[metricField(field.metricKey)]">
         <template #default="{ row }">{{ metricValue(row, field.metricKey) }}</template>
       </el-table-column>
-      <el-table-column :label="tr('actions')" width="88" fixed="right" :resizable="false">
+      <TableActionColumn :label="tr('actions')">
         <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="open(row.id)">{{ t('equipment.observation.detail') }}</ActionButton></div></template>
-      </el-table-column>
+      </TableActionColumn>
     </el-table>
-    <el-pagination v-model:current-page="page" :page-size="20" :total="total" layout="total, prev, pager, next"
-      @current-change="load" />
+    <el-pagination class="record-pagination" :current-page="page" :page-size="pageSize" :total="total"
+      :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next"
+      @update:current-page="changePage" @update:page-size="changePageSize" />
     <el-dialog v-model="columnDialog" :title="tr('columnSettings')" class="standard-form-dialog record-column-dialog"
       :show-close="false" :close-on-click-modal="false" :close-on-press-escape="!columnSaving" width="min(760px, 94vw)">
       <template #header="{ titleId }">
@@ -98,7 +99,7 @@
         <el-table :key="columnWidths.version.value" :data="columnPageRows"
           :empty-text="tr(listColumns.length ? 'noMatchingConfigs' : 'empty')" row-key="metricKey" border scrollbar-always-on
           @header-dragend="columnWidths.onHeaderDragEnd">
-          <el-table-column prop="metricKey" :label="tr('key')" :width="columnWidths.widths.metricKey" :min-width="140">
+          <el-table-column prop="metricKey" :label="tr('key')" :min-width="columnWidths.widths.metricKey">
             <template #default="{ row }"><strong>{{ metricTitle(row) }}</strong><br><small>{{ row.groupKey }} · {{ row.metricKey }}</small></template>
           </el-table-column>
           <el-table-column prop="enabled" :label="tr('writeEnabled')" :width="columnWidths.widths.enabled" :min-width="100">
@@ -202,6 +203,7 @@ import { useI18n } from 'vue-i18n'
 import { QuestionFilled } from '@element-plus/icons-vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import { formatShanghaiDateTime, shanghaiInputToRfc3339 } from '@/utils/date'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { equipmentOptions, latestList, latestDetail, updateLatest, observationListColumns, updateBinding } from '../../api/observations'
@@ -224,7 +226,7 @@ const detailColumns = useTableColumnWidths(`observation.${props.target}.detail`,
   value: { width: 130, minWidth: 100 }
 })
 const columnWidthDefaults = {
-  metricKey: { width: 235, minWidth: 140 }, enabled: { width: 115, minWidth: 100 },
+  metricKey: { width: 235, minWidth: 140, flexible: true }, enabled: { width: 115, minWidth: 100 },
   listVisible: { width: 105, minWidth: 95 }, listOrder: { width: 184, minWidth: 176 }
 }
 const columnWidths = shallowRef(useTableColumnWidths(`observation.${props.target}.column-settings`, columnWidthDefaults))
@@ -234,6 +236,7 @@ let submittedFilters = {}
 const devices = ref([])
 const items = ref([])
 const page = ref(1)
+const pageSize = ref(20)
 const total = ref(0)
 const loading = ref(false)
 const saving = ref(false)
@@ -354,12 +357,23 @@ function qualityLabel(value) {
 async function load() {
   const current = ++generation
   loading.value = true
-  const params = { ...submittedFilters, page: page.value, pageSize: 20 }
+  const params = { ...submittedFilters, page: page.value, pageSize: pageSize.value }
   try {
     const result = await (isHistory.value ? historyList(params) : latestList(params))
     if (current === generation) { items.value = result.items; total.value = result.total; failed.value = false }
   } catch { if (current === generation) failed.value = true }
   finally { if (current === generation) loading.value = false }
+}
+function changePage(nextPage) {
+  if (nextPage === page.value) return
+  page.value = nextPage
+  return load()
+}
+function changePageSize(nextSize) {
+  if (nextSize === pageSize.value) return
+  pageSize.value = nextSize
+  page.value = 1
+  return load()
 }
 function search() {
   submittedFilters = Object.fromEntries(Object.entries(filters).filter(([, value]) => value))
@@ -507,6 +521,7 @@ onMounted(async () => {
 .record-detail-form :deep(.el-form-item) { margin-bottom: 0; }
 .record-dialog-help { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .el-pagination { margin-top: 14px; max-width: 100%; overflow-x: auto; }
+.record-pagination { justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 768px) {
   :global(:is(.record-column-dialog, .record-detail-dialog) .el-dialog__header) {

@@ -133,8 +133,8 @@
                     {{ formatShift(row.shift) }}
                   </template>
                 </el-table-column>
-                <el-table-column prop="plannedTime" :label="`${$t('performance.efficiency.factors.plannedTime')}(${$t('common.unit.hour')})`" width="150" align="right" />
-                <el-table-column prop="runningTime" :label="`${$t('performance.efficiency.runningTime')}(${$t('common.unit.hour')})`" width="140" align="right" />
+                <el-table-column prop="plannedTime" :label="`${$t('performance.efficiency.factors.plannedTime')}(${$t('common.unit.hour')})`" min-width="150" align="right" />
+                <el-table-column prop="runningTime" :label="`${$t('performance.efficiency.runningTime')}(${$t('common.unit.hour')})`" min-width="140" align="right" />
                 <el-table-column prop="downtime" :label="`${$t('performance.efficiency.downtime')}(${$t('common.unit.hour')})`" width="140" align="right" />
                 <el-table-column prop="processedCoils" :label="$t('performance.efficiency.processedCoils')" width="120" align="right" />
                 <el-table-column :label="$t('performance.efficiency.availability')" width="120" align="center">

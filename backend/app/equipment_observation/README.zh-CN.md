@@ -14,9 +14,9 @@
 
 写入登记及无需 token 的观测读写使用独立合同。[写入登记合同](../../../contracts/published/http-api/observation-write-sources-v1/README.zh-CN.md)
 
-能耗日常运行核对所配置的 MySQL 服务和库名，只按自身业务依赖读写。管理员独立登记能耗来源。[能耗登记来源批量写入](../../../contracts/published/http-api/energy-registered-ingest-v1/README.zh-CN.md)说明免 Token 多表 POST、单一回执与事务内样本写入。
+能耗日常运行核对所配置的 MySQL 服务和库名，只按自身业务依赖读写。管理员独立登记能耗来源。[能耗登记来源批量写入](../../../contracts/published/http-api/energy-registered-ingest/README.zh-CN.md)说明免 Token 多表 POST、单一回执与事务内样本写入。
 
-能耗采样组目录由管理员维护中英文名、排序和启停。启用组可用于新建指标和曲线引用，停用后既有引用、写入及历史查询仍可用。后继迁移 `2acfa1b798e4` 从 `b5a134be681f` 升级，回填指标、曲线、样本的既有键。在独立批准的维护窗口设置 `ENERGY_SAMPLING_GROUP_EXPECTED_SCHEMA` 和 `ENERGY_SAMPLING_GROUP_EXPECTED_SERVER_UUID`。应用回退时保留目录。[组优先入口](../../../contracts/published/http-api/energy-registered-ingest-v2/README.zh-CN.md)和原入口共享批次回执。
+能耗采样组目录由管理员维护中英文名、排序和启停。启用组可用于新建指标和曲线引用，停用后既有引用、写入及历史查询仍可用。后继迁移 `2acfa1b798e4` 从 `b5a134be681f` 升级，回填指标、曲线、样本的既有键。在独立批准的维护窗口设置 `ENERGY_SAMPLING_GROUP_EXPECTED_SCHEMA` 和 `ENERGY_SAMPLING_GROUP_EXPECTED_SERVER_UUID`。应用回退时保留目录。原登记路径接收组优先批次，兼容重放两种前驱入口生成的等价回执。
 
 能耗集成新增免 Token GET，可按表计及采样组读取最新样本，也可按采集时间范围分页读取历史。同路径的旧 POST 继续使用机器 Bearer，Web 查询和管理继续使用登录用户 Bearer。[能耗公有读取](../../../contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md)
 

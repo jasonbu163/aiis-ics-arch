@@ -6,7 +6,7 @@
 
 | Task ID | 状态 | 规格 | 最新事实 / 下一 gate |
 | --- | --- | --- | --- |
-| SMA-001 | qa_blocked | [r3 整体实施规格](plans/SMA-001-cu-integration-and-scope-cleanup/spec.md) | [QA3 对 rework-2 的 14 项隔离验收通过](plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#qa3--rework-2-独立复验)，等 Human Owner 完成真实 dev 的 AC14 并决定最终验收。 |
+| SMA-001 | owner_accepted | [r3 整体实施规格](plans/SMA-001-cu-integration-and-scope-cleanup/spec.md) | [Owner 验收](plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3) · 2026-11-30 验收。真实 dev 单次上报、同号计划回写和采集／上报双开通过。 |
 | SMA-002 | owner_accepted | [r1 职责清理](plans/SMA-002-scope-cleanup/spec.md) | [独立验证与 Owner 收口](plans/SMA-002-scope-cleanup/checklist.md)固定候选 af7140357f2a81fa6a2870aed1c2d092dfe4e64ab7795dbf472cf62cdbcff6e2，确认无漂移，并在 Owner 接受已披露影响与限制后关闭 B1。QA 通过，条件性清理验收仅对此候选生效；原事件历史与未来 profile 保护不变。 |
 | SMA-003 | owner_accepted | [r1 CU 接入](plans/SMA-003-cu-integration/spec.md) | [独立验证与 Owner 验收](plans/SMA-003-cu-integration/checklist.md#owner-acceptance-r1)固定候选 ae9b3c4900e6e3f326a61e700f1736d67338247716e609a559a90a598a1d8bcf：QA 通过、N1/N2 已关闭，Human Owner 于 2026-11-04 最终验收本 CU 阶段。历史失败及原生跨进程偏好持久性未实测限制保留；API/DAA 对接和 SMA 总体完成另项。 |
 | SMA-004 | owner_accepted | [r1 配置独立化](plans/SMA-004-local-configuration/spec.md) | [Owner 于 2026-11-14 验收](plans/SMA-004-local-configuration/checklist.md#owner-acceptance-r1)独立 QA2 通过的精确候选，覆盖本地 SQLite 配置、备份恢复及纯预览。正常投递处于关闭状态。 |

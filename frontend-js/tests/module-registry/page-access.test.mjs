@@ -31,7 +31,7 @@ test('role arrays reject missing, broken, duplicate, forbidden and non-subset co
   assert.throws(() => parseRolePageAccess(env(['aiis_demo.example']), registry), /disabled pageId aiis_demo.example/)
   assert.throws(() => parseRolePageAccess(env(['system.projection-mapping']), registry), /unknown pageId/)
   assert.throws(() => parseRolePageAccess(env(['monitor.realtime']), registry), /unknown pageId/)
-  for (const id of ['equipment.observations.admin', 'monitor.observations.admin', 'energy.observations.admin', 'energy.observations.data', 'plan.local-fields', 'performance.local-fields', 'quality.local-fields'])
+  for (const id of ['equipment.observations.admin', 'monitor.observations.admin', 'energy.observations.admin', 'energy.observations.data', 'plan.local-fields', 'performance.local-fields', 'quality.local-fields', 'maintenance.fields'])
     assert.throws(() => parseRolePageAccess(env([id]), registry), /admin-only pageId/)
   for (const retired of ['dashboard.home','performance.split','performance.print','performance.efficiency','performance.quality']) assert.throws(() => parseRolePageAccess(env([retired]), registry), /unknown pageId|disabled pageId/)
   assert.throws(() => parseRolePageAccess(env(['plan.list'], ['performance.list']), registry), /absent from VITE_SUPERVISOR/)
@@ -47,9 +47,9 @@ test('admin, supervisor, operator and unknown share route/menu/default decisions
       '/monitor/cleaning', '/monitor/observations/admin', '/monitor/observations/data', '/equipment/production-parameters', '/equipment/drive',
       '/equipment/temperature', '/equipment/cleaning', '/equipment/observations/admin', '/equipment/observations/data',
       '/monitor/consumption', '/auxiliary/price', '/energy/observations/data', '/energy/observations/admin',
-      '/auxiliary/stop', '/auxiliary/shift', '/quality/list', '/quality/local-fields', '/quality/spc',
-      '/quality/control/:id', '/system/user', '/maintenance/log'
-    ], menus: ['plan', 'performance', 'monitor', 'equipment', 'energy', 'auxiliary', 'quality', 'system', 'maintenance'], entry: '/plan/list' },
+      '/auxiliary/shift', '/quality/list', '/quality/local-fields', '/quality/spc',
+      '/quality/control/:id', '/auxiliary/stop', '/maintenance/faults', '/maintenance/log', '/maintenance/fields', '/system/user'
+    ], menus: ['plan', 'performance', 'monitor', 'equipment', 'energy', 'auxiliary', 'quality', 'maintenance', 'system'], entry: '/plan/list' },
     supervisor: { paths: ['/plan/list', '/performance/list'], menus: ['plan', 'performance'], entry: '/plan/list' },
     operator: { paths: ['/plan/list'], menus: ['plan'], entry: '/plan/list' },
     unknown: { paths: [], menus: [], entry: '/login' }
@@ -61,6 +61,15 @@ test('admin, supervisor, operator and unknown share route/menu/default decisions
     assert.equal(defaultAuthenticatedPath(registry, access), expected.entry)
     assert.equal(registry.routes.some(route => route.name === 'AiisDemoExample'), false)
   }
+})
+
+test('the existing stop grant opens the original URL under maintenance without widening access', () => {
+  const grants = parseRolePageAccess(env(['auxiliary.stop', 'auxiliary.shift'], ['auxiliary.stop']), registry)
+  const access = { isAdmin: false, hasPageAccess: id => grants.operator.includes(id) }
+  const menu = accessibleNavigation(registry, access)
+  assert.deepEqual(menu.map(group => group.name), ['maintenance'])
+  assert.deepEqual(menu[0].children.map(leaf => leaf.path), ['/auxiliary/stop'])
+  assert.equal(defaultAuthenticatedPath(registry, access), '/auxiliary/stop')
 })
 
 test('energy navigation preserves both existing page grants and restricts management to admins', () => {

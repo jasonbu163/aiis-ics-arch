@@ -1,15 +1,18 @@
 <!-- 能耗配置管理首开采样组，并按配置用途排列工作区。 -->
 <template>
   <div class="page-layout energy-configuration">
-    <BaseCard :title="t('energy.configuration')" compact>
-      <el-radio-group v-model="active" class="card-action-segmented" :aria-label="t('energy.configuration')">
-        <el-radio-button value="groups">{{ t('energy.samplingGroups.title') }}</el-radio-button>
-        <el-radio-button value="meters">{{ t('energy.meters.title') }}</el-radio-button>
-        <el-radio-button value="metrics">{{ t('energy.observation.energyConfig') }}</el-radio-button>
-        <el-radio-button value="curves">{{ t('energy.curves.title') }}</el-radio-button>
-        <el-radio-button value="sources">{{ t('energy.writeSources.title') }}</el-radio-button>
-        <el-radio-button value="prices">{{ t('energy.pricing.items') }}</el-radio-button>
-      </el-radio-group>
+    <BaseCard class="workspace-switch-card">
+      <template #title>
+        <el-radio-group v-model="active" class="card-action-segmented card-action-segmented--independent"
+          :aria-label="t('energy.configuration')">
+          <el-radio-button value="groups"><ActionButton tag="span" :variant="active === 'groups' ? 'primary' : 'secondary'">{{ t('energy.samplingGroups.title') }}</ActionButton></el-radio-button>
+          <el-radio-button value="meters"><ActionButton tag="span" :variant="active === 'meters' ? 'primary' : 'secondary'">{{ t('energy.meters.title') }}</ActionButton></el-radio-button>
+          <el-radio-button value="metrics"><ActionButton tag="span" :variant="active === 'metrics' ? 'primary' : 'secondary'">{{ t('energy.observation.energyConfig') }}</ActionButton></el-radio-button>
+          <el-radio-button value="curves"><ActionButton tag="span" :variant="active === 'curves' ? 'primary' : 'secondary'">{{ t('energy.curves.title') }}</ActionButton></el-radio-button>
+          <el-radio-button value="sources"><ActionButton tag="span" :variant="active === 'sources' ? 'primary' : 'secondary'">{{ t('energy.writeSources.title') }}</ActionButton></el-radio-button>
+          <el-radio-button value="prices"><ActionButton tag="span" :variant="active === 'prices' ? 'primary' : 'secondary'">{{ t('energy.pricing.items') }}</ActionButton></el-radio-button>
+        </el-radio-group>
+      </template>
     </BaseCard>
     <EnergySamplingGroups v-if="active === 'groups'" />
     <EnergyMeters v-else-if="active === 'meters'" />
@@ -23,6 +26,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import EnergySamplingGroups from '../components/EnergySamplingGroups.vue'
 import EnergyMeters from '../components/EnergyMeters.vue'
@@ -39,13 +43,12 @@ const active = ref('groups')
 .energy-configuration {
   display: grid;
   align-content: start;
-  gap: var(--space-lg);
+  gap: var(--space-md);
   min-width: 0;
   container: energy-config / inline-size;
 }
 .energy-configuration > :deep(.base-card) { height: auto; min-width: 0; }
-.energy-configuration :deep(.base-card__header) { flex-wrap: wrap; padding-block: 10px; }
-.energy-configuration :deep(.card-action-segmented.el-radio-group) { flex-wrap: wrap; height: auto; }
+.energy-configuration :deep(.base-card:not(.workspace-switch-card) > .base-card__header) { flex-wrap: wrap; padding-block: 10px; }
 @media (max-width: 1279px) {
   :global(body:has(.energy-configuration)) { min-width: 0; }
 }

@@ -69,14 +69,14 @@
               <el-table-column prop="teamName" :label="$t('auxiliary.shift.teamName')" min-width="90" />
               <el-table-column prop="leader" :label="$t('auxiliary.shift.leader')" min-width="90" />
               <el-table-column prop="members" :label="$t('auxiliary.shift.members')" width="80" align="right" />
-              <el-table-column :label="$t('common.operation')" width="86" align="center">
+              <TableActionColumn :label="$t('common.operation')">
                 <template #default="{ row }">
                   <div class="row-actions">
                     <ActionButton v-if="canManageShift" variant="row" @click="handleEditTeam(row)">{{ $t('common.edit') }}</ActionButton>
                     <span v-else>-</span>
                   </div>
                 </template>
-              </el-table-column>
+              </TableActionColumn>
             </el-table>
           </BaseCard>
         </div>
@@ -131,14 +131,14 @@
               </el-table-column>
               <el-table-column prop="dayLeader" :label="$t('auxiliary.shift.dayShiftLeader')" width="130" />
               <el-table-column prop="nightLeader" :label="$t('auxiliary.shift.nightShiftLeader')" width="130" />
-              <el-table-column :label="$t('common.operation')" width="100" align="center">
+              <TableActionColumn :label="$t('common.operation')">
                 <template #default="{ row }">
                   <div class="row-actions">
                     <ActionButton v-if="canManageShift" variant="row" @click="handleEditShift(row)">{{ $t('auxiliary.shift.adjust') }}</ActionButton>
                     <span v-else>-</span>
                   </div>
                 </template>
-              </el-table-column>
+              </TableActionColumn>
             </el-table>
           </div>
           <el-pagination
@@ -286,6 +286,7 @@ import {
   updateShiftTeam
 } from '@/app/auxiliary/api'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import { useUserStore } from '@/store/user'
 
@@ -753,7 +754,9 @@ onMounted(() => {
 
 .pagination {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  row-gap: 8px;
   padding: 18px 24px 24px;
 }
 

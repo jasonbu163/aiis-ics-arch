@@ -116,13 +116,10 @@ def test_published_runtime_contracts_and_vectors():
     app.include_router(router, prefix="/api/v1")
     paths = app.openapi()["paths"]
     for contract, path, method in (("energy-public-reads-v1", TASK_USAGE, "get"),
-                                   ("energy-registered-ingest-v1", REGISTERED, "post")):
+                                   ("energy-registered-ingest", REGISTERED, "post")):
         published = json.loads((CONTRACTS / contract / "openapi.json").read_text())
         operation = paths["/api/v1" + path][method]
         snapshot = published["paths"][path][method]
-        if method == "post":
-            for part in (snapshot["requestBody"], snapshot["responses"]["200"]):
-                del part["content"]["application/json"]["example"]
         assert snapshot == operation
         assert operation["tags"] == ["Energy"]
         if method == "get":
@@ -143,7 +140,11 @@ def test_published_runtime_contracts_and_vectors():
                     assert response["message"] == response["errorCode"]
                     assert response["errorCode"] in (error_schema.get("enum") or [error_schema["const"]])
         else:
-            vector = json.loads((CONTRACTS / contract / "examples/task-batch.json").read_text())
+            vector = json.loads((CONTRACTS / contract / "examples/batch.json").read_text())
             schema = operation["requestBody"]["content"]["application/json"]["schema"]
             assert set(vector["request"]) == set(schema["required"]) | {"taskNo"}
             assert "null" in schema["properties"]["taskNo"]["type"]
+            assert operation["security"] == []
+            assert vector["path"] == "/api/v1" + path
+            assert vector["request"] == operation["requestBody"]["content"]["application/json"]["example"]
+            assert vector["response"] == operation["responses"]["200"]["content"]["application/json"]["example"]

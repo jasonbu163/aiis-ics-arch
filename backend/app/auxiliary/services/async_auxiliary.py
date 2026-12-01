@@ -4,7 +4,6 @@
 主要功能:
     - 编排班组管理业务
     - 编排班次管理业务
-    - 编排停机记录业务
     - 编排排班规则业务
 """
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,10 +15,7 @@ from app.auxiliary.schemas.auxiliary_in import (
     ShiftTeamCreate,
     ShiftTeamUpdate,
     ShiftUpdate,
-    StopRecordCreate,
-    StopRecordUpdate,
 )
-from common.data_keys import normalize_downtime_reason
 from common.exceptions import BusinessException
 from app.auxiliary.error_codes import AuxiliaryErrorCode
 from sqlalchemy.exc import IntegrityError
@@ -129,70 +125,6 @@ class AuxiliaryService:
     async def update_shift_rule(self, id: int, data: ShiftRuleUpdate):
         try:
             result = await self.crud.update_shift_rule(id, data.model_dump(exclude_unset=True))
-            await self.db.commit()
-            return result
-        except IntegrityError as exc:
-            await self.db.rollback()
-            raise BusinessException(AuxiliaryErrorCode.CONFLICT) from exc
-        except Exception:
-            await self.db.rollback()
-            raise
-
-    async def list_stop_records(
-        self,
-        page: int,
-        page_size: int,
-        status: str | None,
-        shift: str | None = None,
-        start_time=None,
-        end_time=None,
-        stop_type: str | None = None,
-    ):
-        return await self.crud.list_stop_records(
-            page=page,
-            page_size=page_size,
-            status=status,
-            shift=shift,
-            start_time=start_time,
-            end_time=end_time,
-            stop_type=normalize_downtime_reason(stop_type),
-        )
-
-    async def get_stop_record(self, id: int):
-        return await self.crud.get_stop_record(id)
-
-    async def create_stop_record(self, data: StopRecordCreate):
-        payload = data.model_dump()
-        payload["stop_type"] = normalize_downtime_reason(payload.get("stop_type"))
-        try:
-            result = await self.crud.create_stop_record(payload)
-            await self.db.commit()
-            return result
-        except IntegrityError as exc:
-            await self.db.rollback()
-            raise BusinessException(AuxiliaryErrorCode.CONFLICT) from exc
-        except Exception:
-            await self.db.rollback()
-            raise
-
-    async def update_stop_record(self, id: int, data: StopRecordUpdate):
-        payload = data.model_dump(exclude_unset=True)
-        if "stop_type" in payload:
-            payload["stop_type"] = normalize_downtime_reason(payload["stop_type"])
-        try:
-            result = await self.crud.update_stop_record(id, payload)
-            await self.db.commit()
-            return result
-        except IntegrityError as exc:
-            await self.db.rollback()
-            raise BusinessException(AuxiliaryErrorCode.CONFLICT) from exc
-        except Exception:
-            await self.db.rollback()
-            raise
-
-    async def delete_stop_record(self, id: int) -> bool:
-        try:
-            result = await self.crud.delete_stop_record(id)
             await self.db.commit()
             return result
         except IntegrityError as exc:

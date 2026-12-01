@@ -4,7 +4,6 @@
 主要功能:
     - 定义班组响应模型
     - 定义班次响应模型
-    - 定义停机记录响应模型
     - 定义排班规则响应模型
 """
 import datetime
@@ -34,20 +33,6 @@ class ShiftResponse(ApiSchema):
     night_members: Optional[str] = None
     remark: Optional[str] = None
     created_at: datetime.datetime
-
-
-class StopRecordResponse(ApiSchema):
-    id: int
-    start_time: datetime.datetime
-    end_time: Optional[datetime.datetime] = None
-    duration: Optional[int] = None
-    shift: Optional[str] = None
-    operator: Optional[str] = None
-    reason: Optional[str] = None
-    stop_type: Optional[str] = None
-    status: str = "active"
-    created_at: datetime.datetime
-    updated_at: Optional[datetime.datetime] = None
 
 
 class ShiftRuleResponse(ApiSchema):

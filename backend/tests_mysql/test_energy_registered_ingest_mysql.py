@@ -222,7 +222,7 @@ def test_mysql_migration_batch_atomicity_replay_and_operational_compatibility(ta
                 assert (await client.post(LEGACY_ROUTE, headers=MACHINE, json=legacy)).json() == old.json()
                 request = batch()
                 changed = deepcopy(request)
-                changed["items"]["meter2"]["electricity"]["values"]["activePower"] = 2
+                changed["items"]["electricity"]["meter2"]["values"]["activePower"] = 2
                 left, right = await asyncio.gather(client.post(WRITE, json=request), client.post(WRITE, json=request))
                 assert left.status_code == right.status_code == 200, (left.text, right.text)
                 assert left.json() == right.json()

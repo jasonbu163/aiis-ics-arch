@@ -86,17 +86,17 @@
             <el-table-column prop="sourceType" :label="$t('acquisition-data.columns.sourceType')" :width="columns.widths.sourceType" :min-width="120">
               <template #default="{ row }">{{ $t(`acquisition-data.source.${sourceKey(row.sourceType)}`) }}</template>
             </el-table-column>
-            <el-table-column prop="sampleId" :label="$t('acquisition-data.columns.sampleId')" :width="columns.widths.sampleId" :min-width="150" />
+            <el-table-column prop="sampleId" :label="$t('acquisition-data.columns.sampleId')" :min-width="columns.widths.sampleId" />
             <el-table-column prop="sampledAt" :label="$t('acquisition-data.columns.sampledAt')" :width="columns.widths.sampledAt" :min-width="170">
               <template #default="{ row }"><span :title="row.sampledAt || ''">{{ formatShanghaiDateTime(row.sampledAt) || $t('acquisition-data.missingTime') }}</span></template>
             </el-table-column>
-            <el-table-column prop="groupId" :label="$t('acquisition-data.columns.groupId')" :width="columns.widths.groupId" :min-width="120">
+            <el-table-column prop="groupId" :label="$t('acquisition-data.columns.groupId')" :min-width="columns.widths.groupId">
               <template #default="{ row }">{{ row.groupId ?? '—' }}</template>
             </el-table-column>
             <el-table-column prop="pointCount" :label="$t('acquisition-data.columns.pointCount')" :width="columns.widths.pointCount" :min-width="90" />
-            <el-table-column :label="$t('acquisition-data.columns.actions')" width="120" align="center" fixed="right">
+            <TableActionColumn :label="$t('acquisition-data.columns.actions')">
               <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="openDetail(row.id)">{{ $t('acquisition-data.detail') }}</ActionButton></div></template>
-            </el-table-column>
+            </TableActionColumn>
           </el-table>
         </div>
         <div v-if="state === 'ready' || (state === 'loading' && total > 0)" class="pagination-scroll">
@@ -113,6 +113,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { Calendar, QuestionFilled } from '@element-plus/icons-vue'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import { formatShanghaiDateTime, shanghaiInputToRfc3339 } from '@/utils/date'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
@@ -123,8 +124,8 @@ import HistoryDetailDialog from './HistoryDetailDialog.vue'
 const { pageRoot, pagePadding, options, optionsState, plcId, dbNumber, dbNumbers, selection, loadOptions } = useAcquisitionScope('history')
 const columns = useTableColumnWidths('acquisition-data.history', {
   plcId: { width: 190, minWidth: 120 }, dbNumber: { width: 100, minWidth: 80 }, sourceType: { width: 140, minWidth: 120 },
-  sampleId: { width: 260, minWidth: 150 }, sampledAt: { width: 200, minWidth: 170 },
-  groupId: { width: 190, minWidth: 120 }, pointCount: { width: 110, minWidth: 90 }
+  sampleId: { width: 260, minWidth: 150, flexible: true }, sampledAt: { width: 200, minWidth: 170 },
+  groupId: { width: 190, minWidth: 120, flexible: true }, pointCount: { width: 110, minWidth: 90 }
 })
 const from = ref('')
 const to = ref('')
@@ -295,7 +296,7 @@ onBeforeUnmount(() => { sequence++; detailSequence++ })
 .table-scroll { width: 100%; padding: 20px var(--data-inset) 0; overflow-x: auto; }
 .recent-hint { margin: 0 0 10px; color: var(--text-secondary); font-size: 13px; }
 .pagination-scroll { width: 100%; padding: 18px var(--data-inset) 24px; overflow-x: auto; }
-.pagination { display: flex; justify-content: flex-end; width: max-content; min-width: 100%; }
+.pagination { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 .message { padding: 20px var(--data-inset); color: var(--text-secondary); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 @container (max-width: 640px) {
   .data-card { --data-inset: 16px; }

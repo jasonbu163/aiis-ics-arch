@@ -1,5 +1,4 @@
 """登记管理输入与匿名写入的 OpenAPI 请求形状。"""
-from copy import deepcopy
 from typing import Annotated
 
 from pydantic import Field
@@ -51,6 +50,7 @@ _ENERGY_GROUP = {
 }
 
 ENERGY_WRITE_REQUEST = {
+    "security": [],
     "requestBody": {"required": True, "content": {"application/json": {"schema": {
         "type": "object", "additionalProperties": False,
         "required": ["sourceKey", "target", "observedAt", "items"],
@@ -59,7 +59,8 @@ ENERGY_WRITE_REQUEST = {
             "target": {"const": "energy"},
             "taskNo": {"type": ["string", "null"], "description": "Optional ASCII task number. Trim and uppercase to match [A-Z0-9_.-]{1,50}."},
             "observedAt": {"type": "string", "format": "date-time"},
-            "items": {"type": "object", "minProperties": 1, "additionalProperties": {
+            "items": {"type": "object", "minProperties": 1, "description": "Sampling group key, then meter ID.",
+                      "additionalProperties": {
                 "type": "object", "minProperties": 1, "additionalProperties": _ENERGY_GROUP,
             }},
         },
@@ -94,11 +95,7 @@ ENERGY_WRITE_REQUEST["responses"] = {
     )},
 }
 
-ENERGY_GROUP_FIRST_REQUEST = deepcopy(ENERGY_WRITE_REQUEST)
-ENERGY_GROUP_FIRST_REQUEST["security"] = []
-_group_first_json = ENERGY_GROUP_FIRST_REQUEST["requestBody"]["content"]["application/json"]
-_group_first_json["schema"]["properties"]["items"]["description"] = "Sampling group key, then meter ID."
-_group_first_json["example"] = {
+ENERGY_WRITE_REQUEST["requestBody"]["content"]["application/json"]["example"] = {
     "sourceKey": "energy008-manual",
     "target": "energy",
     "taskNo": "ENERGY-ACCEPT-20261128",
@@ -113,5 +110,25 @@ _group_first_json["example"] = {
         "hydrogen": {"hydrogen-01": {"quality": "good", "values": {"totalVolume": 512}}},
         "argon": {"argon-01": {"quality": "good", "values": {"totalVolume": 705}}},
         "natural_gas": {"natural-gas-01": {"quality": "good", "values": {"totalVolume": 940}}},
+    },
+}
+ENERGY_WRITE_REQUEST["responses"]["200"]["content"]["application/json"]["example"] = {
+    "code": 200,
+    "message": "success",
+    "data": {
+        "sourceKey": "energy008-manual",
+        "target": "energy",
+        "observedAt": "2026-11-28T08:00:00.000000+08:00",
+        "outcome": "stored",
+        "receiptId": "1",
+        "records": [
+            {"meterId": "argon-01", "groupKey": "argon", "recordId": "1"},
+            {"meterId": "hydrogen-01", "groupKey": "hydrogen", "recordId": "2"},
+            {"meterId": "meter-01", "groupKey": "electricity", "recordId": "3"},
+            {"meterId": "meter-02", "groupKey": "electricity", "recordId": "4"},
+            {"meterId": "meter-03", "groupKey": "electricity", "recordId": "5"},
+            {"meterId": "natural-gas-01", "groupKey": "natural_gas", "recordId": "6"},
+            {"meterId": "water-01", "groupKey": "industrial_water", "recordId": "7"},
+        ],
     },
 }

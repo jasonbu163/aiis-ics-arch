@@ -76,7 +76,7 @@
                 {{ formatDateTime(row.createdAt) }}
               </template>
             </el-table-column>
-            <el-table-column :label="$t('common.operation')" width="320" fixed="right" align="center">
+            <TableActionColumn :label="$t('common.operation')">
               <template #default="{ row }">
                 <div class="row-actions">
                   <ActionButton variant="row" size="small" :disabled="!canEditTarget(row)" @click="handleEdit(row)">{{ $t('common.edit') }}</ActionButton>
@@ -94,7 +94,7 @@
                   <ActionButton variant="danger" size="small" :disabled="!canDeleteTarget(row)" @click="handleDelete(row)">{{ $t('common.delete') }}</ActionButton>
                 </div>
               </template>
-            </el-table-column>
+            </TableActionColumn>
           </el-table>
         </div>
 
@@ -209,6 +209,7 @@
 
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import ActionButton from '@/components/common/ActionButton.vue'
@@ -635,7 +636,9 @@ onMounted(() => {
 .pagination {
   margin-top: 20px;
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  row-gap: 8px;
 }
 
 @media (max-width: 1200px) {

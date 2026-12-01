@@ -786,6 +786,72 @@ select {
   color: var(--primary);
 }
 
+/* 工作区切换卡只显示卡头，沿用主卡的横向边距。 */
+.workspace-switch-card > .base-card__header {
+  padding-block: 12px;
+  border-bottom: 0;
+}
+
+.workspace-switch-card > .base-card__body {
+  display: none;
+}
+
+@media (max-width: 1279px) {
+  body:has(.workspace-switch-card, .process-curve-admin, .record-card) {
+    min-width: 0;
+  }
+}
+
+/* 独立切换按钮由 ActionButton 提供外观，单选组负责切换和焦点。 */
+.card-action-segmented--independent.el-radio-group {
+  height: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.card-action-segmented--independent .el-radio-button__inner {
+  display: block;
+  height: auto;
+  padding: 0;
+  outline: none;
+  line-height: 1;
+}
+
+.workspace-switch-card .el-radio-button,
+.workspace-switch-card .el-radio-button__inner,
+.workspace-switch-card .el-radio-button__inner .action-button {
+  max-width: 100%;
+}
+
+.workspace-switch-card .el-radio-button__inner .action-button {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.workspace-switch-card .el-radio-button__inner .action-button > span {
+  min-width: 0;
+}
+
+.card-action-segmented--independent .el-radio-button .el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background: transparent;
+  box-shadow: none !important;
+}
+
+.card-action-segmented--independent .el-radio-button__original-radio:focus-visible + .el-radio-button__inner {
+  outline: none;
+}
+
+.card-action-segmented--independent .el-radio-button__original-radio:focus-visible + .el-radio-button__inner .action-button {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .table-actions {
   display: flex;
   align-items: center;
@@ -1038,6 +1104,25 @@ select {
   box-shadow: inset 3px 0 0 var(--primary);
 }
 
+.el-checkbox {
+  --el-checkbox-border-radius: 3px;
+  --el-checkbox-input-width: 16px;
+  --el-checkbox-input-height: 16px;
+  --el-checkbox-input-border: 1px solid var(--text-tertiary);
+}
+
+.el-checkbox__input.is-indeterminate .el-checkbox__inner::before {
+  top: 50%;
+  transform: translateY(-50%) scaleX(.5);
+}
+
+.el-checkbox.table-cell-checkbox {
+  justify-content: center;
+  min-width: 28px;
+  margin-inline: 0;
+  vertical-align: middle;
+}
+
 .el-table {
   --el-table-bg-color: transparent;
   --el-table-tr-bg-color: transparent;
@@ -1068,6 +1153,11 @@ select {
 .el-table .el-table__body tr:hover > .el-table__cell.el-table-fixed-column--left,
 .el-table .el-table__body tr:hover > .el-table__cell.el-table-fixed-column--right {
   background: var(--bg-secondary) !important;
+}
+
+.el-table .el-table__body tr.is-batch-selected > td.el-table__cell,
+.el-table .el-table__body tr.is-batch-selected:hover > td.el-table__cell {
+  background: color-mix(in srgb, var(--primary) 12%, var(--table-fixed-bg)) !important;
 }
 
 .el-table .el-table__cell.el-table-fixed-column--left.is-last-column {

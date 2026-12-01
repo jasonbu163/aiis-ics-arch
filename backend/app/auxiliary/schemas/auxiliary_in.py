@@ -47,28 +47,6 @@ class ShiftUpdate(ApiSchema):
     remark: Optional[str] = None
 
 
-class StopRecordCreate(ApiSchema):
-    start_time: datetime.datetime
-    end_time: Optional[datetime.datetime] = None
-    duration: Optional[int] = None
-    shift: Optional[str] = None
-    operator: Optional[str] = None
-    reason: Optional[str] = None
-    stop_type: Optional[str] = None
-    status: str = "active"
-
-
-class StopRecordUpdate(ApiSchema):
-    start_time: Optional[datetime.datetime] = None
-    end_time: Optional[datetime.datetime] = None
-    duration: Optional[int] = None
-    shift: Optional[str] = None
-    operator: Optional[str] = None
-    reason: Optional[str] = None
-    stop_type: Optional[str] = None
-    status: Optional[str] = None
-
-
 class ShiftRuleUpdate(ApiSchema):
     name: Optional[str] = None
     shift_mode: Optional[str] = None

@@ -1,12 +1,6 @@
 <!-- 过程监控曲线配置、筛选与表单。 -->
 <template>
-  <div class="page-layout config-page">
-    <BaseCard :title="t('monitor.observation.management')" compact>
-      <el-radio-group model-value="curves" class="card-action-segmented"
-        :aria-label="t('monitor.observation.management')">
-        <el-radio-button value="curves">{{ tr('curveConfig') }}</el-radio-button>
-      </el-radio-group>
-    </BaseCard>
+  <div class="page-layout config-page process-curve-admin">
     <BaseCard :title="tr('curveConfig')">
       <template #actions>
         <div class="table-actions">
@@ -32,22 +26,24 @@
       </el-form>
       <el-alert v-if="failed" type="error" show-icon :closable="false" :title="tr('loadFailed')" />
       <div v-else class="config-table" v-loading="loading">
-        <el-table :key="columns.version.value" :data="visibleRows" :empty-text="emptyText" border @header-dragend="columns.onHeaderDragEnd">
-        <el-table-column prop="curveGroupKey" :label="t('equipment.observation.key')" :width="columns.widths.curveGroupKey" :min-width="140" />
-        <el-table-column prop="category" :label="t('equipment.observation.category')" :width="columns.widths.category" :min-width="110">
-            <template #default="{ row }">{{ t(categories[row.category]) }}</template>
+        <ClientPaginatedTable :rows="visibleRows" :reset-key="JSON.stringify(submitted)" v-slot="{ pageRows }">
+          <el-table :key="columns.version.value" :data="pageRows" :empty-text="emptyText" border @header-dragend="columns.onHeaderDragEnd">
+          <el-table-column prop="curveGroupKey" :label="t('equipment.observation.key')" :width="columns.widths.curveGroupKey" :min-width="140" />
+          <el-table-column prop="category" :label="t('equipment.observation.category')" :width="columns.widths.category" :min-width="110">
+              <template #default="{ row }">{{ t(categories[row.category]) }}</template>
+            </el-table-column>
+          <el-table-column prop="titleZh" :label="t(locale.startsWith('en') ? 'equipment.observation.titleEn' : 'equipment.observation.titleZh')" :min-width="columns.widths.titleZh">
+            <template #default="{ row }">{{ locale.startsWith('en') ? row.titleEn : row.titleZh }}</template>
           </el-table-column>
-        <el-table-column prop="titleZh" :label="t(locale.startsWith('en') ? 'equipment.observation.titleEn' : 'equipment.observation.titleZh')" :width="columns.widths.titleZh" :min-width="160">
-          <template #default="{ row }">{{ locale.startsWith('en') ? row.titleEn : row.titleZh }}</template>
-        </el-table-column>
-        <el-table-column prop="series" :label="tr('items')" :width="columns.widths.series" :min-width="160">
-            <template #default="{ row }">{{ row.series.map(metricLabel).join(' / ') || '—' }}</template>
-          </el-table-column>
-          <el-table-column prop="enabled" :label="t('equipment.observation.enabled')" :width="columns.widths.enabled" :min-width="100" />
-        <el-table-column :label="t('equipment.observation.actions')" width="120">
-          <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="open(row)">{{ t('equipment.observation.edit') }}</ActionButton></div></template>
-        </el-table-column>
-        </el-table>
+          <el-table-column prop="series" :label="tr('items')" :min-width="columns.widths.series">
+              <template #default="{ row }">{{ row.series.map(metricLabel).join(' / ') || '—' }}</template>
+            </el-table-column>
+            <el-table-column prop="enabled" :label="t('equipment.observation.enabled')" :width="columns.widths.enabled" :min-width="100" />
+          <TableActionColumn :label="t('equipment.observation.actions')">
+            <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="open(row)">{{ t('equipment.observation.edit') }}</ActionButton></div></template>
+          </TableActionColumn>
+          </el-table>
+        </ClientPaginatedTable>
       </div>
     </BaseCard>
     <el-dialog v-model="dialog" :title="t(editing ? 'equipment.observation.edit' : 'equipment.observation.add')"
@@ -98,7 +94,9 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
+import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
+import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { metrics } from '@/app/equipment/api/observations'
 import { curves, createCurve, updateCurve } from '../../api/observations'
@@ -108,7 +106,7 @@ const tr = key => t(`equipment.observation.${key}`)
 const categories = { temperature: 'equipment.temperature', drive: 'equipment.drive', cleaning: 'equipment.observation.cleaning' }
 const columns = useTableColumnWidths('observation.curves', {
   curveGroupKey: { width: 180, minWidth: 140 }, category: { width: 130, minWidth: 110 },
-  titleZh: { width: 220, minWidth: 160 }, series: { width: 210, minWidth: 160 }, enabled: { width: 120, minWidth: 100 }
+  titleZh: { width: 220, minWidth: 160, flexible: true }, series: { width: 210, minWidth: 160, flexible: true }, enabled: { width: 120, minWidth: 100 }
 })
 const draft = reactive({ category: '', keyword: '' })
 const submitted = ref({ ...draft })
@@ -185,7 +183,6 @@ onBeforeUnmount(() => { generation++; dialog.value = false })
 .config-page { display: flex; flex-direction: column; gap: var(--space-lg); min-width: 0; container: observation-config / inline-size; }
 .config-page > :deep(.base-card) { height: auto; min-width: 0; }
 .config-page :deep(.base-card__header) { flex-wrap: wrap; padding-block: 10px; }
-.config-page :deep(.card-action-segmented.el-radio-group) { flex-wrap: wrap; height: auto; }
 .config-toolbar {
   --config-card-inset: var(--space-lg);
   display: flex;
@@ -219,12 +216,6 @@ onBeforeUnmount(() => { generation++; dialog.value = false })
   .config-page :deep(.base-card__actions) { flex: 1 1 100%; min-width: 0; justify-content: flex-start; }
   .config-page :deep(.table-actions) { max-width: 100%; min-width: 0; justify-content: flex-start; }
   .config-page :deep(.table-actions .action-button) { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-  .config-page :deep(.card-action-segmented.el-radio-group) { max-width: 100%; }
-  .config-page :deep(.card-action-segmented .el-radio-button),
-  .config-page :deep(.card-action-segmented .el-radio-button__inner) { min-width: 0; max-width: 100%; }
-  .config-page :deep(.card-action-segmented .el-radio-button__inner) {
-    height: auto; min-height: 26px; white-space: normal; overflow-wrap: anywhere;
-  }
 }
 @media (max-width: 768px) {
   /* 展开侧栏时，为绝对定位的多行顶栏预留空间。 */
