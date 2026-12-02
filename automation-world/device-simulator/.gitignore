@@ -1,6 +1,10 @@
 node_modules/
 dist/
 target/
-src-tauri/target/
-src-tauri/gen/
-.env
+/src-tauri/gen/
+/.vite/
+/logs/
+/outputs/
+*.db
+*.sqlite
+*.sqlite3

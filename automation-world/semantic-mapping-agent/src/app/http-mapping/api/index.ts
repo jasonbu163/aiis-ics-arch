@@ -4,7 +4,7 @@ import type { SourceChoice } from "../../twin-facts/api/acquisition";
 import { changeConfiguration } from "../../twin-facts/api/localConfiguration";
 import type {
   LatestSource, PostPreview, PostResult, RuntimeCounters, RuntimeLimits, RuntimeSide, RuntimeStatus,
-  Scalar, SourceTestResult,
+  HttpStartupPreferences, Scalar, SourceTestResult,
 } from "../types";
 
 export const httpMapping = {
@@ -17,6 +17,9 @@ export const httpMapping = {
     invokeCommand<PostPreview>("sma_preview_target", { targetApiId, expectedRevision, values }),
   confirm: (token: string) => invokeCommand<PostResult>("sma_confirm_post", { token }),
   cancel: (token: string) => invokeCommand<void>("sma_cancel_post", { token }),
+  loadStartup: () => invokeCommand<HttpStartupPreferences>("sma_load_http_startup"),
+  saveStartup: (preferences: HttpStartupPreferences) =>
+    invokeCommand<HttpStartupPreferences>("sma_save_http_startup", { preferences }),
   status: () => invokeCommand<RuntimeStatus>("sma_runtime_status"),
   start: (side: RuntimeSide) => invokeCommand<RuntimeCounters>("sma_start_runtime", { side }),
   stop: (side: RuntimeSide) => invokeCommand<RuntimeCounters>("sma_stop_runtime", { side }),

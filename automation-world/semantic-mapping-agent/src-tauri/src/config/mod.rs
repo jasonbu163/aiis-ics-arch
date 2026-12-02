@@ -1,7 +1,6 @@
 //! SMA 配置加载：HTTP 设置保持原读取方式，profile 在写入前按所选配置文件解析。
 pub mod runtime_startup;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -10,7 +9,6 @@ use std::path::{Component, Path, PathBuf};
 #[serde(rename_all = "camelCase")]
 pub struct AppDefaults {
     pub backend_base_url: String,
-    pub external_io_enabled: bool,
     pub configuration_source: String,
 }
 
@@ -29,44 +27,24 @@ pub fn configuration_path() -> Option<PathBuf> {
         None => Some(application_root().join(".env")),
     }
 }
-fn values() -> HashMap<String, String> {
-    configuration_path()
-        .and_then(|p| dotenvy::from_path_iter(p).ok())
-        .map(|entries| {
+pub fn load_defaults_from_env() -> AppDefaults {
+    let path = configuration_path();
+    let backend_base_url = std::env::var("SMA_BACKEND_BASE_URL")
+        .ok()
+        .or_else(|| {
+            let entries = dotenvy::from_path_iter(path.as_ref()?).ok()?;
             entries
                 .flatten()
-                .filter(|(k, _)| k.starts_with("SMA_"))
-                .collect()
+                .filter_map(|(key, value)| (key == "SMA_BACKEND_BASE_URL").then_some(value))
+                .last()
         })
-        .unwrap_or_default()
-}
-pub fn load_defaults_from_env() -> AppDefaults {
-    let values = values();
-    let read = |key: &str| {
-        std::env::var(key)
-            .ok()
-            .or_else(|| values.get(key).cloned())
-            .unwrap_or_default()
-    };
+        .unwrap_or_default();
     AppDefaults {
-        backend_base_url: read("SMA_BACKEND_BASE_URL"),
-        external_io_enabled: matches!(read("SMA_HTTP_ENABLED").as_str(), "true" | "1"),
-        configuration_source: configuration_path()
-            .map(|p| p.display().to_string())
+        backend_base_url,
+        configuration_source: path
+            .map(|path| path.display().to_string())
             .unwrap_or_else(|| "invalid_absolute_override".into()),
     }
-}
-pub fn require_external_io() -> Result<(), String> {
-    if load_defaults_from_env().external_io_enabled {
-        return Ok(());
-    }
-    tracing::warn!(
-        event = "sma_external_io_rejected",
-        process = "aiis-semantic-mapping-agent",
-        result = "rejected",
-        error_code = "SMA_EXTERNAL_IO_DISABLED"
-    );
-    Err("SMA_EXTERNAL_IO_DISABLED".into())
 }
 /// 启动时解析一次，供配置库、日志和启动偏好使用同一目录。
 pub(crate) struct ResolvedProfile(PathBuf);
@@ -78,6 +56,10 @@ impl ResolvedProfile {
 
     pub(crate) fn logging_directory(&self) -> PathBuf {
         self.0.join("logs")
+    }
+
+    pub(crate) fn http_startup_preferences_path(&self) -> PathBuf {
+        self.0.join(runtime_startup::HTTP_PREFERENCES_FILE)
     }
 
     pub(crate) fn startup_preferences_path(&self) -> PathBuf {
@@ -654,7 +636,6 @@ mod startup_path_tests {
         .unwrap();
         let defaults = AppDefaults {
             backend_base_url: String::new(),
-            external_io_enabled: false,
             configuration_source: "synthetic fixture".into(),
         };
         let result =
@@ -714,61 +695,44 @@ mod startup_path_tests {
     }
 
     #[test]
-    fn startup_path_keeps_http_and_backend_reader_precedence() {
+    fn startup_path_preserves_backend_reader_precedence() {
         const CHILD_CASE: &str = "SMA007_DEFAULTS_TEST_CASE";
         if let Ok(case) = std::env::var(CHILD_CASE) {
             let defaults = load_defaults_from_env();
-            match case.as_str() {
-                "file" => {
-                    assert!(!defaults.external_io_enabled);
-                    assert_eq!(defaults.backend_base_url, "http://file.invalid");
-                    assert!(require_external_io().is_err());
+            assert_eq!(
+                defaults.backend_base_url,
+                if case == "file" {
+                    "http://file.invalid"
+                } else {
+                    ""
                 }
-                "process" => {
-                    assert!(defaults.external_io_enabled);
-                    assert_eq!(defaults.backend_base_url, "");
-                    assert!(require_external_io().is_ok());
-                }
-                "process-off" | "empty-file" => {
-                    assert!(!defaults.external_io_enabled);
-                    assert_eq!(defaults.backend_base_url, "");
-                    assert!(require_external_io().is_err());
-                }
-                _ => panic!("unexpected child case"),
-            }
+            );
             return;
         }
         let root = fixture_root();
         let env = root.join("selected.env");
-        fs::write(
-            &env,
-            "SMA_HTTP_ENABLED=true\nSMA_HTTP_ENABLED=false\nSMA_BACKEND_BASE_URL=http://file.invalid\n",
-        )
-        .unwrap();
-        let enabled_env = root.join("enabled.env");
-        fs::write(&enabled_env, "SMA_HTTP_ENABLED=true\n").unwrap();
+        fs::write(&env, "SMA_BACKEND_BASE_URL=http://file.invalid\n").unwrap();
         let empty_env = root.join("empty.env");
         fs::write(&empty_env, "").unwrap();
-        fs::write(root.join(".env"), "SMA_HTTP_ENABLED=true\n").unwrap();
-        for case in ["file", "process", "process-off", "empty-file"] {
+        for case in ["file", "process", "empty-file"] {
             let mut child = Command::new(std::env::current_exe().unwrap());
-            let selected = match case {
-                "process-off" => &enabled_env,
-                "empty-file" => &empty_env,
-                _ => &env,
-            };
-            child.args(["--exact", "config::startup_path_tests::startup_path_keeps_http_and_backend_reader_precedence"])
+            child
+                .args([
+                    "--exact",
+                    "config::startup_path_tests::startup_path_preserves_backend_reader_precedence",
+                ])
                 .env(CHILD_CASE, case)
-                .env("SMA_ENV_FILE", selected)
-                .env_remove("SMA_HTTP_ENABLED")
+                .env(
+                    "SMA_ENV_FILE",
+                    if case == "empty-file" {
+                        &empty_env
+                    } else {
+                        &env
+                    },
+                )
                 .env_remove("SMA_BACKEND_BASE_URL");
             if case == "process" {
-                child
-                    .env("SMA_HTTP_ENABLED", "true")
-                    .env("SMA_BACKEND_BASE_URL", "");
-            }
-            if case == "process-off" {
-                child.env("SMA_HTTP_ENABLED", "false");
+                child.env("SMA_BACKEND_BASE_URL", "");
             }
             assert!(child.status().unwrap().success());
         }
@@ -793,7 +757,6 @@ mod startup_path_tests {
 
         let defaults = AppDefaults {
             backend_base_url: String::new(),
-            external_io_enabled: false,
             configuration_source: "synthetic fixture".into(),
         };
         let guard = crate::infrastructure::logging::init(&resolved, &defaults).unwrap();

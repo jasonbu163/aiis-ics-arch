@@ -32,7 +32,7 @@ async page => {
     };
     window.__SMA_BROWSER_SENDS__ = () => sends;
     window.__TAURI_INTERNALS__ = {invoke: async (command, args) => {
-      if (command === "load_app_defaults") return {externalIoEnabled:true,backendBaseUrl:"http://127.0.0.1:8000",configurationSource:"fixture"};
+      if (command === "load_app_defaults") return {backendBaseUrl:"http://127.0.0.1:8000",configurationSource:"fixture"};
       if (command === "load_local_configuration") return structuredClone(snapshot);
       if (command === "get_api_first_mapping_runtime") return {runtimeType:"api_first_mapping",status:"idle",runId:null,logs:[],processedItems:0,successfulTransactions:0,failedTransactions:0};
       if (command === "acquisition_options") {

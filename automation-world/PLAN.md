@@ -1,6 +1,6 @@
 # Automation World Plan
 
-[中文](PLAN.zh-CN.md)
+[中文](PLAN.zh-CN.md) · [AW engineering documentation](docs/README.md)
 
 | Task ID | Status | Spec | Latest fact / next gate |
 | --- | --- | --- | --- |
@@ -13,12 +13,12 @@
 | DS-003 | qa_passed | [r5 export spec](device-simulator/plans/DS-003-plc-json-export/spec.md) | QA2 passed after the corrected DS→DAA native joint retest; Human Owner acceptance is pending. |
 | DAA-017 | qa_passed | [r5 import spec](data-acquisition-agent/plans/DAA-017-plc-json-import/spec.md) | QA2 passed after the corrected DS→DAA native joint retest; Human Owner acceptance is pending. |
 | SMA-001 | owner_accepted | [r3 overall implementation](semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/spec.md) | [Owner acceptance](semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3) · Accepted on 2026-11-30. Dev single delivery, same-task plan synchronization, and concurrent collection and reporting passed. |
-| ARCH-AW-009 | `qa_blocked` | [r2 spec](../plans/ARCH-AW-009-ca-flow-editor-json/spec.md) | Shared CU shell and several native interactions verified. Outstanding native replay remains blocked. Field Flow interoperability remains pending. |
+| ARCH-AW-009 | `qa_blocked` | [r2 spec](../plans/ARCH-AW-009-ca-flow-editor-json/spec.md) | The shared CU shell and some Studio native interactions were verified. Remaining native checks are blocked and the FFS-to-FF joint gate is pending. |
 | ARCH-AW-007 | owner_accepted | [r2](../plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md) | Human Owner accepted exact r2 documents on 2026-10-21 after independent AC01–AC14 QA. DAA, tabular SMA, general CA/internal connectors and future all-kind health remain distinct; first version has no login. Full r1 history/QA retained; evidence archived, two owned temporary roots/49 files cleaned. No code changes or additional tests. |
 | ARCH-AW-006 | owner_approved | [r2](../plans/ARCH-AW-006-unified-flow-agent-design/spec.md) | Exact r2 design approved: bulk DAA, tabular SMA/workbench and CA node orchestration/version/context/extensions; first version has no login. Complete r1 retained; 007 r2 owns document implementation, software separately scoped. |
 | ARCH-AW-001 | owner_accepted | [r1](../plans/ARCH-AW-001-agent-foundation/spec.md) | CA relocated/frozen; DAA/SMA build and start independently; focused review passed; Human Owner accepted r1 on 2026-10-14; no further tests added. UI and SQLite work remain future tasks. |
 
-CA retains the frozen compatibility baseline; DAA owns continuing acquisition development. Independent facts/business providers passed isolated QA; DAA upload and SMA execution/business integration remain separate. Shared CU and app-local SQLite progress are recorded in the owning plans below. See the [task catalog](plans/README.md).
+FFS provides the workflow editor and retains the legacy CA compatibility entries. DAA owns local acquisition and configured v2 sample reporting. [DAA-010 r8](data-acquisition-agent/plans/DAA-010-sample-facts-upload/checklist.md#daa-010-r8-human-owner-最终验收mac-受控范围) covers controlled macOS use. SMA-001 r3 acceptance covers the dedicated dev GET-to-POST scenarios listed above. See the [task catalog](plans/README.md).
 
 ## Subproject plans
 
@@ -30,9 +30,23 @@ AW tracks overall stages and cross-project dependencies. Each subproject PLAN ow
 
 | Project | Owning plan | Current stage |
 | --- | --- | --- |
-| Semantic Mapping Agent | [SMA PLAN](semantic-mapping-agent/PLAN.md) | The Owner approved SMA-001 r3 for concurrent GET-to-POST forwarding, independent runtime controls, cross-source bindings, and configuration exchange. |
-| Console UI | [CU PLAN](console-ui/PLAN.md) | CU-001–CU-008 are owner-accepted, including grouped/second-level navigation. DAA and SMA adopted CU under their separate accepted tasks; new CA integration remains future work. |
+| Semantic Mapping Agent | [SMA PLAN](semantic-mapping-agent/PLAN.md) | SMA-001 r3 is owner-accepted, including separate GET and POST controls and same-task-number Plan writeback verified in dedicated dev. Later configuration and autostart changes are tracked in the SMA Plan. |
+| Console UI | [CU PLAN](console-ui/PLAN.md) | CU-001–CU-008 are owner-accepted, including grouped/second-level navigation. DAA and SMA adopted CU under their separate accepted tasks; FFS consumes CU; see ARCH-AW-009 for native verification. |
 | Device Simulator | [DS PLAN](device-simulator/PLAN.md) | DS-001 r1 and ARCH-AW-005 r5 are owner_accepted as of 2026-10-27. The 2026-10-27 DS/guide/corrections are accepted; the 2026-10-29 draft/version DIRECT increment has DEV self-check and manual confirmation pending; historical QA4 and all failures remain. Independent QA was waived only for DS-001. Acceptance/resource closeout recorded, no added functionality or full QA; Controlled DAA–DS SQLite validation is separately accepted under DAA-007; Stage C remains separate. |
 | Data Acquisition Agent | [DAA PLAN](data-acquisition-agent/PLAN.md) | [DAA-002 r2](data-acquisition-agent/plans/DAA-002-local-acquisition-loop/checklist.md#owner-acceptance-r2); [DAA-003 r1](data-acquisition-agent/plans/DAA-003-sqlite-only-startup/checklist.md#owner-acceptance-r1); [DAA-004 r1](data-acquisition-agent/plans/DAA-004-migration-notice-and-source-import-validation/checklist.md#owner-acceptance-r1); [DAA-007 r2](data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2) were finally accepted on 2026-10-30; earlier DAA-001/005/006 acceptance remains. Stage B is complete only within this controlled DS joint scope; failures, evidence-availability limits and unexplained actions stay recorded. SQLite startup no longer imports YAML. Configuration/history and joint profiles are retained; Stage C, automatic-start policy and real-field work are separate. |
 
-Backend dependency: [BE-009](../plans/ARCH-BE-009-backend-facts-integration/spec.md) facts and [BE-010](../plans/ARCH-BE-010-anonymous-business-integration/spec.md) typed business providers passed isolated A+B QA. Owner acceptance, actual schema/time adoption, DAA uploader and SMA execution wiring remain separate. Backend-first/DAA-later is the chosen implementation order.
+The [shared contracts](../contracts/README.md) index the current platform acquisition and business interfaces. [BE-009](../plans/ARCH-BE-009-backend-facts-integration/spec.md) and [BE-010](../plans/ARCH-BE-010-anonymous-business-integration/spec.md) retain their original isolated provider verification. Environment adoption and field verification follow the owning tasks.
+
+## Field Flow tasks
+
+[User guide](docs/field-flow-user-guide.md) · [Task catalog](plans/README.md#field-flow-tasks)
+
+| Task ID | Status | Scope | Latest evidence / next gate |
+| --- | --- | --- | --- |
+| FF-006 | `qa_passed` (r1) | [Rust flow JSON integration](plans/FF-006-rust-flow-json/spec.md) | Fresh QA2 passed AC01–AC08 and closed the edge diagnostic finding. Human Owner final acceptance and the FFS export round trip remain pending. |
+| FF-005 | `owner_accepted` (r1) | [Basic and advanced example library](plans/FF-005-basic-and-advanced-examples/spec.md) | Human Owner accepted exact r1 A on 2026-11-04 after QA2 passed AC01–AC12. QA1 history and the old hold_ack limit remain; generated resources were closed out and original evidence retained. Later capability and field gates stay separate. [Development](plans/FF-005-basic-and-advanced-examples/tasks.md); [Verification](plans/FF-005-basic-and-advanced-examples/checklist.md). This preserves the FF-005 acceptance scope; FF-004 has since advanced independently to r2 A, as indexed below. |
+| FF-004 | `owner_accepted` (r2 A) | [Per-PLC JSON catalog and multi-PLC calls](plans/FF-004-plc-json-catalog-and-multi-plc/spec.md) | The Human Owner accepted exact r2 A on 2026-11-10 after QA3 passed AC01–AC14 on macOS arm64 loopback. Driver limits and earlier QA failures remain recorded. Field validation is a separate gate. [Development](plans/FF-004-plc-json-catalog-and-multi-plc/tasks.md); [Verification](plans/FF-004-plc-json-catalog-and-multi-plc/checklist.md). |
+| FF-003 | `dev_blocked` (r2) | [C# runtime and demo01](plans/FF-003-csharp-runtime-demo01/spec.md) | The C# source and macOS arm64 Development checks are complete. The final tree and independent copy each passed 21 tests, and five loopback process scenarios passed. Native Win10 x64 verification awaits a lab host. [Development](plans/FF-003-csharp-runtime-demo01/tasks.md). |
+| FF-002 | `qa_passed` (r1) | [User guides and runtime positioning](plans/FF-002-user-guide-and-runtime-positioning/spec.md) | New independent Verification passed the corrected guides and bounded local tutorials; QA1 failure is retained. Human Owner final acceptance is pending; Windows porting, Linux validation, field hosting and long soak remain separate. |
+| FF-001 | `qa_passed` (r4) | [r4 Python response validation and dual runtimes](plans/FF-001-dual-runtime-demo01/spec.md) | Actual fresh QA2 passed both versions' local AC01–AC15 and independently closed three Rust QA1 defects; formal/isolated Rust full18 passed. Unchanged Python48 has verified QA1 full evidence plus fresh build/unit/gate/CLI checks. QA1 qa_failed/history retained; Human Owner final acceptance, field and long-running validation pending. |
+| ARCH-TOOL-001 | `draft` | [r2 discussion baseline](plans/ARCH-TOOL-001-field-flow-runner/spec.md) | PM documents the independent implementations, long-running requirements and CA relationship; complete r1 retained. The baseline remains unchanged; implementation status belongs to the [FF-001 bundle](plans/FF-001-dual-runtime-demo01/spec.md). |

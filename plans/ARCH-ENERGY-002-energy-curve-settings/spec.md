@@ -19,7 +19,7 @@ Related Task: ARCH-OBS-007、ARCH-OBS-009、ARCH-OBS-010、ARCH-ENERGY-001
 
 在「能耗管理 → 配置管理」保存能耗曲线组，管理员选择表计、采样组及已有能耗指标。用户在「能耗统计」选择曲线组和时间，查看配置好的曲线和指标汇总。页面风格、曲线编辑行和图表交互参照现有过程监控，使用能耗自己的配置与样本。
 
-Human Owner 于 2026-11-25（Asia/Shanghai）确认 [v5 交互原型](../../work/energy-curves-pricing-review-v5.html)，并明确说「确认 v5 原型，批准按 STD 修订单价规格并起草能耗曲线设置、公有 GET 规格，先不启动开发」。Human Owner 已批准本文件的精确 r1 开发范围，按 STD 进入 Development。原型使用合成数据；其中的数值计算仅供界面演示，实际汇总继续使用后端既有统计合同。
+Human Owner 于 2026-11-25（Asia/Shanghai）确认 [v5 交互原型](evidence/energy-curves-pricing-review-v5.html)，并明确说「确认 v5 原型，批准按 STD 修订单价规格并起草能耗曲线设置、公有 GET 规格，先不启动开发」。Human Owner 已批准本文件的精确 r1 开发范围，按 STD 进入 Development。原型使用合成数据；其中的数值计算仅供界面演示，实际汇总继续使用后端既有统计合同。
 
 当前能耗统计页用表计、采样组、指标和时间筛选，经 `options`、`definitions`、`samples`、`summary` 获取数据，按物理量及单位自动分图，并复用过程 [CurveChart](../../frontend-js/src/app/monitor/components/observations/CurveChart.vue)。过程 [曲线设置页](../../frontend-js/src/app/monitor/views/observations/admin.vue)提供曲线组、排序、启停、实线与虚线。能耗当前尚无持久化曲线组。[ARCH-OBS-007](../ARCH-OBS-007-energy-management/spec.md)、[ARCH-OBS-009](../ARCH-OBS-009-energy-ui-followup/spec.md) 和 [ARCH-OBS-010](../ARCH-OBS-010-energy-registered-batch-ingest/spec.md) 已有范围与验收继续作为原能力依据。
 

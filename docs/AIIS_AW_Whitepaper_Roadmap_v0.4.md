@@ -2,7 +2,7 @@
 ## 从冻结参考工程到独立采集、映射与控制执行
 
 **文档版本：v0.4 · AW 范围收敛版**  
-**原稿日期：2026-10-07；当前同步：2026-11-05 · ARCH-DOC-001 r1；事实链路修订：2026-11-04 · ARCH-AW-008 r1；原设计：ARCH-AW-002 r2/r3**
+**原稿日期：2026-10-07；文档阶段快照：2026-11-05 · ARCH-DOC-001 r1；事实链路修订：2026-11-04 · ARCH-AW-008 r1；原设计：ARCH-AW-002 r2/r3**
 **文档性质：长期目标设计与后续 Roadmap，不是当前实施规范**  
 **讨论对象：以 Rust 为主要实现技术的工业自动化运行时、配置、采集、映射、归档、运行管理及必要的对外接口**  
 **工程起点：`aiis-ics-arch` 中既有的 `control-agent` 及相关采集、Projection 和本地管理经验**  
@@ -10,9 +10,9 @@
 **详细原理：[AW 运行原理设计](AIIS_AW_Runtime_Design.md)**  
 **配套资料：[AIIS 三界协作与跨域设计背景资料 v0.1](AIIS_Three_Worlds_Background_Notes_v0.1.md)**
 
-> **当前状态同步（2026-11-05 · [ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)）：** DAA受控本地阶段B已接受，上传/ACK仍未接通。SMA-002职责清理、003 CU接入已接受；004的Rust/SQLite单配置快照与纯预览通过QA2、待Owner终验，正常manual/start/resume/auto-start投递关闭。Backend事实/八类typed业务provider已通过获批隔离MySQL A+B QA，Owner终验、真实采用及DAA/SMA接线仍独立。FOA命名和SMA/CA合并宿主已由[007 r2](../plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design)替代为DAA/SMA/CA三应用；共享Flow Core/画布/中央管理是可选未来能力，不是近期前置。原任务的批准、失败与QA/接受仍按各自候选保留，本文同步不授予产品或现场接受。
+> **历史状态快照（2026-11-05 · [ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)）：** DAA受控本地阶段B已接受，上传/ACK仍未接通。SMA-002职责清理、003 CU接入已接受；004的Rust/SQLite单配置快照与纯预览通过QA2、待Owner终验，正常manual/start/resume/auto-start投递关闭。Backend事实/八类typed业务provider已通过获批隔离MySQL A+B QA，Owner终验、真实采用及DAA/SMA接线仍独立。FOA命名和SMA/CA合并宿主已由[007 r2](../plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design)替代为DAA/SMA/CA三应用；共享Flow Core/画布/中央管理是可选未来能力，不是近期前置。原任务的批准、失败与QA/接受仍按各自候选保留，本文同步不授予产品或现场接受。
 
-> **现阶段继续保持 `aiis-ics-arch` 的现有结构与正常开发，不因本文启动 PW/AW/AIW 拆分。**
+> **现行目录和功能入口见 [Automation World README](../automation-world/README.zh-CN.md) 与 [AW 文档索引](../automation-world/docs/README.zh-CN.md)。** 下文记录白皮书所述阶段的设计背景与演进建议。
 >
 > 三界是职责、权限和协作关系的指导模型，不是代码目录模板。现在和未来都不要求创建 `pw/`、`aw/`、`aiw/` 顶层目录，也不要求每一界对应一个仓库、服务或安装包。
 >
@@ -73,7 +73,7 @@ AW 中的 Agent 是采集、映射、归档、监督或执行角色，不等同�
 
 | 级别 | 内容 | 效力 |
 |---|---|---|
-| 已有工程事实 | 旧CA冻结；DAA阶段B已在受控DS范围验收，唯一SQLite入口／本地完整轮历史可用，新上传未接通；SMA清理/CU已接受、本地SQLite配置/纯预览通过QA2且正常投递关闭 | 历史证据限制继续跟踪，Backend事实/业务provider另已通过隔离QA，但DAA/SMA新执行链与可靠业务闭环未接通 |
+| 2026-11-05 工程快照 | 旧CA冻结；DAA阶段B已在受控DS范围验收，唯一SQLite入口／本地完整轮历史可用，新上传未接通；SMA清理/CU已接受、本地SQLite配置/纯预览通过QA2且正常投递关闭 | 历史证据限制继续跟踪，Backend事实/业务provider另已通过隔离QA，但DAA/SMA新执行链与可靠业务闭环未接通 |
 | 本次明确方向 | 旧 CA 称 CAF 冻结参考；新 CA 为 Control Agent；DAA 首版 S7、本地 SQLite、事实 API；SMA 对外语义投递，CA 对内执行持久有效意图 | 后续设计依据，不是实现完成 |
 | 推荐方案 | CU公共源码与设计工作台已交付并被DAA/SMA消费；共享可视化编辑/Flow Core仅为后续可选复用，各应用独立运行 | 具体模块/库/节点清单仍需实施任务 |
 | 长期目标 | AWB/Axum、中央发布、PG/Redis、HA/SA、独立后台托管与统一 AWC | 按需求另行立项，不是近期依赖 |
@@ -110,7 +110,7 @@ PLC → 常驻 control-agent → raw/latest 现场事实 → backend Projection
 
 2026-10-15 的命名决定是：原 CA 使用 **CAF** 表示冻结参考身份，新 **CA / Control Agent** 专指设备控制执行。CAF 未确认的英文展开不在本文创造。[U7]
 
-2026-10-15历史核对时，仓库仍存在 `automation-world/control-agent/`，其README保留冻结合同，CU目录当时仍沿用旧CA文档。该历史记录不代表2026-11-04现状；DAA现已消费CU公共布局／二级导航，证据归阶段A，不推断新CA或整个工作台均已实现。用户说明老 CA 已移出；精确迁移路径和源码事实由对应任务核对，本轮不认证迁移或改写历史 receipt。
+2026-10-15历史核对时，仓库仍存在 `automation-world/field-flow-studio/`，其README保留冻结合同，CU目录当时仍沿用旧CA文档。该历史记录不代表2026-11-04现状；DAA现已消费CU公共布局／二级导航，证据归阶段A，不推断新CA或整个工作台均已实现。用户说明老 CA 已移出；精确迁移路径和源码事实由对应任务核对，本轮不认证迁移或改写历史 receipt。
 
 | 来源/角色 | 定位 |
 |---|---|
@@ -180,7 +180,7 @@ Rust 程序主动领取配置、投递数据，只需要相应客户端能力；
 <a id="data-ownership"></a>
 ## 4. 近期数据关系与长期存储方向
 
-近期最小链路为：
+下图记录 2026-11-05 的近期链路和规划中的执行入口。现行工程链路见 [AW 运行原理](AIIS_AW_Runtime_Design.md#2-职责边界)。
 
 ```text
 DAA Tauri UI → Rust 配置服务 → 自身双 SQLite → 有效内存配置

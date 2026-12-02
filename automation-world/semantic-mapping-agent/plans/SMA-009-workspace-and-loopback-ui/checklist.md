@@ -1,8 +1,8 @@
 Task ID: SMA-009
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
-Handoff: Human Owner 对 r1 P1 rework-1 作最终验收
+Handoff: Human Owner 已最终验收 SMA-009 r1 P1 QA2 rework-1
 
 # QA1 · P1 · 2026-11-24
 
@@ -41,3 +41,7 @@ macOS 15.7.7，pnpm 11.11.0，rustc 1.89.0。SMA 目录运行 `pnpm check`、`pn
 **AC01–AC07、AC09 通过。** 完整夹具重新覆盖两页切换、空与异常来源、点位过滤、历史时间与分页、迟到响应、草稿与冲突、预览、未知结果、回读和同身份重试。HTTP 字节、回执及 SQLite 兼容性沿用 QA1 同一 Rust 实现的 43 项通过、1 项 opt-in 忽略证据。SMA-008 旧清单关系同 QA1；其 AC04 继续等待 Human Owner 实际 dev 推送与目标历史核对。
 
 本轮在 macOS 的 SMA 模块运行 `pnpm check`、`pnpm test`（20/20）、`pnpm build --outDir /private/tmp/sma009-qa2-final-dist`、`node --check tests/acquisition-loopback.browser.cjs`、`cargo fmt --manifest-path src-tauri/Cargo.toml --check` 和 `git diff --check`，均退出 0。生产构建沿用依赖 PURE 注释及 chunk 大小提示。QA2 浏览器与服务已关闭，临时 dist 已回收。测试使用内存 IPC，用户 18081 服务、真实 dev 和用户 profile 均未使用。交 Human Owner 最终验收 r1 P1。
+
+## Owner Acceptance · 2026-12-02
+
+Human Owner 于 2026-12-02（Asia/Shanghai）在当前会话明确回复「验收 011 007 009」，最终验收 **SMA-009 r1 P1 QA2 rework-1**，状态为 `owner_accepted`。验收历史 P1 工作区及手工回环界面。14 文件清单 SHA-256 为 `e303073134c271c8dfce829bf2506815b36a513e9d2b545d8226d8b42b14268c`。当前源码等价性未经复验，已移除的回环入口维持移除。真实 dev POST、回执及目标历史核对仍归 SMA-008 AC04，SMA-008 继续 qa_blocked。

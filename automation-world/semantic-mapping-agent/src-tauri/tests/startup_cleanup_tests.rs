@@ -78,8 +78,8 @@ fn runtime_calendar_time_has_shanghai_offset_and_retains_milliseconds() {
 }
 
 #[test]
-fn disabled_gate_blocks_saved_mapping_before_http() {
-    // 子进程单独覆盖环境，不能让并行loopback fixture的gate与本例互相污染。
+fn legacy_mapping_entry_stays_offline_with_any_old_http_key() {
+    // 子进程单独验证旧环境值无法开启只读兼容面。
     if std::env::var("SMA_002_GATE_CHILD").as_deref() == Ok("1") {
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let result = runtime.block_on(
@@ -97,9 +97,12 @@ fn disabled_gate_blocks_saved_mapping_before_http() {
     }
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
-    for enabled in ["false", "true"] {
+    for enabled in ["false", "true", "arbitrary"] {
         let status = std::process::Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "disabled_gate_blocks_saved_mapping_before_http"])
+            .args([
+                "--exact",
+                "legacy_mapping_entry_stays_offline_with_any_old_http_key",
+            ])
             .env("SMA_002_GATE_CHILD", "1")
             .env(
                 "SMA_002_FIXTURE_URL",

@@ -1,6 +1,6 @@
 # Automation World 计划
 
-[English](PLAN.md)
+[English](PLAN.md) · [AW 工程文档](docs/README.zh-CN.md)
 
 | Task ID | 状态 | 规格 | 最新事实 / 下一 gate |
 | --- | --- | --- | --- |
@@ -13,12 +13,12 @@
 | DS-003 | qa_passed | [r5 导出规格](device-simulator/plans/DS-003-plc-json-export/spec.md) | 返修后的 DS→DAA 原生联测完成，QA2 已通过；待 Human Owner 验收。 |
 | DAA-017 | qa_passed | [r5 导入规格](data-acquisition-agent/plans/DAA-017-plc-json-import/spec.md) | 返修后的 DS→DAA 原生联测完成，QA2 已通过；待 Human Owner 验收。 |
 | SMA-001 | owner_accepted | [r3 整体实施规格](semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/spec.md) | [Owner 验收](semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3) · 2026-11-30 验收。真实 dev 单次上报、同号计划回写和采集／上报双开通过。 |
-| ARCH-AW-009 | `qa_blocked` | [r2 spec](../plans/ARCH-AW-009-ca-flow-editor-json/spec.md) | 已验证 CU 公共壳及部分原生交互，剩余原生复验受阻，FF 联合验收待进行。 |
+| ARCH-AW-009 | `qa_blocked` | [r2 spec](../plans/ARCH-AW-009-ca-flow-editor-json/spec.md) | 已验证 CU 公共壳及部分 Studio 原生交互。剩余原生复验受阻，FFS 与 FF 的整流联验待进行。 |
 | ARCH-AW-007 | owner_accepted | [r2](../plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md) | Human Owner 于 2026-10-21 最终验收精确 r2 文档，原独立 AC01–AC14 QA 保留。DAA、SMA 表格、CA 通用编排/内部连接器及未来全类型健康分工明确，首版无登录；完整 r1 历史/QA 保留，证据已归档，两处自有临时目录共 49 文件已清理，未改代码、未追加测试。 |
 | ARCH-AW-006 | owner_approved | [r2](../plans/ARCH-AW-006-unified-flow-agent-design/spec.md) | 精确 r2 设计已批准：DAA 大量采集、SMA 表格/工作台、CA 节点编排/版本/上下文/扩展；首版无登录。完整 r1 保留，文档实施统一归 007 r2，软件工作另立范围。 |
 | ARCH-AW-001 | owner_accepted | [r1](../plans/ARCH-AW-001-agent-foundation/spec.md) | CA已迁入并冻结，DAA/SMA可构建并独立启动；定向复核通过，Human Owner于2026-10-14接受r1；本轮未追加测试。UI与SQLite后续处理。 |
 
-CA保留冻结兼容基线；后续采集发展由DAA承接。独立事实/业务provider已通过隔离QA；DAA上传及SMA执行/业务闭环仍另项。共享CU及各应用本地SQLite进展归下方所属计划。完整索引见[任务目录](plans/README.zh-CN.md)。
+FFS 提供流程编辑器及旧 CA 兼容入口。DAA 负责本机采集与按配置上报 v2 样本，[DAA-010 r8](data-acquisition-agent/plans/DAA-010-sample-facts-upload/checklist.md#daa-010-r8-human-owner-最终验收mac-受控范围)的验收覆盖 macOS 受控使用。SMA-001 r3 验收覆盖上表所列专用 dev GET→POST 场景。完整索引见[任务目录](plans/README.zh-CN.md)。
 
 ## 子工程计划
 
@@ -30,9 +30,23 @@ AW 管理整体阶段和跨工程依赖。各子工程 PLAN 管理自身实施�
 
 | 工程 | 所属计划 | 当前阶段 |
 | --- | --- | --- |
-| Semantic Mapping Agent | [SMA PLAN](semantic-mapping-agent/PLAN.zh-CN.md) | SMA-001 r3 已获准实施多路 GET→POST 转发、独立启停、跨来源绑定与配置交换。 |
-| Console UI | [CU PLAN](console-ui/PLAN.zh-CN.md) | CU-001至CU-008均已最终验收，包含分组/二级导航；DAA和SMA各按自身已接受任务接入，新CA接入仍属后续。 |
+| Semantic Mapping Agent | [SMA PLAN](semantic-mapping-agent/PLAN.zh-CN.md) | SMA-001 r3 已验收，含 GET 和 POST 独立控制及专用 dev 环境验证的同号计划回写。后续配置与自启变更见 SMA 计划。 |
+| Console UI | [CU PLAN](console-ui/PLAN.zh-CN.md) | CU-001至CU-008均已最终验收，包含分组/二级导航；DAA和SMA各按自身已接受任务接入，FFS 已接入 CU，原生复验见 ARCH-AW-009。 |
 | Device Simulator | [DS PLAN](device-simulator/PLAN.zh-CN.md) | DS-001 r1及ARCH-AW-005 r5已于2026-10-27获owner_accepted，10月27日DS/手册/整改已接受；10月29日草稿/版本DIRECT增量为DEV自检、人工确认待定；历史QA4及全部失败保留，独立QA仅DS-001例外未执行。验收/资源收尾已记录，未追加功能或整套QA；受控DAA–DS SQLite联调已按DAA-007独立验收，阶段C另项。 |
 | Data Acquisition Agent | [DAA PLAN](data-acquisition-agent/PLAN.zh-CN.md) | [DAA-002 r2](data-acquisition-agent/plans/DAA-002-local-acquisition-loop/checklist.md#owner-acceptance-r2); [DAA-003 r1](data-acquisition-agent/plans/DAA-003-sqlite-only-startup/checklist.md#owner-acceptance-r1); [DAA-004 r1](data-acquisition-agent/plans/DAA-004-migration-notice-and-source-import-validation/checklist.md#owner-acceptance-r1); [DAA-007 r2](data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2)已于2026-10-30验收；DAA-001/005/006原接受保持。阶段B仅在本次受控DS联调范围完成，失败历史、证据可用性限制和来源未明事项保留。当前SQLite入口不再迁入YAML，配置/历史及原联调profile保留，阶段C、自动启动策略与真实现场另项。 |
 
-Backend协作依赖：[BE-009](../plans/ARCH-BE-009-backend-facts-integration/spec.md)事实与[BE-010](../plans/ARCH-BE-010-anonymous-business-integration/spec.md) typed业务provider均通过隔离A+B QA。Owner终验、实际schema/时间采用、DAA上传器及SMA执行接线分别保留；当前已选择后端优先、DAA后续的实施顺序。
+[共享契约](../contracts/README.zh-CN.md)索引当前平台采集与业务接口。[BE-009](../plans/ARCH-BE-009-backend-facts-integration/spec.md)和 [BE-010](../plans/ARCH-BE-010-anonymous-business-integration/spec.md)保留原 provider 隔离验证。环境采用与现场验证见所属任务。
+
+## Field Flow 任务
+
+[用户手册](docs/field-flow-user-guide.zh-CN.md) · [任务目录](plans/README.zh-CN.md#field-flow-任务)
+
+| Task ID | 聚合状态 | 范围 | 最新事实 / 下一 gate |
+| --- | --- | --- | --- |
+| FF-006 | `qa_passed` (r1) | [Rust 流程 JSON 接入](plans/FF-006-rust-flow-json/spec.md) | 独立 QA2 通过 AC01–AC08，关闭边定位问题。待 Human Owner 最终验收及 FFS 实际导出往返验证。 |
+| FF-005 | `owner_accepted` (r1) | [基础与进阶案例库](plans/FF-005-basic-and-advanced-examples/spec.md) | Human Owner已于2026-11-04终验精确r1 A，QA2通过AC01–AC12；QA1历史及旧hold_ack限制保留，自有构建环境已收尾、原始证据保留。后续能力与现场gate仍独立。 [Development](plans/FF-005-basic-and-advanced-examples/tasks.md); [Verification](plans/FF-005-basic-and-advanced-examples/checklist.md). 此处保持FF-005的接受范围；FF-004随后已独立推进至下行r2 A。 |
+| FF-004 | `owner_accepted` (r2 A) | [每PLC一个JSON与多PLC调用](plans/FF-004-plc-json-catalog-and-multi-plc/spec.md) | QA3 在 macOS arm64 回环环境通过 AC01–AC14，Human Owner 于 2026-11-10 最终验收精确 r2 A。旧驱动限制与失败历史保留，现场验证仍属后续。 [Development](plans/FF-004-plc-json-catalog-and-multi-plc/tasks.md); [Verification](plans/FF-004-plc-json-catalog-and-multi-plc/checklist.md). |
+| FF-003 | `dev_blocked` (r2) | [C# 运行时与 demo01](plans/FF-003-csharp-runtime-demo01/spec.md) | C# 源码和 macOS arm64 开发自检已完成。正式树与独立副本各通过 21 项测试，5 组回环进程场景通过。Win10 x64 原生验证待实验宿主。 [开发记录](plans/FF-003-csharp-runtime-demo01/tasks.md). |
+| FF-002 | `qa_passed`（r1） | [使用手册、案例教程与运行时定位](plans/FF-002-user-guide-and-runtime-positioning/spec.md) | 新的独立 Verification 已通过修正手册及有限本地教程验收，QA1 失败保留；Human Owner 最终验收待定。Windows 适配、Linux 验证、现场托管与长稳仍分别推进。 |
+| FF-001 | `qa_passed`（r4） | [r4 Python 应答校验及双语言运行时](plans/FF-001-dual-runtime-demo01/spec.md) | 实际 fresh QA2 已通过双版本本地 AC01–AC15，独立关闭三项 Rust QA1 缺陷；正式/隔离 Rust 全18项通过。未变的 Python48 原 QA1 全量证据已核准，另完成新环境构建/单元/gate/CLI 复验。QA1 qa_failed/历史保留；Human Owner 最终验收、现场及长期运行验证待定。 |
+| ARCH-TOOL-001 | `draft` | [r2 讨论基线](plans/ARCH-TOOL-001-field-flow-runner/spec.md) | PM 固化独立实现、长期运行要求及 CA 关系，完整保留 r1；基线保持不变，实施状态归 [FF-001 bundle](plans/FF-001-dual-runtime-demo01/spec.md)。 |

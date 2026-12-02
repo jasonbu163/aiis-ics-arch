@@ -23,7 +23,7 @@ This plan tracks the rollout of the project-level contract hub.
 | [AW demand](demands/automation-world-facts-integration.md) | Proposed document; AW008 document QA2 passed, Owner document acceptance pending. Provider evidence is separate. |
 | Old CA authorization | Original demand/provider/preflight records remain historical inputs, not proof of new CA field readiness. |
 
-The K0–K3 material below is an early contract-hub snapshot. Its old MySQL-root blocker, migration head `b4c5d6e7f8a9` and pre-relocation paths are historical, not the current schema head or blockers for BE-009/010. Source migrations continue from BE-009 `0a2c4e6f8b10` through BE-010 `1b3d5f7a9c20` to BE-012 `2c4e6a8b0d12`; this does not establish a real database revision. The frozen CA path is now `automation-world/control-agent/`. The new provider QA does not accept old CA field execution.
+The K0–K3 material below is an early contract-hub snapshot. Its old MySQL-root blocker, migration head `b4c5d6e7f8a9` and pre-relocation paths are historical, not the current schema head or blockers for BE-009/010. Source migrations continue from BE-009 `0a2c4e6f8b10` through BE-010 `1b3d5f7a9c20` to BE-012 `2c4e6a8b0d12`; this does not establish a real database revision. The frozen CA path is now `automation-world/field-flow-studio/`. The new provider QA does not accept old CA field execution.
 
 ## Historical K0–K3 record
 

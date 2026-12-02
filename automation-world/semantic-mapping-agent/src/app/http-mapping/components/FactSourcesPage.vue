@@ -19,7 +19,7 @@ import PointValuesTable from "./PointValuesTable.vue";
 import SmaDialog from "./SmaDialog.vue";
 import SourcePointEditor from "./SourcePointEditor.vue";
 
-defineProps<{ ioEnabled: boolean }>();
+defineProps<{ native: boolean }>();
 const ui = useHttpMessages();
 const config = useConfigPage("httpSources");
 const { ready, working, notice, errorMessage, deleteOpen, deleteName } = config;
@@ -237,7 +237,7 @@ function addCandidate() {
         <td>{{ source.intervalMs }}</td><td>{{ source.points.length }}</td>
         <td><StatusCapsule :label="source.enabled ? ui.active : ui.inactive" :tone="source.enabled ? 'success' : 'neutral'" /></td>
         <td><div class="console-row-actions">
-          <ConsoleActionButton variant="row" :disabled="!ioEnabled || working || testBusy" :title="!ioEnabled ? ui.httpDisabled : ui.testGet" @click="runTest(source)">{{ ui.testGet }}</ConsoleActionButton>
+          <ConsoleActionButton variant="row" :disabled="!native || working || testBusy" :title="!native ? ui.desktopRequired : ui.testGet" @click="runTest(source)">{{ ui.testGet }}</ConsoleActionButton>
           <ConsoleActionButton tone="primary" variant="row" :disabled="working" @click="edit(source)">{{ ui.edit }}</ConsoleActionButton>
           <ConsoleActionButton tone="danger" variant="row" :disabled="working" @click="config.askDelete(source)">{{ ui.remove }}</ConsoleActionButton>
         </div></td>
@@ -245,7 +245,7 @@ function addCandidate() {
     </HttpTable>
   </ConsoleCard>
 
-  <OpenApiPicker v-model="picker" method="GET" :io-enabled="ioEnabled" @select="selectOperation" />
+  <OpenApiPicker v-model="picker" method="GET" :native="native" @select="selectOperation" />
   <DeleteConfigurationDialog v-model="deleteOpen" :name="deleteName" :busy="working" :error="errorMessage" @confirm="config.remove" />
   <SmaDialog v-model="editor" :title="editingId ? ui.editSource : ui.newSource" :error="errorMessage">
     <form ref="form" class="http-stack" @submit.prevent="save" @invalid.capture="revealInvalidField">
@@ -261,7 +261,7 @@ function addCandidate() {
       </div>
 
       <div class="http-inline">
-        <ConsoleActionButton :loading="optionsBusy" :disabled="!ioEnabled" :title="!ioEnabled ? ui.httpDisabled : ui.lookupPlc" @click="lookup">{{ ui.lookupPlc }}</ConsoleActionButton>
+        <ConsoleActionButton :loading="optionsBusy" :disabled="!native" :title="!native ? ui.desktopRequired : ui.lookupPlc" @click="lookup">{{ ui.lookupPlc }}</ConsoleActionButton>
         <p v-if="optionsError" class="warning" role="alert">{{ optionsError }}</p>
       </div>
       <div v-if="options.length" class="http-row-fields">

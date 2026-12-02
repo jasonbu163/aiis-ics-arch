@@ -36,22 +36,28 @@ async (page, baseURL) => {
     const limits = { getConcurrency: 4, getQueue: 6, postConcurrency: 5, postQueue: 8, perTargetConcurrency: 2 };
     let snapshot = { schemaVersion: 1, revision: 3, updatedAt: time, document: { connection: { scheme: "http", host: "fixture.invalid", port: 18081 }, catalog: [], materials: [], sourceMetadata: [], targetApis: [target], mappingValueRules: [rule], mappings: [mapping], httpSources: [source], runtimeLimits: limits } };
     const lane = { phase: "stopped", active: 0, inFlight: 0, queued: 0, completed: 0, failed: 0, blocked: 0, timedOut: 0, unknown: 0, saturated: 0, skipped: 0, discarded: 0, peakInFlight: 0, peakQueued: 0, targetInFlight: {}, targetPeakInFlight: {}, limits: { concurrency: 4, queue: 6, perTarget: 2 } };
-    const status = { get: { ...lane }, post: { ...lane }, mappings: {}, lastUnknown: {} };
+    const status = { get: { ...lane }, post: { ...lane }, mappings: {}, lastUnknown: {}, startupError: null, waitingForStartup: false, startupWaiting: {} };
+    let preferences = { get: false, post: false };
     const calls = [];
     let activeToken = "";
     let sequences = 0;
     let lastExport = null;
-    window.__smaFixture = { calls, exportBytes: () => lastExport };
+    window.__smaFixture = { calls, status, exportBytes: () => lastExport, rejectStartupSave: false };
     window.__TAURI_INTERNALS__ = { invoke: async (command, args) => {
       const data = args ?? {};
       calls.push({ command, data: command === "save_collection_fact_file" ? { fileName: data.fileName } : structuredClone(data) });
       switch (command) {
-        case "load_app_defaults": return { externalIoEnabled: true, backendBaseUrl: endpoint, configurationSource: "browser-fixture" };
-        case "check_external_io": return undefined;
+        case "load_app_defaults": return { backendBaseUrl: endpoint, configurationSource: "browser-fixture" };
         case "load_local_configuration": return structuredClone(snapshot);
         case "acquisition_options": return { items: [{ plcId: "fixture-plc", dbNumbers: [21, 22] }] };
         case "sma_latest_sources": return [{ sourceKey: source.sourceKey, lastAttemptAt: time, lastErrorCode: null, fromPreviousSession: false, snapshot: { sourceKey: source.sourceKey, version: 8, collectedAt: time, points: [reading] } }];
         case "sma_test_source": return { sourceKey: data.sourceKey, httpStatus: 200, response: { temperature: 0 }, points: [reading], errorCode: null };
+        case "sma_load_http_startup": return structuredClone(preferences);
+        case "sma_save_http_startup": {
+          if (window.__smaFixture.rejectStartupSave) throw "SMA_HTTP_AUTOSTART_WRITE_FAILED";
+          preferences = structuredClone(data.preferences);
+          return structuredClone(preferences);
+        }
         case "sma_runtime_status": return structuredClone(status);
         case "sma_start_runtime": case "sma_stop_runtime": {
           status[data.side].phase = command === "sma_start_runtime" ? "running" : "stopped";
@@ -231,6 +237,58 @@ async (page, baseURL) => {
   await page.getByText("Fixture POST operation", { exact: true }).waitFor();
 
   await go("workbench-group", "runtime");
+  const switches = page.getByRole("switch");
+  const getPrefs = switches.nth(0);
+  const postPrefs = switches.nth(1);
+  const togglePreference = i => page.locator(".http-runtime-startup .el-switch__core").nth(i).click();
+  const layout = async () => {
+    expect(await switches.count() === 2, "both runtime cards need a startup switch");
+    const root = page.locator(".http-runtime-side");
+    for (let i = 0; i < 2; i++) {
+      const card = root.nth(i);
+      const controls = await card.locator(".console-card__header").boundingBox();
+      const setting = await card.locator(".http-runtime-startup").boundingBox();
+      const toggle = await switches.nth(i).boundingBox();
+      const metrics = await card.locator(".http-runtime-metrics").first().boundingBox();
+      expect(controls && setting && toggle && metrics && controls.y + controls.height <= setting.y
+        && setting.y + setting.height <= metrics.y && toggle.x >= setting.x + setting.width / 2,
+      "runtime card places startup between title and metrics with the switch on the right");
+    }
+  };
+  await getPrefs.waitFor();
+  await layout();
+  expect(await page.getByText("HTTP enabled", { exact: true }).count() === 0, "retired topbar capability badge");
+  expect(await page.getByText("HTTP off", { exact: true }).count() === 0, "retired topbar capability badge");
+  expect(await page.getByText("Simulate reopening", { exact: true }).count() === 0, "preview simulation control");
+  expect(await postPrefs.isDisabled(), "POST preference must depend on GET");
+  await togglePreference(0);
+  await togglePreference(1);
+  expect(await postPrefs.isChecked(), "valid POST preference was not saved");
+  await togglePreference(0);
+  expect(await postPrefs.isDisabled() && !(await postPrefs.isChecked()), "disabling GET did not clear POST");
+  const saved = await callsOf("sma_save_http_startup");
+  expect(JSON.stringify(saved.map(call => call.data.preferences)) === JSON.stringify([
+    { get: true, post: false }, { get: true, post: true }, { get: false, post: false },
+  ]), "unexpected preference mutation");
+  await page.evaluate(() => { window.__smaFixture.rejectStartupSave = true; });
+  await togglePreference(0);
+  await page.getByRole("alert").filter({ hasText: "SMA_HTTP_AUTOSTART_WRITE_FAILED" }).waitFor();
+  expect(!(await getPrefs.isChecked()), "failed save displayed an unsaved preference");
+  await page.evaluate(() => { window.__smaFixture.rejectStartupSave = false; });
+  await by("Refresh").click();
+  await go("workbench-group", "connection");
+  await go("workbench-group", "runtime");
+  await getPrefs.waitFor();
+  expect((await callsOf("sma_start_runtime")).length === 0, "changing preferences or remounting started the scheduler");
+  await page.evaluate(() => {
+    const state = window.__smaFixture.status;
+    state.post.phase = "running";
+    state.waitingForStartup = true;
+    state.startupWaiting["mappings:line"] = [{ sourceKey: "source-b", parameterKey: "body:v", errorCode: "SMA_HTTP_SNAPSHOT_MISSING" }];
+  });
+  await page.getByText("source-b · body:v", { exact: false }).waitFor();
+  expect(await page.getByText("Waiting for new snapshots", { exact: true }).count() === 2, "wait missing from card or mapping line");
+  await by("Stop delivery").click();
   await by("Start acquisition").click();
   await by("Stop acquisition").waitFor();
   expect((await callsOf("sma_start_runtime")).map(call => call.data.side).join() === "get", "collection also started delivery");
@@ -255,6 +313,11 @@ async (page, baseURL) => {
   await by("Switch to dark mode").click();
   await by("Switch to Chinese").click();
   expect(await page.locator("#sma-overlays").getAttribute("data-aw-theme") === "dark", "dialogs did not switch theme");
+  await go("workbench-group", "runtime");
+  await getPrefs.waitFor();
+  await layout();
+  expect(await page.getByText("下次打开时自动启动", { exact: true }).count() === 2, "Chinese startup labels");
+  expect(await page.getByText("HTTP 已启用", { exact: true }).count() === 0, "retired Chinese topbar badge");
   await checkHistoryPreview("测试此映射", "预览 POST", "采集配置版本");
   await go("mappings-group", "value-rules");
   await by("编辑").click();
@@ -277,6 +340,10 @@ async (page, baseURL) => {
   for (const [width, height, theme] of [[1440, 900, "dark"], [1024, 768, "light"]]) {
     await page.setViewportSize({ width, height });
     if (theme === "light") await by("切换为亮色").click();
+    await go("workbench-group", "runtime");
+    await getPrefs.waitFor();
+    await layout();
+    await go("interfaces-group", "target-apis");
     await by("编辑", fixtureTarget).click();
     const editor = page.getByRole("dialog", { name: "编辑 POST 目标" });
     await editor.waitFor();
@@ -285,5 +352,5 @@ async (page, baseURL) => {
   }
   expect((await callsOf("sma_confirm_post")).length === 1, "dark-theme backdrop sent a POST");
   expect(!unexpected.length, "unexpected browser traffic outside local fixture");
-  return "Eight pages, source GET, local columns, preview/confirm, JSON review, keyboard/backdrop and desktop/tablet theme checked.";
+  return "Eight pages, auto-start placement and save/reload/error controls, wait status, source GET, preview/confirm and bilingual desktop/tablet themes checked.";
 };

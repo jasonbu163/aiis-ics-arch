@@ -23,6 +23,6 @@ pub(crate) fn init(
         )
         .with(tracing_subscriber::fmt::layer().json().with_writer(writer))
         .try_init();
-    tracing::info!(event="sma_started", process="aiis-semantic-mapping-agent", configuration_source=%config.configuration_source, external_io_enabled=config.external_io_enabled, backend_configured=!config.backend_base_url.trim().is_empty(), result="ready");
+    tracing::info!(event="sma_started", process="aiis-semantic-mapping-agent", configuration_source=%config.configuration_source, backend_configured=!config.backend_base_url.trim().is_empty(), result="ready");
     Ok(guard)
 }

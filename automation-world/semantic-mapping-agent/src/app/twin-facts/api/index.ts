@@ -1,7 +1,7 @@
 /** 本地配置IPC、显式门禁只读事实、已关闭正常投递入口。 */
 import { localConfiguration, listLocalResource, saveLocalResource, deleteLocalResource, previewResourceImport, applyResourceImport, changeConfiguration } from "./localConfiguration";
 import { invokeCommand, isTauriRuntime } from "../../tauri";
-import { formatBackendBaseUrl, loadBackendConnectionProfile, requireExternalIo } from "../../connection/api";
+import { formatBackendBaseUrl, loadBackendConnectionProfile, requireDesktopRuntime } from "../../connection/api";
 import type {
   BackendCollectionFactListQuery,
   BackendCollectionFactPage,
@@ -113,7 +113,7 @@ async function requestBackendData<T>(
   path: string,
   options: { method?: string; body?: string } = {},
 ): Promise<T> {
-  await requireExternalIo();
+  requireDesktopRuntime();
   const controller = new AbortController();
   const timeoutId = globalThis.setTimeout(() => controller.abort(), BACKEND_REQUEST_TIMEOUT_MS);
 

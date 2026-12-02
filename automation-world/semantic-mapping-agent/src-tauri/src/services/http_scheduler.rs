@@ -58,6 +58,7 @@ pub(crate) enum JobResult {
     TimedOut,
     UnknownTimedOut,
     Unknown,
+    Waiting,
     Discarded,
 }
 
@@ -361,6 +362,7 @@ impl HttpScheduler {
             side,
             key,
             ticket,
+            admit: None,
         }))
     }
 
@@ -370,12 +372,15 @@ impl HttpScheduler {
     }
 }
 
+type Admission = dyn Fn(&RequestActivity) -> Result<HttpActivity, String> + Send + Sync;
+
 #[derive(Clone)]
 pub(crate) struct RequestActivity {
     scheduler: HttpScheduler,
     side: SchedulerSide,
     key: String,
     ticket: u64,
+    admit: Option<Arc<Admission>>,
 }
 
 impl RequestActivity {
@@ -387,7 +392,22 @@ impl RequestActivity {
         })
     }
 
+    pub fn with_admission(
+        mut self,
+        admit: impl Fn(&RequestActivity) -> Result<HttpActivity, String> + Send + Sync + 'static,
+    ) -> Self {
+        self.admit = Some(Arc::new(admit));
+        self
+    }
+
     pub fn begin_http(&self) -> Result<HttpActivity, String> {
+        if let Some(admit) = &self.admit {
+            return admit(self);
+        }
+        self.admit_http()
+    }
+
+    pub fn admit_http(&self) -> Result<HttpActivity, String> {
         let mut lane = self.scheduler.lane(self.side).lock().expect("runtime lane");
         let running = lane.status.phase == SchedulerPhase::Running;
         let job = lane
@@ -424,6 +444,7 @@ impl Drop for HttpActivity {
             side,
             key,
             ticket,
+            ..
         } = &self.0;
         let mut lane = scheduler.lane(*side).lock().expect("runtime lane");
         if let Some(job) = lane
@@ -478,6 +499,11 @@ impl ManualPermit {
                 lane.status.unknown += 1;
             }
             JobResult::Unknown => lane.status.unknown += 1,
+            JobResult::Waiting => {
+                if let Some(deadline) = lane.deadlines.get_mut(&key) {
+                    deadline.due = Instant::now();
+                }
+            }
             JobResult::Discarded => lane.status.discarded += 1,
         }
         lane.finish_stop();

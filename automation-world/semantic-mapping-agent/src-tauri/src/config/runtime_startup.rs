@@ -156,3 +156,54 @@ fn validate(preferences: &RuntimeStartupPreferences) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// HTTP 自启独立于旧版偏好和业务配置交换格式。
+pub(super) const HTTP_PREFERENCES_FILE: &str = "http-runtime-startup.json";
+
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct HttpStartupPreferences {
+    pub get: bool,
+    pub post: bool,
+}
+
+impl HttpStartupPreferences {
+    fn validate(self) -> Result<Self, String> {
+        if self.post && !self.get {
+            return Err("SMA_HTTP_AUTOSTART_GET_REQUIRED".into());
+        }
+        Ok(self)
+    }
+
+    pub(crate) fn load(path: &Path) -> Result<Self, String> {
+        match fs::read_to_string(path) {
+            Ok(document) => serde_json::from_str::<Self>(&document)
+                .map_err(|_| "SMA_HTTP_AUTOSTART_INVALID".to_owned())?
+                .validate(),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
+            Err(_) => Err("SMA_HTTP_AUTOSTART_READ_FAILED".into()),
+        }
+    }
+
+    pub(crate) fn save(self, path: &Path) -> Result<Self, String> {
+        use std::io::Write;
+
+        let preferences = self.validate()?;
+        let content =
+            serde_json::to_vec(&preferences).map_err(|_| "SMA_HTTP_AUTOSTART_WRITE_FAILED")?;
+        let temporary =
+            path.with_file_name(format!(".{HTTP_PREFERENCES_FILE}.{}", uuid::Uuid::new_v4()));
+        let mut file = fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(&temporary)
+            .map_err(|_| "SMA_HTTP_AUTOSTART_WRITE_FAILED")?;
+        let result = file.write_all(&content).and_then(|()| file.sync_all());
+        drop(file);
+        if result.and_then(|()| fs::rename(&temporary, path)).is_err() {
+            let _ = fs::remove_file(&temporary);
+            return Err("SMA_HTTP_AUTOSTART_WRITE_FAILED".into());
+        }
+        Ok(preferences)
+    }
+}

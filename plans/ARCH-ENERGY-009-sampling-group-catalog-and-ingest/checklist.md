@@ -1,9 +1,9 @@
 Task ID: ARCH-ENERGY-009
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
 Workflow Mode: STD
-Handoff: Human Owner
+Handoff: Human Owner 已最终验收。
 
 # 独立验证 · 2026-11-28
 
@@ -89,3 +89,9 @@ QA 在新的 `git clone --no-local` 副本独立应用返工补丁。私有基�
 ### QA3 资源收尾
 
 已停止 QA3 两个服务及专属自动移除的 MySQL 容器。QA3 独立源码、合成数据库、配置、浏览器脚本、构建与日志在证据固化后回收。Development 的候选及三轮摘要、补丁仍位于 tasks.md 所列目录，保留至正式整合核验结束。
+
+## Human Owner 最终验收（2026-12-02，Asia/Shanghai）
+
+Human Owner 对所选五项已通过 QA 的任务明确回复「这几个验收。」其中包括 ARCH-ENERGY-009 r1。Verification 据此登记为 `owner_accepted`。
+
+上文 QA3 记录 r1 第二次返工后的独立复验。随后协调者在本机 dev 核对正式工作树 40 个文件后像、采样组回填及 14 项 GET 读取。[Development 交接](tasks.md) · [本机 dev 采用记录](evidence/r1-dev-adoption.json)

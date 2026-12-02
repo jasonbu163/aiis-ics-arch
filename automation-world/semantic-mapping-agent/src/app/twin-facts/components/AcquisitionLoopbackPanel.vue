@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
 import { ConsoleActionButton, ConsoleCard } from "@aw-ui";
-import { externalIoEnabled, formatBackendBaseUrl } from "../../connection/api";
+import { formatBackendBaseUrl } from "../../connection/api";
 import { localConfiguration } from "../api/localConfiguration";
 import type { LocaleMessages } from "../../../locales";
 import { useAcquisitionLatest } from "../store/acquisitionLoopback";
@@ -10,7 +10,7 @@ import AcquisitionPointsTable from "./AcquisitionPointsTable.vue";
 
 const props = defineProps<{ labels: LocaleMessages; enabled: boolean }>();
 const emit = defineEmits<{ navigate: [id: string] }>();
-const online = computed(() => props.enabled && externalIoEnabled());
+const online = computed(() => props.enabled);
 const text = computed(() => props.labels.acquisition);
 const { config, ready, busy, error, errorAt, sources, choices, latest, missing, allPoints, materials, databases, materialReady, pointsReady, restoreSaved, loadSources, sourceChanged, dbChanged, testLatest, changeAllPoints } = useAcquisitionLatest();
 const connection = computed(() => {
@@ -19,7 +19,7 @@ const connection = computed(() => {
 });
 const sourceOptions = computed(() => sources.value?.map(item => item.plcId) ?? []);
 const sourceBlocker = computed(() => {
-  if (!online.value) return text.value.httpDisabled;
+  if (!online.value) return props.labels.desktopRuntimeRequired;
   if (!connection.value) return text.value.connectionRequired;
   if (!materialReady.value) return text.value.materialNeeded;
   if (!config.value.plcId) return text.value.plcRequired;
@@ -35,7 +35,6 @@ const errorLabel = computed(() => {
   if (code.includes("RESPONSE_INVALID")) return text.value.invalidResponse;
   if (code.includes("TIMEOUT")) return text.value.timeout;
   if (code.includes("TRANSPORT")) return text.value.connectionFailure;
-  if (code.includes("EXTERNAL_IO_DISABLED")) return text.value.httpDisabled;
   if (code.toUpperCase().includes("CONFLICT") || code.includes("(409)")) return text.value.conflict;
   if (code.includes("HTTP") || code.includes("plc_facts")) return text.value.httpFailure;
   if (code.includes("POINTS_MISSING")) return text.value.missing;
@@ -52,10 +51,10 @@ onMounted(() => { void restoreSaved(); });
       <ConsoleActionButton :disabled="!ready || !online || !connection || Boolean(busy)" @click="loadSources">{{ text.loadSources }}</ConsoleActionButton>
     </template>
     <p tabindex="-1" role="status" class="acquisition-feedback">
-      {{ labels.backendConnection }} · <code>{{ connection || '—' }}</code> · {{ online ? labels.httpEnabled : text.httpDisabled }}
+      {{ labels.backendConnection }} · <code>{{ connection || '—' }}</code>
     </p>
     <p v-if="!connection || !online" class="warning" role="status">
-      {{ !online ? text.httpDisabled : text.connectionRequired }}
+      {{ !online ? labels.desktopRuntimeRequired : text.connectionRequired }}
       <ConsoleActionButton tone="secondary" @click="emit('navigate', 'connection')">{{ labels.navBackendConnection }}</ConsoleActionButton>
     </p>
     <p v-if="error && ['load', 'options', 'latest'].includes(errorAt)" class="warning acquisition-feedback" role="alert">{{ errorLabel }}<br><code>{{ error }}</code></p>

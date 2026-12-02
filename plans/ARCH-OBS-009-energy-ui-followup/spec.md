@@ -17,7 +17,7 @@ Related Task: ARCH-OBS-006、ARCH-OBS-007
 
 ## 1. 目标与依据
 
-根据 Human Owner 确认的[能耗完整交互原型](../../work/energy-management-full-review.html)，调整能耗统计空态和能耗样本筛选区，让两页的状态反馈及视觉布局与既有过程监控页面一致。原型用于审阅布局与交互，使用本地示例数据。规格和现有真实 API 是后续实施依据。
+根据 Human Owner 确认的[能耗完整交互原型](../ARCH-ENERGY-001-configurable-hourly-pricing/evidence/energy-management-full-review.html)，调整能耗统计空态和能耗样本筛选区，让两页的状态反馈及视觉布局与既有过程监控页面一致。原型用于审阅布局与交互，使用本地示例数据。规格和现有真实 API 是后续实施依据。
 
 [ARCH-OBS-007 r1 A](../ARCH-OBS-007-energy-management/spec.md) 的四页归并已于 2026-11-24 获 Human Owner 最终验收，见[验收记录](../ARCH-OBS-007-energy-management/checklist.md#human-owner-最终验收)。本任务仅针对其验收后的两项页面反馈另列范围，不改变 007 r1 A 的验收事实。
 

@@ -12,7 +12,7 @@
 
 - `backend/` 是 FastAPI、SQLAlchemy、Alembic 和 Core Service 的源码。
 - `frontend-js/` 保持 Vue 3 + Vite + JavaScript 的 Core 前端模板形态。新增或重构页面优先遵循本项目的[前端设计基线](frontend-js/DESIGN.zh-CN.md)（[英文版](frontend-js/DESIGN.md)），沿用本项目的主题和共享组件。需要查看实现时，参考 `frontend-ui` 的[工业 JavaScript 模板](.codex/skills/frontend-ui/templates/frontend-admin-industrial-js/)。
-- `automation-world/` 统一管理现场采集和语义映射；`automation-world/control-agent/` 是迁移后冻结的 Rust/Tauri 兼容运行时，DAA/SMA 为独立工程，均不依赖 backend 进程内轮询 PLC。
+- `automation-world/` 统一管理现场采集和语义映射；`automation-world/field-flow-studio/` 是 Field Flow Studio，保留旧 CA 的 Rust/Tauri 兼容入口。Field Flow 各运行时源码与 Studio 同属 AW；DAA/SMA 为独立工程，均不依赖 backend 进程内轮询 PLC。
 - `tools/` 是不默认导入 backend、数据库或 `.env` 的项目级独立工具。
 - `contracts/` 是根目录 Core 跨运行时公开合同中心；源码版本由 Git refs 固定，不建立实体 `release/` 源码目录。
 - `docs/` 保存跨仓库与流程类长期文档，由根目录 PLAN 统一管理，只建立双语 README 索引而不建立独立 PLAN。
@@ -30,7 +30,7 @@ annotated tag（例如 `v1.0.0`、`v1.2.1`、`v2.1.2`）固定；已发布 tag �
 
 - 后端使用 `uv` 和仓库锁文件；前端使用 `pnpm`；Rust 使用 Cargo。
 - 本仓使用Tauri的AW agent与工具，面向使用者的普通开发启动统一使用`pnpm tauri dev`。应用运行所需Cargo features由该应用Tauri配置统一传递，不要求使用者改换启动别名或手填驱动feature；专用测试、编译与打包命令在相应任务文档另行说明。
-- FastAPI 请求线程不得轮询 PLC；新采集、重连和本地设备事实由独立 DAA 承接。冻结 `control-agent` 保留旧直库快照兼容参考；Field Flow 是独立现场流程 runtime，具体读写、恢复与切换仍按各自获批范围。
+- FastAPI 请求线程不得轮询 PLC；新采集、重连和本地设备事实由独立 DAA 承接。Field Flow Studio 的旧 CA 入口保留旧直库快照兼容参考；Field Flow 是独立现场流程 runtime，具体读写、恢复与切换仍按各自获批范围。
 - 未经独立批准不得恢复 Celery、Redis、Beat、Flower、Python Worker 或旧工业命令合同。
 - 数据库表结构变化必须通过显式 Alembic / schema-maintenance 任务；模块 Registry 不自动建表。
 - **数据库迁移与模块运行兼容性**。新增或调整业务模块时，启动和日常读写不得要求全库 `alembic_version` 等于固定 revision，也不得用全库 revision 白名单决定模块可用性。无关迁移推进全库 revision 后，模块所需的数据结构和业务约束仍兼容时，模块应继续运行，已有配置无需随全库 revision 同步更新。沿用必要的目标库身份、权限和业务校验；结构兼容检查按模块的实际依赖和需要设置，无需为每次请求统一增加表结构预检。修改模块依赖的表、列、约束或数据语义时，在对应迁移任务中验证受影响的读写。显式迁移和维护操作可按操作要求校验精确 revision。
@@ -54,7 +54,7 @@ STD 中 `tasks.md` 是 Development 的事实面；`checklist.md` 只能由独立
 - `docs/` 不替代 `contracts/` 或 `plans/`：公开合同继续归根目录 `contracts/`，任务范围、Development 证据与 Verification 结论继续归 `plans/`；运行与发布操作事实只归相应 README、INITIALIZATION 和当前任务 `tasks.md`。
 - 用户可见文案必须进入 i18n，中文和英文键保持对称。
 - 新增或修改的关键源码保持中文头部说明或现有文件风格；真实结构发生变化时同步维护 `CODE_INDEX.md`。
-- 裸运行工具入口只显示帮助，不读取默认输入或产生副作用；验证产物优先写入 `/private/tmp`。
+- 裸运行工具入口只显示帮助，不读取默认输入或产生副作用。
 - 不运行全局 `/init`、`/document-init`，不把一次性任务内容复制回本契约。
 
 ## 6. 交付前检查
@@ -63,8 +63,9 @@ STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运
 
 - **源码交付一致性**：开发默认在约定的交付源码工作树中进行。使用临时副本或其他隔离工作树时，须在交付和回收候选前，将应交付的变更整合至正式工作树，并核对其与已验证候选的一致性及实际构建、启动入口。变更已进入正式工作树且完成核对即可视为已整合，允许尚未 Git commit。整合受阻时，保留可恢复的候选或完整补丁，并在交接中注明位置和阻塞原因。
 - **交付状态**：交接及任务结束时，分别报告正式源码是否已整合、验证在哪个环境完成及其结果、目标环境当前能否使用。待执行的迁移、配置或服务切换应写入交付结论。
-- **临时资源生命周期**：临时源码副本、测试环境及构建产物须明确任务归属与回收条件。整合及必要验证完成后，按 canonical workflow 的资源收尾规则及时回收无运行、后续任务或证据依赖的自有资源；确需保留的，记录路径、用途、保留原因及清理时点或触发条件。关键结论与必要证据须持久化，不得仅依赖临时路径；整合与回收不得覆盖真实配置、数据库和历史数据，或影响任务外资源。
-- **临时资源收尾报告**：每次交接及任务结束时，在报告末尾列明本任务已回收的临时资源，以及仍保留的资源路径、保留原因和清理时点或触发条件。未创建临时资源时，注明「无临时资源」。必要验证结束、证据已持久化后，按上一条和 canonical workflow 及时回收已无依赖的自有临时资源。
+- **临时资源落点与生命周期**：任务创建的临时工程、隔离源码、测试程序、运行环境、临时记录、测试数据、日志和构建产物统一放在本仓库根目录的 `.local/<任务标识>/`。适用于前端、后端、AW 各应用和运行时，以及其他工具链。`.local/` 按 Git 忽略。显式指定另建 Git worktree 时，其位置与清退按 worktree 流程执行。任务完成并验收后，先确认正式源码已整合、必要证据已持久化，再停止所属临时服务并回收该任务已无依赖的资源。确需保留的，记录路径、用途、原因和清理触发条件。整合与清退须保护真实配置、数据库和历史数据，以及其他任务资源。
+- **隔离数据库的 Docker 资源**：启动时登记本任务专属的容器、卷、网络及端口。任务完成并验收后，按获批范围定向清退并逐项核对，保护常驻开发库、共享卷和外部网络。确需保留时记录资源标识、用途、原因和清退条件。执行与交接遵循[共享开发流程的任务资源收尾](.codex/workflows/development-lifecycle-workflow.md#任务资源收尾)。
+- **临时资源收尾报告**：每次交接及任务结束时，在报告末尾列明本任务已回收的临时资源，以及仍保留的资源路径、保留原因和清理时点或触发条件。未创建临时资源时，注明「无临时资源」。
 
 ## 7. 时间与时区
 

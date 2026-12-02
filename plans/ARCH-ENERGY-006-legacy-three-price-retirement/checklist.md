@@ -1,9 +1,9 @@
 Task ID: ARCH-ENERGY-006
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
 Allowed Writers: Verification
-Handoff: 隔离候选通过独立 QA，交 Human Owner 最终验收。真实目标采用待另批。
+Handoff: Human Owner 已最终验收。
 
 # 旧三价退役与动态单价重建 · 独立验证
 
@@ -46,3 +46,9 @@ macOS，项目 uv 环境，pnpm，Chrome 1440 × 900。独立 MySQL 8.4.6 tmpfs 
 正式业务源码尚未整合。Development 报告正式 8000 存在自动重载，现行目标旧列 has_builtin 为非空且无默认值，提前切换代码会破坏旧结构录价。本次未连接正式 3307、8000 或 5190，未核验真实备份、真实可删行、外部部署或现场服务。真实目标的身份和证据、清单哈希、停写、迁移、删除、源码整合及服务切换由协调者另行取得批准；5190 上的用户验收待采用后进行。Human Owner 最终验收待定。
 
 QA 自建容器、tmpfs 合成库、浏览器、外置 profile、两监听与临时工作树 `/private/tmp/aiis-energy006-qa.pKsRiG` 均已回收，三个专用回环端口均无监听。保留 Development 自有 `/private/tmp/aiis-energy006-r1-dev.13dLae`，供协调者整合比对后清理。持久复现资料归本 bundle。
+
+## Human Owner 最终验收（2026-12-02，Asia/Shanghai）
+
+Human Owner 对所选五项已通过 QA 的任务明确回复「这几个验收。」其中包括 ARCH-ENERGY-006 r1。Verification 据此登记为 `owner_accepted`。
+
+上文独立 QA 验证了隔离候选。随后协调者在本机 dev 完成旧三价退役、32 个文件前后像核对及 5190 只读回归，采用窗口的结果见[本机 dev 采用记录](evidence/r1-dev-adoption.json)。

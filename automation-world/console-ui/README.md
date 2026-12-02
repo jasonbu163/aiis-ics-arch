@@ -15,7 +15,7 @@ Console UI (CU) is a lightweight Tauri design workbench and a reusable Vue / Typ
 - `src-tauri/`: window startup only; no business command handlers or industrial configuration readers.
 - [source-consumer](examples/source-consumer/README.md): independent minimal Vue/Vite application and source-consumption tutorial, owned by [CU PLAN](PLAN.md).
 
-CU started as a CA-source copy. Its executable PLC/database/headless logic, sample YAML/env, driver features, industrial scripts and dedicated dependencies have been removed. [CA](../control-agent/README.md), DAA and SMA are independent projects; CU does not change their implementations or responsibilities. CU does not read industrial settings, collect data or save business configuration. The `cu.theme` and `cu.locale` keys persist UI preferences; the separate versioned design draft described below stores only style values; previous Agent keys are not migrated.
+CU started as a CA-source copy. Its executable PLC/database/headless logic, sample YAML/env, driver features, industrial scripts and dedicated dependencies have been removed. [CA](../field-flow-studio/README.md), DAA and SMA are independent projects; CU does not change their implementations or responsibilities. CU does not read industrial settings, collect data or save business configuration. The `cu.theme` and `cu.locale` keys persist UI preferences; the separate versioned design draft described below stores only style values; previous Agent keys are not migrated.
 
 ## Run and build
 

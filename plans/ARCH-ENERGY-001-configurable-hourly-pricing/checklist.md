@@ -1,9 +1,9 @@
 Task ID: ARCH-ENERGY-001
 Revision: r2
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
 Allowed Writers: Verification
-Handoff: 本机正式源码与 3307、8000、5190 只读复核通过，交 Human Owner 业务试写及最终验收。
+Handoff: Human Owner 已最终验收。
 Workflow Mode: STD
 
 # ARCH-ENERGY-001 r2 独立验证
@@ -83,3 +83,9 @@ QA 临时目录 `/private/tmp/aiis-energy001-r2-qa.B8uEOciE` 供本轮独立重�
 - 独立从 8000 和用户入口 5190 发 GET。每侧项目、现价、小时历史鉴权均为 200，匿名均为 401，三个项目、三张卡、三列历史与三小时匹配。两侧旧接口对账通过，设备实时、过程监测、能耗统计与集成的八条只读路径均为 200。复核已有浏览器证据，5190 的配置、卡片、历史列、录价弹窗取消和统计入口均已覆盖，业务写请求尝试为 0。统计选项为空，未验证有有效表计的样本曲线。
 - 本机正式入口可交 Human Owner 试用。模型未用真实数据试写，业务写入试验与最终验收由 Human Owner 执行。此次 QA 没有执行迁移、启停或部署。
 - 本轮 Verification 无临时资源。由协调者按 tasks 的资源清单回收失败备份、采用工作目录和开发候选，并记录结果。有效备份及同目录校验 JSON 保留至 Human Owner 确认解除恢复依赖。
+
+## Human Owner 最终验收（2026-12-02，Asia/Shanghai）
+
+Human Owner 对所选五项已通过 QA 的任务明确回复「这几个验收。」其中包括 ARCH-ENERGY-001 r2。Verification 据此登记为 `owner_accepted`。
+
+第二轮独立复验通过后，Verification 又在本机核对了 3307 迁移对账、8000 API 及 5190 用户入口的只读结果。[本机 dev 采用记录](evidence/r2-dev-adoption.json)

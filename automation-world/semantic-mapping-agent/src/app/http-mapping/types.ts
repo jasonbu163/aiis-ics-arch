@@ -125,9 +125,18 @@ export interface RuntimeCounters {
   lastError: string | null;
   limits: { concurrency: number; queue: number; perTarget: number | null };
 }
+export type HttpStartupPreferences = Record<RuntimeSide, boolean>;
+export interface StartupBlocker {
+  sourceKey: string | null;
+  parameterKey: string | null;
+  errorCode: string;
+}
 export interface RuntimeStatus {
   get: RuntimeCounters;
   post: RuntimeCounters;
   mappings: Record<string, PostResult>;
   lastUnknown: Record<string, PostResult>;
+  startupError: string | null;
+  waitingForStartup: boolean;
+  startupWaiting: Record<string, StartupBlocker[]>;
 }

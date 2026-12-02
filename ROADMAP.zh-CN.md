@@ -4,11 +4,16 @@ English version: [ROADMAP.md](ROADMAP.md)
 
 ## 1. 定位与当前基线
 
-本路线描述 PW、AW、AIW 的目标职责，以及保留稳定基线、逐步到达目标的能力阶段。它是发展方向，不表示目标应用、数据表或部署已经存在。
+本路线描述 Platform World（PW）、Automation World（AW）和 AI World（AIW）的职责与能力阶段。
 
-当前源码包括`backend/`（FastAPI/SQLAlchemy/Alembic）、独立`backend-dotnet/` Plan学习切片、`frontend-js/`（Vue JavaScript）、`automation-world/`（Rust/Tauri）及`field-flow/`（独立Rust/Python runtime）。冻结CAF保留原直库raw/latest→Projection兼容源码；新DAA拥有本地SQLite采集。独立plc_facts事实provider和typed业务集成入口已通过有限隔离MySQL验证，Owner终验、真实采用及DAA/SMA接线分别保留。
+| 目录 | 源码与规划状态 |
+| --- | --- |
+| [platform-world/](platform-world/) | FastAPI 业务后端（`backend-python/`）、Vue 前端（`frontend-javascript/`）、独立 C# Plan 学习切片和平台部署文件。 |
+| [automation-world/](automation-world/README.zh-CN.md) | DAA、SMA、Device Simulator、共享 Console UI、Field Flow Studio 和各语言的 Field Flow 运行时工程。 |
+| [ai-world/](ai-world/README.zh-CN.md) | AIW 文档骨架。规划中的 Python 分析服务和流程待启动开发。 |
+| [contracts/](contracts/README.zh-CN.md) | 三界及独立应用之间共享的版本化契约入口。 |
 
-[ARCH-AW-001](plans/ARCH-AW-001-agent-foundation/spec.md)记录原CA迁入冻结及DAA/SMA初始化历史。DTB TSS仍是SMA来源，不再是当前配置权威。SMA-002职责清理、003 CU接入已获Owner接受；004本地SQLite配置/纯预览通过QA2，正常单次/持续投递关闭、最终验收待定。DAA和SMA已消费CU公共源码，新CA接入仍是规划。[DAA](automation-world/data-acquisition-agent/PLAN.zh-CN.md)、[SMA](automation-world/semantic-mapping-agent/PLAN.zh-CN.md)、[FF](field-flow/PLAN.zh-CN.md)及provider任务分别拥有精确范围；源码或有限QA不证明真实现场链路已运行。
+第 2.2 节记录 2026-11-05 的能力快照。后续实现、开发环境采用和现场验证进度以各自的计划和任务记录为准。 [全仓 PLAN](PLAN.zh-CN.md) · [AW PLAN](automation-world/PLAN.zh-CN.md)
 
 | 文档 | 职责 |
 | --- | --- |
@@ -18,7 +23,7 @@ English version: [ROADMAP.md](ROADMAP.md)
 | [ARCH-MULTI-001 r2](plans/ARCH-MULTI-001-versioned-stack-roadmap/spec.md) | 原路线文档批准范围；保留 r1 历史 |
 | [AW 白皮书](docs/AIIS_AW_Whitepaper_Roadmap_v0.4.md) / [详细原理](docs/AIIS_AW_Runtime_Design.md) | ARCH-AW-002 r2 修订的角色、近期 SQLite/API 与共享可视化流程设计；不代表实现 |
 | [ARCH-AW-007 r2](plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design) | r2 三应用、CA 内部连接器与全类型健康方向；保留 r1 历史；精确批准、交付、独立 Verification 与 Human Owner 最终验收状态由其任务 bundle 记录 |
-| [ARCH-MULTI-002 r1](plans/ARCH-MULTI-002-three-worlds-diagram-sync/spec.md) | 最新总图与状态快照的文档同步范围 |
+| [ARCH-MULTI-002 r1](plans/ARCH-MULTI-002-three-worlds-diagram-sync/spec.md) | 2026-10-21 总图与状态快照的范围和证据 |
 | 各实施任务 bundle | 精确获批范围、Development 证据与独立 Verification |
 
 未来方向由 r1 的可互换后端/默认技术栈路线调整为按职责演进。旧版本默认值、数据库矩阵、目录建议及 Ant Design Vue 迁移不再作为本路线承诺；仍有实际需求时另立任务。
@@ -27,90 +32,96 @@ English version: [ROADMAP.md](ROADMAP.md)
 
 | 领域 | 拥有的职责 | 当前过渡与目标 |
 | --- | --- | --- |
-| PW | 业务模型、用户与权限、业务规则、事务、业务 API | 现有 FastAPI 业务继续属于 PW；未来目标为 C#/.NET/ASP.NET Core + FastEndpoints |
-| AW — Automation World | 采集、现场事实、语义映射；后续按需归档与受控执行 | 使用 Rust，复用 CAF/TSS 素材。DAA 使用本地 SQLite 配置，SMA拥有本地SQLite配置快照，当前阶段关闭正常投递。FastAPI事实/业务provider已通过隔离QA；DAA上传、SMA投递、持久意图链及AWB/Axum仍按各自实施/采用gate推进。 |
-| AIW | 模型、分析、推理与建议 | Python/FastAPI；由 PW 业务规则和授权决定如何采用其输出 |
+| PW | 业务模型、用户与权限、业务规则、事务和业务 API | 当前平台栈为 FastAPI 与 Vue。C#/.NET/ASP.NET Core + FastEndpoints 是长期方向。 |
+| AW | 采集、现场事实、语义映射和受控现场执行，按需归档 | DAA 和 SMA 各自使用本地 SQLite 配置。Field Flow Studio 和运行时源码归 AW。AW 事实 API 的当前实现位于 PW 的 FastAPI 后端。AWB/Axum 与 AWC 属后续规划。 |
+| AIW | 模型接入、检索、分析、推理与建议 | 开发待启动。规划采用 Python，有 HTTP 服务需求时采用 FastAPI。AIW 的输出由 PW 校验并授权采纳。 |
 
-三界首先是职责边界，不强制三个仓库、立即独立部署或同时迁移语言。Python 业务代码不会因使用 Python 自动成为 AIW；AIW 也不直接取得现场动作权。
+三界目录对应本仓库的源码归属，各界按自身需求推进和部署。获授权的现场工作由 AW 核对现场条件后执行。
 
 保留当前稳定基线，每项实施独立批准。现场控制、数据库更换、PW 迁移与 AWB 均另行推进；本方向不恢复 Celery、Redis 或退役工业命令合同。
 
 ### 2.1 三界架构总图
 
-**当前快照日期：2026-11-05。** 2026-10-21旧快照及其QA保留在[ARCH-MULTI-002](plans/ARCH-MULTI-002-three-worlds-diagram-sync/spec.md)，此处依据后续任务证据更新当前视图。 PW 负责业务规则与授权，AIW 提供分析与建议，AW 负责采集、映射与现场执行。总图按职责组织，不强制目录、仓库或部署拆分。
+Field Flow Studio（FFS）是工程工作台，用来编辑流程、测试节点和导出 JSON。Field Flow（FF）运行时负责执行其支持的流程。PW 和 AIW 都可按需运行兼容的 FF 实例，执行各自的流程，包括纯 HTTP 流程。各界维护自己的流程定义与部署绑定，并用实际选用的运行时版本验证流程。 [Field Flow 用户手册](automation-world/docs/field-flow-user-guide.zh-CN.md) · [流程 JSON 候选契约](contracts/demands/ca-field-flow-v1/README.zh-CN.md)
 
-本图实线表示已有源码中的职责关系，虚线表示规划、尚未接通或需要各应用分别接入的关系；均不代表真实现场链路已验收。绿色为已有源码基线，橙色为整体仍在开发/验证中的应用，紫色虚框为后续规划。具体范围和验收以 §2.2 来源任务为准。
+图中实线表示已有源码中的关系，虚线表示目标或按需接入的关系。绿色为已有基线，橙色为仍在开发或验证的组件，紫色虚框为规划组件。具体验证与部署范围见各自的计划和任务记录。
 
 ```mermaid
 flowchart TB
     subgraph PW["人界 · PW / Platform World"]
         WEB["业务管理台 · 已实现底座<br/>Vue / 模块 / 角色权限"]
-        BIZ["业务 API / Service · 已实现底座<br/>规则 / 事务 / 业务状态 / 任务授权<br/>当前FastAPI及隔离集成QA<br/>独立.NET Plan学习切片已通过QA"]
+        BIZ["业务 API / Service · FastAPI<br/>规则 / 事务 / 业务状态 / 任务授权"]
         BDB[("PW 业务数据库")]
+        PWFF["按需启用的 PW FF 实例"]
         WEB --> BIZ --> BDB
+        PWFF -. "平台流程" .-> BIZ
     end
     subgraph AIW["魔界 · AIW / AI World"]
-        AI["后续规划 · Python / FastAPI<br/>模型 / 分析 / 推理 / 建议"]
+        AI["规划 · 开发待启动<br/>模型 / 检索 / 分析 / 推理 / 建议"]
+        AIFF["按需启用的 AIW FF 实例"]
+        AIFF -. "分析流程" .-> AI
     end
     subgraph AW["天界 · AW / Automation World"]
         subgraph APPS["三个独立应用 · 各自 Tauri / Vue + Rust Runtime"]
-            DAA["DAA · 受控DS范围本地阶段B已接受<br/>SQLite / 读取 / 质量 / 样本<br/>上传与ACK未接通"]
-            SMA["SMA · 本地配置与纯预览<br/>CU已接入；SQLite通过QA2<br/>正常投递关闭"]
-            CA["新 CA · 后续规划<br/>通用节点 / 条件 / 版本 / 上下文<br/>内部连接器 / 受控执行"]
+            DAA["DAA · 连续采集<br/>SQLite / 读取 / 质量 / 样本"]
+            SMA["SMA · 语义映射<br/>通过业务 API 进行 HTTP 投递"]
+            FFS["FFS · 工程工作台<br/>流程编辑 / 节点测试 / JSON 导出"]
         end
-        FACT["事实provider · 源码及隔离MySQL QA通过<br/>Owner终验和真实采用待定"]
-        CU["CU · 已实现共享 UI<br/>布局 / 主题 / 组件<br/>DAA/SMA已接入；新CA后续"]
+        FF["现场 FF 实例 · 执行支持的流程"]
+        FACT["AW 事实 API · 实现位于 PW FastAPI"]
+        CU["CU · 已实现共享 UI<br/>布局 / 主题 / 组件<br/>DAA / SMA / FFS 已接入"]
         MGMT["AWB + AWC · 后续规划<br/>Axum 管理接口 + 中央控制台<br/>登记 / 健康 / 配置发布"]
         DAA -. "上传 / 确认 / 补传" .-> FACT
         FACT -. "HTTP 事实读取" .-> SMA
         CU -->|构建时UI源码| DAA
         CU -->|构建时UI源码| SMA
-        CU -. "未来接入" .-> CA
+        CU -->|构建时 UI 源码| FFS
+        FFS -. "用目标 FF 版本验证 JSON" .-> FF
         DAA -. "登记与健康" .-> MGMT
         SMA -. "登记与健康" .-> MGMT
-        CA -. "登记与健康" .-> MGMT
+        FF -. "登记与健康" .-> MGMT
     end
     PLC["现场 PLC / 设备"]
     PLC -->|持续采集| DAA
     SMA -. "语义数据 / 业务 API" .-> BIZ
-    BIZ -. "已授权、持久化的业务任务" .-> CA
-    CA -. "执行回执 / 待核实结果" .-> BIZ
-    CA -. "现场条件检查 / 受控读写" .-> PLC
+    BIZ -. "已授权、持久化的业务任务" .-> FF
+    FF -. "执行回执 / 待核实结果" .-> BIZ
+    FF -. "现场条件检查 / 受控读写" .-> PLC
     BIZ -. "分析请求 / 授权数据" .-> AI
     AI -. "分析结果 / 建议" .-> BIZ
     classDef existing fill:#eaf7ef,stroke:#5b9670,color:#204b30;
     classDef developing fill:#fff4df,stroke:#ba862e,color:#624617;
     classDef planned fill:#f5f0fa,stroke:#9875b4,color:#52376a,stroke-dasharray:5 4;
     class WEB,BIZ,BDB,FACT,CU existing;
-    class DAA,SMA developing;
-    class AI,CA,MGMT planned;
+    class DAA,SMA,FFS,FF developing;
+    class AI,AIFF,PWFF,MGMT planned;
 ```
 
-### 2.2 当前已实现、开发中与后续规划
+### 2.2 能力快照（2026-11-05）
 
-“已实现”仅说明源码或有限基线存在，不自动表示整阶段验收、现场验证或部署完成。本表是上述日期的当前视图，依据所属任务更新；此前日期快照和验收保持历史效力。
+本表记录 2026-11-05 各部分的源码与验证基线，后续进展见各自的计划和任务记录。
 
-| 部分 | 状态 | 当前边界与后续门槛 | 来源 |
+| 部分 | 状态 | 当时的范围与后续门槛 | 来源 |
 | --- | --- | --- | --- |
 | PW | 已实现底座；独立C#学习切片 | FastAPI+Vue继续承载业务。BE-008计划创建/详情/列表在无登录范围通过QA2；Owner终验及迁移/采用另项 | [根README](README.zh-CN.md)、[当前PLAN](PLAN.zh-CN.md) |
 | DAA | 受控本地阶段B已获Owner接受 | DAA-001至007已接受；10月30日范围仅受控DS S7→SQLite。上传/ACK/补传未接通，后端优先、DAA后续是已选择顺序 | [DAA README](automation-world/data-acquisition-agent/README.zh-CN.md)、[DAA PLAN](automation-world/data-acquisition-agent/PLAN.zh-CN.md) |
 | SMA | 清理/CU已接受；本地配置通过QA2 | 已有SQLite单文档/revision及纯预览；004待Owner终验。正常manual/start/resume/auto-start拒绝；GET→POST及可靠runtime仍为后续阶段 | [SMA README](automation-world/semantic-mapping-agent/README.zh-CN.md)、[SMA PLAN](automation-world/semantic-mapping-agent/PLAN.zh-CN.md) |
-| CU | 公共源码和分组导航已接受 | CU-001至008已接受；DAA/SMA消费UI源码，构建产物不要求CU进程在线；新CA接入另项 | [CU PLAN](automation-world/console-ui/PLAN.zh-CN.md) |
+| CU | 公共源码和分组导航已接受 | CU-001至008已接受；DAA、SMA 和 FFS 消费 UI 源码，构建产物无需 CU 进程在线 | [CU PLAN](automation-world/console-ui/PLAN.zh-CN.md) |
 | DS | S7产品基线已接受 | 10月27日接受保持；10月29日DIRECT草稿/版本增量为DEV自检、人工确认待定。DAA联调接受独立；Modbus/设备调试仍为草案 | [DS README](automation-world/device-simulator/README.zh-CN.md)、[DS PLAN](automation-world/device-simulator/PLAN.zh-CN.md) |
-| Field Flow | 独立runtime源码及有限本地QA | FF-005基础案例已接受；FF-001/002及FF-004 r2 A通过本地QA、待Owner终验。Rust每PLC JSON/YAML v2及多PLC S7 int16已实现；Modbus仅结构校验，无通信。原hold_ack/旧UTC限制保留 | [FF PLAN](field-flow/PLAN.zh-CN.md) |
+| Field Flow | 独立runtime源码及有限本地QA | FF-005基础案例已接受；FF-001/002及FF-004 r2 A通过本地QA、待Owner终验。Rust每PLC JSON/YAML v2及多PLC S7 int16已实现；Modbus仅结构校验，无通信。原hold_ack/旧UTC限制保留 | [FF PLAN](automation-world/PLAN.zh-CN.md) |
 | 事实/业务provider | 已实现并通过隔离MySQL QA | BE-009独立七表事实owner及BE-010八类typed业务/四新表通过A+B；默认关闭/未采用。Owner终验、实际目标采用及全链仍待定 | [事实provider](contracts/published/http-api/plc-facts-v1/README.zh-CN.md)、[业务provider](contracts/published/http-api/business-integration-v1/README.zh-CN.md) |
-| 新 CA | 后续规划；设计方向已明确 | 通用节点、版本、上下文、内部连接器及受控执行待实施；各连接器按支持矩阵验收 | [CA 流程设计](plans/ARCH-AW-006-unified-flow-agent-design/spec.md#r2-design) |
+| FFS | 流程编辑器已有源码，独立复验受阻 | 配置流程、测试单节点及交换 JSON。与 FF 的整流联验待完成 | [FFS README](automation-world/field-flow-studio/README.zh-CN.md) |
 | AW 事实上传链 | 后续规划 / 待接通 | 新 DAA 上传、接收确认、幂等补传及事实到业务闭环按各自 API/运行合同实施 | [DAA README](automation-world/data-acquisition-agent/README.zh-CN.md)、[三应用路线](plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design) |
 | AWB / AWC | 后续规划 | 先登记/心跳与只读健康，再配置发布及远程操作；心跳不代表业务完成或设备写租约 | [三应用路线](plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design) |
-| AIW | 后续规划 | Python/FastAPI 分析与建议；由 PW 校验、授权采用，不直接获得设备动作权 | 本节三界职责与[协作背景](docs/AIIS_Three_Worlds_Background_Notes_v0.1.md#bg-01) |
-| CAF / 旧 CA | 已有冻结兼容基线 | `automation-world/control-agent/` 保留原 raw/latest 与 Projection 参考；与新通用 CA 分开，不据本文切换现场链路 | [CAF README](automation-world/control-agent/README.zh-CN.md) |
+| AIW | 规划，开发待启动 | 规划分析获授权的数据并返回结果供 PW 评估。启动方向见第 8 节。 | [AIW README](ai-world/README.zh-CN.md) |
+| CAF / 旧 CA | 已有冻结兼容基线 | 原 raw/latest 和 Projection 属历史兼容链路。当前 FFS 与 FF 职责见第 2.1 节。 | [兼容入口](automation-world/field-flow-studio/README.zh-CN.md) · [ARCH-AW-001](plans/ARCH-AW-001-agent-foundation/spec.md) |
 
-两条目标主链路为：
+三界的两条目标主链路如下。
 
-- 数据上行：`PLC → DAA → AW 事实 API → SMA → PW 业务 API → 业务库 / 界面`。
-- 业务动作下行：`人员或 AIW 建议 → PW 校验授权 → CA 检查现场条件 → 设备执行 → 回执`。
+- 数据上行经 `PLC → DAA → AW 事实 API → SMA → PW 业务 API → 业务库 / 界面`。
+- 业务动作下行经 `人员请求或 AIW 建议 → PW 校验与授权 → AW 检查现场条件并执行 → 回执`。
 
-普通点值交换仍可按 §3/§5 的资源与副作用合同由 CA 直接组合已支持连接器。`aw_` 仅标记 AW 所属后端表，具体 schema、独立存储、HA/SA 与归档按 §7/§8 推进；不将示例表名写成已落库事实。
+FF 可按第 3、5 节的资源与副作用边界组合已支持的连接器，执行点值交换。第 7 节中的 `aw_` 表名用于说明归属，事实提供方的数据结构和接口以各自契约为准。
 
 ## 3. 数据流与配置流
 
@@ -122,9 +133,9 @@ PLC -> 原 CA / CAF 采集/解码 -> 后端 raw/latest 快照数据库
     -> 业务状态/记录 -> 业务 API/UI
 ```
 
-源码入口：[CAF 历史采集](automation-world/control-agent/src-tauri/src/services/plc_collection.rs)、[快照写入](automation-world/control-agent/src-tauri/src/infrastructure/database/repositories/mod.rs)、[Projection Runner](backend/projection/runner.py)。这是源码职责说明，不是现场验证。
+FFS 保留 CAF 的历史采集和快照写入源码。PW 的 Projection Runner 清退由 ARCH-ACQ-002 记录。 [CAF 历史采集](automation-world/field-flow-studio/src-tauri/src/services/plc_collection.rs) · [快照写入](automation-world/field-flow-studio/src-tauri/src/infrastructure/database/repositories/mod.rs) · [Projection 清退记录](plans/ARCH-ACQ-002-legacy-projection-retirement/checklist.md)
 
-当前 DAA 应用采用本地 SQLite 配置与采集存储，新上传链尚未接通，见 §2.2 日期快照。本次文档更新不切换或退役现场运行程序。
+DAA 使用本地 SQLite 保存配置与采集数据。事实上传与验证范围见其计划。 [DAA PLAN](automation-world/data-acquisition-agent/PLAN.zh-CN.md)
 
 ### 近期目标链路
 
@@ -134,20 +145,20 @@ PLC -> DAA 采集/解码 -> FastAPI plc_facts API / owner所属最新事实
     -> 业务 Service / 业务表 -> UI；后续 AIW 按授权消费
 
 DAA UI -> 本机 Rust 配置服务 -> 自身 SQLite -> 校验/显式启用
-SMA UI -> 本机Rust服务 -> 自身SQLite配置 / 纯预览（投递关闭）
-CA UI -> 目标自身版本化配置/进度；实施另立范围
-第三方 -> 本系统 API 校验/持久化 -> CA 原子领取 -> 设备下发/确认
-                                      CA -> 本系统执行回执
+SMA UI -> 本机 Rust 服务 -> 自身 SQLite 配置 / 预览
+FFS -> 版本化流程 JSON -> 使用本地绑定的兼容 FF 运行时
+第三方 -> PW API 校验/持久化 -> 现场运行时原子领取 -> 设备下发/确认
+                                  现场运行时 -> 执行回执
 长期按需：中央配置发布 -> Agent 下载/校验/应用/状态回报
 ```
 
-业务 API 接收设备/业务身份、测量值、时间和事件等语义数据。业务 Service 不解释 PLC DB 编号、offset、bit 或原始点名；来源信息可保留用于追踪。HTTP 字段转换和请求组装归 SMA，通用流程归 CA，订单流转、业务状态规则及事务留在 PW。
+业务 API 接收设备和业务标识、测量值、时间与事件。PLC DB 编号、offset、bit 和原始点名可作为来源信息保留，用于追踪。SMA 负责 HTTP 字段转换和请求组装。FF 执行支持的通用流程，包括在适用资源与副作用契约下的 HTTP→HTTP 或 PLC→PLC 点值交换。订单、配方、质量判定及其他 PW 业务状态经所属 Service 和 API 处理。
 
-BE-009/010现已交付固定provider合同及隔离技术QA。当前顺序为后端优先、DAA上传后续；SMA本地GET→POST执行和来源身份适配仍需独立范围。仍需选择一个业务目标做端到端接线试点；八类业务接口已实现不等于该试点或完整闭环已经完成。
-
-普通 HTTP→HTTP 或 PLC→PLC 点值交换，可在明确资源与副作用合同下由 CA 直接执行，不强制经过 Backend。订单、配方、质量判定等 PW 拥有的业务状态仍经所属 Service/API，点值交换不能暗中承接这些业务责任。上述事实上传与持久意图链仍是目标，不代表已接通。
+BE-009 与 BE-010 记录早期提供方契约和隔离 QA。当前事实接口为 v2。目标链路的采用与联合验证由各自计划跟踪。 [PLC 事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md) · [AW PLAN](automation-world/PLAN.zh-CN.md)
 
 ## 4. DAA、SMA、CA 与 CU
+
+第 4 至 8 节沿用 ARCH-AW-006/007 提案中的 CA 术语，其中涉及实施状态的描述对应 2026-11-05 的能力基线。当前架构的流程编写与工程测试归 FFS，现场执行归 FF，见第 2.1 节。后续交付进度见 [AW PLAN](automation-world/PLAN.zh-CN.md)。
 
 **DAA、SMA、CA 保留为三个应用。** DAA 承担大量持续 PLC 采集、解码/质量、样本身份、本地缓冲/历史与未来确认补传；当前 SQLite 采集基线尚未接入新上传链。SMA 沿已过滤 TSS 基线收敛为专用应用，以表格/批量管理和首页工作台承载大量同构 HTTP 读取→字段映射→HTTP 投递；SMA 独立存在，不作为 CA 场景。
 
@@ -198,7 +209,7 @@ CU 提供 UI 复用源码，不执行 PLC/DB 操作。各 App 组合自身 UI �
 
 | 来源 | 复用内容 | 必要适配 |
 | --- | --- | --- |
-| 冻结参考 [CAF](automation-world/control-agent/README.zh-CN.md) | PLC 读取、解码、采集循环、诊断与日志 | 配置显式导入本地 SQLite，事实经 API 上报；长期中央发布另行设计 |
+| 冻结参考 [CAF](automation-world/field-flow-studio/README.zh-CN.md) | PLC 读取、解码、采集循环、诊断与日志 | 配置显式导入本地 SQLite，事实经 API 上报；长期中央发布另行设计 |
 | DTB `twin-state-studio/` | 纯 Rust 映射 Domain、调度器、事实/目标 API 绑定、值规则、编辑与诊断 | 适配生命周期、网络和后端依赖；保留功能逻辑，复用 CAF 视觉素材 |
 | DTB 通用后端 | 事实/配置 API、执行租约与回执 | 适配本仓库 MySQL、Registry/manifest、认证权限、响应合同与显式 Alembic 迁移 |
 
@@ -224,7 +235,7 @@ MSSQL 的 `ROWVERSION` 等专有机制需要 MySQL 兼容合同。DTB 旧迁移�
 
 这些名称是历史归属示例，不是现行provider schema；实际独立`plc_facts_*`表以正式provider为准。订单、设备业务状态与业务采样记录保留各业务 Owner 和表名；被 Mapping 引用不代表改归 AW。前缀不等于数据库隔离、权限隔离或已经完成 AW 拆分。
 
-DAA经UI/Rust服务编辑并在自身SQLite保存配置。冻结[PLC YAML](automation-world/control-agent/config/plc_points.yaml)与[快照策略](backend/config/plc_snapshot_policy.yaml)仅说明兼容来源，普通DAA启动已不迁入它们。DB/UDT导入、明确校验和激活遵循当前DAA合同；中央发布仍属未来范围。
+DAA 经 UI 和 Rust 服务编辑配置，并保存到自身 SQLite。DB/UDT 导入、校验与激活遵循 DAA 契约。中央发布处于规划阶段。兼容来源见 [PLC YAML](automation-world/field-flow-studio/config/plc_points.yaml) 和 [快照策略](platform-world/backend-python/config/plc_snapshot_policy.yaml)。
 
 已实现[事实provider](contracts/published/http-api/plc-facts-v1/README.zh-CN.md)已固定样本/点/来源身份、顺序、质量、时间、摘要及回执/游标语义。SMA保存的legacy sourceKey/factName仍需显式适配，不能成为第二份provider身份合同。
 
@@ -305,7 +316,7 @@ S0–S4 是能力里程碑，不对应版本号、日期或实施授权。每项
 | S2 前置 — Agent 工程初始化 | 原 CA/CAF 迁入冻结、独立 DAA 与 TSS 过滤为 SMA | 可先于 S1 实现，适用 S1 合同保持 | 保留 ARCH-AW-001 证据，不暗示新 CA/fleet/共享 UI/业务闭环完成 |
 | S2 — 独立本地交付 | DAA 持续采集、沿 TSS 的 SMA 精简/表格/工作台、CA 设计/原型 | 窄链路合同；无 AWB、统一存储、完整共享 Core 或另一 App 进程前置 | 按独立实施范围验证各 App 构建/运行、配置/生命周期/恢复及有限链；不强制 SMA 迁库 |
 | S3 — 可靠性与选定连接器 | 采样/投递/流程恢复、隔离/容量；选定 CA PLC/WS/外部 DB 读写矩阵 | 明确对应需求及支持边界 | 实测断线/重启、重复/顺序/缺口、背压/容量、unknown/回退/日志；现场/长期/部署另批 |
-| S4 — 按需中央管理与三界承接 | 全类型 AWB/Axum 登记/心跳→AWC 只读健康→职责/配置发布→远程操作/HA；保留 PG/Redis、HA/SA、独立 Rust Runtime、PW .NET/FastEndpoints、AIW Python/FastAPI 方向 | 项目需求与稳定合同，各线独立立项 | 代次冲突、TTL/失联行为；发布前单一权威/ACK/应用/回退；远程/租约/HA 单独 fencing，既有方向各保留唯一 owner/等价/迁移 gate |
+| S4 — 按需中央管理与后续迁移 | 全类型 AWB/Axum 登记与心跳 → AWC 只读健康 → 职责与配置发布 → 远程操作与 HA。另有 PG/Redis、HA/SA、独立 Rust Runtime 和 PW .NET/FastEndpoints 方向。 | 项目需求与稳定契约，各线独立立项 | 验证代次冲突及 TTL/失联行为。发布前验证单一权威、ACK、应用与回退。分别验证远程操作、租约和 HA 的 fencing。各方向分别验证唯一归属、等价性和迁移条件。 |
 
 三 App、CA 连接器扩展与 AWB 管理合同可分别推进；阶段不要求整齐串行，也不绑定日期。PG/Redis、HA/SA、OS 托管及 PW/AIW 方向不是心跳系统的强制一揽子依赖。Tauri/sidecar 名称不证明窗口关闭、注销或主机重启后的常驻能力，目标 OS 托管仍需单独验收。
 
@@ -313,13 +324,18 @@ S0–S4 是能力里程碑，不对应版本号、日期或实施授权。每项
 
 先比较新旧结果，再按来源/目标切换。停用对应旧 Projection 后才能启用 SMA 生产写入，保证每个业务目标只有一个有效写入方；明确游标/采样身份、回退和重复消费边界。这些是未来切换门槛，不授权现在改变现场系统。短时 smoke 不替代长期或现场验证。
 
+<a id="aiw-start"></a>
+### AIW 启动条件
+
+明确首个用例、获授权的输入范围与结果验收口径后，AIW 可独立立项。建议从只读分析试点起步，使用脱敏样本或获授权的数据，验证输入来源、输出结果和失败行为是否可复核。HTTP 服务和兼容的 FF 实例按试点需要选用。 [AIW README](ai-world/README.zh-CN.md) · [分析与反馈设计背景](docs/AIIS_Three_Worlds_Background_Notes_v0.1.md#bg-04)
+
 ## 9. 延后决策与任务衔接
 
 - [ARCH-BE-003](plans/ARCH-BE-003-mapping-service-api-pilot/spec.md)保留自身QA/接受历史。[BE-009](plans/ARCH-BE-009-backend-facts-integration/spec.md)与[BE-010](plans/ARCH-BE-010-anonymous-business-integration/spec.md)现已拥有事实与typed业务实现合同；DAA/SMA联调及真实采用仍独立。
 - [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md) 按本地 SQLite 权威及长期中央发布的阶段独立重审；本路线不修改或批准其实施。
 - [ARCH-BE-002](plans/ARCH-BE-002-energy-price-api/spec.md) 是独立公共能力，不是采样试点的前置依赖。
 - [ARCH-AW-006 r2](plans/ARCH-AW-006-unified-flow-agent-design/spec.md#r2-design) 提供三应用、SMA 表格/工作台、CA 流程设计及产线/实验室脱敏案例；精确批准与阶段归其 bundle，软件实施另立范围。CA 首版 HTTP GET/POST、受支持 S7、无登录范围保持。
-- [ARCH-AW-007 r2](plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design)管理已接受的三应用方向；[ARCH-DOC-001 r1](plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)管理本次当前状态同步。CA 目录/identifier/OS、SMA runtime/存储/容量扩展、连接器矩阵、正式身份/API/schema/阈值/信任、中央权威迁移与远程操作/fencing 仍待所属规格；三 App、连接器、管理面按各自依赖推进。
+- CA 的目录、标识和系统支持，SMA 运行时、存储和容量，连接器矩阵，正式身份、接口、结构、阈值和信任，以及中央权威迁移、远程操作与 fencing，均按各自规格和依赖推进。已接受的三应用方向和早期项目状态同步分别见 [ARCH-AW-007 r2](plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design) 和 [ARCH-DOC-001 r1](plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)。
 - AWB、无界面 Runtime 提取、统一 AWC、数据库更换和 PW 技术栈迁移按需推进；登记/只读健康先于中央发布与远程运维。PW/AW/AIW 能力可分别推进，无需一次性全迁。
 - 精确组件版本/驱动、数据库支持组合、部署形态、本目标以外的目录决策与工期归实施任务。自动 OpenAPI 导入、完整导入导出与模拟器按需要再确定范围。
 

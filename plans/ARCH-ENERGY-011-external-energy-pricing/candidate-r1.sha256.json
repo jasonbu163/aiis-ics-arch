@@ -1,0 +1,90 @@
+{
+  "taskId": "ARCH-ENERGY-011",
+  "revision": "r1",
+  "baseCommit": "2b4c529bb2980e8a57655834ea8216c3fcda5173",
+  "approvedSpecSha256": "cbaa584356bac6335c85ec9390acdc2a72cf6e1094a1064634b3a17df7ed66ee",
+  "patch": "candidate-r1.patch",
+  "patchSha256": "a45686c77bf012dc9e29385d951bc06bc8aa400c6034ca7a5191d20710e49b19",
+  "files": [
+    {
+      "path": "CODE_INDEX.md",
+      "beforeSha256": "bdcd7a12c1626a57a3680d6a94afe73c499ad5975fdf4e13ae645cb96b9de12e",
+      "afterSha256": "525b8cf0a36d9da74f58629a9a1245ad80efa91a328cf917e1e9b0a9ff6ac02e"
+    },
+    {
+      "path": "backend/app/energy/README.md",
+      "beforeSha256": "149950ef6f75eeaac54a2eeebf2bc0524bffa6c7dafe3e191f2326c7ba2846ac",
+      "afterSha256": "cd197b3531749e73dbc07e2a4187c9ad56cb94ee9e3895fb3fe24fc661af7696"
+    },
+    {
+      "path": "backend/app/energy/README.zh-CN.md",
+      "beforeSha256": "9c4c0c02a164ad2dc16a4d88d02e4a7f29382e1fdf9fc060d5e429e79cf32d8f",
+      "afterSha256": "494bc228aae33daaaeca2e5622f70b4947fc77a5441840f649f2f383d576057f"
+    },
+    {
+      "path": "backend/app/energy/api/energy_pricing.py",
+      "beforeSha256": "6b2e657232c97c4660910834f1dde1a8cb2c1b501d59397ed7609ac7fddb534e",
+      "afterSha256": "10a21537d2c6739b253ca9c482711ff0f7e27dd7f74650761fb4a0d99001fe19"
+    },
+    {
+      "path": "backend/app/energy/api/routes.py",
+      "beforeSha256": "c531eb6e160acc1cd36f2b0931075688d79fd3e27460639aab6ec590bcf8c8f4",
+      "afterSha256": "cb1beef794cb7c2b890dbc01851abedc9413a09261a59b60b8c92cccd45f26cd"
+    },
+    {
+      "path": "backend/tests/test_energy_price_api.py",
+      "beforeSha256": "3922917bdb54d2662dc7c13b8a2174c0731cfbf3d330349aac980be5c457cd1d",
+      "afterSha256": "146d5cef0411ea49ad0ec055539aea1ec8861bec6d6c925e27ecbe862c7bbd18"
+    },
+    {
+      "path": "backend/tests/test_openapi_router_tags.py",
+      "beforeSha256": "649a0039f0f6ffd73d202e9bb9c8b9338b6a5455cdcf715524a61cab193717d8",
+      "afterSha256": "f310940e347d1fa57e1c0974aca222283bb736c549e98964b90abf9f53272ee1"
+    },
+    {
+      "path": "backend/tests_mysql/test_energy_pricing_mysql.py",
+      "beforeSha256": "a4e9415dfd8d417ff50a64f81aaa8ca3878f776ae995ab545d4f41dcbf59520a",
+      "afterSha256": "722e69d7dec663c18de8879fdd6180677c66501e49584b68fa120b8206fe940a"
+    },
+    {
+      "path": "contracts/README.md",
+      "beforeSha256": "78ff480f15b9025ec87b79cacc3e2bd9fecae5dcc0f1e67f8cc44241de8dae4e",
+      "afterSha256": "790078e53d9d7d062714052c614b3626b8c53af3151a7ddd12fa4dda333f4997"
+    },
+    {
+      "path": "contracts/README.zh-CN.md",
+      "beforeSha256": "1a13abad313c8f62d96084c327f8ba212e63e9a65b86e809bb424c258ac85639",
+      "afterSha256": "10359ca8f6131f985a6b3b809267da2c05f72a07c3f44a8d1e4c94106939ce7f"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/README.md",
+      "beforeSha256": null,
+      "afterSha256": "5d5f4fdc4844973a8a0b29de4c792c11c6da8eb4d51373f552068ae2d6aa5e56"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/README.zh-CN.md",
+      "beforeSha256": null,
+      "afterSha256": "2af6f65f2263e58482e6803b7ab0fa8e0d9ad6629eae7d96ae9146648063a5c2"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/examples/write-0905.json",
+      "beforeSha256": null,
+      "afterSha256": "3bbe07d37d86c1e58ea48520506becb3d9c4f5ea9e841562011753778540d3e5"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/examples/write-0925.json",
+      "beforeSha256": null,
+      "afterSha256": "0f44df98813042978921e19591b2b0fcc6eabd133371a4b82e4d1ccadb668a9b"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/examples/write-1010.json",
+      "beforeSha256": null,
+      "afterSha256": "a9d87b3fee57db7be4330a07cf245ee1ffde8944d5eda01ee5c1762ee39498f3"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/openapi.json",
+      "beforeSha256": null,
+      "afterSha256": "442b26caf4efc2dd6d61cb97db5b3e19af3aa789cd4eb1925c7e38e3ade1a954"
+    }
+  ]
+}

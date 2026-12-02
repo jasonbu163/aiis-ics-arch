@@ -1,9 +1,11 @@
 # DAA 多 PLC 采集与持久补传详细设计
 
-**当前状态同步：2026-11-05 · ARCH-DOC-001 r1；事实合同修订：2026-11-04 · ARCH-AW-008 r1；原设计：ARCH-AW-003 r3**
+**文档阶段快照：2026-11-05 · ARCH-DOC-001 r1；事实合同修订：2026-11-04 · ARCH-AW-008 r1；原设计：ARCH-AW-003 r3**
 **效力：阶段 C 目标设计与共同需求；正式 provider schema 和软件实施仍另批。**
 
-本文承接[AW白皮书](AIIS_AW_Whitepaper_Roadmap_v0.4.md)与[运行原理](AIIS_AW_Runtime_Design.md)，与[SMA设计](AIIS_SMA_Detailed_Design.md)配套。11月4日事实需求修订归[ARCH-AW-008 r1](../plans/ARCH-AW-008-stage-c-facts-contract/spec.md)，当前状态同步归[ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)。[共同需求](../contracts/demands/automation-world-facts-integration.zh-CN.md)仍proposed；[事实provider](../contracts/published/http-api/plc-facts-v1/README.zh-CN.md)与[业务provider](../contracts/published/http-api/business-integration-v1/README.zh-CN.md)已固定源码合同并通过独立隔离MySQL A+B QA，Owner终验/真实采用待定。DAA上传器仍未实现，不能把后端验证当作阶段C已完成。
+本文承接 [AW 白皮书](AIIS_AW_Whitepaper_Roadmap_v0.4.md) 与 [运行原理](AIIS_AW_Runtime_Design.md)，配合 [SMA 设计](AIIS_SMA_Detailed_Design.md) 阅读。2026-11-04 的事实需求修订归 [ARCH-AW-008 r1](../plans/ARCH-AW-008-stage-c-facts-contract/spec.md)，2026-11-05 的文档同步归 [ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)。[共同需求](../contracts/demands/automation-world-facts-integration.zh-CN.md) 保持 `proposed`。
+
+当前 DAA 支持按配置上报 [v2 样本](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md)。操作以 [DAA 使用手册](../automation-world/data-acquisition-agent/USER_GUIDE.zh-CN.md) 为准。DAA-010 r8 的 macOS 受控验收和 Windows 待验事项见 [DAA 计划](../automation-world/data-acquisition-agent/PLAN.zh-CN.md)。下文保留阶段 C 的原机制设计。
 
 [ARCH-AW-003 r3](../plans/ARCH-AW-003-daa-detailed-design/checklist.md)已于2026-10-17文档终验；r1/r2/r3批准和QA记录仍是各自历史快照，不重写。DAA阶段B已于2026-10-30在[受控DS联调范围](../automation-world/data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2)验收，原证据限制及来源未明事项继续跟踪。11月4日需求文档QA/终验归ARCH-AW-008；当前状态同步的独立文档QA/终验归ARCH-DOC-001，不继承旧QA，也不预记结果；后端／DAA可靠上传软件及实际联调尚未因本文获准执行。
 
@@ -30,11 +32,11 @@ DAA（Data Acquisition Agent）是现场侧固定 S7 采集程序：管理 PLC �
 | 已接受工程基线 | 多PLC、本地配置／草稿激活、DB/UDT与受限辅助偏移、唯一串行会话、完整轮采集／双SQLite／容量及受控DS读到本地历史；以DAA各任务证据为准 |
 | 阶段C需求 | 单一匿名事实入口、冻结组批、可靠回执、最新优先／公平补传，以及Backend逐点latest、安全history和三自然月窗口 |
 | 已固定后端合同 | BE-009/010 provider已固定字段/类型/摘要/片编码、独立DDL、来源/游标与限额，并通过隔离QA；DAA仍需独立软件任务消费固定版本 |
-| 当前未接通 | DAA上传器/本地可靠ACK到已实现事实provider的接线、SMA新GET→POST/持久消费及业务闭环；后端优先、DAA后续是已选择顺序 |
+| 2026-11-05 尚未接通 | DAA上传器/本地可靠ACK到已实现事实provider的接线、SMA新GET→POST/持久消费及业务闭环；当时的顺序是后端先行，DAA 后续接入 |
 
-2026-11-04只读核对的现行依据如下，不将软件原路径的存在视为启用：
+下表记录 2026-11-04 的只读核对。现行实现与操作见文首链接。
 
-| 当前入口 | 核对到的事实 |
+| 核对入口 | 当时的事实 |
 | --- | --- |
 | [DAA README](../automation-world/data-acquisition-agent/README.zh-CN.md) | 普通 pnpm tauri dev 进入唯一SQLite应用；YAML runtime／直库writer／headless旧入口和普通一次性迁入链已退役，私有迁入记录保留 |
 | [本地 IPC](../automation-world/data-acquisition-agent/src-tauri/src/commands/local_acquisition.rs) | uploadAvailable=false；当前产品不对pending执行可靠上传ACK |
@@ -42,13 +44,13 @@ DAA（Data Acquisition Agent）是现场侧固定 S7 采集程序：管理 PLC �
 | [DAA App](../automation-world/data-acquisition-agent/src/App.vue)及[壳层适配](../automation-world/data-acquisition-agent/src/layouts/AgentLayout.vue) | 已消费CU公共布局并呈现工作台／配置中心子页面；A阶段及后续原生修订证据各自保留 |
 | [SMA README](../automation-world/semantic-mapping-agent/README.zh-CN.md) | 当前为Rust/SQLite配置与纯预览，正常投递关闭；可靠输入/checkpoint/outbox和新源身份适配仍属后续 |
 
-已有 raw/latest 表或查询 API 不证明新幂等接收、条件推进和安全增量 feed 已具备。[Projection 输入解析](../backend/projection/input_resolver.py)当前直接读取 `decoded_payload[point_name]` 标量；嵌套自描述体并不天然兼容。其版本适配/迁移留 Backend 任务。本设计不批准 Backend/SMA 代码、数据库、依赖或现场动作，也不引入 Celery、Redis、AWB、中央配置或共享可写库。
+早期 Projection 输入解析器 `backend/projection/input_resolver.py` 通过 `decoded_payload[point_name]` 读取标量。现有 raw/latest 路径仅表明当时具备对应查询。当前样本和逐点标识的格式见 [PLC 事实 v2](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md)。本设计不批准 Backend/SMA 代码、数据库、依赖或现场动作，也不引入 Celery、Redis、AWB、中央配置或共享可写库。
 
 <a id="overview"></a>
 
 ## 2. 总体组件与数据流
 
-以下是沿用原组件、补齐 UI/IPC 边界的目标图；不冻结命令名、事件名、文件拆分或正式 schema。
+下图保留 2026-11-05 设计阶段的目标链路与 UI/IPC 边界。现行工程链路见 [AW 运行原理](AIIS_AW_Runtime_Design.md#2-职责边界)。
 
 ```mermaid
 flowchart LR

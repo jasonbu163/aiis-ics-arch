@@ -9,7 +9,9 @@
 
 [中文版本](README.zh-CN.md)
 
-`contracts/` is the project-level contract hub for cross-role and cross-process development.
+`contracts/` is the shared contract hub for Platform World (PW), Automation World (AW), and AI World (AIW). It also covers integration between independently delivered applications and with third parties, such as flow JSON exchanged between Field Flow Studio and Field Flow within AW.
+
+Contracts describe interfaces, file formats, and behavior, together with their providers, consumers, versions, verification status, and authoritative implementation.
 
 It records:
 
@@ -93,9 +95,9 @@ Historical write snapshots cover [meter-first v1](published/http-api/energy-regi
 
 [Quality results v1](published/http-api/quality-results-v1/README.md) contains the independent structured result, local-field and trusted-network integration contract, with synthetic requests and a source OpenAPI snapshot.
 
-## CA to Field Flow candidate
+## Field Flow Studio to Field Flow candidate
 
-[Flow JSON v1](demands/ca-field-flow-v1/README.md) records CA's candidate wire format, semantic digest, and vectors. Field Flow acceptance is pending.
+[Flow JSON v1](demands/ca-field-flow-v1/README.md) records Field Flow Studio's candidate wire format, semantic digest, and vectors. Field Flow acceptance is pending.
 
 [Energy meter management v1](published/http-api/energy-meters-v1/README.md) documents the authenticated meter catalog, creation, and partial updates.
 

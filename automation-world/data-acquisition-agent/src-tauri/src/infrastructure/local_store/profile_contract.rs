@@ -1,4 +1,4 @@
-//! 新profile原字节凭据、静态DDL指纹及持锁受控恢复；不认证、不认领既有资料。
+//! Profile 原字节凭据、macOS 冷重开及持锁受控恢复；不认证、不认领既有资料。
 use super::{schema, unsupported};
 use crate::domain::{
     business_time, facts_canonical as pf,
@@ -402,9 +402,33 @@ pub(super) fn cold_materials(s: &Snapshot) -> LocalResult<()> {
     }
     Ok(())
 }
+/// 仅用于已通过 cold_materials 的快照。存在 rollback journal 时沿用严格设备号。
+fn allows_historical_device_drift(s: &Snapshot) -> bool {
+    cfg!(target_os = "macos")
+        && s.get(CREDENTIAL).is_some()
+        && !s.files.iter().any(|m| m.name.ends_with("-journal"))
+}
+
 pub(super) fn bind(c: &Contract, s: &Snapshot) -> LocalResult<()> {
-    if s.profile_identity.as_ref() != Some(&c.profile_identity)
-        || s.store_identity.as_ref() != Some(&c.store_identity)
+    bind_with_device_policy(c, s, false)
+}
+
+fn bind_with_device_policy(
+    c: &Contract,
+    s: &Snapshot,
+    allow_device_drift: bool,
+) -> LocalResult<()> {
+    let matches = |recorded: &Identity, current: &Identity| {
+        recorded.ino == current.ino && (allow_device_drift || recorded.dev == current.dev)
+    };
+    if !s
+        .profile_identity
+        .as_ref()
+        .is_some_and(|current| matches(&c.profile_identity, current))
+        || !s
+            .store_identity
+            .as_ref()
+            .is_some_and(|current| matches(&c.store_identity, current))
         || s.store_mode != 0o700
     {
         return Err(invalid());
@@ -412,7 +436,7 @@ pub(super) fn bind(c: &Contract, s: &Snapshot) -> LocalResult<()> {
     for expected in &c.stores {
         let file = s.get(&expected.file_name).ok_or_else(invalid)?;
         let h = &file.header;
-        if file.stat.identity != expected.file_identity
+        if !matches(&expected.file_identity, &file.stat.identity)
             || file.stat.links != 1
             || h.len() != 100
             || &h[..16] != b"SQLite format 3\0"
@@ -659,6 +683,7 @@ pub(super) fn admit(dir: &Path) -> LocalResult<super::LockedProfile> {
     }
     let mut before = capture(dir)?;
     cold_materials(&before)?;
+    let allow_device_drift = allows_historical_device_drift(&before);
     let mut credential = before
         .get(CREDENTIAL)
         .map(|m| decode(&m.small, &before.profile, &before.store))
@@ -668,7 +693,7 @@ pub(super) fn admit(dir: &Path) -> LocalResult<super::LockedProfile> {
         return Err("profile_identity_unsupported".into());
     }
     if let Some(c) = &credential {
-        bind(c, &before)?;
+        bind_with_device_policy(c, &before, allow_device_drift)?;
     }
     let probe = super::inspect_sql(dir);
     let failed_role = match &probe {
@@ -821,7 +846,7 @@ pub(super) fn admit(dir: &Path) -> LocalResult<super::LockedProfile> {
         }
         // 全检义务来自本次preflight/初始化的原凭据，绝不按当前marker重新决定。
         if let Some(c) = credential.as_ref() {
-            bind(c, &baseline)?;
+            bind_with_device_policy(c, &baseline, allow_device_drift)?;
             if c.instance_id != instance {
                 return Err(invalid());
             }
@@ -912,7 +937,7 @@ pub(super) fn upgrade_reporting(dir: &Path) -> LocalResult<()> {
     db.close().map_err(|(_, e)| super::sql_error(e))?;
     let original = schema::runtime_v4_sql();
     if let Some(c) = contract.as_ref() {
-        bind(c, &before)?;
+        bind_with_device_policy(c, &before, allows_historical_device_drift(&before))?;
         if c.stores[1].schema_fingerprint != schema::fingerprint(&actual)? {
             return Err("profile_upgrade_incomplete".into());
         }
@@ -996,7 +1021,7 @@ pub(super) fn upgrade_reporting_switches(dir: &Path) -> LocalResult<()> {
     let actual = schema::runtime_v4_schema(&db)?;
     db.close().map_err(|(_, e)| super::sql_error(e))?;
     if let Some(c) = contract.as_ref() {
-        bind(c, &before)?;
+        bind_with_device_policy(c, &before, allows_historical_device_drift(&before))?;
         if c.stores[1].schema_fingerprint != schema::fingerprint(&actual)? {
             return Err("profile_upgrade_incomplete".into());
         }

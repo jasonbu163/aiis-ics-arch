@@ -12,7 +12,7 @@ import PostResultDetails from "./PostResultDetails.vue";
 import PreviewSources from "./PreviewSources.vue";
 import SmaDialog from "./SmaDialog.vue";
 
-const props = defineProps<{ mappingId?: string | null; target?: TargetApiConfiguration | null; ioEnabled: boolean }>();
+const props = defineProps<{ mappingId?: string | null; target?: TargetApiConfiguration | null; native: boolean }>();
 const emit = defineEmits<{ result: [id: string, result: PostResult] }>();
 const open = defineModel<boolean>({ required: true });
 const sending = defineModel<boolean>("sending", { default: false });
@@ -57,7 +57,7 @@ watch(open, shown => {
   if (props.mappingId) void generate();
 }, { flush: "post" });
 
-watch([currentRevision, () => props.mappingId, () => props.target?.id, () => props.ioEnabled, values, included], () => {
+watch([currentRevision, () => props.mappingId, () => props.target?.id, () => props.native, values, included], () => {
   if (!open.value || sending.value || (!preview.value && !busy.value)) return;
   invalidate();
   stale.value = true;
@@ -107,7 +107,7 @@ async function generate() {
 
 async function send() {
   const prepared = preview.value;
-  if (!open.value || !prepared?.token || !prepared.request || sending.value || busy.value || !props.ioEnabled
+  if (!open.value || !prepared?.token || !prepared.request || sending.value || busy.value || !props.native
       || prepared.revision !== currentRevision.value) return;
   const id = props.target?.id ?? props.mappingId;
   if (!id) return;
@@ -135,7 +135,7 @@ async function send() {
     <p v-if="busy" role="status">{{ ui.loading }}</p>
     <template v-if="!result">
       <p>{{ ui.previewHelp }}</p>
-      <p v-if="!ioEnabled" class="hint">{{ ui.httpDisabled }}</p>
+      <p v-if="!native" class="hint">{{ ui.desktopRequired }}</p>
       <div v-if="target?.parameterSchema.length" class="http-form-grid">
         <div v-for="parameter in target.parameterSchema" :key="parameter.parameterKey" class="field">
           <label v-if="!parameter.required" class="http-checkbox">
@@ -169,7 +169,7 @@ async function send() {
         {{ stale || preview ? ui.generatePreview : ui.preview }}
       </ConsoleActionButton>
       <ConsoleActionButton v-if="!result && (preview?.token || sending)" tone="primary"
-        :loading="sending" :disabled="!preview?.token || !preview?.request || !ioEnabled" @click="send">{{ ui.sendOnce }}</ConsoleActionButton>
+        :loading="sending" :disabled="!preview?.token || !preview?.request || !native" @click="send">{{ ui.sendOnce }}</ConsoleActionButton>
     </template>
   </SmaDialog>
 </template>

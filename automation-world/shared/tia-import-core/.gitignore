@@ -1,0 +1,6 @@
+/target/
+/outputs/
+*.db
+*.sqlite
+*.sqlite3
+!/fixtures/names.db

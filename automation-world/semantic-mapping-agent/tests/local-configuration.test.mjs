@@ -21,11 +21,10 @@ async function fixture(run, options = {}) {
  globalThis.fetch=async(...args)=>{fetches++;if(options.fetch)return options.fetch(...args);throw new Error('Unexpected external request');};
  globalThis.window={dispatchEvent:event=>{events.push(event.type);return true;},localStorage:{getItem:()=>JSON.stringify({scheme:'http',host:'old.invalid',port:9999})},__TAURI_INTERNALS__:{invoke:async(command,args)=>{
   calls.push({command,args:structuredClone(args)});
-  if(command==='load_app_defaults')return{backendBaseUrl:'http://environment.invalid:9900',externalIoEnabled:Boolean(options.ioEnabled),configurationSource:'memory-fixture'};
+  if(command==='load_app_defaults')return{backendBaseUrl:'http://environment.invalid:9900',configurationSource:'memory-fixture'};
   if(command==='load_local_configuration')return structuredClone(snapshot);
   if(command==='export_local_configuration')return JSON.stringify({format:'aiis.sma.configuration',schemaVersion:1,document:snapshot.document});
   if(command==='save_collection_fact_file')return true;
-  if(command==='check_external_io'){if(!options.ioEnabled)throw new Error('SMA_EXTERNAL_IO_DISABLED');return;}
   if(command==='change_local_configuration'){if(args.expectedRevision!==snapshot.revision)throw new Error('SMA_CONFIGURATION_CONFLICT');snapshot={...snapshot,revision:snapshot.revision+1,document:{...snapshot.document,...(args.intent.kind==='connection'?{connection:args.intent.payload}:{})}};return structuredClone(snapshot);}
   if(command==='preview_local_configuration')return{token:'fixture',expectedRevision:snapshot.revision,createdKeys:[],updatedKeys:[],unchangedKeys:[],deletedKeys:[],errors:[]};
   if(command==='apply_local_configuration'){if(args.expectedRevision!==snapshot.revision)throw new Error('SMA_CONFIGURATION_CONFLICT');return structuredClone(snapshot);}
@@ -112,7 +111,7 @@ test('draft OpenAPI test leaves the saved connection, catalog, selections and re
   assert.deepEqual(requests,[{url:'http://fixture.invalid:8081/openapi.json',redirect:'error'}]);
   assert.equal(fetches(),1);assert.deepEqual(state(),before);assert.deepEqual(events,[]);
   assert.equal(calls.some(call=>call.command==='change_local_configuration'),false);stop();
- },{connection:{scheme:'http',host:'saved.invalid',port:9000},ioEnabled:true,fetch:async(url,options)=>{
+ },{connection:{scheme:'http',host:'saved.invalid',port:9000},fetch:async(url,options)=>{
   requests.push({url,redirect:options.redirect});return Response.json({openapi:'3.1.0',paths:{}});
  }});
 });
@@ -126,7 +125,7 @@ test('draft address validation rejects host injection and invalid ports before f
  for(const port of [0,65536,3.5,'']) await assert.rejects(testBackendDraftOpenApi({scheme:'http',host:'fixture.invalid',port}),/BACKEND_PORT_INVALID/);
  await assert.rejects(testBackendDraftOpenApi({scheme:'ftp',host:'fixture.invalid',port:80}),/BACKEND_ADDRESS_INVALID/);
  assert.equal(fetches(),0);
-},{ioEnabled:true}));
+}));
 
 test('materials catalog preview retains the existing saved-connection request behavior',()=>{
  const requests=[];
@@ -136,7 +135,7 @@ test('materials catalog preview retains the existing saved-connection request be
   assert.deepEqual(requests,[{url:'http://saved.invalid:9000/openapi.json',redirect:undefined}]);
   assert.ok(store.catalogPreview.value);assert.equal(calls.at(-1).command,'preview_local_configuration');
   assert.deepEqual(state(),before);
- },{connection:{scheme:'http',host:'saved.invalid',port:9000},ioEnabled:true,fetch:async(url,options)=>{
+ },{connection:{scheme:'http',host:'saved.invalid',port:9000},fetch:async(url,options)=>{
   requests.push({url,redirect:options.redirect});return Response.json({openapi:'3.1.0',paths:{}});
  }});
 });
@@ -157,7 +156,7 @@ test('a stale OpenAPI response cannot overwrite a later test after an address ch
   pending[0](Response.json({openapi:'3.0.1',paths:{}}));await first;
   assert.equal(view.testStatus,'connected');assert.equal(view.backendOpenApiResult.openApiVersion,'3.1.0');
   assert.equal(view.testTarget,'http://fixture.invalid:8081/openapi.json');assert.deepEqual(state(),before);assert.deepEqual(events,[]);stop();
- },{ioEnabled:true,fetch:()=>new Promise(resolve=>pending.push(resolve))});
+ },{fetch:()=>new Promise(resolve=>pending.push(resolve))});
 });
 
 test('test feedback and explicit offline save preserve the observed revision and conflicting draft',()=>{
@@ -173,16 +172,15 @@ test('test feedback and explicit offline save preserve the observed revision and
   advance();await view.saveBackendConnection();assert.equal(view.saveStatus,'failed');assert.equal(view.saveMessage,labels.localConfigurationConflict);
   assert.equal(view.backendProfile.host,'fixture.invalid');assert.equal(state().revision,1);
   assert.equal(calls.filter(call=>call.command==='change_local_configuration').at(-1).args.expectedRevision,0);stop();
- },{connection:{scheme:'http',host:'saved.invalid',port:9000},ioEnabled:true,fetch:async()=>{
+ },{connection:{scheme:'http',host:'saved.invalid',port:9000},fetch:async()=>{
   const response=responses.shift();if(response instanceof Error)throw response;return response;
  }});
 });
 
-test('disabled HTTP can still explicitly save a connection without fetching',()=>fixture(async({server,calls,events,state,fetches})=>{
+test('saving a connection stays offline with native HTTP available',()=>fixture(async({server,calls,events,state,fetches})=>{
  const {getMessages}=await server.ssrLoadModule('/src/locales/index.ts');const labels=getMessages('zh-CN');
  const {default:View}=await server.ssrLoadModule('/src/app/connection/views/ConnectionModuleView.vue');
  const {view,stop}=setupLiveHandlers(View,{labels});view.backendProfile.host='new.invalid';view.backendProfile.port=9001;
- await view.testBackendConnectionOpenApi();assert.equal(view.testMessage,labels.externalIoDisabled);
  await view.saveBackendConnection();assert.equal(view.saveStatus,'saved');assert.equal(state().revision,1);
  assert.deepEqual(state().document.connection,{scheme:'http',host:'new.invalid',port:9001});
  assert.deepEqual(events,['sma-backend-connection-changing','sma-backend-connection-changed']);
@@ -196,7 +194,7 @@ test('draft OpenAPI timeout is reported without writing local configuration',()=
  view.backendProfile.host='fixture.invalid';view.backendProfile.port=8081;
  await view.testBackendConnectionOpenApi();assert.equal(view.testStatus,'failed');assert.equal(view.testMessage,labels.openApiTimeout);
  assert.equal(calls.some(call=>call.command==='change_local_configuration'),false);assert.deepEqual(state(),before);stop();
-},{ioEnabled:true,fetch:(_url,options)=>new Promise((_resolve,reject)=>{
+},{fetch:(_url,options)=>new Promise((_resolve,reject)=>{
  options.signal.addEventListener('abort',()=>reject(new DOMException('Aborted','AbortError')),{once:true});
 })}));
 

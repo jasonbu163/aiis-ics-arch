@@ -43,7 +43,6 @@ impl From<String> for Failure {
 
 impl AcquisitionHttp {
     pub fn new(base: &str) -> Result<Self, Failure> {
-        crate::config::require_external_io()?;
         let base =
             Url::parse(base).map_err(|_| Failure::local("SMA_ACQUISITION_CONNECTION_INVALID"))?;
         if !matches!(base.scheme(), "http" | "https")
@@ -84,7 +83,6 @@ impl AcquisitionHttp {
         query: &[(&str, &str)],
         content: Option<Vec<u8>>,
     ) -> Result<Box<RawValue>, Failure> {
-        crate::config::require_external_io()?;
         let url = self
             .base
             .join(path)

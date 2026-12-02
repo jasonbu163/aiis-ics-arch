@@ -90,3 +90,9 @@ QA 完成记录后已回收上述专用容器及临时卷，删除 QA 专用目�
 - 在 127.0.0.1:3307 的 industrial_level_2_system 使用 READ ONLY 一致性事务，核对 MySQL 8.4.6、UUID SHA-256 前缀 ac2319a3fdc8、+08:00 和 d8f2a4c6b915。调用 stage_snapshot、verify_acq_preserved、verify_obs_preserved，比对保存的 c9、da6 与现场 d8。63 张业务表全部行指纹、DDL、触发器、回执及序列与 d8 归档一致。五处改名、三条样本外键和拆分约束符合阶段预期；原采集历史 107、最新点值 6、来源 3 得以保全。固定截止回填的 107 个事件逐项匹配原历史，两条流及三个守卫触发器匹配。两张回执表均空，下一 ID 各为 266。两份实际启用的 0600 外部 profile 与各自备份逐字节比对，唯一差异为 schemaRevision 从 c9 改为 d8。
 - 运行接口使用 urllib.request 读取 8000 的 OpenAPI，通过既有登录入口取 accessToken，5190 前端入口返回 200。采集 options、latest/browse、使用实际 plcId/dbNumber 的 latest、带上海时区范围的 history 均为 200。11 月 18 日零时至 20 日零时查询返回 total=29。设备、过程和能耗选项均为 200 空列表；管理员实时、过程列表和监控历史返回 200、total=0。指标组、指标配置、卡片及曲线配置均为 200。探索时缺少必填参数的 GET 返回 422；当前无可供关联查询的设备或能耗表计。首次认证探针按 snake_case 读 token 键退出 1，按实际响应 accessToken 重核成功，最终两次端点检查退出 0。
 - 正式现场仅验证现存数据和读取路径。原回执为空，旧请求逐 ID 重放、非空拆分及并发行为沿用上节隔离实测。此次未运行真实生产方写入、正式备份恢复或温区 1 演示。交接 Human Owner 最终验收。
+
+## Human Owner 最终验收
+
+2026-12-02（Asia/Shanghai），Human Owner 在确认范围已列明为 OBS-002 r1 和 OBS-003 r4、依据现有 dev 独立复核结果收尾后，回复原文为「好的，收尾**OBS 终验**」。据此登记 **ARCH-OBS-003 r4** 为 `owner_accepted`。
+
+验收依据为 [r4 返工及正式 dev 切换交接](tasks.md)、本页「ARCH-OBS-003 r4 返工后独立复验」及「r4 正式 dev 切换后独立验证」的 `qa_passed`。隔离复验覆盖非空回执拆分、原 ID、旧请求重放、并发去重和迁移故障恢复。正式 dev 复核确认冻结源码 31/31 匹配、63 张业务表与 d8 归档一致，并核验现存数据及读取接口。真实生产方写入、正式备份恢复和温区 1 演示均在本次验收范围之外。

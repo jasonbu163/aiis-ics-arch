@@ -79,7 +79,7 @@ Human Owner 已批准 r1 A 的开发，B 的精确实现合同尚未批准。PM 
 
 ## 4. A · 界面参考及适配
 
-当前本地审阅原型为 [能耗配置与登记](../../work/energy-registration-review.html)，单价卡位置以 [单价布局](../../work/energy-price-cards-preview.html) 为参照。它们属于本地交互示意，含示例数据；实现和验收以本规格、项目现有组件及真实 API 合同为准。原型中的 B 登记界面只在 B 范围实现后成为真实能力。
+当前本地审阅原型为 [能耗配置与登记](evidence/energy-registration-review.html)，单价卡位置以 [单价布局](evidence/energy-price-cards-preview.html) 为参照。它们属于本地交互示意，含示例数据；实现和验收以本规格、项目现有组件及真实 API 合同为准。原型中的 B 登记界面只在 B 范围实现后成为真实能力。
 
 桌面、窄屏、中英文及明暗主题遵循 [前端设计基线](../../frontend-js/DESIGN.zh-CN.md)。卡头、按钮、表格和弹窗使用项目已有风格，标题和操作随换行可达。模块及现有依赖的 locale 组织须确保能耗模块启用时其页面文案可解析；各可选模块的禁用不能造成活动路由、locale 或注册冲突。项目共享曲线组件被能耗和过程共用时，分别验证两个调用路径。
 

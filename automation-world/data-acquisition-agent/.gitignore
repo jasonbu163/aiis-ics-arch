@@ -1,0 +1,16 @@
+node_modules/
+/dist/
+/dist-ssr/
+/.vite/
+/.eslintcache
+/.stylelintcache
+/logs/
+/outputs/
+*.db
+*.sqlite
+*.sqlite3
+/src-tauri/target/
+/src-tauri/gen/
+!/src-tauri/tests/fixtures/source-import-minimal/minimal.db
+!/src-tauri/tests/fixtures/source-import-multi-db/multi.db
+!/src-tauri/tests/fixtures/source-import-multi-db/layout.db

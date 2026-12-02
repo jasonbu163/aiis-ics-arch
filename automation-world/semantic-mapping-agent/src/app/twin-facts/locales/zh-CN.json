@@ -283,7 +283,6 @@
     "title": "采集 API 手工回环",
     "reload": "读取已保存配置",
     "loadSources": "读取 PLC 和 DB",
-    "httpDisabled": "外部 HTTP 已关闭。启用后才能查询或推送。",
     "material": "已选入的 GET 材料",
     "select": "请选择",
     "sourcePlc": "来源 PLC",

@@ -504,7 +504,7 @@ async fn options_history_selected_oldest_write_once_retry_readback_and_sqlite() 
         assert!(domain::point_data(&[raw(&lreal("invalid", invalid))]).is_err());
     }
     std::fs::write(&env, "SMA_HTTP_ENABLED=false\n").unwrap();
-    assert!(flow::options(&snapshot).await.is_err());
+    assert!(flow::options(&snapshot).await.is_ok());
     assert_eq!(state.lock().unwrap().posted.len(), 3);
 }
 

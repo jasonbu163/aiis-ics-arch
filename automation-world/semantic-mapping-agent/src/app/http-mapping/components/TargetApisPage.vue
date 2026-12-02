@@ -19,7 +19,7 @@ import PostPreviewDialog from "./PostPreviewDialog.vue";
 import PostResultDetails from "./PostResultDetails.vue";
 import SmaDialog from "./SmaDialog.vue";
 
-defineProps<{ ioEnabled: boolean }>();
+defineProps<{ native: boolean }>();
 const ui = useHttpMessages();
 const config = useConfigPage("targetApis");
 const { ready, working, notice, errorMessage, deleteOpen, deleteName } = config;
@@ -159,7 +159,7 @@ function showResult(result: PostResult) { selectedResult.value = result; details
     </HttpTable>
   </ConsoleCard>
 
-  <OpenApiPicker v-model="picker" method="POST" :io-enabled="ioEnabled" @select="selectOperation" />
+  <OpenApiPicker v-model="picker" method="POST" :native="native" @select="selectOperation" />
   <DeleteConfigurationDialog v-model="deleteOpen" :name="deleteName" :busy="working" :error="errorMessage" @confirm="config.remove" />
   <SmaDialog v-model="editor" :title="editingId ? ui.editTarget : ui.newTarget" :error="errorMessage">
     <form ref="form" class="http-stack" @submit.prevent="save">
@@ -209,7 +209,7 @@ function showResult(result: PostResult) { selectedResult.value = result; details
     <template #footer><ConsoleActionButton @click="editor = false">{{ ui.cancel }}</ConsoleActionButton><ConsoleActionButton tone="primary" :loading="working" @click="form?.requestSubmit()">{{ ui.save }}</ConsoleActionButton></template>
   </SmaDialog>
 
-  <PostPreviewDialog v-model="testOpen" v-model:sending="sending" :target="testTarget" :io-enabled="ioEnabled" @result="storeResult" />
+  <PostPreviewDialog v-model="testOpen" v-model:sending="sending" :target="testTarget" :native="native" @result="storeResult" />
   <SmaDialog v-model="detailsOpen" :title="ui.sentResult">
     <PostResultDetails v-if="selectedResult" :result="selectedResult" />
     <template #footer><ConsoleActionButton @click="detailsOpen = false">{{ ui.close }}</ConsoleActionButton></template>

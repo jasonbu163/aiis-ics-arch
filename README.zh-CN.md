@@ -8,11 +8,8 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 
 ```text
 .
-├── backend/       # FastAPI、SQLAlchemy、Alembic 与 Core 模块
-├── backend-dotnet/ # 独立 C# Plan 首期学习切片（无登录）
-├── frontend-js/   # Vue 3 + Vite JavaScript Core 前端
-├── automation-world/ # CA冻结兼容基线与独立DAA/SMA工程
-├── field-flow/    # 开发中的独立现场运行程序
+├── platform-world/ # Python/C# 后端、JavaScript 前端及部署
+├── automation-world/ # DAA、SMA、DS、CU 与 Field Flow Studio / 运行时
 ├── tools/         # 独立的项目级工具
 ├── contracts/     # 根目录 Core 跨运行时合同中心
 ├── docs/          # 跨仓库与流程类长期文档
@@ -21,7 +18,7 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 
 项目仓库使用锁定的源码版本，并按同一垂直模块约定增加自己的模块。本仓库不包含项目业务页面、PLC 点表、客户数据、真实地址、凭据或构建产物。
 
-公共模块允许包含可复用领域 Model、Schema、Service、CRUD 与业务 API；已批准的 [energy 能源单价切片](backend/app/energy/README.zh-CN.md) 属于公共能力。客户专属规则、页面、真实数据与资源仍归消费项目。
+公共模块允许包含可复用领域 Model、Schema、Service、CRUD 与业务 API；已批准的 [energy 能源单价切片](platform-world/backend-python/app/energy/README.zh-CN.md) 属于公共能力。客户专属规则、页面、真实数据与资源仍归消费项目。
 
 ## 源码版本模型
 
@@ -34,31 +31,32 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 ## 运行边界
 
 ```text
-frontend-js -> FastAPI 业务 API -> 所属业务数据库
+frontend-javascript -> FastAPI 业务 API -> 所属业务数据库
 仅供历史参考：旧 control-agent -> 已退役的 Core 快照 / Projection
-当前 DAA：受控 DS/S7 -> 本地 SQLite（阶段 B 已接受）；上传/ACK 未接通
-目标链：DAA -> plc_facts API -> SMA -> typed 业务 API -> 业务记录
+PLC 或 DS -> DAA -> 本机 SQLite -> PW 采集 API（v2）
+HTTP GET 来源 -> SMA 语义映射 -> HTTP POST 目标 API
+Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验待进行）
 ```
 
-当前源码保留[PLC事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md)与[设备、过程和表计 v2](contracts/published/http-api/equipment-observation-v2/README.zh-CN.md)。[v1 合同](contracts/published/http-api/plc-facts-v1/README.zh-CN.md)及其隔离证据保留为历史；当前 Core 撤下 v1 路由、旧快照和 Projection runner，旧 DAA 上传及冻结的直库 control-agent 需分别处理切换。目标采用及 DAA/SMA 接线另行推进，准入保持默认关闭/未采用。SMA已拥有本地SQLite配置与纯预览，当前配置阶段关闭正常投递，见[SMA说明](automation-world/semantic-mapping-agent/README.zh-CN.md)和所属任务。
+当前源码合同包括 [PLC 事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md)与[设备、过程和表计 v2](contracts/published/http-api/equipment-observation-v2/README.zh-CN.md)。[PLC 事实 v1 合同](contracts/published/http-api/plc-facts-v1/README.zh-CN.md)记录已退役的 provider 及其历史范围。[Automation World README](automation-world/README.zh-CN.md)汇总 DAA 的 macOS 受控上报、SMA 的专用 dev GET→POST 验收及 Field Flow 的待验事项。
 
-后端 Registry 只发现声明了启用 manifest 的模块。Registry 负责暴露路由和 metadata，不负责创建数据表；表结构变化必须走显式迁移任务。`control-agent` 始终是独立的运行时和交付边界。
+后端 Registry 只发现声明了启用 manifest 的模块。Registry 负责暴露路由和 metadata，不负责创建数据表；表结构变化必须走显式迁移任务。Field Flow Studio 和各 Field Flow 运行时均为 AW 的独立工程。
 
 前端 route 和 locale 自动发现属于 JavaScript 模板。manifest驱动的路由/菜单/权限装配已通过r3独立QA、待Owner终验，由 [ARCH-FE-001](plans/ARCH-FE-001-frontend-module-auto-assembly/spec.md) 单独跟踪；打包后的数据库设置和 YAML 上传由 [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md) 单独跟踪。
 
 ## 本地验证
 
 ```bash
-cd backend
+cd platform-world/backend-python
 uv sync
 uv run python -m compileall -q app core database projection scripts tests main.py build.py
-uv run pytest -q
+uv run pytest -q -m no_db
 
-cd ../frontend-js
+cd ../frontend-javascript
 pnpm install
 pnpm build
 
-cd ../automation-world/control-agent
+cd ../../automation-world/field-flow-studio
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 ```
@@ -67,11 +65,11 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 
 ## 宿主机源码启动
 
-使用 database-only + `uv run run.py` + `pnpm dev` 时，按[宿主机源码初始化教程](INITIALIZATION.zh-CN.md#宿主机源码开发与-database-only)依次迁移、显式创建登录账号、启动应用。仅开启 bootstrap 配置不会创建账号。
+使用 database-only + `uv run run.py` + `pnpm dev` 时，按[宿主机源码初始化教程](platform-world/deployment/README.zh-CN.md#宿主机源码开发与-database-only)依次迁移、显式创建登录账号、启动应用。仅开启 bootstrap 配置不会创建账号。
 
 ## Docker 表面
 
-`docker-compose.dev.yml` 是固定 project name 为 `aiis-ics-arch-dev` 的源码开发栈：使用 MySQL `8.4.6`，通过 backend/frontend 源码 bind 支持热更新，以一次性 migration 服务执行迁移，并把 public default 均保持关闭的 bootstrap 放在需显式启用的 `bootstrap` profile。
+`platform-world/deployment/docker-compose.dev.yml` 是固定 project name 为 `aiis-ics-arch-dev` 的源码开发栈：使用 MySQL `8.4.6`，通过 backend/frontend 源码 bind 支持热更新，以一次性 migration 服务执行迁移，并把 public default 均保持关闭的 bootstrap 放在需显式启用的 `bootstrap` profile。
 
 
 ## 治理入口
@@ -80,14 +78,14 @@ cargo test --manifest-path src-tauri/Cargo.toml --locked
 
 ## 单机部署
 
-`docker-compose.database-only.yml` 提供独立 MySQL `8.4.6`，供宿主机源码或 prod 使用。`docker-compose.prod.yml` 运行镜像内源码的 backend 与 Nginx，前端只读挂载宿主机预构建的 `frontend-js/dist`；数据库位于该 Compose 项目外。当前统一使用 dev、database-only、prod 三个入口，命令必须通过 `-f` 显式选择。
+`platform-world/deployment/docker-compose.database-only.yml` 提供独立 MySQL `8.4.6`，供宿主机源码或 prod 使用。`platform-world/deployment/docker-compose.prod.yml` 运行镜像内源码的 backend 与 Nginx，前端只读挂载宿主机预构建的 `platform-world/frontend-javascript/dist`；数据库位于该 Compose 项目外。当前统一使用 dev、database-only、prod 三个入口，命令必须通过 `-f` 显式选择。
 
-环境文件、准备步骤、显式迁移、账号初始化、重启和排障见[初始化与部署说明](INITIALIZATION.zh-CN.md#单机部署)。配置校验通过不代表已完成运行部署。
+环境文件、准备步骤、显式迁移、账号初始化、重启和排障见[初始化与部署说明](platform-world/deployment/README.zh-CN.md#单机部署)。配置校验通过不代表已完成运行部署。
 
-AW 的归属、CA冻结、DAA/SMA独立启动与后续边界见 [Automation World](automation-world/README.zh-CN.md)。
+独立的 [C# Plan 首期学习切片](platform-world/backend-csharp/README.zh-CN.md)直接写 MySQL，仅三个 API、无登录，不替代 Python；QA2已通过，实际证据与待Human Owner最终验收的状态归 [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/tasks.md)。
 
-独立 Rust/Python 现场运行程序见 [Field Flow](field-flow/README.zh-CN.md)。Rust 是长期部署 runtime 的建设主线，Python 用于学习与快速原型。FF-001 r4 的两工程均已实现 demo01 本地 HTTP GET → PLC INT 闭环。Fresh-context [QA2](field-flow/plans/FF-001-dual-runtime-demo01/checklist.md)已通过精确[双版本交接](field-flow/plans/FF-001-dual-runtime-demo01/tasks.md)的 AC01–AC15，独立关闭全部三项 Rust QA1 缺陷。历史失败保留，Human Owner 最终验收、现场验证及长期运行验收待定。
+## Automation World
 
-独立的 [C# Plan 首期学习切片](backend-dotnet/README.zh-CN.md)直接写 MySQL，仅三个 API、无登录，不替代 Python；QA2已通过，实际证据与待Human Owner最终验收的状态归 [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/tasks.md)。
+运行原理与操作入口见 [AW 工程文档](automation-world/docs/README.zh-CN.md)，Studio 与各运行时见 [Field Flow 用户手册](automation-world/docs/field-flow-user-guide.zh-CN.md)，当前验证和验收见 [AW 计划](automation-world/PLAN.zh-CN.md)。
 
-[FF-005](field-flow/plans/FF-005-basic-and-advanced-examples/spec.md)基础案例已获Owner接受。[FF-004 r2 A](field-flow/plans/FF-004-plc-json-catalog-and-multi-plc/spec.md)的Rust每PLC JSON/YAML v2及有界多PLC S7 int16调用通过 QA3，并于 2026-11-10 获 Human Owner 最终验收。Modbus结构校验不代表通信、DS导出或Python/C#目录加载已交付；原完整`hold_ack`强收及旧UTC限制继续保留。
+[Platform World](platform-world/README.zh-CN.md)

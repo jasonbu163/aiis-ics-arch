@@ -1,9 +1,9 @@
 Task ID: ARCH-ENERGY-003
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: 交 Human Owner 最终验收
+Handoff: Human Owner 已最终验收。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 
@@ -35,3 +35,9 @@ macOS，backend 项目 uv 环境（Python 3.13）。以下命令均退出 0。�
 独立结论为 qa_passed，AC01–AC07 均通过，无 blocker。正式 dev、生产服务可用性和真实 SMA／CA／FF 现场接入未经验证；本次使用合成数据，真实数据库及服务没有执行变更。等待 Human Owner 最终验收。
 
 已停止 QA 回环服务，移除专属 MySQL 容器 c1a5090ae579、临时 schema、连接凭据及 QA 缓存目录。Development 与协调者日志目录分别为 /private/tmp/aiis-energy003-dev.HUDulA 和 /private/tmp/aiis-energy003-coordinator.8tJqJ2，已完成取证，交协调者回收。
+
+## Human Owner 最终验收（2026-12-02，Asia/Shanghai）
+
+Human Owner 对所选五项已通过 QA 的任务明确回复「这几个验收。」其中包括 ARCH-ENERGY-003 r1。Verification 据此登记为 `owner_accepted`。
+
+本次验收范围为上文 AC01–AC07。正式工作树 18 个文件与交接清单一致，既有独立验证使用合成数据、隔离 MySQL 和回环 HTTP，覆盖最新值、分页历史、鉴权行为及只读一致性。正式 dev 运行状态、生产和真实 SMA／CA／FF 接入均在此次验收证据范围之外。[Development 交接](tasks.md)

@@ -21,8 +21,7 @@ async function withModules(run) {
       if (command === "load_local_configuration") return structuredClone(snapshot);
       if (command === "preview_local_configuration") return { token: "fixture-preview", expectedRevision: snapshot.revision, createdKeys: ["fixture"], updatedKeys: [], unchangedKeys: [], deletedKeys: [], errors: [] };
       if (command === "apply_local_configuration") { snapshot = { ...snapshot, revision: snapshot.revision + 1 }; return structuredClone(snapshot); }
-      if (command === 'load_app_defaults') return { externalIoEnabled: true, backendBaseUrl: 'http://127.0.0.1:19292', configurationSource: 'memory-fixture' };
-      if (command === 'check_external_io') return;
+      if (command === 'load_app_defaults') return { backendBaseUrl: 'http://127.0.0.1:19292', configurationSource: 'memory-fixture' };
       throw new Error(`Unexpected command: ${command}`);
     } } };
   globalThis.fetch = async (url, options = {}) => {

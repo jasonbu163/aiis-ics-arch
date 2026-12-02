@@ -519,6 +519,8 @@ rsync -a \
 
 ## 13. 本地公开前检查
 
+以下为架构提取时的历史目录与检查命令。现行 PW 入口见 [部署指南](../platform-world/deployment/README.zh-CN.md)。
+
 完成架构提取 Development 和验证后，先检查文件名，不读取或打印真实 secret 内容：
 
 ```bash
@@ -703,7 +705,7 @@ aiis-ics-l2-<project-id>::UPGRADE-001
 
 ## 21. Architecture 长期 Docker dev 环境
 
-本节记录本次迁移完成后的长期 Core 开发入口。它使用 `docker-compose.dev.yml`、MySQL `8.4.6`、
+本节记录本次迁移完成后的长期 Core 开发入口。现行命令见 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。它使用 `platform-world/deployment/docker-compose.dev.yml`、MySQL `8.4.6`、
 backend/frontend 源码 bind mount、一次性 migration 服务和 named volumes。该环境用于本地开发，
 不等于 production readiness，也不替代后续 release gate。
 
@@ -725,33 +727,11 @@ Human Owner 将旧 Vibe 环境中的 backend/frontend dev env 复制到 Architec
 
 ### 21.2 首次启动准备
 
-如果真实 dev env 尚不存在，先从 example 创建：
-
-```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch
-cp backend/.env.docker.dev.example backend/.env.docker.dev
-cp frontend-js/.env.docker.dev.example frontend-js/.env.docker.dev
-```
-
-只在本地编辑 `backend/.env.docker.dev` 中的 JWT/MySQL secret。真实 env 不提交 Git，不把值写进
-README、PLAN、3MD、日志或聊天。
-
-可在当前终端定义临时快捷函数：
-
-```bash
-dcdev() {
-  docker compose \
-    --project-name aiis-ics-arch-dev \
-    --env-file backend/.env.docker.dev \
-    -f docker-compose.dev.yml "$@"
-}
-```
-
-该函数只在当前终端有效；新开终端后需要重新定义。
+当前 env 模板、文件作用域和首次准备见 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。
 
 ### 21.3 首次构建和启动
 
-dev Compose 固定使用以下 Docker Desktop 容器显示名：
+ARCH-DEV-001 当时使用以下 Docker Desktop 容器显示名，PW 归位保留这组名称。
 
 ```text
 aiis-ics-arch-dev-mysql
@@ -760,129 +740,19 @@ aiis-ics-arch-dev-backend
 aiis-ics-arch-dev-frontend
 ```
 
-`bootstrap` 是按需 `run --rm` 的临时维护容器，不固定名字。固定容器名意味着同一 Docker daemon
-不能并行启动第二套同名 Architecture dev checkout，也不支持对这四个服务做 Compose scale。
-
-```bash
-dcdev config --quiet
-dcdev build backend frontend
-dcdev up -d mysql
-dcdev up migration
-dcdev up -d backend frontend
-dcdev ps -a
-```
-
-预期状态：
-
-- `mysql`、`backend`、`frontend` 为 healthy；
-- `migration` 为 `exited (0)`，这是一次性迁移服务的正常终态；
-- backend 使用 `http://127.0.0.1:8000`；
-- frontend 使用 `http://127.0.0.1:5190`；
-- MySQL 宿主机开发端口默认为 `3307`。
-
-只修改 `container_name` 时镜像内容没有变化，不需要重新 build。已有 dev 栈应执行：
-
-```bash
-dcdev down --remove-orphans
-dcdev up -d backend frontend
-dcdev ps -a
-```
-
-不要加 `--volumes`；MySQL 数据、backend venv 和 frontend node_modules named volumes 会继续保留。
-
-日志和 HTTP 验证：
-
-```bash
-dcdev logs -f backend frontend
-
-curl -fsS http://127.0.0.1:8000/health
-curl -I http://127.0.0.1:5190/
-curl -i http://127.0.0.1:5190/api/v1/auth/me
-```
-
-`/api/v1/auth/me` 未登录时预期返回 `401 Not authenticated`，它可以证明 Vite `/api` proxy 已到达
-backend。当前 backend health route 是 `/health`；不要用 `/api/v1/health` 的已知 404 判断 proxy 失败。
+`bootstrap` 是按需的一次性维护容器。固定名称使同一 daemon 无法同时运行第二套同名 dev 栈。迁移和启动使用 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。
 
 ### 21.4 日常开发
 
-以后启动 Docker Desktop，进入仓库并重新定义 `dcdev` 后运行：
-
-```bash
-dcdev up -d backend frontend
-dcdev ps -a
-```
-
-- 修改 `backend/` Python 源码后，Uvicorn reload 自动生效；
-- 修改 `frontend-js/` 源码后，Vite HMR 自动生效；
-- 普通源码修改不需要 rebuild；
-- 模块新增、删除、重命名或 manifest 拓扑变化仍应重启对应容器；
-- 新增表、字段、约束或索引仍必须新增 Alembic migration，module registry 不自动建表。
-
-后端依赖变化：
-
-```bash
-dcdev run --rm backend uv sync --frozen --extra dev
-dcdev restart backend
-```
-
-前端依赖变化：
-
-```bash
-dcdev exec frontend pnpm install --frozen-lockfile
-dcdev restart frontend
-```
-
-新增 migration 后：
-
-```bash
-dcdev run --rm migration
-dcdev restart backend
-```
-
-只有 Dockerfile、Python/Node 版本、系统依赖、基础镜像或 ODBC driver 变化时才需要重建：
-
-```bash
-dcdev up -d --build --force-recreate backend frontend
-```
+源码通过 bind mount 使用 Uvicorn reload 和 Vite HMR。依赖、镜像或模块拓扑变更后的操作见 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。模块 Registry 不建表，结构变更需显式迁移。
 
 ### 21.5 可选本地管理员
 
-Architecture public 默认不创建账号。如果需要登录进行本地 UI 开发：
-
-1. 只在被忽略的 `backend/.env.docker.dev` 中设置强本地密码；
-2. 临时把 `ADMIN_BOOTSTRAP_ENABLED` 改为 `True`；
-3. 显式运行一次：
-
-```bash
-dcdev --profile bootstrap run --rm bootstrap
-```
-
-4. 完成后立即把 `ADMIN_BOOTSTRAP_ENABLED` 恢复为 `False`。
-
-不要默认启用 supervisor/operator，也不要把项目权限矩阵复制回 Architecture Core。
+采用 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈) 的显式 bootstrap 步骤。不要默认启用 supervisor/operator，也不要把项目权限矩阵复制回 Architecture Core。
 
 ### 21.6 停止、保留和清空
 
-临时停止并保留全部容器和数据：
-
-```bash
-dcdev stop
-```
-
-删除容器和网络，但保留 MySQL、backend venv、frontend node_modules named volumes：
-
-```bash
-dcdev down --remove-orphans
-```
-
-彻底清空整个本地 dev 环境：
-
-```bash
-dcdev down --volumes --remove-orphans
-```
-
-最后一条会删除本地 MySQL 数据和依赖 volumes，只能在明确需要重置时使用。MySQL volume 建立后，
-仅修改 env 密码不会自动修改数据库内部账号；应通过数据库修改密码，或明确删除 dev volume 后重建。
+采用 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈) 的停止方式并保留命名卷。旧验证曾区分停止服务和重建本地 dev 数据卷。已有 MySQL 卷建立后，仅修改 env 不会自动修改数据库内部账号。
 
 ### 21.7 执行 1.0.0 手工定版前的人工 gate
 

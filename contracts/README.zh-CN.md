@@ -9,7 +9,9 @@
 
 [English Version](README.md)
 
-`contracts/` 是本项目用于跨角色、跨进程开发的项目级契约中枢。
+`contracts/` 是 Platform World（PW）、Automation World（AW）和 AI World（AIW）之间的共享契约入口，也收录独立工程及第三方对接的约定，例如 AW 内 Field Flow Studio 与 Field Flow 之间的流程 JSON。
+
+契约记录接口、文件格式和行为语义，并标明提供方、消费方、版本、验证状态与权威实现。
 
 它记录：
 
@@ -93,9 +95,9 @@ PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读�
 
 [能耗公有读取 v1](published/http-api/energy-public-reads-v1/README.zh-CN.md) 说明最新样本和历史分页的免 Token GET，提供 OpenAPI、合成回包以及 Python 和 SMA 示例。
 
-## CA 到 Field Flow 候选合同
+## Field Flow Studio 到 Field Flow 候选合同
 
-[流程 JSON v1](demands/ca-field-flow-v1/README.zh-CN.md)记录 CA 候选结构、语义摘要和向量。Field Flow 接受门槛待验证。
+[流程 JSON v1](demands/ca-field-flow-v1/README.zh-CN.md)记录 Field Flow Studio 的候选结构、语义摘要和向量。Field Flow 接受门槛待验证。
 
 [能耗表计管理 v1](published/http-api/energy-meters-v1/README.zh-CN.md) 说明登录后管理表计目录、新增和部分更新的接口。
 

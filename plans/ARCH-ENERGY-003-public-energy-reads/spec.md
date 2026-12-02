@@ -19,7 +19,7 @@ Related Task: ARCH-OBS-007、ARCH-OBS-008、ARCH-OBS-010、ARCH-ENERGY-002
 
 提供两条用于 SMA、CA、Field Flow、Python 程序及其他调用方的能耗读取接口。一条取得每个表计／采样组的最新一条样本，另一条按表计和采集时间范围分页读取历史样本。接口沿用本项目响应信封与能耗事实，返回便于直接解析的指标键和值。
 
-Human Owner 于 2026-11-25（Asia/Shanghai）确认 [v5 交互原型](../../work/energy-curves-pricing-review-v5.html)，并明确表示“确认 v5 原型，批准按 STD 修订单价规格并起草能耗曲线设置、公有 GET 规格，先不启动开发。”此前确认两条公有 GET 和公有登记 POST 均免 Token，界面 API 保持登录 Bearer。随后 Human Owner 明确批准 r1，交由 Development 按 STD 实施。
+Human Owner 于 2026-11-25（Asia/Shanghai）确认 [v5 交互原型](../ARCH-ENERGY-002-energy-curve-settings/evidence/energy-curves-pricing-review-v5.html)，并明确表示“确认 v5 原型，批准按 STD 修订单价规格并起草能耗曲线设置、公有 GET 规格，先不启动开发。”此前确认两条公有 GET 和公有登记 POST 均免 Token，界面 API 保持登录 Bearer。随后 Human Owner 明确批准 r1，交由 Development 按 STD 实施。
 
 当前 [ARCH-OBS-010 r1](../ARCH-OBS-010-energy-registered-batch-ingest/checklist.md) 已最终验收，登记来源可通过免 Token POST 写入一包一表或多表。原型的两个公有 GET 目前属于候选合同，不代表已有路由。本任务只读已有能耗表，不新增写入身份或修改采样事实。
 

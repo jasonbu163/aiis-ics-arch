@@ -379,7 +379,6 @@ pub async fn push(
     local: &LocalConfigurationService,
     id: &str,
 ) -> Result<Value, Failure> {
-    crate::config::require_external_io()?;
     let snapshot = local.load()?;
     let item = session.reserve(id, snapshot.revision)?;
     let result = async {

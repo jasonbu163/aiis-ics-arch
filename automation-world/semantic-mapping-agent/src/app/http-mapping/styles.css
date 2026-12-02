@@ -144,6 +144,22 @@
 .http-runtime-side .console-card__body { display: grid; gap: 12px; }
 .http-runtime-side .console-card__title-wrap { flex-wrap: wrap; }
 .http-runtime-side .status-capsule { min-height: 28px; }
+.http-runtime-startup {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--agent-border);
+  border-radius: var(--agent-control-radius);
+}
+.http-runtime-startup p {
+  margin: 4px 0 0;
+  color: var(--agent-text-muted);
+  font-size: 12px;
+}
+.http-runtime-startup .el-switch { flex: none; }
+.http-startup-readiness { white-space: normal; overflow-wrap: anywhere; }
 .http-runtime-metrics {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));

@@ -5,10 +5,9 @@ import { Connection, DataAnalysis, Document, Grid, Link, Operation, Setting, Sha
 import { ElConfigProvider } from "element-plus";
 import zhCn from "element-plus/es/locale/lang/zh-cn";
 import en from "element-plus/es/locale/lang/en";
-import { AgentLayout, AgentSidebar, AgentTopbar, ThemeToggle, LanguageSwitch, StatusCapsule, type NavigationItem } from "@aw-ui";
+import { AgentLayout, AgentSidebar, AgentTopbar, ThemeToggle, LanguageSwitch, type NavigationItem } from "@aw-ui";
 import { ConnectionModuleView, loadAppDefaults } from "./app/connection";
 import { loadLocalConfiguration } from "./app/twin-facts/api/localConfiguration";
-import { externalIoEnabled } from "./app/connection/api";
 import { isTauriRuntime } from "./app/tauri";
 import ConfigurationManagementPanel from "./app/configuration-management/components/ConfigurationManagementPanel.vue";
 import FactSourcesPage from "./app/http-mapping/components/FactSourcesPage.vue";
@@ -27,7 +26,6 @@ const ui = provideHttpMessages(locale);
 const activeId = ref("connection");
 const ready = ref(false);
 const configurationError = ref("");
-const ioEnabled = ref(false);
 const native = isTauriRuntime();
 const navigation = computed<NavigationItem[]>(() => [
   { id: "workbench-group", label: labels.value.navWorkbenchGroup, icon: Connection, children: [
@@ -54,7 +52,6 @@ function select(id: string) {
 onMounted(async () => {
   try {
     await loadAppDefaults();
-    ioEnabled.value = externalIoEnabled();
     if (native) await loadLocalConfiguration();
   } catch (error) {
     configurationError.value = String(error);
@@ -71,7 +68,6 @@ onMounted(async () => {
       <template #topbar>
         <AgentTopbar :title="title" :subtitle="labels.eyebrow" :sidebar-hidden="sidebarHidden" :sidebar-label="sidebarHidden ? labels.expandSidebar : labels.collapseSidebar" @toggle-sidebar="sidebarHidden = !sidebarHidden">
           <template #actions>
-            <StatusCapsule :label="ioEnabled ? labels.httpEnabled : labels.httpDisabled" :tone="ioEnabled ? 'warning' : 'neutral'" />
             <ThemeToggle :theme="theme" :label="theme === 'light' ? labels.switchToDark : labels.switchToLight" @toggle="theme = theme === 'light' ? 'dark' : 'light'" />
             <LanguageSwitch :locale="locale" :zh-label="labels.languageChineseShort" :en-label="labels.languageEnglishShort" :label="labels.languageToggle" @toggle="locale = locale === 'zh-CN' ? 'en-US' : 'zh-CN'" />
           </template>
@@ -80,17 +76,16 @@ onMounted(async () => {
       <section class="sma-content workspace">
         <p v-if="configurationError" class="warning" role="alert">{{ labels.localConfigurationFailed }} {{ configurationError }}</p>
         <p v-if="!native" class="hint io-notice" role="status">{{ ui.desktopRequired }}</p>
-        <p v-else-if="!ioEnabled" class="hint io-notice" role="status">{{ ui.httpDisabled }}</p>
         <p v-if="!ready" role="status">{{ labels.loading }}</p>
         <template v-else>
           <div v-show="activeId === 'connection'"><ConnectionModuleView :labels="labels" /></div>
           <ConfigurationManagementPanel v-if="activeId === 'configuration'" :labels="labels" />
-          <RuntimePage v-else-if="activeId === 'runtime'" :native="native" :io-enabled="ioEnabled" />
-          <FactSourcesPage v-else-if="activeId === 'fact-sources'" :io-enabled="ioEnabled" />
+          <RuntimePage v-else-if="activeId === 'runtime'" :native="native" />
+          <FactSourcesPage v-else-if="activeId === 'fact-sources'" :native="native" />
           <FactPointsPage v-else-if="activeId === 'fact-points'" :native="native" />
-          <TargetApisPage v-else-if="activeId === 'target-apis'" :io-enabled="ioEnabled" />
+          <TargetApisPage v-else-if="activeId === 'target-apis'" :native="native" />
           <ValueRulesPage v-else-if="activeId === 'value-rules'" />
-          <MappingsPage v-else-if="activeId === 'mappings'" :io-enabled="ioEnabled" />
+          <MappingsPage v-else-if="activeId === 'mappings'" :native="native" />
         </template>
       </section>
       <BackToTopButton :label="labels.backToTop" />

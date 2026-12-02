@@ -1,9 +1,9 @@
 Task ID: ARCH-ENERGY-011
 Revision: r1
-Status: draft
+Status: owner_approved
 Owner Role: PM
 Allowed Writers: PM, Human Owner
-Handoff: 提交 Human Owner 批准精确 r1。批准后进入 Development，真实 dev 写入、服务切换和调用方接入另行批准
+Handoff: Human Owner 已批准精确 r1，交 Development 按 STD 实施和自检。正式 dev 采用、真实数据库写入、服务切换和调用方实际接入另行批准
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -99,6 +99,10 @@ SMA 和第三方在可信内网按稳定项目键写入价格、读取各项目�
 
 目标启用前确认三个入口仅从既有可信内网可达。外部调用可改写已有小时单价，接入或回退时先协调发送方停止投递，确认待发送包、已成功请求及含有待确认响应的请求。需要恢复前驱服务时，已提交单价仍由前驱 Web 和小时历史读取。业务更正按核对后的项目和小时进行，数据恢复由 Human Owner 另外批准。
 
-2026-11-30（Asia/Shanghai），Human Owner 确认三条免 Bearer、免登记入口的方向并授权起草 r1。本稿处于 `draft`，提交 Human Owner 按任务 ID 和 Revision 批准实施范围。批准后由 Development 实施和自检，交接后由 fresh-context Verification 独立验证并提交 Human Owner 最终验收。真实 dev 写入、服务切换及调用方上线分别取得授权。
+2026-11-30（Asia/Shanghai），Human Owner 确认三条免 Bearer、免登记入口的方向并授权起草 r1。
+
+2026-12-02（Asia/Shanghai），Human Owner 明确批准：「批准 ARCH-ENERGY-011 r1，按 STD 启动 Development。」获批草案的 SHA-256 为 `bcc9990d03e5bf12254ea001fec0e39a43038a7283130efc07ba0c63f1d7b893`。
+
+Development 按 r1 实施、自检并记录 `developer_handoff`，随后由 fresh-context Verification 独立验证，最终验收由 Human Owner 决定。正式 dev 采用、真实数据库写入、服务切换及 SMA 等调用方实际接入分别取得 Human Owner 授权。
 
 无临时资源。

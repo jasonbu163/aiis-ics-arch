@@ -1,0 +1,14 @@
+node_modules/
+/dist/
+/dist-ssr/
+/.vite/
+/.eslintcache
+/.stylelintcache
+/logs/
+/outputs/
+*.db
+*.sqlite
+*.sqlite3
+/src-tauri/target/
+/examples/source-consumer/dist/
+/src-tauri/logs/

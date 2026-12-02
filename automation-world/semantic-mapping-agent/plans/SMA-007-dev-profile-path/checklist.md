@@ -1,9 +1,9 @@
 Task ID: SMA-007
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
 Allowed Writers: Verification
-Handoff: Verification -> Human Owner 最终验收
+Handoff: Human Owner 已最终验收 SMA-007 r1 QA3 rework-2
 Workflow Mode: STD
 
 # SMA-007 r1 独立验证：首轮 QA
@@ -209,3 +209,7 @@ resolve_profile(None, Some("locked/new-profile".into()), &root, || Ok(root.join(
 未读取或写入用户真实 `.env`、`.local/dev`、默认或已有 profile、其他应用目录；未启动 GUI、监听器、实际 GET/POST、设备或部署。SMA-005 的 GET 由 Human Owner 自测，POST 未授权，SMA-006 仍为草案。未执行平台打包或完整含网络 fixture 的测试套件，也未在本轮运行可能读取工程 `.env` 的前端构建；这些不是对上述实际动作的成功声明。
 
 Verification 自有 `/private/tmp/sma007-qa3.XDfAjP` 留存合成 probe、fixtures 与 target clone；上述记录保留了关键输入和结果，不以临时文件为唯一证据。Verification 不执行资源回收；由协调者在 Human Owner 决定后核对归属、占用与证据依赖，按 canonical workflow 回收任务自有资源，勿影响其他任务及真实数据。
+
+## Owner Acceptance · 2026-12-02
+
+Human Owner 于 2026-12-02（Asia/Shanghai）在当前会话明确回复「验收 011 007 009」，最终验收 **SMA-007 r1 QA3 rework-2**，状态为 `owner_accepted`。验收历史开发 profile 路径及其获批离线范围。七文件二进制 diff 的 SHA-256 为 `a5e007d512fc8b5f1d742336d82ed6cc0618444012247c05f91d665296f0f9f4`。本次记录沿用 QA3 的候选指纹与平台限制，当前源码等价性未经复验。

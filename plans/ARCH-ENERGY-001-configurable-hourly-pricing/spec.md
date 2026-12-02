@@ -17,7 +17,7 @@ Related Task: ARCH-BE-002、ARCH-BE-004、ARCH-OBS-007、ARCH-OBS-008
 
 ## 1. 目标与审阅边界
 
-管理员可以自行维护单价项目，例如电能、工业用水、氢气、氩气或蒸汽。能耗单价页按启用项目生成现价卡片、录入字段和历史列，即使当前查询范围没有该项目的价格，也保留其历史列。一次可以填写一项或多项价格。2026-11-24 Human Owner 确认 [完整交互原型](../../work/energy-management-full-review.html)，并批准按 STD 起草独立规格。2026-11-25 Human Owner 确认 [v5 交互原型](../../work/energy-curves-pricing-review-v5.html)，授权修订单价规格。原型仅为本地审阅参考，实施以本规格为准，示例数据不得进入正式数据。
+管理员可以自行维护单价项目，例如电能、工业用水、氢气、氩气或蒸汽。能耗单价页按启用项目生成现价卡片、录入字段和历史列，即使当前查询范围没有该项目的价格，也保留其历史列。一次可以填写一项或多项价格。2026-11-24 Human Owner 确认 [完整交互原型](evidence/energy-management-full-review.html)，并批准按 STD 起草独立规格。2026-11-25 Human Owner 确认 [v5 交互原型](../ARCH-ENERGY-002-energy-curve-settings/evidence/energy-curves-pricing-review-v5.html)，授权修订单价规格。原型仅为本地审阅参考，实施以本规格为准，示例数据不得进入正式数据。
 
 Human Owner 已批准 r2 范围与按 STD 启动 Development，包含本规格的数据迁移、单项更新及旧接口视图设计。允许编写迁移脚本并在隔离环境验收；本次不授权迁移真实或共享 dev 数据库、切换服务或部署。本任务使用 `backend-arch`、`frontend-ui`、`i18n-workflow` 和 `code-document-indexer`，并依 canonical workflow 执行 Development 与独立 Verification。
 

@@ -173,3 +173,9 @@ Docker inspect 实核 QA1 所载完整容器与镜像 ID、PID 83027、唯一端
 - 配置。对两份实际启用的私有 profile 核对目标 schema、UUID 摘要、唯一 revision、前后整文件指纹、属主／组及 0600。仅反向替换 revision 就准确重建历史指纹，两种正式 loader 均读取新 revision。对 backend .env 的两个有效角色数组各仅补回一个 monitor，在内存中重建完整 preimage 并命中历史指纹，两角色均未获得 energy-consumption-read，settings 与磁盘相同，属主／组与原 0644 一致。初次重建探针遗漏空数组，修正解析后 exit 0。config-locked-window.json 摘要 aec9470571c319eab0e2c8ad047ea95a1c1ccfeb7e14f622f6dc775cf19ad051。前端 .env* 窗口前后指纹一致依据 Development 的同进程采集和比较，QA 另以实际环境运行权限 checker。
 - 已恢复服务。仅通过 urllib 向实际 8000 和 5190 发匿名 GET。/openapi.json 返回 200，有 101 条路径，spec 列出的 22 个旧方法均缺席，所有旧 GET 实际返回 404。新版实时／历史机器接口、发现、表计接口、计划、实绩、PLC Facts 和单价仍注册。九个正式 GET 均在 OpenAPI 中并返回 401，包括设备 observation-options/latest-cards、过程 observation-options/history-curves、integration/metric-definitions，以及能耗 consumption/options、consumption/summary、metric-configs、admin/consumption-samples。5190 首页、Vite 客户端、新版监控 API 模块均 200。首次探针误将单价路径写作 /energy/price，依据现行正式路由修正为 /energy/current 后 exit 0。真实账号正向授权读取及交互界面沿用 QA5 的隔离角色浏览器证据，本轮未登录正式账号、提交业务请求或操控服务。
 - 环境及收尾。Python 3.13.3 / UCD 15.1.0。沿用全量 no_db 基线五项失败（历史 58 表断言、ProcessSpeed 导入和三个 C2 夹具导入），本轮未重跑全套。跨 UCD、生产负载、真实设备／SMA／DAA 和冻结 CA 兼容性仍无现场实测。QA 阻塞项为零。保留任务所属隔离容器、QA 候选与 0700 私有证据目录 /private/tmp/arch-obs-002-r1-dev.vqRvqwhQ，供 Owner 验收及后续资源收尾。外部写入恢复由 Owner 控制。
+
+## Human Owner 最终验收
+
+2026-12-02（Asia/Shanghai），Human Owner 在协调者列明 OBS 终验范围后回复原文「好的，收尾**OBS 终验**」。据此登记 **ARCH-OBS-002 r1** 为 `owner_accepted`。
+
+验收依据为 2026-11-18 的 QA5 与 QA6。QA5 在隔离环境通过 AC01–AC05、AC07；正式源码整合后，QA6 在本机 dev（`127.0.0.1:3307 / industrial_level_2_system`）完成 AC06 只读复验，整体结论为 `qa_passed`。本次终验覆盖 r1 批准的交付及该 dev 切换。终验登记沿用已有证据，两套任务专属测试容器及其卷已由前一会话回收。

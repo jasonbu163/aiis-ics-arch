@@ -15,7 +15,6 @@ pub(crate) async fn sma_test_source(
     state: State<'_, HttpMappingService>,
     source_key: String,
 ) -> Result<SourceTest, String> {
-    crate::config::require_external_io()?;
     state.test_source(&source_key).await
 }
 
@@ -50,10 +49,6 @@ pub(crate) async fn sma_confirm_post(
     state: State<'_, HttpMappingService>,
     token: String,
 ) -> Result<PostResult, String> {
-    if let Err(error) = crate::config::require_external_io() {
-        state.cancel_post(&token);
-        return Err(error);
-    }
     state.confirm_post(&token).await
 }
 
@@ -67,7 +62,6 @@ pub(crate) async fn sma_start_runtime(
     state: State<'_, HttpMappingService>,
     side: SchedulerSide,
 ) -> Result<SchedulerStatus, String> {
-    crate::config::require_external_io()?;
     state.start(side)
 }
 
@@ -82,4 +76,21 @@ pub(crate) fn sma_stop_runtime(
 #[tauri::command]
 pub(crate) fn sma_runtime_status(state: State<'_, HttpMappingService>) -> RuntimeStatus {
     state.status()
+}
+
+#[tauri::command]
+pub(crate) fn sma_load_http_startup(
+    profile: State<'_, crate::config::ResolvedProfile>,
+) -> Result<crate::config::runtime_startup::HttpStartupPreferences, String> {
+    crate::config::runtime_startup::HttpStartupPreferences::load(
+        &profile.http_startup_preferences_path(),
+    )
+}
+
+#[tauri::command]
+pub(crate) fn sma_save_http_startup(
+    profile: State<'_, crate::config::ResolvedProfile>,
+    preferences: crate::config::runtime_startup::HttpStartupPreferences,
+) -> Result<crate::config::runtime_startup::HttpStartupPreferences, String> {
+    preferences.save(&profile.http_startup_preferences_path())
 }

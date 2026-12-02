@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from 'vite';
 
-test('old TSS storage is ignored and all disabled HTTP entry points reject before fetch', async () => {
+test('old TSS storage is ignored and HTTP entry points in ordinary browsers reject before fetch', async () => {
   const storage = new Map([['tss.backend-connection.v1', JSON.stringify({ scheme: 'http', host: 'old-profile.invalid', port: 8144 })]]);
   globalThis.window = { localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) }, dispatchEvent: () => true };
   let requests = 0;
@@ -14,9 +14,9 @@ test('old TSS storage is ignored and all disabled HTTP entry points reject befor
     const connection = await server.ssrLoadModule('/src/app/connection/api/index.ts');
     const facts = await server.ssrLoadModule('/src/app/twin-facts/api/index.ts');
     assert.deepEqual(connection.loadBackendConnectionProfile(), { scheme: 'http', host: '', port: 0 });
-    assert.equal((await connection.loadAppDefaults()).externalIoEnabled, false);
-    await assert.rejects(connection.testBackendOpenApi({ scheme: 'http', host: 'fixture.invalid', port: 9000 }), /SMA_EXTERNAL_IO_DISABLED/);
-    await assert.rejects(connection.managementRequest('/never'), /SMA_EXTERNAL_IO_DISABLED/);
+    assert.equal((await connection.loadAppDefaults()).configurationSource, 'browser-preview');
+    await assert.rejects(connection.testBackendOpenApi({ scheme: 'http', host: 'fixture.invalid', port: 9000 }), /TAURI_RUNTIME_REQUIRED/);
+    await assert.rejects(connection.managementRequest('/never'), /TAURI_RUNTIME_REQUIRED/);
     await assert.rejects(facts.listTargetApiConfigurationsFromBackend(), /SMA_LOCAL_CONFIGURATION_TAURI_REQUIRED/);
     assert.equal(requests, 0);
     await assert.rejects(connection.saveBackendConnectionProfile({ scheme: 'http', host: 'fixture.invalid', port: 9000 }), /SMA_CONFIGURATION_NOT_READY/);

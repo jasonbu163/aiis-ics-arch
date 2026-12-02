@@ -1,9 +1,9 @@
 Task ID: SMA-008
 Revision: r3
-Status: owner_approved
+Status: superseded
 Owner Role: PM
 Allowed Writers: PM, Human Owner
-Handoff: Human Owner 已批准 SMA-008 r3；交 Development 按本规格实施，交接后由 fresh-context Verification 独立验证
+Handoff: Human Owner 已决定归档 SMA-008 r3，结束旧采集写回回环的补测和交接。见第 8 节。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch.aw.sma
@@ -93,3 +93,19 @@ Development 记录必要的前端检查、构建、Rust 检查、定向测试和
 | 2026-11-20 | r3 | Human Owner 明确表示「批准 SMA-008 r3」。批准前规格 SHA-256 为 `4971f0a5f0b455a0786f3c97756ce579e36ac180587463f76e1446e685f2262f`。交 Development 按本规格实施，交接后由 fresh-context Verification 独立验证；批准不代表完成实施、验证或最终验收。 |
 
 Human Owner 另表示「不用隔离吧，直接用dev的接口就行」。本规格按现有 dev HTTP 接口组织联调，是否写入由用户在测试操作时明确执行。r2 原审批及已开始但未交接的开发事实保留；对应实现写入此前在 r3 获批前暂停。
+
+<a id="sma008-historical-disposition"></a>
+
+## 8. Human Owner 历史收尾决定（2026-12-02，Asia/Shanghai）
+
+Human Owner 在本次会话同意归档 SMA-005 r1 和 SMA-008 r3，停止追踪两项旧清单的待补用例。原话如下。
+
+> 005和008都可以撤了收掉是吧。是的话你直接 开始就好。
+
+SMA-008 r3 rework-1 的 QA2 已通过软件与隔离回环检查，关闭两项 REAL 缺陷。AC04 的实际 dev 界面采集样本 POST、回执核对与目标历史回读停在待操作状态，历史结论为 `qa_blocked`，原候选无 Human Owner 最终验收记录。旧清单的回环操作步骤供历史追溯。[历史验证记录](checklist.md)
+
+旧「采集 API 手工回环」写回入口已撤下。现行用例由通用事实来源读取采集接口的 `/latest`，将点值映射到业务 API 后上报。[SMA-001 r3 规格](../SMA-001-cu-integration-and-scope-cleanup/spec.md) · [SMA 操作手册](../../USER_GUIDE.zh-CN.md) · [SMA-001 r3 验收](../SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3)
+
+收尾前顶部为 `Status: owner_approved`，完整 spec 的 SHA-256 为 `6b1244df175941bf1a98136e28603ed40cab6147768e27bd6588eef5698f3d73`。第 1–7 节为原规格和范围批准记录。
+
+收尾前 Handoff 原文为 `Human Owner 已批准 SMA-008 r3；交 Development 按本规格实施，交接后由 fresh-context Verification 独立验证`。

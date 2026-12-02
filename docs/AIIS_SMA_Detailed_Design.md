@@ -1,11 +1,13 @@
 # SMA 语义映射与可靠 API 投递详细设计
 
-**当前状态同步：2026-11-05 · ARCH-DOC-001 r1；事实合同修订：2026-11-04 · ARCH-AW-008 r1；原设计：ARCH-AW-003 r2**
+**文档阶段快照：2026-11-05 · ARCH-DOC-001 r1；事实合同修订：2026-11-04 · ARCH-AW-008 r1；原设计：ARCH-AW-003 r2**
 **效力：目标设计、推荐机制与接口语义草案；不表示已实现或正式协议冻结。**
 
-> **当前状态同步（2026-11-05 · [ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)）：** DAA受控本地阶段B已接受，上传/ACK仍未接通。SMA-002职责清理、003 CU接入已接受；004的Rust/SQLite单配置快照与纯预览通过QA2、待Owner终验，正常manual/start/resume/auto-start投递关闭。Backend事实/八类typed业务provider已通过获批隔离MySQL A+B QA，Owner终验、真实采用及DAA/SMA接线仍独立。FOA命名和SMA/CA合并宿主已由[007 r2](../plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design)替代为DAA/SMA/CA三应用；共享Flow Core/画布/中央管理是可选未来能力，不是近期前置。原任务的批准、失败与QA/接受仍按各自候选保留，本文同步不授予产品或现场接受。
+当前 SMA 的 GET 采集与 POST 上报操作见 [SMA 使用手册](../automation-world/semantic-mapping-agent/USER_GUIDE.zh-CN.md)。[SMA-001 r3](../automation-world/semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3) 已验收专用 dev 环境中的单次上报、同号计划回写和采集／上报双开。
 
-本文与[DAA设计](AIIS_DAA_Detailed_Design.md)配套，原事实需求修订归[ARCH-AW-008 r1](../plans/ARCH-AW-008-stage-c-facts-contract/spec.md)，当前状态同步归[ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)。[共同需求](../contracts/demands/automation-world-facts-integration.zh-CN.md)仍proposed，后续[事实provider](../contracts/published/http-api/plc-facts-v1/README.zh-CN.md)与[业务provider](../contracts/published/http-api/business-integration-v1/README.zh-CN.md)已固定源码合同并通过隔离QA，Owner终验/真实采用待定。当前SMA配置/纯预览已有实现；下述定义漂移、独立调度、checkpoint/outbox和可靠投递是后续机制目标，不能据设计存在声称已交付。
+> **历史状态快照（2026-11-05 · [ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)）：** DAA受控本地阶段B已接受，上传/ACK仍未接通。SMA-002职责清理、003 CU接入已接受；004的Rust/SQLite单配置快照与纯预览通过QA2、待Owner终验，正常manual/start/resume/auto-start投递关闭。Backend事实/八类typed业务provider已通过获批隔离MySQL A+B QA，Owner终验、真实采用及DAA/SMA接线仍独立。FOA命名和SMA/CA合并宿主已由[007 r2](../plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design)替代为DAA/SMA/CA三应用；共享Flow Core/画布/中央管理是可选未来能力，不是近期前置。原任务的批准、失败与QA/接受仍按各自候选保留，本文同步不授予产品或现场接受。
+
+本文配合 [DAA 设计](AIIS_DAA_Detailed_Design.md) 阅读。事实需求修订归 [ARCH-AW-008 r1](../plans/ARCH-AW-008-stage-c-facts-contract/spec.md)，2026-11-05 文档同步归 [ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)。[共同需求](../contracts/demands/automation-world-facts-integration.zh-CN.md)保持 `proposed`，当前采集端点见 [PLC 事实 v2](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md)。下文的定义漂移、双进度和 checkpoint/outbox 等按原设计阶段阅读，已交付能力以 [SMA 计划](../automation-world/semantic-mapping-agent/PLAN.zh-CN.md) 为准。
 
 ## 阅读导航
 
@@ -21,7 +23,7 @@
 <a id="position"></a>
 ## 1. 定位、首版范围和现状证据
 
-SMA（Semantic Mapping Agent）负责将事实映射为业务对象，经所属API/Service校验和事务投递；不连接PLC、不持有业务库凭据或执行业务SQL。当前清理/CU已接受，本地Rust/SQLite配置与纯预览通过QA2待Owner；正常manual/start/resume/auto-start投递拒绝。Backend-held TSS配置已退出正常应用，仅保留来源及显式兼容算法；独立Agent不把Backend Service搬进桌面。
+SMA（Semantic Mapping Agent）负责将事实映射为业务对象，由目标 API 和 Service 校验并落库。2026-11-05 的设计阶段已完成职责清理与 CU 接入，本地 Rust/SQLite 配置与纯预览通过 QA2，当时正常投递关闭。SMA 当前的 GET 采集与 POST 上报见 [SMA README](../automation-world/semantic-mapping-agent/README.zh-CN.md)。
 
 | 层次 | 本文采用的依据 |
 | --- | --- |
@@ -37,13 +39,15 @@ SMA（Semantic Mapping Agent）负责将事实映射为业务对象，经所属A
 | [SMA README](../automation-world/semantic-mapping-agent/README.zh-CN.md) | TSS来源保留；现有配置维护和纯预览由本地SQLite支撑，旧TSS HTTP/lease算法仅用于显式兼容fixture，不作fallback |
 | [API 材料 store](../automation-world/semantic-mapping-agent/src/app/twin-facts/store/apiMaterials.ts) | 本地保存OpenAPI目录/入选材料，支持本地JSON导入/预览/应用和显式受门禁HTTP刷新；连接/材料/目标/规则/映射以Rust/SQLite为唯一业务权威 |
 | [managed runtime](../automation-world/semantic-mapping-agent/src-tauri/src/domain/runtime/mod.rs) | 旧runtime算法保留为兼容fixture；正常执行入口已拒绝，不提供持久feed/checkpoint/outbox恢复 |
-| [Projection 输入解析](../backend/projection/input_resolver.py) | 按 `decoded_payload[point_name]` 直接取标量，不能直接消费新嵌套 points；适配归 Backend |
-| [projection-mapping README](../tools/plc/projection-mapping/README.zh-CN.md) / [PLAN](../tools/plc/projection-mapping/PLAN.zh-CN.md) | 工程准备/显式复核映射材料，不推断业务表、不写业务库、不接 PLC runtime；另有显式只读导出数据库 schema 能力，不是运行时 SMA |
+| 旧 Projection 输入解析器 `backend/projection/input_resolver.py` | 在旧方案中按 `decoded_payload[point_name]` 读取标量。当前样本与点位标识见 [PLC 事实 v2](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md)。 |
+| [退役 projection-mapping README](https://github.com/jasonbu163/aiis-ics-arch/blob/2b4c529bb2980e8a57655834ea8216c3fcda5173/tools/plc/projection-mapping/README.zh-CN.md) / [PLAN](https://github.com/jasonbu163/aiis-ics-arch/blob/2b4c529bb2980e8a57655834ea8216c3fcda5173/tools/plc/projection-mapping/PLAN.zh-CN.md) | 工程准备/显式复核映射材料，不推断业务表、不写业务库、不接 PLC runtime；另有显式只读导出数据库 schema 能力，不是运行时 SMA |
 
 TSS 提供交互参考，Projection 提供已有职责/迁移参照，工具提供离线材料；它们的存在不证明本文新闭环已接通。本轮只交付文档，不取实际 OpenAPI、不调用任何项目 HTTP API、不迁移或退役旧实现。
 
 <a id="overview"></a>
 ## 2. 总体链路与模块职责
+
+下图保留 2026-11-05 设计阶段的链路与进度。现行工程链路见 [AW 运行原理](AIIS_AW_Runtime_Design.md#2-职责边界)。
 
 ```mermaid
 flowchart LR
@@ -115,7 +119,7 @@ flowchart LR
 
 已实现provider匿名读取为GET `/api/v1/integration/plc-facts/latest`及`/history`，目录从latest查询投影，不增第三个必需读取接口。正式provider字段/分页已固定，SMA仍需实施适配，既有管理／前端API认证、权限分组与数据范围保留。SMA不依赖内部表名；points按pointId保留身份及原定义／值／质量。组跨DB完整性仍由manifest／全部片证明。latest逐点须关联原sampleId、来源代次／序号及定义版本，聚合不丢来源；失败保留定义和缺值／原因，不能补0。
 
-points 的 pointId 键是身份数据，snake/camel 字段转换不能改写它；Backend 当前 [common serializer](../backend/common/response.py)递归转换字典键，新事实provider已实现原样键输出；SMA适配亦须preserve mapping keys。SMA 不能再自行转换这些键或按改写后名称绑定；Backend provider隔离QA已核；SMA后续客户端接线仍另项。
+points 的 `pointId` 键是身份数据。平台的[公共响应序列化器](../platform-world/backend-python/common/response.py)与采集 API 的点位键语义分别见源码和 [PLC 事实 v2](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md)。SMA 应按上游原始键绑定点位。
 
 Backend 在查询时投影/合并目录，不另持久无值 pointCatalog。同 PLC/DB 的组 A 上传 point-1、组 B 上传 point-2，目录应合并两个；读取失败/包缺点不是删除，明确停用/删除依有效成员声明。目录不保证发现未采集或未上报的 TIA 字段，SMA 不请求 DAA 全结构来暗建另一个永久目录。
 
@@ -348,7 +352,7 @@ DAA 到期补传明确拒绝不假 ack，本地未确认仍保护且满额可停
 <a id="migration"></a>
 ## 14. 兼容、单 writer 切换与回退
 
-当前正常应用配置权威为本地Rust/SQLite单快照；Backend-held TSS是来源及显式兼容fixture。若未来批准旧材料导入，先列身份/定义/目标/材料差异，经审核显式导入；不自动迁入、双向同步或静默采用profile。projection-mapping是工程准备／审核工具，可显式只读导出schema；[数据库模块](../tools/plc/projection-mapping/src-python/core/database.py)读取information_schema，[CLI](../tools/plc/projection-mapping/src-python/cli/commands.py)注册操作。它不承担常驻事实消费、业务写库或PLC runtime，也不自动推断业务表；SMA运行时仍只走公开HTTP，本轮未运行工具。
+当前正常应用配置权威为本地Rust/SQLite单快照；Backend-held TSS是来源及显式兼容fixture。若未来批准旧材料导入，先列身份/定义/目标/材料差异，经审核显式导入；不自动迁入、双向同步或静默采用profile。退役的 projection-mapping 曾用作工程准备／审核工具，可显式只读导出schema；[数据库模块](https://github.com/jasonbu163/aiis-ics-arch/blob/2b4c529bb2980e8a57655834ea8216c3fcda5173/tools/plc/projection-mapping/src-python/core/database.py)读取information_schema，[CLI](https://github.com/jasonbu163/aiis-ics-arch/blob/2b4c529bb2980e8a57655834ea8216c3fcda5173/tools/plc/projection-mapping/src-python/cli/commands.py)注册操作。它不承担常驻事实消费、业务写库或PLC runtime，也不自动推断业务表；SMA运行时仍只走公开HTTP，本轮未运行工具。
 
 Backend 的旧 `decoded_payload[point_name]` 标量字典需显式适配新嵌套 points，定版本/兼容读取/历史数据语义后才联调。不能把新包塞给旧 Projection 并声称兼容。DAA 事实接口只写事实，SMA 业务目标另经公开 API/Service，不能让事实 API 顺便写业务表。
 

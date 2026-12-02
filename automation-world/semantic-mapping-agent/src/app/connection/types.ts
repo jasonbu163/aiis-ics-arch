@@ -3,7 +3,7 @@
  * Description: Connection and current-state interaction contracts.
  * Main Features: Types app defaults, database checks, normalized all-method OpenAPI catalog entries, and state rows.
  */
-export interface AppDefaults { backendBaseUrl: string; externalIoEnabled: boolean; configurationSource: string }
+export interface AppDefaults { backendBaseUrl: string; configurationSource: string }
 
 export interface BackendConnectionProfile {
   scheme: "http" | "https";

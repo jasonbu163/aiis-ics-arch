@@ -9,7 +9,7 @@ import { useHttpMessages } from "../messages";
 import { describeError, matchesFilter } from "../ui";
 import SmaDialog from "./SmaDialog.vue";
 
-const props = defineProps<{ method: "GET" | "POST"; ioEnabled: boolean }>();
+const props = defineProps<{ method: "GET" | "POST"; native: boolean }>();
 const emit = defineEmits<{ select: [operation: BackendOpenApiOperation, baseUrl: string] }>();
 const open = defineModel<boolean>({ required: true });
 const ui = useHttpMessages();
@@ -83,7 +83,7 @@ function select() {
 <template>
   <SmaDialog v-model="open" :title="ui.openApiTitle" :error="error">
     <div class="http-main-actions">
-      <ConsoleActionButton :loading="busy" :disabled="!ioEnabled || !configuredAddress" @click="fromConnection">{{ ui.openApiConnection }}</ConsoleActionButton>
+      <ConsoleActionButton :loading="busy" :disabled="!native || !configuredAddress" @click="fromConnection">{{ ui.openApiConnection }}</ConsoleActionButton>
       <ConsoleActionButton :disabled="busy" @click="input?.click()">{{ ui.openApiFile }}</ConsoleActionButton>
       <input ref="input" type="file" accept=".json,application/json" class="facts-file-input" @change="fromFile">
     </div>

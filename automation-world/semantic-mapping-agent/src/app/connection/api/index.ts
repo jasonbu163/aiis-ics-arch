@@ -17,21 +17,19 @@ const OPENAPI_REQUEST_TIMEOUT_MS = 5000;
 const OPENAPI_HTTP_METHODS = ["get", "put", "post", "delete", "options", "head", "patch", "trace"] as const;
 const MAX_OPENAPI_TEMPLATE_DEPTH = 8;
 
-let defaults: AppDefaults = { backendBaseUrl: "", externalIoEnabled: false, configurationSource: "browser-preview" };
+let defaults: AppDefaults = { backendBaseUrl: "", configurationSource: "browser-preview" };
 export async function loadAppDefaults(): Promise<AppDefaults> {
   if (isTauriRuntime()) defaults = await invokeCommand<AppDefaults>("load_app_defaults");
   return defaults;
 }
-export function externalIoEnabled(): boolean { return defaults.externalIoEnabled; }
-export async function requireExternalIo(): Promise<void> {
-  if (isTauriRuntime()) await invokeCommand("check_external_io");
-  else if (!defaults.externalIoEnabled) throw new Error("SMA_EXTERNAL_IO_DISABLED");
+export function requireDesktopRuntime(): void {
+  if (!isTauriRuntime()) throw new Error("TAURI_RUNTIME_REQUIRED");
 }
 
-/** HTTP management uses the saved Backend profile in both WebView and browser. */
+/** HTTP management uses the saved Backend profile in the desktop WebView. */
 export async function managementRequest<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
   if (options.method && options.method !== "GET") throw new Error("SMA_LOCAL_CONFIGURATION_EXECUTION_NOT_AVAILABLE");
-  await requireExternalIo();
+  requireDesktopRuntime();
   const baseUrl = formatBackendBaseUrl(loadBackendConnectionProfile());
   const controller = new AbortController();
   const timer = globalThis.setTimeout(() => controller.abort(), 12000);
@@ -66,14 +64,14 @@ export async function saveBackendConnectionProfile(profile: BackendConnectionPro
 export async function testBackendOpenApi(
   profile: BackendConnectionProfile,
 ): Promise<BackendOpenApiResult> {
-  await requireExternalIo();
+  requireDesktopRuntime();
   return requestBackendOpenApi(formatBackendBaseUrl(profile), false);
 }
 
 /** The connection page probes a draft without following redirects. */
 export async function testBackendDraftOpenApi(profile: BackendConnectionProfile): Promise<BackendOpenApiResult> {
   const baseUrl = formatBackendOpenApiBaseUrl(profile);
-  await requireExternalIo();
+  requireDesktopRuntime();
   return requestBackendOpenApi(baseUrl, true);
 }
 

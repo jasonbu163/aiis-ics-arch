@@ -15,7 +15,7 @@ Console UI（CU）是轻量 Tauri 设计工作台与可复用 Vue / TypeScript /
 - `src-tauri/`：只负责窗口启动，无业务命令处理器或工业配置读取器。
 - [source-consumer](examples/source-consumer/README.zh-CN.md)：独立最小 Vue/Vite 应用与源码消费教程，由 [CU PLAN](PLAN.zh-CN.md) 管理。
 
-CU 来源于 CA 源码副本，本次已移除可执行 PLC/数据库/headless 逻辑、样例 YAML/env、驱动 features、工业脚本及专属依赖。[CA](../control-agent/README.zh-CN.md)、DAA、SMA 均为独立工程，CU 不改变它们的实现或职责。CU 不读取工业配置、不采集数据、不保存业务配置；`cu.theme` 和 `cu.locale` 持久化 UI 偏好，下述独立版本化草稿仅保存样式值；不迁移旧 Agent 键。
+CU 来源于 CA 源码副本，本次已移除可执行 PLC/数据库/headless 逻辑、样例 YAML/env、驱动 features、工业脚本及专属依赖。[CA](../field-flow-studio/README.zh-CN.md)、DAA、SMA 均为独立工程，CU 不改变它们的实现或职责。CU 不读取工业配置、不采集数据、不保存业务配置；`cu.theme` 和 `cu.locale` 持久化 UI 偏好，下述独立版本化草稿仅保存样式值；不迁移旧 Agent 键。
 
 ## 运行与构建
 

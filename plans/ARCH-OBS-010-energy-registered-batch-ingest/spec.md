@@ -19,7 +19,7 @@ Related Task: ARCH-OBS-007、ARCH-OBS-008、ARCH-ACQ-007
 
 在「能耗管理 → 配置管理」增加写入登记，让已登记且启用的发送方使用一个免 Token 的 HTTP POST 一次提交多个表计的能耗样本。沿用现有表计指标配置、能耗样本和统计计算。Web 使用登录用户 Bearer；发送方可以是 SMA、脚本或第三方，不区分产品类型。一个请求采用整包校验、一个事务提交和逐项回执。
 
-Human Owner 于 2026-11-24 确认[能耗原型](../../work/energy-management-full-review.html)并授权按 STD 起草规格，随后明确批准本任务精确 r1 启动 Development。原型中的示例数据和临时交互不构成接口实现；本文件定义获批合同和验收。
+Human Owner 于 2026-11-24 确认[能耗原型](../ARCH-ENERGY-001-configurable-hourly-pricing/evidence/energy-management-full-review.html)并授权按 STD 起草规格，随后明确批准本任务精确 r1 启动 Development。原型中的示例数据和临时交互不构成接口实现；本文件定义获批合同和验收。
 
 [ARCH-OBS-007 r1 A](../ARCH-OBS-007-energy-management/checklist.md#human-owner-最终验收) 的四页归并已获 Owner 接受。本任务接续其 B 阶段方向，使用独立任务及验收链，不改写 A 的记录。[ARCH-OBS-008](../ARCH-OBS-008-runtime-compatibility/spec.md) 已修复设备／过程读取的全库 revision 依赖，其最终验收状态以该任务记录为准。
 

@@ -21,6 +21,8 @@ Unix 新指纹凭据先以 staging 写入并同步，同目录 DDL 使用原 DEL
 
 仅原始 `SqliteFailure.extended_code=776`、新 sealed 有效凭据、未漂移的已知头/身份/SHA 候选、单个对应 journal、完整核过的同伴库及真实锁同时成立，才一次 READ_WRITE|NO_MUTEX、无 CREATE 打开；固定 `PRAGMA schema_version` 让默认 SQLite 执行自己的 rollback。raw DB/journal FD 全在 SQLite 前关闭。检查 native 连接 close 后，先全量 RO 核 integrity/FK/DDL/原文/activation/冻结请求/ACK，再进入原正常恢复、业务日志和 actor。sealed cold 同等级全检。native 失败提示恢复写可能发生；native 后检失败明确已恢复写而业务准入拒绝。准入前只有 stdout 诊断，采集/上传仍停态。
 
+在 macOS 上，既有已封存 profile 正常重开时，若没有 rollback journal、WAL/SHM 或未完成的初始化、升级标记，可忽略凭据中记录的历史设备号。规范路径与四个 inode 仍须匹配，锁前后对本次对象的快照仍同时比较设备号与 inode。既有的上报结构检查沿用同一规则。结构已兼容时，重开保留凭据原字节。后续热回滚仍要求设备号与历史凭据一致。设备号有差异时保留 journal 并另行评估恢复。
+
 sentinel/staging 存在即拒绝，坏凭据不降级；末次目录 fsync 失败当次拒绝，下次完整可见凭据且无 marker 可以独立 sealed cold 全检，不追认前次同步成功。三个辅助文件全无且无 hot 的合法 v2/unsealed v3 保持 r1 cold 且不补封；格式不能识别启动前外部彻底删 marker 的历史，运维仍禁止删除降级。路径/inode 替换或复制/移动拒绝自动重绑；SHA/inode 不是针对恶意原地编辑或伪造 journal 的认证。非 Unix 保持 unsealed cold 并拒绝 Unix 凭据；macOS A1 不证明 Linux/Windows 或掉电耐久。回退用原兼容 profile/版本，不用旧二进制打开新 sealed 数据。
 
 逐连接回读验证 `page_size=4096`、增量 auto-vacuum、`journal_mode=DELETE`、`synchronous=EXTRA(3)`、`foreign_keys=ON`、`busy_timeout=1000`；另设 `mmap_size=0`、trusted_schema 关闭。使用本机默认 VFS。hot journal 由 SQLite 恢复，应用不删 journal、不转换异常 WAL。硬件和文件系统行为仍影响耐久性。

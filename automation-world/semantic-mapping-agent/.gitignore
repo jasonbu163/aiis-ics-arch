@@ -1,0 +1,11 @@
+node_modules/
+/dist/
+/dist-ssr/
+/.vite/
+/.eslintcache
+/.stylelintcache
+/logs/
+/outputs/
+*.db
+*.sqlite
+*.sqlite3

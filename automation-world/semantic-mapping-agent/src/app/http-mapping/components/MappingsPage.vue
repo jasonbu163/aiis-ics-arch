@@ -16,7 +16,7 @@ import PostPreviewDialog from "./PostPreviewDialog.vue";
 import PostResultDetails from "./PostResultDetails.vue";
 import SmaDialog from "./SmaDialog.vue";
 
-defineProps<{ ioEnabled: boolean }>();
+defineProps<{ native: boolean }>();
 const ui = useHttpMessages();
 const config = useConfigPage("mappings");
 const { ready, working, notice, errorMessage, deleteOpen, deleteName } = config;
@@ -238,7 +238,7 @@ function showResult(result: PostResult) { selectedResult.value = result; details
     <template #footer><ConsoleActionButton @click="editor = false">{{ ui.cancel }}</ConsoleActionButton><ConsoleActionButton tone="primary" :loading="working" @click="form?.requestSubmit()">{{ ui.save }}</ConsoleActionButton></template>
   </SmaDialog>
 
-  <PostPreviewDialog v-model="testOpen" v-model:sending="sending" :mapping-id="testMappingId" :io-enabled="ioEnabled" @result="storeResult" />
+  <PostPreviewDialog v-model="testOpen" v-model:sending="sending" :mapping-id="testMappingId" :native="native" @result="storeResult" />
   <SmaDialog v-model="detailsOpen" :title="ui.sentResult">
     <PostResultDetails v-if="selectedResult" :result="selectedResult" />
     <template #footer><ConsoleActionButton @click="detailsOpen = false">{{ ui.close }}</ConsoleActionButton></template>

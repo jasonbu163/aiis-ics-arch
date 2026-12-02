@@ -1,61 +1,50 @@
 # Automation World 运行原理与详细设计
 
-**当前状态同步：2026-11-05 · ARCH-DOC-001 r1；事实合同修订：2026-11-04 · ARCH-AW-008 r1；原运行设计：ARCH-AW-002 r2；DS增补：r3**
+**现行工程概览更新于 2026-12-02。原运行设计归 ARCH-AW-002 r2/r3，事实合同修订归 ARCH-AW-008 r1。**
 **效力：设计依据与合同草案；未实施能力、依赖与现场操作仍需精确任务批准。**
 
-> **当前状态同步（2026-11-05 · [ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)）：** DAA受控本地阶段B已接受，上传/ACK仍未接通。SMA-002职责清理、003 CU接入已接受；004的Rust/SQLite单配置快照与纯预览通过QA2、待Owner终验，正常manual/start/resume/auto-start投递关闭。Backend事实/八类typed业务provider已通过获批隔离MySQL A+B QA，Owner终验、真实采用及DAA/SMA接线仍独立。FOA命名和SMA/CA合并宿主已由[007 r2](../plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design)替代为DAA/SMA/CA三应用；共享Flow Core/画布/中央管理是可选未来能力，不是近期前置。原任务的批准、失败与QA/接受仍按各自候选保留，本文同步不授予产品或现场接受。
+当前工程、启动和验收入口见 [Automation World README](../automation-world/README.zh-CN.md) 与 [AW 文档索引](../automation-world/docs/README.zh-CN.md)。
 
 ## 1. 阅读依据与阶段
 
-本文承接[AW白皮书](AIIS_AW_Whitepaper_Roadmap_v0.4.md)。原设计范围归[ARCH-AW-002 r2/r3](../plans/ARCH-AW-002-agent-runtime-design/spec.md)，事实合同修订归[ARCH-AW-008 r1](../plans/ARCH-AW-008-stage-c-facts-contract/spec.md)，当前状态同步归[ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)。白皮书解释职责与路线，本文保留机制设计；各实施任务固定单次范围、验收与风险。
+本文承接 [AW 白皮书](AIIS_AW_Whitepaper_Roadmap_v0.4.md)。原设计范围归 [ARCH-AW-002 r2/r3](../plans/ARCH-AW-002-agent-runtime-design/spec.md)，事实合同修订归 [ARCH-AW-008 r1](../plans/ARCH-AW-008-stage-c-facts-contract/spec.md)。[ARCH-DOC-001 r1](../plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md) 记录 2026-11-05 的文档同步。各工程实际交付范围与验收见 [AW 计划](../automation-world/PLAN.zh-CN.md)。
 
-**DAA/SMA合同与实现层级：**[共同需求](../contracts/demands/automation-world-facts-integration.zh-CN.md)保留proposed状态；后续[事实provider](../contracts/published/http-api/plc-facts-v1/README.zh-CN.md)及[业务provider](../contracts/published/http-api/business-integration-v1/README.zh-CN.md)已固定机器合同并通过隔离A+B QA，Owner终验/实际采用待定。DAA受控B已接受，完整轮样本先本地提交、满额保护停采，不合并丢弃；可靠上传未接。SMA当前为本地SQLite配置/纯预览，正常投递关闭；可靠输入/双进度/outbox是后续范围。原文档接受保持其历史候选，不外推为本次或未来软件接受。
-
-| 层级 | 本文采用的依据 |
-| --- | --- |
-| 已有工程 | [ARCH-AW-001](../plans/ARCH-AW-001-agent-foundation/spec.md) 记录原 CA 冻结、DAA/SMA 独立初始化；不证明新 API/SQLite/流程能力 |
-| 确定方向 | 原 CA 称 CAF 冻结参考，新 CA 为 Control Agent；DAA 首版 S7、DB/UDT、SQLite、事实 API；SMA 对外语义投递，CA 对内执行持久有效意图；CA 基于 Tauri |
-| 推荐方案 | CU源码/工作台已交付；共享编辑器/Flow Core是可选未来复用，不是SMA或CA近期前置 |
-| 待细化 | SMA未来运行库/版本生命周期、CA存储、画布/节点/握手/支持矩阵和后台托管；SMA现行配置单快照已实现 |
-| 长期方向 | AWB/Axum、中央配置、PG/Redis、HA/SA、统一 AWC，不是近期闭环前置 |
-
-2026-10-15历史核对时，`automation-world/control-agent/`仍存在且README沿冻结说明，CU目录文档当时仍沿旧CA。当前DAA与SMA已各按自身任务消费CU公共布局/二级导航，详见DAA阶段A证据；本段其余命名材料保留为历史。旧CA移出命名及冻结来源不因本轮改写；DAA消费CU的证据不外推为所有CU能力或新CA已运行，不改冻结receipt。CAF 英文展开与最终路径待核对，AWC 长期控制台角色与 CU 共享源码不是同一命名层次。
+当前平台采集接口见 [PLC 事实 v2](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md)，各业务目标依照自身 API 契约。[AW 事实集成共同需求](../contracts/demands/automation-world-facts-integration.zh-CN.md)为 `proposed`。旧 [PLC 事实 v1](../contracts/published/http-api/plc-facts-v1/README.zh-CN.md) 和当时的隔离验证供回溯。
 
 ## 2. 职责边界
 
-| 角色 | 输入与处理 | 主要输出与完成依据 | 边界 |
-| --- | --- | --- | --- |
-| CAF | 原 CA 冻结参考素材 | 来源与兼容记录 | 不是新 CA，不作为活动共享运行时；英文全称未确认 |
-| CU / console-ui | UI 组件、布局、主题、页面配置 | 共享源码及可运行设计工作台 | 构建依赖，不是在线前置；不拥有 Flow Core/设备权限 |
-| DAA / Data Acquisition Agent | PLC 点位、采集策略；连接、读取、解码、时间与质量标记 | 向 Backend 交付结构化采集事实，按 API 回执确认接收 | 不编排业务流程，不执行设备写入，不映射平台业务表 |
-| SMA / Semantic Mapping Agent | AW 事实及公开 API 材料；提取、转换、聚合、条件判断 | 语义对象/记录、第三方或上层 API 投递；分别记录各输出确认 | 不写 PLC，不直连对方业务库，不代替接收方业务校验 |
-| CA / Control Agent | 规划通用节点/受控内部连接器编排；设备执行须有本系统持久有效意图、现场校验和仲裁 | 节点结果；设备下发、核实及执行回执 | 新CA尚未实现；不绕过PW业务规则或节点/设备授权，不通过SQL轮询任意业务表 |
-| DS / Device Simulator | 模拟区域、点位和规则；开发联调客户端读写 | 隔离的模拟设备端点与诊断 | 非生产 Agent/依赖，不证明真实设备、联锁或物理动作 |
-| Backend | 第三方接入、权限与业务校验、持久化、事实接口、领取与回执 | API 合同和持久状态 | 不在 FastAPI 请求内运行 PLC 常驻循环；拥有存储实现与 schema |
-
-“SMA 对外、CA 对内”描述主要业务结果。SMA 可以 GET 补充材料，CA 必须 POST 领取、心跳或回执；HTTP 请求方向不改变角色职责。CA 的执行闭环不依赖 SMA 代传回执。
+| 角色 | 当前职责 |
+| --- | --- |
+| DS / Device Simulator | 提供模拟设备端点与点位，供开发和联调。 |
+| DAA / Data Acquisition Agent | 连接设备、读取和解码点位，记录时间与质量。样本先存本机 SQLite，再按配置提交给平台采集 API。 |
+| PW API | 按各自契约处理来源登记、采集样本读写、业务校验和记录持久化。现场常驻采集由 DAA 负责。 |
+| SMA / Semantic Mapping Agent | 从 HTTP GET 来源取值和映射，按目标定义发送 HTTP POST，分别控制两侧运行。 |
+| FFS / Field Flow Studio | 编辑和管理流程版本，执行单节点测试并交换流程 JSON。旧 CA 入口见 [FFS 兼容基线](../automation-world/field-flow-studio/README.zh-CN.md#冻结兼容基线)。 |
+| FF / Field Flow | 各语言运行时按各自支持范围加载配置或流程，独立执行和管理状态。 |
+| CU / Console UI、共享库 | 提供共享界面源码、工作台和 TIA DB/UDT 导入等可复用能力。 |
 
 ```mermaid
 flowchart LR
-    PLC[PLC / 设备] --> DAA[DAA 采集]
-    DAA --> LOCAL[(DAA 本地可靠提交)]
-    LOCAL -. "上传/ACK未接通" .-> B[Backend plc_facts：隔离QA通过]
-    B -. "未来latest/history接线" .-> SMA[SMA本地配置/纯预览：正常投递关闭]
-    SMA -. "未来typed业务投递/ACK" .-> BIZ[Backend业务Service：集成隔离QA通过]
-    BIZ --> STORE[(独立永久业务记录)]
-    SMA -. "未来其他目标合同" .-> X[第三方 / 上层系统]
-    X -->|提交业务请求| BIZ
-    BIZ -. "规划有效意图合同" .-> CA[新CA：规划执行]
-    CA -. "规划受控写入/确认" .-> PLC
-    CA -. "规划独立执行回执" .-> BIZ
+    PLC["现场 PLC"] --> DAA["DAA 采集"]
+    DS["DS 模拟端点"] -->|联调| DAA
+    DAA --> LOCAL[("本机 SQLite")]
+    LOCAL -->|按配置上报| FACTS["PW 采集 API"]
+    FACTS -->|HTTP GET 取值| SMA["SMA 语义映射"]
+    SMA -->|HTTP POST 上报| TARGET["PW 业务 API / 其他目标 API"]
+
+    FFS["FFS 编辑与单节点测试"] -->|导出| FLOW["流程 JSON"]
+    FLOW -.-> FF["所选 FF 独立运行时"]
 ```
 
+DAA 的 macOS 受控使用与 SMA 的专用 dev GET→POST 分别见 [DAA-010 r8](../automation-world/data-acquisition-agent/plans/DAA-010-sample-facts-upload/checklist.md#daa-010-r8-human-owner-最终验收mac-受控范围) 和 [SMA-001 r3](../automation-world/semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3)。流程链虚线表示 Studio 实际导出到运行时的整流联验待完成，Rust 运行时已支持的 JSON 子集见 [FF-006](../automation-world/plans/FF-006-rust-flow-json/spec.md)。
 
 ### 2.1 CU、共享编辑器与 Rust 的模块关系
 
+从本节起保留各阶段的机制设计和目标方案。早期文中的 CA 指当时的控制代理角色。AWB/Axum、集中配置和统一 AWC 等方向见 [AW 白皮书](AIIS_AW_Whitepaper_Roadmap_v0.4.md)。
+
 CU 承载通用视觉组件、布局主题、节点外观/表单等适用 UI 代码及可运行设计工作台。UI 低代码编排描述页面布局与参数呈现；SMA/CA 业务流程画布描述触发、数据处理与副作用执行。二者可以共用交互组件，发布目标与权限仍分开。
 
-**构建视图（当前UI复用及可选未来流程，不承诺新增目录）：**
+**构建视图（2026-11-05 设计快照）**
 
 ```text
 CU 共享 UI 源码 ─→ DAA UI ─→ DAA 前端产物/安装包
@@ -65,7 +54,7 @@ CU 共享 UI 源码 ─→ DAA UI ─→ DAA 前端产物/安装包
 可选未来共享Rust基础 ─→ SMA/CA各自Rust宿主，不是当前前置
 ```
 
-**运行视图：**
+**运行视图（2026-11-05 设计快照）**
 
 ```text
 DAA UI ↔ DAA Rust配置/采集服务 ↔ 自身SQLite；上传到Backend事实API尚未接通

@@ -214,3 +214,13 @@ window.__TAURI_INTERNALS__.invoke === qaInvoke;
 Verification 未回收任何资源。Development 交接列出的 `/private/tmp/sma005-dev.jmJkKx`、`/private/tmp/sma005-dev-build` 和任务专用 debug app 按其交接保留；本轮构建另使用 `/private/tmp/sma005-verification-build`。关键结论和限制已写在本文件，不以临时路径为唯一证据；后续由 coordinator 核实归属、占用与依赖后按 canonical workflow 收尾。
 
 **交 Human Owner：**按上面 GET-only 隔离步骤提供观察与缺口；如遇实际不符，记录具体步骤和输出，交 Development 处理。当前没有 Human Owner 最终验收记录，也没有发布、部署、真实数据迁移或设备操作授权。
+
+## 2026-12-02（上海）当前 SMA 原生界面补充观察
+
+按用户提交截图的顺序记录：
+
+1. `codex-clipboard-e7cf884a-7981-44cc-85ec-eecb3b29293e.png` 显示 OpenAPI 地址为 `127.0.0.1:8000`，共 197 个方法，配置状态为已保存。
+2. 在提示仅修改草稿端口并点击「测试 OpenAPI」后，`codex-clipboard-6106c0f4-1bf0-4d93-85c3-d5834d152e7f.png` 显示测试地址为 `127.0.0.1:65534/openapi.json`，测试失败。
+3. 在提示不保存、退出并用同一 profile 重开后，`codex-clipboard-326d0295-0de5-4c61-8a2f-d013d0dc5ed5.png` 显示端口为 `8000`、配置已保存，方法数为 197。
+
+截图仅佐证当前 SMA 的可见状态。实际点击、进程重启、profile 身份及事件顺序未经独立核验；本次也无 SQL 证据。SMA-005 历史验证仍为 `qa_blocked`，沿用原 handoff。

@@ -6,6 +6,7 @@ This PLAN owns DAA implementation tasks. The [AW PLAN](../PLAN.md) owns cross-pr
 
 | Task ID | Status | Spec | Latest fact / next gate |
 | --- | --- | --- | --- |
+| DAA-021 | `owner_accepted` (r1) | [macOS Profile Reopen](plans/DAA-021-macos-profile-device-drift/spec.md) | The Human Owner confirmed startup with the existing profile and accepted r1 on 2026-12-02 after independent Verification passed. [Acceptance record](plans/DAA-021-macos-profile-device-drift/checklist.md#human-owner-最终验收daa-021-r1) |
 | DAA-020 | `qa_passed` (r2) · `qa_passed` (r1) | [Manual Entry of DS Points](plans/DAA-020-manual-lreal-point/spec.md) | Independent Verification passed. Human Owner acceptance pending. [Independent Verification](plans/DAA-020-manual-lreal-point/checklist.md) |
 | DAA-019 | `qa_passed` (r3 docs); r2 `qa_blocked` | [r3 bidirectional JSON (closeout)](plans/DAA-019-plc-json-bidirectional/spec.md) | QA2 blocked on historical and same-import evidence; [checklist](plans/DAA-019-plc-json-bidirectional/checklist.md). Closeout document review passed; Human Owner final acceptance pending. |
 | DAA-018 | `qa_passed` (r4 docs); r3 `qa_blocked` | [r4 bilingual names (closeout)](plans/DAA-018-bilingual-point-display-names/spec.md) | QA2 verified the preview-bypass rework; mandatory native checks remain paused after an isolation incident. Closeout document review passed; Human Owner final acceptance pending. |

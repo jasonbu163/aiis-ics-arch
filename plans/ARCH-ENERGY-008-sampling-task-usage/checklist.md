@@ -1,12 +1,12 @@
 Task ID: ARCH-ENERGY-008
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
-Handoff: Human Owner final acceptance pending
+Handoff: Human Owner 已最终验收。
 
 # 采样任务用量独立验证
 
@@ -49,3 +49,9 @@ python run.py
 ## 资源收尾与交接
 
 QA 启动的 Uvicorn 及重载进程全部退出；专属容器 energy008-qa-yinllxze 已 stop 并随 --rm 回收，合成库随容器移除。已回收 QA 重放树、基线副本、临时配置、仓库外合成 profile、pytest 临时目录与运行日志。Development 候选 `/private/tmp/arch-energy-008-r1.Z7RTbbYj/candidate` 及任务目录中的补丁和摘要清单仍由协调者保管，供正式整合与前后像核对。候选 QA 通过，交 Human Owner 最终验收；正式采用窗口及真实环境使用条件仍待确认。
+
+## Human Owner 最终验收（2026-12-02，Asia/Shanghai）
+
+Human Owner 对所选五项已通过 QA 的任务明确回复「这几个验收。」其中包括 ARCH-ENERGY-008 r1。Verification 据此登记为 `owner_accepted`。
+
+上文独立 QA 核对了采样任务归属、用量计算及回归。随后本机 dev 采用记录确认正式工作树 25 个文件后像一致，并记录了只读回归结果。[本机 dev 采用记录](evidence/r1-dev-adoption.json)

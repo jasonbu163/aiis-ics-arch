@@ -1,0 +1,1290 @@
+diff --git a/CODE_INDEX.md b/CODE_INDEX.md
+index 738238e78467c8b8bfa725b4a7e83e067a77e78c..3bb2dcefd78d2ca605186e404ab8c9ac32111ef2 100644
+--- a/CODE_INDEX.md
++++ b/CODE_INDEX.md
+@@ -183,6 +183,7 @@ documentation initialization in this repository.
+ 
+ - `backend/app/energy/models/energy_pricing.py` and `backend/app/energy/pricing.py` — project, price and hour metadata models with Shanghai time boundaries.
+ - `backend/app/energy/api/energy_pricing.py` / `schemas/energy_pricing.py` / `services/async_energy_pricing.py` — authenticated configuration, current prices and actual history.
++- [External energy pricing v1](contracts/published/http-api/energy-pricing-integration-v1/README.md) — trusted-network hourly writes, current prices and hourly history using the shared pricing service.
+ - `backend/alembic/versions/20261125_1800_7cb6e40f3d19_configurable_energy_pricing.py` — guarded UTC import, reconciliation and pristine rollback.
+ - `frontend-js/src/app/energy/components/EnergyPriceItems.vue` / `api/pricing.js` — project configuration and pricing API facade.
+ - `backend/tests_mysql/test_energy_pricing_mysql.py` — isolated migration, concurrency, legacy projection and HTTP-contract regression.
+diff --git a/backend/app/energy/README.md b/backend/app/energy/README.md
+index 3c38c2082d4f0a3c51c2c4a1bde78d397eb66b7b..b40195105bb5330c946a601646c31f8b1b5dcfd1 100644
+--- a/backend/app/energy/README.md
++++ b/backend/app/energy/README.md
+@@ -4,6 +4,8 @@
+ 
+ The enabled `energy` module owns price definitions and actual changes by project and hour. See the [public pricing API](../../../contracts/published/http-api/energy-pricing-v1/README.md) and [ARCH-ENERGY-001 r2](../../../plans/ARCH-ENERGY-001-configurable-hourly-pricing/spec.md).
+ 
++[External energy pricing v1](../../../contracts/published/http-api/energy-pricing-integration-v1/README.md) provides trusted-network hourly writes, current prices and hourly history without Bearer authentication or registration. These operations share storage and transactions with the authenticated Web API and record `integration` as the external operator.
++
+ - `energy_price_items` defines project keys, labels, units, ordering and availability. The migration adds the three built-ins. A deployment with no hourly price history starts with empty prices.
+ - `energy_price_item_hours` stores actual project updates, one exact `DECIMAL(10,4)` amount per project and canonical Shanghai civil hour. An omitted project stays as recorded. Writes hold locks on the submitted items and the hour, and commit once.
+ - `energy_price_hour_meta` keeps hour identity, shared remarks and same-hour write coordination. Each price row keeps its own timestamps and operator.
+diff --git a/backend/app/energy/README.zh-CN.md b/backend/app/energy/README.zh-CN.md
+index 7dff08e33de353fcf5786287dcdf9f3b538d4e27..2e33ddfdfe1043373d48fdec4d97dcbceb15b8f0 100644
+--- a/backend/app/energy/README.zh-CN.md
++++ b/backend/app/energy/README.zh-CN.md
+@@ -4,6 +4,8 @@
+ 
+ 启用的 `energy` 模块统一维护单价项目及每项目每小时的实际变更。[公开单价 API](../../../contracts/published/http-api/energy-pricing-v1/README.zh-CN.md) · [ARCH-ENERGY-001 r2](../../../plans/ARCH-ENERGY-001-configurable-hourly-pricing/spec.md)
+ 
++[能源单价外部接口 v1](../../../contracts/published/http-api/energy-pricing-integration-v1/README.zh-CN.md) 在可信内网提供免 Bearer、免登记的小时写入、现价和小时历史。外部入口与需登录的 Web 单价 API 共用存储和事务，外部操作者记为 `integration`。
++
+ - `energy_price_items` 存项目键、名称、单位、排序和启用状态。迁移初始化原三个内置项目。没有旧小时历史的环境从空价格开始。
+ - `energy_price_item_hours` 以项目和规范上海民用小时为唯一键，金额精度为 `DECIMAL(10,4)`。未提交项目保留原记录。写入锁定涉及的项目和小时，并在一个事务提交。
+ - `energy_price_hour_meta` 保存小时身份、总备注并提供同小时写入协调。逐项价格保存各自时间和操作人。
+diff --git a/backend/app/energy/api/energy_pricing.py b/backend/app/energy/api/energy_pricing.py
+index bbb6ec39c0c25dd8c1a17b0fc1d9d85f94fd3c34..aa2b3f94a3a8e7c2f5b28e04c729482ec201b507 100644
+--- a/backend/app/energy/api/energy_pricing.py
++++ b/backend/app/energy/api/energy_pricing.py
+@@ -1,9 +1,10 @@
+-"""能源动态单价 API，沿用价格权限并独立校验项目配置管理员。"""
++"""能源动态单价 API，提供受权限保护的 Web 路由和可信内网集成路由。"""
++import re
+ from typing import Annotated, Generic, TypeVar
+ 
+ from fastapi import APIRouter, Depends, Query, Request
+ from fastapi.responses import JSONResponse
+-from pydantic import BaseModel, field_serializer
++from pydantic import BaseModel, field_serializer, field_validator
+ from sqlalchemy.ext.asyncio import AsyncSession
+ 
+ from app.energy.api import energy_price
+@@ -33,6 +34,16 @@ class PricingResponse(ResponseModel, Generic[T]):
+         return [item.model_dump(mode="json", by_alias=True) for item in data]
+ 
+ 
++class IntegrationPricingHourWrite(PricingHourWrite):
++    @field_validator("observed_at", mode="before")
++    @classmethod
++    def validate_observed_at(cls, value):
++        # fromisoformat 会把 60–99 分钟进位，外部入口须在解析前拒绝。
++        if isinstance(value, str) and re.search(r"[+-][0-9]{2}:[6-9][0-9]$", value):
++            raise ValueError("invalid_observed_at")
++        return super().validate_observed_at(value)
++
++
+ class PricingRoute(energy_price.PriceRoute):
+     def get_route_handler(self):
+         handler = super().get_route_handler()
+@@ -51,6 +62,8 @@ router = APIRouter(
+     prefix="/energy/pricing", tags=["Energy"], route_class=PricingRoute,
+     responses={401: {"description": "Authentication required"}, 403: {"description": "Permission denied"}},
+ )
++integration_router = APIRouter(prefix="/integration/energy/pricing", tags=["Energy"], route_class=PricingRoute)
++
+ PriceReader = Annotated[User, Depends(require_permissions("energy-price-read"))]
+ PriceWriter = Annotated[User, Depends(require_permissions("energy-price-manage"))]
+ Admin = Annotated[User, Depends(get_current_active_admin)]
+@@ -95,3 +108,32 @@ async def hours(
+ async def save_hour(payload: PricingHourWrite, db: DB, actor: PriceWriter):
+     observed = energy_price.observed_time(payload.observed_at, energy_price.utc_now())
+     return PricingResponse[PricingHour](data=await service.save_hour(db, payload, actor.username, observed))
++
++
++@integration_router.get(
++    "/current", response_model=PricingResponse[list[CurrentPrice]],
++    summary="Public — Get current energy prices", openapi_extra={"security": []},
++)
++async def integration_current(db: DB):
++    return PricingResponse[list[CurrentPrice]](data=await service.current_prices(db, energy_price.utc_now()))
++
++
++@integration_router.get(
++    "/hours", response_model=PricingResponse[PricingPage],
++    summary="Public — Get hourly energy price history", openapi_extra={"security": []},
++)
++async def integration_hours(
++    request: Request, db: DB, date: str | None = None,
++    page: int = Query(1, ge=1), page_size: int = Query(24, alias="pageSize", ge=1, le=100),
++):
++    day = energy_price.history_day(request, date)
++    return PricingResponse[PricingPage](data=await service.price_history(db, page, page_size, day))
++
++
++@integration_router.post(
++    "/hours", response_model=PricingResponse[PricingHour],
++    summary="Public — Write hourly energy prices", openapi_extra={"security": []},
++)
++async def integration_save_hour(payload: IntegrationPricingHourWrite, db: DB):
++    observed = energy_price.observed_time(payload.observed_at, energy_price.utc_now())
++    return PricingResponse[PricingHour](data=await service.save_hour(db, payload, "integration", observed))
+diff --git a/backend/app/energy/api/routes.py b/backend/app/energy/api/routes.py
+index 2bf9bc99b422cab343d66ac8d5d5303fb624dd16..721e77115ddeb9c4ffe6732c6748d04dc3fd5dba 100644
+--- a/backend/app/energy/api/routes.py
++++ b/backend/app/energy/api/routes.py
+@@ -1,7 +1,8 @@
+-"""在能源模块公开逐项目价格 API。"""
++"""注册能源单价的 Web 和可信内网集成路由。"""
+ from fastapi import APIRouter
+ 
+ from . import energy_pricing
+ 
+ router = APIRouter()
+ router.include_router(energy_pricing.router)
++router.include_router(energy_pricing.integration_router)
+diff --git a/backend/tests/test_energy_price_api.py b/backend/tests/test_energy_price_api.py
+index 23ec77813404d2cb2ce11f9e5d6f90e6a43cd9ee..d130f2344110a1f47b05f681d99316be6cd9d97e 100644
+--- a/backend/tests/test_energy_price_api.py
++++ b/backend/tests/test_energy_price_api.py
+@@ -1,4 +1,4 @@
+-"""隔离验证能源动态单价 HTTP 合同和旧三价路由退役。"""
++"""隔离验证能源动态单价的 Web 与可信内网 HTTP 合同。"""
+ from datetime import date, datetime, timezone
+ from decimal import Decimal
+ from types import SimpleNamespace
+@@ -7,9 +7,10 @@ from unittest.mock import AsyncMock, Mock
+ import pytest
+ from httpx import ASGITransport, AsyncClient
+ 
++from app.energy.api import energy_price
+ from app.energy.crud import async_energy_price as crud
+ from app.energy.schemas.energy_price import OUTPUT_ZONE
+-from app.energy.schemas.energy_pricing import PricingPage
++from app.energy.schemas.energy_pricing import PricingHour, PricingPage
+ from app.energy.services import async_energy_pricing as service
+ from core.deps import get_current_user
+ from core.registrar import create_app
+@@ -18,6 +19,7 @@ from database import get_db
+ 
+ pytestmark = pytest.mark.no_db
+ PRICING = "/api/v1/energy/pricing"
++INTEGRATION = "/api/v1/integration/energy/pricing"
+ OLD_ROUTES = (("GET", "/api/v1/energy"), ("GET", "/api/v1/energy/current"), ("POST", "/api/v1/energy"))
+ 
+ 
+@@ -92,29 +94,31 @@ async def test_clearing_item_unit_preserves_the_existing_price_lock(monkeypatch,
+         assert restored.json()["data"]["unit"] == item.unit == "CNY/m³"
+ 
+ 
+-async def test_dates_are_validated_before_pricing_history(monkeypatch):
++@pytest.mark.parametrize("pricing", [PRICING, INTEGRATION])
++async def test_dates_are_validated_before_pricing_history(monkeypatch, pricing):
+     app, session = app_for()
+     history = AsyncMock(return_value=PricingPage(items=[], columns=[], total=0, page=2, page_size=24))
+     monkeypatch.setattr(service, "price_history", history)
+     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+         for value in ("2024-02-29", "0001-01-01", "9999-12-31", "2099-01-01"):
+-            response = await client.get(PRICING + "/hours", params={"date": value, "page": 2, "pageSize": 24})
++            response = await client.get(pricing + "/hours", params={"date": value, "page": 2, "pageSize": 24})
+             assert response.status_code == 200, response.text
+             history.assert_awaited_with(session, 2, 24, date.fromisoformat(value))
+         for query in ("date=", "date=2026-2-01", "date=2026-02-29", "date=2026-10-13&date=2026-10-12", "date=no"):
+             history.reset_mock()
+-            assert (await client.get(PRICING + "/hours?" + query)).status_code == 422
++            assert (await client.get(pricing + "/hours?" + query)).status_code == 422
+             history.assert_not_awaited()
+ 
+ 
+ @pytest.mark.parametrize("literal", ["1.23450000000000001", "999999.99990000001", "0.00001",
+                                     "1e-5", "1e999", "-0.0001", "NaN", "Infinity", "true"])
+-async def test_raw_precision_and_invalid_numbers_are_rejected_before_writing(monkeypatch, literal):
++@pytest.mark.parametrize("pricing", [PRICING, INTEGRATION])
++async def test_raw_precision_and_invalid_numbers_are_rejected_before_writing(monkeypatch, literal, pricing):
+     app, session = app_for()
+     write = AsyncMock()
+     monkeypatch.setattr(service, "save_hour", write)
+     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+-        response = await client.post(PRICING + "/hours", content='{"items":{"water":{"price":' + literal + '}}}',
++        response = await client.post(pricing + "/hours", content='{"items":{"water":{"price":' + literal + '}}}',
+                                      headers={"Content-Type": "application/json"})
+     assert response.status_code == 422, response.text
+     write.assert_not_awaited()
+@@ -166,3 +170,97 @@ def test_published_pricing_openapi_matches_live_routes_and_bearer():
+     assert all(operation["tags"] == ["Energy"] and operation["security"] for operation in operations)
+     for kind, components in contract["components"].items():
+         assert components == {name: runtime["components"][kind][name] for name in components}
++
++
++@pytest.mark.parametrize("body", [
++    {"items": {}},
++    {"items": {"electric": {"price": "1"}}, "sourceKey": "unused"},
++    {"items": {"electric": {"price": "1"}}, "taskNo": "unused"},
++    {"items": {"electric": {"price": "1"}}, "operator": "unused"},
++    {"items": {"electric": {"price": "1", "remark": "x" * 501}}},
++    {"items": {"electric": {"price": "1"}}, "remark": "x" * 2001},
++    {"items": {"electric": {"price": "1"}}, "observedAt": "2026-11-30T09:05:00"},
++    {"items": {"electric": {"price": "1"}}, "observedAt": "2026-11-30T09:05:00.1234567+08:00"},
++    {"items": {"electric": {"price": "1"}}, "observedAt": "9999-01-01T09:05:00+08:00"},
++])
++async def test_public_write_rejects_invalid_input_before_calling_service(monkeypatch, body):
++    app, _ = app_for()
++    app.dependency_overrides.pop(get_current_user)
++    write = AsyncMock()
++    monkeypatch.setattr(service, "save_hour", write)
++    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
++        response = await client.post(INTEGRATION + "/hours", json=body)
++    assert response.status_code == 422, response.text
++    write.assert_not_awaited()
++
++
++@pytest.mark.parametrize("observed", [{}, {"observedAt": None}])
++async def test_public_write_uses_one_server_time_and_fixed_operator(monkeypatch, observed):
++    app, session = app_for()
++    app.dependency_overrides.pop(get_current_user)
++    now = datetime(2026, 11, 30, 1, 5, tzinfo=timezone.utc)
++    clock = Mock(return_value=now)
++    monkeypatch.setattr(energy_price, "utc_now", clock)
++    hour = now.astimezone(OUTPUT_ZONE).replace(tzinfo=None, minute=0)
++    monkeypatch.setattr(crud, "items_for_update", AsyncMock(return_value={"water_feed": SimpleNamespace(enabled=True)}))
++    write = AsyncMock(return_value=[(None, SimpleNamespace(
++        item_key="water_feed", price=Decimal("0"), observed_at=hour.replace(minute=5), operator="integration",
++    ))])
++    monkeypatch.setattr(crud, "upsert_hour", write)
++    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
++        response = await client.post(INTEGRATION + "/hours", json={"items": {"water_feed": {"price": 0}}, **observed})
++    assert response.status_code == 200, response.text
++    body = response.json()
++    assert body.keys() == {"code", "message", "data", "timestamp"}
++    assert body["code"] == 200 and isinstance(body["timestamp"], int)
++    assert body["data"]["hourStart"] == "2026-11-30T09:00:00+08:00"
++    assert body["data"]["values"]["water_feed"]["price"] == 0
++    assert body["data"]["values"]["water_feed"]["operator"] == "integration"
++    clock.assert_called_once_with()
++    write.assert_awaited_once_with(
++        session, hour, {"water_feed": {"price": Decimal("0")}}, "integration", hour.replace(minute=5), {},
++    )
++    session.commit.assert_awaited_once()
++
++
++@pytest.mark.parametrize("offset", ["+08:60", "+08:99", "-08:60", "-08:99"])
++async def test_public_write_rejects_invalid_offset_minutes_before_writing(monkeypatch, offset):
++    app, _ = app_for()
++    app.dependency_overrides.pop(get_current_user)
++    write = AsyncMock(return_value=PricingHour(hour_start=datetime(2026, 11, 30, 7), remark=None, values={}))
++    monkeypatch.setattr(service, "save_hour", write)
++    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
++        response = await client.post(INTEGRATION + "/hours", json={
++            "observedAt": "2026-11-30T09:05:00" + offset, "items": {"electric": {"price": 0.85}},
++        })
++    assert response.status_code == 422, response.text
++    assert response.json()["detail"][0]["loc"] == ["body", "observedAt"]
++    write.assert_not_awaited()
++
++
++@pytest.mark.parametrize("offset,observed", [
++    ("+23:59", "2026-11-29T17:06:00"),
++    ("-23:59", "2026-12-01T17:04:00"),
++    ("+08:00", "2026-11-30T09:05:00"),
++    ("-08:00", "2026-12-01T01:05:00"),
++    ("Z", "2026-11-30T17:05:00"),
++])
++async def test_public_write_preserves_valid_offset_boundaries(monkeypatch, offset, observed):
++    app, _ = app_for()
++    app.dependency_overrides.pop(get_current_user)
++    monkeypatch.setattr(energy_price, "utc_now", lambda: datetime(2026, 12, 2, tzinfo=timezone.utc))
++    monkeypatch.setattr(crud, "items_for_update", AsyncMock(return_value={"electric": SimpleNamespace(enabled=True)}))
++    observed_at = datetime.fromisoformat(observed)
++    hour = observed_at.replace(minute=0)
++    write = AsyncMock(return_value=[(None, SimpleNamespace(
++        item_key="electric", price=Decimal("0.85"), observed_at=observed_at, operator="integration",
++    ))])
++    monkeypatch.setattr(crud, "upsert_hour", write)
++    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
++        response = await client.post(INTEGRATION + "/hours", json={
++            "observedAt": "2026-11-30T09:05:00" + offset, "items": {"electric": {"price": 0.85}},
++        })
++    assert response.status_code == 200, response.text
++    assert response.json()["data"]["values"]["electric"]["observedAt"] == observed + "+08:00"
++    assert write.call_args.args[1] == hour
++    assert write.call_args.args[4] == observed_at
+diff --git a/backend/tests/test_openapi_router_tags.py b/backend/tests/test_openapi_router_tags.py
+index e7d07af1c3a873dd684d9633675f4dd7c021bd36..b78a55ef98d38ce36a9902ff42bcf8664b866ec4 100644
+--- a/backend/tests/test_openapi_router_tags.py
++++ b/backend/tests/test_openapi_router_tags.py
+@@ -1,5 +1,8 @@
+ """No-DB OpenAPI tag and route-surface checks for the public Core API."""
+ 
++import json
++from pathlib import Path
++
+ import pytest
+ 
+ from core.registrar import create_app
+@@ -68,6 +71,9 @@ def test_energy_swagger_group_and_authentication_labels():
+         ("/api/v1/integration/energy/samples", "get"),
+         ("/api/v1/integration/energy/task-usage", "get"),
+         ("/api/v1/integration/energy/registered-samples", "post"),
++        ("/api/v1/integration/energy/pricing/current", "get"),
++        ("/api/v1/integration/energy/pricing/hours", "get"),
++        ("/api/v1/integration/energy/pricing/hours", "post"),
+     }
+     assert "/api/v1/integration/energy/registered-samples/v2" not in paths
+     assert public <= {(path, method) for path, methods in paths.items() for method in methods}
+@@ -89,3 +95,24 @@ def test_energy_swagger_group_and_authentication_labels():
+                 scheme = "ObservationMachineBearer" if path.startswith("/api/v1/integration/energy/") else "HTTPBearer"
+                 assert operation["security"] == [{scheme: []}]
+                 assert operation["summary"].startswith("Management — ") == is_management
++
++
++def test_public_energy_pricing_openapi_matches_published_contract():
++    published = Path(__file__).resolve().parents[2] / "contracts/published/http-api/energy-pricing-integration-v1/openapi.json"
++    contract = json.loads(published.read_text())
++    runtime = create_app(testing=True).openapi()
++    prefix = "/api/v1/integration/energy/pricing/"
++    paths = {path: methods for path, methods in runtime["paths"].items() if path.startswith(prefix)}
++    assert {path: set(methods) for path, methods in paths.items()} == {
++        prefix + "current": {"get"},
++        prefix + "hours": {"get", "post"},
++    }
++    assert contract["paths"] == paths
++    for methods in paths.values():
++        for operation in methods.values():
++            assert operation["tags"] == ["Energy"]
++            assert operation["summary"].startswith("Public — ")
++            assert operation["security"] == []
++    assert set(contract["components"]) == {"schemas"}
++    for name, schema in contract["components"]["schemas"].items():
++        assert runtime["components"]["schemas"][name] == schema
+diff --git a/backend/tests_mysql/test_energy_pricing_mysql.py b/backend/tests_mysql/test_energy_pricing_mysql.py
+index 254402060a681d6bb4ed31cc1c61e5319bfc1b6b..276e3d3b18eef37cd9348bf37aece32803c3f145 100644
+--- a/backend/tests_mysql/test_energy_pricing_mysql.py
++++ b/backend/tests_mysql/test_energy_pricing_mysql.py
+@@ -494,3 +494,164 @@ async def test_nullable_unit_migration_recovery_and_live_contract(target, monkey
+             assert query(engine, "SELECT unit FROM energy_price_items WHERE item_key='industrial_water'") == [("",)]
+     finally:
+         await async_engine.dispose()
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize("target", [RETIREMENT], indirect=True)
++async def test_public_pricing_shares_web_transactions_and_shanghai_history(target, monkeypatch):
++    engine, async_url, migrate, _ = target
++    run_migration(migrate, PREDECESSOR)
++    seed_legacy_prices(engine, full=False)
++    run_migration(migrate, REVISION)
++    run_migration(migrate, RETIREMENT)
++    run_migration(migrate, "32ab7e787d26")
++    monkeypatch.setattr(energy_price, "utc_now", lambda: datetime(2026, 12, 1, 5, tzinfo=timezone.utc))
++    public = "/integration/energy/pricing"
++    async_engine = create_async_engine(async_url)
++    sessions = async_sessionmaker(async_engine, expire_on_commit=False, autoflush=False)
++
++    async def db():
++        async with sessions() as session:
++            yield session
++
++    def stored_prices():
++        return (
++            query(engine, "SELECT * FROM energy_price_hour_meta ORDER BY hour_start"),
++            query(engine, "SELECT * FROM energy_price_item_hours ORDER BY hour_start,item_key"),
++        )
++
++    app = create_app(testing=True)
++    app.dependency_overrides[get_db] = db
++    app.state.role_api_permissions = {"operator": {"energy-price-read"}, "supervisor": {"energy-price-manage"}}
++    admin, reader, writer = (jwt_header("test_" + role) for role in ("admin", "read", "manage"))
++    try:
++        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://fixture/api/v1") as client:
++            async def data(method, path, **kwargs):
++                response = await client.request(method, path, **kwargs)
++                assert response.status_code == 200, response.text
++                envelope = response.json()
++                assert envelope["code"] == 200 and isinstance(envelope["timestamp"], int)
++                return envelope["data"]
++
++            async def write(when, items, **fields):
++                return await data("POST", public + "/hours", json={"observedAt": when, "items": items, **fields})
++
++            async def current():
++                return {row["itemKey"]: row for row in await data("GET", public + "/current")}
++
++            async def history(day="2026-11-30", **pagination):
++                return await data("GET", public + "/hours", params={"date": day, **pagination})
++
++            water_definition = {"itemKey": "industrial_water", "nameZh": "工业用水", "nameEn": "Industrial water"}
++            assert (await client.post(PRICING + "/items", headers=writer, json=water_definition)).status_code == 403
++            assert (await data("POST", PRICING + "/items", headers=admin, json=water_definition))["unit"] == ""
++            for path in ("/items", "/current", "/hours"):
++                assert (await client.get(PRICING + path)).status_code == 401
++                assert (await client.get(PRICING + path, headers=writer)).status_code == 403
++                await data("GET", PRICING + path, headers=reader)
++            write_body = {"items": {"electric": {"price": 0.78}}}
++            assert (await client.post(PRICING + "/hours", json=write_body)).status_code == 401
++            assert (await client.post(PRICING + "/hours", headers=reader, json=write_body)).status_code == 403
++
++            initial = await write("2026-11-30T09:05:00+08:00", {
++                "electric": {"price": 0.78},
++                "industrial_water": {"price": "3.60", "remark": "水价首录"},
++            })
++            water = initial["values"]["industrial_water"]
++            assert {key: water[key] for key in ("price", "remark", "observedAt", "operator")} == {
++                "price": 3.6, "remark": "水价首录", "observedAt": "2026-11-30T09:05:00+08:00", "operator": "integration",
++            }
++            assert water["updatedAt"].endswith("+08:00")
++            second = await write("2026-11-30T09:25:00+08:00", {"electric": {"price": 0.82}})
++            assert second["hourStart"] == "2026-11-30T09:00:00+08:00"
++            assert list(second["values"]) == ["electric"]
++            assert second["values"]["electric"]["price"] == 0.82
++            assert second["values"]["electric"]["observedAt"] == "2026-11-30T09:25:00+08:00"
++            third = await write("2026-11-30T10:10:00+08:00", {"electric": {"price": 0.85}})
++            rows = (await history())["items"]
++            assert rows == [
++                third,
++                {**second, "values": {**second["values"], "industrial_water": water}},
++            ]
++            prices = await current()
++            assert list(prices) == ["industrial_water", "electric", "hydrogen", "argon"]
++            assert {key: prices["electric"][key] for key in third["values"]["electric"]} == third["values"]["electric"]
++            assert {key: prices["industrial_water"][key] for key in water} == water
++            assert prices["industrial_water"]["unit"] == ""
++            assert all(prices["hydrogen"][key] is None for key in water)
++            web = await data("GET", PRICING + "/current", headers=reader)
++            assert web == list(prices.values())
++            assert (await data("GET", PRICING + "/hours?date=2026-11-30", headers=reader))["items"] == rows
++
++            before_invalid_offset = stored_prices()
++            for offset in ("+08:60", "+08:99", "-08:60", "-08:99"):
++                response = await client.post(public + "/hours", json={
++                    "observedAt": "2026-11-30T09:05:00" + offset, "items": {"electric": {"price": 0.85}},
++                })
++                assert response.status_code == 422, response.text
++                assert response.json()["detail"][0]["loc"] == ["body", "observedAt"]
++                assert stored_prices() == before_invalid_offset
++                assert (await current()) == prices
++                assert (await history())["items"] == rows
++
++            await write("2026-11-30T08:10:00+08:00", {"electric": {"price": 0.66}})
++            assert (await current())["electric"] == prices["electric"]
++            assert (await history())["items"][-1]["values"]["electric"]["price"] == 0.66
++
++            await data("PATCH", PRICING + "/items/argon", headers=admin, json={"enabled": False})
++            before = stored_prices()
++            current_before, history_before = await current(), await history()
++            for key, error in (("Electric", "missing"), ("argon", "disabled")):
++                response = await client.post(public + "/hours", json={
++                    "observedAt": "2026-11-30T10:25:00+08:00", "remark": "rollback",
++                    "items": {"electric": {"price": 1}, key: {"price": 0}},
++                })
++                assert response.status_code == 422, response.text
++                assert response.json()["errorCode"] == "energy.pricing_item_" + error
++                assert stored_prices() == before
++                assert (await current()) == current_before and (await history()) == history_before
++
++            recorded, web_recorded = await asyncio.gather(
++                write("2026-11-30T11:05:00+08:00", {"electric": {"price": 0, "remark": "electric"}}, remark="hour"),
++                data("POST", PRICING + "/hours", headers=writer, json={
++                    "observedAt": "2026-11-30T11:15:00+08:00", "items": {"hydrogen": {"price": "2.1825"}},
++                }),
++            )
++            combined = (await history())["items"][0]
++            assert combined["values"] == {**recorded["values"], **web_recorded["values"]}
++            assert (await current())["electric"]["price"] == 0
++            assert (await current())["hydrogen"]["operator"] == "test_manage"
++            assert combined["remark"] == "hour"
++
++            for cleared in (None, ""):
++                kept = await write("2026-11-30T11:20:00+08:00", {"electric": {"price": 0}})
++                assert kept["remark"] == "hour" and kept["values"]["electric"]["remark"] == "electric"
++                cleared_item = await write("2026-11-30T11:25:00+08:00", {
++                    "electric": {"price": 0, "remark": cleared},
++                })
++                assert cleared_item["remark"] == "hour" and cleared_item["values"]["electric"]["remark"] is None
++                cleared_hour = await write("2026-11-30T11:30:00+08:00", {
++                    "electric": {"price": 0, "remark": "electric"},
++                }, remark=cleared)
++                assert cleared_hour["remark"] is None and cleared_hour["values"]["electric"]["remark"] == "electric"
++                await write("2026-11-30T11:35:00+08:00", {"electric": {"price": 0}}, remark="hour")
++
++            await write("2026-11-30T15:59:59.123456Z", {"electric": {"price": 0.90}})
++            await data("PATCH", PRICING + "/items/argon", headers=admin, json={"enabled": True})
++            at_midnight = await write("2026-11-30T16:00:00Z", {"argon": {"price": 0.91}})
++            assert at_midnight["hourStart"] == "2026-12-01T00:00:00+08:00"
++            await data("PATCH", PRICING + "/items/argon", headers=admin, json={"enabled": False})
++            assert "argon" not in await current()
++            nov = await history(page=1, pageSize=1)
++            dec = await history("2026-12-01", page=2, pageSize=1)
++            assert nov["total"] == 5 and nov["page"] == nov["pageSize"] == 1
++            assert len(nov["items"]) == 1 and nov["items"][0]["hourStart"] == "2026-11-30T23:00:00+08:00"
++            assert nov["items"][0]["values"]["electric"]["observedAt"] == "2026-11-30T23:59:59.123456+08:00"
++            assert dec["total"] == 1 and dec["items"] == []
++            assert [col["itemKey"] for col in dec["columns"] if not col["enabled"]] == ["argon"]
++            assert all(col["enabled"] for col in nov["columns"])
++            all_days = await data("GET", public + "/hours")
++            assert all_days["page"] == 1 and all_days["pageSize"] == 24 and all_days["total"] == 6
++            assert all_days["items"][0] == at_midnight
++    finally:
++        await async_engine.dispose()
+diff --git a/contracts/README.md b/contracts/README.md
+index c01ffdede2375d38e12ace0772174fea7dd25b37..77f86a75d4ca40f4a6bdfcc9952c8de662236544 100644
+--- a/contracts/README.md
++++ b/contracts/README.md
+@@ -103,4 +103,6 @@ Historical write snapshots cover [meter-first v1](published/http-api/energy-regi
+ 
+ [Energy pricing v1](published/http-api/energy-pricing-v1/README.md) documents configured price items, current prices and actual hourly writes.
+ 
++[External energy pricing v1](published/http-api/energy-pricing-integration-v1/README.md) exposes hourly writes, current prices and hourly history to trusted-network callers.
++
+ [Maintenance Records Integration API v1](published/http-api/maintenance-records-v1/README.md) defines scoped machine creates and reads of stop, fault and maintenance records.
+diff --git a/contracts/README.zh-CN.md b/contracts/README.zh-CN.md
+index 2047bda692243250ec2bbbc88fad218f3bb075d2..71339d708d599aee9ce4721586a80c40327bc95c 100644
+--- a/contracts/README.zh-CN.md
++++ b/contracts/README.zh-CN.md
+@@ -103,4 +103,6 @@ PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读
+ 
+ [能源单价 v1](published/http-api/energy-pricing-v1/README.zh-CN.md) 说明单价项目、当前价格及实际小时更新接口。
+ 
++[能源单价外部接口 v1](published/http-api/energy-pricing-integration-v1/README.zh-CN.md) 供可信内网调用方写入小时单价、读取现价与小时历史。
++
+ [维保记录集成 API v1](published/http-api/maintenance-records-v1/README.zh-CN.md) 定义停机、故障和保养的按类授权上报与读取。
+diff --git a/contracts/published/http-api/energy-pricing-integration-v1/README.md b/contracts/published/http-api/energy-pricing-integration-v1/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..cfa12859db93442b2fd6156605f812e1f1fd6a14
+--- /dev/null
++++ b/contracts/published/http-api/energy-pricing-integration-v1/README.md
+@@ -0,0 +1,31 @@
++# External energy pricing v1
++
++[中文](README.zh-CN.md)
++
++These operations are for SMA and third-party callers inside an existing trusted network. All three accept requests without a Bearer token or write-source registration. Restrict access to the trusted network at deployment. The catalog and stored prices are shared with the [authenticated Web pricing API](../energy-pricing-v1/README.md).
++
++| Method and path | Successful `data` |
++| --- | --- |
++| `POST /api/v1/integration/energy/pricing/hours` | `hourStart`, hour-level `remark`, and `values` for the submitted items |
++| `GET /api/v1/integration/energy/pricing/current` | Array of enabled items with each item's current price and metadata |
++| `GET /api/v1/integration/energy/pricing/hours` | `items`, `columns`, `total`, `page`, `pageSize` |
++
++Success is HTTP 200 with `code`, `message`, `data`, and a response `timestamp` in Unix milliseconds. `hourStart` is the Shanghai hour start, `observedAt` is the item's record time, and `updatedAt` is the item's save time. These three business times use fixed `+08:00`.
++
++## Record an hourly price
++
++Send `application/json` with a nonempty `items` map from configured, enabled, case-sensitive keys to `{price, remark?}`. Submit only the fields in this contract. Prices may be JSON numbers or decimal strings in the range 0–999999.9999 and may have up to four effective fractional places. Prices are returned as JSON numbers. Omitted or null `observedAt` uses one server clock reading. An explicit ISO date-time requires an offset or `Z` and may include seconds and up to six fractional digits. The server assigns each write to a natural hour in `Asia/Shanghai` and records `integration` as the operator.
++
++A single transaction updates the submitted items in their hour. The last successful write to the same item and hour supplies its price and record metadata. Omitted items keep their values and metadata. Omitting a per-item remark (up to 500 characters) or hour remark (up to 2,000 characters) preserves that remark. Send null or an empty string to clear it. Repeating a request can advance the save time. Invalid input, including a future record time, returns HTTP 422. An unknown or disabled item also returns HTTP 422 with `energy.pricing_item_missing` or `energy.pricing_item_disabled` in `errorCode`. A rejected request leaves the whole batch unapplied.
++
++## Read current prices and hourly history
++
++The current operation sorts enabled items by catalog order and item key. Each row contains `itemKey`, `nameZh`, `nameEn`, `unit`, `price`, `remark`, `observedAt`, `updatedAt`, and `operator`. It picks each item's latest applicable hour as of query time. A correction to an earlier hour appears in history while a later applicable hour still supplies the current price. With no eligible price, the last five fields are null. A zero price is returned as 0. An unset unit is returned as an empty string. For example, an SMA mapping can select `itemKey=electric` in the `data` array and read its `price` and `observedAt`. The Web pricing view shows each item's own record time after loading or refreshing.
++
++Hours are sorted newest first. The optional `date` filters one Shanghai calendar day and accepts a single strict `YYYY-MM-DD` value. An invalid or repeated `date` returns HTTP 422. Omit date for all history. Pagination starts at 1, with `page=1` and `pageSize=24` by default. `pageSize` ranges from 1 to 100. Each row contains `hourStart`, `remark`, and `values` indexed by their original item keys. Each value carries `price`, `remark`, `observedAt`, `updatedAt`, and `operator`. An absent key means the project has no stored value in that hour. The `columns` catalog includes enabled items and disabled items with values in the query range, regardless of pagination.
++
++## Synthetic examples
++
++With `electric` and `industrial_water` enabled and the server clock later than the observations, send the [09:05 electric and water write](examples/write-0905.json), the [09:25 electric update](examples/write-0925.json), and the [10:10 electric write](examples/write-1010.json) in order. Current prices are 0.85 from 10:10 for electricity and 3.60 from 09:05 for water. The 09:00 history row retains water and contains the new electricity price of 0.82. The 10:00 row contains only electricity.
++
++[OpenAPI](openapi.json) · [ARCH-ENERGY-011 r1](../../../../plans/ARCH-ENERGY-011-external-energy-pricing/spec.md)
+diff --git a/contracts/published/http-api/energy-pricing-integration-v1/README.zh-CN.md b/contracts/published/http-api/energy-pricing-integration-v1/README.zh-CN.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..9a2cb4437d4e4ac706f4c9af5259509747060dcc
+--- /dev/null
++++ b/contracts/published/http-api/energy-pricing-integration-v1/README.zh-CN.md
+@@ -0,0 +1,31 @@
++# 能源单价外部接口 v1
++
++[English](README.md)
++
++三个接口供既有可信内网中的 SMA 和第三方调用，均免 Bearer、免写入登记。部署时将入口限制在可信内网。项目目录和价格记录与[需登录的 Web 单价 API](../energy-pricing-v1/README.zh-CN.md)共享。
++
++| 方法和路径 | 成功时的 `data` |
++| --- | --- |
++| `POST /api/v1/integration/energy/pricing/hours` | `hourStart`、小时总备注 `remark` 和仅含提交项目的 `values` |
++| `GET /api/v1/integration/energy/pricing/current` | 已启用项目各自的现价和记录元数据数组 |
++| `GET /api/v1/integration/energy/pricing/hours` | `items`、`columns`、`total`、`page`、`pageSize` |
++
++成功响应为 HTTP 200，信封包含 `code`、`message`、`data` 和 Unix 毫秒响应时间 `timestamp`。`hourStart` 是上海小时起点，`observedAt` 是逐项记录时间，`updatedAt` 是逐项保存时间，三种业务时间均输出固定 `+08:00`。
++
++## 写入小时单价
++
++使用 `application/json` 发送非空的 `items` 映射，键为已配置且启用的项目键，区分大小写，值为 `{price, remark?}`。只提交本合同所列字段。金额接受 0–999999.9999 的 JSON 数字或十进制字符串，最多四位有效小数，响应为 JSON 数字。`observedAt` 省略或为 null 时，取该请求的一次服务端当前时间。显式时间使用带偏移或 `Z` 的 ISO 时间，允许秒及最多六位小数。服务器按 `Asia/Shanghai` 划入自然小时并固定记录操作人为 `integration`。
++
++一个事务更新该小时的提交项目。同一小时同一项目采用最后一次成功写入的价格和记录元数据，未提交项目保留价格及元数据。逐项备注最多 500 字符，小时总备注最多 2,000 字符。省略哪一处备注就保留哪一处，发送 null 或空字符串可清除。重复提交可能推进保存时间。输入无效或时间在未来时返回 HTTP 422。项目不存在或已停用也返回 HTTP 422，`errorCode` 分别为 `energy.pricing_item_missing` 和 `energy.pricing_item_disabled`。一项失败则整包回滚。
++
++## 读取现价和小时历史
++
++现价数组按目录排序和项目键列出已启用项目。每项包含 `itemKey`、`nameZh`、`nameEn`、`unit`、`price`、`remark`、`observedAt`、`updatedAt` 和 `operator`。查询时按各项目最新有效小时取值。补录较早小时后，历史可读到补录值，现价继续采用较新有效小时。无适用价格时，后五项为 null。零价返回 0，空单位返回空字符串。SMA 可在 `data` 中选取 `itemKey=electric` 的对象并读取 `price` 和 `observedAt`。Web 单价页进入或刷新时读取各项现价，并展示各自的记录时间。
++
++小时由新到旧返回。`date` 可传单个严格 `YYYY-MM-DD`，按上海自然日筛选。非法或重复日期返回 HTTP 422。省略日期查全部历史。页码从 1 开始，`page` 默认 1，`pageSize` 默认 24，范围 1–100。每行包含 `hourStart`、`remark` 和以原项目键索引的 `values`，逐值包含 `price`、`remark`、`observedAt`、`updatedAt`、`operator`。缺少某项目键表示该小时没有该项目记录。`columns` 包含已启用项目以及查询范围内有记录的停用项目，独立于分页。
++
++## 合成示例
++
++启用 `electric` 和 `industrial_water`，确保服务端时钟晚于示例记录时间，依次提交 [09:05 电价和水价](examples/write-0905.json)、[09:25 更新电价](examples/write-0925.json)和 [10:10 更新电价](examples/write-1010.json)。现价分别为 10:10 的电价 0.85 和 09:05 的水价 3.60。09:00 历史行保留原水价并显示新的电价 0.82，10:00 历史行只含电价。
++
++[OpenAPI](openapi.json) · [ARCH-ENERGY-011 r1](../../../../plans/ARCH-ENERGY-011-external-energy-pricing/spec.md)
+diff --git a/contracts/published/http-api/energy-pricing-integration-v1/examples/write-0905.json b/contracts/published/http-api/energy-pricing-integration-v1/examples/write-0905.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..8a543066026be75408f2098f4803f5f6f1eb96d4
+--- /dev/null
++++ b/contracts/published/http-api/energy-pricing-integration-v1/examples/write-0905.json
+@@ -0,0 +1,7 @@
++{
++  "observedAt": "2026-11-30T09:05:00+08:00",
++  "items": {
++    "electric": {"price": 0.78},
++    "industrial_water": {"price": 3.60, "remark": "水价首录"}
++  }
++}
+diff --git a/contracts/published/http-api/energy-pricing-integration-v1/examples/write-0925.json b/contracts/published/http-api/energy-pricing-integration-v1/examples/write-0925.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..9182349ed59d166827c8978812b57dd8ad0975bc
+--- /dev/null
++++ b/contracts/published/http-api/energy-pricing-integration-v1/examples/write-0925.json
+@@ -0,0 +1,4 @@
++{
++  "observedAt": "2026-11-30T09:25:00+08:00",
++  "items": {"electric": {"price": 0.82}}
++}
+diff --git a/contracts/published/http-api/energy-pricing-integration-v1/examples/write-1010.json b/contracts/published/http-api/energy-pricing-integration-v1/examples/write-1010.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..840889190d5a6ee455f2a8f26b49142670aeb0ca
+--- /dev/null
++++ b/contracts/published/http-api/energy-pricing-integration-v1/examples/write-1010.json
+@@ -0,0 +1,4 @@
++{
++  "observedAt": "2026-11-30T10:10:00+08:00",
++  "items": {"electric": {"price": 0.85}}
++}
+diff --git a/contracts/published/http-api/energy-pricing-integration-v1/openapi.json b/contracts/published/http-api/energy-pricing-integration-v1/openapi.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..0e811f6f25566ab3e85ca9d269e07a676029852c
+--- /dev/null
++++ b/contracts/published/http-api/energy-pricing-integration-v1/openapi.json
+@@ -0,0 +1,645 @@
++{
++  "components": {
++    "schemas": {
++      "CurrentPrice": {
++        "properties": {
++          "itemKey": {
++            "title": "Itemkey",
++            "type": "string"
++          },
++          "nameEn": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Nameen"
++          },
++          "nameZh": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Namezh"
++          },
++          "observedAt": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Observedat"
++          },
++          "operator": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Operator"
++          },
++          "price": {
++            "anyOf": [
++              {
++                "type": "number"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Price"
++          },
++          "remark": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Remark"
++          },
++          "unit": {
++            "title": "Unit",
++            "type": "string"
++          },
++          "updatedAt": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Updatedat"
++          }
++        },
++        "required": [
++          "itemKey",
++          "nameZh",
++          "nameEn",
++          "unit"
++        ],
++        "title": "CurrentPrice",
++        "type": "object"
++      },
++      "HTTPValidationError": {
++        "properties": {
++          "detail": {
++            "items": {
++              "$ref": "#/components/schemas/ValidationError"
++            },
++            "title": "Detail",
++            "type": "array"
++          }
++        },
++        "title": "HTTPValidationError",
++        "type": "object"
++      },
++      "IntegrationPricingHourWrite": {
++        "additionalProperties": false,
++        "properties": {
++          "items": {
++            "additionalProperties": {
++              "$ref": "#/components/schemas/PriceValueIn"
++            },
++            "minProperties": 1,
++            "propertyNames": {
++              "maxLength": 128,
++              "minLength": 1
++            },
++            "title": "Items",
++            "type": "object"
++          },
++          "observedAt": {
++            "anyOf": [
++              {
++                "format": "date-time",
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Observedat"
++          },
++          "remark": {
++            "anyOf": [
++              {
++                "maxLength": 2000,
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Remark"
++          }
++        },
++        "required": [
++          "items"
++        ],
++        "title": "IntegrationPricingHourWrite",
++        "type": "object"
++      },
++      "PriceValue": {
++        "properties": {
++          "observedAt": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Observedat"
++          },
++          "operator": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Operator"
++          },
++          "price": {
++            "anyOf": [
++              {
++                "type": "number"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Price"
++          },
++          "remark": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Remark"
++          },
++          "updatedAt": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Updatedat"
++          }
++        },
++        "title": "PriceValue",
++        "type": "object"
++      },
++      "PriceValueIn": {
++        "additionalProperties": false,
++        "properties": {
++          "price": {
++            "anyOf": [
++              {
++                "type": "number"
++              },
++              {
++                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
++                "type": "string"
++              }
++            ],
++            "title": "Price"
++          },
++          "remark": {
++            "anyOf": [
++              {
++                "maxLength": 500,
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Remark"
++          }
++        },
++        "required": [
++          "price"
++        ],
++        "title": "PriceValueIn",
++        "type": "object"
++      },
++      "PricingHour": {
++        "properties": {
++          "hourStart": {
++            "title": "Hourstart",
++            "type": "string"
++          },
++          "remark": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Remark"
++          },
++          "values": {
++            "additionalProperties": {
++              "$ref": "#/components/schemas/PriceValue"
++            },
++            "title": "Values",
++            "type": "object"
++          }
++        },
++        "required": [
++          "hourStart",
++          "remark",
++          "values"
++        ],
++        "title": "PricingHour",
++        "type": "object"
++      },
++      "PricingItem": {
++        "properties": {
++          "enabled": {
++            "title": "Enabled",
++            "type": "boolean"
++          },
++          "itemKey": {
++            "title": "Itemkey",
++            "type": "string"
++          },
++          "nameEn": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Nameen"
++          },
++          "nameZh": {
++            "anyOf": [
++              {
++                "type": "string"
++              },
++              {
++                "type": "null"
++              }
++            ],
++            "title": "Namezh"
++          },
++          "sortOrder": {
++            "title": "Sortorder",
++            "type": "integer"
++          },
++          "unit": {
++            "title": "Unit",
++            "type": "string"
++          }
++        },
++        "required": [
++          "itemKey",
++          "nameZh",
++          "nameEn",
++          "unit",
++          "sortOrder",
++          "enabled"
++        ],
++        "title": "PricingItem",
++        "type": "object"
++      },
++      "PricingPage": {
++        "properties": {
++          "columns": {
++            "items": {
++              "$ref": "#/components/schemas/PricingItem"
++            },
++            "title": "Columns",
++            "type": "array"
++          },
++          "items": {
++            "items": {
++              "$ref": "#/components/schemas/PricingHour"
++            },
++            "title": "Items",
++            "type": "array"
++          },
++          "page": {
++            "title": "Page",
++            "type": "integer"
++          },
++          "pageSize": {
++            "title": "Pagesize",
++            "type": "integer"
++          },
++          "total": {
++            "title": "Total",
++            "type": "integer"
++          }
++        },
++        "required": [
++          "columns",
++          "items",
++          "total",
++          "page",
++          "pageSize"
++        ],
++        "title": "PricingPage",
++        "type": "object"
++      },
++      "PricingResponse_PricingHour_": {
++        "properties": {
++          "code": {
++            "default": 200,
++            "title": "Code",
++            "type": "integer"
++          },
++          "data": {
++            "$ref": "#/components/schemas/PricingHour"
++          },
++          "message": {
++            "default": "success",
++            "title": "Message",
++            "type": "string"
++          },
++          "timestamp": {
++            "title": "Timestamp",
++            "type": "integer"
++          }
++        },
++        "required": [
++          "data"
++        ],
++        "title": "PricingResponse[PricingHour]",
++        "type": "object"
++      },
++      "PricingResponse_PricingPage_": {
++        "properties": {
++          "code": {
++            "default": 200,
++            "title": "Code",
++            "type": "integer"
++          },
++          "data": {
++            "$ref": "#/components/schemas/PricingPage"
++          },
++          "message": {
++            "default": "success",
++            "title": "Message",
++            "type": "string"
++          },
++          "timestamp": {
++            "title": "Timestamp",
++            "type": "integer"
++          }
++        },
++        "required": [
++          "data"
++        ],
++        "title": "PricingResponse[PricingPage]",
++        "type": "object"
++      },
++      "PricingResponse_list_CurrentPrice__": {
++        "properties": {
++          "code": {
++            "default": 200,
++            "title": "Code",
++            "type": "integer"
++          },
++          "data": {
++            "items": {
++              "$ref": "#/components/schemas/CurrentPrice"
++            },
++            "title": "Data",
++            "type": "array"
++          },
++          "message": {
++            "default": "success",
++            "title": "Message",
++            "type": "string"
++          },
++          "timestamp": {
++            "title": "Timestamp",
++            "type": "integer"
++          }
++        },
++        "required": [
++          "data"
++        ],
++        "title": "PricingResponse[list[CurrentPrice]]",
++        "type": "object"
++      },
++      "ValidationError": {
++        "properties": {
++          "ctx": {
++            "title": "Context",
++            "type": "object"
++          },
++          "input": {
++            "title": "Input"
++          },
++          "loc": {
++            "items": {
++              "anyOf": [
++                {
++                  "type": "string"
++                },
++                {
++                  "type": "integer"
++                }
++              ]
++            },
++            "title": "Location",
++            "type": "array"
++          },
++          "msg": {
++            "title": "Message",
++            "type": "string"
++          },
++          "type": {
++            "title": "Error Type",
++            "type": "string"
++          }
++        },
++        "required": [
++          "loc",
++          "msg",
++          "type"
++        ],
++        "title": "ValidationError",
++        "type": "object"
++      }
++    }
++  },
++  "info": {
++    "title": "External energy pricing API",
++    "version": "v1"
++  },
++  "openapi": "3.1.0",
++  "paths": {
++    "/api/v1/integration/energy/pricing/current": {
++      "get": {
++        "operationId": "integration_current_api_v1_integration_energy_pricing_current_get",
++        "responses": {
++          "200": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/PricingResponse_list_CurrentPrice__"
++                }
++              }
++            },
++            "description": "Successful Response"
++          }
++        },
++        "security": [],
++        "summary": "Public — Get current energy prices",
++        "tags": [
++          "Energy"
++        ]
++      }
++    },
++    "/api/v1/integration/energy/pricing/hours": {
++      "get": {
++        "operationId": "integration_hours_api_v1_integration_energy_pricing_hours_get",
++        "parameters": [
++          {
++            "in": "query",
++            "name": "date",
++            "required": false,
++            "schema": {
++              "anyOf": [
++                {
++                  "type": "string"
++                },
++                {
++                  "type": "null"
++                }
++              ],
++              "title": "Date"
++            }
++          },
++          {
++            "in": "query",
++            "name": "page",
++            "required": false,
++            "schema": {
++              "default": 1,
++              "minimum": 1,
++              "title": "Page",
++              "type": "integer"
++            }
++          },
++          {
++            "in": "query",
++            "name": "pageSize",
++            "required": false,
++            "schema": {
++              "default": 24,
++              "maximum": 100,
++              "minimum": 1,
++              "title": "Pagesize",
++              "type": "integer"
++            }
++          }
++        ],
++        "responses": {
++          "200": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/PricingResponse_PricingPage_"
++                }
++              }
++            },
++            "description": "Successful Response"
++          },
++          "422": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/HTTPValidationError"
++                }
++              }
++            },
++            "description": "Validation Error"
++          }
++        },
++        "security": [],
++        "summary": "Public — Get hourly energy price history",
++        "tags": [
++          "Energy"
++        ]
++      },
++      "post": {
++        "operationId": "integration_save_hour_api_v1_integration_energy_pricing_hours_post",
++        "requestBody": {
++          "content": {
++            "application/json": {
++              "schema": {
++                "$ref": "#/components/schemas/IntegrationPricingHourWrite"
++              }
++            }
++          },
++          "required": true
++        },
++        "responses": {
++          "200": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/PricingResponse_PricingHour_"
++                }
++              }
++            },
++            "description": "Successful Response"
++          },
++          "422": {
++            "content": {
++              "application/json": {
++                "schema": {
++                  "$ref": "#/components/schemas/HTTPValidationError"
++                }
++              }
++            },
++            "description": "Validation Error"
++          }
++        },
++        "security": [],
++        "summary": "Public — Write hourly energy prices",
++        "tags": [
++          "Energy"
++        ]
++      }
++    }
++  }
++}

@@ -1,23 +1,65 @@
 <!-- 采集和上报独立启停，展示实际 HTTP 在途、排队处置和各映射结果。 -->
 <script setup lang="ts">
 import { ConsoleActionButton, ConsoleCard, StatusCapsule } from "@aw-ui";
-import { computed, ref } from "vue";
+import { ElSwitch } from "element-plus";
+import { computed, onMounted, ref } from "vue";
 import { usePagination } from "../../../components/usePagination";
 import { formatBusinessTime } from "../../../console/time";
 import { localConfiguration } from "../../twin-facts/api/localConfiguration";
 import { httpMapping } from "../api";
 import { useHttpMessages } from "../messages";
-import type { PostResult, RuntimeLimits, RuntimeSide } from "../types";
+import type { HttpStartupPreferences, PostResult, RuntimeLimits, RuntimeSide } from "../types";
 import { describeError, matchesFilter, postStatusLabel } from "../ui";
 import { usePoll } from "../usePoll";
 import HttpTable from "./HttpTable.vue";
 import PostResultDetails from "./PostResultDetails.vue";
 import SmaDialog from "./SmaDialog.vue";
 
-const props = defineProps<{ native: boolean; ioEnabled: boolean }>();
+const props = defineProps<{ native: boolean }>();
 const ui = useHttpMessages();
 const { data: status, busy, error, refresh, publish } = usePoll(props.native, httpMapping.status);
 const sides = ["get", "post"] as const;
+const preferences = ref<HttpStartupPreferences>({ get: false, post: false });
+const preferencesBusy = ref(props.native);
+const preferencesError = ref("");
+async function readPreferences() {
+  try {
+    preferences.value = await httpMapping.loadStartup();
+  } catch (caught) {
+    preferencesError.value ||= describeError(caught);
+  }
+}
+onMounted(async () => {
+  if (!props.native) return;
+  await readPreferences();
+  preferencesBusy.value = false;
+});
+async function setStartup(side: RuntimeSide, enabled: boolean) {
+  if (!props.native || preferencesBusy.value || (side === "post" && !preferences.value.get)) return;
+  preferencesBusy.value = true;
+  preferencesError.value = "";
+  const next = { ...preferences.value, [side]: enabled };
+  if (!next.get) next.post = false;
+  try {
+    preferences.value = await httpMapping.saveStartup(next);
+  } catch (caught) {
+    preferencesError.value = describeError(caught);
+    await readPreferences();
+  } finally {
+    preferencesBusy.value = false;
+  }
+}
+function startupReason(code: string) {
+  switch (code) {
+    case "SMA_HTTP_SNAPSHOT_MISSING": return ui.value.startupSnapshotMissing;
+    case "SMA_HTTP_SNAPSHOT_STALE": return ui.value.startupSnapshotStale;
+    case "SMA_HTTP_POINT_QUALITY_REJECTED": return ui.value.startupQualityRejected;
+    case "SMA_HTTP_SOURCE_DISABLED": return ui.value.startupSourceDisabled;
+    default: return code;
+  }
+}
+const phase = (side: RuntimeSide) => side === "post" && status.value?.post.phase === "running" && status.value.waitingForStartup
+  ? "waitingForStartup" : status.value?.[side].phase ?? "stopped";
 const pending = ref({ get: false, post: false });
 const sideError = ref({ get: "", post: "" });
 const liveMetrics = ["active", "inFlight", "queued", "completed"] as const;
@@ -41,7 +83,7 @@ const limitKeys = {
 } as const;
 
 async function control(side: RuntimeSide, start: boolean) {
-  if (pending.value[side] || (start && !props.ioEnabled)) return;
+  if (pending.value[side] || !props.native) return;
   sideError.value[side] = "";
   pending.value[side] = true;
   try {
@@ -96,13 +138,15 @@ const rows = computed(() => {
   const saved = new Map((configuration.value?.mappings ?? []).map(mapping => [mapping.id, mapping]));
   const results = status.value?.mappings ?? {};
   const unknown = status.value?.lastUnknown ?? {};
-  const ids = new Set([...saved.keys(), ...Object.keys(results), ...Object.keys(unknown)]);
+  const waiting = status.value?.startupWaiting ?? {};
+  const ids = new Set([...saved.keys(), ...Object.keys(results), ...Object.keys(unknown), ...Object.keys(waiting)]);
   return [...ids].map(id => ({
     id,
     name: saved.get(id)?.name ?? id,
     target: saved.get(id)?.targetApiKey ?? "",
     result: Object.hasOwn(results, id) ? results[id] : undefined,
     unknown: Object.hasOwn(unknown, id) ? unknown[id] : undefined,
+    waiting: Object.hasOwn(waiting, id) ? waiting[id] : undefined,
   })).filter(row => matchesFilter(resultFilter.value, row.id, row.name, row.target));
 });
 const { page, pageSize, pagedItems, total } = usePagination(() => rows.value);
@@ -110,12 +154,16 @@ function queryResults() {
   resultFilter.value = filterDraft.value;
   page.value = 1;
 }
+const showReadiness = computed(() => rows.value.some(row => row.waiting?.length));
 const columns = computed(() => [
   { id: "name", title: ui.value.mappings, width: 166 },
   { id: "target", title: ui.value.target, width: 148 },
   { id: "execution", title: ui.value.runId, width: 138 },
   { id: "finishedAt", title: ui.value.finishedAt, width: 166 },
   { id: "unknown", title: ui.value.previousUnknown, width: 175 },
+  ...(showReadiness.value
+    ? [{ id: "startup", title: ui.value.startupReadiness, width: 235 }]
+    : []),
   { id: "result", title: ui.value.status, width: 175, fixed: true },
 ]);
 const targetStats = computed(() => {
@@ -145,18 +193,31 @@ function showResult(result: PostResult) { selectedResult.value = result; details
       <template #actions><ConsoleActionButton :disabled="!limits || limitsBusy" @click="editLimits">{{ ui.configureLimits }}</ConsoleActionButton></template>
       <template #refresh><ConsoleActionButton :disabled="!native" :loading="busy" @click="refresh()">{{ ui.reload }}</ConsoleActionButton></template>
       <p v-if="error" class="warning" role="alert">{{ ui.invalid }} ({{ error }})</p>
+      <p v-if="preferencesError" class="warning" role="alert">{{ ui.startupPreferencesError }} ({{ preferencesError }})</p>
+      <p v-if="status?.startupError" class="warning" role="status">{{ ui.startupLaunchError }} ({{ status.startupError }})</p>
       <p v-if="limitsSaved" class="notice" role="status">{{ ui.saved }}</p>
       <p v-if="!status" role="status">{{ busy ? ui.loading : ui.noRuntimeData }}</p>
       <div v-else class="http-runtime-grid">
         <ConsoleCard v-for="side in sides" :key="side" class="http-runtime-side" compact :title="side === 'get' ? ui.getSide : ui.postSide">
           <template #title-aside>
-            <StatusCapsule :label="ui[status[side].phase]" :tone="status[side].phase === 'running' ? 'success' : status[side].phase === 'stopping' ? 'warning' : 'neutral'" />
+            <StatusCapsule :label="ui[phase(side)]" :tone="phase(side) === 'running' ? 'success' : phase(side) === 'stopped' ? 'neutral' : 'warning'" />
           </template>
           <template #actions>
-            <ConsoleActionButton v-if="status[side].phase === 'stopped'" tone="primary" :loading="pending[side]" :disabled="!ioEnabled"
-              :title="!ioEnabled ? ui.httpDisabled : undefined" @click="control(side, true)">{{ side === 'get' ? ui.startGet : ui.startPost }}</ConsoleActionButton>
+            <ConsoleActionButton v-if="status[side].phase === 'stopped'" tone="primary" :loading="pending[side]" :disabled="!native" @click="control(side, true)">{{ side === 'get' ? ui.startGet : ui.startPost }}</ConsoleActionButton>
             <ConsoleActionButton v-else tone="danger" :loading="pending[side]" :disabled="status[side].phase === 'stopping'" @click="control(side, false)">{{ side === 'get' ? ui.stopGet : ui.stopPost }}</ConsoleActionButton>
           </template>
+          <div class="http-runtime-startup">
+            <div>
+              <strong :id="'startup-label-' + side">{{ ui.startupNextLaunch }}</strong>
+              <p :id="'startup-help-' + side">
+                {{ side === 'get' ? ui.startupGetHelp : ui.startupPostHelp }}
+                <span v-if="side === 'post' && !preferences.get">{{ ui.startupGetRequired }}</span>
+              </p>
+            </div>
+            <ElSwitch :model-value="preferences[side]" :disabled="!native || preferencesBusy || (side === 'post' && !preferences.get)"
+              :aria-label="(side === 'get' ? ui.getSide : ui.postSide) + ' · ' + ui.startupNextLaunch"
+              :aria-describedby="'startup-help-' + side" @change="setStartup(side, $event === true)" />
+          </div>
           <p v-if="sideError[side] || status[side].lastError" class="warning" role="status">{{ sideError[side] || status[side].lastError }}</p>
           <dl class="http-runtime-metrics http-runtime-live">
             <div v-for="metric in liveMetrics" :key="metric"><dt>{{ metric === 'active' ? ui.activeLines : ui[metric] }}</dt><dd>{{ status[side][metric] }}</dd></div>
@@ -187,6 +248,16 @@ function showResult(result: PostResult) { selectedResult.value = result; details
           <td>{{ row.result?.runId ?? ui.missing }}</td>
           <td>{{ formatBusinessTime(row.result?.finishedAt) }}</td>
           <td><ConsoleActionButton v-if="row.unknown" variant="row" @click="showResult(row.unknown)">{{ formatBusinessTime(row.unknown.finishedAt) }}</ConsoleActionButton><span v-else>{{ ui.missing }}</span></td>
+          <td v-if="showReadiness" class="http-startup-readiness">
+            <template v-if="row.waiting?.length">
+              <strong>{{ ui.waitingForStartup }}</strong>
+              <div v-for="(blocker, index) in row.waiting" :key="index">
+                {{ [blocker.sourceKey, blocker.parameterKey].filter(Boolean).join(' · ') }}
+                <span :title="blocker.errorCode">{{ startupReason(blocker.errorCode) }}</span>
+              </div>
+            </template>
+            <span v-else>{{ ui.missing }}</span>
+          </td>
           <td><ConsoleActionButton v-if="row.result" variant="row" @click="showResult(row.result)">{{ postStatusLabel(ui, row.result.status) }}</ConsoleActionButton><span v-else>{{ ui.noLatestResult }}</span></td>
         </tr>
       </HttpTable>

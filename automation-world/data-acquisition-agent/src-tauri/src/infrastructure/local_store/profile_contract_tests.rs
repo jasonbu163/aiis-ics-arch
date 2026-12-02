@@ -1,4 +1,4 @@
-//! DAA-008 r2纯格式/指纹与新目录A1：产品工厂/真实锁/真实进程退出，无env或网络。
+//! 封存凭据、macOS 冷重开与受控恢复的产品工厂测试，使用合成资料和真实进程锁。
 use super::profile_contract::*;
 use super::*;
 use serde_json::json;
@@ -517,7 +517,7 @@ fn ledger(s: &Stores) -> Value {
             "runtime",
             &s.runtime,
             if version == 4 {
-                schema::runtime_v4_sql()
+                schema::runtime_v4_schema(&s.runtime).unwrap()
             } else {
                 schema::runtime_v3_sql()
             },
@@ -571,6 +571,325 @@ fn prepared_profile() -> PathBuf {
     drop(s);
     profile
 }
+#[cfg(target_os = "macos")]
+fn drift_recorded_devices(dir: &Path, edit: impl FnOnce(&mut Contract)) {
+    let snapshot = capture(dir).unwrap();
+    let mut contract = decode(
+        &snapshot.get(CREDENTIAL).unwrap().small,
+        &snapshot.profile,
+        &snapshot.store,
+    )
+    .unwrap();
+    for identity in [&mut contract.profile_identity, &mut contract.store_identity]
+        .into_iter()
+        .chain(
+            contract
+                .stores
+                .iter_mut()
+                .map(|store| &mut store.file_identity),
+        )
+    {
+        identity.dev = if identity.dev == "1" { "2" } else { "1" }.into();
+    }
+    edit(&mut contract);
+    std::fs::write(
+        dir.join(CREDENTIAL),
+        super::profile_contract::encode(&contract).unwrap(),
+    )
+    .unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn profile_contract_macos_device_drift_reopens_cold_and_preserves_data() {
+    let profile = super::sample_upload_tests::sealed_v4_fixture();
+    super::sample_upload_tests::seed_v4_fixture(&profile, 4);
+    let dir = profile.join("local-acquisition-v1");
+    let mut control = Stores::open(&dir).unwrap();
+    let mut configuration = super::tests::configuration();
+    configuration.plcs[0].name.push_str("-history");
+    super::tests::activated(&mut control, &configuration);
+    let sources = control.sample_upload_bindings().unwrap();
+    let target = "http://127.0.0.1:38117/api/v1/integration/plc-facts/samples";
+    let prepared = control
+        .next_sample_upload(target, &sources, false)
+        .unwrap()
+        .unwrap();
+    let unknown = control
+        .next_sample_upload_ready(target, &sources, false, &[prepared.sample_id.clone()])
+        .unwrap()
+        .unwrap();
+    let attempt = control.mark_sample_upload_attempt(&unknown).unwrap();
+    control
+        .record_sample_upload_response(&unknown, Err("synthetic_lost".into()), attempt)
+        .unwrap();
+    let accepted = control
+        .next_sample_upload_ready(
+            target,
+            &sources,
+            false,
+            &[prepared.sample_id.clone(), unknown.sample_id.clone()],
+        )
+        .unwrap()
+        .unwrap();
+    let attempt = control.mark_sample_upload_attempt(&accepted).unwrap();
+    let response = crate::infrastructure::facts_http::Response {
+        status: 200,
+        media_type: "application/json".into(),
+        retry_after: None,
+        body: json!({
+            "code": 200,
+            "message": "success",
+            "data": {
+                "contractVersion": "plc-facts/v2",
+                "instanceId": accepted.instance_id,
+                "sampleId": accepted.sample_id,
+                "status": "committed",
+                "outcome": "created"
+            }
+        })
+        .to_string()
+        .into_bytes(),
+    };
+    assert_eq!(
+        control
+            .record_sample_upload_response(&accepted, Ok(response), attempt)
+            .unwrap()
+            .0,
+        crate::domain::sample_upload::Reply::Committed
+    );
+    control.clean_exit().unwrap();
+    let before = ledger(&control);
+    assert_eq!(
+        before["config"]["configuration_draft"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+    assert_eq!(
+        before["config"]["configuration_revisions"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        before["runtime"]["collection_cycles"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    assert_eq!(before["runtime"]["samples"].as_array().unwrap().len(), 8);
+    assert_eq!(
+        before["runtime"]["sample_uploads"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    let upload_states: Vec<String> = control
+        .runtime
+        .prepare("SELECT state FROM sample_uploads ORDER BY state")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(upload_states, ["acknowledged", "prepared", "unknown"]);
+    let settings = json!(control.sample_upload_settings().unwrap());
+    drop(control);
+    drift_recorded_devices(&dir, |_| {});
+    let credential = std::fs::read(dir.join(CREDENTIAL)).unwrap();
+    for _ in 0..2 {
+        let mut reopened = Stores::open(&dir)
+            .unwrap_or_else(|e| panic!("same-path same-inode cold reopen refused: {e}"));
+        assert!(matches!(Stores::open(&dir), Err(e) if e == "profile_locked"));
+        assert_eq!(settings, json!(reopened.sample_upload_settings().unwrap()));
+        schema::verify_structure(&reopened.config, &schema::config_sql()).unwrap();
+        schema::verify_structure(&reopened.runtime, &schema::runtime_v4_switches_sql()).unwrap();
+        for db in [&reopened.config, &reopened.runtime] {
+            assert_eq!(
+                db.pragma_query_value(None, "integrity_check", |row| row.get::<_, String>(0))
+                    .unwrap(),
+                "ok"
+            );
+        }
+        reopened.clean_exit().unwrap();
+        assert_eq!(ledger(&reopened), before);
+        drop(reopened);
+        assert_eq!(std::fs::read(dir.join(CREDENTIAL)).unwrap(), credential);
+    }
+    println!(
+        "verified cold reopens=2 credential={} config/runtime ledger={}",
+        crate::domain::facts_canonical::sha(&credential),
+        crate::domain::facts_canonical::sha(&serde_json::to_vec(&before).unwrap())
+    );
+    std::fs::remove_dir_all(profile).unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn profile_contract_macos_device_drift_keeps_other_cold_checks_strict() {
+    for case in [
+        "path",
+        "profile_inode",
+        "store_inode",
+        "config_inode",
+        "runtime_inode",
+        "missing_runtime",
+        "substituted_runtime",
+        "digest",
+        "fingerprint",
+        "wal",
+        "shm",
+        "sentinel",
+        "staging",
+        "database_instance",
+        "ledger",
+    ] {
+        let profile = owned_profile();
+        let dir = profile.join("local-acquisition-v1");
+        let mut store = Stores::open(&dir).unwrap();
+        store.clean_exit().unwrap();
+        drop(store);
+        let wrong_inode = |i: &mut Identity| {
+            i.ino = if i.ino == "1" { "2" } else { "1" }.into();
+        };
+        drift_recorded_devices(&dir, |contract| match case {
+            "path" => contract.canonical_profile_dir.push_str("-wrong"),
+            "profile_inode" => wrong_inode(&mut contract.profile_identity),
+            "store_inode" => wrong_inode(&mut contract.store_identity),
+            "config_inode" => wrong_inode(&mut contract.stores[0].file_identity),
+            "runtime_inode" => wrong_inode(&mut contract.stores[1].file_identity),
+            "fingerprint" => {
+                contract.stores[1].schema_fingerprint =
+                    schema::fingerprint(&schema::runtime_v4_sql()).unwrap()
+            }
+            _ => {}
+        });
+        match case {
+            "missing_runtime" => std::fs::remove_file(dir.join("runtime.sqlite")).unwrap(),
+            "substituted_runtime" => {
+                let replacement = profile.join("replacement.sqlite");
+                std::fs::copy(dir.join("runtime.sqlite"), &replacement).unwrap();
+                std::fs::rename(replacement, dir.join("runtime.sqlite")).unwrap();
+            }
+            "digest" => {
+                let mut envelope: Value =
+                    serde_json::from_slice(&std::fs::read(dir.join(CREDENTIAL)).unwrap()).unwrap();
+                envelope["payloadSha256"] = json!("sha256:bad");
+                std::fs::write(dir.join(CREDENTIAL), envelope.to_string()).unwrap();
+            }
+            "wal" => std::fs::write(dir.join("runtime.sqlite-wal"), b"synthetic").unwrap(),
+            "shm" => std::fs::write(dir.join("runtime.sqlite-shm"), b"synthetic").unwrap(),
+            "sentinel" => std::fs::write(dir.join(SENTINEL), b"synthetic").unwrap(),
+            "staging" => std::fs::write(dir.join(STAGING), b"synthetic").unwrap(),
+            "database_instance" => fixture_sql(
+                &profile,
+                "runtime",
+                &format!(
+                    "UPDATE runtime_metadata SET instance_id='{}' WHERE id=1",
+                    id()
+                ),
+            ),
+            "ledger" => fixture_sql(
+                &profile,
+                "config",
+                &format!(
+                "INSERT INTO source_documents VALUES('','{}','bad-key','synthetic archive','[]')",
+                crate::domain::local_sample::digest("synthetic archive")
+            ),
+            ),
+            _ => {}
+        }
+        let before = capture(&dir).unwrap();
+        let error = Stores::open(&dir).err().expect(case);
+        assert_eq!(capture(&dir).unwrap(), before, "{case}");
+        println!("device drift with {case}: {error}");
+        std::fs::remove_dir_all(profile).unwrap();
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn profile_contract_macos_device_drift_refuses_real_hot_rollback() {
+    let profile = prepared_profile();
+    let dir = profile.join("local-acquisition-v1");
+    let output = child(&profile, "hot", None);
+    assert_eq!(
+        output.status.code(),
+        Some(86),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(matches!(
+        inspect_sql(&dir),
+        Err(ProbeFailure::Sqlite("runtime", ref error)) if rollback_error(error)
+    ));
+    drift_recorded_devices(&dir, |_| {});
+    let before = capture(&dir).unwrap();
+    assert!(before.get("runtime.sqlite-journal").unwrap().stat.len > 512);
+    assert!(matches!(Stores::open(&dir), Err(e) if e == "profile_contract_invalid"));
+    assert_eq!(capture(&dir).unwrap(), before);
+    std::fs::remove_dir_all(profile).unwrap();
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn profile_contract_macos_device_drift_allows_existing_reporting_upgrades() {
+    let profile = super::sample_upload_tests::sealed_v4_fixture();
+    let dir = profile.join("local-acquisition-v1");
+    fixture_sql(
+        &profile,
+        "runtime",
+        "DROP TABLE reporting_disabled; DROP TABLE reporting_cycles; DROP TABLE reporting_generations; DROP TABLE reporting_bindings; DROP TABLE reporting_identity;",
+    );
+    drift_recorded_devices(&dir, |contract| {
+        contract.stores[1].schema_fingerprint =
+            schema::fingerprint(&schema::runtime_v4_sql()).unwrap();
+    });
+    let before = capture(&dir).unwrap();
+    let old = decode(
+        &before.get(CREDENTIAL).unwrap().small,
+        &before.profile,
+        &before.store,
+    )
+    .unwrap();
+    assert_eq!(
+        old.stores[1].schema_fingerprint,
+        schema::fingerprint(&schema::runtime_v4_sql()).unwrap()
+    );
+    let mut upgraded = Stores::open(&dir).unwrap();
+    schema::verify_structure(&upgraded.runtime, &schema::runtime_v4_switches_sql()).unwrap();
+    assert_eq!(upgraded.instance, old.instance_id);
+    upgraded.clean_exit().unwrap();
+    drop(upgraded);
+    let after = capture(&dir).unwrap();
+    let mut expected = old;
+    expected.stores[1].schema_fingerprint =
+        schema::fingerprint(&schema::runtime_v4_switches_sql()).unwrap();
+    assert_eq!(
+        decode(
+            &after.get(CREDENTIAL).unwrap().small,
+            &after.profile,
+            &after.store
+        )
+        .unwrap(),
+        expected
+    );
+    assert_eq!(after.profile_identity, before.profile_identity);
+    assert_eq!(after.store_identity, before.store_identity);
+    assert_eq!(after.get("config.sqlite"), before.get("config.sqlite"));
+    assert_eq!(
+        after.get("runtime.sqlite").unwrap().stat.identity,
+        before.get("runtime.sqlite").unwrap().stat.identity
+    );
+    assert!(after.get(STAGING).is_none());
+    std::fs::remove_dir_all(profile).unwrap();
+}
+
 pub(super) fn ack(f: &delivery::Frozen) -> Value {
     let mut value = super::delivery_tests::receipt(f);
     for result in value["data"]["results"].as_array_mut().unwrap() {

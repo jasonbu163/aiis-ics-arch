@@ -283,7 +283,6 @@
     "title": "Acquisition API loopback",
     "reload": "Load saved configuration",
     "loadSources": "Load PLCs and DBs",
-    "httpDisabled": "External HTTP is off. Enable it before reading or sending.",
     "material": "Selected GET material",
     "select": "Select",
     "sourcePlc": "Source PLC",

@@ -55,7 +55,7 @@ const testMessage = computed(() => {
   if (testStatus.value === "connected") return `${labels.value.openApiLoaded}: ${backendOpenApiResult.value?.openApiVersion}`;
   if (testStatus.value === "idle") return labels.value.openApiUntested;
   const error = testError.value;
-  if (/SMA_EXTERNAL_IO_DISABLED/.test(error)) return labels.value.externalIoDisabled;
+  if (/TAURI_RUNTIME_REQUIRED/.test(error)) return labels.value.desktopRuntimeRequired;
   if (/BACKEND_(HOST_REQUIRED|PORT_INVALID|ADDRESS_INVALID)/.test(error)) return labels.value.openApiAddressInvalid;
   if (/OPENAPI_REQUEST_TIMEOUT/.test(error)) return labels.value.openApiTimeout;
   if (/OPENAPI_(RESPONSE|DOCUMENT)_INVALID/.test(error)) return labels.value.openApiInvalidResponse;

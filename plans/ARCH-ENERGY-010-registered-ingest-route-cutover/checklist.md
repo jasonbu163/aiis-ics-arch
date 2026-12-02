@@ -1,7 +1,7 @@
 Task ID: ARCH-ENERGY-010
 Revision: r2
-Status: qa_passed
-Handoff: 隔离 QA 通过，交 Human Owner 最终验收。本机 dev 整合由协调者办理
+Status: owner_accepted
+Handoff: Human Owner 已于 2026-12-02 最终验收 ARCH-ENERGY-010 r2，本机 dev 手测证据见文末。
 Owner Role: Verification
 Allowed Writers: Verification
 Workflow Mode: STD
@@ -85,3 +85,13 @@ uv --no-cache run --offline --no-sync python -m pytest -q --tb=short --basetemp=
 表计、曲线、公有读取依次通过。三项合并执行，pytest 退出 0，3 passed in 63.71s。r1 的两处 422 造数失败在 r2 已关闭。AC06 通过，r2 判定 `qa_passed`，提交 Human Owner 最终验收。正式工作树在 QA 核验时仍为前像，本机 dev 实际整合及读回由协调者记录。
 
 已回收 QA 容器 `energy010-r2-qa-kdnc9t`，按名查询为空。tmpfs 合成库及凭据已失效。已删除本轮归档 `/private/tmp/energy010-r2-qa.KdNc9T`，包括合成配置及 pytest 临时目录。Development 的 `/private/tmp/arch-energy-010-r1.qZCw5l` 和 `/private/tmp/arch-energy-010-r2.MRtUxn` 继续保留，供协调者整合并固化证据后回收。
+
+## Human Owner 最终验收
+
+2026-12-02（Asia/Shanghai），Human Owner 在本机 dev 完成手测后明确回复：
+
+> 验收 ARCH-ENERGY-010 r2
+
+本机 dev 已于 2026-11-30 采用 r2，整合记录见 [tasks.md](tasks.md)。Human Owner 在端口 `8000` 的 Swagger 向原路径 `POST /api/v1/integration/energy/registered-samples` 重放已核对摘要的组优先旧报文。2026-12-02 09:25:09+08:00 返回 HTTP 200 和原 `receiptId=268`。`meter-01`、`meter-02`、`meter-03` 的 `recordId` 依次为 `54`、`55`、`56`。
+
+协调者核对了完整 Swagger 响应，并通过公开 GET 只读复核 2026-11-30 09:37（上海时间）的 `electricity` 历史，三只表计各有一条记录。Human Owner 据此完成本机 dev 范围的最终验收，状态为 `owner_accepted`。本次由 Verification 登记既有决定，无临时资源。

@@ -1,4 +1,4 @@
-//! SMA 装配：本地配置、只读事实及经显式启动的 HTTP 映射。
+//! SMA 装配：本地配置、只读事实及本机启动和关停。
 use crate::commands::{
     acquisition, connection, file_export, http_mapping, local_configuration, mapping_runtime,
     runtimes,
@@ -27,10 +27,13 @@ pub fn run() {
             let defaults = crate::config::load_defaults_from_env();
             let guard = crate::infrastructure::logging::init(&profile, &defaults)?;
             app.manage(guard);
-            let database_path = Ok(profile.database_path());
+            let configuration = LocalConfigurationService::new(Ok(profile.database_path()));
+            let startup = crate::config::runtime_startup::HttpStartupPreferences::load(
+                &profile.http_startup_preferences_path(),
+            );
             app.manage(profile);
-            let configuration = LocalConfigurationService::new(database_path);
-            app.manage(HttpMappingService::new(configuration.clone()));
+            let runtime = HttpMappingService::new(configuration.clone());
+            app.manage(runtime.clone());
             app.manage(configuration);
             let window = app
                 .config()
@@ -38,6 +41,8 @@ pub fn run() {
                 .windows
                 .first()
                 .expect("missing SMA window");
+            // WebView 尚未创建，IPC 操作无法与当次进程的启动决定交错。
+            tauri::async_runtime::block_on(async { runtime.apply_startup(startup) });
             WebviewWindowBuilder::from_config(app.handle(), window)?.build()?;
             Ok(())
         })
@@ -64,7 +69,8 @@ pub fn run() {
             http_mapping::sma_start_runtime,
             http_mapping::sma_stop_runtime,
             connection::load_app_defaults,
-            connection::check_external_io,
+            http_mapping::sma_load_http_startup,
+            http_mapping::sma_save_http_startup,
             file_export::save_collection_fact_file,
             mapping_runtime::run_mapping_manual_once,
             mapping_runtime::load_runtime_startup_preferences,

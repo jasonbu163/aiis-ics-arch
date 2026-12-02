@@ -20,7 +20,7 @@ export function presentUserError(
   const code = normalized.split(":", 1)[0]?.trim() || "unknown";
   return {
     code,
-    primaryMessage: code === "SMA_EXTERNAL_IO_DISABLED" ? labels.externalIoDisabled : labels.userErrorPrimary,
+    primaryMessage: code === "TAURI_RUNTIME_REQUIRED" ? labels.desktopRuntimeRequired : labels.userErrorPrimary,
     diagnosticDetail: raw,
   };
 }

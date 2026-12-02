@@ -1,9 +1,9 @@
 Task ID: SMA-005
 Revision: r1
-Status: owner_approved
+Status: superseded
 Owner Role: PM
 Allowed Writers: PM, Human Owner
-Handoff: PM -> Development 按获批 SMA-005 r1 实施 #4 和 #6，完成后交独立 Verification
+Handoff: Human Owner 已决定归档 SMA-005 r1，结束旧候选的补测和交接。见第 7 节。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch.aw.sma
@@ -78,3 +78,19 @@ Human Owner 于 2026-11-16（Asia/Shanghai）批准 SMA-005 r1。
 > 好的，先批准 SMA-005 r1，按 #4 和 #6 的范围开始开发，完成后做独立验证。SMA-006 先保留草案，等页面交接后再做。
 
 获批的 r1 草案 SHA-256 为 `719ba68bdd9a46814361c0fd06860e07dfdebc12b74073d04842f76e6dd38b80`。
+
+<a id="sma005-historical-disposition"></a>
+
+## 7. Human Owner 历史收尾决定（2026-12-02，Asia/Shanghai）
+
+Human Owner 在本次会话同意归档 SMA-005 r1 和 SMA-008 r3，停止追踪两项旧清单的待补用例。原话如下。
+
+> 005和008都可以撤了收掉是吧。是的话你直接 开始就好。
+
+SMA-005 r1 的 #4 和 #6 已通过独立离线检查，原候选 AC01–AC04 的原生证据仍有缺口，历史结论为 `qa_blocked`，原候选无 Human Owner 最终验收记录。12 月 2 日的补充截图记录了界面显示的 OpenAPI 草稿端口 `65534` 测试失败，以及随后截图中显示的已保存端口 `8000`。[历史验证与截图限制](checklist.md)
+
+旧清单的原生操作步骤供历史追溯。现行连接和采集、上报沿用 SMA-001 r3 的交付入口。[SMA 使用说明](../../README.zh-CN.md) · [SMA-001 r3 验收](../SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3)
+
+收尾前顶部为 `Status: owner_approved`，完整 spec 的 SHA-256 为 `730b6adc9fee5ee19f48f9428e4542d8565fef0d1e0404279e8ab366a6dbb8e5`。第 1–6 节为原规格和范围批准记录。
+
+收尾前 Handoff 原文为 `PM -> Development 按获批 SMA-005 r1 实施 #4 和 #6，完成后交独立 Verification`。

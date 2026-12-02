@@ -7,6 +7,7 @@ use super::{
     local_configuration::LocalConfigurationService,
 };
 use crate::{
+    config::runtime_startup::HttpStartupPreferences,
     contracts::{http_mapping::*, local_configuration::*},
     domain::{http_mapping as domain, runtime::business_now_string},
     infrastructure::http_mapping as transport,
@@ -37,7 +38,41 @@ struct SourceAttempt {
 }
 
 #[derive(Default)]
+struct AutoPost {
+    admitted: BTreeSet<String>,
+    cancelled: bool,
+    waiting: BTreeMap<String, Vec<StartupBlocker>>,
+    all_waiting: bool,
+}
+
+impl AutoPost {
+    fn cancel(&mut self, side: Option<SchedulerSide>) {
+        if !self.cancelled {
+            tracing::info!(
+                event = "sma_http_autostart_cancelled",
+                ?side,
+                result = "cancelled"
+            );
+            self.cancelled = true;
+            self.waiting.clear();
+            self.all_waiting = false;
+        }
+    }
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StartupBlocker {
+    source_key: Option<String>,
+    parameter_key: Option<String>,
+    error_code: String,
+}
+
+#[derive(Default)]
 struct Observations {
+    startup_applied: bool,
+    startup_error: Option<String>,
+    auto_post: Option<AutoPost>,
     sources: BTreeMap<String, SourceAttempt>,
     mappings: BTreeMap<String, PostResult>,
     unknown: BTreeMap<String, PostResult>,
@@ -60,6 +95,9 @@ pub(crate) struct RuntimeStatus {
     post: SchedulerStatus,
     mappings: BTreeMap<String, PostResult>,
     last_unknown: BTreeMap<String, PostResult>,
+    startup_error: Option<String>,
+    waiting_for_startup: bool,
+    startup_waiting: BTreeMap<String, Vec<StartupBlocker>>,
 }
 
 impl HttpMappingService {
@@ -256,16 +294,55 @@ impl HttpMappingService {
         Ok(result)
     }
 
+    pub(crate) fn apply_startup(&self, preferences: Result<HttpStartupPreferences, String>) {
+        let mut observations = self.observations.lock().expect("SMA HTTP observations");
+        if observations.exiting || observations.startup_applied {
+            return;
+        }
+        observations.startup_applied = true;
+        let result = preferences.and_then(|preferences| {
+            if preferences.get {
+                self.client()?;
+                self.config.load()?;
+                self.start_lane(SchedulerSide::Get);
+                if preferences.post {
+                    observations.auto_post = Some(AutoPost::default());
+                    self.start_lane(SchedulerSide::Post);
+                }
+            }
+            tracing::info!(
+                event = "sma_http_autostart",
+                get = preferences.get,
+                post = preferences.post,
+                result = "applied"
+            );
+            Ok(())
+        });
+        if let Err(code) = result {
+            tracing::warn!(event = "sma_http_autostart", error_code = %code, result = "stopped");
+            observations.startup_error = Some(code);
+        }
+    }
+
     pub(crate) fn start(&self, side: SchedulerSide) -> Result<SchedulerStatus, String> {
-        let observations = self.observations.lock().expect("SMA HTTP observations");
+        let mut observations = self.observations.lock().expect("SMA HTTP observations");
         if observations.exiting {
             return Err("SMA_HTTP_EXITING".into());
         }
         self.client()?;
         self.config.load()?;
+        if side == SchedulerSide::Post
+            && self.scheduler.status(side).phase == SchedulerPhase::Stopped
+        {
+            observations.auto_post = None;
+        }
+        Ok(self.start_lane(side))
+    }
+
+    fn start_lane(&self, side: SchedulerSide) -> SchedulerStatus {
         let planner = self.clone();
         let runner = self.clone();
-        Ok(self.scheduler.start(
+        self.scheduler.start(
             side,
             move || {
                 let planner = planner.clone();
@@ -280,10 +357,17 @@ impl HttpMappingService {
                     }
                 }
             },
-        ))
+        )
     }
 
     pub(crate) fn stop(&self, side: SchedulerSide) -> SchedulerStatus {
+        let mut observations = self.observations.lock().expect("SMA HTTP observations");
+        if let Some(auto_post) = &mut observations.auto_post {
+            auto_post.cancel(Some(side));
+            if side == SchedulerSide::Get && auto_post.admitted.is_empty() {
+                self.scheduler.stop(SchedulerSide::Post);
+            }
+        }
         self.scheduler.stop(side)
     }
 
@@ -294,6 +378,9 @@ impl HttpMappingService {
         }
         observations.exiting = true;
         observations.pending = None;
+        if let Some(auto_post) = &mut observations.auto_post {
+            auto_post.cancel(None);
+        }
         self.scheduler.stop_all();
         true
     }
@@ -304,9 +391,9 @@ impl HttpMappingService {
     }
 
     pub(crate) fn status(&self) -> RuntimeStatus {
+        let mut observations = self.observations.lock().expect("SMA HTTP observations");
         let mut get = self.scheduler.status(SchedulerSide::Get);
         let mut post = self.scheduler.status(SchedulerSide::Post);
-        let mut observations = self.observations.lock().expect("SMA HTTP observations");
         if let Ok(config) = self.config.load() {
             if get.phase == SchedulerPhase::Stopped {
                 get.limits = limits(&config, SchedulerSide::Get);
@@ -341,45 +428,115 @@ impl HttpMappingService {
             post,
             mappings: observations.mappings.clone(),
             last_unknown: observations.unknown.clone(),
+            startup_error: observations.startup_error.clone(),
+            waiting_for_startup: observations
+                .auto_post
+                .as_ref()
+                .is_some_and(|auto| auto.all_waiting),
+            startup_waiting: observations
+                .auto_post
+                .as_ref()
+                .map(|auto| auto.waiting.clone())
+                .unwrap_or_default(),
         }
     }
 
     fn plan(&self, side: SchedulerSide) -> Result<SchedulerBatch, String> {
+        if side == SchedulerSide::Post {
+            return self.plan_post();
+        }
         let config = self.config.load()?;
-        let jobs = match side {
-            SchedulerSide::Get => config
-                .document
-                .http_sources
-                .iter()
-                .filter(|s| s["enabled"] == true)
-                .map(|s| ScheduledJob {
-                    key: s["sourceKey"].as_str().unwrap_or_default().into(),
-                    target: None,
-                    interval_ms: s["intervalMs"].as_u64().unwrap_or_default(),
-                })
-                .collect(),
-            SchedulerSide::Post => config
-                .document
-                .mappings
-                .iter()
-                .filter(|m| m["enabled"] == true && m["maxAgeMs"].is_number())
-                .filter_map(|m| {
-                    let key = m["id"].as_str()?.to_owned();
-                    let target = config
-                        .document
-                        .target_apis
-                        .iter()
-                        .find(|t| t["apiKey"] == m["targetApiKey"])?;
-                    Some(ScheduledJob {
-                        key,
-                        target: domain::target_group(&config, target).ok(),
-                        interval_ms: m["intervalMs"].as_u64().unwrap_or_default(),
-                    })
-                })
-                .collect(),
-        };
+        let jobs = config
+            .document
+            .http_sources
+            .iter()
+            .filter(|s| s["enabled"] == true)
+            .map(|s| ScheduledJob {
+                key: s["sourceKey"].as_str().unwrap_or_default().into(),
+                target: None,
+                interval_ms: s["intervalMs"].as_u64().unwrap_or_default(),
+            })
+            .collect();
         Ok(SchedulerBatch {
             limits: limits(&config, side),
+            jobs,
+        })
+    }
+
+    fn plan_post(&self) -> Result<SchedulerBatch, String> {
+        let mut observations = self.observations.lock().expect("SMA HTTP observations");
+        let Observations {
+            sources, auto_post, ..
+        } = &mut *observations;
+        let mut states = Vec::new();
+        let config = if let Some(auto) = auto_post.as_ref().filter(|auto| !auto.cancelled) {
+            let (config, snapshots) = self.config.with_http_snapshots(|document| {
+                document
+                    .mappings
+                    .iter()
+                    .filter(|mapping| {
+                        scheduled(mapping)
+                            && mapping["id"]
+                                .as_str()
+                                .is_some_and(|id| !auto.admitted.contains(id))
+                    })
+                    .flat_map(mapping_sources)
+                    .collect::<BTreeSet<_>>()
+                    .into_iter()
+                    .collect()
+            })?;
+            states = snapshot_states(snapshots);
+            keep_process_snapshots(&mut states, sources);
+            config
+        } else {
+            self.config.load()?
+        };
+        let mut jobs = Vec::new();
+        let mut waiting = BTreeMap::new();
+        for mapping in config
+            .document
+            .mappings
+            .iter()
+            .filter(|mapping| scheduled(mapping))
+        {
+            let Some(id) = mapping["id"].as_str() else {
+                continue;
+            };
+            if let Some(auto) = auto_post
+                .as_ref()
+                .filter(|auto| !auto.admitted.contains(id))
+            {
+                if auto.cancelled {
+                    continue;
+                }
+                match domain::evaluate_mapping(&config, &states, id) {
+                    Ok((_, preview)) if preview.request.is_some() => {}
+                    evaluated => {
+                        waiting.insert(id.to_owned(), blockers(&config, mapping, evaluated));
+                        continue;
+                    }
+                }
+            }
+            let Some(target) = config
+                .document
+                .target_apis
+                .iter()
+                .find(|target| target["apiKey"] == mapping["targetApiKey"])
+            else {
+                continue;
+            };
+            jobs.push(ScheduledJob {
+                key: id.into(),
+                target: domain::target_group(&config, target).ok(),
+                interval_ms: mapping["intervalMs"].as_u64().unwrap_or_default(),
+            });
+        }
+        if let Some(auto) = auto_post {
+            auto.all_waiting = !waiting.is_empty() && jobs.is_empty();
+            auto.waiting = waiting;
+        }
+        Ok(SchedulerBatch {
+            limits: limits(&config, SchedulerSide::Post),
             jobs,
         })
     }
@@ -435,9 +592,49 @@ impl HttpMappingService {
         let Ok(client) = self.client() else {
             return JobResult::Failed;
         };
+        let first_auto = {
+            let observations = self.observations.lock().expect("SMA HTTP observations");
+            match &observations.auto_post {
+                Some(auto) if !auto.admitted.contains(&job.key) => {
+                    if auto.cancelled {
+                        return JobResult::Discarded;
+                    }
+                    true
+                }
+                _ => false,
+            }
+        };
         let input = self
             .mapping_input(&job.key)
-            .and_then(|(config, states)| domain::evaluate_mapping(&config, &states, &job.key));
+            .and_then(|(config, mut states)| {
+                if first_auto {
+                    let observations = self.observations.lock().expect("SMA HTTP observations");
+                    keep_process_snapshots(&mut states, &observations.sources);
+                }
+                domain::evaluate_mapping(&config, &states, &job.key)
+            });
+        let activity = if first_auto {
+            if !matches!(&input, Ok((_, preview)) if preview.request.is_some()) {
+                return JobResult::Waiting;
+            }
+            let service = self.clone();
+            let id = job.key.clone();
+            activity.with_admission(move |activity| {
+                let mut observations = service.observations.lock().expect("SMA HTTP observations");
+                let auto = observations
+                    .auto_post
+                    .as_mut()
+                    .filter(|auto| !auto.cancelled)
+                    .ok_or("SMA_RUNTIME_DISPATCH_CANCELLED")?;
+                let admitted = activity.admit_http()?;
+                auto.admitted.insert(id.clone());
+                auto.waiting.remove(&id);
+                auto.all_waiting = false;
+                Ok(admitted)
+            })
+        } else {
+            activity
+        };
         let result = match input {
             Ok((group, preview)) => {
                 if job.target.as_deref() != Some(group.as_str()) {
@@ -484,28 +681,96 @@ impl HttpMappingService {
 
     fn mapping_input(&self, id: &str) -> Result<(ConfigurationSnapshot, Vec<SourceState>), String> {
         let (config, snapshots) = self.config.with_http_snapshots(|document| {
-            let mapping = document.mappings.iter().find(|m| m["id"] == id);
-            mapping
-                .and_then(|m| m["bindings"].as_object())
+            document
+                .mappings
+                .iter()
+                .find(|mapping| mapping["id"] == id)
                 .into_iter()
-                .flat_map(|bindings| {
-                    bindings
-                        .values()
-                        .filter_map(|binding| binding["sourceKey"].as_str().map(str::to_owned))
-                })
+                .flat_map(mapping_sources)
                 .collect::<BTreeSet<_>>()
                 .into_iter()
                 .collect()
         })?;
-        let states = snapshots
-            .into_iter()
-            .map(|snapshot| SourceState {
-                source_key: snapshot.source_key.clone(),
-                snapshot: Some(snapshot),
-                ..Default::default()
-            })
-            .collect();
-        Ok((config, states))
+        Ok((config, snapshot_states(snapshots)))
+    }
+}
+
+fn scheduled(mapping: &Value) -> bool {
+    mapping["enabled"] == true && mapping["maxAgeMs"].is_number()
+}
+
+fn mapping_sources(mapping: &Value) -> impl Iterator<Item = String> + '_ {
+    mapping["bindings"]
+        .as_object()
+        .into_iter()
+        .flat_map(|bindings| {
+            bindings
+                .values()
+                .filter_map(|binding| binding["sourceKey"].as_str().map(str::to_owned))
+        })
+}
+
+fn snapshot_states(snapshots: Vec<SourceSnapshot>) -> Vec<SourceState> {
+    snapshots
+        .into_iter()
+        .map(|snapshot| SourceState {
+            source_key: snapshot.source_key.clone(),
+            snapshot: Some(snapshot),
+            ..Default::default()
+        })
+        .collect()
+}
+
+fn keep_process_snapshots(
+    states: &mut Vec<SourceState>,
+    sources: &BTreeMap<String, SourceAttempt>,
+) {
+    states.retain(|state| {
+        state.snapshot.as_ref().is_some_and(|snapshot| {
+            sources
+                .get(&state.source_key)
+                .and_then(|attempt| attempt.own_version)
+                == Some(snapshot.version)
+        })
+    });
+}
+
+fn blockers(
+    config: &ConfigurationSnapshot,
+    mapping: &Value,
+    evaluated: Result<(String, PostPreview), String>,
+) -> Vec<StartupBlocker> {
+    match evaluated {
+        Err(error_code) => vec![StartupBlocker {
+            source_key: None,
+            parameter_key: None,
+            error_code,
+        }],
+        Ok((_, preview)) => {
+            let required = config
+                .document
+                .target_apis
+                .iter()
+                .find(|target| target["apiKey"] == mapping["targetApiKey"])
+                .and_then(|target| target["parameterSchema"].as_array())
+                .into_iter()
+                .flatten()
+                .filter(|parameter| parameter["required"] == true)
+                .filter_map(|parameter| parameter["parameterKey"].as_str())
+                .collect::<BTreeSet<_>>();
+            preview
+                .diagnostics
+                .into_iter()
+                .filter(|diagnostic| required.contains(diagnostic.parameter_key.as_str()))
+                .map(|diagnostic| StartupBlocker {
+                    source_key: mapping["bindings"][&diagnostic.parameter_key]["sourceKey"]
+                        .as_str()
+                        .map(str::to_owned),
+                    parameter_key: Some(diagnostic.parameter_key),
+                    error_code: diagnostic.error_code,
+                })
+                .collect()
+        }
     }
 }
 
