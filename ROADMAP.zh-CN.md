@@ -42,7 +42,7 @@ English version: [ROADMAP.md](ROADMAP.md)
 
 ### 2.1 三界架构总图
 
-Field Flow Studio（FFS）负责编辑与保存流程版本、单节点测试及候选 JSON 导出。Field Flow（FF）执行目标版本和节点支持的流程。FFS 的整流导出往返仍待联验。AW 维护 Rust、Python、C# 的 FF 源码，C++ 仍是规划。PW、AW、AIW 各自负责流程定义、实例和部署绑定，按需选择兼容版本，包括纯 HTTP 流程。[Field Flow 用户手册](automation-world/docs/field-flow-user-guide.zh-CN.md) · [候选流程 JSON 契约](contracts/demands/ca-field-flow-v1/README.zh-CN.md)
+Field Flow Studio（FFS）负责编辑与保存流程版本、单节点测试及候选 JSON 导出。Field Flow（FF）执行目标版本和节点支持的流程。FFS 到 FF 的导出往返仍待联验。AW 维护 Rust、Python、C# 的 FF 源码，C++ 仍是规划。PW、AW、AIW 各自负责流程定义、实例和部署绑定，按需选择兼容版本，包括纯 HTTP 流程。[Field Flow 用户手册](automation-world/docs/field-flow-user-guide.zh-CN.md) · [候选流程 JSON 契约](contracts/demands/ca-field-flow-v1/README.zh-CN.md)
 
 实线表示源码已有的关系。虚线及边上文字区分受控验证、可选实例和目标集成。绿色表示已有底座，琥珀色表示已有源码而验证范围仍有限，紫色虚线框表示规划或按需能力。实际验收边界见[三界计划](PLAN.zh-CN.md#三界计划)。
 
@@ -171,7 +171,7 @@ flowchart LR
     DAA -. "上传与ACK未接通" .-> FACT[Backend事实API：隔离QA已通过]
     HTTP[公开HTTP事实 / API] -. "未来执行输入" .-> SMA[独立SMA：本地配置 / 纯预览]
     SMA -. "投递关闭；未来GET到POST" .-> PW[PW / Backend Service]
-    IO[HTTP / PLC / 后续WS / 外部集成DB] -.-> CA[独立CA：规划内部连接器 / 通用流程]
+    IO[HTTP / PLC / 后续WS / 外部集成DB] -.-> CA[旧方案 CA（2026-11-05）：规划内部连接器 / 通用流程]
     CA -.-> IO
     CA -.-> PW
     PW -.-> CA
@@ -336,7 +336,7 @@ S0–S4 是能力里程碑，不对应版本号、日期或实施授权。每项
 - [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md) 按本地 SQLite 权威及长期中央发布的阶段独立重审；本路线不修改或批准其实施。
 - [ARCH-BE-002](plans/ARCH-BE-002-energy-price-api/spec.md) 是独立公共能力，不是采样试点的前置依赖。
 - [ARCH-AW-006 r2](plans/ARCH-AW-006-unified-flow-agent-design/spec.md#r2-design) 提供三应用、SMA 表格/工作台、CA 流程设计及产线/实验室脱敏案例；精确批准与阶段归其 bundle，软件实施另立范围。CA 首版 HTTP GET/POST、受支持 S7、无登录范围保持。
-- CA 的目录、标识和系统支持，SMA 运行时、存储和容量，连接器矩阵，正式身份、接口、结构、阈值和信任，以及中央权威迁移、远程操作与 fencing，均按各自规格和依赖推进。已接受的三应用方向和早期项目状态同步分别见 [ARCH-AW-007 r2](plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design) 和 [ARCH-DOC-001 r1](plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)。
+- FFS 的目录、标识和系统支持，SMA 运行时、存储和容量，连接器矩阵，正式身份、接口、结构、阈值和信任，以及中央权威迁移、远程操作与 fencing，均按各自规格和依赖推进。已接受的三应用方向和早期项目状态同步分别见 [ARCH-AW-007 r2](plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design) 和 [ARCH-DOC-001 r1](plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md)。
 - AWB、无界面 Runtime 提取、统一 AWC、数据库更换和 PW 技术栈迁移按需推进；登记/只读健康先于中央发布与远程运维。PW/AW/AIW 能力可分别推进，无需一次性全迁。
 - 精确组件版本/驱动、数据库支持组合、部署形态、本目标以外的目录决策与工期归实施任务。自动 OpenAPI 导入、完整导入导出与模拟器按需要再确定范围。
 

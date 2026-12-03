@@ -1,4 +1,4 @@
-/* CA 工作区布局和画布。公共壳、按钮与卡片由 CU 提供。 */
+/* FFS 工作区布局和画布。公共壳、按钮与卡片由 CU 提供。 */
 .ca-content { display:grid; gap:10px; min-width:0; }
 .ca-bar,.ca-actions { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
 .ca-content h1, .ca-content h2, .ca-content h3, .ca-content p { margin:0; }

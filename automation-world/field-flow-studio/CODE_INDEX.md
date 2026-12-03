@@ -1,7 +1,8 @@
-# Control Agent source index
+# Field Flow Studio source index
 
 | Entry | Responsibility |
 | --- | --- |
+| [main.rs](src-tauri/src/main.rs) / [lib.rs](src-tauri/src/lib.rs) | Start Field Flow Studio or the explicitly selected legacy desktop console. |
 | [App.vue](src/App.vue) | Select the editor or the retained console using the native startup mode. |
 | [Workspace.vue](src/app/flow-editor/Workspace.vue) | Workbench, flow revisions, draft state, JSON and editor coordination. |
 | [FlowCanvas.vue](src/app/flow-editor/FlowCanvas.vue) | Vue Flow nodes, handles, drag and drop, and edge selection. |

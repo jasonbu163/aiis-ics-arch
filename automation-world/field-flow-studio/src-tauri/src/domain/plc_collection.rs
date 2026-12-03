@@ -180,24 +180,6 @@ pub(crate) struct PlcCollectionControlResult {
 }
 
 #[derive(Serialize)]
-pub(crate) struct PlcCollectionControlSmokeResult {
-    pub(crate) status: String,
-    pub(crate) message: String,
-    pub(crate) requested_ticks: u32,
-    pub(crate) wait_ms: u64,
-    pub(crate) raw_count_before: u32,
-    pub(crate) raw_count_after: u32,
-    pub(crate) latest_count_before: u32,
-    pub(crate) latest_count_after: u32,
-    pub(crate) collector_sample_before: u32,
-    pub(crate) collector_sample_after: u32,
-    pub(crate) raw_count_delta: u32,
-    pub(crate) collector_sample_delta: u32,
-    pub(crate) start_result: PlcCollectionControlResult,
-    pub(crate) stop_result: PlcCollectionControlResult,
-}
-
-#[derive(Serialize)]
 pub(crate) struct PlcDbBlockGroupCollectResult {
     pub(crate) plc_key: String,
     pub(crate) group_name: String,
@@ -224,17 +206,5 @@ pub(crate) struct PlcCollectionRunResult {
     pub(crate) raw_snapshots_written: u32,
     pub(crate) latest_snapshots_written: u32,
     pub(crate) groups: Vec<PlcDbBlockGroupCollectResult>,
-    pub(crate) message: String,
-}
-
-#[derive(Serialize)]
-pub(crate) struct PlcCollectionLoopResult {
-    pub(crate) enabled: bool,
-    pub(crate) attempted: bool,
-    pub(crate) status: String,
-    pub(crate) interval_ms: u64,
-    pub(crate) ticks: u32,
-    pub(crate) max_ticks: u32,
-    pub(crate) consecutive_failures: u32,
     pub(crate) message: String,
 }

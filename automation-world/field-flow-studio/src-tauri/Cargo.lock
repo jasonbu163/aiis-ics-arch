@@ -22,7 +22,6 @@ name = "aiis-ics-control-agent"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "libc",
  "reqwest",
  "rust-snap7",
  "sea-orm",

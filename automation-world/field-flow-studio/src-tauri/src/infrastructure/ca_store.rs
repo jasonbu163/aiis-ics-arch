@@ -1,4 +1,4 @@
-//! Atomic persistence and user-selected file I/O for the new CA namespace.
+//! Atomic persistence and user-selected file I/O for the FFS workspace.
 use crate::domain::ca_flow::MAX_JSON;
 use serde::{de::DeserializeOwned, Serialize};
 use std::{

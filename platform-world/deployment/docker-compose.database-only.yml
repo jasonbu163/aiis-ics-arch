@@ -4,6 +4,7 @@ name: aiis-ics-arch-database-only
 
 services:
   mysql:
+    container_name: ${COMPOSE_PROJECT_NAME}-mysql
     image: mysql:8.4.6
     env_file:
       - ../backend-python/.env

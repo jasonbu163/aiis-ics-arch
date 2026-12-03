@@ -7,6 +7,7 @@
 | 工作流 | 状态 | 记录 | 边界 |
 | --- | --- | --- | --- |
 | ARCH-PW-001 PW 目录与运行入口 | r2 `owner_accepted` | [spec.md](plans/ARCH-PW-001-layout-entrypoints/spec.md) · [tasks.md](plans/ARCH-PW-001-layout-entrypoints/tasks.md) | [独立 QA2](plans/ARCH-PW-001-layout-entrypoints/checklist.md#qa2--arch-pw-001-r2--2026-12-02) 通过。Human Owner 于 2026-12-02 最终验收 |
+| ARCH-PW-002 PW 部署组合与 Compose 入口 | r2 `owner_accepted` | [spec.md](plans/ARCH-PW-002-deployment-guide-container-names/spec.md) · [tasks.md](plans/ARCH-PW-002-deployment-guide-container-names/tasks.md) | [Human Owner 于 2026-12-03 验收 r2](plans/ARCH-PW-002-deployment-guide-container-names/checklist.md#r2-human-owner-最终验收)。本机 database-only 保卷停启成功，源码应用可读取已有计划。 |
 | 计划与实绩通用任务 | `qa_passed`（ARCH-TASK-001 r3，QA6）；`qa_passed`（r1，QA4） | [r3 spec](../plans/ARCH-TASK-001-generic-plan-performance/spec.md) | QA6 已独立验证共享字段导航及删除保护返工，Human Owner 最终验收待定。[开发记录](../plans/ARCH-TASK-001-generic-plan-performance/tasks.md) · [QA 记录及边界](../plans/ARCH-TASK-001-generic-plan-performance/checklist.md) |
 | 共享字段管理 | `qa_passed`（ARCH-TASK-002 r1，QA2） | [r1 规格](../plans/ARCH-TASK-002-shared-field-management/spec.md) | 返工经独立 QA2 验证通过，待 Human Owner 最终验收。[验证记录](../plans/ARCH-TASK-002-shared-field-management/checklist.md#独立验证-qa2) |
 | 计划与实绩数值精度 | `qa_passed`（ARCH-TASK-005 r3） | [r3 规格](../plans/ARCH-TASK-005-plan-performance-number-rounding/spec.md) | 12 位输入、5 位保存及页面行为已通过[独立隔离验证](../plans/ARCH-TASK-005-plan-performance-number-rounding/checklist.md)，待 Human Owner 最终验收。 |

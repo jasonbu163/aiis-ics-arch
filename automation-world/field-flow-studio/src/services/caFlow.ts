@@ -1,4 +1,4 @@
-/** 新版 CA 流程 JSON 与本地 IPC。 */
+/** FFS 流程 JSON 与本地 IPC。 */
 import { invoke } from '@tauri-apps/api/core'
 
 export type Kind = 'int16' | 'boolean' | 'string' | 'real'

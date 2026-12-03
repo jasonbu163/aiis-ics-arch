@@ -17,7 +17,7 @@ One normalized task number identifies one quality result. Report parsers run at 
 | `GET /quality/field-config` | Administrator. Read all definitions, including disabled fields. |
 | `PUT /quality/field-config` | Administrator. Save the complete definition set with its current revision. |
 
-The private `/quality` routes serve the platform Web UI and use its sign-in and role permissions. The public `/integration/quality` routes serve authorized SMA, CA, FF and third-party programs using the same trusted-network contract. Deployers enforce that network boundary. Edge programs handle report parsing and downstream delivery.
+The private `/quality` routes serve the platform Web UI and use its sign-in and role permissions. The public `/integration/quality` routes serve authorized SMA, FFS, FF and third-party programs using the same trusted-network contract. Deployers enforce that network boundary. Edge programs handle report parsing and downstream delivery.
 
 ## Values and updates
 

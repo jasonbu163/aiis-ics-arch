@@ -66,7 +66,7 @@ r5 OpenAPI 在 r4 的样本类型中新增 LREAL。质量为 `good` 时，LREAL 
 
 ## 读取接口
 
-以下路径以 `/api/v1/acquisition-data` 开头。实时读取使用当前来源登记；历史独立于登记读取所有未过期事实，包括当前未登记 PLC。开发 GET 免 Bearer，这些事实也可通过接口查询。SMA、CA、FF 等读取程序可通过这些 GET 获取原值。
+以下路径以 `/api/v1/acquisition-data` 开头。实时读取使用当前来源登记；历史独立于登记读取所有未过期事实，包括当前未登记 PLC。开发 GET 免 Bearer，这些事实也可通过接口查询。SMA、FFS、FF 等读取程序可通过这些 GET 获取原值。
 
 | 接口 | 查询参数与结果 |
 | --- | --- |

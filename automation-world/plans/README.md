@@ -4,6 +4,7 @@
 
 | Task ID | Unique spec | Implementation | Independent verification |
 | --- | --- | --- | --- |
+| ARCH-AW-011 | [r1 retirement spec](ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) · `developer_handoff` | [Development handoff](ARCH-AW-011-ffs-legacy-headless-retirement/tasks.md) | Verification pending due to role routing |
 | ARCH-AW-010 | [approved r3 spec](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) · [approved r2 scope](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md#r2-spec-archive) | [r3 Development handoff](ARCH-AW-010-ds-daa-test-entrypoint-docs/tasks.md) | r3 `owner_accepted` on 2026-12-03 after independent verification. The checklist preserves r2 `qa_blocked` history. [Final acceptance](ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |
 | aiis-ics-arch::ARCH-PLC-002 | [r1 export filenames and feedback](ARCH-PLC-002-plc-json-export-feedback/spec.md); `owner_approved` | [tasks](ARCH-PLC-002-plc-json-export-feedback/tasks.md); rework handed off | [checklist](ARCH-PLC-002-plc-json-export-feedback/checklist.md); QA1 `qa_failed`, QA2 `qa_passed`, `owner_accepted` |
 | ARCH-PLC-001 | [r8 bidirectional design (closeout)](ARCH-PLC-001-shared-plc-point-json/spec.md); `owner_approved` (r8); r7 `owner_approved`, approved r6 retained | [tasks](ARCH-PLC-001-shared-plc-point-json/tasks.md); r8 document handoff | [checklist](ARCH-PLC-001-shared-plc-point-json/checklist.md); r8 document `qa_passed`, Human Owner acceptance pending |
@@ -26,6 +27,7 @@ This catalog links each task's unique owning bundle without duplicating its body
 
 | Task | Status | PM scope | Development | Verification |
 | --- | --- | --- | --- | --- |
+| FF-007 FFS export, Rust S7 execution and reimport | `draft` (r1) | [r1 spec](FF-007-ffs-s7-flow-roundtrip/spec.md) | Pending exact scope approval. | Pending Development handoff. |
 | FF-006 Rust flow JSON integration | `qa_passed` (r1) | [r1 spec](FF-006-rust-flow-json/spec.md) | [Development](FF-006-rust-flow-json/tasks.md) | [Verification](FF-006-rust-flow-json/checklist.md). Fresh QA2 passed AC01–AC08 and closed the edge diagnostic finding. Human Owner final acceptance and the FFS export round trip remain pending. |
 | FF-005 Basic and advanced example library | `owner_accepted` (r1) | [r1 spec](FF-005-basic-and-advanced-examples/spec.md) | [Development](FF-005-basic-and-advanced-examples/tasks.md) | [Verification](FF-005-basic-and-advanced-examples/checklist.md); Human Owner accepted exact r1 A on 2026-11-04 after QA2 passed AC01–AC12. QA1 history and the old hold_ack limit remain; generated resources were closed out and original evidence retained. Later capability and field gates stay separate. |
 | FF-004 Per-PLC JSON catalog and multi-PLC calls | `owner_accepted` (r2 A) | [r2 spec](FF-004-plc-json-catalog-and-multi-plc/spec.md) | [Development](FF-004-plc-json-catalog-and-multi-plc/tasks.md) | [Verification](FF-004-plc-json-catalog-and-multi-plc/checklist.md); The Human Owner accepted exact r2 A on 2026-11-10 after QA3 passed AC01–AC14 on macOS arm64 loopback. Driver limits and earlier QA failures remain recorded. Field validation is a separate gate. |

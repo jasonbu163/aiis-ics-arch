@@ -14,7 +14,7 @@ Automation World (AW) covers field acquisition, device simulation, HTTP semantic
 | [Console UI (CU)](console-ui/README.md) | Shared UI source, layout and themes, with a design workbench. |
 | [Shared Rust libraries](shared/README.md) | Reusable code such as the TIA DB/UDT import core. |
 
-The [Field Flow User Guide](docs/field-flow-user-guide.md) links to each runtime's setup and documents the Python and Rust examples. PW and AIW can choose a runtime that supports their workflows and manage their own workflow and deployment configuration. Follow the remaining native and Studio-to-runtime whole-workflow verification in [ARCH-AW-009](../plans/ARCH-AW-009-ca-flow-editor-json/checklist.md) and [FF-006](plans/FF-006-rust-flow-json/checklist.md).
+The [Field Flow User Guide](docs/field-flow-user-guide.md) links to each runtime's setup and documents the Python and Rust examples. PW and AIW can choose a runtime that supports their workflows and manage their own workflow and deployment configuration. Follow the remaining native and FFS-to-FF whole-workflow verification in [ARCH-AW-009](../plans/ARCH-AW-009-ca-flow-editor-json/checklist.md) and [FF-006](plans/FF-006-rust-flow-json/checklist.md).
 
 ## Independent projects and configuration
 

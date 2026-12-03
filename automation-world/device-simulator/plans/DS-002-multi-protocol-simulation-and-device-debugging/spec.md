@@ -21,7 +21,9 @@ Related Task: device-simulator::DS-001 r1; aiis-ics-arch::ARCH-AW-004 r2; aiis-i
 
 **本次送审的实施合同是 §4、§5、§8、§10–13：** A0 用独立合成客户端验证候选 Modbus TCP 服务和资源释放；A0 全过后进入 A1，在现有 DS 内增加 IPv4 loopback Modbus TCP 模拟实例并保持 S7 行为。一次精确批准涵盖两阶段及这个先后条件。§6、§7 的设备读写调试、§9 的跨端导出，以及 r1 的候选文件、旧验收编号和旧审批文字，仅作后续设计或历史。范围冲突以本段和 r2 验收矩阵为准。
 
-本轮只更新本 `spec.md`（PM）及 DS 的 [PLAN](../../PLAN.md) / [PLAN.zh-CN](../../PLAN.zh-CN.md)、[任务目录](../README.md) / [任务目录中文版](../README.zh-CN.md)中的现有 DS-002 条目（主协调）。不创建 `tasks.md` 或 `checklist.md`。本轮在正式工作树读时的 HEAD 为 `21cd789277695bbafaa55c24e39261fc7247f9b0`，DS 范围起点干净，保留其他任务的并行修改。
+2026-12-03（Asia/Shanghai）仅补充本规格的 [§15 后续采集设计](#15-ds-到-daa-的多协议采集后续设计)，记录 DS 的 MQTT 发布、DAA 的 Modbus TCP 与 MQTT 采集以及新协议样本的后端上报。这些阶段各自另审，当前 A0/A1 仍按 §10–13 和 AC01–AC12 评审。
+
+2026-11-14 的 r2 编制更新了本 `spec.md`（PM）及 DS 的 [PLAN](../../PLAN.md) / [PLAN.zh-CN](../../PLAN.zh-CN.md)、[任务目录](../README.md) / [任务目录中文版](../README.zh-CN.md)中的现有 DS-002 条目（主协调）。当次未创建 `tasks.md` 或 `checklist.md`。当次读取正式工作树时的 HEAD 为 `21cd789277695bbafaa55c24e39261fc7247f9b0`，DS 范围起点干净，保留其他任务的并行修改。
 
 ## 2. 已核现状与历史效力
 
@@ -323,7 +325,61 @@ Modbus 模拟及整合验收：
 | --- | --- |
 | 2026-11-02（Asia/Shanghai） | r1：授权设计草案。完整旧版（含旧验收/候选和讨论）保存在 Git `21cd789277695bbafaa55c24e39261fc7247f9b0` 下同一路径；未记录精确实施批准。 |
 | 2026-11-14（Asia/Shanghai） | r2：用户确认补充界面对比和节点图，先整理 Modbus TCP 模拟及 S7 兼容范围，设备读写调试后移。当前仍 `draft`，等待精确实施范围批准。 |
+| 2026-12-03（Asia/Shanghai） | r2 设计增补。用户确认记录 DS → DAA 后续链路、分期验收、样本语义与 S7 上报兼容。当前送审继续限于 A0 和有条件的 A1，状态为 `draft`。 |
 
 实际 PM 按 [pm 角色](../../../../.codex/agents/pm.toml)和 [canonical workflow](../../../../.codex/workflows/development-lifecycle-workflow.md)，使用 `aiis`、`project-governance` 和 `plc-point-mapping`。Development/Verification 使用对应角色；Rust 用 `rust-runtime`，Tauri 配置/启动用 `desktop-tauri`，Vue 用 `frontend-ui`，文案用 `i18n-workflow`，新源码和索引用 `code-document-indexer`，点位模型用 `plc-point-mapping`。本轮自检只读源码、核本地引用/Markdown 和审计文档差异，未执行构建、项目测试、依赖安装、SQLite 实验、UI 启动、协议连接或任何真实 profile / 设备操作。
 
 **请 Human Owner 审阅并明确批准 DS-002 r2 的 A0 与有条件的 A1：** §4.2 的 v1/v2 与回退、§5/§8 的功能和界面、§10–11 的候选门及文件范围、§12 AC01–AC12、§13 的风险/资源。批准后才由 Development 创建 `tasks.md`；A0 通过后才做 A1，真实交接后由 fresh-context Verification 创建 `checklist.md`，最后由 Human Owner 验收。设备读写调试、导出和任何实质变更另行审阅。
+
+## 15. DS 到 DAA 的多协议采集后续设计
+
+### 15.1 链路与职责
+
+DS 的 S7 和 Modbus TCP 实例各自监听并应答，DAA 主动连入并按组轮询。后续 MQTT 模拟实例沿用一个实例一个协议，从自己的模拟状态取值，作为发布客户端向外部 Broker 发送遥测。DAA 作为订阅客户端，按 topic 接收并解析。两应用按协议和点位映射联调，各自管理配置与本机存储。设备读写调试继续按 §6、§7 独立评审。
+
+```mermaid
+flowchart LR
+    S7["已有 S7 模拟服务"] <-->|"DAA 轮询 DB"| PS["DAA S7 采集"]
+    MB["DS Modbus TCP 模拟服务"] <-->|"DAA 轮询寄存器或位"| PM["DAA Modbus 采集"]
+    MQ["DS MQTT 发布实例"] -->|"发布点位观测"| B["外部 MQTT Broker"]
+    B -->|"按 topic 投递"| SUB["DAA MQTT 订阅"]
+    PS --> F["统一点位观测语义"]
+    PM --> F
+    SUB --> F
+    F --> L["DAA 本地样本"]
+    L -->|"S7 沿用现行合同"| V2["后端 PLC 事实 v2"]
+    L -.->|"Modbus / MQTT 另审"| PW["后端多协议样本上报"]
+```
+
+图中汇合点是解码后的点位语义。S7 继续走现有本地样本读写及上报路径，新协议先验证本地采集。DAA 的轮询入口已按 DB/byte 范围取数，样本内容及本地写入也以 DB 分组。后续改造应在采集入口和样本存取处实现适配。 [DAA 轮询](../../../data-acquisition-agent/src-tauri/src/services/local_scheduler.rs) · [本地样本](../../../data-acquisition-agent/src-tauri/src/domain/local_sample.rs) · [本地写入](../../../data-acquisition-agent/src-tauri/src/infrastructure/local_store/runtime.rs)
+
+### 15.2 各阶段范围与建议验收
+
+| 阶段 | 范围 | 验收要看到的结果 |
+| --- | --- | --- |
+| 当前 A0 → A1 | A0 用独立客户端验证候选及资源释放。AC07 全过后，A1 在 DS 内提供 Modbus TCP 模拟与旧 S7 兼容。 | 以 §12 的 AC01–AC12 为准，覆盖旧 S7 配置/历史、S7 原生协议、Modbus 模拟、混跑和六页交互。当前用原始协议夹具验证服务端，后续 DAA 适配与 Broker 各自验收。 |
+| 后续一 · DAA Modbus TCP 采集 | 用 A1 通过验收的 DS 模拟实例，在回环环境增加 DAA Modbus TCP 客户端。配置端点、Unit ID、表、零基地址、类型、字序和采集周期。先做只读、本地样本闭环。 | DS 给出 §15.3 的已知寄存器，DAA 轮询解码后可查询到正确值、类型、质量及时间。换字序用另一组已知原始字验证。停 DS 或制造读取超时，DAA 明确显示失败，恢复后记录新样本。重开后可查看原样本，S7 来源仍可独立采集和上报。 |
+| 后续二 · DS MQTT 发布与 DAA MQTT 订阅 | 在隔离 Broker 上先验 DS 独立发布，再验 DAA 订阅并落本地样本。双方约定 topic、版本化消息正文、观测顺序和发布节奏。 | 用独立订阅客户端核对 DS 启停、topic、消息标识、类型、值、质量、时间。再用 DAA 核对相同值的本地样本。断开并恢复 Broker 后验证重连及恢复订阅。测试重复投递、迟到或 retained 旧消息、错误类型及未知正文版本，核对去重、新鲜度和诊断。 |
+| 后续三 · 新协议样本上报 | 有后端消费需求时，由 DAA 与 PW 联合设计明确版本的样本接收、来源登记、查询与回执合同。明确本机保存后进入上报队列的条件，保留独立的 S7 v2 路径。 | 在隔离环境核对 Modbus/MQTT 样本从本地、回执到历史和最新值的身份、类型、值、质量及时间。模拟提交回执丢失及补传，验证同一记录去重且旧值不覆盖新值。按 §15.4 同场回归现有 S7 v2。 |
+
+后三项为后续验收设计。先用合成数据与独立 profile 核对各段，进入实施前由对应 DS、DAA 或 PW 任务确定范围、存储与环境。未来选型、Broker 部署及现场验证按各自阶段评审。
+
+### 15.3 统一样本的边界
+
+| 层次 | 拟统一的事实或映射 |
+| --- | --- |
+| 协议定位与解码 | S7 保留设备连接与 DB/byte/bit；Modbus 保留连接端点、Unit ID、表/地址/字序；MQTT 保留 Broker、topic、正文版本与字段映射。这些定位用于取数和追溯，点位身份来自配置中的稳定标识。 |
+| 点位观测 | 各适配器输出稳定的采集来源、设备和点位标识、明确类型、值、观测时间、质量及失败原因。有效的 `0`、`false` 按原值保留；读失败或类型无效的值用空值加原因表示。轮询使用本次读完成的观测时间；MQTT 使用校验后的发布者观测时间，另存 DAA 接收时间。缺少有效观测时间的消息进入诊断。观测、接收与保存各自记录，日历时间按项目规则归一到 `+08:00`。 |
+| 样本、排序与重放 | 本地持久记录样本身份、来源/组、采样配置版本及点集。一轮轮询或一次发布事件按该来源的分组生成样本，保留每点时间；S7 的采集轮次按原 DB 分组。MQTT 重投递按来源与应用消息 ID 去重，身份和原样本随本地提交持久化。同一身份不同正文记冲突；同值的不同观测各自保留。MQTT 用已验证的来源观测顺序判断新鲜度，迟到或 retained 旧值不得因为接收较晚成为最新。 |
+
+合成校验取一个逻辑点 `flow_rate`，统一为 `float32` 的 `42.5`。S7 的 `DB21` 从 byte `0` 以 `REAL` 读取，Modbus 读取 §8 的 holding register `100–101`（零基、高字在前 `422A 0000`），MQTT 用同一语义的带类型数值字段。各入口按配置将协议定位映射到这个逻辑点。三个独立采集来源各保留身份和时间，即使值相同也各自入样；同一 MQTT 事件重发才复用原样本身份。这组字段和映射用于验证样本语义，具体存储、消息与 HTTP 字段名由对应任务确定。
+
+MQTT 首轮建议用 QoS 1 与非 retained 遥测。消息正文携带稳定的应用消息 ID，重传沿用；MQTT Packet Identifier 用于协议确认并可复用。Broker 收到发布、DAA 收到消息、DAA 样本落盘分别取证。retained 消息单独注入验新鲜度。 [OASIS MQTT 3.1.1 §3.3.1.3、§4.3.2](https://docs.oasis-open.org/mqtt/mqtt/v3.1.1/os/mqtt-v3.1.1-os.html)
+
+### 15.4 现有 S7 本地数据与 v2 上报兼容
+
+现行 v2 在 `POST /api/v1/integration/plc-facts/samples` 接受一次采集的一个 PLC、一个实际 DB 的完整样本。`instanceId`、`plcId`、`sourceGeneration` 用于来源登记匹配，`dbNumber` 是真实 DB 并参与分组与查询。Modbus/MQTT 本地样本留在各自采集路径，待后端合同明确再上报。给寄存器表或 topic 填虚拟 `dbNumber` 会让记录进入现有 S7 寻址与查询语义，排除此映射。 [发布合同](../../../../contracts/published/http-api/plc-facts-v2/README.zh-CN.md) · [开发 OpenAPI](../../../../contracts/published/http-api/plc-facts-v2/openapi-acquisition-dev-r5.json)
+
+1. **旧 profile 可用。** 用包含现有 S7 配置、历史及多种上报状态的合成 profile 验证开启新来源前后均能打开、采集、重开和回读。保留既有点位/DB/组和配置版本、来源绑定、历史与待上报记录。任何本机格式变动由后续范围单独设计旧库读取、前后对照和回退。S7 上报独立于新协议开关及 Broker 状态。 [受控 Mac 基线](../../../data-acquisition-agent/plans/DAA-010-sample-facts-upload/checklist.md#daa-010-r8-human-owner-最终验收mac-受控范围)
+2. **回执与重试一致。** 对照原目标、原 `sampleId`、`sourceGeneration`、`sourceSeq`、点位原 `observedAt` 及已冻结 UTF-8 正文。模拟提交后断线，重开后重试原字节，核对正文摘要。在来源仍匹配且样本仍有效的前提下，只有 HTTP `200`、匹配版本和实例/样本标识的 `committed`，且 `outcome` 为 `created` 或 `duplicate` 才确认。缺回执或身份不符保留待处理状态。 [DAA v2 编码与回执校验](../../../data-acquisition-agent/src-tauri/src/domain/sample_upload.rs) · [待上报与冻结记录](../../../data-acquisition-agent/src-tauri/src/infrastructure/local_store/sample_upload.rs)
+3. **读端语义一致。** 用原 `plcId`、`dbNumber` 和 `pointId` 查询最新值，按原样本查历史与详情。先提交同源同代次的大序号，再补传原小序号，预期两条历史保留，各自原始时间可核对，已有逐点最新值仍来自大序号。另重试同一已提交正文，预期仅有一条对应历史。 [后端 v2 写入与最新值推进](../../../../platform-world/backend-python/app/plc_facts/crud/async_v2.py)

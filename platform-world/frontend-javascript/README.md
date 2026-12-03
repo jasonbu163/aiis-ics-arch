@@ -240,7 +240,7 @@ an Nginx runtime image. The runtime has no source or `node_modules` bind mount a
 
 ## Prebuilt dist deployment
 
-The deployment `docker-compose.prod.yml` uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and disable mocks/demo accounts for the production build. The frontend Dockerfile remains available as a standalone image-build recipe; prod uses host-built dist. See [deployment preparation](../deployment/README.md#single-host-deployment).
+The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and disable mocks/demo accounts for the production build. The frontend Dockerfile remains available as a standalone image-build recipe; prod uses host-built dist. See [deployment preparation](../deployment/README.md#single-host-deployment).
 
 
 ## Business observation source selection

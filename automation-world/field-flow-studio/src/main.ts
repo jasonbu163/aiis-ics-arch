@@ -1,6 +1,6 @@
 /**
- * File Path: /control-agent/src/main.ts
- * Description: Vue application bootstrap for the Control Agent console
+ * File Path: /field-flow-studio/src/main.ts
+ * Description: Vue application bootstrap for Field Flow Studio
  * Main Features:
  *   - Creates the Vue app
  *   - Installs Element Plus for the operations console shell

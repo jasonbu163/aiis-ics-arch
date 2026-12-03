@@ -1,4 +1,4 @@
-# Control Agent app 模块
+# Field Flow Studio (FFS) app 模块
 
 控制台采用垂直的 `src/app/<module>` 结构。每个模块拥有自己的视图、局部
 组件、翻译和路由元数据；共享壳层与运行时适配器放在模块之外。

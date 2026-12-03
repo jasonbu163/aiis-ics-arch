@@ -13,7 +13,7 @@ English version: [PLAN.md](PLAN.md)
 - [PW PLAN](platform-world/PLAN.zh-CN.md)与[任务目录](platform-world/plans/README.zh-CN.md)承载归位的 21 项在办工作及其原角色记录。ARCH-PW-001 r2 于 2026-12-02 验收目录、入口和文档，Compose 与合成路径验证是静态证据，目标部署和历史测试限制见[验收记录](platform-world/plans/ARCH-PW-001-layout-entrypoints/checklist.md)。
 - [AW PLAN](automation-world/PLAN.zh-CN.md)与各项目的 PLAN 承载现场端的工作。[DAA-010 r8](automation-world/data-acquisition-agent/plans/DAA-010-sample-facts-upload/checklist.md)验收 Mac 受控上报范围，Windows 原生及完整阶段 C 另有门槛。[DAA-021 r1](automation-world/data-acquisition-agent/plans/DAA-021-macos-profile-device-drift/checklist.md)的验收限 macOS profile 冷态漂移，不延伸到真实环境或自动上报/采集。
 - [SMA-001 r3](automation-world/semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md)验收专用 dev 的 GET→POST。[SMA-012 r1](automation-world/semantic-mapping-agent/plans/SMA-012-runtime-autostart/checklist.md)验收隔离 macOS 原生回环、浏览器夹具和按配置在应用启动时自启，真实现场与部署另验。
-- [FFS](plans/ARCH-AW-009-ca-flow-editor-json/checklist.md)已有源码及部分原生验证，剩余原生与整流联验见 AW PLAN。[FF-006 r1](automation-world/plans/FF-006-rust-flow-json/checklist.md)的 Rust JSON 局部独立 QA 已通过，Owner 最终验收与实际 Studio 导出往返待办。
+- [FFS](plans/ARCH-AW-009-ca-flow-editor-json/checklist.md)已有源码及部分原生验证，剩余原生与整流联验见 AW PLAN。[FF-006 r1](automation-world/plans/FF-006-rust-flow-json/checklist.md)的 Rust JSON 局部独立 QA 已通过，Owner 最终验收与实际 FFS 导出往返待办。
 - [AIW PLAN](ai-world/PLAN.zh-CN.md)跟踪规划，当前无 AIW 工程实施或部署。根 PLAN 保留跨界事项、正式历史和根任务，验收以各任务原记录为准。
 
 ## 架构工作流
@@ -100,7 +100,7 @@ Human Owner于2026-10-30验收DAA-002 r2、DAA-003 r1、DAA-004 r1和[DAA-007 r2
 ## 延后边界
 
 ARCH-MIG-001 r1、ARCH-DOCKER-001 r1 与 ARCH-DEV-001 r4 均已获 Human Owner 接受。MIT license 及其中
-声明的 ownership 已保留，但生产 Docker 拓扑、真实 PLC/CA 操作和项目模块迁移继续作为独立 Human Owner
+声明的 ownership 已保留，但生产 Docker 拓扑、真实 PLC 或 FFS 现场操作和项目模块迁移继续作为独立 Human Owner
 gate。ARCH-REL-001 r3 已在 fresh-context Verification 记录 `qa_passed` 且 Human Owner final acceptance
 后达到 `owner_accepted`；r1/r2 Development 记录及 r2 main preparation commit 作为 superseded 历史
 保留。六路径 §5.4 main-only governance receipt 已准备，但仍待 Human Owner 手工 staging、commit、

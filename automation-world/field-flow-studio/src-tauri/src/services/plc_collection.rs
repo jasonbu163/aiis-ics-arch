@@ -19,9 +19,9 @@ use crate::config::{parse_u64_or_default, AgentConfig};
 use crate::domain::plc::{PlcEndpointProbeSnapshot, PlcRuntimeConfig, PlcRuntimeGroup};
 use crate::domain::plc_collection::{
     MonitorCollectorStateSnapshot, NewMonitorCollectorState, NewPlcDbBlockSnapshot,
-    PlcCollectionControlResult, PlcCollectionControlSmokeResult, PlcCollectionGateSnapshot,
-    PlcCollectionLoopResult, PlcCollectionRunResult, PlcCollectionStatusSnapshot,
-    PlcDbBlockGroupCollectResult, PlcRuntimeEndpointSnapshot, PlcRuntimeUnitSnapshot,
+    PlcCollectionControlResult, PlcCollectionGateSnapshot, PlcCollectionRunResult,
+    PlcCollectionStatusSnapshot, PlcDbBlockGroupCollectResult, PlcRuntimeEndpointSnapshot,
+    PlcRuntimeUnitSnapshot,
 };
 use crate::infrastructure::database::repositories::{
     read_plc_collection_database_status, PlcCollectionDatabaseWriter,
@@ -556,13 +556,6 @@ fn selected_plc_keys_for_target(
             }
         }
     }
-}
-
-pub(crate) fn validate_plc_key(plc_key: &str) -> Result<(), String> {
-    let config = AgentConfig::load();
-    let contract = load_runtime_contract(&config)?;
-    selected_plc_keys_for_target(&contract, &PlcCollectionTarget::PlcKey(plc_key.to_string()))
-        .map(|_| ())
 }
 
 fn collection_start_gate_errors(config: &AgentConfig) -> Vec<String> {
@@ -1828,75 +1821,6 @@ async fn mark_collector_stopped_async(config: &AgentConfig) -> Result<(), String
     .await
 }
 
-pub(crate) fn smoke_plc_collection_loop_from_console() -> PlcCollectionControlSmokeResult {
-    let config = AgentConfig::load();
-    let requested_ticks = 2;
-    let before = read_plc_collection_status(&config);
-    let wait_ms = collection_interval_ms(&config)
-        .saturating_mul(requested_ticks as u64)
-        .saturating_add(1_000)
-        .min(30_000);
-
-    let start_result = start_plc_collection_from_console();
-    if start_result.accepted {
-        thread::sleep(Duration::from_millis(wait_ms));
-    }
-    let stop_result = stop_plc_collection_from_console();
-    let after = read_plc_collection_status(&config);
-    let raw_count_delta = after
-        .raw_snapshot_count
-        .saturating_sub(before.raw_snapshot_count);
-    let collector_sample_delta = after
-        .collector_state
-        .sample_count
-        .saturating_sub(before.collector_state.sample_count);
-    let minimum_raw_delta = after
-        .latest_group_count
-        .max(1)
-        .saturating_mul(requested_ticks);
-    let succeeded = start_result.accepted
-        && stop_result.accepted
-        && raw_count_delta >= minimum_raw_delta
-        && collector_sample_delta >= requested_ticks;
-
-    let status = if succeeded { "succeeded" } else { "failed" };
-    let message = if succeeded {
-        "collection_loop_smoke_passed"
-    } else if !start_result.accepted {
-        "collection_loop_start_failed"
-    } else if !stop_result.accepted {
-        "collection_loop_stop_failed"
-    } else {
-        "collection_loop_did_not_reach_expected_ticks"
-    };
-
-    tracing::info!(
-        event = "plc_collection_ui_loop_smoke",
-        status,
-        requested_ticks,
-        wait_ms,
-        raw_count_delta,
-        collector_sample_delta,
-    );
-
-    PlcCollectionControlSmokeResult {
-        status: status.to_string(),
-        message: message.to_string(),
-        requested_ticks,
-        wait_ms,
-        raw_count_before: before.raw_snapshot_count,
-        raw_count_after: after.raw_snapshot_count,
-        latest_count_before: before.latest_group_count,
-        latest_count_after: after.latest_group_count,
-        collector_sample_before: before.collector_state.sample_count,
-        collector_sample_after: after.collector_state.sample_count,
-        raw_count_delta,
-        collector_sample_delta,
-        start_result,
-        stop_result,
-    }
-}
-
 async fn write_collector_state(
     config: &AgentConfig,
     result: &PlcCollectionRunResult,
@@ -2221,17 +2145,6 @@ async fn collect_plc_db_blocks_once_for_target_async(
     Ok(result)
 }
 
-async fn collect_plc_db_blocks_once_async(
-    config: &AgentConfig,
-) -> Result<PlcCollectionRunResult, String> {
-    collect_plc_db_blocks_once_for_target_async(
-        config,
-        &PlcCollectionTarget::All,
-        plc_write_allowed(config),
-    )
-    .await
-}
-
 async fn collect_plc_db_blocks_once_for_plc_async(
     config: &AgentConfig,
     plc_key: &str,
@@ -2243,149 +2156,6 @@ async fn collect_plc_db_blocks_once_for_plc_async(
         persistence_enabled,
     )
     .await
-}
-
-pub(crate) fn collect_plc_db_blocks_once() -> PlcCollectionRunResult {
-    let config = AgentConfig::load();
-
-    match tauri::async_runtime::block_on(collect_plc_db_blocks_once_async(&config)) {
-        Ok(result) => {
-            tracing::info!(
-                event = "plc_db_block_collect_once",
-                status = %result.status,
-                groups_attempted = result.groups_attempted,
-                groups_succeeded = result.groups_succeeded,
-                raw_snapshots_written = result.raw_snapshots_written,
-                latest_snapshots_written = result.latest_snapshots_written,
-            );
-            result
-        }
-        Err(error) => {
-            tracing::error!(event = "plc_db_block_collect_once", error = %error);
-            failed_result(false, false, RUST_SNAP7_DRIVER.to_string(), 0, error)
-        }
-    }
-}
-
-async fn collect_plc_db_blocks_loop_async(config: &AgentConfig) -> PlcCollectionLoopResult {
-    let loop_enabled = config.bool_or_default("CONTROL_AGENT_PLC_COLLECTION_LOOP_ENABLED", false);
-    let collection_enabled = plc_read_allowed(config);
-    let interval_ms = collection_interval_ms(config);
-    let max_ticks = parse_u64_or_default(
-        &config.value_or_default("CONTROL_AGENT_PLC_COLLECTION_LOOP_MAX_TICKS", "0"),
-        0,
-    )
-    .min(u32::MAX as u64) as u32;
-    let max_consecutive_failures = parse_u64_or_default(
-        &config.value_or_default(
-            "CONTROL_AGENT_PLC_COLLECTION_MAX_CONSECUTIVE_FAILURES",
-            "10",
-        ),
-        10,
-    )
-    .clamp(1, u32::MAX as u64) as u32;
-
-    if !loop_enabled {
-        return PlcCollectionLoopResult {
-            enabled: false,
-            attempted: false,
-            status: "disabled".to_string(),
-            interval_ms,
-            ticks: 0,
-            max_ticks,
-            consecutive_failures: 0,
-            message: "PLC collection loop is disabled".to_string(),
-        };
-    }
-
-    if !collection_enabled {
-        return PlcCollectionLoopResult {
-            enabled: true,
-            attempted: false,
-            status: "disabled".to_string(),
-            interval_ms,
-            ticks: 0,
-            max_ticks,
-            consecutive_failures: 0,
-            message: "PLC DB block collection is disabled".to_string(),
-        };
-    }
-
-    let mut ticks = 0_u32;
-    let mut consecutive_failures = 0_u32;
-
-    let last_status = loop {
-        let loop_started_at = Instant::now();
-        let result = match collect_plc_db_blocks_once_async(config).await {
-            Ok(result) => result,
-            Err(error) => failed_result(
-                true,
-                plc_write_allowed(config),
-                normalize_plc_driver(
-                    &config.value_or_default("CONTROL_AGENT_PLC_DRIVER", RUST_SNAP7_DRIVER),
-                ),
-                loop_started_at.elapsed().as_millis(),
-                error,
-            ),
-        };
-
-        ticks = ticks.saturating_add(1);
-        if matches!(result.status.as_str(), "succeeded" | "partial") {
-            consecutive_failures = 0;
-        } else {
-            consecutive_failures = consecutive_failures.saturating_add(1);
-        }
-        let tick_status = result.status.clone();
-
-        tracing::info!(
-            event = "plc_db_block_collect_loop_tick",
-            tick = ticks,
-            status = %result.status,
-            groups_attempted = result.groups_attempted,
-            raw_snapshots_written = result.raw_snapshots_written,
-            consecutive_failures,
-        );
-
-        if max_ticks > 0 && ticks >= max_ticks {
-            break tick_status;
-        }
-
-        if consecutive_failures >= max_consecutive_failures {
-            tracing::warn!(
-                event = "plc_db_block_collect_loop_degraded",
-                consecutive_failures,
-                max_consecutive_failures,
-            );
-        }
-
-        thread::sleep(Duration::from_millis(interval_ms));
-    };
-
-    if plc_write_allowed(config) {
-        if let Err(error) = mark_collector_stopped_async(config).await {
-            tracing::warn!(
-                event = "plc_db_block_collect_loop_stop_state_write_failed",
-                error = %error,
-            );
-        }
-    }
-
-    PlcCollectionLoopResult {
-        enabled: true,
-        attempted: true,
-        status: last_status,
-        interval_ms,
-        ticks,
-        max_ticks,
-        consecutive_failures,
-        message: String::new(),
-    }
-}
-
-pub(crate) fn collect_plc_db_blocks_loop() -> PlcCollectionLoopResult {
-    let config = AgentConfig::load();
-
-    tauri::async_runtime::block_on(collect_plc_db_blocks_loop_async(&config))
 }
 
 #[cfg(test)]

@@ -12,11 +12,7 @@
     "tauri:dev": "tauri dev --features rust-snap7-driver",
     "tauri:dev:snap7": "tauri dev --features rust-snap7-driver",
     "tauri:build": "tauri build",
-    "tauri:build:snap7": "tauri build --features rust-snap7-driver",
-    "plc:collect-once": "cargo run --quiet --bin aiis-ics-control-agent --manifest-path src-tauri/Cargo.toml --features rust-snap7-driver -- --ca-collect-plc-snapshots-once",
-    "plc:collect-loop": "cargo run --quiet --bin aiis-ics-control-agent --manifest-path src-tauri/Cargo.toml --features rust-snap7-driver -- --ca-collect-plc-snapshots-loop",
-    "plc:collect-loop-smoke": "cargo run --quiet --bin aiis-ics-control-agent --manifest-path src-tauri/Cargo.toml --features rust-snap7-driver -- --ca-smoke-plc-collection-loop",
-    "plc:runtime": "cargo run --quiet --bin aiis-ics-control-agent-runtime --manifest-path src-tauri/Cargo.toml --features rust-snap7-driver"
+    "tauri:build:snap7": "tauri build --features rust-snap7-driver"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

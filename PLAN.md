@@ -13,7 +13,7 @@ Chinese version: [PLAN.zh-CN.md](PLAN.zh-CN.md)
 - The [PW PLAN](platform-world/PLAN.md) and [task catalog](platform-world/plans/README.md) index the 21 relocated in-flight tasks and their original role records. ARCH-PW-001 r2 was accepted on 2026-12-02 for directory, entrypoint and documentation changes. Compose and synthetic path checks are static evidence. Target deployment and historical test limits remain in its [acceptance record](platform-world/plans/ARCH-PW-001-layout-entrypoints/checklist.md).
 - The [AW PLAN](automation-world/PLAN.md) and its project plans track field work. [DAA-010 r8](automation-world/data-acquisition-agent/plans/DAA-010-sample-facts-upload/checklist.md) was accepted for controlled Mac reporting. Native Windows and full Stage C have separate gates. [DAA-021 r1](automation-world/data-acquisition-agent/plans/DAA-021-macos-profile-device-drift/checklist.md) was accepted for macOS cold-start profile drift within its scope. Live environments and automatic collection or reporting remain separate.
 - [SMA-001 r3](automation-world/semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md) was accepted for GET-to-POST in dedicated dev. [SMA-012 r1](automation-world/semantic-mapping-agent/plans/SMA-012-runtime-autostart/checklist.md) was accepted for isolated native macOS loopback, browser fixtures and configured autostart at application launch. Field and deployment validation remain separate.
-- [FFS](plans/ARCH-AW-009-ca-flow-editor-json/checklist.md) has source and partial native verification. Remaining native and end-to-end flow verification is tracked in the AW PLAN. [FF-006 r1](automation-world/plans/FF-006-rust-flow-json/checklist.md) passed independent QA for the scoped Rust JSON path. Owner final acceptance and an actual Studio export round trip remain pending.
+- [FFS](plans/ARCH-AW-009-ca-flow-editor-json/checklist.md) has source and partial native verification. Remaining native and end-to-end flow verification is tracked in the AW PLAN. [FF-006 r1](automation-world/plans/FF-006-rust-flow-json/checklist.md) passed independent QA for the scoped Rust JSON path. Owner final acceptance and an actual FFS export round trip remain pending.
 - The [AIW PLAN](ai-world/PLAN.md) tracks planning. There is currently no AIW engineering implementation or deployment. The root PLAN retains cross-world work, formal history and root tasks. Their original task records govern acceptance.
 
 ## Architecture workstreams
@@ -101,7 +101,7 @@ Human Owner accepted DAA-002 r2, DAA-003 r1, DAA-004 r1 and [DAA-007 r2](automat
 ## Deferred boundaries
 
 ARCH-MIG-001 r1, ARCH-DOCKER-001 r1 and ARCH-DEV-001 r4 are owner-accepted. The MIT license and stated
-ownership are retained, but production Docker topology, real PLC/CA operation and project module migration remain
+ownership are retained, but production Docker topology, real PLC or FFS field operation and project module migration remain
 separate Human Owner gates. ARCH-REL-001 r3 is `owner_accepted` after fresh-context Verification recorded
 `qa_passed` and Human Owner final acceptance. Its r1/r2 Development records and r2 main preparation commit
 remain superseded history. The six-path §5.4 main-only governance receipt is prepared but still pending Human

@@ -66,7 +66,7 @@ Reordering keys, changing whitespace or replacing an omission with `null` change
 
 ## Read operations
 
-The paths below start with `/api/v1/acquisition-data`. Realtime reads use the current source registration. History reads all unexpired facts independently of registration, including PLCs with no current registration. The development GETs require no Bearer, so those facts are also visible through the API. Consumers such as SMA, CA and FF can use these GETs to read raw values.
+The paths below start with `/api/v1/acquisition-data`. Realtime reads use the current source registration. History reads all unexpired facts independently of registration, including PLCs with no current registration. The development GETs require no Bearer, so those facts are also visible through the API. Consumers such as SMA, FFS and FF can use these GETs to read raw values.
 
 | Operation | Parameters and result |
 | --- | --- |

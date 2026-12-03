@@ -1,9 +1,9 @@
 /**
- * File Path: /control-agent/src/console/composables/useAgentLocale.ts
- * Description: Local locale preference state for the Control Agent console shell
+ * File Path: /field-flow-studio/src/console/composables/useAgentLocale.ts
+ * Description: Local locale preference state shared by Field Flow Studio and the legacy console
  * Main Features:
  *   - Maps vue-i18n locale to Element Plus locale packs
- *   - Persists the CA console locale preference
+ *   - Persists locale using the existing preference key
  *   - Exposes localized language toggle labels
  */
 import { computed } from 'vue'

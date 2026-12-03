@@ -1,9 +1,9 @@
-//! File Path: /control-agent/src-tauri/src/lib.rs
-//! Description: Control Agent Tauri runtime composition root
+//! File Path: /field-flow-studio/src-tauri/src/lib.rs
+//! Description: Field Flow Studio Tauri runtime composition root
 //! Main Features:
 //!   - Registers internal Rust modules
 //!   - Registers Tauri command adapters
-//!   - Starts the AIIS ICS Control Agent desktop runtime
+//!   - Starts Field Flow Studio and retains the legacy Control Agent entry
 
 mod commands;
 mod config;
@@ -46,58 +46,6 @@ pub(crate) fn autostart_plc_collection_loop_from_env() {
         message = %result.message,
         gate_errors = ?result.gate_errors,
     );
-}
-
-pub fn run_headless_command(args: impl IntoIterator<Item = String>) -> bool {
-    let args = args.into_iter().collect::<Vec<_>>();
-
-    if args
-        .iter()
-        .any(|arg| arg == "--ca-collect-plc-snapshots-once")
-    {
-        let result = services::plc_collection::collect_plc_db_blocks_once();
-        println!(
-            "{}",
-            serde_json::to_string(&result).unwrap_or_else(|_| {
-                "{\"status\":\"failed\",\"message\":\"serialize_failed\"}".to_string()
-            })
-        );
-        return true;
-    }
-
-    if args
-        .iter()
-        .any(|arg| arg == "--ca-collect-plc-snapshots-loop")
-    {
-        let result = services::plc_collection::collect_plc_db_blocks_loop();
-        println!(
-            "{}",
-            serde_json::to_string(&result).unwrap_or_else(|_| {
-                "{\"status\":\"failed\",\"message\":\"serialize_failed\"}".to_string()
-            })
-        );
-        return true;
-    }
-
-    if args
-        .iter()
-        .any(|arg| arg == "--ca-smoke-plc-collection-loop")
-    {
-        let result = services::plc_collection::smoke_plc_collection_loop_from_console();
-        println!(
-            "{}",
-            serde_json::to_string(&result).unwrap_or_else(|_| {
-                "{\"status\":\"failed\",\"message\":\"serialize_failed\"}".to_string()
-            })
-        );
-        return true;
-    }
-
-    false
-}
-
-pub fn run_headless_runtime() -> i32 {
-    commands::headless_runtime::run()
 }
 
 #[cfg(test)]
@@ -181,7 +129,7 @@ pub fn run() {
             commands::ca_flow::ca_node_test_get
         ])
         .run(context)
-        .expect("error while running the Control Agent editor");
+        .expect("error while running Field Flow Studio");
 }
 
 fn run_legacy_console(context: tauri::Context<tauri::Wry>) {

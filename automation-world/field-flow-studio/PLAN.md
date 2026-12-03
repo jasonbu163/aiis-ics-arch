@@ -2,7 +2,7 @@
 
 ## Editable workflows
 
-[ARCH-AW-009 r2](../../plans/ARCH-AW-009-ca-flow-editor-json/spec.md) adds the current editor entry. Full-flow execution, a reusable S7 connection pool and FF consumption are later work. The retained console and headless collector follow the historical compatibility baseline below. DAA continues bulk acquisition and SMA continues batch HTTP mapping.
+[ARCH-AW-009 r2](../../plans/ARCH-AW-009-ca-flow-editor-json/spec.md) adds the current editor entry. Full-flow execution, a reusable S7 connection pool and FF consumption are later work. The retained console follows the historical compatibility baseline below. [ARCH-AW-011 r1](../plans/ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) tracks retirement of the legacy headless collection entries, standalone runtime and scripts. DAA continues bulk acquisition and SMA continues batch HTTP mapping.
 
 ## Current baseline
 

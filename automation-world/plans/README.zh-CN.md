@@ -4,6 +4,7 @@
 
 | Task ID | 唯一规格 | 实施记录 | 独立验证 |
 | --- | --- | --- | --- |
+| ARCH-AW-011 | [r1 退役规格](ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) · `developer_handoff` | [开发交接](ARCH-AW-011-ffs-legacy-headless-retirement/tasks.md) | 独立验证待开始，角色路由异常 |
 | ARCH-AW-010 | [r3 获批规格](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) · [r2 获批原文](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md#r2-spec-archive) | [r3 Development 交接](ARCH-AW-010-ds-daa-test-entrypoint-docs/tasks.md) | r3 通过独立验证，并于 2026-12-03 达到 `owner_accepted`。清单保留 r2 `qa_blocked` 历史。 [最终验收](ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |
 | aiis-ics-arch::ARCH-PLC-002 | [r1 导出命名与反馈](ARCH-PLC-002-plc-json-export-feedback/spec.md)；`owner_approved` | [tasks](ARCH-PLC-002-plc-json-export-feedback/tasks.md)；返修已交接 | [checklist](ARCH-PLC-002-plc-json-export-feedback/checklist.md)；QA1 `qa_failed`、QA2 `qa_passed`，已 `owner_accepted` |
 | ARCH-PLC-001 | [r8 双向设计（收尾）](ARCH-PLC-001-shared-plc-point-json/spec.md)；`owner_approved`（r8）；r7 `owner_approved`，保留已批准的 r6 | [tasks](ARCH-PLC-001-shared-plc-point-json/tasks.md)；r8 文档交接 | [checklist](ARCH-PLC-001-shared-plc-point-json/checklist.md)；r8 文档 `qa_passed`，待 Human Owner 验收 |
@@ -26,6 +27,7 @@
 
 | 任务 | 状态 | PM 范围 | Development | Verification |
 | --- | --- | --- | --- | --- |
+| FF-007 FFS 导出、Rust S7 执行与回导 | `draft` (r1) | [r1 spec](FF-007-ffs-s7-flow-roundtrip/spec.md) | 待批准精确实施范围。 | 待 Development 交接。 |
 | FF-006 Rust 流程 JSON 接入 | `qa_passed` (r1) | [r1 spec](FF-006-rust-flow-json/spec.md) | [Development](FF-006-rust-flow-json/tasks.md) | [Verification](FF-006-rust-flow-json/checklist.md)。独立 QA2 通过 AC01–AC08，关闭边定位问题。待 Human Owner 最终验收及 FFS 实际导出往返验证。 |
 | FF-005 基础与进阶案例库 | `owner_accepted` (r1) | [r1 spec](FF-005-basic-and-advanced-examples/spec.md) | [Development](FF-005-basic-and-advanced-examples/tasks.md) | [Verification](FF-005-basic-and-advanced-examples/checklist.md); Human Owner已于2026-11-04终验精确r1 A，QA2通过AC01–AC12；QA1历史及旧hold_ack限制保留，自有构建环境已收尾、原始证据保留。后续能力与现场gate仍独立。 |
 | FF-004 每PLC一个JSON与多PLC调用 | `owner_accepted` (r2 A) | [r2 spec](FF-004-plc-json-catalog-and-multi-plc/spec.md) | [Development](FF-004-plc-json-catalog-and-multi-plc/tasks.md) | [Verification](FF-004-plc-json-catalog-and-multi-plc/checklist.md); QA3 在 macOS arm64 回环环境通过 AC01–AC14，Human Owner 于 2026-11-10 最终验收精确 r2 A。旧驱动限制与失败历史保留，现场验证仍属后续。 |

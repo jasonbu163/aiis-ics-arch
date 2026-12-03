@@ -17,7 +17,7 @@
 | `GET /quality/field-config` | 管理员。读取包括停用项在内的完整定义。 |
 | `PUT /quality/field-config` | 管理员。提交当前版本及完整定义。 |
 
-私有 `/quality` 路由供平台 Web 前端使用，沿用登录和角色权限。公共 `/integration/quality` 路由供获准接入的 SMA、CA、FF 和第三方在可信网络内使用统一合同。部署侧负责网络隔离，现场程序负责报告解析和下游转发。
+私有 `/quality` 路由供平台 Web 前端使用，沿用登录和角色权限。公共 `/integration/quality` 路由供获准接入的 SMA、FFS、FF 和第三方在可信网络内使用统一合同。部署侧负责网络隔离，现场程序负责报告解析和下游转发。
 
 ## 字段与更新
 

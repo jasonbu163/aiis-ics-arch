@@ -705,7 +705,7 @@ aiis-ics-l2-<project-id>::UPGRADE-001
 
 ## 21. Architecture 长期 Docker dev 环境
 
-本节记录本次迁移完成后的长期 Core 开发入口。现行命令见 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。它使用 `platform-world/deployment/docker-compose.dev.yml`、MySQL `8.4.6`、
+本节记录本次迁移完成后的长期 Core 开发入口。现行命令见 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。它使用 `platform-world/deployment/python-javascript/docker-compose.dev.yml`、MySQL `8.4.6`、
 backend/frontend 源码 bind mount、一次性 migration 服务和 named volumes。该环境用于本地开发，
 不等于 production readiness，也不替代后续 release gate。
 
@@ -731,7 +731,7 @@ Human Owner 将旧 Vibe 环境中的 backend/frontend dev env 复制到 Architec
 
 ### 21.3 首次构建和启动
 
-ARCH-DEV-001 当时使用以下 Docker Desktop 容器显示名，PW 归位保留这组名称。
+以下 Docker Desktop 容器显示名记录 ARCH-DEV-001 当时的配置。现行名称见 [PW 部署说明](../platform-world/deployment/README.zh-CN.md#命令起点)。
 
 ```text
 aiis-ics-arch-dev-mysql

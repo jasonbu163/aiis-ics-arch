@@ -6,7 +6,6 @@
 //!   - Groups PLC diagnostics domain structures
 
 pub(crate) mod authorization;
-pub(crate) mod headless_runtime;
 pub(crate) mod plc;
 pub(crate) mod plc_collection;
 pub(crate) mod runtime;

@@ -2,7 +2,7 @@
 
 ## 流程编辑
 
-[ARCH-AW-009 r2](../../plans/ARCH-AW-009-ca-flow-editor-json/spec.md)增加当前编辑器入口。整流执行、S7 连接复用和 FF 对流程 JSON 的消费留待后续。旧控制台和 headless 采集沿用下方历史兼容基线。DAA 继续承担大量采集，SMA 继续承担表格化批量 HTTP 映射。
+[ARCH-AW-009 r2](../../plans/ARCH-AW-009-ca-flow-editor-json/spec.md)增加当前编辑器入口。整流执行、S7 连接复用和 FF 对流程 JSON 的消费留待后续。旧桌面控制台沿用下方历史兼容基线。[ARCH-AW-011 r1](../plans/ARCH-AW-011-ffs-legacy-headless-retirement/spec.md)跟踪旧无界面采集入口、独立后台程序及脚本的退役。DAA 继续承担大量采集，SMA 继续承担表格化批量 HTTP 映射。
 
 ## 当前基线
 

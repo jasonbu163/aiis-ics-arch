@@ -42,7 +42,7 @@ Keep the current stable baseline usable and approve each implementation independ
 
 ### 2.1 Three-world architecture overview
 
-Field Flow Studio (FFS) edits and versions workflows, tests individual nodes and exports candidate JSON. Field Flow (FF) executes workflows supported by the chosen runtime version and nodes. An actual Studio export round trip remains pending. AW maintains Rust, Python and C# FF source. C++ is planned. PW, AW and AIW each own their workflow definitions, instances and deployment bindings. Each world can choose a compatible version as needed, including for HTTP-only flows. [Field Flow guide](automation-world/docs/field-flow-user-guide.md) · [Candidate flow JSON contract](contracts/demands/ca-field-flow-v1/README.md)
+Field Flow Studio (FFS) edits and versions workflows, tests individual nodes and exports candidate JSON. Field Flow (FF) executes workflows supported by the chosen runtime version and nodes. An actual FFS-to-FF export round trip remains pending. AW maintains Rust, Python and C# FF source. C++ is planned. PW, AW and AIW each own their workflow definitions, instances and deployment bindings. Each world can choose a compatible version as needed, including for HTTP-only flows. [Field Flow guide](automation-world/docs/field-flow-user-guide.md) · [Candidate flow JSON contract](contracts/demands/ca-field-flow-v1/README.md)
 
 Solid lines show relationships in source. Dotted lines and their labels distinguish controlled verification, optional instances and target integrations. Green marks existing baselines. Amber marks existing source with limited verification. Dashed purple boxes mark planned or optional capabilities. Actual acceptance boundaries are in the [world plans](PLAN.md#world-plans).
 
@@ -171,7 +171,7 @@ flowchart LR
     DAA -. "Upload and ACK not connected" .-> FACT[Backend facts API: isolated QA passed]
     HTTP[Public HTTP facts / API] -. "Future execution input" .-> SMA[Independent SMA: local configuration / pure preview]
     SMA -. "Delivery disabled; future GET-to-POST" .-> PW[PW / Backend Service]
-    IO[HTTP / PLC / future WS / external integration DB] -.-> CA[Independent CA: planned internal connectors / general flows]
+    IO[HTTP / PLC / future WS / external integration DB] -.-> CA[Historical CA proposal, 2026-11-05: internal connectors / general flows]
     CA -.-> IO
     CA -.-> PW
     PW -.-> CA
@@ -335,7 +335,7 @@ AIW work can be scoped independently once there is a concrete use case, a define
 - [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md) needs separate reassessment against local SQLite authority and later central publication. This roadmap does not modify or approve its implementation.
 - [ARCH-BE-002](plans/ARCH-BE-002-energy-price-api/spec.md) is an independent reusable public capability, not a prerequisite of the sampling pilot.
 - [ARCH-AW-006 r2](plans/ARCH-AW-006-unified-flow-agent-design/spec.md#r2-design) supplies the three-application, SMA table/workbench and CA flow design with sanitized production-line/laboratory cases. Exact approval and stages remain in its bundle; software implementation is separately scoped. CA first-version HTTP GET/POST, supported S7 and no-login scope is unchanged.
-- CA paths, identifiers and OS support, SMA runtime, storage and capacity, connector matrices, formal identities, interfaces, schemas, thresholds and trust, central-authority migration and remote operations/fencing advance under their own specifications and dependencies. The accepted three-application direction and an earlier project-state synchronization are recorded in [ARCH-AW-007 r2](plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design) and [ARCH-DOC-001 r1](plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md).
+- FFS paths, identifiers and OS support, SMA runtime, storage and capacity, connector matrices, formal identities, interfaces, schemas, thresholds and trust, central-authority migration and remote operations/fencing advance under their own specifications and dependencies. The accepted three-application direction and an earlier project-state synchronization are recorded in [ARCH-AW-007 r2](plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md#r2-design) and [ARCH-DOC-001 r1](plans/ARCH-DOC-001-project-state-and-decision-sync/spec.md).
 - Advance AWB, headless Runtime extraction, unified AWC, database changes and PW technology migration when justified, with enrollment/read-only health before central publication and remote operations. PW/AW/AIW capabilities may advance independently; no all-at-once migration is required.
 - Exact component versions/drivers, supported database combinations, deployment forms, directory decisions beyond this target and schedules belong to their implementation tasks. Automatic OpenAPI ingestion, full import/export and simulation can be scoped there as needed.
 

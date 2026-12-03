@@ -1,4 +1,4 @@
-// CA 开发入口与 CU 公共源码解析。
+// FFS 开发入口与 CU 公共源码解析。
 import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'

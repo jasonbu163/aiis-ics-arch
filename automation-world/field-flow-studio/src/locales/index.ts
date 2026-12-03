@@ -1,6 +1,6 @@
 /**
- * File Path: /control-agent/src/locales/index.ts
- * Description: Control Agent i18n setup
+ * File Path: /field-flow-studio/src/locales/index.ts
+ * Description: Field Flow Studio i18n setup
  * Main Features:
  *   - Assembles global and module-owned English and Chinese translations
  *   - Auto-discovers locale files from vertical app modules

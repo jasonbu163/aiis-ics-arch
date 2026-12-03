@@ -8,7 +8,7 @@ Run `pnpm tauri dev` in this directory to open the workflow editor with the S7 d
 
 The workbench opens saved workflow revisions. The Vue Flow editor supports typed connections, layout edits and JSON exchange. Import DAA/DS PLC catalogs under PLC and points, then bind logical points and HTTP targets separately. A single-node test defaults to simulation. Confirm the resolved target to invoke HTTP GET/POST or an S7 INT point read. PLC writes are simulation only. Whole-flow execution belongs to a later task.
 
-Use `pnpm tauri dev -- --ca-legacy-console` for the original desktop entry. The existing headless collector and runtime commands remain available. The compatibility baseline below describes those preserved paths.
+Use `pnpm tauri dev -- --ca-legacy-console` for the original desktop entry. The old headless collection commands, standalone runtime and their scripts were retired under [ARCH-AW-011 r1](../plans/ARCH-AW-011-ffs-legacy-headless-retirement/spec.md). The desktop compatibility entry keeps the application identifier `com.aiis.ics.controlagent`.
 
 See the [candidate contract](../../contracts/demands/ca-field-flow-v1/README.md) and [ARCH-AW-009 r2](../../plans/ARCH-AW-009-ca-flow-editor-json/spec.md).
 

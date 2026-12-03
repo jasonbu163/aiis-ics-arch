@@ -1,9 +1,9 @@
 /**
- * File Path: /control-agent/src/console/composables/useAgentTheme.ts
- * Description: Local theme preference state for the Control Agent console shell
+ * File Path: /field-flow-studio/src/console/composables/useAgentTheme.ts
+ * Description: Local theme preference state shared by Field Flow Studio and the legacy console
  * Main Features:
  *   - Resolves the initial light/dark theme
- *   - Applies CA theme attributes and color-scheme values
+ *   - Applies console theme attributes and color-scheme values
  *   - Exposes localized theme toggle labels
  */
 import { computed, ref } from 'vue'

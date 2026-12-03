@@ -135,10 +135,10 @@ Manifest-driven navigation shares the Registry and consumer-supplied page access
 
 ## Docker entrypoints
 
-- `platform-world/deployment/docker-compose.dev.yml` — fixed-name MySQL `8.4.6` development stack with backend/frontend source hot reload,
+- `platform-world/deployment/python-javascript/docker-compose.dev.yml` — fixed-name MySQL `8.4.6` development stack with backend/frontend source hot reload,
   one-shot migration and an opt-in, default-off bootstrap profile.
 - `platform-world/deployment/docker-compose.database-only.yml` — isolated MySQL 8.4.6 volume for host-source or prod use.
-- `platform-world/deployment/docker-compose.prod.yml` — image-built backend and Nginx with prebuilt host dist and external MySQL.
+- `platform-world/deployment/python-javascript/docker-compose.prod.yml` — image-built backend and Nginx with prebuilt host dist and external MySQL.
 
 ## Field Flow Studio entrypoints
 

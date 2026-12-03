@@ -1,4 +1,4 @@
-//! 新 CA 编辑器 IPC。用户选定路径由原生文件对话框返回。
+//! FFS 编辑器 IPC。用户选定路径由原生文件对话框返回。
 use crate::domain::ca_flow::{Document, Issue, MAX_JSON};
 use crate::infrastructure::ca_store;
 use crate::services::{
@@ -55,7 +55,7 @@ pub(crate) fn open_workspace(app: &tauri::App) -> Result<(), Box<dyn std::error:
         if (!within(&temp) && !system_tmp.as_deref().is_some_and(within))
             || !root.join(".ca-editor-fixture").is_file()
         {
-            return Err("Invalid isolated CA test profile".into());
+            return Err("Invalid isolated FFS test profile".into());
         }
         profile = (root.join("flow-editor-v1"), true);
     }

@@ -1,4 +1,4 @@
-<!-- CA 应用入口。只有原生端选择旧模式时才加载兼容控制台。 -->
+<!-- FFS 应用入口。只有原生端选择旧模式时才加载兼容控制台。 -->
 <script setup lang="ts">
 import { defineAsyncComponent, onMounted, ref } from 'vue'
 import { invoke } from '@tauri-apps/api/core'

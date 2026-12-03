@@ -4,6 +4,7 @@
 
 | Task ID | 状态 | 规格 | 最新事实 / 下一 gate |
 | --- | --- | --- | --- |
+| ARCH-AW-011 | `developer_handoff` | [r1 退役规格](plans/ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) | Development 已交接。独立验证角色路由异常，尚未出具结论。 |
 | ARCH-AW-010 | r3 `owner_accepted` · r2 `qa_blocked`（历史） | [r3 验证方法修订](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) | 正式候选通过独立锁定离线编译、测试枚举和 AC01–AC04 核对，Human Owner 于 2026-12-03 最终验收。 [最终验收](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |
 | ARCH-PLC-002 | owner_accepted | [r1 导出命名与反馈](plans/ARCH-PLC-002-plc-json-export-feedback/spec.md) | QA2 通过回执返修复验，Human Owner 已验收 r1，见 [checklist](plans/ARCH-PLC-002-plc-json-export-feedback/checklist.md)。 |
 | ARCH-PLC-001 | `qa_passed`（r8 文档）；r7 `owner_approved` | [r8 双向设计（收尾）](plans/ARCH-PLC-001-shared-plc-point-json/spec.md) | Human Owner 已批准保留旧版本的测试路径；已批准的 r6 保留。本次文档复核通过，待 Human Owner 最终验收。 |
@@ -14,7 +15,7 @@
 | DS-003 | qa_passed | [r5 导出规格](device-simulator/plans/DS-003-plc-json-export/spec.md) | 返修后的 DS→DAA 原生联测完成，QA2 已通过；待 Human Owner 验收。 |
 | DAA-017 | qa_passed | [r5 导入规格](data-acquisition-agent/plans/DAA-017-plc-json-import/spec.md) | 返修后的 DS→DAA 原生联测完成，QA2 已通过；待 Human Owner 验收。 |
 | SMA-001 | owner_accepted | [r3 整体实施规格](semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/spec.md) | [Owner 验收](semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3) · 2026-11-30 验收。真实 dev 单次上报、同号计划回写和采集／上报双开通过。 |
-| ARCH-AW-009 | `qa_blocked` | [r2 spec](../plans/ARCH-AW-009-ca-flow-editor-json/spec.md) | 已验证 CU 公共壳及部分 Studio 原生交互。剩余原生复验受阻，FFS 与 FF 的整流联验待进行。 |
+| ARCH-AW-009 | `qa_blocked` | [r2 spec](../plans/ARCH-AW-009-ca-flow-editor-json/spec.md) | 已验证 CU 公共壳及部分 FFS 原生交互。剩余原生复验受阻，FFS 与 FF 的整流联验待进行。 |
 | ARCH-AW-007 | owner_accepted | [r2](../plans/ARCH-AW-007-general-agent-fleet-roadmap/spec.md) | Human Owner 于 2026-10-21 最终验收精确 r2 文档，原独立 AC01–AC14 QA 保留。DAA、SMA 表格、CA 通用编排/内部连接器及未来全类型健康分工明确，首版无登录；完整 r1 历史/QA 保留，证据已归档，两处自有临时目录共 49 文件已清理，未改代码、未追加测试。 |
 | ARCH-AW-006 | owner_approved | [r2](../plans/ARCH-AW-006-unified-flow-agent-design/spec.md) | 精确 r2 设计已批准：DAA 大量采集、SMA 表格/工作台、CA 节点编排/版本/上下文/扩展；首版无登录。完整 r1 保留，文档实施统一归 007 r2，软件工作另立范围。 |
 | ARCH-AW-001 | owner_accepted | [r1](../plans/ARCH-AW-001-agent-foundation/spec.md) | CA已迁入并冻结，DAA/SMA可构建并独立启动；定向复核通过，Human Owner于2026-10-14接受r1；本轮未追加测试。UI与SQLite后续处理。 |
@@ -44,6 +45,7 @@ AW 管理整体阶段和跨工程依赖。各子工程 PLAN 管理自身实施�
 
 | Task ID | 聚合状态 | 范围 | 最新事实 / 下一 gate |
 | --- | --- | --- | --- |
+| FF-007 | `draft` (r1) | [FFS 导出、Rust S7 执行与回导](plans/FF-007-ffs-s7-flow-roundtrip/spec.md) | 优先用 FFS 实际导出、现有 S7 模拟器和本地 HTTP 夹具完成联验。待批准精确实施范围。 |
 | FF-006 | `qa_passed` (r1) | [Rust 流程 JSON 接入](plans/FF-006-rust-flow-json/spec.md) | 独立 QA2 通过 AC01–AC08，关闭边定位问题。待 Human Owner 最终验收及 FFS 实际导出往返验证。 |
 | FF-005 | `owner_accepted` (r1) | [基础与进阶案例库](plans/FF-005-basic-and-advanced-examples/spec.md) | Human Owner已于2026-11-04终验精确r1 A，QA2通过AC01–AC12；QA1历史及旧hold_ack限制保留，自有构建环境已收尾、原始证据保留。后续能力与现场gate仍独立。 [Development](plans/FF-005-basic-and-advanced-examples/tasks.md); [Verification](plans/FF-005-basic-and-advanced-examples/checklist.md). 此处保持FF-005的接受范围；FF-004随后已独立推进至下行r2 A。 |
 | FF-004 | `owner_accepted` (r2 A) | [每PLC一个JSON与多PLC调用](plans/FF-004-plc-json-catalog-and-multi-plc/spec.md) | QA3 在 macOS arm64 回环环境通过 AC01–AC14，Human Owner 于 2026-11-10 最终验收精确 r2 A。旧驱动限制与失败历史保留，现场验证仍属后续。 [Development](plans/FF-004-plc-json-catalog-and-multi-plc/tasks.md); [Verification](plans/FF-004-plc-json-catalog-and-multi-plc/checklist.md). |

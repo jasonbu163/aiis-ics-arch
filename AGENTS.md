@@ -12,7 +12,7 @@
 
 - `platform-world/backend-python/` 是 FastAPI、SQLAlchemy、Alembic 和 Core Service 的源码。
 - `platform-world/frontend-javascript/` 保持 Vue 3 + Vite + JavaScript 的 Core 前端模板形态。新增或重构页面优先遵循本项目的[前端设计基线](platform-world/frontend-javascript/DESIGN.zh-CN.md)（[英文版](platform-world/frontend-javascript/DESIGN.md)），沿用本项目的主题和共享组件。需要查看实现时，参考 `frontend-ui` 的[工业 JavaScript 模板](.codex/skills/frontend-ui/templates/frontend-admin-industrial-js/)。
-- `automation-world/` 统一管理现场采集和语义映射；`automation-world/field-flow-studio/` 是 Field Flow Studio，保留旧 CA 的 Rust/Tauri 兼容入口。Field Flow 各运行时源码与 Studio 同属 AW；DAA/SMA 为独立工程，均不依赖 backend 进程内轮询 PLC。
+- `automation-world/` 统一管理现场采集和语义映射。`automation-world/field-flow-studio/` 是 Field Flow Studio（FFS）。后续文档与任务统一使用 FFS，CA 仅用于指代历史名称和旧兼容入口。Field Flow 各运行时源码与 FFS 同属 AW。DAA/SMA 为独立工程，均不依赖 backend 进程内轮询 PLC。
 - 旧布局的根 `tools/` 已退出当前仓库结构。项目级独立工具不默认导入后端、数据库或 `.env`。
 - `contracts/` 是根目录 Core 跨运行时公开合同中心；源码版本由 Git refs 固定，不建立实体 `release/` 源码目录。
 - `docs/` 保存跨仓库与流程类长期文档，由根目录 PLAN 统一管理，只建立双语 README 索引而不建立独立 PLAN。
@@ -30,7 +30,7 @@ annotated tag（例如 `v1.0.0`、`v1.2.1`、`v2.1.2`）固定；已发布 tag �
 
 - 后端使用 `uv` 和仓库锁文件；前端使用 `pnpm`；Rust 使用 Cargo。
 - 本仓使用Tauri的AW agent与工具，面向使用者的普通开发启动统一使用`pnpm tauri dev`。应用运行所需Cargo features由该应用Tauri配置统一传递，不要求使用者改换启动别名或手填驱动feature；专用测试、编译与打包命令在相应任务文档另行说明。
-- FastAPI 请求线程不得轮询 PLC；新采集、重连和本地设备事实由独立 DAA 承接。Field Flow Studio 的旧 CA 入口保留旧直库快照兼容参考；Field Flow 是独立现场流程 runtime，具体读写、恢复与切换仍按各自获批范围。
+- FastAPI 请求线程不得轮询 PLC。新采集、重连和本地设备事实由独立 DAA 承接。FFS 的旧 CA 入口保留原 Rust/Tauri 直库快照兼容参考。Field Flow 是独立现场流程 runtime，具体读写、恢复与切换仍按各自获批范围。
 - 未经独立批准不得恢复 Celery、Redis、Beat、Flower、Python Worker 或旧工业命令合同。
 - 数据库表结构变化必须通过显式 Alembic / schema-maintenance 任务；模块 Registry 不自动建表。
 - **数据库迁移与模块运行兼容性**。新增或调整业务模块时，启动和日常读写不得要求全库 `alembic_version` 等于固定 revision，也不得用全库 revision 白名单决定模块可用性。无关迁移推进全库 revision 后，模块所需的数据结构和业务约束仍兼容时，模块应继续运行，已有配置无需随全库 revision 同步更新。沿用必要的目标库身份、权限和业务校验；结构兼容检查按模块的实际依赖和需要设置，无需为每次请求统一增加表结构预检。修改模块依赖的表、列、约束或数据语义时，在对应迁移任务中验证受影响的读写。显式迁移和维护操作可按操作要求校验精确 revision。
@@ -59,7 +59,7 @@ STD 中 `tasks.md` 是 Development 的事实面；`checklist.md` 只能由独立
 
 ## 6. 交付前检查
 
-STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运行与范围匹配的静态检查、编译、单元测试和文档链接检查，记录真实命令、退出码、环境限制和未授权边界。发布版本、版本分支/tag、托管平台设置、Docker `up/down/build`、真实数据库迁移和现场 CA 操作均需另行批准。
+STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运行与范围匹配的静态检查、编译、单元测试和文档链接检查，记录真实命令、退出码、环境限制和未授权边界。发布版本、版本分支/tag、托管平台设置、Docker `up/down/build`、真实数据库迁移和 FFS 现场操作（含旧兼容入口）均需另行批准。
 
 - **源码交付一致性**：开发默认在约定的交付源码工作树中进行。使用临时副本或其他隔离工作树时，须在交付和回收候选前，将应交付的变更整合至正式工作树，并核对其与已验证候选的一致性及实际构建、启动入口。变更已进入正式工作树且完成核对即可视为已整合，允许尚未 Git commit。整合受阻时，保留可恢复的候选或完整补丁，并在交接中注明位置和阻塞原因。
 - **交付状态**：交接及任务结束时，分别报告正式源码是否已整合、验证在哪个环境完成及其结果、目标环境当前能否使用。待执行的迁移、配置或服务切换应写入交付结论。

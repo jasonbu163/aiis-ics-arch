@@ -71,7 +71,7 @@ main.py is the reload-disabled application entry; run.py is the local developmen
 
 ## Single-host Docker entry
 
-The deployment `docker-compose.prod.yml` reuses this Dockerfile and mounts `.env.docker.prod` read-only at `/app/.env`, with logs in `platform-world/backend-python/logs/production/`. Source remains inside the image. The database-only entry reads this directory's `.env`; its MySQL volume is independent from dev. Keep bootstrap flags off until an explicit account-initialization action is needed. Follow the [deployment instructions](../deployment/README.md#single-host-deployment).
+The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) reuses this Dockerfile and mounts `.env.docker.prod` read-only at `/app/.env`, with logs in `platform-world/backend-python/logs/production/`. Source remains inside the image. The database-only entry reads this directory's `.env`; its MySQL volume is independent from dev. Keep bootstrap flags off until an explicit account-initialization action is needed. Follow the [deployment instructions](../deployment/README.md#single-host-deployment).
 
 ## Role API permissions
 

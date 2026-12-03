@@ -2,11 +2,40 @@
 
 English version: [English](README.md)
 
-本文件包含源码检查和由操作者执行的 Docker 部署步骤。Docker 构建/启停与数据库写入须单独批准运行范围；下列命令是操作说明，不代表已经执行部署。
+PW 部署 `backend-python` 的 FastAPI 后端和 `frontend-javascript` 的 Vue 3/Vite 前端。按用途选择 Compose 入口。
+
+| 入口 | 运行环境文件 | 运行内容 |
+| --- | --- | --- |
+| `python-javascript/docker-compose.dev.yml` | `../backend-python/.env.docker.dev`、`../frontend-javascript/.env.docker.dev` | 支持源码热更新的 Python 后端和 JavaScript 前端，以及 MySQL。 |
+| `docker-compose.database-only.yml` | `../backend-python/.env` | 仅运行 MySQL，使用独立卷 `aiis-ics-arch-database-only_mysql_data`。 |
+| `python-javascript/docker-compose.prod.yml` | `../backend-python/.env.docker.prod` | 运行 Python 后端和 Nginx。Nginx 提供预构建的 JavaScript 前端 `dist`，后端连接独立 MySQL。 |
+
+Docker 构建、启停与数据库写入须单独批准运行范围。
+
+## 部署组合
+
+| 组合 | 支持状态 | Compose 入口 |
+| --- | --- | --- |
+| `python-javascript` | 现行 | [dev](python-javascript/docker-compose.dev.yml)、[prod](python-javascript/docker-compose.prod.yml) |
+| `python-typescript` | 规划 | — |
+| `csharp-javascript` | 规划 | — |
+| `csharp-typescript` | 规划 | — |
+
+三种规划组合在具备实际配置后再创建目录。
 
 ## 命令起点
 
 以下示例从 `platform-world/deployment/` 开始。仓库根可执行 `docker compose -f platform-world/deployment/docker-compose.database-only.yml config --quiet`。带 `--env-file` 的命令在仓库根执行时，将参数改为 `platform-world/backend-python/.env.docker.dev` 等仓库根相对路径。Compose 文件内部路径按该文件所在目录解析。
+
+| 入口 | 服务键 | 默认项目的容器名 |
+| --- | --- | --- |
+| database-only | `mysql` | `aiis-ics-arch-database-only-mysql` |
+| dev | `backend` | `aiis-ics-arch-dev-backend-python` |
+| dev | `frontend` | `aiis-ics-arch-dev-frontend-javascript` |
+| prod | `backend` | `aiis-ics-arch-prod-backend-python` |
+| prod | `frontend` | `aiis-ics-arch-prod-frontend-javascript` |
+
+Compose 命令使用服务键。这五个容器名使用当前 Compose 项目名作为前缀，对应服务以单实例运行。
 
 AW 工程入口见 [Field Flow Studio](../../automation-world/field-flow-studio/README.zh-CN.md)。
 
@@ -18,7 +47,7 @@ AW 工程入口见 [Field Flow Studio](../../automation-world/field-flow-studio/
 
 ## 手动测试顺序
 
-使用 database-only + `uv run run.py` + `pnpm dev` 时，直接按[宿主机源码开发](#宿主机源码开发与-database-only)执行，包含显式账号初始化步骤。
+使用 database-only + `uv run run.py` + `pnpm dev` 时，按[宿主机源码开发](#宿主机源码开发与-database-only)执行。复用已初始化的数据库时，按[已有 MySQL 的停启](#已有-mysql-的停启)操作。
 
 建议先按[单机部署](#单机部署)执行：准备文件/dist → 启动 database-only → 等待 MySQL healthy → 初始化表结构和应用账号 → 启动 prod → 检查首页、健康接口和登录。使用明确的测试数据库；任何命令失败都先处理再继续。
 
@@ -59,7 +88,7 @@ MySQL 使用 `docker-compose.database-only.yml`、后端和前端分别在宿主
    docker compose -f docker-compose.database-only.yml ps
    ```
 
-3. 安装后端依赖并迁移目标数据库：
+3. 安装后端依赖。首次建库或单独获批的结构升级执行 Alembic。
 
    ```bash
    cd ../backend-python
@@ -67,7 +96,7 @@ MySQL 使用 `docker-compose.database-only.yml`、后端和前端分别在宿主
    uv run alembic upgrade head
    ```
 
-4. 按下表前缀在 `../backend-python/.env` 配置所需登录账号。对需要的账号临时设置 `<PREFIX>_BOOTSTRAP_ENABLED=True`，指定 `<PREFIX>_BOOTSTRAP_USERNAME`、非空强密码 `<PREFIX>_BOOTSTRAP_PASSWORD` 和 `<PREFIX>_BOOTSTRAP_NAME`。首次创建保持 `<PREFIX>_BOOTSTRAP_RESET_PASSWORD=False`；不需要的账号保持关闭。
+4. 需要创建应用登录账号时，按下表前缀在 `../backend-python/.env` 配置。对需要的账号临时设置 `<PREFIX>_BOOTSTRAP_ENABLED=True`，指定 `<PREFIX>_BOOTSTRAP_USERNAME`、非空强密码 `<PREFIX>_BOOTSTRAP_PASSWORD` 和 `<PREFIX>_BOOTSTRAP_NAME`。首次创建保持 `<PREFIX>_BOOTSTRAP_RESET_PASSWORD=False`，不需要的账号保持关闭。
 
    | 前缀 | 默认用户名 | `<PREFIX>_BOOTSTRAP_ROLE` |
    | --- | --- | --- |
@@ -109,6 +138,33 @@ MySQL 使用 `docker-compose.database-only.yml`、后端和前端分别在宿主
 
 登录返回 HTTP 401 时，先检查 bootstrap 输出，以及 API 和维护命令是否使用同一数据库、是否存在环境变量覆盖，再核对输入的账号密码。仅凭 401 不能断定账号不存在。维护命令报缺表时核对迁移目标及迁移成功结果；连接失败时检查 MySQL healthy 状态和宿主机发布端口。前端角色/页面配置不会创建后端账号。
 
+### 已有 MySQL 的停启
+
+在现有数据库所属的 Docker context 中，从 `platform-world/deployment/` 执行。容器已停止且只需恢复运行时，使用 `docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml start mysql`。需要采用新容器名时，在获批的短暂停机窗口按下列步骤操作。若命令失败，或项目、卷的核对结果与预期不符，先停止操作。
+
+1. 确认 MySQL 属于项目 `aiis-ics-arch-database-only`，并将 `aiis-ics-arch-database-only_mysql_data` 挂载到 `/var/lib/mysql`。将第一条命令显示的容器 ID 填入第二条命令的 `MYSQL_CONTAINER_ID`。若第一条命令未输出 ID，先停止操作，核对 Docker context 和 Compose 项目名。
+
+   ```text
+   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml ps -a -q mysql
+   docker inspect --format '{{json .Mounts}}' MYSQL_CONTAINER_ID
+   ```
+
+2. 执行普通 `down` 保留命名卷。重新启动 MySQL 前确认原卷仍存在。`-v` 和 `--volumes` 会删除命名卷。
+
+   ```text
+   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml down
+   docker volume inspect --format '{{.Name}}' aiis-ics-arch-database-only_mysql_data
+   ```
+
+3. 启动 MySQL，等待 `ps` 显示 `healthy`。检查容器名是否为 `aiis-ics-arch-database-only-mysql`，按第 1 步检查新容器 ID 对应的挂载，并通过应用读取一条已知记录。
+
+   ```text
+   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml up -d mysql
+   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml ps mysql
+   ```
+
+已有数据库复用原有结构和账号。获批的结构升级按需执行迁移，需要新增账号时执行账号初始化。
+
 ## 源码开发栈
 
 开发栈固定使用 project name `aiis-ics-arch-dev`、MySQL `8.4.6`、源码热更新、独立 migration 服务，以及默认关闭的 bootstrap profile。
@@ -119,24 +175,24 @@ cp ../frontend-javascript/.env.docker.dev.example ../frontend-javascript/.env.do
 # 只替换本地开发占位值；所有 bootstrap flag 保持 false。
 
 docker compose --project-name aiis-ics-arch-dev \
-  --env-file ../backend-python/.env.docker.dev -f docker-compose.dev.yml config --quiet
+  --env-file ../backend-python/.env.docker.dev -f python-javascript/docker-compose.dev.yml config --quiet
 docker compose --project-name aiis-ics-arch-dev \
-  --env-file ../backend-python/.env.docker.dev -f docker-compose.dev.yml build backend frontend
+  --env-file ../backend-python/.env.docker.dev -f python-javascript/docker-compose.dev.yml build backend frontend
 docker compose --project-name aiis-ics-arch-dev \
-  --env-file ../backend-python/.env.docker.dev -f docker-compose.dev.yml up -d mysql
+  --env-file ../backend-python/.env.docker.dev -f python-javascript/docker-compose.dev.yml up -d mysql
 docker compose --project-name aiis-ics-arch-dev \
-  --env-file ../backend-python/.env.docker.dev -f docker-compose.dev.yml up migration
+  --env-file ../backend-python/.env.docker.dev -f python-javascript/docker-compose.dev.yml up migration
 docker compose --project-name aiis-ics-arch-dev \
-  --env-file ../backend-python/.env.docker.dev -f docker-compose.dev.yml up -d backend frontend
+  --env-file ../backend-python/.env.docker.dev -f python-javascript/docker-compose.dev.yml up -d backend frontend
 
 # 可选的 default-off 证明：三个 bootstrap 用户都必须被跳过。
 docker compose --project-name aiis-ics-arch-dev \
-  --env-file ../backend-python/.env.docker.dev -f docker-compose.dev.yml \
+  --env-file ../backend-python/.env.docker.dev -f python-javascript/docker-compose.dev.yml \
   --profile bootstrap run --rm bootstrap
 
 # 测试后停止，保留数据库卷和运行 env 文件。
 docker compose --project-name aiis-ics-arch-dev \
-  --env-file ../backend-python/.env.docker.dev -f docker-compose.dev.yml \
+  --env-file ../backend-python/.env.docker.dev -f python-javascript/docker-compose.dev.yml \
   down --remove-orphans
 ```
 
@@ -146,13 +202,7 @@ Vite `/api` proxy 会把原始路径传给 backend。健康检查使用 backend 
 
 以下命令在 `platform-world/deployment/` 执行。仅在运行范围获批后执行构建、启停、迁移和账号写入。Docker Desktop 使用 Linux containers；原生 Linux 的 prod 连接数据库应填写可达 DNS/IP，不假定存在 `host.docker.internal`。
 
-| 入口 | 运行文件 | 数据库/用途 |
-| --- | --- | --- |
-| `docker-compose.dev.yml` | ../backend-python/frontend 的 `.env.docker.dev` | 完整热更新栈；既有独立 dev 卷 |
-| `docker-compose.database-only.yml` | `../backend-python/.env` | 仅 MySQL；独立 `aiis-ics-arch-database-only_mysql_data` 卷 |
-| `docker-compose.prod.yml` | `../backend-python/.env.docker.prod` | backend + Nginx，连接外部 MySQL |
-
-dev 与 database-only 默认都发布 3307，dev/prod 默认都发布 8000；切换时停止冲突入口，或覆盖宿主机端口。命名前缀不隔离端口，切换模式不迁移数据，不能共享/复制 MySQL 数据目录。持久数据库停止使用 `docker compose -f docker-compose.database-only.yml down`，保留卷，不加 `-v` 或 `--volumes`。
+dev 与 database-only 默认都发布 3307，dev 与 prod 默认都发布 8000。切换时停止冲突入口或覆盖宿主机端口。各 MySQL 实例使用各自的数据目录。复用 database-only 原卷时，按[已有 MySQL 的停启](#已有-mysql-的停启)操作。
 
 ### 准备文件与前端
 
@@ -198,9 +248,9 @@ Get-Item ../frontend-javascript/dist/index.html
 docker compose -f docker-compose.database-only.yml config --quiet
 docker compose -f docker-compose.database-only.yml up -d mysql
 docker compose -f docker-compose.database-only.yml ps
-docker compose -f docker-compose.prod.yml config --quiet
-docker compose -f docker-compose.prod.yml build backend
-docker compose -f docker-compose.prod.yml run --rm backend alembic upgrade head
+docker compose -f python-javascript/docker-compose.prod.yml config --quiet
+docker compose -f python-javascript/docker-compose.prod.yml build backend
+docker compose -f python-javascript/docker-compose.prod.yml run --rm backend alembic upgrade head
 ```
 
 只对获批目标执行迁移；使用 arch Core migration（当前单一 root 为 `d4e6f8a0b2c4`），不导入项目迁移历史。建表不是创建网页登录账号。
@@ -208,25 +258,25 @@ docker compose -f docker-compose.prod.yml run --rm backend alembic upgrade head
 如需首次管理员，在 prod env 临时设置 `ADMIN_BOOTSTRAP_ENABLED=True`、自定 `ADMIN_BOOTSTRAP_USERNAME` 和强密码 `ADMIN_BOOTSTRAP_PASSWORD`，保持 `ADMIN_BOOTSTRAP_RESET_PASSWORD=False`，其他 bootstrap 开关关闭，再执行：
 
 ```text
-docker compose -f docker-compose.prod.yml run --rm backend python main.py --maintenance bootstrap-users
+docker compose -f python-javascript/docker-compose.prod.yml run --rm backend python main.py --maintenance bootstrap-users
 ```
 
 确认 `status=created` 或预期的 `status=exists` 后，将 ENABLED 改回 False、密码清空。重置已有密码必须单独明确启用 RESET_PASSWORD，完成后关闭。应用用户写入 users 表；网页登录使用此账号，不使用 MySQL 连接账号。`*_ENABLED=False` 默认只会跳过账号创建。
 
 ```text
-docker compose -f docker-compose.prod.yml up -d backend frontend
-docker compose -f docker-compose.prod.yml ps
-docker compose -f docker-compose.prod.yml logs --tail 50 backend frontend
+docker compose -f python-javascript/docker-compose.prod.yml up -d backend frontend
+docker compose -f python-javascript/docker-compose.prod.yml ps
+docker compose -f python-javascript/docker-compose.prod.yml logs --tail 50 backend frontend
 ```
 
 检查 `http://127.0.0.1/`、`http://127.0.0.1:8000/health` 与 Nginx 代理 `http://127.0.0.1/api/v1/health`，再用应用账号验证登录与 `/api/v1/auth/me`；覆盖端口时同步修改访问地址。`config --quiet` 仅校验配置；healthy、代理与登录结果必须在实际运行后另行记录。
 
 ### 重启、更新与排障
 
-- Docker Desktop 需由操作者设置随登录启动；`unless-stopped` 只作用于已创建且未手动停止的 prod 容器，不会启动 Desktop 应用。database-only 未设自动重启，Desktop 恢复后显式 `up -d mysql`，等待 healthy，再 `docker compose -f docker-compose.prod.yml up -d backend frontend`。如后端尚未恢复，数据库健康后 restart backend。`depends_on` 不保证 daemon 重启时重走 Compose 健康等待。
+- Docker Desktop 需由操作者设置随登录启动；`unless-stopped` 只作用于已创建且未手动停止的 prod 容器，不会启动 Desktop 应用。database-only 未设自动重启，Desktop 恢复后显式 `up -d mysql`，等待 healthy，再 `docker compose -f python-javascript/docker-compose.prod.yml up -d backend frontend`。如后端尚未恢复，数据库健康后 restart backend。`depends_on` 不保证 daemon 重启时重走 Compose 健康等待。
 - prod `.env.docker.prod` 是文件 bind，普通原地内容修改后 restart backend 重新读取；编辑器原子替换文件或修改挂载时，用 `up -d --force-recreate backend` 重新绑定。dev 的 `env_file` 修改需要 `up -d --force-recreate` 对应服务，单纯 restart 不会刷新容器环境变量。数据库已有账号不随 env 自动变更。
 - 后端源码或依赖变更：重新 build backend 后 `up -d backend`；前端变更：重新构建 dist 并核对 index.html 后刷新。若部署过程替换了整个 dist 目录，用 `up -d --force-recreate frontend`。保留前一份已审核 dist 于部署方备份位置，失败时恢复并重新绑定；不要把备份提交到 Git。
 - bind 路径缺失：先检查 env 是文件、logs/dist 是目录，并确认 Docker Desktop 允许共享仓库目录。缺少 index.html 会明确启动失败；403 时检查文件可读性、构建是否成功，挂载目标必须与 Nginx `/usr/share/nginx/html/current` 一致。
 - 数据库连接失败或代理 502：先确认 MySQL healthy、host/port 与调用位置一致，再检查 backend 日志与 health。Nginx 通过 Compose 服务名 `backend:8000` 代理；不要把项目容器名写进配置。
 
-真实 env、日志、dist 和 runtime 均保留在忽略目录，不提交。停止 prod 使用 `docker compose -f docker-compose.prod.yml down`；回退使用上一份已审核的 prod 镜像/dist，始终保留数据库卷。
+真实 env、日志、dist 和 runtime 均保留在忽略目录，不提交。停止 prod 使用 `docker compose -f python-javascript/docker-compose.prod.yml down`；回退使用上一份已审核的 prod 镜像/dist，始终保留数据库卷。

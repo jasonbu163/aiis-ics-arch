@@ -14,7 +14,7 @@ Automation World（AW）负责现场采集、设备模拟、HTTP 语义映射以
 | [Console UI（CU）](console-ui/README.zh-CN.md) | 提供共享界面源码、布局、主题和设计工作台。 |
 | [Rust 共享库](shared/README.zh-CN.md) | 提供 TIA DB/UDT 导入核心等可复用能力。 |
 
-[Field Flow 用户手册](docs/field-flow-user-guide.zh-CN.md)汇总各运行时的启动入口和 Python、Rust 实操对照。PW 和 AIW 可按流程所需能力选用运行时，并各自维护流程与部署配置。剩余原生复验及 Studio 到运行时的整流联验见 [ARCH-AW-009](../plans/ARCH-AW-009-ca-flow-editor-json/checklist.md) 和 [FF-006](plans/FF-006-rust-flow-json/checklist.md)。
+[Field Flow 用户手册](docs/field-flow-user-guide.zh-CN.md)汇总各运行时的启动入口和 Python、Rust 实操对照。PW 和 AIW 可按流程所需能力选用运行时，并各自维护流程与部署配置。剩余原生复验及 FFS 到 FF 的整流联验见 [ARCH-AW-009](../plans/ARCH-AW-009-ca-flow-editor-json/checklist.md) 和 [FF-006](plans/FF-006-rust-flow-json/checklist.md)。
 
 ## 独立工程与配置
 

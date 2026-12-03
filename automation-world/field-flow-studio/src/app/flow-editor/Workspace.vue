@@ -1,4 +1,4 @@
-<!-- CA 工作台、已保存版本和流程编辑器。 -->
+<!-- FFS 工作台、已保存版本和流程编辑器。 -->
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
