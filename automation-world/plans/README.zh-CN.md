@@ -4,6 +4,7 @@
 
 | Task ID | 唯一规格 | 实施记录 | 独立验证 |
 | --- | --- | --- | --- |
+| ARCH-AW-010 | [r3 获批规格](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) · [r2 获批原文](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md#r2-spec-archive) | [r3 Development 交接](ARCH-AW-010-ds-daa-test-entrypoint-docs/tasks.md) | r3 通过独立验证，并于 2026-12-03 达到 `owner_accepted`。清单保留 r2 `qa_blocked` 历史。 [最终验收](ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |
 | aiis-ics-arch::ARCH-PLC-002 | [r1 导出命名与反馈](ARCH-PLC-002-plc-json-export-feedback/spec.md)；`owner_approved` | [tasks](ARCH-PLC-002-plc-json-export-feedback/tasks.md)；返修已交接 | [checklist](ARCH-PLC-002-plc-json-export-feedback/checklist.md)；QA1 `qa_failed`、QA2 `qa_passed`，已 `owner_accepted` |
 | ARCH-PLC-001 | [r8 双向设计（收尾）](ARCH-PLC-001-shared-plc-point-json/spec.md)；`owner_approved`（r8）；r7 `owner_approved`，保留已批准的 r6 | [tasks](ARCH-PLC-001-shared-plc-point-json/tasks.md)；r8 文档交接 | [checklist](ARCH-PLC-001-shared-plc-point-json/checklist.md)；r8 文档 `qa_passed`，待 Human Owner 验收 |
 | device-simulator::DS-005 | [r3 双向 JSON（收尾）](../device-simulator/plans/DS-005-plc-json-bidirectional/spec.md)；`owner_approved`（r3）；r2 `owner_approved` | [tasks](../device-simulator/plans/DS-005-plc-json-bidirectional/tasks.md)；`developer_handoff` | [QA2 checklist](../device-simulator/plans/DS-005-plc-json-bidirectional/checklist.md)；`qa_blocked`；r3 文档复核 `qa_passed`，待 Human Owner 验收 |

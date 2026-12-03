@@ -14,4 +14,4 @@
 | [ARCH-AW-005 r5：历史产品基线](../../plans/ARCH-AW-005-ds-g0-prototype-validation/spec.md) | `owner_accepted` | Human Owner于2026-10-27最终接受r5，见[验收及资源保留](../../plans/ARCH-AW-005-ds-g0-prototype-validation/checklist.md#owner-acceptance-r5)。原QA4的qa_passed按精确候选保留，全部旧失败及G0退役证据保留；后续DS-001人工验收及DIRECT修正不倒记为旧QA4证据。 |
 | [aiis-ics-arch::DAA-007 r2：关联联调启动配置](../data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/spec.md) | `owner_accepted` | 关联DAA-007 r2及本次受控阶段B已于2026-10-30验收。DS启动配置增量按DAA记录接受，不倒记为DS旧QA/接受。历史限制保留，阶段C/自动启动/现场另项。 |
 
-DAA–DS读取至SQLite联调另批，阶段C暂不开展；本任务人工验收例外不改变后续联调核验要求。
+Human Owner 于 2026-10-30 验收阶段 B，范围仅为受控 DS → DAA → 本机 SQLite 工况。阶段 C、自动启动和现场验证分别推进。DS-001 的人工验收例外沿用原范围。 [DAA-007 r2 验收](../data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2)

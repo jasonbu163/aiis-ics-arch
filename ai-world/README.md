@@ -2,7 +2,9 @@
 
 [简体中文](README.zh-CN.md)
 
-AI World is where AIIS ICS Architecture plans to connect models and provide retrieval, analysis, reasoning and recommendations for industrial use cases. **AIW is in planning, with development yet to start.** This directory currently contains documentation placeholders.
+[AIW PLAN](PLAN.md) · [Documentation](docs/README.md) · [Task index](plans/README.md)
+
+AI World is where AIIS ICS Architecture plans to connect models and provide retrieval, analysis, reasoning and recommendations for industrial use cases. **AIW is in planning, with development yet to start.** This directory currently contains planning documents.
 
 ## How the worlds work together
 

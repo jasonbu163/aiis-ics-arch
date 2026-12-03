@@ -21,7 +21,9 @@
 
 现有实现及历史核验范围归 [ARCH-AW-005 r5](../../plans/ARCH-AW-005-ds-g0-prototype-validation/spec.md)。[tasks](../../plans/ARCH-AW-005-ds-g0-prototype-validation/tasks.md) 记录 DEV 执行及限制；最新独立 Verification 和 Human Owner 状态见 [owning checklist](../../plans/ARCH-AW-005-ds-g0-prototype-validation/checklist.md)。废弃 G0 入口已在原字节持久归档及产品验证后退役；逐文件迁移和清后检查见所属 tasks，历史证据继续保留。DAA 应用 S7→SQLite 联调、阶段 C、真实设备、完整 PLC CPU 行为与跨平台打包不在本任务内。
 
-后续产品迭代由本工程 [PLAN](PLAN.zh-CN.md) 与 [任务目录](plans/README.zh-CN.md) 管理。Human Owner已于2026-10-27（Asia/Shanghai）最终接受当时DS版本、DS-001 r1及ARCH-AW-005 r5；[DS-001验收](plans/DS-001-policy-table-and-usability/spec.md#owner-acceptance-ds001)及[r5验收/收尾](../../plans/ARCH-AW-005-ds-g0-prototype-validation/checklist.md#owner-acceptance-r5)分别保留原开发自检、历史独立QA与Owner决定。DS-001独立QA仍按明确例外未执行，本次只收尾、未追加功能或整套QA。历史证据和仍在使用的开发资源保留；DAA–DS读取至SQLite联调另批，阶段C暂不开展。
+后续产品迭代由本工程 [PLAN](PLAN.zh-CN.md) 与 [任务目录](plans/README.zh-CN.md) 管理。Human Owner已于2026-10-27（Asia/Shanghai）最终接受当时DS版本、DS-001 r1及ARCH-AW-005 r5；[DS-001验收](plans/DS-001-policy-table-and-usability/spec.md#owner-acceptance-ds001)及[r5验收/收尾](../../plans/ARCH-AW-005-ds-g0-prototype-validation/checklist.md#owner-acceptance-r5)分别保留原开发自检、历史独立QA与Owner决定。DS-001独立QA仍按明确例外未执行，本次只收尾、未追加功能或整套QA。历史证据和仍在使用的开发资源保留；Human Owner 于 2026-10-30 验收阶段 B，范围仅为受控 DS → DAA → 本机 SQLite 工况。阶段 C、自动启动和现场验证分别推进。 [DAA-007 r2 验收](../data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2)
+
+DAA 使用同一套 S7 读取逻辑访问兼容的模拟器或真实 PLC。配置的 IP、端口、机架和插槽须指向可达端点，且端点须支持 DAA 所用的 S7 访问方式并匹配预期点位布局。
 
 2026-10-29 DIRECT增量：弹窗“完成编辑”接回编辑内容，“保存草稿”只更新同一份SQLite草稿，“保存为版本”经清单确认后生成整个工作区快照，内容相同不重复生成。导入/地址/命名/初值策略确认及保存关闭均不隐式生成版本。实例页版本列表支持当前页勾选、批量删除和单行删除，共用清单确认；最新、全部实例selected/实际loaded及有效加载预览仍保护。仅有previous回退保留的版本可在清单列出全部实例、明确勾选放弃后，同一事务解除保留并删除；当前已选、已加载和运行值不变。重复加载同版不改写回退保留；取消/离开预览释放票据，刷新列表重读引用而不覆盖草稿。新发布默认保留最近5份加使用保护及回退保留旧版，自动清理不替用户放弃回退；启动、此次开发及保存草稿不裁剪已有库。沿用v1表结构，未迁移用户库；本增量为DEV自检交付，Owner按手册§2.7/2.8手工确认，旧验收与DAA阶段B/C边界保持。
 

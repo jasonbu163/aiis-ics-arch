@@ -8,13 +8,32 @@ AIIS ICS Architecture is the public source baseline for reusable industrial info
 
 ```text
 .
-├── platform-world/ # Python/C# backend, JavaScript frontend and deployment
-├── automation-world/ # DAA, SMA, DS, CU, and Field Flow Studio / runtimes
-├── tools/         # Independent project-level tools
-├── contracts/     # Root Core cross-runtime contract hub
-├── docs/          # Durable cross-repository and process documents
-└── plans/         # Architecture decisions and task bundles
+├── platform-world/
+│   ├── backend-python/
+│   ├── backend-csharp/
+│   ├── frontend-javascript/
+│   ├── frontend-typescript/
+│   └── deployment/
+├── automation-world/
+│   ├── data-acquisition-agent/
+│   ├── semantic-mapping-agent/
+│   ├── device-simulator/
+│   ├── console-ui/
+│   ├── shared/
+│   ├── field-flow-studio/
+│   ├── field-flow-rust/
+│   ├── field-flow-python/
+│   ├── field-flow-csharp/
+│   └── field-flow-cpp/
+├── ai-world/
+├── contracts/
+├── docs/
+└── plans/
 ```
+
+- [Platform World (PW)](platform-world/README.md) contains the Python business backend, the independent C# Plan learning slice, the JavaScript frontend and deployment configuration. TypeScript is a documentation placeholder.
+- [Automation World (AW)](automation-world/README.md) maintains acquisition, mapping, the device simulator, shared UI and libraries, Field Flow Studio and the runtime projects. Rust, Python and C# have source projects. C++ has planning documentation.
+- [AI World (AIW)](ai-world/README.md) currently contains planning documents. Its [PLAN](ai-world/PLAN.md) describes the Python analysis and workflow direction.
 
 Project repositories consume a pinned source version and add their own modules under the same vertical module conventions. This repository does not contain project-specific pages, PLC workbooks, customer data, real addresses, credentials, or build output.
 
@@ -31,13 +50,16 @@ deployment, or production readiness. Publication of those Git refs is a separate
 
 ## Runtime boundaries
 
+See the [architecture overview](ROADMAP.md#21-three-world-architecture-overview) for world responsibilities, workflow instances and exchanges.
+
 ```text
 frontend-javascript -> FastAPI business API -> owning business database
-Historical only: old control-agent -> retired Core snapshots / Projection
 PLC or DS -> DAA -> local SQLite -> PW acquisition API (v2)
 HTTP GET sources -> SMA mapping -> HTTP POST target API
 Field Flow Studio -> workflow JSON -> selected Field Flow runtime (joint verification pending)
 ```
+
+[Device Simulator](automation-world/device-simulator/README.md) provides supported simulation scenarios. Its use in place of a DAA test scenario is verified separately. The [root PLAN](PLAN.md#world-plans) records the controlled scope of reporting and delivery in the diagram.
 
 The current source contracts include [PLC facts v2](contracts/published/http-api/plc-facts-v2/README.md) and [equipment, process and meter v2](contracts/published/http-api/equipment-observation-v2/README.md). The [PLC facts v1 contract](contracts/published/http-api/plc-facts-v1/README.md) records the retired provider and its historical scope. The [Automation World README](automation-world/README.md) links to DAA's controlled macOS reporting evidence, SMA's dedicated dev GET-to-POST acceptance, and the remaining Field Flow verification.
 
@@ -47,46 +69,26 @@ Frontend route and locale discovery are part of the JavaScript template. Manifes
 
 ## Local validation
 
-```bash
-cd platform-world/backend-python
-uv sync
-uv run python -m compileall -q app core database projection scripts tests main.py build.py
-uv run pytest -q -m no_db
-
-cd ../frontend-javascript
-pnpm install
-pnpm build
-
-cd ../../automation-world/field-flow-studio
-cargo fmt --manifest-path src-tauri/Cargo.toml --check
-cargo test --manifest-path src-tauri/Cargo.toml --locked
-```
-
-These commands are source/static checks. They do not start Docker, modify a real database, connect to a PLC, or publish a release. Use explicit project-owned environment files and approved non-production fixtures for runtime work.
+Follow the [PW source validation sequence](platform-world/deployment/README.md#sequence) for Python and JavaScript checks. For AW validation and operation, use each [AW project entrypoint](automation-world/README.md#independent-projects-and-configuration). AIW currently contains documents only.
 
 ## Host-source startup
 
-For database-only + `uv run run.py` + `pnpm dev`, follow [host-source initialization](platform-world/deployment/README.md#host-source-development-with-database-only): migrate, explicitly bootstrap login accounts, then start the applications. Bootstrap flags alone do not create accounts.
+Follow [PW host-source development](platform-world/deployment/README.md#host-source-development-with-database-only) with the source entrypoints in the [Python backend](platform-world/backend-python/README.md) and [JavaScript frontend](platform-world/frontend-javascript/README.md).
 
 ## Docker surfaces
 
-`platform-world/deployment/docker-compose.dev.yml` is the fixed-name `aiis-ics-arch-dev` source-development stack. It uses MySQL `8.4.6`, source binds for backend/frontend hot reload, a one-shot migration service, and an opt-in `bootstrap` profile whose public defaults remain off.
-
+See [PW deployment](platform-world/deployment/README.md) for the three Compose modes, working directories and environment files.
 
 ## Governance
 
-Read [AGENTS.md](AGENTS.md) before making changes. Current architecture status is indexed in [PLAN.md](PLAN.md); source-version notes are in [CHANGELOG.md](CHANGELOG.md). The repository retains the MIT [LICENSE](LICENSE) and its stated ownership; that fact does not authorize publication or release. Durable project documentation is indexed under [docs/](docs/README.md), including the [multi-project development guide](docs/multi-project-pm.md); the root `contracts/` directory remains the Core contract hub.
+Read [AGENTS.md](AGENTS.md) before making changes. The [root PLAN](PLAN.md) tracks cross-world work, the [ROADMAP](ROADMAP.md) describes responsibilities and direction, and the [CHANGELOG](CHANGELOG.md) records source versions. [contracts/](contracts/README.md) indexes shared contracts and [docs/](docs/README.md) indexes durable documentation. The repository retains the MIT [LICENSE](LICENSE) and its stated ownership. Publication requires separate approval.
 
 ## Single-host deployment
 
-`platform-world/deployment/docker-compose.database-only.yml` provides isolated MySQL `8.4.6` for host-source development or the prod stack. `platform-world/deployment/docker-compose.prod.yml` runs an image-built backend and Nginx serving the host's prebuilt `platform-world/frontend-javascript/dist`; its database is external to that Compose project. The three supported entries are dev, database-only and prod; always select one explicitly with `-f`.
-
-See [initialization and deployment](platform-world/deployment/README.md#single-host-deployment) for environment files, preparation, explicit migrations, account setup, restart behavior and troubleshooting. Configuration validation does not establish successful runtime deployment.
+See [PW single-host deployment](platform-world/deployment/README.md#single-host-deployment) for setup, explicit migrations, account initialization, restart and troubleshooting. Configuration parsing provides static evidence. Deployment is verified against its target.
 
 See [C# Plan learning slice](platform-world/backend-csharp/README.md) for the independent, direct-MySQL three-API prototype. It has no login and does not replace Python; QA2 has passed; actual evidence and the pending Human Owner final acceptance belong to [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/tasks.md).
 
 ## Automation World
 
 See the [AW engineering documentation](automation-world/docs/README.md) for the runtime overview and operating guides, the [Field Flow User Guide](automation-world/docs/field-flow-user-guide.md) for Studio and runtime entrypoints, and the [AW Plan](automation-world/PLAN.md) for current verification and acceptance.
-
-[Platform World](platform-world/README.md)

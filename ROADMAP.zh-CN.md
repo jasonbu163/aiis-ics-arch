@@ -8,12 +8,12 @@ English version: [ROADMAP.md](ROADMAP.md)
 
 | 目录 | 源码与规划状态 |
 | --- | --- |
-| [platform-world/](platform-world/) | FastAPI 业务后端（`backend-python/`）、Vue 前端（`frontend-javascript/`）、独立 C# Plan 学习切片和平台部署文件。 |
-| [automation-world/](automation-world/README.zh-CN.md) | DAA、SMA、Device Simulator、共享 Console UI、Field Flow Studio 和各语言的 Field Flow 运行时工程。 |
-| [ai-world/](ai-world/README.zh-CN.md) | AIW 文档骨架。规划中的 Python 分析服务和流程待启动开发。 |
+| [platform-world/](platform-world/README.zh-CN.md) | FastAPI 业务后端（`backend-python/`）、Vue 前端（`frontend-javascript/`）、独立 C# Plan 学习切片、部署配置和 TypeScript 文档占位。 |
+| [automation-world/](automation-world/README.zh-CN.md) | DAA、SMA、Device Simulator、共享 Console UI、Field Flow Studio 和 Rust、Python、C# Field Flow 运行时工程。C++ 有规划文档。 |
+| [ai-world/](ai-world/README.zh-CN.md) | AIW 规划文档。规划中的 Python 分析服务和流程待启动开发。 |
 | [contracts/](contracts/README.zh-CN.md) | 三界及独立应用之间共享的版本化契约入口。 |
 
-第 2.2 节记录 2026-11-05 的能力快照。后续实现、开发环境采用和现场验证进度以各自的计划和任务记录为准。 [全仓 PLAN](PLAN.zh-CN.md) · [AW PLAN](automation-world/PLAN.zh-CN.md)
+第 2.2 节记录 2026-11-05 的能力快照。后续实现、开发环境采用和现场验证进度以各自的计划和任务记录为准。 [全仓 PLAN](PLAN.zh-CN.md) · [PW PLAN](platform-world/PLAN.zh-CN.md) · [AW PLAN](automation-world/PLAN.zh-CN.md) · [AIW PLAN](ai-world/PLAN.zh-CN.md)
 
 | 文档 | 职责 |
 | --- | --- |
@@ -32,7 +32,7 @@ English version: [ROADMAP.md](ROADMAP.md)
 
 | 领域 | 拥有的职责 | 当前过渡与目标 |
 | --- | --- | --- |
-| PW | 业务模型、用户与权限、业务规则、事务和业务 API | 当前平台栈为 FastAPI 与 Vue。C#/.NET/ASP.NET Core + FastEndpoints 是长期方向。 |
+| PW | 业务模型、用户与权限、业务规则、事务和业务 API | 当前平台栈为 FastAPI 与 Vue。已有独立 C# Plan 学习切片，C#/.NET/ASP.NET Core + FastEndpoints 仍是长期方向。 |
 | AW | 采集、现场事实、语义映射和受控现场执行，按需归档 | DAA 和 SMA 各自使用本地 SQLite 配置。Field Flow Studio 和运行时源码归 AW。AW 事实 API 的当前实现位于 PW 的 FastAPI 后端。AWB/Axum 与 AWC 属后续规划。 |
 | AIW | 模型接入、检索、分析、推理与建议 | 开发待启动。规划采用 Python，有 HTTP 服务需求时采用 FastAPI。AIW 的输出由 PW 校验并授权采纳。 |
 
@@ -42,64 +42,63 @@ English version: [ROADMAP.md](ROADMAP.md)
 
 ### 2.1 三界架构总图
 
-Field Flow Studio（FFS）是工程工作台，用来编辑流程、测试节点和导出 JSON。Field Flow（FF）运行时负责执行其支持的流程。PW 和 AIW 都可按需运行兼容的 FF 实例，执行各自的流程，包括纯 HTTP 流程。各界维护自己的流程定义与部署绑定，并用实际选用的运行时版本验证流程。 [Field Flow 用户手册](automation-world/docs/field-flow-user-guide.zh-CN.md) · [流程 JSON 候选契约](contracts/demands/ca-field-flow-v1/README.zh-CN.md)
+Field Flow Studio（FFS）负责编辑与保存流程版本、单节点测试及候选 JSON 导出。Field Flow（FF）执行目标版本和节点支持的流程。FFS 的整流导出往返仍待联验。AW 维护 Rust、Python、C# 的 FF 源码，C++ 仍是规划。PW、AW、AIW 各自负责流程定义、实例和部署绑定，按需选择兼容版本，包括纯 HTTP 流程。[Field Flow 用户手册](automation-world/docs/field-flow-user-guide.zh-CN.md) · [候选流程 JSON 契约](contracts/demands/ca-field-flow-v1/README.zh-CN.md)
 
-图中实线表示已有源码中的关系，虚线表示目标或按需接入的关系。绿色为已有基线，橙色为仍在开发或验证的组件，紫色虚框为规划组件。具体验证与部署范围见各自的计划和任务记录。
+实线表示源码已有的关系。虚线及边上文字区分受控验证、可选实例和目标集成。绿色表示已有底座，琥珀色表示已有源码而验证范围仍有限，紫色虚线框表示规划或按需能力。实际验收边界见[三界计划](PLAN.zh-CN.md#三界计划)。
 
 ```mermaid
 flowchart TB
     subgraph PW["人界 · PW / Platform World"]
-        WEB["业务管理台 · 已实现底座<br/>Vue / 模块 / 角色权限"]
-        BIZ["业务 API / Service · FastAPI<br/>规则 / 事务 / 业务状态 / 任务授权"]
-        BDB[("PW 业务数据库")]
-        PWFF["按需启用的 PW FF 实例"]
-        WEB --> BIZ --> BDB
-        PWFF -. "平台流程" .-> BIZ
+        WEB["业务 UI · Vue / 模块 / 角色"] --> BIZ["业务 API / Service · FastAPI<br/>规则 / 事务 / 业务状态 / 授权"] --> BDB[("PW 业务数据库")]
+        FACT["AW 现场事实 API · 由 PW FastAPI 提供"]
+        PWFF["PW FF 实例 · 可选"] -. "平台流程" .-> BIZ
     end
     subgraph AIW["魔界 · AIW / AI World"]
-        AI["规划 · 开发待启动<br/>模型 / 检索 / 分析 / 推理 / 建议"]
-        AIFF["按需启用的 AIW FF 实例"]
-        AIFF -. "分析流程" .-> AI
+        AI["规划 · 模型 / 检索 / 分析 / 推理 / 建议"]
+        AIFF["AIW FF 实例 · 可选"] -. "分析流程" .-> AI
     end
     subgraph AW["天界 · AW / Automation World"]
-        subgraph APPS["三个独立应用 · 各自 Tauri / Vue + Rust Runtime"]
-            DAA["DAA · 连续采集<br/>SQLite / 读取 / 质量 / 样本"]
-            SMA["SMA · 语义映射<br/>通过业务 API 进行 HTTP 投递"]
-            FFS["FFS · 工程工作台<br/>流程编辑 / 节点测试 / JSON 导出"]
+        subgraph APPS["三项独立桌面工程 · Tauri / Vue + Rust"]
+            DAA["DAA · 持续采集<br/>SQLite / 读取 / 质量 / 样本"]
+            SMA["SMA · 语义映射<br/>HTTP GET → 映射 → POST"]
+            FFS["FFS · 流程编辑 / 版本<br/>单节点测试 / 导出候选 JSON"]
         end
-        FF["现场 FF 实例 · 执行支持的流程"]
-        FACT["AW 事实 API · 实现位于 PW FastAPI"]
-        CU["CU · 已实现共享 UI<br/>布局 / 主题 / 组件<br/>DAA / SMA / FFS 已接入"]
-        MGMT["AWB + AWC · 后续规划<br/>Axum 管理接口 + 中央控制台<br/>登记 / 健康 / 配置发布"]
-        DAA -. "上传 / 确认 / 补传" .-> FACT
-        FACT -. "HTTP 事实读取" .-> SMA
-        CU -->|构建时UI源码| DAA
-        CU -->|构建时UI源码| SMA
-        CU -->|构建时 UI 源码| FFS
-        FFS -. "用目标 FF 版本验证 JSON" .-> FF
-        DAA -. "登记与健康" .-> MGMT
-        SMA -. "登记与健康" .-> MGMT
-        FF -. "登记与健康" .-> MGMT
+        CU["CU · 共享 UI 源码"]
+        FFSRC["FF 源码归 AW · Rust / Python / C#"]
+        CPP["C++ 运行时 · 规划"]
+        FF["AW 现场 FF 实例<br/>按版本运行受支持流程"]
+        MGMT["规划 · AWB / Axum API + AWC 控制台<br/>登记 / 健康 / 配置发布"]
+        CU -->|构建时复用 UI| DAA
+        CU -->|构建时复用 UI| SMA
+        CU -->|构建时复用 UI| FFS
+        FFSRC -. "所选运行时版本" .-> FF
+        FFS -. "候选 JSON · 往返待联验" .-> FF
+        DAA -. "登记 / 健康" .-> MGMT
+        SMA -. "登记 / 健康" .-> MGMT
+        FF -. "登记 / 健康" .-> MGMT
     end
-    PLC["现场 PLC / 设备"]
-    PLC -->|持续采集| DAA
-    SMA -. "语义数据 / 业务 API" .-> BIZ
-    BIZ -. "已授权、持久化的业务任务" .-> FF
-    FF -. "执行回执 / 待核实结果" .-> BIZ
-    FF -. "现场条件检查 / 受控读写" .-> PLC
+    PLC["PLC / 现场设备"] -->|持续采集| DAA
+    FFSRC -. "按需选用兼容版本" .-> PWFF
+    FFSRC -. "按需选用兼容版本" .-> AIFF
+    DAA -. "Mac 受控上报" .-> FACT
+    FACT -. "按授权读取 HTTP 事实" .-> SMA
+    SMA -. "专用 dev GET→POST 验收" .-> BIZ
+    BIZ -. "已授权的持久业务任务" .-> FF
+    FF -. "执行回执 / 未知结果" .-> BIZ
+    FF -. "现场检查 / 受控读写" .-> PLC
     BIZ -. "分析请求 / 授权数据" .-> AI
-    AI -. "分析结果 / 建议" .-> BIZ
+    AI -. "分析 / 建议" .-> BIZ
     classDef existing fill:#eaf7ef,stroke:#5b9670,color:#204b30;
     classDef developing fill:#fff4df,stroke:#ba862e,color:#624617;
     classDef planned fill:#f5f0fa,stroke:#9875b4,color:#52376a,stroke-dasharray:5 4;
     class WEB,BIZ,BDB,FACT,CU existing;
-    class DAA,SMA,FFS,FF developing;
-    class AI,AIFF,PWFF,MGMT planned;
+    class DAA,SMA,FFS,FFSRC,FF developing;
+    class AI,AIFF,PWFF,MGMT,CPP planned;
 ```
 
 ### 2.2 能力快照（2026-11-05）
 
-本表记录 2026-11-05 各部分的源码与验证基线，后续进展见各自的计划和任务记录。
+最新进展见[根 PLAN 的三界摘要](PLAN.zh-CN.md#三界计划)。以下列表保留 2026-11-05 时点。
 
 | 部分 | 状态 | 当时的范围与后续门槛 | 来源 |
 | --- | --- | --- | --- |
@@ -164,6 +163,8 @@ BE-009 与 BE-010 记录早期提供方契约和隔离 QA。当前事实接口�
 
 CA 承担通用 Tauri/Rust 节点编排设计，包括本机工作台、流程表格、弹窗画布、保存版本、上下文与扩展；CA 也可执行简单 HTTP 映射，SMA 优化同构映射的批量配置与诊断。分工依据工作形态与易用性，不靠未验证吞吐或固定映射数量阈值。各应用/实例独立拥有配置、可写状态、队列、凭据与生命周期；按真实重复复用基础，不要求先建完共享 Core 或依赖另一应用进程。CAF 保持冻结；CU 是复用 UI 源码，AWC 是未来中央控制台，与本机工作台区分。
 
+下图是 2026-11-05 快照中的 CA 提案及当时状态。现行架构见第 2.1 节。
+
 ```mermaid
 flowchart LR
     PLC[PLC] --> DAA[独立 DAA：大量持续采集]
@@ -213,11 +214,11 @@ CU 提供 UI 复用源码，不执行 PLC/DB 操作。各 App 组合自身 UI �
 | DTB `twin-state-studio/` | 纯 Rust 映射 Domain、调度器、事实/目标 API 绑定、值规则、编辑与诊断 | 适配生命周期、网络和后端依赖；保留功能逻辑，复用 CAF 视觉素材 |
 | DTB 通用后端 | 事实/配置 API、执行租约与回执 | 适配本仓库 MySQL、Registry/manifest、认证权限、响应合同与显式 Alembic 迁移 |
 
-DTB 外部来源路径为 `twin-state-studio/README.zh-CN.md`、`twin-state-studio/src-tauri/src/domain/mapping_runtime/mod.rs`、`twin-state-studio/src-tauri/src/services/mapping_runtime/mod.rs` 和 `backend/app/tss/`。它们固定 SMA 的来源归属；SMA当前拥有本地SQLite配置和纯预览；适用HTTP/纯映射算法保留为来源及显式兼容fixture，事实生产、Simulation、内置帮助、客户/SQL/legacy IPC和跨DTB帮助生成均已退役。Backend事实/业务provider另由BE-009/010实施，DAA/SMA执行接线仍未接通。
+DTB 外部来源路径为 `twin-state-studio/README.zh-CN.md`、`twin-state-studio/src-tauri/src/domain/mapping_runtime/mod.rs`、`twin-state-studio/src-tauri/src/services/mapping_runtime/mod.rs` 和 `backend/app/tss/`。它们固定 SMA 的来源归属；SMA当前拥有本地SQLite配置和纯预览；适用HTTP/纯映射算法保留为来源及显式兼容fixture，事实生产、Simulation、内置帮助、客户/SQL/legacy IPC和跨DTB帮助生成均已退役。BE-009/010 记录早期 Backend 事实与业务 provider。2026-11-05 快照保留当时 DAA/SMA 的接线状态。现行 SMA 验收范围与旧 SMA-008 回环的归档入口分别见[根 PLAN](PLAN.zh-CN.md#三界计划)与[SMA-008 历史记录](automation-world/semantic-mapping-agent/plans/SMA-008-acquisition-data-get/spec.md)。
 
 MSSQL 的 `ROWVERSION` 等专有机制需要 MySQL 兼容合同。DTB 旧迁移文件属于来源历史，不能作为本仓库现成迁移。保留来源归属与适用许可，仅接纳可复用公共能力与脱敏示例；客户页面、真实配置、数据/资源及 legacy 直接写业务表路径不进入新 AW 边界。
 
-原 CAF 数据库快照与 Backend Projection 链路保持历史兼容/回退参考，实际切换另行批准。现行 DAA README 描述 SQLite 权威的本地采集，继承的直库/headless 路径已退役；新事实上传和接收确认链尚未接通。须将这些当前事实与较早 ROADMAP 快照分开。未来 CA 数据库连接器可按数据 owner 合同读取并受控写入获准外部/集成数据库；PW/Backend 拥有的业务状态仍经其 Service/API。该方向不恢复 legacy 业务表直写，也不授权切换现行链路。
+原 CAF 数据库快照与 Backend Projection 链路保持历史兼容/回退参考，实际切换另行批准。现行 DAA README 描述 SQLite 权威的本地采集，继承的直库/headless 路径已退役；当前 Mac 受控上报见 [DAA-010 r8](automation-world/data-acquisition-agent/plans/DAA-010-sample-facts-upload/checklist.md)，完整阶段 C 仍由所属计划推进。未来 CA 数据库连接器可按数据 owner 合同读取并受控写入获准外部/集成数据库；PW/Backend 拥有的业务状态仍经其 Service/API。该方向不恢复 legacy 业务表直写，也不授权切换现行链路。
 
 
 ## 7. 配置、事实、实例与集中健康
@@ -327,7 +328,7 @@ S0–S4 是能力里程碑，不对应版本号、日期或实施授权。每项
 <a id="aiw-start"></a>
 ### AIW 启动条件
 
-明确首个用例、获授权的输入范围与结果验收口径后，AIW 可独立立项。建议从只读分析试点起步，使用脱敏样本或获授权的数据，验证输入来源、输出结果和失败行为是否可复核。HTTP 服务和兼容的 FF 实例按试点需要选用。 [AIW README](ai-world/README.zh-CN.md) · [分析与反馈设计背景](docs/AIIS_Three_Worlds_Background_Notes_v0.1.md#bg-04)
+明确首个用例、获授权的输入范围与结果验收口径后，AIW 可独立立项。建议从只读分析试点起步，使用脱敏样本或获授权的数据，验证输入来源、输出结果和失败行为是否可复核。HTTP 服务和兼容的 FF 实例按试点需要选用。 [AIW PLAN](ai-world/PLAN.zh-CN.md) · [AIW README](ai-world/README.zh-CN.md) · [分析与反馈设计背景](docs/AIIS_Three_Worlds_Background_Notes_v0.1.md#bg-04)
 
 ## 9. 延后决策与任务衔接
 

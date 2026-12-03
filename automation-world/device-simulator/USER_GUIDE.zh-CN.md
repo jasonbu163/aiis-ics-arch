@@ -222,7 +222,7 @@ REAL 和 LREAL 点位的持续固定、斜坡、正弦和确定随机可选 `0` 
 3. 找一行仅有回退保留的历史（例如v12，具体以实际状态为准），点**删除**。未勾放弃前确认不可用；核清单中的实例，勾选后再点**取消**，核版本和回退保留仍在。如果该行还有使用保护，应保持不可操作，先反馈原因。
 4. 找到两个可处理历史时勾选，核数量，**批量删除 → 取消**，核版本和回退保留均未变。没有两个可处理版本时无需另造历史。实际删除若由你确认，核只移除清单内版本，当前已选/已加载与点位配置保持，旧编号不复用。
 5. 已停止的目标可选一个配置完整、能通过校验的版本做 **预览加载 → 取消**，核占用消失、使用状态恢复。旧版若直接出现“完整配置未通过校验或尚有待确认项”，只是预览被拦截，不能计为“打开后取消”通过；不必为了这项检查修旧版或另造版本。需要检查重复加载时，仅用当前已选且实际已加载的同一配置；确认后回退保留、运行值和停止状态应保持，不需要反复换版。
-6. 按每一步反馈实际界面、状态与错误，由DS会话继续带下一步。确认本轮增量后再回DAA继续另批S7读取至SQLite联调；阶段B不因此自动完成，阶段C暂不开展。
+6. 按每一步反馈实际界面、状态与错误，由DS会话继续带下一步。本增量的手工确认独立于阶段 B。Human Owner 于 2026-10-30 验收阶段 B，范围仅为受控 DS → DAA → 本机 SQLite 工况。阶段 C、自动启动和现场验证分别推进。 [DAA-007 r2 验收](../data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2)
 
 <a id="switch-version"></a>
 
@@ -341,7 +341,7 @@ REAL 和 LREAL 点位的持续固定、斜坡、正弦和确定随机可选 `0` 
 
 后续反馈可按2.3布局、2.4模式/初值/权限、2.5保存/首次加载、2.7删除、2.9切换/回退、3多DB导入、4批量/继承/固定值定位。反馈写“页面→按钮→原输入→失焦/确认动作→实际值/提示→期望”；[DS-001 tasks](plans/DS-001-policy-table-and-usability/tasks.md)保留原DEV事实。
 
-本文于2026-10-30补齐快速流程及版本操作，包含2026-10-29 DIRECT草稿/版本增量的使用方法；操作说明不等于逐项执行或整体验收记录。原范围的最终接受以[2026-10-27 Owner决定](plans/DS-001-policy-table-and-usability/spec.md#owner-acceptance-ds001)为准，DS-001独立QA仍按明确例外未执行；[r5核验/验收](../../plans/ARCH-AW-005-ds-g0-prototype-validation/checklist.md#owner-acceptance-r5)保留原时间、输入身份与接受链。[既有七张原生图及来源](docs/user-guide/images/README.zh-CN.md)是旧版本历史，不代表本轮界面。源码.env/profile为DAA-007 r2新增范围，不倒记为DS旧QA或验收；DAA–DS读取至SQLite联调及阶段结论保持原批准边界，阶段C暂不开展。
+本文于2026-10-30补齐快速流程及版本操作，包含2026-10-29 DIRECT草稿/版本增量的使用方法；操作说明不等于逐项执行或整体验收记录。原范围的最终接受以[2026-10-27 Owner决定](plans/DS-001-policy-table-and-usability/spec.md#owner-acceptance-ds001)为准，DS-001独立QA仍按明确例外未执行；[r5核验/验收](../../plans/ARCH-AW-005-ds-g0-prototype-validation/checklist.md#owner-acceptance-r5)保留原时间、输入身份与接受链。[既有七张原生图及来源](docs/user-guide/images/README.zh-CN.md)是旧版本历史，不代表本轮界面。源码.env/profile为DAA-007 r2新增范围，不倒记为DS旧QA或验收；Human Owner 于 2026-10-30 验收阶段 B，范围仅为受控 DS → DAA → 本机 SQLite 工况。阶段 C、自动启动和现场验证分别推进。 [DAA-007 r2 验收](../data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2)
 
 <a id="plc-json-export"></a>
 

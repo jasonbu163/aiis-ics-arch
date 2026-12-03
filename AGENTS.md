@@ -6,14 +6,14 @@
 
 非琐碎工作开始前，依次阅读本文件、`README.md` / `README.zh-CN.md`、`PLAN.md` / `PLAN.zh-CN.md`，再阅读最近触达目录的 README 与 PLAN。STD 写入任务及 BACKFILL 回填现有任务时还必须完整阅读所属 `spec.md`、`tasks.md`，以及交接后由 Verification 创建的 `checklist.md`。
 
-根目录只放跨仓库架构入口，不承载项目客户业务。公共模块可以包含可复用领域 Model / Schema / Service / CRUD 与业务 API；`backend/app/energy/` 的能源单价及已批准公共业务切片属于已批准公共能力。客户专属规则、页面、真实数据与资源仍归消费项目。稳定的模块规则写在对应模块 README；持续工作的阶段状态写在 PLAN；具体范围和证据写在任务 bundle。
+根目录只放跨仓库架构入口，不承载项目客户业务。公共模块可以包含可复用领域 Model / Schema / Service / CRUD 与业务 API；`platform-world/backend-python/app/energy/` 的能源单价及已批准公共业务切片属于已批准公共能力。客户专属规则、页面、真实数据与资源仍归消费项目。稳定的模块规则写在对应模块 README；持续工作的阶段状态写在 PLAN；具体范围和证据写在任务 bundle。
 
 ## 2. 仓库边界
 
-- `backend/` 是 FastAPI、SQLAlchemy、Alembic 和 Core Service 的源码。
-- `frontend-js/` 保持 Vue 3 + Vite + JavaScript 的 Core 前端模板形态。新增或重构页面优先遵循本项目的[前端设计基线](frontend-js/DESIGN.zh-CN.md)（[英文版](frontend-js/DESIGN.md)），沿用本项目的主题和共享组件。需要查看实现时，参考 `frontend-ui` 的[工业 JavaScript 模板](.codex/skills/frontend-ui/templates/frontend-admin-industrial-js/)。
+- `platform-world/backend-python/` 是 FastAPI、SQLAlchemy、Alembic 和 Core Service 的源码。
+- `platform-world/frontend-javascript/` 保持 Vue 3 + Vite + JavaScript 的 Core 前端模板形态。新增或重构页面优先遵循本项目的[前端设计基线](platform-world/frontend-javascript/DESIGN.zh-CN.md)（[英文版](platform-world/frontend-javascript/DESIGN.md)），沿用本项目的主题和共享组件。需要查看实现时，参考 `frontend-ui` 的[工业 JavaScript 模板](.codex/skills/frontend-ui/templates/frontend-admin-industrial-js/)。
 - `automation-world/` 统一管理现场采集和语义映射；`automation-world/field-flow-studio/` 是 Field Flow Studio，保留旧 CA 的 Rust/Tauri 兼容入口。Field Flow 各运行时源码与 Studio 同属 AW；DAA/SMA 为独立工程，均不依赖 backend 进程内轮询 PLC。
-- `tools/` 是不默认导入 backend、数据库或 `.env` 的项目级独立工具。
+- 旧布局的根 `tools/` 已退出当前仓库结构。项目级独立工具不默认导入后端、数据库或 `.env`。
 - `contracts/` 是根目录 Core 跨运行时公开合同中心；源码版本由 Git refs 固定，不建立实体 `release/` 源码目录。
 - `docs/` 保存跨仓库与流程类长期文档，由根目录 PLAN 统一管理，只建立双语 README 索引而不建立独立 PLAN。
 - 项目客户模块、真实 PLC/数据库地址、输入工件、构建产物、日志和密钥不进入公开架构仓。
@@ -37,7 +37,7 @@ annotated tag（例如 `v1.0.0`、`v1.2.1`、`v2.1.2`）固定；已发布 tag �
 - 示例环境文件只能使用占位符、默认关闭选项和通用权限；真实 `.env` 永不提交。
 - 工具默认从自身 `inputs/` 读取、向自身 `outputs/` 写入；跨工具传递必须人工确认并显式指定路径。
 - **独立后端服务日志**。本地开发入口的终端默认输出简洁文本。落盘日志和部署入口的标准输出（stdout）使用 JSON Lines（JSONL），每行是一条完整的 JSON 记录。
-  本仓 `backend/` 的 FastAPI 服务已采用此约定，本地开发入口为 `uv run run.py`。`backend-dotnet/`、未来 AW 的 Axum 后端及 AIW 后端按此约定规划。
+  本仓 `platform-world/backend-python/` 的 FastAPI 服务已采用此约定，本地开发入口为 `uv run run.py`。`platform-world/backend-csharp/`、未来 AW 的 Axum 后端及 AIW 后端按此约定规划。
   DAA、SMA、DS 沿用各自的运行日志约定。
 
 ## 4. 写入任务治理
@@ -50,8 +50,8 @@ STD 中 `tasks.md` 是 Development 的事实面；`checklist.md` 只能由独立
 
 ## 5. 文档与代码质量
 
-- 根 README/PLAN/CHANGELOG/INITIALIZATION 保持英文主文档与中文 pair；本契约中文为唯一执行语言版本。
-- `docs/` 不替代 `contracts/` 或 `plans/`：公开合同继续归根目录 `contracts/`，任务范围、Development 证据与 Verification 结论继续归 `plans/`；运行与发布操作事实只归相应 README、INITIALIZATION 和当前任务 `tasks.md`。
+- 根 README/PLAN/CHANGELOG 与 [PW 部署和初始化说明](platform-world/deployment/README.md)（[中文版](platform-world/deployment/README.zh-CN.md)） 保持英文主文档与中文 pair；本契约中文为唯一执行语言版本。
+- `docs/` 不替代 `contracts/` 或 `plans/`：公开合同继续归根目录 `contracts/`，任务范围、Development 证据与 Verification 结论继续归 `plans/`；运行与发布操作事实只归相应 README、PW 部署说明和当前任务 `tasks.md`。
 - 用户可见文案必须进入 i18n，中文和英文键保持对称。
 - 新增或修改的关键源码保持中文头部说明或现有文件风格；真实结构发生变化时同步维护 `CODE_INDEX.md`。
 - 裸运行工具入口只显示帮助，不读取默认输入或产生副作用。
@@ -87,7 +87,7 @@ STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运
 - 普通业务数据列默认支持通过拖拽表头列边界调整宽度，同时设置合理的最小列宽；表格总宽度超出容器时允许横向滚动，避免内容被强行挤压。
 - 选择框、序号、操作等特殊功能列可根据交互需要固定宽度，作为默认可拖拽规则的例外。
 - 业务数据表至少保留一列可扩展的数据列，如名称、标识或备注。列宽合计小于容器时，由弹性列分配剩余空间，表头和数据行均铺满至右缘。拖拽和恢复列宽后仍须保留此行为。
-- 业务表格设有操作列时，将其放在最右侧并固定在表格右缘。操作列按表头和当前页最宽的可见按钮组定宽，居中排列，默认左右各留约 16 px。剩余宽度由弹性数据列吸收。横向滚动时，操作列及其按钮保持可见、可操作。`frontend-js/` 复用 [TableActionColumn](frontend-js/src/components/common/TableActionColumn.vue)。
+- 业务表格设有操作列时，将其放在最右侧并固定在表格右缘。操作列按表头和当前页最宽的可见按钮组定宽，居中排列，默认左右各留约 16 px。剩余宽度由弹性数据列吸收。横向滚动时，操作列及其按钮保持可见、可操作。`platform-world/frontend-javascript/` 复用 [TableActionColumn](platform-world/frontend-javascript/src/components/common/TableActionColumn.vue)。
 - 用户调整后的列宽应在翻页、筛选、数据刷新及页面切换时保留，并在页面重新加载或应用重启后恢复。
 - 列宽作为本机界面偏好保存，按应用、页面/表格及稳定字段标识隔离，不使用翻译后的字段标题作为存储键；不写入业务数据或业务配置版本，跨设备同步另立范围。
 - 每张表提供“重置列宽”入口，清除当前表的本机列宽偏好并恢复默认布局。按钮提示使用“恢复默认列宽”。列结构变化时，失效的偏好回退到默认值。
@@ -95,9 +95,9 @@ STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运
 
 ## 9. 业务弹窗布局与验收
 
-本节适用于 `frontend-js/` 中新建或调整的业务弹窗。现有弹窗随所属任务逐步对齐。
+本节适用于 `platform-world/frontend-javascript/` 中新建或调整的业务弹窗。现有弹窗随所属任务逐步对齐。
 
-- 遵循[前端设计基线的弹窗布局](frontend-js/DESIGN.zh-CN.md#弹窗布局)，以计划／实绩列表和本地字段管理的在用弹窗为参考。常规详情、查看、新增和编辑采用紧凑三段式布局，复用 `standard-form-dialog` 与 `compact-form-dialog`。
+- 遵循[前端设计基线的弹窗布局](platform-world/frontend-javascript/DESIGN.zh-CN.md#弹窗布局)，以计划／实绩列表和本地字段管理的在用弹窗为参考。常规详情、查看、新增和编辑采用紧凑三段式布局，复用 `standard-form-dialog` 与 `compact-form-dialog`。
 - 标题靠左，与页面主卡标题同级。标题、正文和页脚的左右边距对齐，正文按业务含义分组。内容超长时正文独立滚动，标题和页脚保持可见、可操作。
 - 页脚操作统一右对齐。纯查看使用只读展示，页脚只放「关闭」。新增和编辑使用公共 `ActionButton`，页脚放「取消」和主操作「保存」。
 - 所有业务弹窗（含确认弹窗）都必须开启点击遮罩关闭。点击弹窗外部等同于「关闭」或「取消」，不提交表单，也不执行待确认操作。新增或调整弹窗时一并验证此行为。
@@ -105,10 +105,10 @@ STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运
 
 ## 10. 业务列表卡片布局
 
-`frontend-js/` 新建或调整的业务列表遵循前端设计基线的[工作区切换](frontend-js/DESIGN.zh-CN.md#页面布局与工作区切换)和[列表卡片布局](frontend-js/DESIGN.zh-CN.md#业务列表卡片)。
+`platform-world/frontend-javascript/` 新建或调整的业务列表遵循前端设计基线的[工作区切换](platform-world/frontend-javascript/DESIGN.zh-CN.md#页面布局与工作区切换)和[列表卡片布局](platform-world/frontend-javascript/DESIGN.zh-CN.md#业务列表卡片)。
 
 - 同页有至少两个当前用户可访问的独立工作区，且切换会更新主卡时，使用与主卡同宽的紧凑上卡。复用公共互斥切换，默认使用靠左的独立按钮，与下卡内容左边缘对齐。仅有一个可访问的工作区时直接展示主卡。
 - 标题、筛选、表格和分页使用一致的横向边距。简短的时间或筛选口径放在标题旁的帮助入口。
-- `frontend-js/` 新建或调整的复选框统一采用 [设计基线中的小方框样式](frontend-js/DESIGN.zh-CN.md#业务列表卡片)。表格选择列的表头和行复选框均居中，选中记录时高亮整行，包括固定列。表单及表格内用于编辑布尔字段的复选框只显示控件自身的状态。
+- `platform-world/frontend-javascript/` 新建或调整的复选框统一采用 [设计基线中的小方框样式](platform-world/frontend-javascript/DESIGN.zh-CN.md#业务列表卡片)。表格选择列的表头和行复选框均居中，选中记录时高亮整行，包括固定列。表单及表格内用于编辑布尔字段的复选框只显示控件自身的状态。
 - 筛选区按卡片可用宽度成组换行。查询和重置优先与末组筛选同排，按钮成组靠右，并与筛选控件底边对齐。
 - 列表采用分页时，在主卡内紧跟表格，从表格左边缘依次排列总条数、每页条数选择和翻页控件。空列表也保留这一组控件。

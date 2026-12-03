@@ -2,7 +2,9 @@
 
 [English](README.md)
 
-AIW 是 AIIS ICS Architecture 中面向工业场景的智能能力域，规划承接模型接入、检索、分析、推理与建议。**当前处于规划阶段，开发待启动。** 本目录现有文档占位文件。
+[AIW PLAN](PLAN.zh-CN.md) · [文档索引](docs/README.zh-CN.md) · [任务目录](plans/README.zh-CN.md)
+
+AIW 是 AIIS ICS Architecture 中面向工业场景的智能能力域，规划承接模型接入、检索、分析、推理与建议。**当前处于规划阶段，开发待启动。** 本目录现有规划文档。
 
 ## 三界协作
 

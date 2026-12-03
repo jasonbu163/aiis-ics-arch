@@ -518,14 +518,14 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "requires tools/plc/s7-virtual-plc to be running on 127.0.0.1:1102"]
+    #[ignore = "requires a loopback S7 endpoint at 127.0.0.1:1102 with the expected test point layout"]
     fn reads_samples_from_local_virtual_plc() {
         assert_local_virtual_plc_samples(MINIMAL_S7_DRIVER);
     }
 
     #[test]
     #[cfg(feature = "rust-snap7-driver")]
-    #[ignore = "requires tools/plc/s7-virtual-plc to be running on 127.0.0.1:1102"]
+    #[ignore = "requires a loopback S7 endpoint at 127.0.0.1:1102 with the expected test point layout"]
     fn reads_samples_from_local_virtual_plc_with_rust_snap7() {
         assert_local_virtual_plc_samples(RUST_SNAP7_DRIVER);
     }

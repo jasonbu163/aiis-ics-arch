@@ -8,6 +8,7 @@ Current PW tasks are indexed in the [PW task catalog](../platform-world/plans/RE
 
 | Task | Aggregate status | PM scope | Development | Verification |
 | --- | --- | --- | --- | --- |
+| ARCH-MULTI-003 Three-world navigation, architecture overview and AIW planning | `owner_accepted` (r1) | [spec.md](ARCH-MULTI-003-world-navigation-and-aiw-plan/spec.md) | [tasks.md](ARCH-MULTI-003-world-navigation-and-aiw-plan/tasks.md) | Independent AC01–AC06 passed. Human Owner accepted on 2026-12-03. [Final acceptance](ARCH-MULTI-003-world-navigation-and-aiw-plan/checklist.md#human-owner-最终验收) |
 | ARCH-GIT-001 Project-local Git ignore rules | `owner_accepted` (r1) | [spec.md](ARCH-GIT-001-project-gitignore-ownership/spec.md) | [tasks.md](ARCH-GIT-001-project-gitignore-ownership/tasks.md) | [Independent verification](ARCH-GIT-001-project-gitignore-ownership/checklist.md), Human Owner accepted on 2026-12-02 |
 | ARCH-PLC-001 AW Bilingual PLC Points and Shared JSON | `owner_approved` (r3 design scope) | [AW design](../automation-world/plans/ARCH-PLC-001-shared-plc-point-json/spec.md) approved; r2 approval is preserved historically | Not created; DS-004 r1 and DAA-018 r2 develop independently | Not created; follows actual Development handoff |
 | ARCH-TASK-003 Local Field Management | `owner_accepted` (r2) | [r2 spec](ARCH-TASK-003-local-field-management/spec.md) | [Development handoff](ARCH-TASK-003-local-field-management/tasks.md) | [Human Owner final acceptance](ARCH-TASK-003-local-field-management/checklist.md) passed on 2026-11-21. |

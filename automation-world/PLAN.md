@@ -4,6 +4,7 @@
 
 | Task ID | Status | Spec | Latest fact / next gate |
 | --- | --- | --- | --- |
+| ARCH-AW-010 | r3 `owner_accepted` · r2 `qa_blocked` (history) | [r3 validation revision](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) | Human Owner accepted the integrated candidate on 2026-12-03 after the independent locked offline build, test listing and AC01–AC04 passed. [Final acceptance](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |
 | ARCH-PLC-002 | owner_accepted | [r1 export filenames and feedback](plans/ARCH-PLC-002-plc-json-export-feedback/spec.md) | Human Owner accepted r1 after QA2 passed the receipt rework; [checklist](plans/ARCH-PLC-002-plc-json-export-feedback/checklist.md). |
 | ARCH-PLC-001 | `qa_passed` (r8 docs); r7 `owner_approved` | [r8 bidirectional design (closeout)](plans/ARCH-PLC-001-shared-plc-point-json/spec.md) | Human Owner approved the history-preserving test path; approved r6 is retained. Closeout document review passed; Human Owner final acceptance pending. |
 | DS-005 | `qa_passed` (r3 docs); r2 `qa_blocked` | [r3 bidirectional JSON (closeout)](device-simulator/plans/DS-005-plc-json-bidirectional/spec.md) | QA2: parent roundtrip evidence is incomplete; [checklist](device-simulator/plans/DS-005-plc-json-bidirectional/checklist.md). Closeout document review passed; Human Owner final acceptance pending. |

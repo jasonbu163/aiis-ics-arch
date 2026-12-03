@@ -8,6 +8,7 @@ PW 在办任务见 [PW 任务目录](../platform-world/plans/README.zh-CN.md)。
 
 | 任务 | 聚合状态 | PM 范围 | Development | Verification |
 | --- | --- | --- | --- | --- |
+| ARCH-MULTI-003 三界导航、架构总图与 AIW 规划 | `owner_accepted`（r1） | [spec.md](ARCH-MULTI-003-world-navigation-and-aiw-plan/spec.md) | [tasks.md](ARCH-MULTI-003-world-navigation-and-aiw-plan/tasks.md) | 独立 AC01–AC06 通过，Human Owner 于 2026-12-03 最终验收。 [验收记录](ARCH-MULTI-003-world-navigation-and-aiw-plan/checklist.md#human-owner-最终验收) |
 | ARCH-GIT-001 Git 忽略规则下放 | `owner_accepted`（r1） | [spec.md](ARCH-GIT-001-project-gitignore-ownership/spec.md) | [tasks.md](ARCH-GIT-001-project-gitignore-ownership/tasks.md) | [独立验证](ARCH-GIT-001-project-gitignore-ownership/checklist.md)，Human Owner 于 2026-12-02 最终验收 |
 | ARCH-PLC-001 AW 点位双语与共用 JSON | `owner_approved`（r3 设计范围） | [AW 设计](../automation-world/plans/ARCH-PLC-001-shared-plc-point-json/spec.md)已批准；r2 设计批准保留为历史事实 | 未创建；DS-004 r1、DAA-018 r2 分别实施中 | 未创建；待实际 Development 交接 |
 | ARCH-TASK-003 本地字段管理 | `owner_accepted`（r2） | [r2 规格](ARCH-TASK-003-local-field-management/spec.md) | [开发交接](ARCH-TASK-003-local-field-management/tasks.md) | [Human Owner 最终验收](ARCH-TASK-003-local-field-management/checklist.md)于 2026-11-21 通过。 |

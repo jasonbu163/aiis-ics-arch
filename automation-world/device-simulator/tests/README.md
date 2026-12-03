@@ -1,5 +1,7 @@
 # Product Validation
 
+The r5 commands and role directories below document the dedicated ARCH-AW-005 r5 verification scenario. The non-default `test-automation` feature, fixed owned manifest and `ds-test-host` belong to that scenario. For normal product startup and use, see the [DS user guide](../USER_GUIDE.md).
+
 The [approved r5 spec](../../../plans/ARCH-AW-005-ds-g0-prototype-validation/spec.md) defines all thresholds and the exact source/dependency closure. [Tasks](../../../plans/ARCH-AW-005-ds-g0-prototype-validation/tasks.md) distinguish actual DEV runs from independent Verification and acceptance. Tests use synthetic owned profiles, not DAA application databases or real PLCs.
 
 From the DS directory, the formal Python 3.9 stdlib entry points require explicit roots and role:

@@ -8,12 +8,12 @@ This roadmap describes the responsibilities and capability milestones of Platfor
 
 | Directory | Source and planning status |
 | --- | --- |
-| [platform-world/](platform-world/) | FastAPI business backend (`backend-python/`), Vue frontend (`frontend-javascript/`), an independent C# Plan learning slice and platform deployment files. |
-| [automation-world/](automation-world/README.md) | DAA, SMA, Device Simulator, shared Console UI, Field Flow Studio and the Field Flow runtime projects. |
+| [platform-world/](platform-world/README.md) | FastAPI business backend (`backend-python/`), Vue frontend (`frontend-javascript/`), an independent C# Plan learning slice, deployment configuration and a TypeScript documentation placeholder. |
+| [automation-world/](automation-world/README.md) | DAA, SMA, Device Simulator, shared Console UI, Field Flow Studio and the Rust, Python and C# Field Flow runtime projects. C++ has planning documents. |
 | [ai-world/](ai-world/README.md) | Planning documentation for AIW. Development of the Python analysis services and workflows is pending. |
 | [contracts/](contracts/README.md) | Shared hub for versioned cross-world and cross-application contracts. |
 
-The capability snapshot in §2.2 records the 2026-11-05 baseline. The owning plans track later implementation, development-environment adoption and field verification. [Project PLAN](PLAN.md) · [AW PLAN](automation-world/PLAN.md)
+The capability snapshot in §2.2 records the 2026-11-05 baseline. The owning plans track later implementation, development-environment adoption and field verification. [Root PLAN](PLAN.md) · [PW PLAN](platform-world/PLAN.md) · [AW PLAN](automation-world/PLAN.md) · [AIW PLAN](ai-world/PLAN.md)
 
 | Document | Responsibility |
 | --- | --- |
@@ -32,7 +32,7 @@ The future direction replaces r1's interchangeable-backend/default-stack roadmap
 
 | World | Owns | Current transition and target |
 | --- | --- | --- |
-| PW | Business models, users and permissions, business rules, transactions and business APIs | FastAPI and Vue are the current platform stack. C#/.NET/ASP.NET Core with FastEndpoints is a longer-term direction. |
+| PW | Business models, users and permissions, business rules, transactions and business APIs | FastAPI and Vue are the current platform stack. An independent C# Plan learning slice exists. C#/.NET/ASP.NET Core with FastEndpoints is a longer-term direction. |
 | AW | Acquisition, field facts, semantic mapping and controlled field execution, with archiving as needed | DAA and SMA use local SQLite configuration. AW owns Field Flow Studio and runtime source. The AW facts API is currently implemented in PW's FastAPI backend. AWB/Axum and AWC are planned. |
 | AIW | Model integration, retrieval, analysis, reasoning and recommendations | Development is pending. Python is the planned language, with FastAPI for an HTTP service when needed. PW validates and authorizes the use of AIW outputs. |
 
@@ -42,48 +42,47 @@ Keep the current stable baseline usable and approve each implementation independ
 
 ### 2.1 Three-world architecture overview
 
-Field Flow Studio (FFS) is the engineering workbench for editing workflows, testing nodes and exporting JSON. Field Flow (FF) runtimes execute supported workflows. PW and AIW can each run a compatible FF instance for their own workflows, including HTTP-only flows. Each world owns its workflow definitions and deployment bindings and verifies the flow with its target runtime version. [Field Flow guide](automation-world/docs/field-flow-user-guide.md) · [Candidate flow JSON contract](contracts/demands/ca-field-flow-v1/README.md)
+Field Flow Studio (FFS) edits and versions workflows, tests individual nodes and exports candidate JSON. Field Flow (FF) executes workflows supported by the chosen runtime version and nodes. An actual Studio export round trip remains pending. AW maintains Rust, Python and C# FF source. C++ is planned. PW, AW and AIW each own their workflow definitions, instances and deployment bindings. Each world can choose a compatible version as needed, including for HTTP-only flows. [Field Flow guide](automation-world/docs/field-flow-user-guide.md) · [Candidate flow JSON contract](contracts/demands/ca-field-flow-v1/README.md)
 
-Solid lines show relationships represented in source. Dotted lines show target or optional integrations. Green marks existing baselines, amber marks components with development or verification open, and dashed purple marks planned components. See the owning plans for exact verification and deployment scope.
+Solid lines show relationships in source. Dotted lines and their labels distinguish controlled verification, optional instances and target integrations. Green marks existing baselines. Amber marks existing source with limited verification. Dashed purple boxes mark planned or optional capabilities. Actual acceptance boundaries are in the [world plans](PLAN.md#world-plans).
 
 ```mermaid
 flowchart TB
     subgraph PW["Human world · PW / Platform World"]
-        WEB["Business UI · Existing foundation<br/>Vue / modules / role access"]
-        BIZ["Business API / Service · FastAPI<br/>Rules / transactions / business state / task authorization"]
-        BDB[("PW business database")]
-        PWFF["Optional PW FF instance"]
-        WEB --> BIZ --> BDB
-        PWFF -. "Platform workflows" .-> BIZ
+        WEB["Business UI · Vue / modules / roles"] --> BIZ["Business API / Service · FastAPI<br/>Rules / transactions / business state / authorization"] --> BDB[("PW business database")]
+        FACT["AW field facts API · Served by PW FastAPI"]
+        PWFF["PW FF instance · Optional"] -. "Platform workflows" .-> BIZ
     end
     subgraph AIW["Demon world · AIW / AI World"]
-        AI["Planning · Development pending<br/>Models / retrieval / analysis / reasoning / recommendations"]
-        AIFF["Optional AIW FF instance"]
-        AIFF -. "Analysis workflows" .-> AI
+        AI["Planned · Models / retrieval / analysis / reasoning / recommendations"]
+        AIFF["AIW FF instance · Optional"] -. "Analysis workflows" .-> AI
     end
     subgraph AW["Heaven world · AW / Automation World"]
-        subgraph APPS["Three independent applications · Own Tauri / Vue + Rust Runtime"]
+        subgraph APPS["Three independent desktop projects · Tauri / Vue + Rust"]
             DAA["DAA · Continuous acquisition<br/>SQLite / reads / quality / samples"]
-            SMA["SMA · Semantic mapping<br/>HTTP delivery via business APIs"]
-            FFS["FFS · Engineering workbench<br/>Workflow editing / node tests / JSON export"]
+            SMA["SMA · Semantic mapping<br/>HTTP GET → mapping → POST"]
+            FFS["FFS · Flow editing / versions<br/>Single-node tests / candidate JSON export"]
         end
-        FF["Field FF instance · Executes supported workflows"]
-        FACT["AW facts API · Implemented in PW FastAPI"]
-        CU["CU · Existing shared UI<br/>Layout / themes / components<br/>DAA, SMA and FFS integrated"]
-        MGMT["AWB + AWC · Planned<br/>Axum management API + central console<br/>Registration / health / configuration publication"]
-        DAA -. "Upload / acknowledgement / replay" .-> FACT
-        FACT -. "HTTP fact reads" .-> SMA
-        CU -->|Build-time UI source| DAA
-        CU -->|Build-time UI source| SMA
-        CU -->|Build-time UI source| FFS
-        FFS -. "Validate JSON with target FF version" .-> FF
+        CU["CU · Shared UI source"]
+        FFSRC["AW-owned FF source · Rust / Python / C#"]
+        CPP["C++ runtime · Planned"]
+        FF["AW field FF instance<br/>Runs supported workflows per version"]
+        MGMT["Planned · AWB / Axum API + AWC console<br/>Registration / health / configuration publication"]
+        CU -->|Build-time UI reuse| DAA
+        CU -->|Build-time UI reuse| SMA
+        CU -->|Build-time UI reuse| FFS
+        FFSRC -. "Selected runtime version" .-> FF
+        FFS -. "Candidate JSON · Round trip pending" .-> FF
         DAA -. "Registration / health" .-> MGMT
         SMA -. "Registration / health" .-> MGMT
         FF -. "Registration / health" .-> MGMT
     end
-    PLC["Field PLC / devices"]
-    PLC -->|Continuous acquisition| DAA
-    SMA -. "Semantic data / business API" .-> BIZ
+    PLC["PLC / field devices"] -->|Continuous acquisition| DAA
+    FFSRC -. "Compatible version as needed" .-> PWFF
+    FFSRC -. "Compatible version as needed" .-> AIFF
+    DAA -. "Controlled Mac reporting" .-> FACT
+    FACT -. "Authorized HTTP fact reads" .-> SMA
+    SMA -. "Dedicated dev GET-to-POST acceptance" .-> BIZ
     BIZ -. "Authorized durable business task" .-> FF
     FF -. "Execution receipt / unknown result" .-> BIZ
     FF -. "Field checks / controlled reads and writes" .-> PLC
@@ -93,13 +92,13 @@ flowchart TB
     classDef developing fill:#fff4df,stroke:#ba862e,color:#624617;
     classDef planned fill:#f5f0fa,stroke:#9875b4,color:#52376a,stroke-dasharray:5 4;
     class WEB,BIZ,BDB,FACT,CU existing;
-    class DAA,SMA,FFS,FF developing;
-    class AI,AIFF,PWFF,MGMT planned;
+    class DAA,SMA,FFS,FFSRC,FF developing;
+    class AI,AIFF,PWFF,MGMT,CPP planned;
 ```
 
 ### 2.2 Capability snapshot (2026-11-05)
 
-This table records the 2026-11-05 source and verification baseline for each area. Follow the linked plans and task records for later status.
+For later status, see the [world summaries in the root PLAN](PLAN.md#world-plans). This table retains the 2026-11-05 baseline.
 
 | Area | Status | Scope and next gate at the time | Source |
 | --- | --- | --- | --- |
@@ -164,6 +163,8 @@ The detailed design in §§4–8 uses CA terminology from the ARCH-AW-006/007 pr
 
 CA owns the general Tauri/Rust node orchestration design: local workbench, flow table, popup canvas, saved versions, contexts and extensions. CA may also run simple HTTP mappings; SMA specializes their bulk configuration and diagnosis. This split uses task shape and usability rather than unproven throughput or a fixed mapping-count threshold. Each application/instance owns independent configuration, writable state, queues, credentials and lifecycle; reuse foundations after real overlap is established without requiring every shared Core or another application's process. CAF remains frozen. CU is reusable UI source; AWC is a future central console, distinct from local workbenches.
 
+The diagram below preserves the CA proposal and its status as of 2026-11-05. Section 2.1 shows the current architecture.
+
 ```mermaid
 flowchart LR
     PLC[PLC] --> DAA[Independent DAA: bulk continuous acquisition]
@@ -213,11 +214,11 @@ CU supplies reusable UI source outside PLC/DB execution. Each App composes its o
 | DTB `twin-state-studio/` | Pure Rust mapping Domain, scheduler, facts/target-API binding, value rules, editing and diagnostics | Adapt lifecycle, networking and backend dependencies; retain functional logic while reusing CAF visual material |
 | DTB generic backend | Fact/configuration APIs, execution leases and receipts | Fit this repository's MySQL, Registry/manifest, authentication/permissions, response contract and explicit Alembic migrations |
 
-External source references in DTB are `twin-state-studio/README.zh-CN.md`, `twin-state-studio/src-tauri/src/domain/mapping_runtime/mod.rs`, `twin-state-studio/src-tauri/src/services/mapping_runtime/mod.rs` and `backend/app/tss/`. They fix SMA provenance. SMA now owns local SQLite configuration and pure preview. Applicable HTTP/pure mapping algorithms remain as provenance and explicit compatibility fixtures; facts production, Simulation, help, customer/SQL/legacy IPC and cross-DTB help generation are retired. Backend facts/business providers were implemented separately under BE-009/010; DAA/SMA execution wiring is still unconnected.
+External source references in DTB are `twin-state-studio/README.zh-CN.md`, `twin-state-studio/src-tauri/src/domain/mapping_runtime/mod.rs`, `twin-state-studio/src-tauri/src/services/mapping_runtime/mod.rs` and `backend/app/tss/`. They fix SMA provenance. SMA now owns local SQLite configuration and pure preview. Applicable HTTP/pure mapping algorithms remain as provenance and explicit compatibility fixtures; facts production, Simulation, help, customer/SQL/legacy IPC and cross-DTB help generation are retired. BE-009/010 record the early backend facts and business providers. The 2026-11-05 snapshot preserves the wiring status at the time. See the [root PLAN](PLAN.md#world-plans) for current SMA acceptance boundaries and the [SMA-008 history](automation-world/semantic-mapping-agent/plans/SMA-008-acquisition-data-get/spec.md) for the archived loopback.
 
 MSSQL-specific mechanisms such as `ROWVERSION` need a MySQL-compatible contract. DTB migration files are historical source material, not ready-to-run migrations for this repository. Preserve source attribution and applicable licensing. Import reusable public capabilities and sanitized examples only; customer pages, real configurations, data/resources and legacy direct-business-table writes remain outside the new AW boundary.
 
-The original CAF database-snapshot and Backend Projection chain remains a historical compatibility/rollback reference until a separately approved switch. The current DAA README describes SQLite-owned local acquisition and retirement of the inherited direct-database/headless path; its new fact upload and acknowledgement chain is not connected. Preserve these current facts separately from the earlier roadmap snapshot. Future CA database connectors may read and perform controlled writes against approved external/integration databases under their data-owner contracts; PW/Backend-owned business state still passes through its Service/API. This direction neither restores legacy business-table writes nor authorizes a live-chain switch.
+The original CAF database-snapshot and Backend Projection chain remains a historical compatibility/rollback reference until a separately approved switch. The current DAA README describes SQLite-owned local acquisition and retirement of the inherited direct-database/headless path; [DAA-010 r8](automation-world/data-acquisition-agent/plans/DAA-010-sample-facts-upload/checklist.md) records current controlled Mac reporting. Full Stage C remains with the owning plan. Future CA database connectors may read and perform controlled writes against approved external/integration databases under their data-owner contracts; PW/Backend-owned business state still passes through its Service/API. This direction neither restores legacy business-table writes nor authorizes a live-chain switch.
 
 ## 7. Configuration, facts, instances and fleet health
 
@@ -326,7 +327,7 @@ Compare old/new results before switching by source/target. Disable the correspon
 <a id="aiw-start"></a>
 ### AIW starting point
 
-AIW work can be scoped independently once there is a concrete use case, a defined scope for authorized inputs and criteria for assessing the results. A proposed first step is a read-only analysis pilot using sanitized samples or authorized data, with reviewable input sources, results and failure behavior. The pilot scope determines whether an HTTP service or a compatible FF instance is needed. [AIW README](ai-world/README.md) · [Analysis and feedback design background](docs/AIIS_Three_Worlds_Background_Notes_v0.1.md#bg-04)
+AIW work can be scoped independently once there is a concrete use case, a defined scope for authorized inputs and criteria for assessing the results. A proposed first step is a read-only analysis pilot using sanitized samples or authorized data, with reviewable input sources, results and failure behavior. The pilot scope determines whether an HTTP service or a compatible FF instance is needed. [AIW PLAN](ai-world/PLAN.md) · [AIW README](ai-world/README.md) · [Analysis and feedback design background](docs/AIIS_Three_Worlds_Background_Notes_v0.1.md#bg-04)
 
 ## 9. Deferred decisions and task alignment
 

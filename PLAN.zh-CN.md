@@ -6,18 +6,23 @@ English version: [PLAN.md](PLAN.md)
 
 - 源码基线版本：`1.0.0`（annotated `v1.0.0` tag 与 `release/1.x.x` 维护分支已复核；不代表已创建托管
   Release 或完成部署）。
-- 当前源码布局见[仓库结构](README.zh-CN.md#仓库结构)。[Automation World](automation-world/README.zh-CN.md)包含 DAA、SMA、DS、共享 UI、Field Flow Studio 和独立运行时，各工程的实施和验收见 [AW 计划](automation-world/PLAN.zh-CN.md)。
-- 当前文档状态快照：2026-11-05；详细证据与最新有效决定归下方所属任务bundle。
-- 项目业务模块和项目输入归使用方项目仓库。
+- 当前目录见[仓库结构](README.zh-CN.md#仓库结构)。2026-11-05 的[能力快照](ROADMAP.zh-CN.md#22-能力快照2026-11-05)保留历史时点。项目业务模块和输入归消费项目。
+
+## 三界计划
+
+- [PW PLAN](platform-world/PLAN.zh-CN.md)与[任务目录](platform-world/plans/README.zh-CN.md)承载归位的 21 项在办工作及其原角色记录。ARCH-PW-001 r2 于 2026-12-02 验收目录、入口和文档，Compose 与合成路径验证是静态证据，目标部署和历史测试限制见[验收记录](platform-world/plans/ARCH-PW-001-layout-entrypoints/checklist.md)。
+- [AW PLAN](automation-world/PLAN.zh-CN.md)与各项目的 PLAN 承载现场端的工作。[DAA-010 r8](automation-world/data-acquisition-agent/plans/DAA-010-sample-facts-upload/checklist.md)验收 Mac 受控上报范围，Windows 原生及完整阶段 C 另有门槛。[DAA-021 r1](automation-world/data-acquisition-agent/plans/DAA-021-macos-profile-device-drift/checklist.md)的验收限 macOS profile 冷态漂移，不延伸到真实环境或自动上报/采集。
+- [SMA-001 r3](automation-world/semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md)验收专用 dev 的 GET→POST。[SMA-012 r1](automation-world/semantic-mapping-agent/plans/SMA-012-runtime-autostart/checklist.md)验收隔离 macOS 原生回环、浏览器夹具和按配置在应用启动时自启，真实现场与部署另验。
+- [FFS](plans/ARCH-AW-009-ca-flow-editor-json/checklist.md)已有源码及部分原生验证，剩余原生与整流联验见 AW PLAN。[FF-006 r1](automation-world/plans/FF-006-rust-flow-json/checklist.md)的 Rust JSON 局部独立 QA 已通过，Owner 最终验收与实际 Studio 导出往返待办。
+- [AIW PLAN](ai-world/PLAN.zh-CN.md)跟踪规划，当前无 AIW 工程实施或部署。根 PLAN 保留跨界事项、正式历史和根任务，验收以各任务原记录为准。
 
 ## 架构工作流
 
 Human Owner于2026-10-30验收DAA-002 r2、DAA-003 r1、DAA-004 r1和[DAA-007 r2](automation-world/data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/spec.md)，确认阶段B仅在本次受控DS联调范围内完成。DS既有接受与S7读取至SQLite证据分别保留；历史证据限制、来源未明事项、既有配置/历史和原联调profile保持。后续Backend事实与业务接口已按各自任务通过隔离验证；DAA上传器、阶段C实际联调、自动启动及真实现场验证仍未由阶段B验收完成。
 
-PW 在办任务见 [PW PLAN](platform-world/PLAN.zh-CN.md)。
-
 | 工作流 | 状态 | 记录 | 边界 |
 | --- | --- | --- | --- |
+| 三界导航、架构总图与 AIW 规划 | `owner_accepted`（ARCH-MULTI-003 r1） | [规格](plans/ARCH-MULTI-003-world-navigation-and-aiw-plan/spec.md) · [最终验收](plans/ARCH-MULTI-003-world-navigation-and-aiw-plan/checklist.md#human-owner-最终验收) | 正式文档通过独立 AC01–AC06 与四个 Mermaid 图块的本机渲染检查，Human Owner 于 2026-12-03 最终验收。 |
 | Git 忽略规则下放 | `owner_accepted`（ARCH-GIT-001 r1） | [规格](plans/ARCH-GIT-001-project-gitignore-ownership/spec.md) · [独立验证](plans/ARCH-GIT-001-project-gitignore-ownership/checklist.md) | PW 私有数据保护及 PW、AW 源码可见性独立验证通过，Human Owner 于 2026-12-02 最终验收。 |
 | AW 点位双语显示名与共用 JSON | `qa_blocked`（DS-005 r2 / DAA-019 r2） | [AW r7 设计](automation-world/plans/ARCH-PLC-001-shared-plc-point-json/spec.md) | 双向 JSON 的 QA2 因父设计证据阻塞；DS-004 r2 和 DAA-018 r3 保留各自阻塞状态。独立的 [ARCH-PLC-002 r1](automation-world/plans/ARCH-PLC-002-plc-json-export-feedback/checklist.md) 导出命名及反馈已 `owner_accepted`。 |
 | 本地字段管理 | `owner_accepted`（ARCH-TASK-003 r2） | [r2 规格](plans/ARCH-TASK-003-local-field-management/spec.md) | [Human Owner 最终验收](plans/ARCH-TASK-003-local-field-management/checklist.md)于 2026-11-21 通过。 |
@@ -55,7 +60,7 @@ PW 在办任务见 [PW PLAN](platform-world/PLAN.zh-CN.md)。
 | 后端业务匿名集成入口 | `owner_accepted`（r2，2026-11-05）；保留A历史 | [r2 spec](plans/ARCH-BE-010-anonymous-business-integration/spec.md) | 两轮独立MySQL8.4.6验证通过：两轮真实MySQL/ASGI/时间/并发/断线、各161项受影响源码回归及事实清理后永久业务回执。专用资源和27份临时口令/操作配置已清理并独立核验。Human Owner于2026-11-05验收获批源码及隔离A+B交付；真实采用、DAA/SMA联调及生产长期SLA仍单独处理；现有库/真实历史未操作。 |
 | SMA 本地配置与工作台 | `owner_accepted`（SMA-004 r1） | [r1 规格](automation-world/semantic-mapping-agent/plans/SMA-004-local-configuration/spec.md) | [Owner 于 2026-11-14 验收](automation-world/semantic-mapping-agent/plans/SMA-004-local-configuration/checklist.md#owner-acceptance-r1)独立 QA2 通过的本地 SQLite 配置、备份恢复和纯预览。后续 GET→POST 实施见 [SMA-001 r3 验收](automation-world/semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3)。 |
 | 阶段C匿名事实合同与设计同步 | `qa_passed`（ARCH-AW-008 r1，QA2） | [r1 spec](plans/ARCH-AW-008-stage-c-facts-contract/spec.md) | 文档QA2关闭F-QA1-001并通过AC01–AC20，原QA1失败保留，待Owner文档终验。proposed共同需求与四份设计已交付；后续Backend软件证据见BE009/010，DAA上传器与阶段C实际联调仍未交付。 |
-| 最新三界总图与状态快照 | `qa_passed` | [ARCH-MULTI-002 r1 spec](plans/ARCH-MULTI-002-three-worlds-diagram-sync/spec.md) | 独立 AC01–AC10 文档 QA 结论已写入 checklist；结论保存后的 Agent 最终回报遇到模型容量错误。Mermaid 未渲染，待 Human Owner 最终验收；仅文档改动。 |
+| 三界总图与状态快照（历史） | `qa_passed` | [ARCH-MULTI-002 r1 spec](plans/ARCH-MULTI-002-three-worlds-diagram-sync/spec.md) | 独立 AC01–AC10 文档 QA 结论已写入 checklist；结论保存后的 Agent 最终回报遇到模型容量错误。Mermaid 未渲染，待 Human Owner 最终验收；仅文档改动。 |
 | Field Flow 独立现场运行程序 | `qa_passed`（FF-001 r4） | [FF 计划](automation-world/PLAN.zh-CN.md)；[FF-001 r4 spec](automation-world/plans/FF-001-dual-runtime-demo01/spec.md) | Fresh QA2已通过双版本本地 AC01–AC15，关闭全部三项 Rust QA1 缺陷。Rust 正式/隔离全18项通过；未变的 Python48 原 QA1 全量证据已核准，并完成新环境构建/单元/gate/CLI 复验。失败历史保留，Human Owner 最终验收、现场及长期运行验证待定。 |
 | Field Flow PLC JSON目录与多PLC调用 | `owner_accepted`（FF-004 r2 A） | [r2 spec](automation-world/plans/FF-004-plc-json-catalog-and-multi-plc/spec.md) · [最终验收](automation-world/plans/FF-004-plc-json-catalog-and-multi-plc/checklist.md) | QA3 在 macOS arm64 回环环境通过 AC01–AC14，Human Owner 于 2026-11-10 接受 Rust 每 PLC JSON、YAML v2 和多 PLC S7 INT16。Modbus 仅支持结构校验，旧驱动与现场验证边界见任务记录。 |
 | Field Flow Rust 流程 JSON 接入 | `qa_passed` (FF-006 r1) | [r1 spec](automation-world/plans/FF-006-rust-flow-json/spec.md) | 独立 QA2 通过 AC01–AC08，关闭边定位问题。待 Human Owner 最终验收及 FFS 实际导出往返验证。 |

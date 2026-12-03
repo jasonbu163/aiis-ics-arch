@@ -16,6 +16,6 @@ Tauri `build.features` 显式启用 `native-s7`，CLI 使用 `--no-default-featu
 
 需要隔离本地会话时，按[操作手册](USER_GUIDE.zh-CN.md)将可选 `DS_PROFILE_DIR` 指向新的自有目录。可使用绝对路径或相对于 DS 工程 `.env` 所在目录的路径。目录保存 DS 配置、日志及持久 WebView store ID；macOS 实际 WebKit 数据按该 ID 另存。不要删除归属未知的既有 profile 或系统 WebKit 目录。已占用 profile 拒绝打开，不替换原目录。新 profile 默认空配置，只有配置、应用后的实例经显式启动才打开 S7 listener。产品配置接受 IPv4 loopback；权限不足或端口占用会真实启动失败。
 
-非默认 `test-automation` feature 与显式 owned manifest 同时开启后，才可运行固定原生 DOM driver 或 `ds-test-host`；普通产品命令面没有这些测试入口。[测试说明](tests/README.zh-CN.md) 列批准的角色路径、构建/gate 顺序和精确验证命令。协议实验仅使用 127.0.0.1:30102/30103，30104 只作负例；不回退 102、不杀其它 listener。测试构建、原生生命周期、wire 结果和独立 QA 分开取证。
+ARCH-AW-005 r5 的专用验证使用非默认 `test-automation` feature 和该工况的固定 owned manifest，启用原生 DOM driver 或 `ds-test-host`。原 manifest 绑定任务、Revision、角色目录和试验端口。日常使用按 [DS 使用手册](USER_GUIDE.zh-CN.md) 操作。[测试说明](tests/README.zh-CN.md) 列批准的角色路径、构建/gate 顺序和精确验证命令。协议实验仅使用 127.0.0.1:30102/30103，30104 只作负例；不回退 102、不杀其它 listener。测试构建、原生生命周期、wire 结果和独立 QA 分开取证。
 
 布局回归复用现有非默认原生 driver，在960×640外窗核实际DOM的卡片间距、表内横滚、弹窗边界/按钮间距及切页滚动。浏览器preview像素单列取证，不作为原生IPC证明。

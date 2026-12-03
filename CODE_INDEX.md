@@ -10,7 +10,9 @@ source topology or important entrypoints change.
 - `platform-world/frontend-javascript/` — JavaScript Core web shell, route/locale discovery and system UI.
 - `automation-world/field-flow-studio/` — Tauri workflow editor, versioning, selected-node tests and JSON exchange, with legacy CA compatibility entries.
 - `automation-world/field-flow-{rust,python,csharp}/` — independent runtime projects. [C++](automation-world/field-flow-cpp/README.md) is planned.
-- `tools/` — offline lineage, PLC mapping and simulator tools.
+- [PW deployment](platform-world/deployment/README.md) — host-source development and three Compose modes.
+- [PW TypeScript frontend placeholder](platform-world/frontend-typescript/README.md) — documentation only.
+- [AI World](ai-world/README.md) — planning documentation only.
 - `contracts/` — root Core hub for cross-runtime public contracts; source truth remains in code.
 - `docs/` — root-PLAN-owned durable cross-repository and process documentation, indexed by a bilingual README pair.
 - `plans/` — current root architecture task bundles.
@@ -152,6 +154,10 @@ Database engine settings and YAML upload are deferred to `CA-CONFIG-001`.
 
 ## Documentation entrypoints
 
+- [Root ROADMAP](ROADMAP.md) / [中文](ROADMAP.zh-CN.md), [root PLAN](PLAN.md) / [中文](PLAN.zh-CN.md) and [CHANGELOG](CHANGELOG.md) / [中文](CHANGELOG.zh-CN.md) — cross-world design, task status and version history.
+- [PW README](platform-world/README.md) / [中文](platform-world/README.zh-CN.md), [PLAN](platform-world/PLAN.md) / [中文](platform-world/PLAN.zh-CN.md) and [deployment](platform-world/deployment/README.md) / [中文](platform-world/deployment/README.zh-CN.md).
+- [AIW README](ai-world/README.md) / [中文](ai-world/README.zh-CN.md), [PLAN](ai-world/PLAN.md) / [中文](ai-world/PLAN.zh-CN.md), [docs](ai-world/docs/README.md) / [中文](ai-world/docs/README.zh-CN.md) and [task index](ai-world/plans/README.md) / [中文](ai-world/plans/README.zh-CN.md).
+- [Shared contracts](contracts/README.md) / [中文](contracts/README.zh-CN.md) — candidate and published contract entrypoints.
 - [AW README](automation-world/README.md) / [中文](automation-world/README.zh-CN.md) and [AW Plan](automation-world/PLAN.md) / [中文](automation-world/PLAN.zh-CN.md) — AW project roles, current tasks and acceptance records.
 - [AW documentation](automation-world/docs/README.md) / [中文](automation-world/docs/README.zh-CN.md) — runtime principles, design references and operation guides.
 - [FF tasks](automation-world/plans/README.md#field-flow-tasks) / [中文](automation-world/plans/README.zh-CN.md#field-flow-任务) — includes the [ARCH-TOOL-001 r2 baseline](automation-world/plans/ARCH-TOOL-001-field-flow-runner/spec.md) and its r1 history.
@@ -167,10 +173,8 @@ Database engine settings and YAML upload are deferred to `CA-CONFIG-001`.
 
 ## Tools entrypoints
 
-- `tools/lineage-audit/` — static source/route/model evidence scanner.
-- `tools/lineage-mapping-studio/` — local lineage evidence review UI.
-- `tools/plc/s7-virtual-plc/` — local read-only S7 simulator.
-- `tools/config/` — sanitized example contract only; site inputs stay outside the repository.
+- [Device Simulator](automation-world/device-simulator/README.md) / [中文](automation-world/device-simulator/README.zh-CN.md) — current simulator project. Its [runtime source](automation-world/device-simulator/runtime/) belongs to DS. Whether it replaces a DAA test scenario is verified separately.
+- The former root `tools/` is absent from the current tree. Historical task records keep the original paths.
 
 ## Documentation rules
 

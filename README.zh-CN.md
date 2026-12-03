@@ -8,13 +8,32 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 
 ```text
 .
-├── platform-world/ # Python/C# 后端、JavaScript 前端及部署
-├── automation-world/ # DAA、SMA、DS、CU 与 Field Flow Studio / 运行时
-├── tools/         # 独立的项目级工具
-├── contracts/     # 根目录 Core 跨运行时合同中心
-├── docs/          # 跨仓库与流程类长期文档
-└── plans/         # 架构决策与任务三文件
+├── platform-world/
+│   ├── backend-python/
+│   ├── backend-csharp/
+│   ├── frontend-javascript/
+│   ├── frontend-typescript/
+│   └── deployment/
+├── automation-world/
+│   ├── data-acquisition-agent/
+│   ├── semantic-mapping-agent/
+│   ├── device-simulator/
+│   ├── console-ui/
+│   ├── shared/
+│   ├── field-flow-studio/
+│   ├── field-flow-rust/
+│   ├── field-flow-python/
+│   ├── field-flow-csharp/
+│   └── field-flow-cpp/
+├── ai-world/
+├── contracts/
+├── docs/
+└── plans/
 ```
+
+- [Platform World（PW）](platform-world/README.zh-CN.md)有 Python 业务后端、独立的 C# Plan 学习切片、JavaScript 前端和部署配置。TypeScript 目录是文档占位。
+- [Automation World（AW）](automation-world/README.zh-CN.md)维护采集、映射、设备模拟器、共享 UI 与库、Field Flow Studio 和各运行时。Rust、Python、C# 有源码工程，C++ 只有规划文档。
+- [AI World（AIW）](ai-world/README.zh-CN.md)目前只有规划文档，Python 分析与流程方向见其 [PLAN](ai-world/PLAN.zh-CN.md)。
 
 项目仓库使用锁定的源码版本，并按同一垂直模块约定增加自己的模块。本仓库不包含项目业务页面、PLC 点表、客户数据、真实地址、凭据或构建产物。
 
@@ -30,13 +49,16 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 
 ## 运行边界
 
+三界的职责、流程实例与交换关系见[架构总图](ROADMAP.zh-CN.md#21-三界架构总图)。
+
 ```text
 frontend-javascript -> FastAPI 业务 API -> 所属业务数据库
-仅供历史参考：旧 control-agent -> 已退役的 Core 快照 / Projection
 PLC 或 DS -> DAA -> 本机 SQLite -> PW 采集 API（v2）
 HTTP GET 来源 -> SMA 语义映射 -> HTTP POST 目标 API
 Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验待进行）
 ```
+
+[Device Simulator](automation-world/device-simulator/README.zh-CN.md)提供受支持的模拟工况。它能否接替某个 DAA 联调工况，按该工况独立验证。图中上报和投递的受控范围见[根 PLAN](PLAN.zh-CN.md#三界计划)。
 
 当前源码合同包括 [PLC 事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md)与[设备、过程和表计 v2](contracts/published/http-api/equipment-observation-v2/README.zh-CN.md)。[PLC 事实 v1 合同](contracts/published/http-api/plc-facts-v1/README.zh-CN.md)记录已退役的 provider 及其历史范围。[Automation World README](automation-world/README.zh-CN.md)汇总 DAA 的 macOS 受控上报、SMA 的专用 dev GET→POST 验收及 Field Flow 的待验事项。
 
@@ -46,46 +68,26 @@ Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验�
 
 ## 本地验证
 
-```bash
-cd platform-world/backend-python
-uv sync
-uv run python -m compileall -q app core database projection scripts tests main.py build.py
-uv run pytest -q -m no_db
-
-cd ../frontend-javascript
-pnpm install
-pnpm build
-
-cd ../../automation-world/field-flow-studio
-cargo fmt --manifest-path src-tauri/Cargo.toml --check
-cargo test --manifest-path src-tauri/Cargo.toml --locked
-```
-
-这些命令只做源码/静态验证，不启动 Docker、不修改真实数据库、不连接 PLC，也不发布版本。运行时必须使用项目自有的环境文件和获批的非生产夹具。
+从 [PW 部署说明的源码验证顺序](platform-world/deployment/README.zh-CN.md#顺序)进入 Python 与 JavaScript 检查。AW 的验证与操作命令归各 [AW 工程入口](automation-world/README.zh-CN.md#独立工程与配置)。AIW 当前只有文档。
 
 ## 宿主机源码启动
 
-使用 database-only + `uv run run.py` + `pnpm dev` 时，按[宿主机源码初始化教程](platform-world/deployment/README.zh-CN.md#宿主机源码开发与-database-only)依次迁移、显式创建登录账号、启动应用。仅开启 bootstrap 配置不会创建账号。
+参照 [PW 宿主机源码开发](platform-world/deployment/README.zh-CN.md#宿主机源码开发与-database-only)，使用 [Python 后端](platform-world/backend-python/README.zh-CN.md)与 [JavaScript 前端](platform-world/frontend-javascript/README.zh-CN.md)的源码入口。
 
 ## Docker 表面
 
-`platform-world/deployment/docker-compose.dev.yml` 是固定 project name 为 `aiis-ics-arch-dev` 的源码开发栈：使用 MySQL `8.4.6`，通过 backend/frontend 源码 bind 支持热更新，以一次性 migration 服务执行迁移，并把 public default 均保持关闭的 bootstrap 放在需显式启用的 `bootstrap` profile。
-
+三套 Compose 的用途、工作目录和环境文件见 [PW 部署说明](platform-world/deployment/README.zh-CN.md)。
 
 ## 治理入口
 
-修改前先阅读 [AGENTS.md](AGENTS.md)。当前架构状态见 [PLAN.zh-CN.md](PLAN.zh-CN.md)，源码版本记录见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)。仓库保留 MIT [LICENSE](LICENSE) 及其中声明的 ownership；该事实不授权发布或 Release。长期项目文档由 [docs/](docs/README.zh-CN.md) 索引，其中包括[多项目开发指南](docs/multi-project-pm.md)；根目录 `contracts/` 继续作为 Core 合同中心。
+修改前阅读 [AGENTS.md](AGENTS.md)。[根 PLAN](PLAN.zh-CN.md)汇总跨界工作，[ROADMAP](ROADMAP.zh-CN.md)记录职责与路线，[CHANGELOG](CHANGELOG.zh-CN.md)记录源码版本。[contracts/](contracts/README.zh-CN.md)索引共享契约，[docs/](docs/README.zh-CN.md)索引长期文档。仓库保留 MIT [LICENSE](LICENSE) 及其中声明的 ownership，发布权限依独立审批。
 
 ## 单机部署
 
-`platform-world/deployment/docker-compose.database-only.yml` 提供独立 MySQL `8.4.6`，供宿主机源码或 prod 使用。`platform-world/deployment/docker-compose.prod.yml` 运行镜像内源码的 backend 与 Nginx，前端只读挂载宿主机预构建的 `platform-world/frontend-javascript/dist`；数据库位于该 Compose 项目外。当前统一使用 dev、database-only、prod 三个入口，命令必须通过 `-f` 显式选择。
-
-环境文件、准备步骤、显式迁移、账号初始化、重启和排障见[初始化与部署说明](platform-world/deployment/README.zh-CN.md#单机部署)。配置校验通过不代表已完成运行部署。
+环境准备、显式迁移、账号初始化、重启与排障见 [PW 单机部署](platform-world/deployment/README.zh-CN.md#单机部署)。配置解析为静态证据，部署结果按实际目标验证。
 
 独立的 [C# Plan 首期学习切片](platform-world/backend-csharp/README.zh-CN.md)直接写 MySQL，仅三个 API、无登录，不替代 Python；QA2已通过，实际证据与待Human Owner最终验收的状态归 [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/tasks.md)。
 
 ## Automation World
 
 运行原理与操作入口见 [AW 工程文档](automation-world/docs/README.zh-CN.md)，Studio 与各运行时见 [Field Flow 用户手册](automation-world/docs/field-flow-user-guide.zh-CN.md)，当前验证和验收见 [AW 计划](automation-world/PLAN.zh-CN.md)。
-
-[Platform World](platform-world/README.zh-CN.md)

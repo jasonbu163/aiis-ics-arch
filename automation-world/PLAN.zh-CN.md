@@ -4,6 +4,7 @@
 
 | Task ID | 状态 | 规格 | 最新事实 / 下一 gate |
 | --- | --- | --- | --- |
+| ARCH-AW-010 | r3 `owner_accepted` · r2 `qa_blocked`（历史） | [r3 验证方法修订](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) | 正式候选通过独立锁定离线编译、测试枚举和 AC01–AC04 核对，Human Owner 于 2026-12-03 最终验收。 [最终验收](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |
 | ARCH-PLC-002 | owner_accepted | [r1 导出命名与反馈](plans/ARCH-PLC-002-plc-json-export-feedback/spec.md) | QA2 通过回执返修复验，Human Owner 已验收 r1，见 [checklist](plans/ARCH-PLC-002-plc-json-export-feedback/checklist.md)。 |
 | ARCH-PLC-001 | `qa_passed`（r8 文档）；r7 `owner_approved` | [r8 双向设计（收尾）](plans/ARCH-PLC-001-shared-plc-point-json/spec.md) | Human Owner 已批准保留旧版本的测试路径；已批准的 r6 保留。本次文档复核通过，待 Human Owner 最终验收。 |
 | DS-005 | `qa_passed`（r3 文档）；r2 `qa_blocked` | [r3 双向 JSON（收尾）](device-simulator/plans/DS-005-plc-json-bidirectional/spec.md) | QA2：父设计的往返证据未闭合，见 [checklist](device-simulator/plans/DS-005-plc-json-bidirectional/checklist.md)。本次文档复核通过，待 Human Owner 最终验收。 |

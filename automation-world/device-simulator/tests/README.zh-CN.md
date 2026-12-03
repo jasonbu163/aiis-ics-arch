@@ -1,5 +1,7 @@
 # 产品验证
 
+下文的 r5 命令和角色目录记录 ARCH-AW-005 r5 专用验证工况。非默认 `test-automation` feature、固定 owned manifest 和 `ds-test-host` 均归该工况。日常产品启动与使用见 [DS 使用手册](../USER_GUIDE.zh-CN.md)。
+
 [获批 r5 spec](../../../plans/ARCH-AW-005-ds-g0-prototype-validation/spec.md) 定义全部阈值和精确来源/依赖闭集。[tasks](../../../plans/ARCH-AW-005-ds-g0-prototype-validation/tasks.md) 区分实际 DEV、独立 Verification 与最终接受。测试使用自有合成 profile，不操作 DAA 应用数据库或真实 PLC。
 
 在 DS 目录使用正式 Python 3.9 stdlib 入口，显式提供根路径与角色：
