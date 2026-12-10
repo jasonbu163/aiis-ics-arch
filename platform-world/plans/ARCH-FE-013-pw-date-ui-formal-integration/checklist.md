@@ -1,8 +1,10 @@
-Task ID: ARCH-FE-013  
-Revision: r1  
-Owner Role: Verification  
-Workflow Mode: STD  
-Status: qa_passed
+Task ID: ARCH-FE-013
+Revision: r1
+Owner Role: QA / Verification
+Allowed Writers: QA / Verification, Human Owner
+Workflow Mode: STD
+Status: owner_accepted
+Handoff: Human Owner 已完成 ARCH-FE-013 r1 最终验收，按 STD 收尾。
 
 # 正式 PW 日期与侧栏独立复验
 
@@ -28,3 +30,16 @@ Status: qa_passed
 ## 交接与资源
 
 独立结论为 **qa_passed**，AC01–AC06 均通过，无阻塞。交 Human Owner 在现有 5190 完成最终验收。QA 的本地 55413 夹具与 Chrome 测试进程已关闭，55413 无监听。保留 qa/ 的证据、脚本、截图和独立构建及 dev/ 的原件与补丁至最终验收和回退需求解除。5190、8000、55408 和原有数据库服务由原任务继续管理。
+
+## Human Owner 最终验收
+
+2026-12-10（Asia/Shanghai），Human Owner 明确确认「ARCH-FE-013 r1 验收通过，按 STD 收尾。」最终状态为 `owner_accepted`。验收依据为 2026-12-09 独立 Verification 对 AC01–AC06 的 `qa_passed` 结论。本次仅登记 Owner 决定，沿用上文当日实测结果。
+
+| 验收记录 | SHA-256 |
+| --- | --- |
+| 验收前原始 checklist.md | `89c66cc5c36e0623583eac217e8c18eaa62c5c9d97b2687235fc3e2a09771e45` |
+| r1 spec.md | `f4e760884a32d5b1625f09a3058f7b785713ce5096d9e92a7996edd8cbc452b4` |
+| r1 tasks.md | `3e7abd4e92647ac6af091049151fe36996ed63b7cfd6d3d3666e6a350e68a80f` |
+| 独立 QA 正式构建 manifest | `5efaaec3f51c5e36e521813d2cfe0f43228a86e01129ad634d350e3dbf01e098` |
+
+原独立 QA 已按[逐文件 SHA-256 清单](../../../.local/ARCH-FE-013/dev/sha256.json)核对全部 25 个获批路径。验收前的三份任务原件及其指纹保存在[归档目录](../../../.local/ARCH-FE-013/closeout/before-owner-acceptance/)。
