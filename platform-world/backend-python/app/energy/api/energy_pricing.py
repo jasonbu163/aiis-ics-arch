@@ -1,9 +1,10 @@
-"""能源动态单价 API，沿用价格权限并独立校验项目配置管理员。"""
+"""能源动态单价 API，提供受权限保护的 Web 路由和可信内网集成路由。"""
+import re
 from typing import Annotated, Generic, TypeVar
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, field_serializer
+from pydantic import BaseModel, field_serializer, field_validator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.energy.api import energy_price
@@ -33,6 +34,16 @@ class PricingResponse(ResponseModel, Generic[T]):
         return [item.model_dump(mode="json", by_alias=True) for item in data]
 
 
+class IntegrationPricingHourWrite(PricingHourWrite):
+    @field_validator("observed_at", mode="before")
+    @classmethod
+    def validate_observed_at(cls, value):
+        # fromisoformat 会把 60–99 分钟进位，外部入口须在解析前拒绝。
+        if isinstance(value, str) and re.search(r"[+-][0-9]{2}:[6-9][0-9]$", value):
+            raise ValueError("invalid_observed_at")
+        return super().validate_observed_at(value)
+
+
 class PricingRoute(energy_price.PriceRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
@@ -51,6 +62,8 @@ router = APIRouter(
     prefix="/energy/pricing", tags=["Energy"], route_class=PricingRoute,
     responses={401: {"description": "Authentication required"}, 403: {"description": "Permission denied"}},
 )
+integration_router = APIRouter(prefix="/integration/energy/pricing", tags=["Energy"], route_class=PricingRoute)
+
 PriceReader = Annotated[User, Depends(require_permissions("energy-price-read"))]
 PriceWriter = Annotated[User, Depends(require_permissions("energy-price-manage"))]
 Admin = Annotated[User, Depends(get_current_active_admin)]
@@ -95,3 +108,32 @@ async def hours(
 async def save_hour(payload: PricingHourWrite, db: DB, actor: PriceWriter):
     observed = energy_price.observed_time(payload.observed_at, energy_price.utc_now())
     return PricingResponse[PricingHour](data=await service.save_hour(db, payload, actor.username, observed))
+
+
+@integration_router.get(
+    "/current", response_model=PricingResponse[list[CurrentPrice]],
+    summary="Public — Get current energy prices", openapi_extra={"security": []},
+)
+async def integration_current(db: DB):
+    return PricingResponse[list[CurrentPrice]](data=await service.current_prices(db, energy_price.utc_now()))
+
+
+@integration_router.get(
+    "/hours", response_model=PricingResponse[PricingPage],
+    summary="Public — Get hourly energy price history", openapi_extra={"security": []},
+)
+async def integration_hours(
+    request: Request, db: DB, date: str | None = None,
+    page: int = Query(1, ge=1), page_size: int = Query(24, alias="pageSize", ge=1, le=100),
+):
+    day = energy_price.history_day(request, date)
+    return PricingResponse[PricingPage](data=await service.price_history(db, page, page_size, day))
+
+
+@integration_router.post(
+    "/hours", response_model=PricingResponse[PricingHour],
+    summary="Public — Write hourly energy prices", openapi_extra={"security": []},
+)
+async def integration_save_hour(payload: IntegrationPricingHourWrite, db: DB):
+    observed = energy_price.observed_time(payload.observed_at, energy_price.utc_now())
+    return PricingResponse[PricingHour](data=await service.save_hour(db, payload, "integration", observed))

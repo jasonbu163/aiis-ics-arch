@@ -1,0 +1,5 @@
+{
+  "task": "ARCH-FE-014",
+  "acceptance_scope": "本地双语 DESIGN 清退，通用规则由共享前端规范承接。AC01–AC05 独立复核通过。",
+  "report_summaries": {}
+}

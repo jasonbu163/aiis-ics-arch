@@ -1,0 +1,447 @@
+--- a/platform-world/docs/generic-plan-performance-guide.md
++++ b/platform-world/docs/generic-plan-performance-guide.md
+@@ -32,7 +32,7 @@
+ | Configure Performance local fields | Performance Management sidebar → Local Field Management | Performance only |
+ | Configure shared fields | Shared Field Management under either module | The same standalone page and configuration |
+ 
+-Each list has a title and actions, a filter area, and a table with pagination. Filter by task number, target, production status, or creation time. The starting creation time is inclusive; the ending time is exclusive. Scroll horizontally for wide tables and drag header boundaries to resize columns. Each table's reset action changes a local display preference only. The title help explains the business time zone and time meanings.
++Each list has a title and actions, a filter area, and a table with pagination. Filter by task number, target, production status, or creation time. The creation time filter accepts either bound on its own. Results include the selected start and end times. Scroll horizontally for wide tables and drag header boundaries to resize columns. Each table's reset action changes a local display preference only. The title help explains the business time zone and time meanings.
+ 
+ To create a Plan manually, select “New plan” on the Plan List, enter a task number and any editable values, and save. Open a row or select “Details” to inspect one record. Editing depends on the account, field scope, and edit switches. The Performance list has no manual creation button: the integration API creates or updates Performance. An authorized user may edit existing manual Performance fields and remarks.
+ 
+--- a/platform-world/docs/generic-plan-performance-guide.zh-CN.md
++++ b/platform-world/docs/generic-plan-performance-guide.zh-CN.md
+@@ -32,7 +32,7 @@
+ | 设置实绩本地字段 | 实绩管理侧栏 → 本地字段管理 | 仅实绩 |
+ | 设置共享字段 | 任一模块侧栏 → 共享字段管理 | 同一个独立页面、同一份配置 |
+ 
+-页面分为标题与操作、查询条件、列表与分页三部分。可以按任务号、目标、生产状态和创建时间查询；创建时间起点包含、终点不包含。表格过宽时横向滚动，拖动表头边界可调整列宽；每张表的恢复列宽只调整本机显示。创建、更新、采样时间的含义可看标题旁的问号提示。
++页面分为标题与操作、查询条件、列表与分页三部分。可以按任务号、目标、生产状态和创建时间查询。创建时间可只填一端，查询范围包含所选的起止时刻。表格过宽时横向滚动，拖动表头边界可调整列宽；每张表的恢复列宽只调整本机显示。创建、更新、采样时间的含义可看标题旁的问号提示。
+ 
+ 人工建计划时，在计划列表点击“新建计划”，填写任务号及需要提交的可编辑字段后保存。点击列表行或“详情”查看单条；能编辑的字段按账号权限、字段组和编辑开关决定。实绩列表没有人工新建实绩按钮，生产信息由实绩集成接口创建或更新；已有实绩可在有权限时编辑人工字段和备注。
+ 
+--- a/platform-world/frontend-javascript/DESIGN.md
++++ b/platform-world/frontend-javascript/DESIGN.md
+@@ -56,11 +56,8 @@
+ - Center header and row selection checkboxes horizontally and vertically in their cells. Tint the entire selected row with a subtle primary color, including pinned columns, so selection stays visible in both themes and on hover. Checkboxes that edit Boolean fields indicate state on the control itself. [Shared styles](src/styles/theme.css) · [Field management selection column](src/app/plan/views/shared-fields/index.vue)
+ - Pair Search and Reset for standard filters. Search applies the current criteria, and Reset restores the page defaults and updates results. Local tools and readouts can stand on their own.
+ - Keep filters and actions on one row when the card has room. When space runs out, prefer to wrap the last filter group together with Search and Reset. Keep the start and end of a time range grouped. Align the button pair to the right and with the top and bottom edges of the controls in the same row. Allow further wrapping at the controls’ minimum usable widths.
+-- Match date range wording to the time field, precision, and bounds the page’s endpoint uses. Keep a short boundary hint beside the field label for empty, partially filled, and fully filled ranges.
+-  - For an inclusive start and an exclusive end at exact times, show “Start included, end excluded” beside the label. Use “Start (inclusive)” and “End (exclusive)” as placeholders.
+-  - For two inclusive bounds at exact times, show “Start and end included” beside the label. Use “Start (inclusive)” and “End (inclusive)” as placeholders.
+-  - For inclusive calendar dates, show “End date included” beside the label. Use “Start date” and “End date” as placeholders. The selected end date is included in full.
+-- Acquisition History, Plan, Performance, and Task Quality use the Ant Design Vue `RangePicker` for Shanghai time. Display the inclusive start and exclusive end to the second in one control. Plan, Performance, and Task Quality accept either bound on its own. Acquisition History requires both bounds for a range of up to seven days and searches recent samples when both fields are clear. [Acquisition History](src/app/acquisition-data/views/history/index.vue) · [Plan and Performance](src/app/plan/components/TaskPage.vue) · [Task Quality](src/app/quality/views/results/QualityList.vue)
++- Use “Start” and “End” for range placeholders. The field label identifies the business field and whether it represents a date or a time. Display Shanghai times to the second and include both exact bounds. A calendar range includes the entire end date. For single-value pickers, use “Select month”, “Select date”, or “Select date and time”. State the behavior of an empty field next to its label or in the field help.
++- Acquisition History, Plan, Performance, and Task Quality use the Ant Design Vue `RangePicker`. Plan, Performance, and Task Quality accept either bound on its own. The four pages send `endInclusive=true` when an end time is present. Acquisition History accepts equal bounds, requires both bounds for a range of up to and including seven days, and searches the latest 50 samples when both fields are clear. [Acquisition History](src/app/acquisition-data/views/history/index.vue) · [Plan and Performance](src/app/plan/components/TaskPage.vue) · [Task Quality](src/app/quality/views/results/QualityList.vue)
+ - In a two-row Stop Records toolbar, the first row contains line code, status, source, and shift. Start the second row with stop type and a wider business time range, with Search and Reset on the right.
+ - Place pagination directly below the table, aligned left. Show the total, page navigation, and page size in that order, including when controls wrap. If enabled, put the page jump inside the navigation group before the size selector. Keep each page’s sizes and omit the selector where size changes are unavailable. Empty results retain the same controls and disable unavailable navigation. [Shared pagination](src/components/common/PwPagination.vue)
+ - Choose page sizes and the default according to the business needs. The maintenance records lists provide 10, 20, 50, and 100 rows per page, with 20 as the default. [Maintenance records pagination](src/app/maintenance/views/RecordsPage.vue)
+--- a/platform-world/frontend-javascript/DESIGN.zh-CN.md
++++ b/platform-world/frontend-javascript/DESIGN.zh-CN.md
+@@ -56,11 +56,8 @@
+ - 表格选择列的表头和行复选框在单元格内水平、垂直居中。选中记录时整行使用浅主色背景，固定列与数据列一致，明暗主题和悬停时均能辨认。用于编辑布尔字段的复选框只更新控件自身的状态。 [公共样式](src/styles/theme.css) · [字段管理选择列](src/app/plan/views/shared-fields/index.vue)
+ - 常规筛选配对使用「查询」「重置」。查询应用当前条件，重置恢复页面默认条件并更新结果。局部工具和只读信息可按用途单独展示。
+ - 可用宽度充足时筛选和操作保持一行。宽度不足时优先让末组筛选与「查询」「重置」一起换行，起止时间保持同组。两个按钮成组靠右，与同排控件上下缘对齐。更窄时按控件的最小可用宽度继续换行。
+-- 日期范围文案以页面接口实际使用的时间字段、精度和查询边界为准。筛选字段标题旁常驻简短说明，输入框为空、只填一端或选满两端时都可见。
+-  - 按时间点筛选且起点含、终点不含时，标题旁显示「含起点，不含终点」，空框使用「开始（含）」「结束（不含）」。
+-  - 按时间点筛选且两端均含时，标题旁显示「起止均含」，空框使用「开始（含）」「结束（含）」。
+-  - 按自然日筛选且两端日期均含时，标题旁显示「含结束当天」，空框使用「开始日期」「结束日期」。所选结束日期当天包含在查询范围内。
+-- 采集历史、计划、实绩和任务质量使用 Ant Design Vue 的 `RangePicker`，在同一框内输入上海时间的起点（含）和终点（不含），显示到秒。计划、实绩和任务质量允许只填一端。采集历史要求两端齐全且跨度在七天内，清空后查询最近样本。 [采集历史](src/app/acquisition-data/views/history/index.vue) · [计划与实绩](src/app/plan/components/TaskPage.vue) · [任务质量](src/app/quality/views/results/QualityList.vue)
++- 范围控件统一显示「开始」和「结束」，字段标题说明业务含义及日期或时间。上海时间范围显示到秒，查询包含所选的两个精确时刻。按自然日筛选时包含整个结束日。单值控件按用途使用「选择月份」「选择日期」或「选择日期和时间」。留空的默认行为写在字段标题旁或字段说明中。
++- 采集历史、计划、实绩和任务质量使用 Ant Design Vue 的 `RangePicker`。计划、实绩和任务质量允许只填一端。四页在有结束时间时传 `endInclusive=true`。采集历史要求两端齐全，允许查询同一时刻，跨度最长七天（含七天），清空后查询最近 50 条样本。 [采集历史](src/app/acquisition-data/views/history/index.vue) · [计划与实绩](src/app/plan/components/TaskPage.vue) · [任务质量](src/app/quality/views/results/QualityList.vue)
+ - 以停机实绩为例，两行布局的首行是产线编码、状态、来源和班次。次行从左侧排列停机类型和较宽的业务时间范围，右侧放查询和重置。
+ - 分页紧跟表格并与左缘对齐，依次排列总条数、翻页、每页条数，换行时保持同一顺序。已启用的跳页归翻页组，位于每页条数之前。保留各页原有档位，固定页长的场景省略档位选择。空表保留相同控件，禁用不可用的翻页动作。 [共享分页](src/components/common/PwPagination.vue)
+ - 每页条数的档位和默认值按业务需要选择。维保记录列表提供 10、20、50、100 条/页，默认 20 条/页。 [维保记录列表分页](src/app/maintenance/views/RecordsPage.vue)
+--- a/platform-world/frontend-javascript/src/app/acquisition-data/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/acquisition-data/locales/en-US.json
+@@ -64,7 +64,7 @@
+   "retention": "Raw values are retained for up to three Shanghai calendar months; query visibility may end 24 hours before the physical deletion limit, at the earliest point cutoff in the sample.",
+   "timeRange": "Acquisition time range (Shanghai)",
+   "recentHistory": "Latest 50 samples",
+-  "invalidRange": "Enter both start and end times. The end must be after the start and the interval cannot exceed 7 days.",
++  "invalidRange": "Enter both start and end times. The end must be at or after the start, within 7 days.",
+   "detail": "Sample detail",
+   "close": "Close",
+   "columns": {
+--- a/platform-world/frontend-javascript/src/app/acquisition-data/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/acquisition-data/locales/zh-CN.json
+@@ -64,7 +64,7 @@
+   "retention": "原值最多保留三个上海自然月；查询可能在物理清除上限前 24 小时截止，以样本中最早截止的点为准。",
+   "timeRange": "采集时间范围（上海）",
+   "recentHistory": "最近 50 条采集样本",
+-  "invalidRange": "请同时填写开始和结束时间。结束时间须晚于开始时间，跨度不超过 7 天。",
++  "invalidRange": "请同时填写开始和结束时间。结束时间须等于或晚于开始时间，跨度不超过 7 天。",
+   "detail": "样本详情",
+   "close": "关闭",
+   "columns": {
+--- a/platform-world/frontend-javascript/src/app/acquisition-data/views/history/index.vue
++++ b/platform-world/frontend-javascript/src/app/acquisition-data/views/history/index.vue
+@@ -36,13 +36,12 @@
+             </a-select>
+           </a-form-item>
+           <div class="filter-tail">
+-            <a-form-item class="filter-range" html-for="acquisition-history-range"
+-              :label="$t('common.rangeLabel', { label: $t('acquisition-data.timeRange'), boundary: $t('common.rangeBoundaryHalfOpen') })"
++            <a-form-item class="filter-range" :label="$t('acquisition-data.timeRange')" html-for="acquisition-history-range"
+               @input.capture="captureRangeInput" @keydown.enter.capture="submitTypedRange" @keydown.esc.capture="typedRange = null">
+               <a-range-picker id="acquisition-history-range" :value="range" @update:value="updateRange"
+                 value-format="YYYY-MM-DD HH:mm:ss" format="YYYY-MM-DD HH:mm:ss"
+                 :show-time="true" :allow-empty="[true, true]" :separator="'–'"
+-                :placeholder="[$t('common.rangeStartInclusive'), $t('common.rangeEndExclusive')]" />
++                :placeholder="[$t('common.rangeStart'), $t('common.rangeEnd')]" />
+             </a-form-item>
+             <div class="filter-actions table-actions">
+               <ActionButton variant="primary" :disabled="optionsState !== 'ready' || !options.length" :loading="state === 'loading'" html-type="submit">{{ $t('common.search') }}</ActionButton>
+@@ -193,15 +192,15 @@
+   const start = shanghaiInputToRfc3339(from)
+   const end = shanghaiInputToRfc3339(to)
+   const span = Date.parse(end) - Date.parse(start)
+-  if (!start || !end || !(span > 0 && span <= 7 * 24 * 60 * 60 * 1000)) {
+-    if (typedRange && (!start || !end || span > 0)) {
++  if (!start || !end || !(span >= 0 && span <= 7 * 24 * 60 * 60 * 1000)) {
++    if (typedRange && (!start || !end || span >= 0)) {
+       range.value = [start ? from : null, end ? to : null]
+     }
+     state.value = 'invalid'
+     return
+   }
+   updateRange([from, to])
+-  submitted.value = { ...selection(), from: start, to: end }
++  submitted.value = { ...selection(), from: start, to: end, endInclusive: true }
+   return loadHistory()
+ }
+ function resetFilters() {
+--- a/platform-world/frontend-javascript/src/app/auxiliary/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/auxiliary/locales/en-US.json
+@@ -27,7 +27,8 @@
+     "leader": "Leader",
+     "members": "Members",
+     "phone": "Phone",
+-    "monthSelect": "Select Month",
++    "month": "Month",
++    "monthSelect": "Select month",
+     "dayShiftTime": "08:00-20:00",
+     "nightShiftTime": "20:00-08:00",
+     "dayShiftLeader": "Day Shift Leader",
+--- a/platform-world/frontend-javascript/src/app/auxiliary/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/auxiliary/locales/zh-CN.json
+@@ -27,6 +27,7 @@
+     "leader": "班长",
+     "members": "人数",
+     "phone": "联系电话",
++    "month": "月份",
+     "monthSelect": "选择月份",
+     "dayShiftTime": "08:00-20:00",
+     "nightShiftTime": "20:00-08:00",
+--- a/platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue
++++ b/platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue
+@@ -16,7 +16,7 @@
+         <div class="shift-filter-column">
+           <BaseCard class="month-filter-card" :title="$t('auxiliary.shift.monthFilter')" compact>
+             <a-form class="month-filter-form pw-card-tools" layout="vertical" @submit.prevent="queryMonth">
+-              <a-form-item :label="$t('auxiliary.shift.monthSelect')">
++              <a-form-item :label="$t('auxiliary.shift.month')">
+                 <a-date-picker picker="month" :allow-clear="false" :placeholder="$t('auxiliary.shift.monthSelect')" value-format="YYYY-MM" v-model:value="monthDraft" />
+               </a-form-item>
+               <div class="month-filter-actions table-actions">
+@@ -171,7 +171,7 @@
+           <h3>{{ $t('auxiliary.shift.schedule') }}</h3>
+           <div class="dialog-form-grid">
+             <a-form-item :label="$t('auxiliary.shift.date')">
+-              <a-date-picker value-format="YYYY-MM-DD" :placeholder="$t('common.pleaseSelect')" :disabled="Boolean(shiftForm.id)" v-model:value="shiftForm.date" />
++              <a-date-picker value-format="YYYY-MM-DD" :placeholder="$t('common.selectDate')" :disabled="Boolean(shiftForm.id)" v-model:value="shiftForm.date" />
+             </a-form-item>
+             <a-form-item :label="$t('auxiliary.shift.dayShiftGroup')">
+               <a-select :placeholder="$t('common.pleaseSelect')" v-model:value="shiftForm.dayLeader">
+@@ -215,23 +215,23 @@
+           <div class="dialog-form-grid">
+             <a-form-item :label="$t('auxiliary.shift.dayShift')">
+               <div class="time-range">
+-                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.dayShiftStart" />
+-                <span class="time-separator">-</span>
+-                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.dayShiftEnd" />
++                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.dayShiftStart" :placeholder="$t('common.rangeStart')" />
++                <span class="time-separator">–</span>
++                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.dayShiftEnd" :placeholder="$t('common.rangeEnd')" />
+               </div>
+             </a-form-item>
+             <a-form-item v-if="ruleForm.shiftMode === 'three_shift'" :label="$t('auxiliary.shift.middleShift')">
+               <div class="time-range">
+-                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.middleShiftStart" />
+-                <span class="time-separator">-</span>
+-                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.middleShiftEnd" />
++                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.middleShiftStart" :placeholder="$t('common.rangeStart')" />
++                <span class="time-separator">–</span>
++                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.middleShiftEnd" :placeholder="$t('common.rangeEnd')" />
+               </div>
+             </a-form-item>
+             <a-form-item :label="$t('auxiliary.shift.nightShift')">
+               <div class="time-range">
+-                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.nightShiftStart" />
+-                <span class="time-separator">-</span>
+-                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.nightShiftEnd" />
++                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.nightShiftStart" :placeholder="$t('common.rangeStart')" />
++                <span class="time-separator">–</span>
++                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.nightShiftEnd" :placeholder="$t('common.rangeEnd')" />
+               </div>
+             </a-form-item>
+           </div>
+--- a/platform-world/frontend-javascript/src/app/energy/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/energy/locales/en-US.json
+@@ -223,7 +223,7 @@
+     "updateTime": "Update Time",
+     "operator": "Operator",
+     "historyDate": "History date",
+-    "historyLatest": "Latest record",
++    "historyDateFilter": "History date (blank for latest)",
+     "add": "Add prices",
+     "observedAt": "Recorded at (Shanghai time)",
+     "hourStart": "Hour",
+--- a/platform-world/frontend-javascript/src/app/energy/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/energy/locales/zh-CN.json
+@@ -223,7 +223,7 @@
+     "updateTime": "更新时间",
+     "operator": "操作人",
+     "historyDate": "历史日期",
+-    "historyLatest": "最近一条记录",
++    "historyDateFilter": "历史日期（留空查最近一条）",
+     "add": "新增单价",
+     "observedAt": "记录时间（上海时区）",
+     "hourStart": "小时归属",
+--- a/platform-world/frontend-javascript/src/app/energy/views/consumption.vue
++++ b/platform-world/frontend-javascript/src/app/energy/views/consumption.vue
+@@ -34,11 +34,10 @@
+           </a-select>
+         </a-form-item>
+         <div class="energy-time-actions">
+-          <a-form-item class="energy-time-range" @input.capture="typeRange" :help="rangeError"
+-            :label="t('common.rangeLabel', { label: t('energy.observation.historyTimeRange'), boundary: t('common.rangeBoundaryInclusive') })">
++          <a-form-item class="energy-time-range" :label="t('energy.observation.historyTimeRange')" @input.capture="typeRange" :help="rangeError">
+             <a-range-picker value-format="YYYY-MM-DD HH:mm:ss" format="YYYY-MM-DD HH:mm:ss" :value="range"
+               @update:value="commitRange" :show-time="true" :separator="'–'" @calendar-change="pickRange"
+-              :placeholder="[t('common.rangeStartInclusive'), t('common.rangeEndInclusive')]" />
++              :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]" />
+           </a-form-item>
+           <a-form-item class="energy-filter-actions">
+             <div class="table-actions">
+--- a/platform-world/frontend-javascript/src/app/energy/views/price.vue
++++ b/platform-world/frontend-javascript/src/app/energy/views/price.vue
+@@ -23,8 +23,8 @@
+       </section>
+       <BaseCard class="price-history-card" :title="t('energy.price.history')" compact>
+         <a-form class="price-history-filter pw-card-tools" layout="vertical" @submit.prevent="queryHistory">
+-          <a-form-item :label="t('energy.price.historyDate')">
+-            <a-date-picker value-format="YYYY-MM-DD" :placeholder="t('energy.price.historyLatest')" :aria-label="t('energy.price.historyDate')" v-model:value="historyDateDraft" allow-clear />
++          <a-form-item :label="t('energy.price.historyDateFilter')">
++            <a-date-picker value-format="YYYY-MM-DD" :placeholder="t('common.selectDate')" :aria-label="t('energy.price.historyDate')" v-model:value="historyDateDraft" allow-clear />
+           </a-form-item>
+           <div class="price-history-filter-actions table-actions">
+             <ActionButton variant="primary" html-type="submit" :loading="historyLoading">{{ t('common.search') }}</ActionButton>
+@@ -65,8 +65,8 @@
+         <section class="dialog-section">
+           <h3 class="dialog-section__title">{{ tr('recordInfo') }}</h3>
+           <div class="dialog-form-grid">
+-            <a-form-item :label="t('energy.price.observedAt')">
+-              <a-date-picker value-format="YYYY-MM-DDTHH:mm:ss" :placeholder="t('energy.price.serverTimeHint')" v-model:value="observedAt" allow-clear :show-time="true" input-read-only />
++            <a-form-item :label="t('energy.price.observedAt')" :extra="t('energy.price.serverTimeHint')">
++              <a-date-picker value-format="YYYY-MM-DDTHH:mm:ss" format="YYYY-MM-DD HH:mm:ss" :placeholder="t('common.selectDateTime')" v-model:value="observedAt" allow-clear :show-time="true" input-read-only />
+             </a-form-item>
+             <a-form-item :label="t('energy.price.remark')">
+               <a-input :maxlength="2000" v-model:value="remark" @update:value="remarkTouched = true" allow-clear />
+--- a/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue
++++ b/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue
+@@ -23,9 +23,9 @@
+       </label>
+       <div class="record-filter-tail" :class="{ 'record-filter-tail--history': isHistory }">
+         <label v-if="isHistory" class="record-toolbar__range pw-card-tool-field">
+-          <span class="pw-card-tool-label">{{ t('common.rangeLabel', { label: tr('sampledAt'), boundary: t('common.rangeBoundaryInclusive') }) }}</span>
++          <span class="pw-card-tool-label">{{ tr('sampledAt') }}</span>
+           <a-range-picker value-format="YYYY-MM-DD HH:mm:ss" format="YYYY-MM-DD HH:mm:ss" v-model:value="range"
+-            :show-time="true" :separator="'–'" :placeholder="[t('common.rangeStartInclusive'), t('common.rangeEndInclusive')]" />
++            :show-time="true" :separator="'–'" :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]" />
+         </label>
+         <div class="record-filter-actions pw-card-tool-field">
+           <div class="table-actions">
+--- a/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
+@@ -101,6 +101,7 @@
+     "sourceWeb": "Web",
+     "source": "Source",
+     "timeRange": "Business time",
++    "maintenanceDateRange": "Maintenance date range",
+     "timeHelpLabel": "Business time help",
+     "timeHelp": {
+       "stop": "Times use Shanghai time (UTC+08:00). The filter uses the stop start time.",
+--- a/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
+@@ -101,6 +101,7 @@
+     "sourceWeb": "网页",
+     "source": "来源",
+     "timeRange": "业务时间",
++    "maintenanceDateRange": "保养日期范围",
+     "timeHelpLabel": "业务时间说明",
+     "timeHelp": {
+       "stop": "时间采用上海时间（UTC+08:00），按停机开始时间筛选。",
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue
+@@ -39,11 +39,10 @@
+             </a-select>
+           </a-form-item>
+           <div class="filter-time-actions">
+-            <a-form-item class="filter-time"
+-              :label="t('common.rangeLabel', { label: label('timeRange'), boundary: t(isLog ? 'common.rangeBoundaryWholeDays' : 'common.rangeBoundaryInclusive') })">
++            <a-form-item class="filter-time" :label="label(isLog ? 'maintenanceDateRange' : 'timeRange')">
+               <a-range-picker :value-format="config.time === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" v-model:value="draftRange"
+-                :show-time="(config.time === 'date' ? 'daterange' : 'datetimerange').startsWith(&quot;datetime&quot;)"
+-                :placeholder="isLog ? [t('common.rangeStartDate'), t('common.rangeEndDate')] : [t('common.rangeStartInclusive'), t('common.rangeEndInclusive')]" />
++                :show-time="config.time === 'datetime'" :separator="'–'"
++                :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]" />
+             </a-form-item>
+             <div class="pw-card-tool-field filter-actions">
+               <div class="table-actions">
+@@ -117,7 +116,8 @@
+               <a-select v-else-if="choices(type).length" v-model:value="form[key]" :allow-clear="!required">
+                 <a-select-option v-for="[value, text] in choices(type)" :key="value" :value="value">{{ text }}</a-select-option>
+               </a-select>
+-              <a-date-picker v-else-if="type === 'datetime' || type === 'date'" :value-format="type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" v-model:value="form[key]" :show-time="type === &quot;datetime&quot;" />
++              <a-date-picker v-else-if="type === 'datetime' || type === 'date'" :value-format="type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" v-model:value="form[key]"
++                :show-time="type === 'datetime'" :placeholder="t(type === 'date' ? 'common.selectDate' : 'common.selectDateTime')" />
+               <a-input-number v-else-if="type === 'integer'" :precision="0" :min="1" v-model:value="form[key]" />
+               <a-input v-else :maxlength="limits[key]" v-model:value="form[key]" />
+             </a-form-item>
+--- a/platform-world/frontend-javascript/src/app/monitor/views/observations/curves.vue
++++ b/platform-world/frontend-javascript/src/app/monitor/views/observations/curves.vue
+@@ -22,11 +22,10 @@
+           <a-auto-complete :options="taskOptions" :filter-option="false" @keydown.enter.prevent :placeholder="tr('chooseHistoryTask')" v-model:value="draft.taskNo" @update:value="editTask" allow-clear />
+         </a-form-item>
+         <div class="curve-time-actions">
+-          <a-form-item class="curve-time-range" @input.capture="typeRange" :help="formError"
+-            :label="t('common.rangeLabel', { label: tr('historyTimeRange'), boundary: t('common.rangeBoundaryInclusive') })">
++          <a-form-item class="curve-time-range" :label="tr('historyTimeRange')" @input.capture="typeRange" :help="formError">
+             <a-range-picker value-format="YYYY-MM-DD HH:mm:ss" format="YYYY-MM-DD HH:mm:ss" v-model:value="draft.range"
+               @update:value="editRange" :show-time="true" :separator="'–'" @calendar-change="pickRange"
+-              :placeholder="[t('common.rangeStartInclusive'), t('common.rangeEndInclusive')]" />
++              :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]" />
+           </a-form-item>
+           <a-form-item class="curve-filter-actions">
+             <div class="table-actions">
+--- a/platform-world/frontend-javascript/src/app/plan/components/TaskPage.vue
++++ b/platform-world/frontend-javascript/src/app/plan/components/TaskPage.vue
+@@ -25,13 +25,12 @@
+           </div>
+           <div class="filter-conditions">
+             <a-form-item :label="tr('productionStatus')"><a-select v-model:value="filters.productionStatus" allow-clear><a-select-option v-for="s in productionStates" :key="s" :value="s">{{ tr(`statuses.${s}`) }}</a-select-option></a-select></a-form-item>
+-            <a-form-item html-for="task-created-range"
+-              :label="$t('common.rangeLabel', { label: $t('common.createdTimeRange'), boundary: $t('common.rangeBoundaryHalfOpen') })"
++            <a-form-item :label="$t('common.createdTimeRange')" html-for="task-created-range"
+               @input.capture="clearEmptyCreatedBound">
+               <a-range-picker id="task-created-range" v-model:value="createdRange"
+                 value-format="YYYY-MM-DDTHH:mm:ss[+08:00]" format="YYYY-MM-DD HH:mm:ss"
+                 :show-time="true" :allow-empty="[true, true]" :separator="'–'"
+-                :placeholder="[$t('common.rangeStartInclusive'), $t('common.rangeEndExclusive')]" />
++                :placeholder="[$t('common.rangeStart'), $t('common.rangeEnd')]" />
+             </a-form-item>
+             <a-form-item class="filter-actions">
+               <ActionButton variant="primary" html-type="submit">{{ $t('common.search') }}</ActionButton>
+@@ -299,6 +298,7 @@
+   loading.value = true
+   try {
+     const params = Object.fromEntries(Object.entries(filters).filter(([,v]) => v != null && v !== ''))
++    if (params.createdTo) params.endInclusive = true
+     const [config, result] = await Promise.all([props.api.getConfig(props.kind), props.api.list(params)])
+     if (id !== loadId) return
+     fields.value = config.fields
+--- a/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue
++++ b/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue
+@@ -34,13 +34,12 @@
+             </FormItem>
+           </div>
+           <div class="filter-conditions">
+-            <FormItem html-for="quality-created-range"
+-              :label="t('common.rangeLabel', { label: t('common.createdTimeRange'), boundary: t('common.rangeBoundaryHalfOpen') })"
++            <FormItem :label="t('common.createdTimeRange')" html-for="quality-created-range"
+               @input.capture="clearEmptyCreatedBound">
+               <RangePicker v-if="popupHost" id="quality-created-range" v-model:value="createdRange"
+                 value-format="YYYY-MM-DDTHH:mm:ss[+08:00]" format="YYYY-MM-DD HH:mm:ss"
+                 :show-time="true" :allow-empty="[true, true]" :separator="'–'"
+-                :placeholder="[t('common.rangeStartInclusive'), t('common.rangeEndExclusive')]"
++                :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]"
+                 :open="activePopup === 'createdRange'" :get-popup-container="getPagePopup" popup-class-name="pw-quality-date"
+                 @open-change="setPopup('createdRange', $event)" />
+             </FormItem>
+@@ -407,6 +406,7 @@
+   try {
+     const params = { ...Object.fromEntries(Object.entries(applied).filter(([, value]) => value)),
+       page: page.value, pageSize: pageSize.value }
++    if (params.createdTo) params.endInclusive = true
+     const result = await listQualityResults(params)
+     if (request !== listRequest) return
+     if (page.value > 1 && page.value > result.totalPages) {
+--- a/platform-world/frontend-javascript/src/layouts/MainLayout.vue
++++ b/platform-world/frontend-javascript/src/layouts/MainLayout.vue
+@@ -682,6 +682,8 @@
+   padding: 18px 14px 14px;
+ }
+ 
++.nav-menu.ant-menu-root.ant-menu-inline { border-inline-end: 0; }
++
+ .nav-menu :deep(.ant-menu-submenu > .ant-menu-inline) { background: transparent !important; }
+ 
+ .sidebar-brand-footer {
+--- a/platform-world/frontend-javascript/src/locales/en-US/common.json
++++ b/platform-world/frontend-javascript/src/locales/en-US/common.json
+@@ -53,15 +53,10 @@
+   "startTime": "Start Time",
+   "endTime": "End Time",
+   "createdTimeRange": "Created time range",
+-  "rangeLabel": "{label} · {boundary}",
+-  "rangeBoundaryHalfOpen": "Start included, end excluded",
+-  "rangeBoundaryInclusive": "Start and end included",
+-  "rangeBoundaryWholeDays": "End date included",
+-  "rangeStartInclusive": "Start (inclusive)",
+-  "rangeEndInclusive": "End (inclusive)",
+-  "rangeEndExclusive": "End (exclusive)",
+-  "rangeStartDate": "Start date",
+-  "rangeEndDate": "End date",
++  "rangeStart": "Start",
++  "rangeEnd": "End",
++  "selectDate": "Select date",
++  "selectDateTime": "Select date and time",
+   "duration": "Duration(min)",
+   "remark": "Remark",
+   "all": "All",
+--- a/platform-world/frontend-javascript/src/locales/zh-CN/common.json
++++ b/platform-world/frontend-javascript/src/locales/zh-CN/common.json
+@@ -53,15 +53,10 @@
+   "startTime": "开始时间",
+   "endTime": "结束时间",
+   "createdTimeRange": "创建时间范围",
+-  "rangeLabel": "{label} · {boundary}",
+-  "rangeBoundaryHalfOpen": "含起点，不含终点",
+-  "rangeBoundaryInclusive": "起止均含",
+-  "rangeBoundaryWholeDays": "含结束当天",
+-  "rangeStartInclusive": "开始（含）",
+-  "rangeEndInclusive": "结束（含）",
+-  "rangeEndExclusive": "结束（不含）",
+-  "rangeStartDate": "开始日期",
+-  "rangeEndDate": "结束日期",
++  "rangeStart": "开始",
++  "rangeEnd": "结束",
++  "selectDate": "选择日期",
++  "selectDateTime": "选择日期和时间",
+   "duration": "时长(min)",
+   "remark": "备注",
+   "all": "全部",
+--- a/platform-world/frontend-javascript/tests/module-registry/price-page.test.mjs
++++ b/platform-world/frontend-javascript/tests/module-registry/price-page.test.mjs
+@@ -224,8 +224,8 @@
+   assert.equal(zh.state.label(localized), localized.nameZh)
+   assert.equal(en.state.label(localized), localized.nameEn)
+   assert.match(descriptor.template.content, /v-if="item.unit"/)
+-  assert.equal(zh.t('energy.price.historyLatest'), '最近一条记录')
+-  assert.equal(en.t('energy.price.historyLatest'), 'Latest record')
++  assert.equal(zh.t('energy.price.historyDateFilter'), '历史日期（留空查最近一条）')
++  assert.equal(en.t('energy.price.historyDateFilter'), 'History date (blank for latest)')
+   const keys = (locale, namespace) => Object.keys(registry.messages[locale].energy[namespace]).sort()
+   for (const namespace of ['price', 'pricing']) {
+     assert.deepEqual(keys('en-US', namespace), keys('zh-CN', namespace))

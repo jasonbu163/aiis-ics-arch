@@ -494,3 +494,164 @@ async def test_nullable_unit_migration_recovery_and_live_contract(target, monkey
             assert query(engine, "SELECT unit FROM energy_price_items WHERE item_key='industrial_water'") == [("",)]
     finally:
         await async_engine.dispose()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("target", [RETIREMENT], indirect=True)
+async def test_public_pricing_shares_web_transactions_and_shanghai_history(target, monkeypatch):
+    engine, async_url, migrate, _ = target
+    run_migration(migrate, PREDECESSOR)
+    seed_legacy_prices(engine, full=False)
+    run_migration(migrate, REVISION)
+    run_migration(migrate, RETIREMENT)
+    run_migration(migrate, "32ab7e787d26")
+    monkeypatch.setattr(energy_price, "utc_now", lambda: datetime(2026, 12, 1, 5, tzinfo=timezone.utc))
+    public = "/integration/energy/pricing"
+    async_engine = create_async_engine(async_url)
+    sessions = async_sessionmaker(async_engine, expire_on_commit=False, autoflush=False)
+
+    async def db():
+        async with sessions() as session:
+            yield session
+
+    def stored_prices():
+        return (
+            query(engine, "SELECT * FROM energy_price_hour_meta ORDER BY hour_start"),
+            query(engine, "SELECT * FROM energy_price_item_hours ORDER BY hour_start,item_key"),
+        )
+
+    app = create_app(testing=True)
+    app.dependency_overrides[get_db] = db
+    app.state.role_api_permissions = {"operator": {"energy-price-read"}, "supervisor": {"energy-price-manage"}}
+    admin, reader, writer = (jwt_header("test_" + role) for role in ("admin", "read", "manage"))
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://fixture/api/v1") as client:
+            async def data(method, path, **kwargs):
+                response = await client.request(method, path, **kwargs)
+                assert response.status_code == 200, response.text
+                envelope = response.json()
+                assert envelope["code"] == 200 and isinstance(envelope["timestamp"], int)
+                return envelope["data"]
+
+            async def write(when, items, **fields):
+                return await data("POST", public + "/hours", json={"observedAt": when, "items": items, **fields})
+
+            async def current():
+                return {row["itemKey"]: row for row in await data("GET", public + "/current")}
+
+            async def history(day="2026-11-30", **pagination):
+                return await data("GET", public + "/hours", params={"date": day, **pagination})
+
+            water_definition = {"itemKey": "industrial_water", "nameZh": "工业用水", "nameEn": "Industrial water"}
+            assert (await client.post(PRICING + "/items", headers=writer, json=water_definition)).status_code == 403
+            assert (await data("POST", PRICING + "/items", headers=admin, json=water_definition))["unit"] == ""
+            for path in ("/items", "/current", "/hours"):
+                assert (await client.get(PRICING + path)).status_code == 401
+                assert (await client.get(PRICING + path, headers=writer)).status_code == 403
+                await data("GET", PRICING + path, headers=reader)
+            write_body = {"items": {"electric": {"price": 0.78}}}
+            assert (await client.post(PRICING + "/hours", json=write_body)).status_code == 401
+            assert (await client.post(PRICING + "/hours", headers=reader, json=write_body)).status_code == 403
+
+            initial = await write("2026-11-30T09:05:00+08:00", {
+                "electric": {"price": 0.78},
+                "industrial_water": {"price": "3.60", "remark": "水价首录"},
+            })
+            water = initial["values"]["industrial_water"]
+            assert {key: water[key] for key in ("price", "remark", "observedAt", "operator")} == {
+                "price": 3.6, "remark": "水价首录", "observedAt": "2026-11-30T09:05:00+08:00", "operator": "integration",
+            }
+            assert water["updatedAt"].endswith("+08:00")
+            second = await write("2026-11-30T09:25:00+08:00", {"electric": {"price": 0.82}})
+            assert second["hourStart"] == "2026-11-30T09:00:00+08:00"
+            assert list(second["values"]) == ["electric"]
+            assert second["values"]["electric"]["price"] == 0.82
+            assert second["values"]["electric"]["observedAt"] == "2026-11-30T09:25:00+08:00"
+            third = await write("2026-11-30T10:10:00+08:00", {"electric": {"price": 0.85}})
+            rows = (await history())["items"]
+            assert rows == [
+                third,
+                {**second, "values": {**second["values"], "industrial_water": water}},
+            ]
+            prices = await current()
+            assert list(prices) == ["industrial_water", "electric", "hydrogen", "argon"]
+            assert {key: prices["electric"][key] for key in third["values"]["electric"]} == third["values"]["electric"]
+            assert {key: prices["industrial_water"][key] for key in water} == water
+            assert prices["industrial_water"]["unit"] == ""
+            assert all(prices["hydrogen"][key] is None for key in water)
+            web = await data("GET", PRICING + "/current", headers=reader)
+            assert web == list(prices.values())
+            assert (await data("GET", PRICING + "/hours?date=2026-11-30", headers=reader))["items"] == rows
+
+            before_invalid_offset = stored_prices()
+            for offset in ("+08:60", "+08:99", "-08:60", "-08:99"):
+                response = await client.post(public + "/hours", json={
+                    "observedAt": "2026-11-30T09:05:00" + offset, "items": {"electric": {"price": 0.85}},
+                })
+                assert response.status_code == 422, response.text
+                assert response.json()["detail"][0]["loc"] == ["body", "observedAt"]
+                assert stored_prices() == before_invalid_offset
+                assert (await current()) == prices
+                assert (await history())["items"] == rows
+
+            await write("2026-11-30T08:10:00+08:00", {"electric": {"price": 0.66}})
+            assert (await current())["electric"] == prices["electric"]
+            assert (await history())["items"][-1]["values"]["electric"]["price"] == 0.66
+
+            await data("PATCH", PRICING + "/items/argon", headers=admin, json={"enabled": False})
+            before = stored_prices()
+            current_before, history_before = await current(), await history()
+            for key, error in (("Electric", "missing"), ("argon", "disabled")):
+                response = await client.post(public + "/hours", json={
+                    "observedAt": "2026-11-30T10:25:00+08:00", "remark": "rollback",
+                    "items": {"electric": {"price": 1}, key: {"price": 0}},
+                })
+                assert response.status_code == 422, response.text
+                assert response.json()["errorCode"] == "energy.pricing_item_" + error
+                assert stored_prices() == before
+                assert (await current()) == current_before and (await history()) == history_before
+
+            recorded, web_recorded = await asyncio.gather(
+                write("2026-11-30T11:05:00+08:00", {"electric": {"price": 0, "remark": "electric"}}, remark="hour"),
+                data("POST", PRICING + "/hours", headers=writer, json={
+                    "observedAt": "2026-11-30T11:15:00+08:00", "items": {"hydrogen": {"price": "2.1825"}},
+                }),
+            )
+            combined = (await history())["items"][0]
+            assert combined["values"] == {**recorded["values"], **web_recorded["values"]}
+            assert (await current())["electric"]["price"] == 0
+            assert (await current())["hydrogen"]["operator"] == "test_manage"
+            assert combined["remark"] == "hour"
+
+            for cleared in (None, ""):
+                kept = await write("2026-11-30T11:20:00+08:00", {"electric": {"price": 0}})
+                assert kept["remark"] == "hour" and kept["values"]["electric"]["remark"] == "electric"
+                cleared_item = await write("2026-11-30T11:25:00+08:00", {
+                    "electric": {"price": 0, "remark": cleared},
+                })
+                assert cleared_item["remark"] == "hour" and cleared_item["values"]["electric"]["remark"] is None
+                cleared_hour = await write("2026-11-30T11:30:00+08:00", {
+                    "electric": {"price": 0, "remark": "electric"},
+                }, remark=cleared)
+                assert cleared_hour["remark"] is None and cleared_hour["values"]["electric"]["remark"] == "electric"
+                await write("2026-11-30T11:35:00+08:00", {"electric": {"price": 0}}, remark="hour")
+
+            await write("2026-11-30T15:59:59.123456Z", {"electric": {"price": 0.90}})
+            await data("PATCH", PRICING + "/items/argon", headers=admin, json={"enabled": True})
+            at_midnight = await write("2026-11-30T16:00:00Z", {"argon": {"price": 0.91}})
+            assert at_midnight["hourStart"] == "2026-12-01T00:00:00+08:00"
+            await data("PATCH", PRICING + "/items/argon", headers=admin, json={"enabled": False})
+            assert "argon" not in await current()
+            nov = await history(page=1, pageSize=1)
+            dec = await history("2026-12-01", page=2, pageSize=1)
+            assert nov["total"] == 5 and nov["page"] == nov["pageSize"] == 1
+            assert len(nov["items"]) == 1 and nov["items"][0]["hourStart"] == "2026-11-30T23:00:00+08:00"
+            assert nov["items"][0]["values"]["electric"]["observedAt"] == "2026-11-30T23:59:59.123456+08:00"
+            assert dec["total"] == 1 and dec["items"] == []
+            assert [col["itemKey"] for col in dec["columns"] if not col["enabled"]] == ["argon"]
+            assert all(col["enabled"] for col in nov["columns"])
+            all_days = await data("GET", public + "/hours")
+            assert all_days["page"] == 1 and all_days["pageSize"] == 24 and all_days["total"] == 6
+            assert all_days["items"][0] == at_midnight
+    finally:
+        await async_engine.dispose()

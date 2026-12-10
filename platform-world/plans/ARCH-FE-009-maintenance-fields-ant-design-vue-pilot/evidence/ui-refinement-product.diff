@@ -1,0 +1,1242 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 11eacdb..646545a 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -11,7 +11,7 @@
+ ## 2. 仓库边界
+ 
+ - `platform-world/backend-python/` 是 FastAPI、SQLAlchemy、Alembic 和 Core Service 的源码。
+-- `platform-world/frontend-javascript/` 保持 Vue 3 + Vite + JavaScript 的 Core 前端模板形态。新增或重构页面优先遵循本项目的[前端设计基线](platform-world/frontend-javascript/DESIGN.zh-CN.md)（[英文版](platform-world/frontend-javascript/DESIGN.md)），沿用本项目的主题和共享组件。需要查看实现时，参考 `frontend-ui` 的[工业 JavaScript 模板](.codex/skills/frontend-ui/templates/frontend-admin-industrial-js/)。
++- `platform-world/frontend-javascript/` 保持 Vue 3 + Vite + JavaScript 的 Core 前端模板形态。新增或重构页面优先遵循本项目的[前端设计基线](platform-world/frontend-javascript/DESIGN.zh-CN.md)（[英文版](platform-world/frontend-javascript/DESIGN.md)），沿用本项目的主题和共享组件。`/maintenance/fields` 采用[维保字段管理 Ant Design Vue 试点](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)的页面组件变体。需要查看实现时，参考 `frontend-ui` 的[工业 JavaScript 模板](.codex/skills/frontend-ui/templates/frontend-admin-industrial-js/)。
+ - `automation-world/` 统一管理现场采集和语义映射。`automation-world/field-flow-studio/` 是 Field Flow Studio（FFS）。后续文档与任务统一使用 FFS，CA 仅用于指代历史名称和旧兼容入口。Field Flow 各运行时源码与 FFS 同属 AW。DAA/SMA 为独立工程，均不依赖 backend 进程内轮询 PLC。
+ - 旧布局的根 `tools/` 已退出当前仓库结构。项目级独立工具不默认导入后端、数据库或 `.env`。
+ - `contracts/` 是根目录 Core 跨运行时公开合同中心；源码版本由 Git refs 固定，不建立实体 `release/` 源码目录。
+@@ -91,7 +91,7 @@ STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运
+ - 用户调整后的列宽应在翻页、筛选、数据刷新及页面切换时保留，并在页面重新加载或应用重启后恢复。
+ - 列宽作为本机界面偏好保存，按应用、页面/表格及稳定字段标识隔离，不使用翻译后的字段标题作为存储键；不写入业务数据或业务配置版本，跨设备同步另立范围。
+ - 每张表提供“重置列宽”入口，清除当前表的本机列宽偏好并恢复默认布局。按钮提示使用“恢复默认列宽”。列结构变化时，失效的偏好回退到默认值。
+-- 拖拽、列宽记忆和恢复默认通过公共表格组件或公共列宽工具统一提供，页面不重复实现同一套机制。
++- 拖拽、列宽记忆和恢复默认通过公共表格组件或公共列宽工具统一提供，页面不重复实现同一套机制。维保字段管理页复用公共列宽存取工具，操作靠右及表头上方重置按[维保字段管理 Ant Design Vue 试点](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)验收。
+ 
+ ## 9. 业务弹窗布局与验收
+ 
+@@ -99,7 +99,7 @@ STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运
+ 
+ - 遵循[前端设计基线的弹窗布局](platform-world/frontend-javascript/DESIGN.zh-CN.md#弹窗布局)，以计划／实绩列表和本地字段管理的在用弹窗为参考。常规详情、查看、新增和编辑采用紧凑三段式布局，复用 `standard-form-dialog` 与 `compact-form-dialog`。
+ - 标题靠左，与页面主卡标题同级。标题、正文和页脚的左右边距对齐，正文按业务含义分组。内容超长时正文独立滚动，标题和页脚保持可见、可操作。
+-- 页脚操作统一右对齐。纯查看使用只读展示，页脚只放「关闭」。新增和编辑使用公共 `ActionButton`，页脚放「取消」和主操作「保存」。
++- 页脚操作统一右对齐。纯查看使用只读展示，页脚只放「关闭」。新增和编辑使用公共 `ActionButton`，页脚放「取消」和主操作「保存」。维保字段管理页的页脚及浮层组件采用[维保字段管理 Ant Design Vue 试点](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)的局部实现。
+ - 所有业务弹窗（含确认弹窗）都必须开启点击遮罩关闭。点击弹窗外部等同于「关闭」或「取消」，不提交表单，也不执行待确认操作。新增或调整弹窗时一并验证此行为。
+ - 交付前在浏览器按 PC 和平板横屏两个尺寸验收，覆盖浅色和深色主题。优先使用现场设备的实际浏览器可视区，设备未确定时用 PC `1440 × 900`、平板横屏 `1024 × 768`，单位为 CSS 像素。核对标题和页脚是否始终可达、正文能否独立滚动，以及字段、按钮有无截断或重叠。手机窄屏和平板竖屏在有明确使用场景时纳入验收。
+ 
+@@ -111,4 +111,4 @@ STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运
+ - 标题、筛选、表格和分页使用一致的横向边距。简短的时间或筛选口径放在标题旁的帮助入口。
+ - `platform-world/frontend-javascript/` 新建或调整的复选框统一采用 [设计基线中的小方框样式](platform-world/frontend-javascript/DESIGN.zh-CN.md#业务列表卡片)。表格选择列的表头和行复选框均居中，选中记录时高亮整行，包括固定列。表单及表格内用于编辑布尔字段的复选框只显示控件自身的状态。
+ - 筛选区按卡片可用宽度成组换行。查询和重置优先与末组筛选同排，按钮成组靠右，并与筛选控件底边对齐。
+-- 列表采用分页时，在主卡内紧跟表格，从表格左边缘依次排列总条数、每页条数选择和翻页控件。空列表也保留这一组控件。
++- 列表采用分页时，在主卡内紧跟表格，从表格左边缘依次排列总条数、每页条数选择和翻页控件。空列表也保留这一组控件。维保字段管理页采用[维保字段管理 Ant Design Vue 试点](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)的总条数、翻页、每页条数顺序。
+diff --git a/CODE_INDEX.md b/CODE_INDEX.md
+index 56662ee..735202f 100644
+--- a/CODE_INDEX.md
++++ b/CODE_INDEX.md
+@@ -416,4 +416,6 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
+ 
+ - `platform-world/backend-python/app/maintenance/api/records.py` and `api/machine_auth.py` own the user and machine APIs.
+ - `platform-world/backend-python/app/maintenance/models/records.py` owns stop, fault and field definitions. `services/records.py` applies per-type validation and storage.
+-- `platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue` implements the three lists and dialogs. `FieldsPage.vue` manages per-type field definitions.
++- `platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue` implements the three lists and dialogs.
++- `platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue` manages per-type field definitions in the lazy-loaded Ant Design Vue pilot.
++- `platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js` maps PW theme tokens and locale to the page’s Ant Design Vue provider.
+diff --git a/platform-world/frontend-javascript/DESIGN.md b/platform-world/frontend-javascript/DESIGN.md
+index 48903f9..9a7da04 100644
+--- a/platform-world/frontend-javascript/DESIGN.md
++++ b/platform-world/frontend-javascript/DESIGN.md
+@@ -17,7 +17,7 @@ Two-section and three-section layouts describe the vertical order within one mai
+ - Keep filter and content insets aligned. Place row actions next to their records and pagination after the results. Let tools wrap on narrow screens and allow wide tables to scroll horizontally.
+ - Add a compact switch card above the main card when the same page has at least two independent workspaces available to the current user and switching changes the main card as a unit. Update the relevant title, actions, tools, and content for the selected workspace. Show the main card directly when only one workspace is available. Either main-card layout can follow the switch card.
+ - Use `BaseCard` for both cards and give them the same width. By default, the upper card contains only a single left-aligned row of standalone switch buttons placed directly on the card surface. Align the buttons with the lower card’s title and content, and let them wrap in order on narrow screens. Keep the lower card’s title on the left and its actions on the right.
+-- For mutually exclusive selection, use the shared `card-action-segmented` control with `card-action-segmented--independent` and the shared large `ActionButton` style. Use the theme’s primary fill for the selected button and the secondary style for the others. Support keyboard selection and both light and dark themes. [Main card](src/components/common/BaseCard.vue) · [Maintenance field management switch card](src/app/maintenance/views/FieldsPage.vue)
++- For mutually exclusive selection, use the shared `card-action-segmented` control with `card-action-segmented--independent` and the shared large `ActionButton` style. Use the theme’s primary fill for the selected button and the secondary style for the others. Support keyboard selection and both light and dark themes. [Main card](src/components/common/BaseCard.vue) · [Maintenance field management switch card variant](#maintenance-field-management-ant-design-vue-pilot)
+ 
+ ## Business list cards
+ 
+@@ -56,3 +56,10 @@ Use the shared `standard-form-dialog` shell and build the dialog in vertical sec
+ - Use four sections when a batch-edit or detail view needs a dedicated tool area. Preserve unsaved batch edits across filtering, pagination, and refresh. Cancel discards the draft without submitting it. Save follows the owning workflow’s rules.
+ 
+ The process-monitoring data-management dialogs for metric-column settings and record details provide local layout references. Both use 16px, weight 590, and a 1.35 line height through local styles. The generic `standard-form-dialog` title in the current theme is still 24px at weight 760. Apply the card-aligned title when creating or refactoring a dialog in an approved UI task. [Process record and metric-column dialogs](src/app/equipment/components/observations/RecordList.vue) · [Current generic dialog styles](src/styles/theme.css)
++
++## Maintenance field management Ant Design Vue pilot
++
++- Maintenance field management (`/maintenance/fields`) is an administrator workspace in the PW JavaScript authenticated shell. The page lazy loads Ant Design Vue 4.2.6 and uses the existing shell, `BaseCard`, project theme, and Chinese and English settings. Dialogs and list popups use page-owned containers. Type options in the dialog appear above its mask and follow the scrolling form. Existing component conventions apply to all other pages.
++- Give the switch card and main card the same width. Align the three standalone Stop, Fault, and Maintenance buttons to the left and wrap them in order. The main header shows the selected record type, Add field, then Refresh at the far right. Place Reset column widths immediately above the table on the right, with the Restore default column widths tooltip. Keep it available when the list is empty. Save widths locally by record type and field. Name columns fill surplus width, and wide tables scroll internally.
++- Place the footer immediately after the table on the same opaque surface as the header. Keep the footer in place during horizontal scrolling. Show the total, Previous/page numbers/Next, then the page size selector. Default to 20 rows and offer 10, 20, 50, and 100. Empty tables retain these controls and disable unavailable navigation. Pin the actions column to the right, center its header, and right-align the row Edit button.
++- Add and Edit dialogs have a title, an independently scrolling form, and right-aligned Cancel and Save buttons. Clicking the mask or pressing Escape cancels and restores focus. Validation or save failures preserve the draft. Review Chinese and English, light and dark themes, keyboard and touch interaction, pagination and widths, opaque popups and tooltip text contrast, and cleanup after navigation at 1440 × 900 and 1024 × 768 CSS pixels. [Page implementation](src/app/maintenance/views/FieldsPage.vue)
+diff --git a/platform-world/frontend-javascript/DESIGN.zh-CN.md b/platform-world/frontend-javascript/DESIGN.zh-CN.md
+index d91bb11..77109c7 100644
+--- a/platform-world/frontend-javascript/DESIGN.zh-CN.md
++++ b/platform-world/frontend-javascript/DESIGN.zh-CN.md
+@@ -17,7 +17,7 @@
+ - 筛选区与内容区的横向边距对齐。行内操作随记录展示，分页紧随结果。窄屏工具可换行，宽表可横向滚动。
+ - 同一页面有至少两个当前用户可访问的独立工作区，且切换会成组改变主卡时，在其上方放紧凑的切换卡。根据所选工作区更新相关标题、操作、工具和内容。仅有一个可访问的工作区时直接展示主卡。上卡可搭配两栏或三栏主卡。
+ - 上下卡都使用 `BaseCard`，保持同宽。上卡默认只放一行靠左的独立切换按钮，省略单独标题和按钮组共用底板。按钮与下卡标题及内容的左边缘对齐，窄屏下按原顺序换行。下卡标题靠左，整卡操作靠右。
+-- 互斥切换复用公共 `card-action-segmented` 控件的 `card-action-segmented--independent` 样式和共享大号 `ActionButton` 外观。选中按钮使用主题主色实底，其余按钮用次要样式。支持键盘选择和明暗主题。 [主卡组件](src/components/common/BaseCard.vue) · [维保字段管理上卡](src/app/maintenance/views/FieldsPage.vue)
++- 互斥切换复用公共 `card-action-segmented` 控件的 `card-action-segmented--independent` 样式和共享大号 `ActionButton` 外观。选中按钮使用主题主色实底，其余按钮用次要样式。支持键盘选择和明暗主题。 [主卡组件](src/components/common/BaseCard.vue) · [维保字段管理上卡变体](#维保字段管理-ant-design-vue-试点)
+ 
+ ## 业务列表卡片
+ 
+@@ -56,3 +56,10 @@
+ - 批量编辑或详情需要独立工具区时用四栏。批量编辑的筛选、翻页和刷新保留未保存草稿。「取消」放弃草稿，不提交。「保存」遵循所属业务的规则。
+ 
+ 过程监控数据管理的指标列设置与记录详情弹窗可作为局部布局参考。两处通过局部样式使用 16px、字重 590、行高 1.35。当前主题的通用 `standard-form-dialog` 标题仍为 24px、字重 760。后续新建或重构弹窗时，在获批的 UI 任务中应用与主卡统一的标题。 [过程记录及指标列弹窗](src/app/equipment/components/observations/RecordList.vue) · [当前通用弹窗样式](src/styles/theme.css)
++
++## 维保字段管理 Ant Design Vue 试点
++
++- 维保字段管理（`/maintenance/fields`）是 PW JavaScript 认证壳中的管理员工作区。该页使用随路由懒加载的 Ant Design Vue 4.2.6，沿用认证壳、`BaseCard`、项目主题和中英文设置。弹窗和列表浮层使用本页容器，弹窗中的类型选项在遮罩上方并随正文滚动定位。其他页面继续沿用现行组件约定。
++- 上卡与主卡等宽，停机、故障和保养三个独立按钮靠左，按原顺序换行。主卡卡头依次放当前类型标题、新增字段和最右侧的刷新。表头正上方右端提供「重置列宽」，提示「恢复默认列宽」，空表也可使用。列宽按记录类型和字段保存在本机，名称列补足余量，宽表在内部横滚。
++- 页脚紧跟表格，和表头使用同系列实底，横滚时留在原位。从左依次为总数、上一页／页码／下一页、每页条数。默认 20，提供 10、20、50、100 档位，空表保留这些控件并禁用不可用的翻页。操作列固定右边，表头居中，行内编辑按钮靠右。
++- 新增和编辑弹窗分为标题、可独立滚动的表单和右对齐的「取消」「保存」页脚。遮罩和 Escape 取消并恢复焦点，校验或保存失败时保留草稿。使用 1440 × 900 和 1024 × 768 的 CSS 视口复核中英文、明暗主题、键盘和触屏、分页与列宽、浮层实底和提示文字对比度，以及切离后的清理。 [页面实现](src/app/maintenance/views/FieldsPage.vue)
+diff --git a/platform-world/frontend-javascript/package.json b/platform-world/frontend-javascript/package.json
+index e863c11..2b061af 100644
+--- a/platform-world/frontend-javascript/package.json
++++ b/platform-world/frontend-javascript/package.json
+@@ -16,6 +16,7 @@
+   },
+   "dependencies": {
+     "@element-plus/icons-vue": "^2.3.1",
++    "ant-design-vue": "4.2.6",
+     "axios": "^1.6.5",
+     "echarts": "^6.0.0",
+     "element-plus": "^2.6.1",
+diff --git a/platform-world/frontend-javascript/pnpm-lock.yaml b/platform-world/frontend-javascript/pnpm-lock.yaml
+index 669abe6..eb51de0 100644
+--- a/platform-world/frontend-javascript/pnpm-lock.yaml
++++ b/platform-world/frontend-javascript/pnpm-lock.yaml
+@@ -11,6 +11,9 @@ importers:
+       '@element-plus/icons-vue':
+         specifier: ^2.3.1
+         version: 2.3.2(vue@3.5.29)
++      ant-design-vue:
++        specifier: 4.2.6
++        version: 4.2.6(vue@3.5.29)
+       axios:
+         specifier: ^1.6.5
+         version: 1.13.6
+@@ -42,6 +45,17 @@ importers:
+ 
+ packages:
+ 
++  '@ant-design/colors@6.0.0':
++    resolution: {integrity: sha512-qAZRvPzfdWHtfameEGP2Qvuf838NhergR35o+EuVyB5XvSA98xod5r4utvi4TJ3ywmevm290g9nsCG5MryrdWQ==, tarball: https://registry.npmjs.org/@ant-design/colors/-/colors-6.0.0.tgz}
++
++  '@ant-design/icons-svg@4.6.0':
++    resolution: {integrity: sha512-PRomU725ABMf/lnQp5HiB7my1kjEbFY0D10N4lXYxK6TIB1gKjIVD5MRThpDaezLgw1D774J8eOeeDB0M6wHrQ==, tarball: https://registry.npmjs.org/@ant-design/icons-svg/-/icons-svg-4.6.0.tgz}
++
++  '@ant-design/icons-vue@7.0.1':
++    resolution: {integrity: sha512-eCqY2unfZK6Fe02AwFlDHLfoyEFreP6rBwAZMIJ1LugmfMiVgwWDYlp1YsRugaPtICYOabV1iWxXdP12u9U43Q==, tarball: https://registry.npmjs.org/@ant-design/icons-vue/-/icons-vue-7.0.1.tgz}
++    peerDependencies:
++      vue: '>=3.0.3'
++
+   '@babel/helper-string-parser@7.27.1':
+     resolution: {integrity: sha512-qMlSxKbpRlAridDExk92nSobyDdpPijUq2DW6oDnUqd0iOGxmQjyqhMIihI9+zv4LPyZdRje2cavWPbCbWm3eA==, tarball: https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.27.1.tgz}
+     engines: {node: '>=6.9.0'}
+@@ -55,6 +69,10 @@ packages:
+     engines: {node: '>=6.0.0'}
+     hasBin: true
+ 
++  '@babel/runtime@7.29.17':
++    resolution: {integrity: sha512-CvlZdpED5dsu21yK0DfpXksJWt1zeW09lY49hp7P9cA5Qedx/QkwEs1PfluSJjijH9i94oT9LmtgGWlPY8ISzw==, tarball: https://registry.npmjs.org/@babel/runtime/-/runtime-7.29.17.tgz}
++    engines: {node: '>=6.9.0'}
++
+   '@babel/types@7.29.0':
+     resolution: {integrity: sha512-LwdZHpScM4Qz8Xw2iKSzS+cfglZzJGvofQICy7W7v4caru4EaAmyUuO6BGrbyQ2mYV11W0U8j5mBhd14dd3B0A==, tarball: https://registry.npmjs.org/@babel/types/-/types-7.29.0.tgz}
+     engines: {node: '>=6.9.0'}
+@@ -68,6 +86,12 @@ packages:
+     peerDependencies:
+       vue: ^3.2.0
+ 
++  '@emotion/hash@0.9.2':
++    resolution: {integrity: sha512-MyqliTZGuOm3+5ZRSaaBGP3USLw6+EGykkwZns2EPC5g8jJ4z9OrdZY9apkl3+UP9+sdz76YYkwCKP5gh8iY3g==, tarball: https://registry.npmjs.org/@emotion/hash/-/hash-0.9.2.tgz}
++
++  '@emotion/unitless@0.8.1':
++    resolution: {integrity: sha512-KOEGMu6dmJZtpadb476IsZBclKvILjopjUii3V+7MnXIQCYh8W3NgNcgwo21n9LXZX6EDIKvqfjYxXebDwxKmQ==, tarball: https://registry.npmjs.org/@emotion/unitless/-/unitless-0.8.1.tgz}
++
+   '@esbuild/aix-ppc64@0.21.5':
+     resolution: {integrity: sha512-1SDgH6ZSPTlggy1yI6+Dbkiz8xzpHJEVAlF/AM1tHPLsf5STom9rwtjE4hKAF20FfXXNTFqEYXyJNWh1GiZedQ==, tarball: https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.21.5.tgz}
+     engines: {node: '>=12'}
+@@ -368,6 +392,9 @@ packages:
+     cpu: [x64]
+     os: [win32]
+ 
++  '@simonwep/pickr@1.8.2':
++    resolution: {integrity: sha512-/l5w8BIkrpP6n1xsetx9MWPWlU6OblN5YgZZphxan0Tq4BByTCETL6lyIeY8lagalS2Nbt4F2W034KHLIiunKA==, tarball: https://registry.npmjs.org/@simonwep/pickr/-/pickr-1.8.2.tgz}
++
+   '@sxzz/popperjs-es@2.11.8':
+     resolution: {integrity: sha512-wOwESXvvED3S8xBmcPWHs2dUuzrE4XiZeFu7e1hROIJkm02a49N120pmOXxY33sBb6hArItm5W5tcg1cBtV+HQ==, tarball: https://registry.npmjs.org/@sxzz/popperjs-es/-/popperjs-es-2.11.8.tgz}
+ 
+@@ -431,6 +458,15 @@ packages:
+   '@vueuse/shared@10.11.1':
+     resolution: {integrity: sha512-LHpC8711VFZlDaYUXEBbFBCQ7GS3dVU9mjOhhMhXP6txTV4EhYQg/KGnQuvt/sPAtoUKq7VVUnL6mVtFoL42sA==, tarball: https://registry.npmjs.org/@vueuse/shared/-/shared-10.11.1.tgz}
+ 
++  ant-design-vue@4.2.6:
++    resolution: {integrity: sha512-t7eX13Yj3i9+i5g9lqFyYneoIb3OzTvQjq9Tts1i+eiOd3Eva/6GagxBSXM1fOCjqemIu0FYVE1ByZ/38epR3Q==, tarball: https://registry.npmjs.org/ant-design-vue/-/ant-design-vue-4.2.6.tgz}
++    engines: {node: '>=12.22.0'}
++    peerDependencies:
++      vue: '>=3.2.0'
++
++  array-tree-filter@2.1.0:
++    resolution: {integrity: sha512-4ROwICNlNw/Hqa9v+rk5h22KjmzB1JGTMVKP2AKJBOCgb0yL0ASf0+YvCcLNNwquOHNX48jkeZIJ3a+oOQqKcw==, tarball: https://registry.npmjs.org/array-tree-filter/-/array-tree-filter-2.1.0.tgz}
++
+   async-validator@4.2.5:
+     resolution: {integrity: sha512-7HhHjtERjqlNbZtqNqy2rckN/SpOOlmDliet+lP7k+eKZEjPk3DgyeU9lIXLdeLz0uBbbVp+9Qdow9wJWgwwfg==, tarball: https://registry.npmjs.org/async-validator/-/async-validator-4.2.5.tgz}
+ 
+@@ -448,6 +484,12 @@ packages:
+     resolution: {integrity: sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==, tarball: https://registry.npmjs.org/combined-stream/-/combined-stream-1.0.8.tgz}
+     engines: {node: '>= 0.8'}
+ 
++  compute-scroll-into-view@1.0.20:
++    resolution: {integrity: sha512-UCB0ioiyj8CRjtrvaceBLqqhZCVP+1B8+NWQhmdsm0VXOJtobBCf1dBQmebCCo34qZmUwZfIH2MZLqNHazrfjg==, tarball: https://registry.npmjs.org/compute-scroll-into-view/-/compute-scroll-into-view-1.0.20.tgz}
++
++  core-js@3.51.0:
++    resolution: {integrity: sha512-7bDKx/5jm5MxzsXxc93g6Z2+4ZsuT/MddrfRmTDJNAkWsYWHU8EVNEsBiIEWnMAMCHMmRfUEjkuo3jeNBOIHRw==, tarball: https://registry.npmjs.org/core-js/-/core-js-3.51.0.tgz}
++
+   csstype@3.2.3:
+     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==, tarball: https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz}
+ 
+@@ -458,6 +500,12 @@ packages:
+     resolution: {integrity: sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==, tarball: https://registry.npmjs.org/delayed-stream/-/delayed-stream-1.0.0.tgz}
+     engines: {node: '>=0.4.0'}
+ 
++  dom-align@1.12.4:
++    resolution: {integrity: sha512-R8LUSEay/68zE5c8/3BDxiTEvgb4xZTF0RKmAHfiEVN3klfIpXfi2/QCoiWPccVQ0J/ZGdz9OjzL4uJEP/MRAw==, tarball: https://registry.npmjs.org/dom-align/-/dom-align-1.12.4.tgz}
++
++  dom-scroll-into-view@2.0.1:
++    resolution: {integrity: sha512-bvVTQe1lfaUr1oFzZX80ce9KLDlZ3iU+XGNE/bz9HnGdklTieqsbmsLHe+rT2XWqopvL0PckkYqN7ksmm5pe3w==, tarball: https://registry.npmjs.org/dom-scroll-into-view/-/dom-scroll-into-view-2.0.1.tgz}
++
+   dunder-proto@1.0.1:
+     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==, tarball: https://registry.npmjs.org/dunder-proto/-/dunder-proto-1.0.1.tgz}
+     engines: {node: '>= 0.4'}
+@@ -543,6 +591,13 @@ packages:
+     resolution: {integrity: sha512-0hJU9SCPvmMzIBdZFqNPXWa6dqh7WdH0cII9y+CyS8rG3nL48Bclra9HmKhVVUHyPWNH5Y7xDwAB7bfgSjkUMQ==, tarball: https://registry.npmjs.org/hasown/-/hasown-2.0.2.tgz}
+     engines: {node: '>= 0.4'}
+ 
++  is-plain-object@3.0.1:
++    resolution: {integrity: sha512-Xnpx182SBMrr/aBik8y+GuR4U1L9FqMSojwDQwPMmxyC6bvEqly9UBCxhauBF5vNh2gwWJNX6oDV7O+OM4z34g==, tarball: https://registry.npmjs.org/is-plain-object/-/is-plain-object-3.0.1.tgz}
++    engines: {node: '>=0.10.0'}
++
++  js-tokens@4.0.0:
++    resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==, tarball: https://registry.npmjs.org/js-tokens/-/js-tokens-4.0.0.tgz}
++
+   lodash-es@4.17.23:
+     resolution: {integrity: sha512-kVI48u3PZr38HdYz98UmfPnXl2DXrpdctLrFLCd3kOx1xUkOmpFPx7gCWWM5MPkL/fD8zb+Ph0QzjGFs4+hHWg==, tarball: https://registry.npmjs.org/lodash-es/-/lodash-es-4.17.23.tgz}
+ 
+@@ -556,6 +611,10 @@ packages:
+   lodash@4.17.23:
+     resolution: {integrity: sha512-LgVTMpQtIopCi79SJeDiP0TfWi5CNEc/L/aRdTh3yIvmZXTnheWpKjSZhnvMl8iXbC1tFg9gdHHDMLoV7CnG+w==, tarball: https://registry.npmjs.org/lodash/-/lodash-4.17.23.tgz}
+ 
++  loose-envify@1.4.0:
++    resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==, tarball: https://registry.npmjs.org/loose-envify/-/loose-envify-1.4.0.tgz}
++    hasBin: true
++
+   magic-string@0.30.21:
+     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==, tarball: https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz}
+ 
+@@ -579,6 +638,9 @@ packages:
+     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
+     hasBin: true
+ 
++  nanopop@2.4.2:
++    resolution: {integrity: sha512-NzOgmMQ+elxxHeIha+OG/Pv3Oc3p4RU2aBhwWwAqDpXrdTbtRylbRLQztLy8dMMwfl6pclznBdfUhccEn9ZIzw==, tarball: https://registry.npmjs.org/nanopop/-/nanopop-2.4.2.tgz}
++
+   normalize-wheel-es@1.2.0:
+     resolution: {integrity: sha512-Wj7+EJQ8mSuXr2iWfnujrimU35R2W4FAErEyTmJoJ7ucwTn2hOUSsRehMb5RSYkxXGTM7Y9QpvPmp++w5ftoJw==, tarball: https://registry.npmjs.org/normalize-wheel-es/-/normalize-wheel-es-1.2.0.tgz}
+ 
+@@ -601,15 +663,31 @@ packages:
+   proxy-from-env@1.1.0:
+     resolution: {integrity: sha512-D+zkORCbA9f1tdWRK0RaCR3GPv50cMxcrz4X8k5LTSUD1Dkw47mKJEZQNunItRTkWwgtaUSo1RVFRIG9ZXiFYg==, tarball: https://registry.npmjs.org/proxy-from-env/-/proxy-from-env-1.1.0.tgz}
+ 
++  resize-observer-polyfill@1.5.1:
++    resolution: {integrity: sha512-LwZrotdHOo12nQuZlHEmtuXdqGoOD0OhaxopaNFxWzInpEgaLWoVuAMbTzixuosCx2nEG58ngzW3vxdWoxIgdg==, tarball: https://registry.npmjs.org/resize-observer-polyfill/-/resize-observer-polyfill-1.5.1.tgz}
++
+   rollup@4.59.0:
+     resolution: {integrity: sha512-2oMpl67a3zCH9H79LeMcbDhXW/UmWG/y2zuqnF2jQq5uq9TbM9TVyXvA4+t+ne2IIkBdrLpAaRQAvo7YI/Yyeg==, tarball: https://registry.npmjs.org/rollup/-/rollup-4.59.0.tgz}
+     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
+     hasBin: true
+ 
++  scroll-into-view-if-needed@2.2.31:
++    resolution: {integrity: sha512-dGCXy99wZQivjmjIqihaBQNjryrz5rueJY7eHfTdyWEiR4ttYpsajb14rn9s5d4DY4EcY6+4+U/maARBXJedkA==, tarball: https://registry.npmjs.org/scroll-into-view-if-needed/-/scroll-into-view-if-needed-2.2.31.tgz}
++
++  shallow-equal@1.2.1:
++    resolution: {integrity: sha512-S4vJDjHHMBaiZuT9NPb616CSmLf618jawtv3sufLl6ivK8WocjAo58cXwbRV1cgqxH0Qbv+iUt6m05eqEa2IRA==, tarball: https://registry.npmjs.org/shallow-equal/-/shallow-equal-1.2.1.tgz}
++
+   source-map-js@1.2.1:
+     resolution: {integrity: sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==, tarball: https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.1.tgz}
+     engines: {node: '>=0.10.0'}
+ 
++  stylis@4.4.0:
++    resolution: {integrity: sha512-5Z9ZpRzfuH6l/UAvCPAPUo3665Nk2wLaZU3x+TLHKVzIz33+sbJqbtrYoC3KD4/uVOr2Zp+L0LySezP9OHV9yA==, tarball: https://registry.npmjs.org/stylis/-/stylis-4.4.0.tgz}
++
++  throttle-debounce@5.0.2:
++    resolution: {integrity: sha512-B71/4oyj61iNH0KeCamLuE2rmKuTO5byTOSVwECM5FA7TiAiAW+UqTKZ9ERueC4qvgSttUhdmq1mXC3kJqGX7A==, tarball: https://registry.npmjs.org/throttle-debounce/-/throttle-debounce-5.0.2.tgz}
++    engines: {node: '>=12.22'}
++
+   tslib@2.3.0:
+     resolution: {integrity: sha512-N82ooyxVNm6h1riLCoyS9e3fuJ3AMG2zIZs2Gd1ATcSFjSA23Q0fzjjZeh0jbJvWVDZ0cJT8yaNNaaXHzueNjg==, tarball: https://registry.npmjs.org/tslib/-/tslib-2.3.0.tgz}
+ 
+@@ -667,6 +745,12 @@ packages:
+     peerDependencies:
+       vue: ^3.5.0
+ 
++  vue-types@3.0.2:
++    resolution: {integrity: sha512-IwUC0Aq2zwaXqy74h4WCvFCUtoV0iSWr0snWnE9TnU18S66GAQyqQbRf2qfJtUuiFsBf6qp0MEwdonlwznlcrw==, tarball: https://registry.npmjs.org/vue-types/-/vue-types-3.0.2.tgz}
++    engines: {node: '>=10.15.0'}
++    peerDependencies:
++      vue: ^3.0.0
++
+   vue@3.5.29:
+     resolution: {integrity: sha512-BZqN4Ze6mDQVNAni0IHeMJ5mwr8VAJ3MQC9FmprRhcBYENw+wOAAjRj8jfmN6FLl0j96OXbR+CjWhmAmM+QGnA==, tarball: https://registry.npmjs.org/vue/-/vue-3.5.29.tgz}
+     peerDependencies:
+@@ -675,11 +759,26 @@ packages:
+       typescript:
+         optional: true
+ 
++  warning@4.0.3:
++    resolution: {integrity: sha512-rpJyN222KWIvHJ/F53XSZv0Zl/accqHR8et1kpaMTD/fLCRxtV8iX8czMzY7sVZupTI3zcUTg8eycS2kNF9l6w==, tarball: https://registry.npmjs.org/warning/-/warning-4.0.3.tgz}
++
+   zrender@6.0.0:
+     resolution: {integrity: sha512-41dFXEEXuJpNecuUQq6JlbybmnHaqqpGlbH1yxnA5V9MMP4SbohSVZsJIwz+zdjQXSSlR1Vc34EgH1zxyTDvhg==, tarball: https://registry.npmjs.org/zrender/-/zrender-6.0.0.tgz}
+ 
+ snapshots:
+ 
++  '@ant-design/colors@6.0.0':
++    dependencies:
++      '@ctrl/tinycolor': 3.6.1
++
++  '@ant-design/icons-svg@4.6.0': {}
++
++  '@ant-design/icons-vue@7.0.1(vue@3.5.29)':
++    dependencies:
++      '@ant-design/colors': 6.0.0
++      '@ant-design/icons-svg': 4.6.0
++      vue: 3.5.29
++
+   '@babel/helper-string-parser@7.27.1': {}
+ 
+   '@babel/helper-validator-identifier@7.28.5': {}
+@@ -688,6 +787,8 @@ snapshots:
+     dependencies:
+       '@babel/types': 7.29.0
+ 
++  '@babel/runtime@7.29.17': {}
++
+   '@babel/types@7.29.0':
+     dependencies:
+       '@babel/helper-string-parser': 7.27.1
+@@ -699,6 +800,10 @@ snapshots:
+     dependencies:
+       vue: 3.5.29
+ 
++  '@emotion/hash@0.9.2': {}
++
++  '@emotion/unitless@0.8.1': {}
++
+   '@esbuild/aix-ppc64@0.21.5':
+     optional: true
+ 
+@@ -868,6 +973,11 @@ snapshots:
+   '@rollup/rollup-win32-x64-msvc@4.59.0':
+     optional: true
+ 
++  '@simonwep/pickr@1.8.2':
++    dependencies:
++      core-js: 3.51.0
++      nanopop: 2.4.2
++
+   '@sxzz/popperjs-es@2.11.8': {}
+ 
+   '@types/estree@1.0.8': {}
+@@ -960,6 +1070,34 @@ snapshots:
+       - '@vue/composition-api'
+       - vue
+ 
++  ant-design-vue@4.2.6(vue@3.5.29):
++    dependencies:
++      '@ant-design/colors': 6.0.0
++      '@ant-design/icons-vue': 7.0.1(vue@3.5.29)
++      '@babel/runtime': 7.29.17
++      '@ctrl/tinycolor': 3.6.1
++      '@emotion/hash': 0.9.2
++      '@emotion/unitless': 0.8.1
++      '@simonwep/pickr': 1.8.2
++      array-tree-filter: 2.1.0
++      async-validator: 4.2.5
++      csstype: 3.2.3
++      dayjs: 1.11.19
++      dom-align: 1.12.4
++      dom-scroll-into-view: 2.0.1
++      lodash: 4.17.23
++      lodash-es: 4.17.23
++      resize-observer-polyfill: 1.5.1
++      scroll-into-view-if-needed: 2.2.31
++      shallow-equal: 1.2.1
++      stylis: 4.4.0
++      throttle-debounce: 5.0.2
++      vue: 3.5.29
++      vue-types: 3.0.2(vue@3.5.29)
++      warning: 4.0.3
++
++  array-tree-filter@2.1.0: {}
++
+   async-validator@4.2.5: {}
+ 
+   asynckit@0.4.0: {}
+@@ -981,12 +1119,20 @@ snapshots:
+     dependencies:
+       delayed-stream: 1.0.0
+ 
++  compute-scroll-into-view@1.0.20: {}
++
++  core-js@3.51.0: {}
++
+   csstype@3.2.3: {}
+ 
+   dayjs@1.11.19: {}
+ 
+   delayed-stream@1.0.0: {}
+ 
++  dom-align@1.12.4: {}
++
++  dom-scroll-into-view@2.0.1: {}
++
+   dunder-proto@1.0.1:
+     dependencies:
+       call-bind-apply-helpers: 1.0.2
+@@ -1108,6 +1254,10 @@ snapshots:
+     dependencies:
+       function-bind: 1.1.2
+ 
++  is-plain-object@3.0.1: {}
++
++  js-tokens@4.0.0: {}
++
+   lodash-es@4.17.23: {}
+ 
+   lodash-unified@1.0.3(@types/lodash-es@4.17.12)(lodash-es@4.17.23)(lodash@4.17.23):
+@@ -1118,6 +1268,10 @@ snapshots:
+ 
+   lodash@4.17.23: {}
+ 
++  loose-envify@1.4.0:
++    dependencies:
++      js-tokens: 4.0.0
++
+   magic-string@0.30.21:
+     dependencies:
+       '@jridgewell/sourcemap-codec': 1.5.5
+@@ -1134,6 +1288,8 @@ snapshots:
+ 
+   nanoid@3.3.11: {}
+ 
++  nanopop@2.4.2: {}
++
+   normalize-wheel-es@1.2.0: {}
+ 
+   picocolors@1.1.1: {}
+@@ -1154,6 +1310,8 @@ snapshots:
+ 
+   proxy-from-env@1.1.0: {}
+ 
++  resize-observer-polyfill@1.5.1: {}
++
+   rollup@4.59.0:
+     dependencies:
+       '@types/estree': 1.0.8
+@@ -1185,8 +1343,18 @@ snapshots:
+       '@rollup/rollup-win32-x64-msvc': 4.59.0
+       fsevents: 2.3.3
+ 
++  scroll-into-view-if-needed@2.2.31:
++    dependencies:
++      compute-scroll-into-view: 1.0.20
++
++  shallow-equal@1.2.1: {}
++
+   source-map-js@1.2.1: {}
+ 
++  stylis@4.4.0: {}
++
++  throttle-debounce@5.0.2: {}
++
+   tslib@2.3.0: {}
+ 
+   vite@5.4.21:
+@@ -1213,6 +1381,11 @@ snapshots:
+       '@vue/devtools-api': 6.6.4
+       vue: 3.5.29
+ 
++  vue-types@3.0.2(vue@3.5.29):
++    dependencies:
++      is-plain-object: 3.0.1
++      vue: 3.5.29
++
+   vue@3.5.29:
+     dependencies:
+       '@vue/compiler-dom': 3.5.29
+@@ -1221,6 +1394,10 @@ snapshots:
+       '@vue/server-renderer': 3.5.29(vue@3.5.29)
+       '@vue/shared': 3.5.29
+ 
++  warning@4.0.3:
++    dependencies:
++      loose-envify: 1.4.0
++
+   zrender@6.0.0:
+     dependencies:
+       tslib: 2.3.0
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json b/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
+index e3a2a75..bc43531 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
+@@ -92,6 +92,10 @@
+   "stop": "Stop records",
+   "fault": "Fault logs",
+   "fields": "Field management",
++  "fieldSettings": {
++    "pageSize": "Rows per page",
++    "rowsPerPage": "{count} / page"
++  },
+   "record": {
+     "status": "Status",
+     "sourceWeb": "Web",
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json b/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
+index 6407176..2046995 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
+@@ -92,6 +92,10 @@
+   "stop": "停机实绩",
+   "fault": "故障日志",
+   "fields": "字段管理",
++  "fieldSettings": {
++    "pageSize": "每页条数",
++    "rowsPerPage": "{count} 条/页"
++  },
+   "record": {
+     "status": "状态",
+     "sourceWeb": "网页",
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+index 581b2b9..f193f50 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+@@ -1,134 +1,329 @@
+-<!-- 管理员独立维护停机、故障与保养的自定义字段。 -->
++<!-- 管理员独立维护停机、故障与保养的自定义字段。Ant Design Vue 局部试点。 -->
+ <template>
+-  <div class="page-layout field-page">
+-    <BaseCard class="field-switch-card">
+-      <template #title>
+-        <el-radio-group v-model="kind" class="card-action-segmented card-action-segmented--independent"
+-          :aria-label="label('fields')">
+-          <el-radio-button v-for="(config, value) in recordKinds" :key="value" :value="value">
+-            <ActionButton tag="span" :variant="value === kind ? 'primary' : 'secondary'">
+-              {{ t('maintenance.' + (config.title === 'log' ? 'log.title' : config.title)) }}
+-            </ActionButton>
+-          </el-radio-button>
+-        </el-radio-group>
+-      </template>
+-    </BaseCard>
+-    <BaseCard :title="sectionTitle">
+-      <template #actions>
+-        <div class="table-actions">
+-          <ActionButton variant="primary" :disabled="!loaded || loading" @click="open()">{{ label('addField') }}</ActionButton>
+-          <el-tooltip :content="label('resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
+-            <ActionButton @click="columns.reset">{{ label('resetWidths') }}</ActionButton>
+-          </el-tooltip>
+-          <ActionButton :loading="loading" @click="load">{{ label('refresh') }}</ActionButton>
+-        </div>
+-      </template>
+-      <el-alert v-if="loadError" type="error" role="alert" :title="loadError" :closable="false" />
+-      <ClientPaginatedTable v-else :rows="fields" :reset-key="kind" v-slot="{ pageRows }">
+-        <el-table :key="kind + columns.version.value" v-loading="loading" :data="pageRows" border stripe
+-          class="vibe-table" row-key="fieldKey" :empty-text="label('empty')" @header-dragend="columns.onHeaderDragEnd">
+-          <el-table-column v-for="key in fieldColumns" :key="key" :prop="key" :label="label(key)"
+-            :width="flexibleColumns.has(key) ? undefined : columns.widths[key]"
+-            :min-width="flexibleColumns.has(key) ? columns.widths[key] : 100" show-overflow-tooltip>
+-            <template #default="{ row }">
+-              {{ key === 'valueType' ? label(row[key]) : typeof row[key] === 'boolean' ? label(row[key] ? 'yes' : 'no') : row[key] }}
+-            </template>
+-          </el-table-column>
+-          <TableActionColumn :label="label('actions')">
+-            <template #default="{ row }"><div class="row-actions">
+-              <ActionButton variant="row" @click="open(row)">{{ label('edit') }}</ActionButton>
+-            </div></template>
+-          </TableActionColumn>
+-        </el-table>
+-      </ClientPaginatedTable>
+-    </BaseCard>
++  <div class="field-route">
++    <ConfigProvider :prefix-cls="antPrefix" icon-prefix-cls="pw-fields-anticon" :auto-insert-space-in-button="false"
++      :theme="antTheme" :locale="antLocale" :get-popup-container="getPagePopup">
++      <div class="page-layout field-page" @pointerdown.capture="captureResize">
++        <BaseCard class="field-switch-card">
++          <template #title>
++            <RadioGroup v-model:value="kind" name="maintenance-field-kind" class="field-kind-group" role="radiogroup"
++              :aria-label="label('fields')">
++              <RadioButton v-for="value in Object.keys(recordKinds)" :key="value" :value="value">
++                {{ kindTitle(value) }}
++              </RadioButton>
++            </RadioGroup>
++          </template>
++        </BaseCard>
+ 
+-    <el-dialog v-model="dialog" :title="label(editing ? 'editField' : 'addField')" :show-close="false" align-center
+-      width="min(700px, calc(100vw - 24px))" destroy-on-close class="standard-form-dialog compact-form-dialog"
+-      :close-on-click-modal="true" @closed="clearDialog">
+-      <el-alert v-if="error" role="alert" type="error" :title="error" :closable="false" />
+-      <el-form label-position="top" @submit.prevent="submit">
+-        <section class="dialog-section">
+-          <div class="dialog-form-grid">
+-            <el-form-item :label="label('fieldKey')" required><el-input v-model="draft.fieldKey" :disabled="editing" maxlength="64" /></el-form-item>
+-            <el-form-item :label="label('valueType')" required>
+-              <el-select v-model="draft.valueType" :disabled="editing">
+-                <el-option v-for="type in fieldTypes" :key="type" :value="type" :label="label(type)" />
+-              </el-select>
+-            </el-form-item>
+-            <el-form-item :label="label('labelZh')" required><el-input v-model="draft.labelZh" maxlength="120" /></el-form-item>
+-            <el-form-item :label="label('labelEn')" required><el-input v-model="draft.labelEn" maxlength="120" /></el-form-item>
+-            <el-form-item :label="label('sortOrder')"><el-input-number v-model="draft.sortOrder" :min="0" :max="65535" :precision="0" /></el-form-item>
+-          </div>
+-        </section>
+-        <section class="dialog-section">
+-          <div class="dialog-form-grid">
+-            <el-checkbox v-for="key in switches" :key="key" v-model="draft[key]">{{ label(key) }}</el-checkbox>
++        <BaseCard>
++          <template #title>
++            <h3 ref="listTitle" class="base-card__title field-list-title" tabindex="-1">{{ kindTitle(kind) }}</h3>
++          </template>
++          <template #actions>
++            <div class="table-actions field-card-actions">
++              <Button type="primary" :disabled="!loaded || loading" @click="open($event)">
++                {{ label('addField') }}
++              </Button>
++              <Button :loading="loading" @click="load">{{ label('refresh') }}</Button>
++            </div>
++          </template>
++          <Alert v-if="loadError" type="error" show-icon :message="label('loadFailed')" />
++          <div v-else class="field-table-frame" :aria-busy="loading">
++            <div class="field-column-tools">
++              <Tooltip v-if="popupHost" v-model:open="resetHintOpen" :title="label('resetWidthsHint')"
++                :color="antTheme.token.colorBgElevated" :trigger="['hover', 'focus', 'click']"
++                :get-popup-container="getPagePopup" :z-index="2300" overlay-class-name="pw-fields-reset-hint">
++                <Button size="small" :aria-description="label('resetWidthsHint')" @click="resetWidths">
++                  {{ label('resetWidths') }}
++                </Button>
++              </Tooltip>
++            </div>
++
++            <div ref="tableFrame" class="field-table-shell">
++              <div ref="actionMeasure" class="field-action-measure" aria-hidden="true" inert>
++                <span>{{ label('actions') }}</span>
++                <Button v-if="pageRows.length" class="field-row-action" size="small" type="text">{{ label('edit') }}</Button>
++              </div>
++              <Table :key="kind + columns.version.value" :columns="tableColumns" :data-source="pageRows"
++                row-key="fieldKey" size="small" bordered :pagination="false" :loading="loading"
++                :scroll="{ x: tableWidth }" @resize-column="resizeColumn">
++                <template #headerCell="{ column }">
++                  <span class="field-column-title">{{ column.title }}</span>
++                </template>
++                <template #bodyCell="{ column, record }">
++                  <div v-if="column.key === 'actions'" class="field-row-actions">
++                    <Button class="field-row-action" size="small" type="text" :disabled="!loaded || loading"
++                      @click="open($event, record)">{{ label('edit') }}</Button>
++                  </div>
++                  <span v-else class="field-cell-value" :title="String(fieldValue(record, column.key))">
++                    {{ fieldValue(record, column.key) }}
++                  </span>
++                </template>
++                <template #emptyText><span class="field-empty-text">{{ loading ? t('common.loading') : label('empty') }}</span></template>
++              </Table>
++
++              <div class="field-pagination">
++                <span>{{ t('common.total', { total: fields.length }) }}</span>
++                <Pagination :current="page" :page-size="pageSize" :total="fields.length" size="small"
++                  :show-size-changer="false" :show-less-items="true" @change="page = $event" />
++                <label class="field-page-size-label" for="maintenance-field-page-size">{{ t('maintenance.fieldSettings.pageSize') }}</label>
++                <Select v-if="popupHost" id="maintenance-field-page-size" :value="pageSize" :options="pageSizeOptions"
++                  size="small" :virtual="false" :get-popup-container="getPagePopup" :open="pageSizeOpen"
++                  popup-class-name="pw-fields-page-options" @dropdown-visible-change="pageSizeOpen = $event"
++                  @change="changePageSize" />
++              </div>
++            </div>
+           </div>
+-        </section>
+-      </el-form>
+-      <template #footer>
+-        <div class="core-dialog-footer">
+-          <ActionButton @click="dialog = false">{{ t('common.cancel') }}</ActionButton>
+-          <ActionButton variant="primary" :loading="saving" @click="submit">{{ t('common.save') }}</ActionButton>
++        </BaseCard>
++      </div>
++
++      <Modal v-if="popupHost" :open="dialog" :title="label(editing ? 'editField' : 'addField')" :closable="false"
++        :get-container="getPagePopup" :width="700" :z-index="2400" centered destroy-on-close
++        :mask-closable="true" :keyboard="false" :focus-trigger-after-close="false"
++        class="pw-fields-dialog" :after-close="restoreFocus" @cancel="closeDialog">
++        <div ref="formBody" class="field-form-body" @scroll="positionTypeOptions">
++          <Alert v-if="error" class="field-form-alert" type="error" show-icon :message="label(error)" />
++          <Form id="maintenance-field-form" layout="vertical" novalidate @submit.prevent="submit">
++            <div class="field-form-grid">
++              <FormItem :label="label('fieldKey')" html-for="maintenance-field-key" required>
++                <Input id="maintenance-field-key" v-model:value="draft.fieldKey" :disabled="editing" :maxlength="64" />
++              </FormItem>
++              <FormItem :label="label('valueType')" html-for="maintenance-field-type" required>
++                <Select id="maintenance-field-type" v-model:value="draft.valueType" :options="typeOptions"
++                  :disabled="editing" :virtual="false" :get-popup-container="getDialogPopup" popup-class-name="pw-fields-type-options"
++                  :open="typePickerOpen" @dropdown-visible-change="setTypePickerOpen" />
++              </FormItem>
++              <FormItem :label="label('labelZh')" html-for="maintenance-field-label-zh" required>
++                <Input id="maintenance-field-label-zh" v-model:value="draft.labelZh" :maxlength="120" />
++              </FormItem>
++              <FormItem :label="label('labelEn')" html-for="maintenance-field-label-en" required>
++                <Input id="maintenance-field-label-en" v-model:value="draft.labelEn" :maxlength="120" />
++              </FormItem>
++              <FormItem :label="label('sortOrder')" html-for="maintenance-field-order">
++                <Input id="maintenance-field-order" v-model:value="draft.sortOrder" type="number" min="0" max="65535" step="1" />
++              </FormItem>
++            </div>
++            <div class="field-form-grid field-checkboxes">
++              <Checkbox v-for="key in switches" :key="key" v-model:checked="draft[key]">{{ label(key) }}</Checkbox>
++            </div>
++          </Form>
+         </div>
+-      </template>
+-    </el-dialog>
++        <template #footer>
++          <Button @click="closeDialog">{{ t('common.cancel') }}</Button>
++          <Button type="primary" html-type="submit" form="maintenance-field-form"
++            :loading="saving" :disabled="!loaded || loading">{{ t('common.save') }}</Button>
++        </template>
++      </Modal>
++    </ConfigProvider>
+   </div>
+ </template>
+ 
+ <script setup>
+-import { computed, ref, watch } from 'vue'
++import Alert from 'ant-design-vue/es/alert'
++import Button from 'ant-design-vue/es/button'
++import Checkbox from 'ant-design-vue/es/checkbox'
++import ConfigProvider from 'ant-design-vue/es/config-provider'
++import Form, { FormItem } from 'ant-design-vue/es/form'
++import Input from 'ant-design-vue/es/input'
++import Modal from 'ant-design-vue/es/modal'
++import Pagination from 'ant-design-vue/es/pagination'
++import { RadioButton, RadioGroup } from 'ant-design-vue/es/radio'
++import Select from 'ant-design-vue/es/select'
++import Table from 'ant-design-vue/es/table'
++import Tooltip from 'ant-design-vue/es/tooltip'
++import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+-import ActionButton from '@/components/common/ActionButton.vue'
+-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+ import BaseCard from '@/components/common/BaseCard.vue'
+-import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+ import { readFieldDefinitions, saveFieldDefinitions } from '../api/records'
+ import { recordKinds } from '../records'
++import { useFieldsAntTheme } from './fieldsAntTheme'
+ 
+-const { t } = useI18n()
++const { t, locale } = useI18n()
++const { antPrefix, antTheme, antLocale } = useFieldsAntTheme(locale)
+ const label = key => t('maintenance.record.' + (key === 'required' ? 'requiredFlag' : key))
++const kindTitle = value => {
++  const title = recordKinds[value].title
++  return t('maintenance.' + (title === 'log' ? 'log.title' : title))
++}
++
+ const kind = ref('stop-records')
+-const sectionTitle = computed(() => t('maintenance.' + (kind.value === 'maintenance-logs' ? 'log.title' : recordKinds[kind.value].title)))
+-const fieldTypes = ['string', 'number', 'boolean']
+-const switches = ['enabled', 'required', 'showInList', 'editableOnWeb', 'writableViaApi']
+-const fieldColumns = ['fieldKey', 'labelZh', 'labelEn', 'valueType', 'sortOrder', ...switches]
+-const flexibleColumns = new Set(['labelZh', 'labelEn'])
+-const columns = computed(() => useTableColumnWidths('maintenance.fields.' + kind.value,
+-  Object.fromEntries(fieldColumns.map(key => [key, { width: 135, minWidth: 100, flexible: flexibleColumns.has(key) }]))))
+ const fields = ref([])
+ const loading = ref(false)
+ const loaded = ref(false)
+-const loadError = ref('')
++const loadError = ref(false)
+ let loadGeneration = 0
+ async function load() {
+   const generation = ++loadGeneration
+   loaded.value = false
+   loading.value = true
+-  loadError.value = ''
++  loadError.value = false
+   try {
+     const response = await readFieldDefinitions(kind.value)
+     if (generation !== loadGeneration) return
+     fields.value = response.fields
+     loaded.value = true
+   } catch {
+-    if (generation === loadGeneration) loadError.value = label('loadFailed')
++    if (generation === loadGeneration) loadError.value = true
+   } finally {
+     if (generation === loadGeneration) loading.value = false
+   }
+ }
+ 
++const page = ref(1)
++const pageSize = ref(20)
++const pageSizeOptions = computed(() => [10, 20, 50, 100].map(value => ({
++  value, label: t('maintenance.fieldSettings.rowsPerPage', { count: value })
++})))
++const pageRows = computed(() => fields.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
++function changePageSize(size) {
++  pageSize.value = size
++  page.value = 1
++}
++watch(() => fields.value.length, total => {
++  page.value = Math.min(page.value, Math.max(1, Math.ceil(total / pageSize.value)))
++})
++
++const fieldTypes = ['string', 'number', 'boolean']
++const typeOptions = computed(() => fieldTypes.map(value => ({ value, label: label(value) })))
++const switches = ['enabled', 'required', 'showInList', 'editableOnWeb', 'writableViaApi']
++const fieldColumns = ['fieldKey', 'labelZh', 'labelEn', 'valueType', 'sortOrder', ...switches]
++const flexibleColumns = new Set(['labelZh', 'labelEn'])
++const minWidth = 100
++const columns = computed(() => useTableColumnWidths('maintenance.fields.' + kind.value,
++  Object.fromEntries(fieldColumns.map(key => [key, { width: 135, minWidth, flexible: flexibleColumns.has(key) }]))))
++const tableFrame = ref(null)
++const actionMeasure = ref(null)
++const frameWidth = ref(0)
++const actionWidth = ref(72)
++const preferredTableWidth = computed(() =>
++  fieldColumns.reduce((total, key) => total + columns.value.widths[key], actionWidth.value))
++const tableWidth = computed(() => Math.max(preferredTableWidth.value, frameWidth.value))
++const tableColumns = computed(() => {
++  const extra = tableWidth.value - preferredTableWidth.value
++  const extraZh = Math.floor(extra / 2)
++  return [
++    ...fieldColumns.map(key => ({
++      key,
++      dataIndex: key,
++      title: label(key),
++      width: columns.value.widths[key] + (key === 'labelZh' ? extraZh : key === 'labelEn' ? extra - extraZh : 0),
++      resizable: true,
++      minWidth,
++      customHeaderCell: () => ({ 'data-field-column': key })
++    })),
++    { key: 'actions', title: label('actions'), width: actionWidth.value, fixed: 'right', className: 'field-actions-column' }
++  ]
++})
++function fieldValue(row, key) {
++  const value = row[key]
++  if (key === 'valueType') return label(value)
++  return typeof value === 'boolean' ? label(value ? 'yes' : 'no') : value
++}
++watch([tableFrame, actionMeasure], ([frame, measure], _, cleanup) => {
++  if (!frame || !measure) return
++  const observer = new ResizeObserver(() => {
++    frameWidth.value = frame.clientWidth
++    actionWidth.value = Math.max(72, Math.ceil(measure.getBoundingClientRect().width) + 34)
++  })
++  observer.observe(frame)
++  observer.observe(measure)
++  cleanup(() => observer.disconnect())
++}, { flush: 'post' })
++
++let resizeStart
++function captureResize(event) {
++  const handle = event.target.closest('.pw-fields-ant-table-resize-handle')
++  const header = handle?.closest('[data-field-column]')
++  if (header) {
++    const key = header.dataset.fieldColumn
++    resizeStart = { key, kind: kind.value, actual: header.getBoundingClientRect().width, preferred: columns.value.widths[key] }
++  }
++}
++function resizeColumn(width, { key }) {
++  if (resizeStart?.key !== key || resizeStart.kind !== kind.value) return
++  const { actual, preferred } = resizeStart
++  // Ant 连续上报相对于拖动起点的实宽。共享工具按前一偏好保存弹性列增量。
++  const previous = columns.value.widths[key]
++  columns.value.onHeaderDragEnd(Math.max(minWidth, width), actual + previous - preferred, { property: key })
++}
++function resetWidths() {
++  resizeStart = undefined
++  columns.value.reset()
++}
++
++const popupHost = shallowRef(null)
++const resetHintOpen = ref(false)
++const pageSizeOpen = ref(false)
++const getPagePopup = () => popupHost.value
++const getDialogPopup = trigger => trigger.closest('.pw-fields-ant-modal-content')
++function onEscape(event) {
++  if (event.key !== 'Escape') return
++  if (typePickerOpen.value) typePickerOpen.value = false
++  else if (dialog.value) closeDialog()
++  else if (pageSizeOpen.value) pageSizeOpen.value = false
++  else if (resetHintOpen.value) resetHintOpen.value = false
++  else return
++  event.preventDefault()
++  event.stopPropagation()
++}
++onMounted(() => {
++  const host = document.createElement('div')
++  host.className = 'pw-fields-popups'
++  document.body.append(host)
++  popupHost.value = host
++  document.addEventListener('keydown', onEscape, true)
++})
++onBeforeUnmount(() => {
++  loadGeneration++
++  dialogGeneration++
++  document.removeEventListener('keydown', onEscape, true)
++})
++// Modal 的 Teleport 与滚动锁先由子组件卸载。
++onUnmounted(() => popupHost.value?.remove())
++
++const listTitle = ref(null)
+ const dialog = ref(false)
+ const editing = ref(false)
+ const draft = ref({})
+ const error = ref('')
+ const saving = ref(false)
++const formBody = ref(null)
++const typePickerOpen = ref(false)
++let popupScrollStart = 0
+ let dialogGeneration = 0
+-function clearDialog() { dialogGeneration++ }
+-function open(row) {
++let returnFocus
++function setTypePickerOpen(open) {
++  typePickerOpen.value = open
++  if (open) {
++    popupScrollStart = formBody.value.scrollTop
++    positionTypeOptions()
++  }
++}
++function positionTypeOptions() {
++  if (!typePickerOpen.value) return
++  const body = formBody.value
++  body.closest('.pw-fields-ant-modal-content').style.setProperty('--pw-fields-type-offset',
++    `${popupScrollStart - body.scrollTop}px`)
++}
++function closeDialog() {
++  if (!dialog.value) return
++  dialogGeneration++
++  typePickerOpen.value = false
++  dialog.value = false
++}
++function restoreFocus() {
++  if (dialog.value) return
++  if (returnFocus?.isConnected && !returnFocus.disabled) returnFocus.focus({ preventScroll: true })
++  else if (document.activeElement === document.body) listTitle.value?.focus({ preventScroll: true })
++  returnFocus = null
++}
++function open(event, row) {
++  if (!popupHost.value || !loaded.value || loading.value) return
+   dialogGeneration++
++  returnFocus = event.currentTarget
++  resetHintOpen.value = false
++  pageSizeOpen.value = false
+   editing.value = !!row
+   error.value = ''
+   draft.value = row ? { ...row } : { fieldKey: '', labelZh: '', labelEn: '', valueType: 'string',
+@@ -136,12 +331,26 @@ function open(row) {
+   dialog.value = true
+ }
+ async function submit() {
+-  if (saving.value || !loaded.value) return
++  if (!dialog.value || saving.value || !loaded.value || loading.value) return
+   const generation = dialogGeneration
++  const loadAtSubmit = loadGeneration
+   const recordType = kind.value
+-  const input = { ...draft.value, labelZh: draft.value.labelZh.trim(), labelEn: draft.value.labelEn.trim() }
+-  if (!/^[a-z][A-Za-z0-9_]{0,63}$/.test(input.fieldKey) || !input.labelZh || !input.labelEn || input.sortOrder == null) {
+-    error.value = label('invalidField')
++  const { fieldKey, valueType, sortOrder } = draft.value
++  const input = { ...draft.value, labelZh: draft.value.labelZh.trim(), labelEn: draft.value.labelEn.trim(),
++    sortOrder: sortOrder === '' || sortOrder == null ? NaN : Number(sortOrder) }
++  const validLabel = value => value.length >= 1 && value.length <= 120
++  const valid = {
++    key: /^[a-z][A-Za-z0-9_]{0,63}$/.test(fieldKey),
++    type: fieldTypes.includes(valueType),
++    'label-zh': validLabel(input.labelZh),
++    'label-en': validLabel(input.labelEn),
++    order: Number.isInteger(input.sortOrder) && input.sortOrder >= 0 && input.sortOrder <= 65535
++  }
++  const invalidControl = Object.keys(valid).find(key => !valid[key])
++  if (invalidControl) {
++    error.value = 'invalidField'
++    await nextTick()
++    formBody.value?.querySelector('#maintenance-field-' + invalidControl)?.focus()
+     return
+   }
+   const all = fields.value.map(field => field.fieldKey === input.fieldKey && editing.value ? input : field)
+@@ -150,33 +359,178 @@ async function submit() {
+   error.value = ''
+   try {
+     const response = await saveFieldDefinitions(recordType, all)
+-    if (kind.value === recordType) fields.value = response.fields
+-    if (generation === dialogGeneration) dialog.value = false
++    if (kind.value === recordType && loadAtSubmit === loadGeneration) fields.value = response.fields
++    if (generation === dialogGeneration && loadAtSubmit === loadGeneration) closeDialog()
+   } catch {
+-    if (generation === dialogGeneration) error.value = label('saveFailed')
++    if (generation === dialogGeneration) error.value = 'saveFailed'
+   } finally {
+     saving.value = false
+   }
+ }
+ watch(kind, () => {
+-  clearDialog()
+-  dialog.value = false
++  returnFocus = null
++  closeDialog()
++  resetHintOpen.value = false
++  pageSizeOpen.value = false
++  resizeStart = undefined
++  page.value = 1
+   fields.value = []
+   load()
+ }, { immediate: true })
+ </script>
+ 
+ <style scoped>
+-.field-page { display: flex; flex-direction: column; gap: var(--space-md); }
+-.field-page > .base-card { height: auto; }
+-.field-switch-card :deep(.base-card__header) {
+-  padding-block: 12px;
+-  border-bottom: 0;
++.field-page { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
++.field-page > .base-card { height: auto; min-width: 0; }
++.field-page :deep(.base-card__header) { flex-wrap: wrap; }
++.field-list-title {
++  margin: 0;
++  color: var(--text-primary);
++  font-size: 16px;
++  font-weight: 590;
++  line-height: 1.35;
++}
++@media (width < 1280px) {
++  /* 与台账相同，在共享外壳最小宽度内按平板可视区排版。 */
++  .field-page { max-width: calc(100% - (1280px - 100vw)); }
+ }
++.field-switch-card :deep(.base-card__header) { min-height: auto; padding-block: 12px; border-bottom: 0; }
+ .field-switch-card :deep(.base-card__body) { display: none; }
++.field-kind-group { display: flex; flex-wrap: wrap; gap: 8px; }
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper) {
++  height: auto;
++  min-height: 40px;
++  line-height: 22px;
++  padding: 8px 15px;
++  border: 1px solid var(--border-strong);
++  border-radius: 12px;
++  white-space: normal;
++}
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked) {
++  color: white;
++  background: var(--primary);
++  border-color: var(--primary);
++}
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper::before) { display: none; }
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper:focus-within) {
++  outline: 2px solid var(--primary);
++  outline-offset: 2px;
++}
++.field-card-actions :deep(button) { min-height: 40px; }
++.field-column-tools {
++  display: flex;
++  align-items: center;
++  justify-content: flex-end;
++  min-height: 36px;
++  margin-bottom: 8px;
++  padding: 5px 8px;
++  border: 1px solid var(--border-primary);
++  border-radius: 12px;
++  background: var(--bg-tertiary);
++}
++.field-table-shell {
++  position: relative;
++  min-width: 0;
++  border: 1px solid var(--border-strong);
++  border-radius: 14px;
++}
++.field-table-shell :deep(.pw-fields-ant-table-container) {
++  border: 0 !important;
++}
++.field-table-shell :deep(.pw-fields-ant-table-content) { border-radius: 13px 13px 0 0; }
++.field-table-shell :deep(.pw-fields-ant-table-cell) { padding: 8px 12px !important; }
++.field-table-shell :deep(.field-actions-column) {
++  padding-inline: 16px !important;
++  box-shadow: -1px 0 var(--border-strong);
++}
++.field-table-shell :deep(.pw-fields-ant-table-thead > tr > th) { background: var(--bg-secondary); }
++.field-table-shell :deep(th.field-actions-column) { text-align: center; }
++.field-table-shell :deep(.field-actions-column .field-column-title) { padding: 0; white-space: nowrap; }
++.field-column-title { display: block; padding-inline-end: 3px; overflow-wrap: anywhere; }
++.field-cell-value { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++.field-empty-text { color: var(--text-secondary); }
++.field-row-actions { display: flex; justify-content: flex-end; }
++.field-row-action {
++  color: color-mix(in srgb, var(--primary) 72%, var(--text-primary));
++  background: var(--primary-subtle);
++}
++.field-action-measure {
++  position: absolute;
++  visibility: hidden;
++  pointer-events: none;
++  display: flex;
++  flex-direction: column;
++  align-items: start;
++  width: max-content;
++  font: 600 13px var(--font-sans);
++}
++.field-pagination {
++  display: flex;
++  align-items: center;
++  flex-wrap: wrap;
++  gap: 6px 12px;
++  padding: 8px 12px;
++  background: var(--bg-secondary);
++  color: var(--text-primary);
++  border-radius: 0 0 13px 13px;
++  font-size: 13px;
++}
++.field-page-size-label {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  padding: 0;
++  overflow: hidden;
++  clip-path: inset(50%);
++  white-space: nowrap;
++}
++.field-pagination :deep(.pw-fields-ant-pagination) { display: flex; flex-wrap: wrap; }
++.field-pagination :deep(.pw-fields-ant-select) { min-width: 102px; }
+ 
+-/* 与台账页采用同一平板尺寸，保留共享外壳的小屏布局。 */
+-@media (768px < width < 1280px) {
+-  .field-page { max-width: calc(100% - (1280px - 100vw)); }
++.field-form-body { min-height: 0; overflow: auto; padding: 16px 24px; }
++.field-form-alert { margin-bottom: 16px; }
++.field-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
++.field-form-grid :deep(.pw-fields-ant-form-item) { margin-bottom: 14px; }
++.field-checkboxes { padding-top: 12px; border-top: 1px solid var(--border-primary); gap: 12px 16px; }
++.field-checkboxes :deep(.pw-fields-ant-checkbox-wrapper) { margin: 0; }
++@media (max-width: 520px) {
++  .field-form-grid { grid-template-columns: minmax(0, 1fr); }
++  .field-form-body { padding-inline: 16px; }
++}
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-content) {
++  display: flex;
++  flex-direction: column;
++  max-height: calc(100dvh - 32px);
++  padding: 0;
++  border: 1px solid var(--border-strong);
++}
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-header) {
++  flex: none;
++  margin: 0;
++  padding: 16px 24px;
++  border-bottom: 1px solid var(--border-primary);
++  border-radius: 14px 14px 0 0;
++}
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-title) {
++  color: var(--text-primary);
++  font-size: 16px;
++  font-weight: 590;
++  line-height: 1.35;
++}
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-body) { display: flex; min-height: 0; }
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-body > *) { flex: 1; }
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-footer) {
++  flex: none;
++  margin: 0;
++  padding: 12px 24px;
++  border-top: 1px solid var(--border-primary);
++}
++:global(.pw-fields-popups .pw-fields-type-options) {
++  translate: 0 var(--pw-fields-type-offset, 0px);
++}
++:global(.pw-fields-popups .pw-fields-page-options) { z-index: 2300; }
++:global(.pw-fields-popups .pw-fields-reset-hint .pw-fields-ant-tooltip-inner) {
++  border: 1px solid var(--border-strong);
++  color: var(--text-primary);
+ }
+ </style>
+diff --git a/platform-world/frontend-javascript/vite.config.js b/platform-world/frontend-javascript/vite.config.js
+index badd801..78f68f2 100644
+--- a/platform-world/frontend-javascript/vite.config.js
++++ b/platform-world/frontend-javascript/vite.config.js
+@@ -36,6 +36,11 @@ export default defineConfig(async ({ mode }) => {
+               return 'vendor-element-icons'
+             }
+ 
++            // Keep Ant components and their Vue-specific dependencies in the lazy page graph.
++            if (/\/node_modules\/(?:ant-design-vue|@ant-design\/icons-vue|vue-types)\//.test(id)) {
++              return
++            }
++
+             if (id.includes('vue') || id.includes('pinia') || id.includes('vue-router')) {
+               return 'vendor-vue'
+             }
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+new file mode 100644
+index 0000000..8c80a5d
+--- /dev/null
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+@@ -0,0 +1,50 @@
++/** 维保字段管理 Ant Design Vue 试点的 PW 主题与双语桥接。 */
++import theme from 'ant-design-vue/es/theme'
++import enUS from 'ant-design-vue/es/locale/en_US'
++import zhCN from 'ant-design-vue/es/locale/zh_CN'
++import { computed, shallowRef, watch } from 'vue'
++import { useThemeStore } from '@/store/theme'
++
++const antPrefix = 'pw-fields-ant'
++
++export function useFieldsAntTheme(locale) {
++  const store = useThemeStore()
++  const antTheme = shallowRef()
++  const antLocale = computed(() => locale.value === 'zh-CN' ? zhCN : enUS)
++  watch(() => store.isDark, dark => {
++    const root = document.documentElement
++    const style = getComputedStyle(root)
++    const token = name => style.getPropertyValue(name).trim()
++    const surface = token('--bg-dialog')
++    const primary = token('--primary')
++    const text = token('--text-primary')
++
++    antTheme.value = {
++      algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
++      token: {
++        colorPrimary: primary,
++        colorText: text,
++        colorTextHeading: text,
++        colorTextSecondary: token('--text-secondary'),
++        colorTextPlaceholder: token('--text-secondary'),
++        colorBgBase: surface,
++        colorBgContainer: surface,
++        colorBgElevated: surface,
++        colorBorder: token('--border-strong'),
++        colorBorderSecondary: token('--border-primary'),
++        colorError: token('--danger'),
++        fontFamily: token('--font-sans'),
++        fontSize: 13,
++        borderRadius: Number.parseInt(token('--el-border-radius-base'), 10),
++        borderRadiusLG: 14,
++        controlHeight: 32,
++        controlHeightSM: 24
++      },
++      components: {
++        Checkbox: { borderRadiusSM: 3 },
++        Pagination: { borderRadius: 6 }
++      }
++    }
++  }, { immediate: true, flush: 'post' })
++  return { antPrefix, antTheme, antLocale }
++}

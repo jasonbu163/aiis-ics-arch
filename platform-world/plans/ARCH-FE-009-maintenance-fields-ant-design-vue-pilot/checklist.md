@@ -16,20 +16,20 @@ Updated: 2026-12-07 Asia/Shanghai
 | --- | --- |
 | [批准规格](spec.md) | `8834d237775b9ac5aa3491850787f51c070eb95989acc75f250f411580a9e0d0` |
 | [开发交接](tasks.md) | `52c07fa9e4e3e9f62b0c862c755ef4672fcbdf27c17bc461948df6d09d6c5329` |
-| [11 项产品差异](../../../.local/ARCH-FE-009-r1/developer-product.diff) | `882776fcd66a3a44c981ea874d05bdab03c60bfcff08c759f1c8d0ad41bd82b5` |
+| [11 项产品差异](evidence/developer-product.diff) | `882776fcd66a3a44c981ea874d05bdab03c60bfcff08c759f1c8d0ad41bd82b5` |
 | 开发浏览器报告 | `d106b92e250ae6246a01060f2c2c193cf643a0a6f5500facb5f9091d5c28b3b1` |
-| [独立运行报告](../../../.local/ARCH-FE-009-r1/qa-browser-report.json) | `4fb5c1eb09deab259ed288978f61f2dbb5427bfcf5514449531cd5139d6b5bde` |
+| [独立运行报告](evidence/README.md) | `4fb5c1eb09deab259ed288978f61f2dbb5427bfcf5514449531cd5139d6b5bde` |
 
 ## 环境与复现
 
-macOS 15.8.3 arm64、Node 22.19.0、pnpm 11.11.0、Chrome 158.0.8127.108。以下任务目录为仓库根的 `.local/ARCH-FE-009-r1/`。从正式 frontend-javascript 复制构建输入到任务目录下的 `qa-src/platform-world/frontend-javascript`，排除 node_modules、dist 和所有 .env*。两类角色的 VITE 页面授权均为 `["maintenance.fault"]`，API 为 `/api/v1`，代理指向 `127.0.0.1:9`，前端 mock 与演示账户关闭。
+macOS 15.8.3 arm64、Node 22.19.0、pnpm 11.11.0、Chrome 158.0.8127.108。以下任务目录为仓库根的 `archive-origin/ARCH-FE-009-r1/`。从正式 frontend-javascript 复制构建输入到任务目录下的 `qa-src/platform-world/frontend-javascript`，排除 node_modules、dist 和所有 .env*。两类角色的 VITE 页面授权均为 `["maintenance.fault"]`，API 为 `/api/v1`，代理指向 `127.0.0.1:9`，前端 mock 与演示账户关闭。
 
 | 独立执行 | 结果 |
 | --- | --- |
-| `git diff --check`、`git apply --reverse --check .local/ARCH-FE-009-r1/developer-product.diff`、`python3 .local/ARCH-FE-009-r1/dev-static-check.py` | 各退出 0。核对 11 项候选哈希、原指南删除与新路径字节状态，以及双语文档链接和 locale 对称。暂存区为空。 |
-| QA 源码副本执行 `pnpm install --frozen-lockfile --offline --ignore-scripts --store-dir <任务目录>/pnpm-store`、`pnpm check:modules`、`pnpm test:modules`、两次 `pnpm check:access --mode <development或production>`、`pnpm build --manifest --outDir <任务目录>/qa-dist --emptyOutDir` | 各退出 0。109 个包从缓存安装，34 条路由，134 个测试通过。构建设置 CI=true、pnpm_config_verify_deps_before_run=warn。与实际预览 candidate-dist 的递归字节比较退出 0。[构建与测试输出](../../../.local/ARCH-FE-009-r1/qa-build.log) |
-| 任务目录执行 `TMPDIR="$PWD/browser-tmp" node qa-browser-check.mjs` | 常规沙箱 Chrome 启动受限，获准运行本机浏览器后退出 0。复用开发断言，另设 QA 输出路径；全新运行八项场景、19 个隔离上下文，保存 30 张截图。三路均为 localhost 合成 HTTP 夹具。[运行日志](../../../.local/ARCH-FE-009-r1/qa-browser.log) · [截图](../../../.local/ARCH-FE-009-r1/qa-screenshots) |
-| 在 qa-rollback 副本执行 `patch -R -p1 < <任务目录>/developer-product.diff`、相同冻结安装及生产构建 | 各退出 0。对照 baseline.json，11 项均恢复原字节或原缺失状态。回退预览与 QA 重建的页面及 assets 逐字节相同；QA 另外生成 .vite/manifest.json。[逆向清单](../../../.local/ARCH-FE-009-r1/qa-inverse.log) · [回退构建](../../../.local/ARCH-FE-009-r1/qa-rollback-build.log) |
+| `git diff --check`、`git apply --reverse --check archive-origin/ARCH-FE-009-r1/developer-product.diff`、`python3 archive-origin/ARCH-FE-009-r1/dev-static-check.py` | 各退出 0。核对 11 项候选哈希、原指南删除与新路径字节状态，以及双语文档链接和 locale 对称。暂存区为空。 |
+| QA 源码副本执行 `pnpm install --frozen-lockfile --offline --ignore-scripts --store-dir <任务目录>/pnpm-store`、`pnpm check:modules`、`pnpm test:modules`、两次 `pnpm check:access --mode <development或production>`、`pnpm build --manifest --outDir <任务目录>/qa-dist --emptyOutDir` | 各退出 0。109 个包从缓存安装，34 条路由，134 个测试通过。构建设置 CI=true、pnpm_config_verify_deps_before_run=warn。与实际预览 candidate-dist 的递归字节比较退出 0。[构建与测试输出](evidence/README.md) |
+| 任务目录执行 `TMPDIR="$PWD/browser-tmp" node qa-browser-check.mjs` | 常规沙箱 Chrome 启动受限，获准运行本机浏览器后退出 0。复用开发断言，另设 QA 输出路径；全新运行八项场景、19 个隔离上下文，保存 30 张截图。三路均为 localhost 合成 HTTP 夹具。[运行日志](evidence/README.md) · [截图](evidence/README.md) |
+| 在 qa-rollback 副本执行 `patch -R -p1 < <任务目录>/developer-product.diff`、相同冻结安装及生产构建 | 各退出 0。对照 baseline.json，11 项均恢复原字节或原缺失状态。回退预览与 QA 重建的页面及 assets 逐字节相同；QA 另外生成 .vite/manifest.json。[逆向清单](evidence/README.md) · [回退构建](evidence/README.md) |
 
 ## 验收明细
 
@@ -56,17 +56,17 @@ macOS 15.8.3 arm64、Node 22.19.0、pnpm 11.11.0、Chrome 158.0.8127.108。以�
 
 | 核对对象 | 独立结果 |
 | --- | --- |
-| 当前产品 | 11 项正式文件均匹配 [SHA 清单](../../../.local/ARCH-FE-009-r1/ui-refinement-source-shas.json)。对比上次交接，仅 FieldsPage.vue 和 fieldsAntTheme.js 有产品变化。另有 tasks.md 和双语 PW PLAN、任务索引的交接状态更新。暂存区为空。 |
+| 当前产品 | 11 项正式文件均匹配 [SHA 清单](evidence/ui-refinement-source-shas.json)。对比上次交接，仅 FieldsPage.vue 和 fieldsAntTheme.js 有产品变化。另有 tasks.md 和双语 PW PLAN、任务索引的交接状态更新。暂存区为空。 |
 | 精确回退 | 全产品补丁 SHA-256 为 `a9c7d53d5aa2e241df0d2cbf4cb271b27ffb8c8a4e6fcce8c2638af0d08f63f9`，本次视觉补丁为 `d1595229386b2d5de9c682372e5bd72defe7a0306e2b864f8d90a5ec3f6cae32`。两次 `git apply -R --check` 和 `git diff --check` 退出 0。在独立副本分别用 `patch -R -p1` 逆转，逐项比对 11 个路径，分别恢复原始基线及首次 QA 候选（含原缺失状态）。 |
-| AC01–02 | 从正式前端目录复制源码到 qa-refinement/src，排除 .env*、dist、node_modules。沿用上文同源 API、最小角色授权、mock/demo 关闭的生产环境参数。离线冻结安装、模块检查、134 项测试、开发及生产授权检查、manifest 生产构建全部退出 0。独立 dist 与 55295 的 ui-refinement-dist 经 `diff -qr` 字节一致。冷加载、菜单、直达和权限回退通过，两条后端路由均使用 get_current_active_admin。[构建日志](../../../.local/ARCH-FE-009-r1/qa-refinement/build.log) |
-| AC03–04 | 两种尺寸 × 中英 × 明暗共八种组合通过，提示对比度最低 17.75:1。另用四个浏览器上下文实测，工具栏与表格同宽、高 36 px、圆角 12 px，右侧按钮高 24 px，活动页码 24 × 24 px、圆角 6 px。翻页、横滚固定操作、空表、本机列宽按工作区重置通过。[专项输出](../../../.local/ARCH-FE-009-r1/qa-refinement/toolbar.log) · [专项截图](../../../.local/ARCH-FE-009-r1/qa-refinement/toolbar-screenshots) |
+| AC01–02 | 从正式前端目录复制源码到 qa-refinement/src，排除 .env*、dist、node_modules。沿用上文同源 API、最小角色授权、mock/demo 关闭的生产环境参数。离线冻结安装、模块检查、134 项测试、开发及生产授权检查、manifest 生产构建全部退出 0。独立 dist 与 55295 的 ui-refinement-dist 经 `diff -qr` 字节一致。冷加载、菜单、直达和权限回退通过，两条后端路由均使用 get_current_active_admin。[构建日志](evidence/README.md) |
+| AC03–04 | 两种尺寸 × 中英 × 明暗共八种组合通过，提示对比度最低 17.75:1。另用四个浏览器上下文实测，工具栏与表格同宽、高 36 px、圆角 12 px，右侧按钮高 24 px，活动页码 24 × 24 px、圆角 6 px。翻页、横滚固定操作、空表、本机列宽按工作区重置通过。[专项输出](evidence/README.md) · [专项截图](evidence/README.md) |
 | AC05–07 | 三类型读写、整组 PUT、失败与迟到响应、取消及重试通过。与 55292 基线对照的四个非试点页面及浮层卸载通过。55293 回退产物的 Element Plus、三类工作区、旧偏好、分页与整组保存通过。 |
 
-Chrome 158.0.8127.108 的本机执行采用任务内 TMPDIR，运行 qa-refinement/browser.mjs 与 toolbar.mjs，各退出 0。八项主场景、19 个主上下文及四项专项检查合计保留 38 张截图。主报告 SHA-256 为 `aae332b688c1bd55ca229474973d885227d4b4b73f814b722c3c0987cb02d050`。[独立报告](../../../.local/ARCH-FE-009-r1/qa-refinement/ui-refinement-browser-report.json) · [主场景输出](../../../.local/ARCH-FE-009-r1/qa-refinement/browser.log) · [主场景截图](../../../.local/ARCH-FE-009-r1/qa-refinement/screenshots)
+Chrome 158.0.8127.108 的本机执行采用任务内 TMPDIR，运行 qa-refinement/browser.mjs 与 toolbar.mjs，各退出 0。八项主场景、19 个主上下文及四项专项检查合计保留 38 张截图。主报告 SHA-256 为 `aae332b688c1bd55ca229474973d885227d4b4b73f814b722c3c0987cb02d050`。[独立报告](evidence/acceptance-summary.json) · [主场景输出](evidence/README.md) · [主场景截图](evidence/dialog-1024-dark-en-US.png)
 
 **Human Owner 人工验收**。打开[当前候选登录](http://127.0.0.1:55295/login)，填入 `pilot-admin` 和 `pilot-fixture-only`，登录后进入[维保字段管理](http://127.0.0.1:55295/maintenance/fields)。验证环境使用本机合成 HTTP 数据；真实数据库、生产部署及现场设备验证均未执行。此处为复验完成时的交接记录，最终决定见[最终验收记录](#最终验收记录)。
 
-**临时资源**。本轮浏览器及其上下文已关闭。保留 `.local/ARCH-FE-009-r1/qa-refinement/` 下的源码副本、构建、逆向副本、脚本、日志及截图用于复核。已有夹具服务由协调者管理，验收并持久化必要证据后统一清退。
+**临时资源**。本轮浏览器及其上下文已关闭。保留 `archive-origin/ARCH-FE-009-r1/qa-refinement/` 下的源码副本、构建、逆向副本、脚本、日志及截图用于复核。已有夹具服务由协调者管理，验收并持久化必要证据后统一清退。
 
 ## 最终验收记录
 

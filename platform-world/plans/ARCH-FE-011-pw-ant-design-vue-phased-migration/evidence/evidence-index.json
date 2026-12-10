@@ -1,0 +1,15 @@
+{
+  "task": "ARCH-FE-011",
+  "accepted_source_reference": "66c8c5e7fbac7d10f4aa136b0305e6522b32af66",
+  "original_bundle_sha256": "3d712441595a59f34ceedf1c80619b99a2a7dfdb58cda32a667c93efdcfe9806",
+  "evidence_files_from_previous_archive": {
+    "dev-r2-product.diff": "dev-r2-product.diff",
+    "dev-r2-qa1-repair-product.diff": "dev-r2-qa1-repair-product.diff",
+    "dev-r2-qa1-repair-fingerprints.json": "dev-r2-qa1-repair-fingerprints.json",
+    "qa-r2-rework/coordinator-r2-browser/report.json": "acceptance-summary.json",
+    "qa-r2-rework/coordinator-r2-browser/en-US-dark-1440-fixed-right.png": "en-US-dark-1440-fixed-right.png"
+  },
+  "reproduction_snapshots": [
+    "baseline"
+  ]
+}

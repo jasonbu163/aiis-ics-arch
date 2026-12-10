@@ -1,7 +1,7 @@
 # ARCH-TASK-001 r3 第六次交接独立验证 · 2026-11-18
 
-Status: qa_passed
-Handoff: Human Owner 最终验收。R3-QA-F04 已在本次精确交付复验通过。
+Status: owner_accepted
+Handoff: Human Owner 已完成最终验收
 
 **交接身份。** 正式工作树 HEAD `f7c5608c0e433612b15821a578a7ef3e4f155cdb`。从仓库根目录执行 `git rev-parse HEAD` 和 `shasum -a 256`，spec 为 `9307a205982c6952eb155c3bf91bfb84632670262c502b98cd5e52a2214cf3ff`，tasks 为 `0fe87d9bb496196dc9e182d781c410d9ad2fa9b123fa902dbec071d2fc9841dc`，旧 checklist 为 `ad6a213c69522b3bd1df6e33e1bf81c8f0ecb9bbfe6a8c1c6e8435a495d46516`。证据目录 `backend/data/maintenance-evidence/arch-task-001-r3-dev3307` 下 `development-delivery-r3-f04-files.sha256` 的 SHA-256 为 `223220e938ac3a6360658e60a53b96b5474cb71bbafd0ff9470774151df9d8f1`；用 `shasum -a 256 -c` 复算 60/60。与 QA5 的 `development-delivery-r3-shared-page-final-files.sha256` 逐行比较，仅 async_fields.py 和 test_generic_task_flow.py 改变。正式树 git diff --check 退出 0。原清单全文保存在下方。
 
@@ -437,3 +437,9 @@ QA3 对精确 r1 第三次交接的 verdict 为 **`qa_passed`**，无 blocker。
 - 本轮未执行真实配置发布、数据库写入、迁移、服务重启或现场操作。后端验收矩阵、设备原生联调、部署及长稳运行沿用既有范围和证据边界。临时探针、日志和构建保留在上述 QA4 临时目录，持久结论及脱敏结果已落盘，临时目录交协调者按任务资源规则回收。
 
 QA4 对 **ARCH-TASK-001 r1 第四次交接**的 verdict 为 **`qa_passed`**，无 blocker。结果交 Human Owner 最终验收。Verification 仅更新本清单和上述本机脱敏浏览器证据。
+
+## ARCH-TASK-001 r3 最终验收
+
+2026-12-10（Asia/Shanghai），Human Owner 明确验收通过 ARCH-TASK-001 r3，按已验证范围完成 STD 验收。验收依据为QA6 的 R2-AC01–15、R3-AC01–07，沿用 QA6 注明的历史证据及限制。
+
+协调者只读核查确认，本任务命名的 .local 目录及登记的 /private/tmp 路径均已不存在，未发现登记的任务监听端口或匹配任务名称的 Docker 容器、卷、网络，本轮无清理操作。QA6 持久证据保留于 `platform-world/backend-python/data/maintenance-evidence/arch-task-001-r3-dev3307/qa6-retained/`，直至历史证据无需再用。

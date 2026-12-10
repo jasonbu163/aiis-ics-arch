@@ -1,0 +1,30 @@
+{
+  "task": "ARCH-FE-012",
+  "acceptance_scope": "全量迁移合入正式 PW JavaScript。正式构建、135 项模块测试和四个日期范围页面复验通过。",
+  "report_summaries": {
+    "route-chrome.json": {
+      "original_sha256": "f6032bc8b619abe8bfae032b6d9da179b745d1ea21a8922bcce2b26aaf38ab60",
+      "record_count": 204
+    },
+    "formal-verification.json": {
+      "original_sha256": "1b002dbc47e37ea4347f1780213967692bdfd1f8e309405b336b9c0924380318",
+      "primary_count": 5,
+      "dev_count": 5,
+      "build_count": 5,
+      "moduleTestsPassed": 135,
+      "syntheticAPIOnly": true
+    },
+    "worktree-retirement.json": {
+      "original_sha256": "65cf224a02f3ad5295e29eb0f997b8bbc573b35b1f223992c718bdb4ec58039d",
+      "old_worktree_paths": 110,
+      "path_sha256_count": 108
+    }
+  },
+  "verification": {
+    "r2_paths": 110,
+    "r2_files": 108,
+    "r2_deleted_paths": 2,
+    "r4_patch_replay": "verified on an isolated recovered preimage",
+    "offline_install": "FE-009 and FE-012 r2 from a copy of the shared package cache"
+  }
+}

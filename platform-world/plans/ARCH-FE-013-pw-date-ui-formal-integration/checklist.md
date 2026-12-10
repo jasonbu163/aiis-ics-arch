@@ -8,7 +8,7 @@ Handoff: Human Owner 已完成 ARCH-FE-013 r1 最终验收，按 STD 收尾。
 
 # 正式 PW 日期与侧栏独立复验
 
-2026-12-09，独立上下文复验本机 `main` 未提交工作树，HEAD `3a2e4189f5956668872a82ec0741253c91cbe650`。范围与批准见 [spec.md](spec.md)，实施记录见 [tasks.md](tasks.md)。Node v22.19.0、pnpm 11.11.0、Chrome。QA 证据文件均在 [.local/ARCH-FE-013/qa/](../../../.local/ARCH-FE-013/qa/)。
+2026-12-09，独立上下文复验本机 `main` 未提交工作树，HEAD `3a2e4189f5956668872a82ec0741253c91cbe650`。范围与批准见 [spec.md](spec.md)，实施记录见 [tasks.md](tasks.md)。Node v22.19.0、pnpm 11.11.0、Chrome。QA 证据文件均在 [archive-origin/ARCH-FE-013/qa/](evidence/sidebar-formal-light.png)。
 
 | 条件 | 独立观察 |
 | --- | --- |
@@ -21,11 +21,11 @@ Handoff: Human Owner 已完成 ARCH-FE-013 r1 最终验收，按 STD 收尾。
 
 ## 复验命令
 
-- 仓库根执行 `node .local/ARCH-FE-013/qa/probe-after.mjs`、`node .local/ARCH-FE-013/qa/verify-browser.mjs formal`。复用经检查的 Development 探针，在独立目录、浏览器上下文和新构建复跑。正式页发出的 API 请求在浏览器转发到环回夹具，合成登录仅发往夹具。两条命令退出 0。
+- 仓库根执行 `node archive-origin/ARCH-FE-013/qa/probe-after.mjs`、`node archive-origin/ARCH-FE-013/qa/verify-browser.mjs formal`。复用经检查的 Development 探针，在独立目录、浏览器上下文和新构建复跑。正式页发出的 API 请求在浏览器转发到环回夹具，合成登录仅发往夹具。两条命令退出 0。
 - 复跑 dev/verify-static.py，唯一调整为将 JSON 输出到 qa/static.json。另按 spec 对冻结候选的 22 个路径排序计算聚合 SHA。独立读取并审查 integrate.patch 的请求、控件和文档差异。
 - 正式前端目录执行 `pnpm check:modules`、`pnpm check:access --mode development`、`pnpm check:access --mode production`、`pnpm test:modules`，均退出 0。裸 check:access 因工具要求显式 mode 退出 2。
-- 正式前端目录执行 `VITE_FRONTEND_MOCK_ENABLED=false VITE_LOGIN_DEMO_ACCOUNTS_ENABLED=false VITE_OPEN_BROWSER=false VITE_API_BASE_URL=/api/v1 VITE_SUPERVISOR_PAGE_ACCESS_JSON='["plan.list","quality.list"]' VITE_OPERATOR_PAGE_ACCESS_JSON='["plan.list"]' pnpm build --manifest --outDir ../../.local/ARCH-FE-013/qa/dist`，退出 0，Vite 提示部分 chunk 超过 500 kB。
-- 独立生产构建执行 `node .local/ARCH-FE-013/qa/verify-browser.mjs build` 退出 0。两种语言下生产快捷填充入口均为 0，日期控件和侧栏通过，浏览器异常为 0。见 browser-date-copy-build.json。
+- 正式前端目录执行 `VITE_FRONTEND_MOCK_ENABLED=false VITE_LOGIN_DEMO_ACCOUNTS_ENABLED=false VITE_OPEN_BROWSER=false VITE_API_BASE_URL=/api/v1 VITE_SUPERVISOR_PAGE_ACCESS_JSON='["plan.list","quality.list"]' VITE_OPERATOR_PAGE_ACCESS_JSON='["plan.list"]' pnpm build --manifest --outDir ../../archive-origin/ARCH-FE-013/qa/dist`，退出 0，Vite 提示部分 chunk 超过 500 kB。
+- 独立生产构建执行 `node archive-origin/ARCH-FE-013/qa/verify-browser.mjs build` 退出 0。两种语言下生产快捷填充入口均为 0，日期控件和侧栏通过，浏览器异常为 0。见 browser-date-copy-build.json。
 
 ## 交接与资源
 
@@ -42,4 +42,4 @@ Handoff: Human Owner 已完成 ARCH-FE-013 r1 最终验收，按 STD 收尾。
 | r1 tasks.md | `3e7abd4e92647ac6af091049151fe36996ed63b7cfd6d3d3666e6a350e68a80f` |
 | 独立 QA 正式构建 manifest | `5efaaec3f51c5e36e521813d2cfe0f43228a86e01129ad634d350e3dbf01e098` |
 
-原独立 QA 已按[逐文件 SHA-256 清单](../../../.local/ARCH-FE-013/dev/sha256.json)核对全部 25 个获批路径。验收前的三份任务原件及其指纹保存在[归档目录](../../../.local/ARCH-FE-013/closeout/before-owner-acceptance/)。
+原独立 QA 已按[逐文件 SHA-256 清单](evidence/sha256.json)核对全部 25 个获批路径。验收前的三份任务原件及其指纹保存在[归档目录](evidence/README.md)。

@@ -1,0 +1,2511 @@
+diff --git a/platform-world/frontend-javascript/DESIGN.md b/platform-world/frontend-javascript/DESIGN.md
+index 48903f9..7c7230c 100644
+--- a/platform-world/frontend-javascript/DESIGN.md
++++ b/platform-world/frontend-javascript/DESIGN.md
+@@ -4,6 +4,23 @@ Chinese version: [DESIGN.zh-CN.md](DESIGN.zh-CN.md)
+ 
+ Use this baseline when designing or refactoring Core workspaces in `frontend-js`, including planning, acquisition, equipment status, and process monitoring. Keep the shell restrained, data readable, and controls accessible on desktop and narrow screens. Module-specific visuals can live within the content area. Apply this project baseline first and use the shared `frontend-ui` skill for general guidance. Reuse shared components and light and dark theme tokens. Accessibility, locale completeness, and API-contract fidelity remain release checks. [Theme and tokens](src/styles/theme.css)
+ 
++## Theme, sign-in and top bar
++
++| Primary color role | Light | Dark |
++| --- | --- | --- |
++| Default fill | `#00738A` | `#65D3E4` |
++| Foreground on solid fill | `#FFFFFF` | `#08090A` |
++| Solid fill on hover | `#00637A` | `#88DFEC` |
++| Solid fill while pressed | `#005268` | `#52C4D7` |
++| Subtle selection | `#E4F2F6` | `#1E3B43` |
++| Focus ring | `#00738A` | `#88DFEC` |
++
++- Use the shared theme tokens for Element Plus and map them through the page-local Ant Design Vue provider. Measure foreground against the rendered surface, including translucent layers. Ordinary enabled text must reach 4.5:1. Actionable icons and focus indicators must reach 3:1 against adjacent colors.
++- Use the shared theme background and a 32 px sign-in shell. Group the existing logo, name and optional description vertically in the left area and place the form to the right. Stack the brand above the form on narrower screens and allow vertical scrolling. Wrap long names and descriptions, including unbroken strings. The sign-in shell has no separate decorative blocks.
++- Center three equal horizontal lines in the 40 × 40 px navigation button. Share the clock, moon theme toggle, fullscreen and language buttons in that order across both shells. Center the three tool labels or icons within 44 × 44 px circles. The Chinese UI offers `EN`, and the English UI offers `中`. Keep keyboard focus visible.
++- After successful credentials navigate to an authorized default page, expand only the top bar surface leftward for about 420 ms from the measured sign-in capsule width, using the same viewport right edge. Fade in the navigation, breadcrumb and account area with the expansion. The tools and page layout stay at their normal size. The transition runs once per successful sign-in and respects reduced motion by showing the final layout immediately.
++- Verify the rendered controls and transition at 1440 × 900 and 1024 × 768 in both languages and themes. Also verify sign-in at 390 px, with long localized brand text and keyboard navigation. Check focus, hover, pressed and selected states, fullscreen and login failure, retry and session restoration. [Theme source](src/styles/theme.css) · [Shared top bar controls](src/components/shell/HeaderUtilityCapsule.vue)
++
+ ## Page layout and workspace switching
+ 
+ Two-section and three-section layouts describe the vertical order within one main card.
+@@ -17,7 +34,7 @@ Two-section and three-section layouts describe the vertical order within one mai
+ - Keep filter and content insets aligned. Place row actions next to their records and pagination after the results. Let tools wrap on narrow screens and allow wide tables to scroll horizontally.
+ - Add a compact switch card above the main card when the same page has at least two independent workspaces available to the current user and switching changes the main card as a unit. Update the relevant title, actions, tools, and content for the selected workspace. Show the main card directly when only one workspace is available. Either main-card layout can follow the switch card.
+ - Use `BaseCard` for both cards and give them the same width. By default, the upper card contains only a single left-aligned row of standalone switch buttons placed directly on the card surface. Align the buttons with the lower card’s title and content, and let them wrap in order on narrow screens. Keep the lower card’s title on the left and its actions on the right.
+-- For mutually exclusive selection, use the shared `card-action-segmented` control with `card-action-segmented--independent` and the shared large `ActionButton` style. Use the theme’s primary fill for the selected button and the secondary style for the others. Support keyboard selection and both light and dark themes. [Main card](src/components/common/BaseCard.vue) · [Maintenance field management switch card](src/app/maintenance/views/FieldsPage.vue)
++- For mutually exclusive selection, use the shared `card-action-segmented` control with `card-action-segmented--independent` and the shared large `ActionButton` style. Use the theme’s primary fill for the selected button and the secondary style for the others. Support keyboard selection and both light and dark themes. [Main card](src/components/common/BaseCard.vue) · [Maintenance field management switch card variant](#maintenance-field-management-ant-design-vue-pilot)
+ 
+ ## Business list cards
+ 
+@@ -56,3 +73,10 @@ Use the shared `standard-form-dialog` shell and build the dialog in vertical sec
+ - Use four sections when a batch-edit or detail view needs a dedicated tool area. Preserve unsaved batch edits across filtering, pagination, and refresh. Cancel discards the draft without submitting it. Save follows the owning workflow’s rules.
+ 
+ The process-monitoring data-management dialogs for metric-column settings and record details provide local layout references. Both use 16px, weight 590, and a 1.35 line height through local styles. The generic `standard-form-dialog` title in the current theme is still 24px at weight 760. Apply the card-aligned title when creating or refactoring a dialog in an approved UI task. [Process record and metric-column dialogs](src/app/equipment/components/observations/RecordList.vue) · [Current generic dialog styles](src/styles/theme.css)
++
++## Maintenance field management Ant Design Vue pilot
++
++- Maintenance field management (`/maintenance/fields`) is an administrator workspace in the PW JavaScript authenticated shell. The page lazy loads Ant Design Vue 4.2.6 and uses the existing shell, `BaseCard`, project theme, and Chinese and English settings. Dialogs and list popups use page-owned containers. Type options in the dialog appear above its mask and follow the scrolling form. Existing component conventions apply to all other pages.
++- Give the switch card and main card the same width. Align the three standalone Stop, Fault, and Maintenance buttons to the left and wrap them in order. The main header shows the selected record type, Add field, then Refresh at the far right. Place Reset column widths immediately above the table on the right, with the Restore default column widths tooltip. Keep it available when the list is empty. Save widths locally by record type and field. Name columns fill surplus width, and wide tables scroll internally.
++- Place the footer immediately after the table on the same opaque surface as the header. Keep the footer in place during horizontal scrolling. Show the total, Previous/page numbers/Next, then the page size selector. Default to 20 rows and offer 10, 20, 50, and 100. Empty tables retain these controls and disable unavailable navigation. Pin the actions column to the right, center its header, and right-align the row Edit button.
++- Add and Edit dialogs have a title, an independently scrolling form, and right-aligned Cancel and Save buttons. Clicking the mask or pressing Escape cancels and restores focus. Validation or save failures preserve the draft. Review Chinese and English, light and dark themes, keyboard and touch interaction, pagination and widths, opaque popups and tooltip text contrast, and cleanup after navigation at 1440 × 900 and 1024 × 768 CSS pixels. [Page implementation](src/app/maintenance/views/FieldsPage.vue)
+diff --git a/platform-world/frontend-javascript/DESIGN.zh-CN.md b/platform-world/frontend-javascript/DESIGN.zh-CN.md
+index d91bb11..d7b3b37 100644
+--- a/platform-world/frontend-javascript/DESIGN.zh-CN.md
++++ b/platform-world/frontend-javascript/DESIGN.zh-CN.md
+@@ -4,6 +4,23 @@
+ 
+ 本基线用于 `frontend-js` Core 工作区的新建设计和重构，适用于计划管理、采集数据、设备状态和过程监控等模块。保持壳层克制、数据易读，桌面和窄屏均可操作。模块可在内容区使用自身的视觉表达。优先遵循本项目基线，通用设计参考共享 `frontend-ui` skill。复用公共组件与明暗主题 token。可访问性、locale 完整性和 API 契约一致性仍是发布检查项。 [主题与 token](src/styles/theme.css)
+ 
++## 主题、登录与顶栏
++
++| 主色语义 | 浅色 | 深色 |
++| --- | --- | --- |
++| 默认实底 | `#00738A` | `#65D3E4` |
++| 实底文字与图标 | `#FFFFFF` | `#08090A` |
++| 实底悬停 | `#00637A` | `#88DFEC` |
++| 实底按下 | `#005268` | `#52C4D7` |
++| 低强调选中底 | `#E4F2F6` | `#1E3B43` |
++| 焦点线 | `#00738A` | `#88DFEC` |
++
++- Element Plus 共用公共主题 token，Ant Design Vue 通过试点页私有主题桥接入。按实际叠合背景量测对比度。普通非禁用文字至少 4.5:1，可操作图标与焦点线相对于相邻底色至少 3:1。
++- 登录使用共享主题背景和 32 px 圆角外壳。宽屏左侧将现有 Logo、系统名与可选描述成组垂直居中，右侧放表单。窄屏把品牌移到表单上方，允许纵向滚动。长名称和描述可换行，包括无空格连续文字。登录区取消独立装饰块。
++- 40 × 40 px 导航按钮内居中显示三条等长横线。两处顶栏依次共用时钟、月亮主题、全屏和语言控件。三个工具的图标或文字在 44 × 44 px 圆按钮内居中。中文界面显示 `EN`，英文界面显示 `中`。键盘焦点清晰可见。
++- 账号登录成功并进入授权默认页时，顶栏表面以登录胶囊实际宽度为起点，贴同一视口右缘向左展开约 420 ms。导航、面包屑与账号区淡入。工具和内容按正常尺寸布局。每次成功登录只执行一次，减少动态效果时直接显示最终顶栏。
++- 在 1440 × 900 和 1024 × 768 以中英文、明暗主题核验实际控件和过渡。登录额外检查 390 px 窄屏、长品牌文案和键盘路径。覆盖聚焦、悬停、按下、选中、全屏、登录失败重试与会话恢复。 [主题源码](src/styles/theme.css) · [共享顶栏控件](src/components/shell/HeaderUtilityCapsule.vue)
++
+ ## 页面布局与工作区切换
+ 
+ 页面的两栏、三栏是同一张主卡从上到下的纵向分段。
+@@ -17,7 +34,7 @@
+ - 筛选区与内容区的横向边距对齐。行内操作随记录展示，分页紧随结果。窄屏工具可换行，宽表可横向滚动。
+ - 同一页面有至少两个当前用户可访问的独立工作区，且切换会成组改变主卡时，在其上方放紧凑的切换卡。根据所选工作区更新相关标题、操作、工具和内容。仅有一个可访问的工作区时直接展示主卡。上卡可搭配两栏或三栏主卡。
+ - 上下卡都使用 `BaseCard`，保持同宽。上卡默认只放一行靠左的独立切换按钮，省略单独标题和按钮组共用底板。按钮与下卡标题及内容的左边缘对齐，窄屏下按原顺序换行。下卡标题靠左，整卡操作靠右。
+-- 互斥切换复用公共 `card-action-segmented` 控件的 `card-action-segmented--independent` 样式和共享大号 `ActionButton` 外观。选中按钮使用主题主色实底，其余按钮用次要样式。支持键盘选择和明暗主题。 [主卡组件](src/components/common/BaseCard.vue) · [维保字段管理上卡](src/app/maintenance/views/FieldsPage.vue)
++- 互斥切换复用公共 `card-action-segmented` 控件的 `card-action-segmented--independent` 样式和共享大号 `ActionButton` 外观。选中按钮使用主题主色实底，其余按钮用次要样式。支持键盘选择和明暗主题。 [主卡组件](src/components/common/BaseCard.vue) · [维保字段管理上卡变体](#维保字段管理-ant-design-vue-试点)
+ 
+ ## 业务列表卡片
+ 
+@@ -56,3 +73,10 @@
+ - 批量编辑或详情需要独立工具区时用四栏。批量编辑的筛选、翻页和刷新保留未保存草稿。「取消」放弃草稿，不提交。「保存」遵循所属业务的规则。
+ 
+ 过程监控数据管理的指标列设置与记录详情弹窗可作为局部布局参考。两处通过局部样式使用 16px、字重 590、行高 1.35。当前主题的通用 `standard-form-dialog` 标题仍为 24px、字重 760。后续新建或重构弹窗时，在获批的 UI 任务中应用与主卡统一的标题。 [过程记录及指标列弹窗](src/app/equipment/components/observations/RecordList.vue) · [当前通用弹窗样式](src/styles/theme.css)
++
++## 维保字段管理 Ant Design Vue 试点
++
++- 维保字段管理（`/maintenance/fields`）是 PW JavaScript 认证壳中的管理员工作区。该页使用随路由懒加载的 Ant Design Vue 4.2.6，沿用认证壳、`BaseCard`、项目主题和中英文设置。弹窗和列表浮层使用本页容器，弹窗中的类型选项在遮罩上方并随正文滚动定位。其他页面继续沿用现行组件约定。
++- 上卡与主卡等宽，停机、故障和保养三个独立按钮靠左，按原顺序换行。主卡卡头依次放当前类型标题、新增字段和最右侧的刷新。表头正上方右端提供「重置列宽」，提示「恢复默认列宽」，空表也可使用。列宽按记录类型和字段保存在本机，名称列补足余量，宽表在内部横滚。
++- 页脚紧跟表格，和表头使用同系列实底，横滚时留在原位。从左依次为总数、上一页／页码／下一页、每页条数。默认 20，提供 10、20、50、100 档位，空表保留这些控件并禁用不可用的翻页。操作列固定右边，表头居中，行内编辑按钮靠右。
++- 新增和编辑弹窗分为标题、可独立滚动的表单和右对齐的「取消」「保存」页脚。遮罩和 Escape 取消并恢复焦点，校验或保存失败时保留草稿。使用 1440 × 900 和 1024 × 768 的 CSS 视口复核中英文、明暗主题、键盘和触屏、分页与列宽、浮层实底和提示文字对比度，以及切离后的清理。 [页面实现](src/app/maintenance/views/FieldsPage.vue)
+diff --git a/platform-world/frontend-javascript/README.md b/platform-world/frontend-javascript/README.md
+index 15ae149..0c9bc84 100644
+--- a/platform-world/frontend-javascript/README.md
++++ b/platform-world/frontend-javascript/README.md
+@@ -63,7 +63,7 @@ pnpm check:access --mode production
+ These commands share the effective-env validation used by dev/build. `pnpm check:modules` validates only
+ module contracts without reading env; bare invocation of either checker only shows help. Restart dev after
+ env changes. Rebuild dist for delivery; restarting Nginx alone cannot change compiled grants. Review API
+-addresses and disable mocks/demo accounts for production; fixture builds are not delivery artifacts.
++addresses and disable mocks for production. Production builds omit demo accounts. Use fixture builds only in isolated testing.
+ 
+ ## Environment variables
+ 
+@@ -82,7 +82,7 @@ build values. Updating env or restarting Nginx cannot rewrite an existing bundle
+ | `VITE_FRONTEND_MOCK_ENABLED` | Exact `true` selects local frontend diagnostic API mocks; other values use the real API facade. Mock results do not verify backend behavior. Keep false for delivery. |
+ | `VITE_SUPERVISOR_PAGE_ACCESS_JSON` | JSON array of enabled, non-admin leaf `meta.pageId` grants for supervisor. `[]` grants no pages. The array does not change module `enabled` or backend permissions. |
+ | `VITE_OPERATOR_PAGE_ACCESS_JSON` | JSON array of operator pageId grants; must be a subset of supervisor. Unknown/disabled/admin-only pages and invalid arrays prevent dev/build. Admin is built in and has no env grant array. |
+-| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Exact `true` displays the login page's demo account hints. It does not create accounts, authenticate users, enable mocks or grant pages. Keep false for delivery. |
++| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Exact `true` enables fill-only examples on the Vite development server, including Docker dev. Every `pnpm build` omits the examples and their prefill data regardless of the flag. `pnpm preview` and Nginx serve that result. |
+ | `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | Optional per-language system names, applied through global `common.systemTitle` to the login hero title, right-hand caption, Logo alt and browser title. Trim independently; missing/blank values retain that language's original default. |
+ | `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` | Optional per-language login hero descriptions through `login.subtitle`. Trim independently; missing/blank hides the whole row and its spacing, with no language/name fallback. Examples show an active demo signature; source and standalone Dockerfile defaults are empty. |
+ | `VITE_OPEN_BROWSER` (optional, absent from these four files) | Exact `true` opens the browser when the Vite dev server starts; absent/other values leave it closed. This development-only setting is read by `vite.config.js`. |
+@@ -240,7 +240,7 @@ an Nginx runtime image. The runtime has no source or `node_modules` bind mount a
+ 
+ ## Prebuilt dist deployment
+ 
+-The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and disable mocks/demo accounts for the production build. The frontend Dockerfile remains available as a standalone image-build recipe; prod uses host-built dist. See [deployment preparation](../deployment/README.md#single-host-deployment).
++The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and explicitly disable mocks and demo accounts in the delivery command. The frontend Dockerfile uses the same build exclusion for demo accounts, including when its build argument is set to `true`. Prod uses the host-built dist. See [deployment preparation](../deployment/README.md#single-host-deployment).
+ 
+ 
+ ## Business observation source selection
+diff --git a/platform-world/frontend-javascript/README.zh-CN.md b/platform-world/frontend-javascript/README.zh-CN.md
+index a5b0a69..f95cf92 100644
+--- a/platform-world/frontend-javascript/README.zh-CN.md
++++ b/platform-world/frontend-javascript/README.zh-CN.md
+@@ -58,7 +58,7 @@ pnpm check:access --mode production
+ 
+ 这两个命令与 dev/build 共用有效 env 校验。`pnpm check:modules` 只校验模块合同，不读取 env；
+ 两个 checker 裸调用仅显示帮助。修改 env 后重启 dev；交付时重新 build dist，单独重启 Nginx
+-不会改变已编译权限。生产构建应核对 API 地址并关闭 mock/演示账号，测试 fixture 不作为交付产物。
++不会改变已编译权限。生产构建应核对 API 地址并关闭 mock。生产构建会移除演示账号，夹具构建仅用于隔离测试。
+ 
+ ## 环境变量用途
+ 
+@@ -76,7 +76,7 @@ pnpm check:access --mode production
+ | `VITE_FRONTEND_MOCK_ENABLED` | 精确为 `true` 时使用前端本地诊断 mock；其他值走真实 API facade。mock 结果不验证后端行为，交付时保持 false。 |
+ | `VITE_SUPERVISOR_PAGE_ACCESS_JSON` | supervisor 的 JSON 授权数组，元素为已启用、非 admin 专属 leaf 的 `meta.pageId`。`[]` 不授权页面；数组不改变模块 `enabled` 或后端权限。 |
+ | `VITE_OPERATOR_PAGE_ACCESS_JSON` | operator 的 JSON pageId 授权数组，必须是 supervisor 子集。未知、关闭、admin 专属页面或非法数组会阻止 dev/build。admin 内置，没有 env 授权数组。 |
+-| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | 精确为 `true` 时显示登录页的演示账号提示；它不创建账号、不完成认证、不开启 mock，也不授予页面权限。交付时保持 false。 |
++| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Vite 开发服务（含 Docker dev）仅在精确为 `true` 时显示仅填表的演示项。每次 `pnpm build` 都剔除入口和预填数据。`pnpm preview` 和 Nginx 使用该构建结果。 |
+ | `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | 可选逐语言系统名，通过全局 `common.systemTitle` 用于登录 hero 大标题、右侧 caption、Logo alt 与浏览器标题。独立 trim，缺失/空白时保留各语言原有默认。 |
+ | `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` | 可选逐语言登录 hero 描述，通过 `login.subtitle` 显示。独立 trim，缺失/空白时整行和间距隐藏，不回退到另一语言或名称。example 为活动 demo 署名，源码及独立 Dockerfile 默认空。 |
+ | `VITE_OPEN_BROWSER`（可选，四文件当前未配置） | 精确为 `true` 时在 Vite dev 启动时打开浏览器；缺失或其他值不自动打开。仅用于开发，由 `vite.config.js` 读取。 |
+@@ -222,7 +222,7 @@ runtime。runtime 不挂载源码或 `node_modules`，`/api/v1` 反向代理到
+ 
+ ## 预构建 dist 部署
+ 
+-部署目录的 [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) 使用固定版本 Nginx 和本目录现有 `nginx.conf`，把 `dist` 只读挂载到 `/usr/share/nginx/html/current`。启动前使用已提交的 pnpm 锁文件构建；缺少 `dist/index.html` 会明确启动失败。生产构建使用 `/api/v1`，关闭 mock 和演示账号。前端 Dockerfile 保留为独立镜像构建配方；prod 使用宿主机构建的 dist。详见[部署准备](../deployment/README.zh-CN.md#单机部署)。
++部署目录的 [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) 使用固定版本 Nginx 和本目录现有 `nginx.conf`，把 `dist` 只读挂载到 `/usr/share/nginx/html/current`。启动前使用已提交的 pnpm 锁文件构建；缺少 `dist/index.html` 会明确启动失败。交付命令使用 `/api/v1`，显式关闭 mock 和演示账号。独立前端 Dockerfile 即使收到值为 `true` 的构建参数，也沿用生产构建的演示账号剔除规则。prod 使用宿主机构建的 dist。详见[部署准备](../deployment/README.zh-CN.md#单机部署)。
+ 
+ 
+ ## 业务观测来源选择
+diff --git a/platform-world/frontend-javascript/package.json b/platform-world/frontend-javascript/package.json
+index e863c11..2b061af 100644
+--- a/platform-world/frontend-javascript/package.json
++++ b/platform-world/frontend-javascript/package.json
+@@ -16,6 +16,7 @@
+   },
+   "dependencies": {
+     "@element-plus/icons-vue": "^2.3.1",
++    "ant-design-vue": "4.2.6",
+     "axios": "^1.6.5",
+     "echarts": "^6.0.0",
+     "element-plus": "^2.6.1",
+diff --git a/platform-world/frontend-javascript/pnpm-lock.yaml b/platform-world/frontend-javascript/pnpm-lock.yaml
+index 669abe6..eb51de0 100644
+--- a/platform-world/frontend-javascript/pnpm-lock.yaml
++++ b/platform-world/frontend-javascript/pnpm-lock.yaml
+@@ -11,6 +11,9 @@ importers:
+       '@element-plus/icons-vue':
+         specifier: ^2.3.1
+         version: 2.3.2(vue@3.5.29)
++      ant-design-vue:
++        specifier: 4.2.6
++        version: 4.2.6(vue@3.5.29)
+       axios:
+         specifier: ^1.6.5
+         version: 1.13.6
+@@ -42,6 +45,17 @@ importers:
+ 
+ packages:
+ 
++  '@ant-design/colors@6.0.0':
++    resolution: {integrity: sha512-qAZRvPzfdWHtfameEGP2Qvuf838NhergR35o+EuVyB5XvSA98xod5r4utvi4TJ3ywmevm290g9nsCG5MryrdWQ==, tarball: https://registry.npmjs.org/@ant-design/colors/-/colors-6.0.0.tgz}
++
++  '@ant-design/icons-svg@4.6.0':
++    resolution: {integrity: sha512-PRomU725ABMf/lnQp5HiB7my1kjEbFY0D10N4lXYxK6TIB1gKjIVD5MRThpDaezLgw1D774J8eOeeDB0M6wHrQ==, tarball: https://registry.npmjs.org/@ant-design/icons-svg/-/icons-svg-4.6.0.tgz}
++
++  '@ant-design/icons-vue@7.0.1':
++    resolution: {integrity: sha512-eCqY2unfZK6Fe02AwFlDHLfoyEFreP6rBwAZMIJ1LugmfMiVgwWDYlp1YsRugaPtICYOabV1iWxXdP12u9U43Q==, tarball: https://registry.npmjs.org/@ant-design/icons-vue/-/icons-vue-7.0.1.tgz}
++    peerDependencies:
++      vue: '>=3.0.3'
++
+   '@babel/helper-string-parser@7.27.1':
+     resolution: {integrity: sha512-qMlSxKbpRlAridDExk92nSobyDdpPijUq2DW6oDnUqd0iOGxmQjyqhMIihI9+zv4LPyZdRje2cavWPbCbWm3eA==, tarball: https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.27.1.tgz}
+     engines: {node: '>=6.9.0'}
+@@ -55,6 +69,10 @@ packages:
+     engines: {node: '>=6.0.0'}
+     hasBin: true
+ 
++  '@babel/runtime@7.29.17':
++    resolution: {integrity: sha512-CvlZdpED5dsu21yK0DfpXksJWt1zeW09lY49hp7P9cA5Qedx/QkwEs1PfluSJjijH9i94oT9LmtgGWlPY8ISzw==, tarball: https://registry.npmjs.org/@babel/runtime/-/runtime-7.29.17.tgz}
++    engines: {node: '>=6.9.0'}
++
+   '@babel/types@7.29.0':
+     resolution: {integrity: sha512-LwdZHpScM4Qz8Xw2iKSzS+cfglZzJGvofQICy7W7v4caru4EaAmyUuO6BGrbyQ2mYV11W0U8j5mBhd14dd3B0A==, tarball: https://registry.npmjs.org/@babel/types/-/types-7.29.0.tgz}
+     engines: {node: '>=6.9.0'}
+@@ -68,6 +86,12 @@ packages:
+     peerDependencies:
+       vue: ^3.2.0
+ 
++  '@emotion/hash@0.9.2':
++    resolution: {integrity: sha512-MyqliTZGuOm3+5ZRSaaBGP3USLw6+EGykkwZns2EPC5g8jJ4z9OrdZY9apkl3+UP9+sdz76YYkwCKP5gh8iY3g==, tarball: https://registry.npmjs.org/@emotion/hash/-/hash-0.9.2.tgz}
++
++  '@emotion/unitless@0.8.1':
++    resolution: {integrity: sha512-KOEGMu6dmJZtpadb476IsZBclKvILjopjUii3V+7MnXIQCYh8W3NgNcgwo21n9LXZX6EDIKvqfjYxXebDwxKmQ==, tarball: https://registry.npmjs.org/@emotion/unitless/-/unitless-0.8.1.tgz}
++
+   '@esbuild/aix-ppc64@0.21.5':
+     resolution: {integrity: sha512-1SDgH6ZSPTlggy1yI6+Dbkiz8xzpHJEVAlF/AM1tHPLsf5STom9rwtjE4hKAF20FfXXNTFqEYXyJNWh1GiZedQ==, tarball: https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.21.5.tgz}
+     engines: {node: '>=12'}
+@@ -368,6 +392,9 @@ packages:
+     cpu: [x64]
+     os: [win32]
+ 
++  '@simonwep/pickr@1.8.2':
++    resolution: {integrity: sha512-/l5w8BIkrpP6n1xsetx9MWPWlU6OblN5YgZZphxan0Tq4BByTCETL6lyIeY8lagalS2Nbt4F2W034KHLIiunKA==, tarball: https://registry.npmjs.org/@simonwep/pickr/-/pickr-1.8.2.tgz}
++
+   '@sxzz/popperjs-es@2.11.8':
+     resolution: {integrity: sha512-wOwESXvvED3S8xBmcPWHs2dUuzrE4XiZeFu7e1hROIJkm02a49N120pmOXxY33sBb6hArItm5W5tcg1cBtV+HQ==, tarball: https://registry.npmjs.org/@sxzz/popperjs-es/-/popperjs-es-2.11.8.tgz}
+ 
+@@ -431,6 +458,15 @@ packages:
+   '@vueuse/shared@10.11.1':
+     resolution: {integrity: sha512-LHpC8711VFZlDaYUXEBbFBCQ7GS3dVU9mjOhhMhXP6txTV4EhYQg/KGnQuvt/sPAtoUKq7VVUnL6mVtFoL42sA==, tarball: https://registry.npmjs.org/@vueuse/shared/-/shared-10.11.1.tgz}
+ 
++  ant-design-vue@4.2.6:
++    resolution: {integrity: sha512-t7eX13Yj3i9+i5g9lqFyYneoIb3OzTvQjq9Tts1i+eiOd3Eva/6GagxBSXM1fOCjqemIu0FYVE1ByZ/38epR3Q==, tarball: https://registry.npmjs.org/ant-design-vue/-/ant-design-vue-4.2.6.tgz}
++    engines: {node: '>=12.22.0'}
++    peerDependencies:
++      vue: '>=3.2.0'
++
++  array-tree-filter@2.1.0:
++    resolution: {integrity: sha512-4ROwICNlNw/Hqa9v+rk5h22KjmzB1JGTMVKP2AKJBOCgb0yL0ASf0+YvCcLNNwquOHNX48jkeZIJ3a+oOQqKcw==, tarball: https://registry.npmjs.org/array-tree-filter/-/array-tree-filter-2.1.0.tgz}
++
+   async-validator@4.2.5:
+     resolution: {integrity: sha512-7HhHjtERjqlNbZtqNqy2rckN/SpOOlmDliet+lP7k+eKZEjPk3DgyeU9lIXLdeLz0uBbbVp+9Qdow9wJWgwwfg==, tarball: https://registry.npmjs.org/async-validator/-/async-validator-4.2.5.tgz}
+ 
+@@ -448,6 +484,12 @@ packages:
+     resolution: {integrity: sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==, tarball: https://registry.npmjs.org/combined-stream/-/combined-stream-1.0.8.tgz}
+     engines: {node: '>= 0.8'}
+ 
++  compute-scroll-into-view@1.0.20:
++    resolution: {integrity: sha512-UCB0ioiyj8CRjtrvaceBLqqhZCVP+1B8+NWQhmdsm0VXOJtobBCf1dBQmebCCo34qZmUwZfIH2MZLqNHazrfjg==, tarball: https://registry.npmjs.org/compute-scroll-into-view/-/compute-scroll-into-view-1.0.20.tgz}
++
++  core-js@3.51.0:
++    resolution: {integrity: sha512-7bDKx/5jm5MxzsXxc93g6Z2+4ZsuT/MddrfRmTDJNAkWsYWHU8EVNEsBiIEWnMAMCHMmRfUEjkuo3jeNBOIHRw==, tarball: https://registry.npmjs.org/core-js/-/core-js-3.51.0.tgz}
++
+   csstype@3.2.3:
+     resolution: {integrity: sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==, tarball: https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz}
+ 
+@@ -458,6 +500,12 @@ packages:
+     resolution: {integrity: sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==, tarball: https://registry.npmjs.org/delayed-stream/-/delayed-stream-1.0.0.tgz}
+     engines: {node: '>=0.4.0'}
+ 
++  dom-align@1.12.4:
++    resolution: {integrity: sha512-R8LUSEay/68zE5c8/3BDxiTEvgb4xZTF0RKmAHfiEVN3klfIpXfi2/QCoiWPccVQ0J/ZGdz9OjzL4uJEP/MRAw==, tarball: https://registry.npmjs.org/dom-align/-/dom-align-1.12.4.tgz}
++
++  dom-scroll-into-view@2.0.1:
++    resolution: {integrity: sha512-bvVTQe1lfaUr1oFzZX80ce9KLDlZ3iU+XGNE/bz9HnGdklTieqsbmsLHe+rT2XWqopvL0PckkYqN7ksmm5pe3w==, tarball: https://registry.npmjs.org/dom-scroll-into-view/-/dom-scroll-into-view-2.0.1.tgz}
++
+   dunder-proto@1.0.1:
+     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==, tarball: https://registry.npmjs.org/dunder-proto/-/dunder-proto-1.0.1.tgz}
+     engines: {node: '>= 0.4'}
+@@ -543,6 +591,13 @@ packages:
+     resolution: {integrity: sha512-0hJU9SCPvmMzIBdZFqNPXWa6dqh7WdH0cII9y+CyS8rG3nL48Bclra9HmKhVVUHyPWNH5Y7xDwAB7bfgSjkUMQ==, tarball: https://registry.npmjs.org/hasown/-/hasown-2.0.2.tgz}
+     engines: {node: '>= 0.4'}
+ 
++  is-plain-object@3.0.1:
++    resolution: {integrity: sha512-Xnpx182SBMrr/aBik8y+GuR4U1L9FqMSojwDQwPMmxyC6bvEqly9UBCxhauBF5vNh2gwWJNX6oDV7O+OM4z34g==, tarball: https://registry.npmjs.org/is-plain-object/-/is-plain-object-3.0.1.tgz}
++    engines: {node: '>=0.10.0'}
++
++  js-tokens@4.0.0:
++    resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==, tarball: https://registry.npmjs.org/js-tokens/-/js-tokens-4.0.0.tgz}
++
+   lodash-es@4.17.23:
+     resolution: {integrity: sha512-kVI48u3PZr38HdYz98UmfPnXl2DXrpdctLrFLCd3kOx1xUkOmpFPx7gCWWM5MPkL/fD8zb+Ph0QzjGFs4+hHWg==, tarball: https://registry.npmjs.org/lodash-es/-/lodash-es-4.17.23.tgz}
+ 
+@@ -556,6 +611,10 @@ packages:
+   lodash@4.17.23:
+     resolution: {integrity: sha512-LgVTMpQtIopCi79SJeDiP0TfWi5CNEc/L/aRdTh3yIvmZXTnheWpKjSZhnvMl8iXbC1tFg9gdHHDMLoV7CnG+w==, tarball: https://registry.npmjs.org/lodash/-/lodash-4.17.23.tgz}
+ 
++  loose-envify@1.4.0:
++    resolution: {integrity: sha512-lyuxPGr/Wfhrlem2CL/UcnUc1zcqKAImBDzukY7Y5F/yQiNdko6+fRLevlw1HgMySw7f611UIY408EtxRSoK3Q==, tarball: https://registry.npmjs.org/loose-envify/-/loose-envify-1.4.0.tgz}
++    hasBin: true
++
+   magic-string@0.30.21:
+     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==, tarball: https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz}
+ 
+@@ -579,6 +638,9 @@ packages:
+     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
+     hasBin: true
+ 
++  nanopop@2.4.2:
++    resolution: {integrity: sha512-NzOgmMQ+elxxHeIha+OG/Pv3Oc3p4RU2aBhwWwAqDpXrdTbtRylbRLQztLy8dMMwfl6pclznBdfUhccEn9ZIzw==, tarball: https://registry.npmjs.org/nanopop/-/nanopop-2.4.2.tgz}
++
+   normalize-wheel-es@1.2.0:
+     resolution: {integrity: sha512-Wj7+EJQ8mSuXr2iWfnujrimU35R2W4FAErEyTmJoJ7ucwTn2hOUSsRehMb5RSYkxXGTM7Y9QpvPmp++w5ftoJw==, tarball: https://registry.npmjs.org/normalize-wheel-es/-/normalize-wheel-es-1.2.0.tgz}
+ 
+@@ -601,15 +663,31 @@ packages:
+   proxy-from-env@1.1.0:
+     resolution: {integrity: sha512-D+zkORCbA9f1tdWRK0RaCR3GPv50cMxcrz4X8k5LTSUD1Dkw47mKJEZQNunItRTkWwgtaUSo1RVFRIG9ZXiFYg==, tarball: https://registry.npmjs.org/proxy-from-env/-/proxy-from-env-1.1.0.tgz}
+ 
++  resize-observer-polyfill@1.5.1:
++    resolution: {integrity: sha512-LwZrotdHOo12nQuZlHEmtuXdqGoOD0OhaxopaNFxWzInpEgaLWoVuAMbTzixuosCx2nEG58ngzW3vxdWoxIgdg==, tarball: https://registry.npmjs.org/resize-observer-polyfill/-/resize-observer-polyfill-1.5.1.tgz}
++
+   rollup@4.59.0:
+     resolution: {integrity: sha512-2oMpl67a3zCH9H79LeMcbDhXW/UmWG/y2zuqnF2jQq5uq9TbM9TVyXvA4+t+ne2IIkBdrLpAaRQAvo7YI/Yyeg==, tarball: https://registry.npmjs.org/rollup/-/rollup-4.59.0.tgz}
+     engines: {node: '>=18.0.0', npm: '>=8.0.0'}
+     hasBin: true
+ 
++  scroll-into-view-if-needed@2.2.31:
++    resolution: {integrity: sha512-dGCXy99wZQivjmjIqihaBQNjryrz5rueJY7eHfTdyWEiR4ttYpsajb14rn9s5d4DY4EcY6+4+U/maARBXJedkA==, tarball: https://registry.npmjs.org/scroll-into-view-if-needed/-/scroll-into-view-if-needed-2.2.31.tgz}
++
++  shallow-equal@1.2.1:
++    resolution: {integrity: sha512-S4vJDjHHMBaiZuT9NPb616CSmLf618jawtv3sufLl6ivK8WocjAo58cXwbRV1cgqxH0Qbv+iUt6m05eqEa2IRA==, tarball: https://registry.npmjs.org/shallow-equal/-/shallow-equal-1.2.1.tgz}
++
+   source-map-js@1.2.1:
+     resolution: {integrity: sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA==, tarball: https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.1.tgz}
+     engines: {node: '>=0.10.0'}
+ 
++  stylis@4.4.0:
++    resolution: {integrity: sha512-5Z9ZpRzfuH6l/UAvCPAPUo3665Nk2wLaZU3x+TLHKVzIz33+sbJqbtrYoC3KD4/uVOr2Zp+L0LySezP9OHV9yA==, tarball: https://registry.npmjs.org/stylis/-/stylis-4.4.0.tgz}
++
++  throttle-debounce@5.0.2:
++    resolution: {integrity: sha512-B71/4oyj61iNH0KeCamLuE2rmKuTO5byTOSVwECM5FA7TiAiAW+UqTKZ9ERueC4qvgSttUhdmq1mXC3kJqGX7A==, tarball: https://registry.npmjs.org/throttle-debounce/-/throttle-debounce-5.0.2.tgz}
++    engines: {node: '>=12.22'}
++
+   tslib@2.3.0:
+     resolution: {integrity: sha512-N82ooyxVNm6h1riLCoyS9e3fuJ3AMG2zIZs2Gd1ATcSFjSA23Q0fzjjZeh0jbJvWVDZ0cJT8yaNNaaXHzueNjg==, tarball: https://registry.npmjs.org/tslib/-/tslib-2.3.0.tgz}
+ 
+@@ -667,6 +745,12 @@ packages:
+     peerDependencies:
+       vue: ^3.5.0
+ 
++  vue-types@3.0.2:
++    resolution: {integrity: sha512-IwUC0Aq2zwaXqy74h4WCvFCUtoV0iSWr0snWnE9TnU18S66GAQyqQbRf2qfJtUuiFsBf6qp0MEwdonlwznlcrw==, tarball: https://registry.npmjs.org/vue-types/-/vue-types-3.0.2.tgz}
++    engines: {node: '>=10.15.0'}
++    peerDependencies:
++      vue: ^3.0.0
++
+   vue@3.5.29:
+     resolution: {integrity: sha512-BZqN4Ze6mDQVNAni0IHeMJ5mwr8VAJ3MQC9FmprRhcBYENw+wOAAjRj8jfmN6FLl0j96OXbR+CjWhmAmM+QGnA==, tarball: https://registry.npmjs.org/vue/-/vue-3.5.29.tgz}
+     peerDependencies:
+@@ -675,11 +759,26 @@ packages:
+       typescript:
+         optional: true
+ 
++  warning@4.0.3:
++    resolution: {integrity: sha512-rpJyN222KWIvHJ/F53XSZv0Zl/accqHR8et1kpaMTD/fLCRxtV8iX8czMzY7sVZupTI3zcUTg8eycS2kNF9l6w==, tarball: https://registry.npmjs.org/warning/-/warning-4.0.3.tgz}
++
+   zrender@6.0.0:
+     resolution: {integrity: sha512-41dFXEEXuJpNecuUQq6JlbybmnHaqqpGlbH1yxnA5V9MMP4SbohSVZsJIwz+zdjQXSSlR1Vc34EgH1zxyTDvhg==, tarball: https://registry.npmjs.org/zrender/-/zrender-6.0.0.tgz}
+ 
+ snapshots:
+ 
++  '@ant-design/colors@6.0.0':
++    dependencies:
++      '@ctrl/tinycolor': 3.6.1
++
++  '@ant-design/icons-svg@4.6.0': {}
++
++  '@ant-design/icons-vue@7.0.1(vue@3.5.29)':
++    dependencies:
++      '@ant-design/colors': 6.0.0
++      '@ant-design/icons-svg': 4.6.0
++      vue: 3.5.29
++
+   '@babel/helper-string-parser@7.27.1': {}
+ 
+   '@babel/helper-validator-identifier@7.28.5': {}
+@@ -688,6 +787,8 @@ snapshots:
+     dependencies:
+       '@babel/types': 7.29.0
+ 
++  '@babel/runtime@7.29.17': {}
++
+   '@babel/types@7.29.0':
+     dependencies:
+       '@babel/helper-string-parser': 7.27.1
+@@ -699,6 +800,10 @@ snapshots:
+     dependencies:
+       vue: 3.5.29
+ 
++  '@emotion/hash@0.9.2': {}
++
++  '@emotion/unitless@0.8.1': {}
++
+   '@esbuild/aix-ppc64@0.21.5':
+     optional: true
+ 
+@@ -868,6 +973,11 @@ snapshots:
+   '@rollup/rollup-win32-x64-msvc@4.59.0':
+     optional: true
+ 
++  '@simonwep/pickr@1.8.2':
++    dependencies:
++      core-js: 3.51.0
++      nanopop: 2.4.2
++
+   '@sxzz/popperjs-es@2.11.8': {}
+ 
+   '@types/estree@1.0.8': {}
+@@ -960,6 +1070,34 @@ snapshots:
+       - '@vue/composition-api'
+       - vue
+ 
++  ant-design-vue@4.2.6(vue@3.5.29):
++    dependencies:
++      '@ant-design/colors': 6.0.0
++      '@ant-design/icons-vue': 7.0.1(vue@3.5.29)
++      '@babel/runtime': 7.29.17
++      '@ctrl/tinycolor': 3.6.1
++      '@emotion/hash': 0.9.2
++      '@emotion/unitless': 0.8.1
++      '@simonwep/pickr': 1.8.2
++      array-tree-filter: 2.1.0
++      async-validator: 4.2.5
++      csstype: 3.2.3
++      dayjs: 1.11.19
++      dom-align: 1.12.4
++      dom-scroll-into-view: 2.0.1
++      lodash: 4.17.23
++      lodash-es: 4.17.23
++      resize-observer-polyfill: 1.5.1
++      scroll-into-view-if-needed: 2.2.31
++      shallow-equal: 1.2.1
++      stylis: 4.4.0
++      throttle-debounce: 5.0.2
++      vue: 3.5.29
++      vue-types: 3.0.2(vue@3.5.29)
++      warning: 4.0.3
++
++  array-tree-filter@2.1.0: {}
++
+   async-validator@4.2.5: {}
+ 
+   asynckit@0.4.0: {}
+@@ -981,12 +1119,20 @@ snapshots:
+     dependencies:
+       delayed-stream: 1.0.0
+ 
++  compute-scroll-into-view@1.0.20: {}
++
++  core-js@3.51.0: {}
++
+   csstype@3.2.3: {}
+ 
+   dayjs@1.11.19: {}
+ 
+   delayed-stream@1.0.0: {}
+ 
++  dom-align@1.12.4: {}
++
++  dom-scroll-into-view@2.0.1: {}
++
+   dunder-proto@1.0.1:
+     dependencies:
+       call-bind-apply-helpers: 1.0.2
+@@ -1108,6 +1254,10 @@ snapshots:
+     dependencies:
+       function-bind: 1.1.2
+ 
++  is-plain-object@3.0.1: {}
++
++  js-tokens@4.0.0: {}
++
+   lodash-es@4.17.23: {}
+ 
+   lodash-unified@1.0.3(@types/lodash-es@4.17.12)(lodash-es@4.17.23)(lodash@4.17.23):
+@@ -1118,6 +1268,10 @@ snapshots:
+ 
+   lodash@4.17.23: {}
+ 
++  loose-envify@1.4.0:
++    dependencies:
++      js-tokens: 4.0.0
++
+   magic-string@0.30.21:
+     dependencies:
+       '@jridgewell/sourcemap-codec': 1.5.5
+@@ -1134,6 +1288,8 @@ snapshots:
+ 
+   nanoid@3.3.11: {}
+ 
++  nanopop@2.4.2: {}
++
+   normalize-wheel-es@1.2.0: {}
+ 
+   picocolors@1.1.1: {}
+@@ -1154,6 +1310,8 @@ snapshots:
+ 
+   proxy-from-env@1.1.0: {}
+ 
++  resize-observer-polyfill@1.5.1: {}
++
+   rollup@4.59.0:
+     dependencies:
+       '@types/estree': 1.0.8
+@@ -1185,8 +1343,18 @@ snapshots:
+       '@rollup/rollup-win32-x64-msvc': 4.59.0
+       fsevents: 2.3.3
+ 
++  scroll-into-view-if-needed@2.2.31:
++    dependencies:
++      compute-scroll-into-view: 1.0.20
++
++  shallow-equal@1.2.1: {}
++
+   source-map-js@1.2.1: {}
+ 
++  stylis@4.4.0: {}
++
++  throttle-debounce@5.0.2: {}
++
+   tslib@2.3.0: {}
+ 
+   vite@5.4.21:
+@@ -1213,6 +1381,11 @@ snapshots:
+       '@vue/devtools-api': 6.6.4
+       vue: 3.5.29
+ 
++  vue-types@3.0.2(vue@3.5.29):
++    dependencies:
++      is-plain-object: 3.0.1
++      vue: 3.5.29
++
+   vue@3.5.29:
+     dependencies:
+       '@vue/compiler-dom': 3.5.29
+@@ -1221,6 +1394,10 @@ snapshots:
+       '@vue/server-renderer': 3.5.29(vue@3.5.29)
+       '@vue/shared': 3.5.29
+ 
++  warning@4.0.3:
++    dependencies:
++      loose-envify: 1.4.0
++
+   zrender@6.0.0:
+     dependencies:
+       tslib: 2.3.0
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json b/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
+index e3a2a75..bc43531 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
+@@ -92,6 +92,10 @@
+   "stop": "Stop records",
+   "fault": "Fault logs",
+   "fields": "Field management",
++  "fieldSettings": {
++    "pageSize": "Rows per page",
++    "rowsPerPage": "{count} / page"
++  },
+   "record": {
+     "status": "Status",
+     "sourceWeb": "Web",
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json b/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
+index 6407176..2046995 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
+@@ -92,6 +92,10 @@
+   "stop": "停机实绩",
+   "fault": "故障日志",
+   "fields": "字段管理",
++  "fieldSettings": {
++    "pageSize": "每页条数",
++    "rowsPerPage": "{count} 条/页"
++  },
+   "record": {
+     "status": "状态",
+     "sourceWeb": "网页",
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+index 581b2b9..97f6e6f 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+@@ -1,134 +1,329 @@
+-<!-- 管理员独立维护停机、故障与保养的自定义字段。 -->
++<!-- 管理员独立维护停机、故障与保养的自定义字段。Ant Design Vue 局部试点。 -->
+ <template>
+-  <div class="page-layout field-page">
+-    <BaseCard class="field-switch-card">
+-      <template #title>
+-        <el-radio-group v-model="kind" class="card-action-segmented card-action-segmented--independent"
+-          :aria-label="label('fields')">
+-          <el-radio-button v-for="(config, value) in recordKinds" :key="value" :value="value">
+-            <ActionButton tag="span" :variant="value === kind ? 'primary' : 'secondary'">
+-              {{ t('maintenance.' + (config.title === 'log' ? 'log.title' : config.title)) }}
+-            </ActionButton>
+-          </el-radio-button>
+-        </el-radio-group>
+-      </template>
+-    </BaseCard>
+-    <BaseCard :title="sectionTitle">
+-      <template #actions>
+-        <div class="table-actions">
+-          <ActionButton variant="primary" :disabled="!loaded || loading" @click="open()">{{ label('addField') }}</ActionButton>
+-          <el-tooltip :content="label('resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
+-            <ActionButton @click="columns.reset">{{ label('resetWidths') }}</ActionButton>
+-          </el-tooltip>
+-          <ActionButton :loading="loading" @click="load">{{ label('refresh') }}</ActionButton>
+-        </div>
+-      </template>
+-      <el-alert v-if="loadError" type="error" role="alert" :title="loadError" :closable="false" />
+-      <ClientPaginatedTable v-else :rows="fields" :reset-key="kind" v-slot="{ pageRows }">
+-        <el-table :key="kind + columns.version.value" v-loading="loading" :data="pageRows" border stripe
+-          class="vibe-table" row-key="fieldKey" :empty-text="label('empty')" @header-dragend="columns.onHeaderDragEnd">
+-          <el-table-column v-for="key in fieldColumns" :key="key" :prop="key" :label="label(key)"
+-            :width="flexibleColumns.has(key) ? undefined : columns.widths[key]"
+-            :min-width="flexibleColumns.has(key) ? columns.widths[key] : 100" show-overflow-tooltip>
+-            <template #default="{ row }">
+-              {{ key === 'valueType' ? label(row[key]) : typeof row[key] === 'boolean' ? label(row[key] ? 'yes' : 'no') : row[key] }}
+-            </template>
+-          </el-table-column>
+-          <TableActionColumn :label="label('actions')">
+-            <template #default="{ row }"><div class="row-actions">
+-              <ActionButton variant="row" @click="open(row)">{{ label('edit') }}</ActionButton>
+-            </div></template>
+-          </TableActionColumn>
+-        </el-table>
+-      </ClientPaginatedTable>
+-    </BaseCard>
++  <div class="field-route">
++    <ConfigProvider :prefix-cls="antPrefix" icon-prefix-cls="pw-fields-anticon" :auto-insert-space-in-button="false"
++      :theme="antTheme" :locale="antLocale" :get-popup-container="getPagePopup">
++      <div class="page-layout field-page" @pointerdown.capture="captureResize">
++        <BaseCard class="field-switch-card">
++          <template #title>
++            <RadioGroup v-model:value="kind" name="maintenance-field-kind" class="field-kind-group" role="radiogroup"
++              :aria-label="label('fields')">
++              <RadioButton v-for="value in Object.keys(recordKinds)" :key="value" :value="value">
++                {{ kindTitle(value) }}
++              </RadioButton>
++            </RadioGroup>
++          </template>
++        </BaseCard>
+ 
+-    <el-dialog v-model="dialog" :title="label(editing ? 'editField' : 'addField')" :show-close="false" align-center
+-      width="min(700px, calc(100vw - 24px))" destroy-on-close class="standard-form-dialog compact-form-dialog"
+-      :close-on-click-modal="true" @closed="clearDialog">
+-      <el-alert v-if="error" role="alert" type="error" :title="error" :closable="false" />
+-      <el-form label-position="top" @submit.prevent="submit">
+-        <section class="dialog-section">
+-          <div class="dialog-form-grid">
+-            <el-form-item :label="label('fieldKey')" required><el-input v-model="draft.fieldKey" :disabled="editing" maxlength="64" /></el-form-item>
+-            <el-form-item :label="label('valueType')" required>
+-              <el-select v-model="draft.valueType" :disabled="editing">
+-                <el-option v-for="type in fieldTypes" :key="type" :value="type" :label="label(type)" />
+-              </el-select>
+-            </el-form-item>
+-            <el-form-item :label="label('labelZh')" required><el-input v-model="draft.labelZh" maxlength="120" /></el-form-item>
+-            <el-form-item :label="label('labelEn')" required><el-input v-model="draft.labelEn" maxlength="120" /></el-form-item>
+-            <el-form-item :label="label('sortOrder')"><el-input-number v-model="draft.sortOrder" :min="0" :max="65535" :precision="0" /></el-form-item>
+-          </div>
+-        </section>
+-        <section class="dialog-section">
+-          <div class="dialog-form-grid">
+-            <el-checkbox v-for="key in switches" :key="key" v-model="draft[key]">{{ label(key) }}</el-checkbox>
++        <BaseCard>
++          <template #title>
++            <h3 ref="listTitle" class="base-card__title field-list-title" tabindex="-1">{{ kindTitle(kind) }}</h3>
++          </template>
++          <template #actions>
++            <div class="table-actions field-card-actions">
++              <Button type="primary" :disabled="!loaded || loading" @click="open($event)">
++                {{ label('addField') }}
++              </Button>
++              <Button :loading="loading" @click="load">{{ label('refresh') }}</Button>
++            </div>
++          </template>
++          <Alert v-if="loadError" type="error" show-icon :message="label('loadFailed')" />
++          <div v-else class="field-table-frame" :aria-busy="loading">
++            <div class="field-column-tools">
++              <Tooltip v-if="popupHost" v-model:open="resetHintOpen" :title="label('resetWidthsHint')"
++                :color="antTheme.token.colorBgElevated" :trigger="['hover', 'focus', 'click']"
++                :get-popup-container="getPagePopup" :z-index="2300" overlay-class-name="pw-fields-reset-hint">
++                <Button size="small" :aria-description="label('resetWidthsHint')" @click="resetWidths">
++                  {{ label('resetWidths') }}
++                </Button>
++              </Tooltip>
++            </div>
++
++            <div ref="tableFrame" class="field-table-shell">
++              <div ref="actionMeasure" class="field-action-measure" aria-hidden="true" inert>
++                <span>{{ label('actions') }}</span>
++                <Button v-if="pageRows.length" class="field-row-action" size="small" type="text">{{ label('edit') }}</Button>
++              </div>
++              <Table :key="kind + columns.version.value" :columns="tableColumns" :data-source="pageRows"
++                row-key="fieldKey" size="small" bordered :pagination="false" :loading="loading"
++                :scroll="{ x: tableWidth }" @resize-column="resizeColumn">
++                <template #headerCell="{ column }">
++                  <span class="field-column-title">{{ column.title }}</span>
++                </template>
++                <template #bodyCell="{ column, record }">
++                  <div v-if="column.key === 'actions'" class="field-row-actions">
++                    <Button class="field-row-action" size="small" type="text" :disabled="!loaded || loading"
++                      @click="open($event, record)">{{ label('edit') }}</Button>
++                  </div>
++                  <span v-else class="field-cell-value" :title="String(fieldValue(record, column.key))">
++                    {{ fieldValue(record, column.key) }}
++                  </span>
++                </template>
++                <template #emptyText><span class="field-empty-text">{{ loading ? t('common.loading') : label('empty') }}</span></template>
++              </Table>
++
++              <div class="field-pagination">
++                <span>{{ t('common.total', { total: fields.length }) }}</span>
++                <Pagination :current="page" :page-size="pageSize" :total="fields.length" size="small"
++                  :show-size-changer="false" :show-less-items="true" @change="page = $event" />
++                <label class="field-page-size-label" for="maintenance-field-page-size">{{ t('maintenance.fieldSettings.pageSize') }}</label>
++                <Select v-if="popupHost" id="maintenance-field-page-size" :value="pageSize" :options="pageSizeOptions"
++                  size="small" :virtual="false" :get-popup-container="getPagePopup" :open="pageSizeOpen"
++                  popup-class-name="pw-fields-page-options" @dropdown-visible-change="pageSizeOpen = $event"
++                  @change="changePageSize" />
++              </div>
++            </div>
+           </div>
+-        </section>
+-      </el-form>
+-      <template #footer>
+-        <div class="core-dialog-footer">
+-          <ActionButton @click="dialog = false">{{ t('common.cancel') }}</ActionButton>
+-          <ActionButton variant="primary" :loading="saving" @click="submit">{{ t('common.save') }}</ActionButton>
++        </BaseCard>
++      </div>
++
++      <Modal v-if="popupHost" :open="dialog" :title="label(editing ? 'editField' : 'addField')" :closable="false"
++        :get-container="getPagePopup" :width="700" :z-index="2400" centered destroy-on-close
++        :mask-closable="true" :keyboard="false" :focus-trigger-after-close="false"
++        class="pw-fields-dialog" :after-close="restoreFocus" @cancel="closeDialog">
++        <div ref="formBody" class="field-form-body" @scroll="positionTypeOptions">
++          <Alert v-if="error" class="field-form-alert" type="error" show-icon :message="label(error)" />
++          <Form id="maintenance-field-form" layout="vertical" novalidate @submit.prevent="submit">
++            <div class="field-form-grid">
++              <FormItem :label="label('fieldKey')" html-for="maintenance-field-key" required>
++                <Input id="maintenance-field-key" v-model:value="draft.fieldKey" :disabled="editing" :maxlength="64" />
++              </FormItem>
++              <FormItem :label="label('valueType')" html-for="maintenance-field-type" required>
++                <Select id="maintenance-field-type" v-model:value="draft.valueType" :options="typeOptions"
++                  :disabled="editing" :virtual="false" :get-popup-container="getDialogPopup" popup-class-name="pw-fields-type-options"
++                  :open="typePickerOpen" @dropdown-visible-change="setTypePickerOpen" />
++              </FormItem>
++              <FormItem :label="label('labelZh')" html-for="maintenance-field-label-zh" required>
++                <Input id="maintenance-field-label-zh" v-model:value="draft.labelZh" :maxlength="120" />
++              </FormItem>
++              <FormItem :label="label('labelEn')" html-for="maintenance-field-label-en" required>
++                <Input id="maintenance-field-label-en" v-model:value="draft.labelEn" :maxlength="120" />
++              </FormItem>
++              <FormItem :label="label('sortOrder')" html-for="maintenance-field-order">
++                <Input id="maintenance-field-order" v-model:value="draft.sortOrder" type="number" min="0" max="65535" step="1" />
++              </FormItem>
++            </div>
++            <div class="field-form-grid field-checkboxes">
++              <Checkbox v-for="key in switches" :key="key" v-model:checked="draft[key]">{{ label(key) }}</Checkbox>
++            </div>
++          </Form>
+         </div>
+-      </template>
+-    </el-dialog>
++        <template #footer>
++          <Button @click="closeDialog">{{ t('common.cancel') }}</Button>
++          <Button type="primary" html-type="submit" form="maintenance-field-form"
++            :loading="saving" :disabled="!loaded || loading">{{ t('common.save') }}</Button>
++        </template>
++      </Modal>
++    </ConfigProvider>
+   </div>
+ </template>
+ 
+ <script setup>
+-import { computed, ref, watch } from 'vue'
++import Alert from 'ant-design-vue/es/alert'
++import Button from 'ant-design-vue/es/button'
++import Checkbox from 'ant-design-vue/es/checkbox'
++import ConfigProvider from 'ant-design-vue/es/config-provider'
++import Form, { FormItem } from 'ant-design-vue/es/form'
++import Input from 'ant-design-vue/es/input'
++import Modal from 'ant-design-vue/es/modal'
++import Pagination from 'ant-design-vue/es/pagination'
++import { RadioButton, RadioGroup } from 'ant-design-vue/es/radio'
++import Select from 'ant-design-vue/es/select'
++import Table from 'ant-design-vue/es/table'
++import Tooltip from 'ant-design-vue/es/tooltip'
++import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+-import ActionButton from '@/components/common/ActionButton.vue'
+-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+ import BaseCard from '@/components/common/BaseCard.vue'
+-import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+ import { readFieldDefinitions, saveFieldDefinitions } from '../api/records'
+ import { recordKinds } from '../records'
++import { useFieldsAntTheme } from './fieldsAntTheme'
+ 
+-const { t } = useI18n()
++const { t, locale } = useI18n()
++const { antPrefix, antTheme, antLocale } = useFieldsAntTheme(locale)
+ const label = key => t('maintenance.record.' + (key === 'required' ? 'requiredFlag' : key))
++const kindTitle = value => {
++  const title = recordKinds[value].title
++  return t('maintenance.' + (title === 'log' ? 'log.title' : title))
++}
++
+ const kind = ref('stop-records')
+-const sectionTitle = computed(() => t('maintenance.' + (kind.value === 'maintenance-logs' ? 'log.title' : recordKinds[kind.value].title)))
+-const fieldTypes = ['string', 'number', 'boolean']
+-const switches = ['enabled', 'required', 'showInList', 'editableOnWeb', 'writableViaApi']
+-const fieldColumns = ['fieldKey', 'labelZh', 'labelEn', 'valueType', 'sortOrder', ...switches]
+-const flexibleColumns = new Set(['labelZh', 'labelEn'])
+-const columns = computed(() => useTableColumnWidths('maintenance.fields.' + kind.value,
+-  Object.fromEntries(fieldColumns.map(key => [key, { width: 135, minWidth: 100, flexible: flexibleColumns.has(key) }]))))
+ const fields = ref([])
+ const loading = ref(false)
+ const loaded = ref(false)
+-const loadError = ref('')
++const loadError = ref(false)
+ let loadGeneration = 0
+ async function load() {
+   const generation = ++loadGeneration
+   loaded.value = false
+   loading.value = true
+-  loadError.value = ''
++  loadError.value = false
+   try {
+     const response = await readFieldDefinitions(kind.value)
+     if (generation !== loadGeneration) return
+     fields.value = response.fields
+     loaded.value = true
+   } catch {
+-    if (generation === loadGeneration) loadError.value = label('loadFailed')
++    if (generation === loadGeneration) loadError.value = true
+   } finally {
+     if (generation === loadGeneration) loading.value = false
+   }
+ }
+ 
++const page = ref(1)
++const pageSize = ref(20)
++const pageSizeOptions = computed(() => [10, 20, 50, 100].map(value => ({
++  value, label: t('maintenance.fieldSettings.rowsPerPage', { count: value })
++})))
++const pageRows = computed(() => fields.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
++function changePageSize(size) {
++  pageSize.value = size
++  page.value = 1
++}
++watch(() => fields.value.length, total => {
++  page.value = Math.min(page.value, Math.max(1, Math.ceil(total / pageSize.value)))
++})
++
++const fieldTypes = ['string', 'number', 'boolean']
++const typeOptions = computed(() => fieldTypes.map(value => ({ value, label: label(value) })))
++const switches = ['enabled', 'required', 'showInList', 'editableOnWeb', 'writableViaApi']
++const fieldColumns = ['fieldKey', 'labelZh', 'labelEn', 'valueType', 'sortOrder', ...switches]
++const flexibleColumns = new Set(['labelZh', 'labelEn'])
++const minWidth = 100
++const columns = computed(() => useTableColumnWidths('maintenance.fields.' + kind.value,
++  Object.fromEntries(fieldColumns.map(key => [key, { width: 135, minWidth, flexible: flexibleColumns.has(key) }]))))
++const tableFrame = ref(null)
++const actionMeasure = ref(null)
++const frameWidth = ref(0)
++const actionWidth = ref(72)
++const preferredTableWidth = computed(() =>
++  fieldColumns.reduce((total, key) => total + columns.value.widths[key], actionWidth.value))
++const tableWidth = computed(() => Math.max(preferredTableWidth.value, frameWidth.value))
++const tableColumns = computed(() => {
++  const extra = tableWidth.value - preferredTableWidth.value
++  const extraZh = Math.floor(extra / 2)
++  return [
++    ...fieldColumns.map(key => ({
++      key,
++      dataIndex: key,
++      title: label(key),
++      width: columns.value.widths[key] + (key === 'labelZh' ? extraZh : key === 'labelEn' ? extra - extraZh : 0),
++      resizable: true,
++      minWidth,
++      customHeaderCell: () => ({ 'data-field-column': key })
++    })),
++    { key: 'actions', title: label('actions'), width: actionWidth.value, fixed: 'right', className: 'field-actions-column' }
++  ]
++})
++function fieldValue(row, key) {
++  const value = row[key]
++  if (key === 'valueType') return label(value)
++  return typeof value === 'boolean' ? label(value ? 'yes' : 'no') : value
++}
++watch([tableFrame, actionMeasure], ([frame, measure], _, cleanup) => {
++  if (!frame || !measure) return
++  const observer = new ResizeObserver(() => {
++    frameWidth.value = frame.clientWidth
++    actionWidth.value = Math.max(72, Math.ceil(measure.getBoundingClientRect().width) + 34)
++  })
++  observer.observe(frame)
++  observer.observe(measure)
++  cleanup(() => observer.disconnect())
++}, { flush: 'post' })
++
++let resizeStart
++function captureResize(event) {
++  const handle = event.target.closest('.pw-fields-ant-table-resize-handle')
++  const header = handle?.closest('[data-field-column]')
++  if (header) {
++    const key = header.dataset.fieldColumn
++    resizeStart = { key, kind: kind.value, actual: header.getBoundingClientRect().width, preferred: columns.value.widths[key] }
++  }
++}
++function resizeColumn(width, { key }) {
++  if (resizeStart?.key !== key || resizeStart.kind !== kind.value) return
++  const { actual, preferred } = resizeStart
++  // Ant 连续上报相对于拖动起点的实宽。共享工具按前一偏好保存弹性列增量。
++  const previous = columns.value.widths[key]
++  columns.value.onHeaderDragEnd(Math.max(minWidth, width), actual + previous - preferred, { property: key })
++}
++function resetWidths() {
++  resizeStart = undefined
++  columns.value.reset()
++}
++
++const popupHost = shallowRef(null)
++const resetHintOpen = ref(false)
++const pageSizeOpen = ref(false)
++const getPagePopup = () => popupHost.value
++const getDialogPopup = trigger => trigger.closest('.pw-fields-ant-modal-content')
++function onEscape(event) {
++  if (event.key !== 'Escape') return
++  if (typePickerOpen.value) typePickerOpen.value = false
++  else if (dialog.value) closeDialog()
++  else if (pageSizeOpen.value) pageSizeOpen.value = false
++  else if (resetHintOpen.value) resetHintOpen.value = false
++  else return
++  event.preventDefault()
++  event.stopPropagation()
++}
++onMounted(() => {
++  const host = document.createElement('div')
++  host.className = 'pw-fields-popups'
++  document.body.append(host)
++  popupHost.value = host
++  document.addEventListener('keydown', onEscape, true)
++})
++onBeforeUnmount(() => {
++  loadGeneration++
++  dialogGeneration++
++  document.removeEventListener('keydown', onEscape, true)
++})
++// Modal 的 Teleport 与滚动锁先由子组件卸载。
++onUnmounted(() => popupHost.value?.remove())
++
++const listTitle = ref(null)
+ const dialog = ref(false)
+ const editing = ref(false)
+ const draft = ref({})
+ const error = ref('')
+ const saving = ref(false)
++const formBody = ref(null)
++const typePickerOpen = ref(false)
++let popupScrollStart = 0
+ let dialogGeneration = 0
+-function clearDialog() { dialogGeneration++ }
+-function open(row) {
++let returnFocus
++function setTypePickerOpen(open) {
++  typePickerOpen.value = open
++  if (open) {
++    popupScrollStart = formBody.value.scrollTop
++    positionTypeOptions()
++  }
++}
++function positionTypeOptions() {
++  if (!typePickerOpen.value) return
++  const body = formBody.value
++  body.closest('.pw-fields-ant-modal-content').style.setProperty('--pw-fields-type-offset',
++    `${popupScrollStart - body.scrollTop}px`)
++}
++function closeDialog() {
++  if (!dialog.value) return
++  dialogGeneration++
++  typePickerOpen.value = false
++  dialog.value = false
++}
++function restoreFocus() {
++  if (dialog.value) return
++  if (returnFocus?.isConnected && !returnFocus.disabled) returnFocus.focus({ preventScroll: true })
++  else if (document.activeElement === document.body) listTitle.value?.focus({ preventScroll: true })
++  returnFocus = null
++}
++function open(event, row) {
++  if (!popupHost.value || !loaded.value || loading.value) return
+   dialogGeneration++
++  returnFocus = event.currentTarget
++  resetHintOpen.value = false
++  pageSizeOpen.value = false
+   editing.value = !!row
+   error.value = ''
+   draft.value = row ? { ...row } : { fieldKey: '', labelZh: '', labelEn: '', valueType: 'string',
+@@ -136,12 +331,26 @@ function open(row) {
+   dialog.value = true
+ }
+ async function submit() {
+-  if (saving.value || !loaded.value) return
++  if (!dialog.value || saving.value || !loaded.value || loading.value) return
+   const generation = dialogGeneration
++  const loadAtSubmit = loadGeneration
+   const recordType = kind.value
+-  const input = { ...draft.value, labelZh: draft.value.labelZh.trim(), labelEn: draft.value.labelEn.trim() }
+-  if (!/^[a-z][A-Za-z0-9_]{0,63}$/.test(input.fieldKey) || !input.labelZh || !input.labelEn || input.sortOrder == null) {
+-    error.value = label('invalidField')
++  const { fieldKey, valueType, sortOrder } = draft.value
++  const input = { ...draft.value, labelZh: draft.value.labelZh.trim(), labelEn: draft.value.labelEn.trim(),
++    sortOrder: sortOrder === '' || sortOrder == null ? NaN : Number(sortOrder) }
++  const validLabel = value => value.length >= 1 && value.length <= 120
++  const valid = {
++    key: /^[a-z][A-Za-z0-9_]{0,63}$/.test(fieldKey),
++    type: fieldTypes.includes(valueType),
++    'label-zh': validLabel(input.labelZh),
++    'label-en': validLabel(input.labelEn),
++    order: Number.isInteger(input.sortOrder) && input.sortOrder >= 0 && input.sortOrder <= 65535
++  }
++  const invalidControl = Object.keys(valid).find(key => !valid[key])
++  if (invalidControl) {
++    error.value = 'invalidField'
++    await nextTick()
++    formBody.value?.querySelector('#maintenance-field-' + invalidControl)?.focus()
+     return
+   }
+   const all = fields.value.map(field => field.fieldKey === input.fieldKey && editing.value ? input : field)
+@@ -150,33 +359,188 @@ async function submit() {
+   error.value = ''
+   try {
+     const response = await saveFieldDefinitions(recordType, all)
+-    if (kind.value === recordType) fields.value = response.fields
+-    if (generation === dialogGeneration) dialog.value = false
++    if (kind.value === recordType && loadAtSubmit === loadGeneration) fields.value = response.fields
++    if (generation === dialogGeneration && loadAtSubmit === loadGeneration) closeDialog()
+   } catch {
+-    if (generation === dialogGeneration) error.value = label('saveFailed')
++    if (generation === dialogGeneration) error.value = 'saveFailed'
+   } finally {
+     saving.value = false
+   }
+ }
+ watch(kind, () => {
+-  clearDialog()
+-  dialog.value = false
++  returnFocus = null
++  closeDialog()
++  resetHintOpen.value = false
++  pageSizeOpen.value = false
++  resizeStart = undefined
++  page.value = 1
+   fields.value = []
+   load()
+ }, { immediate: true })
+ </script>
+ 
+ <style scoped>
+-.field-page { display: flex; flex-direction: column; gap: var(--space-md); }
+-.field-page > .base-card { height: auto; }
+-.field-switch-card :deep(.base-card__header) {
+-  padding-block: 12px;
+-  border-bottom: 0;
++.field-page { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
++.field-page > .base-card { height: auto; min-width: 0; }
++.field-page :deep(.base-card__header) { flex-wrap: wrap; }
++.field-list-title {
++  margin: 0;
++  color: var(--text-primary);
++  font-size: 16px;
++  font-weight: 590;
++  line-height: 1.35;
+ }
++@media (width < 1280px) {
++  /* 与台账相同，在共享外壳最小宽度内按平板可视区排版。 */
++  .field-page { max-width: calc(100% - (1280px - 100vw)); }
++}
++.field-switch-card :deep(.base-card__header) { min-height: auto; padding-block: 12px; border-bottom: 0; }
+ .field-switch-card :deep(.base-card__body) { display: none; }
++.field-kind-group { display: flex; flex-wrap: wrap; gap: 8px; }
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper) {
++  height: auto;
++  min-height: 40px;
++  line-height: 22px;
++  padding: 8px 15px;
++  border: 1px solid var(--border-strong);
++  border-radius: 12px;
++  white-space: normal;
++}
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked) {
++  color: var(--primary-on-solid);
++  background: var(--primary);
++  border-color: var(--primary);
++}
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked:hover) {
++  color: var(--primary-on-solid);
++  background: var(--primary-light);
++  border-color: var(--primary-light);
++}
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked:active) {
++  color: var(--primary-on-solid);
++  background: var(--primary-dark);
++  border-color: var(--primary-dark);
++}
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper::before) { display: none; }
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper:focus-within) {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 2px;
++}
++.field-card-actions :deep(button) { min-height: 40px; }
++.field-column-tools {
++  display: flex;
++  align-items: center;
++  justify-content: flex-end;
++  min-height: 36px;
++  margin-bottom: 8px;
++  padding: 5px 8px;
++  border: 1px solid var(--border-primary);
++  border-radius: 12px;
++  background: var(--bg-tertiary);
++}
++.field-table-shell {
++  position: relative;
++  min-width: 0;
++  border: 1px solid var(--border-strong);
++  border-radius: 14px;
++}
++.field-table-shell :deep(.pw-fields-ant-table-container) {
++  border: 0 !important;
++}
++.field-table-shell :deep(.pw-fields-ant-table-content) { border-radius: 13px 13px 0 0; }
++.field-table-shell :deep(.pw-fields-ant-table-cell) { padding: 8px 12px !important; }
++.field-table-shell :deep(.field-actions-column) {
++  padding-inline: 16px !important;
++  box-shadow: -1px 0 var(--border-strong);
++}
++.field-table-shell :deep(.pw-fields-ant-table-thead > tr > th) { background: var(--bg-secondary); }
++.field-table-shell :deep(th.field-actions-column) { text-align: center; }
++.field-table-shell :deep(.field-actions-column .field-column-title) { padding: 0; white-space: nowrap; }
++.field-column-title { display: block; padding-inline-end: 3px; overflow-wrap: anywhere; }
++.field-cell-value { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++.field-empty-text { color: var(--text-secondary); }
++.field-row-actions { display: flex; justify-content: flex-end; }
++.field-row-action {
++  color: color-mix(in srgb, var(--primary) 72%, var(--text-primary));
++  background: var(--primary-subtle);
++}
++.field-action-measure {
++  position: absolute;
++  visibility: hidden;
++  pointer-events: none;
++  display: flex;
++  flex-direction: column;
++  align-items: start;
++  width: max-content;
++  font: 600 13px var(--font-sans);
++}
++.field-pagination {
++  display: flex;
++  align-items: center;
++  flex-wrap: wrap;
++  gap: 6px 12px;
++  padding: 8px 12px;
++  background: var(--bg-secondary);
++  color: var(--text-primary);
++  border-radius: 0 0 13px 13px;
++  font-size: 13px;
++}
++.field-page-size-label {
++  position: absolute;
++  width: 1px;
++  height: 1px;
++  padding: 0;
++  overflow: hidden;
++  clip-path: inset(50%);
++  white-space: nowrap;
++}
++.field-pagination :deep(.pw-fields-ant-pagination) { display: flex; flex-wrap: wrap; }
++.field-pagination :deep(.pw-fields-ant-select) { min-width: 102px; }
+ 
+-/* 与台账页采用同一平板尺寸，保留共享外壳的小屏布局。 */
+-@media (768px < width < 1280px) {
+-  .field-page { max-width: calc(100% - (1280px - 100vw)); }
++.field-form-body { min-height: 0; overflow: auto; padding: 16px 24px; }
++.field-form-alert { margin-bottom: 16px; }
++.field-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
++.field-form-grid :deep(.pw-fields-ant-form-item) { margin-bottom: 14px; }
++.field-checkboxes { padding-top: 12px; border-top: 1px solid var(--border-primary); gap: 12px 16px; }
++.field-checkboxes :deep(.pw-fields-ant-checkbox-wrapper) { margin: 0; }
++@media (max-width: 520px) {
++  .field-form-grid { grid-template-columns: minmax(0, 1fr); }
++  .field-form-body { padding-inline: 16px; }
++}
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-content) {
++  display: flex;
++  flex-direction: column;
++  max-height: calc(100dvh - 32px);
++  padding: 0;
++  border: 1px solid var(--border-strong);
++}
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-header) {
++  flex: none;
++  margin: 0;
++  padding: 16px 24px;
++  border-bottom: 1px solid var(--border-primary);
++  border-radius: 14px 14px 0 0;
++}
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-title) {
++  color: var(--text-primary);
++  font-size: 16px;
++  font-weight: 590;
++  line-height: 1.35;
++}
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-body) { display: flex; min-height: 0; }
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-body > *) { flex: 1; }
++:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-footer) {
++  flex: none;
++  margin: 0;
++  padding: 12px 24px;
++  border-top: 1px solid var(--border-primary);
++}
++:global(.pw-fields-popups .pw-fields-type-options) {
++  translate: 0 var(--pw-fields-type-offset, 0px);
++}
++:global(.pw-fields-popups .pw-fields-page-options) { z-index: 2300; }
++:global(.pw-fields-popups .pw-fields-reset-hint .pw-fields-ant-tooltip-inner) {
++  border: 1px solid var(--border-strong);
++  color: var(--text-primary);
+ }
+ </style>
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+index e209554..500acfe 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+@@ -1,6 +1,67 @@
+-/** 维保字段管理试点的 Ant 前缀和浮层宿主接线。 */
+-import { usePwAntPage } from '@/components/common/usePwAntPage'
++/** 维保字段管理 Ant Design Vue 试点的 PW 主题与双语桥接。 */
++import theme from 'ant-design-vue/es/theme'
++import enUS from 'ant-design-vue/es/locale/en_US'
++import zhCN from 'ant-design-vue/es/locale/zh_CN'
++import { computed, shallowRef, watch } from 'vue'
++import { useThemeStore } from '@/store/theme'
++
++const antPrefix = 'pw-fields-ant'
++
++// 保留暗色派生调色，同时让主动作和复选框使用 PW 精确主色。
++const darkAlgorithm = seed => ({
++  ...theme.darkAlgorithm(seed),
++  colorPrimary: seed.colorPrimary
++})
+ 
+ export function useFieldsAntTheme(locale) {
+-  return usePwAntPage(locale, 'pw-fields-ant', 'pw-fields-popups')
++  const store = useThemeStore()
++  const antTheme = shallowRef()
++  const antLocale = computed(() => locale.value === 'zh-CN' ? zhCN : enUS)
++  watch(() => store.isDark, dark => {
++    const root = document.documentElement
++    const style = getComputedStyle(root)
++    const token = name => style.getPropertyValue(name).trim()
++    const surface = token('--bg-dialog')
++    const onPrimary = token('--primary-on-solid')
++    const focus = token('--focus-ring')
++    const text = token('--text-primary')
++
++    antTheme.value = {
++      algorithm: dark ? darkAlgorithm : theme.defaultAlgorithm,
++      token: {
++        colorPrimary: token('--primary'),
++        colorPrimaryHover: token('--primary-light'),
++        colorPrimaryActive: token('--primary-dark'),
++        colorPrimaryBg: token('--primary-subtle'),
++        colorPrimaryText: token('--primary'),
++        colorPrimaryTextHover: token('--primary-light'),
++        colorPrimaryTextActive: token('--primary-dark'),
++        colorPrimaryBorder: focus,
++        colorPrimaryBorderHover: focus,
++        controlOutline: focus,
++        colorText: text,
++        colorTextHeading: text,
++        colorTextSecondary: token('--text-secondary'),
++        colorTextPlaceholder: token('--text-secondary'),
++        colorBgBase: surface,
++        colorBgContainer: surface,
++        colorBgElevated: surface,
++        colorBorder: token('--border-strong'),
++        colorBorderSecondary: token('--border-primary'),
++        colorError: token('--danger'),
++        fontFamily: token('--font-sans'),
++        fontSize: 13,
++        borderRadius: Number.parseInt(token('--el-border-radius-base'), 10),
++        borderRadiusLG: 14,
++        controlHeight: 32,
++        controlHeightSM: 24
++      },
++      components: {
++        Button: { colorTextLightSolid: onPrimary },
++        Checkbox: { borderRadiusSM: 3, colorWhite: onPrimary },
++        Pagination: { borderRadius: 6 }
++      }
++    }
++  }, { immediate: true, flush: 'post' })
++  return { antPrefix, antTheme, antLocale }
+ }
+diff --git a/platform-world/frontend-javascript/src/components/ThemeToggle.vue b/platform-world/frontend-javascript/src/components/ThemeToggle.vue
+index 48563eb..4b26c7c 100644
+--- a/platform-world/frontend-javascript/src/components/ThemeToggle.vue
++++ b/platform-world/frontend-javascript/src/components/ThemeToggle.vue
+@@ -7,16 +7,19 @@
+     - 平滑过渡动画
+ -->
+ <template>
+-  <div
++  <button
++    type="button"
+     class="theme-toggle"
+     :class="{ 'is-dark': isDark }"
++    :aria-label="$t('common.darkTheme')"
++    :aria-pressed="isDark"
+     @click="toggleTheme"
+     :title="isDark ? $t('common.switchToLight') : $t('common.switchToDark')"
+   >
+-    <el-icon :size="20">
++    <el-icon :size="20" aria-hidden="true">
+       <Moon />
+     </el-icon>
+-  </div>
++  </button>
+ </template>
+ 
+ <script setup>
+@@ -37,7 +40,9 @@ const toggleTheme = () => {
+   display: flex;
+   align-items: center;
+   justify-content: center;
++  flex: none;
+   width: 44px;
++  padding: 0;
+   height: 44px;
+   border: 1px solid var(--border-primary);
+   border-radius: 999px;
+@@ -58,12 +63,21 @@ const toggleTheme = () => {
+ .theme-toggle.is-dark {
+   background: var(--primary);
+   border-color: var(--primary);
+-  color: var(--text-primary);
++  color: var(--primary-on-solid);
+ }
+ 
+ .theme-toggle.is-dark:hover {
+   background: var(--primary-light);
+   border-color: var(--primary-light);
+-  color: var(--text-primary);
++  color: var(--primary-on-solid);
++}
++.theme-toggle.is-dark:active {
++  background: var(--primary-dark);
++  border-color: var(--primary-dark);
++}
++
++.theme-toggle:focus-visible {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 3px;
+ }
+ </style>
+diff --git a/platform-world/frontend-javascript/src/layouts/MainLayout.vue b/platform-world/frontend-javascript/src/layouts/MainLayout.vue
+index a8282c5..1d5ff82 100644
+--- a/platform-world/frontend-javascript/src/layouts/MainLayout.vue
++++ b/platform-world/frontend-javascript/src/layouts/MainLayout.vue
+@@ -11,6 +11,7 @@
+ <template>
+   <el-container class="main-layout">
+     <el-aside
++      id="main-navigation"
+       :width="isCollapse ? '0' : '236px'"
+       :class="[
+         'sidebar',
+@@ -46,21 +47,28 @@
+     <!-- 主内容区 -->
+     <el-container :class="['main-container', { 'main-container-sidebar-hidden': isCollapse }]">
+       <el-header class="header">
+-        <div class="header-shell">
++        <div
++          ref="headerShell"
++          class="header-shell"
++          :class="{ 'header-shell--entering': loginCapsuleWidth }"
++          :style="loginCapsuleWidth ? { '--login-capsule-width': `${loginCapsuleWidth}px` } : null"
++        >
++          <div class="header-shell-surface" aria-hidden="true"
++            @animationend="finishTopbarTransition" @animationcancel="finishTopbarTransition" />
+           <div class="header-left">
+             <button
+               :class="['collapse-btn', { 'collapse-btn-active': isCollapse }]"
+               type="button"
++              :aria-label="$t(isCollapse ? 'common.pinSidebar' : 'common.collapseSidebar')"
++              :aria-expanded="!isCollapse || isFloatingSidebarOpen"
++              aria-controls="main-navigation"
+               @click="toggleCollapse"
+               @mouseenter="handleTriggerEnter"
+               @mouseleave="handleTriggerLeave"
+               @focus="handleTriggerEnter"
+               @blur="handleTriggerLeave"
+             >
+-              <el-icon>
+-                <Fold v-if="!isCollapse" />
+-                <Expand v-else />
+-              </el-icon>
++              <span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+             </button>
+             <div class="header-copy">
+               <div class="header-breadcrumb">
+@@ -231,7 +239,7 @@
+ </template>
+ 
+ <script setup>
+-import { ref, reactive, computed, onBeforeUnmount } from 'vue'
++import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
+ import { useUserStore } from '@/store/user'
+ import { useThemeStore } from '@/store/theme'
+@@ -239,6 +247,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
+ import { useI18n } from 'vue-i18n'
+ import HeaderUtilityCapsule from '@/components/shell/HeaderUtilityCapsule.vue'
+ import BrandLogo from '@/components/shell/BrandLogo.vue'
++import { takeLoginTopbarTransition } from '@/components/shell/loginTopbarTransition'
+ import ModuleNavigation from '@/components/navigation/ModuleNavigation.vue'
+ import { moduleRegistry } from '@/app/moduleRegistry'
+ import { accessibleNavigation } from '@/app/moduleManifest'
+@@ -267,6 +276,26 @@ const profileFormRef = ref()
+ const passwordFormRef = ref()
+ const currentRoute = computed(() => route)
+ const activeMenu = computed(() => route.path)
++const headerShell = ref()
++const loginCapsuleWidth = ref(0)
++
++function finishTopbarTransition() {
++  loginCapsuleWidth.value = 0
++}
++
++onMounted(() => {
++  const entry = takeLoginTopbarTransition()
++  if (!entry || route.redirectedFrom?.path !== '/' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
++
++  const bounds = headerShell.value.getBoundingClientRect()
++  if (entry.width < bounds.width && Math.abs(entry.right - bounds.right) <= 1
++    && Math.abs(entry.top - bounds.top) <= 1) {
++    loginCapsuleWidth.value = entry.width
++  }
++})
++
++watch(() => route.fullPath, finishTopbarTransition)
++
+ let floatingSidebarTimer = null
+ let userMenuTimer = null
+ let sidebarTransitionTimer = null
+@@ -583,6 +612,7 @@ onBeforeUnmount(() => {
+ <style scoped>
+ .main-layout {
+   --layout-gutter: 20px;
++  container-type: inline-size;
+   height: 100vh;
+   background: transparent;
+ }
+@@ -694,7 +724,8 @@ onBeforeUnmount(() => {
+ .header {
+   position: absolute;
+   top: 0;
+-  right: 0;
++  /* 以应用壳的实际宽度补偿超出视口的部分。 */
++  right: max(0px, calc(100cqw - 100vw));
+   left: 0;
+   z-index: 1200;
+   height: auto;
+@@ -713,32 +744,50 @@ onBeforeUnmount(() => {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+-  width: 99.5%;
++  width: 100%;
+   min-height: 64px;
+   gap: 16px;
+-  padding: 10px 12px;
+-  border: 1px solid var(--border-primary);
++  padding: 11px 13px;
+   border-radius: 22px;
++  isolation: isolate;
++  pointer-events: auto;
++}
++
++.header-shell-surface {
++  position: absolute;
++  z-index: -1;
++  inset: 0 0 0 auto;
++  width: 100%;
++  border: 1px solid var(--border-primary);
++  border-radius: inherit;
+   background: var(--header-glass-bg);
+   box-shadow: var(--header-glass-shadow);
+   backdrop-filter: blur(34px) saturate(1.08);
+   -webkit-backdrop-filter: blur(34px) saturate(1.08);
+-  pointer-events: auto;
+-  transform-origin: right top;
++  pointer-events: none;
++}
++
++.header-shell--entering .header-shell-surface {
+   animation: header-capsule-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+ }
+ 
++.header-shell--entering .header-left,
++.header-shell--entering .user-menu {
++  animation: header-content-enter 240ms ease 180ms both;
++}
++
+ .header-left {
+   display: flex;
+   align-items: center;
+   gap: 14px;
+   min-width: 0;
+-  animation: header-content-enter 300ms ease 120ms both;
+ }
+ 
+ .collapse-btn {
++  flex: 0 0 40px;
+   width: 40px;
+   height: 40px;
++  padding: 0;
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+@@ -758,10 +807,29 @@ onBeforeUnmount(() => {
+ 
+ .collapse-btn-active {
+   color: var(--primary);
+-  border-color: rgba(113, 112, 255, 0.35);
++  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+   background: var(--primary-subtle);
+ }
+ 
++.collapse-btn:focus-visible,
++.user-info:focus-visible,
++.user-menu-action:focus-visible {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 3px;
++}
++
++.menu-lines {
++  display: grid;
++  gap: 3px;
++}
++
++.menu-lines > span {
++  width: 16px;
++  height: 2px;
++  border-radius: 1px;
++  background: currentColor;
++}
++
+ .header-copy {
+   display: flex;
+   flex-direction: column;
+@@ -781,7 +849,6 @@ onBeforeUnmount(() => {
+   gap: 10px;
+   flex: 0 0 auto;
+   flex-wrap: wrap;
+-  animation: header-content-enter 300ms ease 80ms both;
+ }
+ 
+ .header-brand-zone {
+@@ -835,7 +902,7 @@ onBeforeUnmount(() => {
+ 
+ .user-avatar {
+   background: linear-gradient(135deg, var(--primary), var(--primary-light));
+-  color: var(--text-inverse);
++  color: var(--primary-on-solid);
+ }
+ 
+ .username {
+@@ -982,42 +1049,23 @@ onBeforeUnmount(() => {
+ }
+ 
+ @keyframes header-capsule-enter {
+-  0% {
+-    opacity: 0.82;
+-    transform: translateY(-10px) scaleX(0.36);
+-    filter: blur(1px);
+-  }
+-
+-  62% {
+-    opacity: 1;
+-    transform: translateY(0) scaleX(1.012);
+-    filter: blur(0);
+-  }
+-
+-  100% {
+-    opacity: 1;
+-    transform: translateY(0) scaleX(1);
+-    filter: blur(0);
+-  }
++  from { width: var(--login-capsule-width); }
++  to { width: 100%; }
+ }
+ 
+ @keyframes header-content-enter {
+-  from {
+-    opacity: 0;
+-    transform: translateY(-3px);
+-  }
+-
+-  to {
+-    opacity: 1;
+-    transform: translateY(0);
+-  }
++  from { opacity: 0; }
++  to { opacity: 1; }
+ }
+ 
+ @media (prefers-reduced-motion: reduce) {
+-  .header-shell,
+-  .header-left,
+-  .header-right {
++  .header-shell--entering .header-shell-surface,
++  .header-shell--entering .header-left,
++  .header-shell--entering .user-menu,
++  .fade-enter-active,
++  .fade-leave-active {
+     animation: none;
++    transition: none;
+   }
+ }
+ 
+diff --git a/platform-world/frontend-javascript/src/locales/en-US/common.json b/platform-world/frontend-javascript/src/locales/en-US/common.json
+index d8ba87b..95db8cd 100644
+--- a/platform-world/frontend-javascript/src/locales/en-US/common.json
++++ b/platform-world/frontend-javascript/src/locales/en-US/common.json
+@@ -37,8 +37,14 @@
+   "total": "Total {total} items",
+   "refresh": "Refresh",
+   "refreshSuccess": "Data refreshed",
++  "darkTheme": "Dark theme",
+   "switchToDark": "Switch to dark mode",
+   "switchToLight": "Switch to light mode",
++  "collapseSidebar": "Collapse side navigation",
++  "pinSidebar": "Pin side navigation",
++  "enterFullscreen": "Enter fullscreen",
++  "exitFullscreen": "Exit fullscreen",
++  "fullscreenUnavailable": "Fullscreen unavailable",
+   "loadFailed": "Failed to load data",
+   "detail": "Detail",
+   "startTime": "Start Time",
+diff --git a/platform-world/frontend-javascript/src/locales/zh-CN/common.json b/platform-world/frontend-javascript/src/locales/zh-CN/common.json
+index 7361369..d6d8ebd 100644
+--- a/platform-world/frontend-javascript/src/locales/zh-CN/common.json
++++ b/platform-world/frontend-javascript/src/locales/zh-CN/common.json
+@@ -37,8 +37,14 @@
+   "total": "共 {total} 条",
+   "refresh": "刷新",
+   "refreshSuccess": "数据已刷新",
++  "darkTheme": "深色主题",
+   "switchToDark": "切换到深色模式",
+   "switchToLight": "切换到浅色模式",
++  "collapseSidebar": "收起侧栏",
++  "pinSidebar": "固定侧栏",
++  "enterFullscreen": "进入全屏",
++  "exitFullscreen": "退出全屏",
++  "fullscreenUnavailable": "全屏不可用",
+   "loadFailed": "加载数据失败",
+   "detail": "详情",
+   "startTime": "开始时间",
+diff --git a/platform-world/frontend-javascript/src/pages/login/index.vue b/platform-world/frontend-javascript/src/pages/login/index.vue
+index efad5b2..c149580 100644
+--- a/platform-world/frontend-javascript/src/pages/login/index.vue
++++ b/platform-world/frontend-javascript/src/pages/login/index.vue
+@@ -18,20 +18,6 @@
+           <h1 class="brand-title" :class="{ 'brand-title--only': !subtitle }">{{ $t('common.systemTitle') }}</h1>
+           <p v-if="subtitle" class="brand-subtitle">{{ subtitle }}</p>
+         </div>
+-
+-        <div class="hero-ornament">
+-          <div class="ornament-card">
+-            <div class="ornament-line strong"></div>
+-            <div class="ornament-line"></div>
+-            <div class="ornament-line short"></div>
+-          </div>
+-          <div class="ornament-grid">
+-            <span></span>
+-            <span></span>
+-            <span></span>
+-            <span></span>
+-          </div>
+-        </div>
+       </section>
+ 
+       <section class="login-card">
+@@ -56,6 +42,8 @@
+             <el-input
+               v-model="loginForm.username"
+               :placeholder="$t('login.username')"
++              :aria-label="$t('login.username')"
++              autocomplete="username"
+               size="large"
+               prefix-icon="User"
+               clearable
+@@ -68,11 +56,12 @@
+               v-model="loginForm.password"
+               type="password"
+               :placeholder="$t('login.password')"
++              :aria-label="$t('login.password')"
++              autocomplete="current-password"
+               size="large"
+               prefix-icon="Lock"
+               show-password
+               class="login-input"
+-              @keyup.enter="handleLogin"
+             />
+           </el-form-item>
+ 
+@@ -85,47 +74,32 @@
+           <el-form-item>
+             <el-button
+               type="primary"
++              native-type="submit"
+               size="large"
+               :loading="loading"
+               class="login-btn"
+-              @click="handleLogin"
+             >
+               {{ loading ? $t('login.loggingIn') : $t('login.login') }}
+             </el-button>
+           </el-form-item>
+         </el-form>
+ 
+-        <div v-if="isLoginDemoAccountsEnabled" class="demo-card">
+-          <div class="demo-card-header">
+-            <el-icon><InfoFilled /></el-icon>
+-            <span>{{ $t('login.demoAccount') }}</span>
+-          </div>
+-          <div class="demo-card-body">
+-            <div
+-              v-for="account in demoAccounts"
+-              :key="account.role"
+-              class="demo-account-item"
+-              @click="fillAccount(account)"
+-            >
+-              <span class="demo-role">{{ $t(`login.roles.${account.role}`) }}</span>
+-              <span class="demo-username">{{ account.username }}</span>
+-            </div>
+-          </div>
+-        </div>
++        <component :is="DemoAccountCard" />
+       </section>
+     </div>
+   </div>
+ </template>
+ 
+ <script setup>
+-import { computed, ref, reactive } from 'vue'
++import { computed, h, nextTick, onBeforeUnmount, ref, reactive } from 'vue'
+ import { useRouter } from 'vue-router'
+ import { useUserStore } from '@/store/user'
+-import { ElMessage } from 'element-plus'
++import { ElIcon, ElMessage } from 'element-plus'
+ import { useI18n } from 'vue-i18n'
+ import { InfoFilled } from '@element-plus/icons-vue'
+ import { isLoginDemoAccountsEnabled } from '@/config/permissions'
+ import BrandLogo from '@/components/shell/BrandLogo.vue'
++import { prepareLoginTopbarTransition, cancelLoginTopbarTransition } from '@/components/shell/loginTopbarTransition'
+ 
+ const router = useRouter()
+ const userStore = useUserStore()
+@@ -136,12 +110,15 @@ const loginFormRef = ref()
+ const loading = ref(false)
+ const rememberMe = ref(false)
+ 
++let active = true
++onBeforeUnmount(() => { active = false })
++
+ const loginForm = reactive({
+   username: '',
+   password: ''
+ })
+ 
+-const loginRules = {
++const loginRules = computed(() => ({
+   username: [
+     { required: true, message: t('login.rules.usernameRequired'), trigger: 'blur' },
+     { min: 3, max: 20, message: t('login.rules.usernameLength'), trigger: 'blur' }
+@@ -150,50 +127,68 @@ const loginRules = {
+     { required: true, message: t('login.rules.passwordRequired'), trigger: 'blur' },
+     { min: 6, max: 20, message: t('login.rules.passwordLength'), trigger: 'blur' }
+   ]
+-}
++}))
+ 
+-const demoAccounts = [
+-  { role: 'supervisor', username: 'supervisor', password: 'supervisor123', type: '' },
+-  { role: 'operator', username: 'operator', password: 'operator123', type: 'success' },
+-]
++// 让正式构建同时移除开发示例的界面和预填数据。
++const DemoAccountCard = __PW_LOGIN_DEMO_ACCOUNTS__ && isLoginDemoAccountsEnabled ? () => {
++  const accounts = [
++    { role: 'supervisor', username: 'supervisor', password: 'supervisor123' },
++    { role: 'operator', username: 'operator', password: 'operator123' }
++  ]
++  return h('div', { class: 'demo-card' }, [
++    h('div', { class: 'demo-card-header' }, [
++      h(ElIcon, null, { default: () => h(InfoFilled) }),
++      h('span', t('login.demoAccount'))
++    ]),
++    h('div', { class: 'demo-card-body' }, accounts.map(account => h('button', {
++      type: 'button',
++      key: account.role,
++      class: 'demo-account-item',
++      onClick: () => {
++        loginForm.username = account.username
++        loginForm.password = account.password
++      }
++    }, [
++      h('span', { class: 'demo-role' }, t(`login.roles.${account.role}`)),
++      h('span', { class: 'demo-username' }, account.username)
++    ])))
++  ])
++} : null
+ 
+ const handleLogin = async () => {
+-  if (!loginFormRef.value) return
+-
+-  await loginFormRef.value.validate(async (valid) => {
+-    if (valid) {
+-      loading.value = true
+-      try {
+-        await userStore.login(loginForm)
+-
+-        if (rememberMe.value) {
+-          localStorage.setItem('rememberedUsername', loginForm.username)
+-        } else {
+-          localStorage.removeItem('rememberedUsername')
+-        }
+-
+-        ElMessage.success(t('common.success'))
+-
+-        setTimeout(() => {
+-          router.replace('/')
+-        }, 300)
+-      } catch (error) {
+-        console.error('登录错误:', error)
+-        const status = error.response?.status ?? error.code
+-        const messageKey = Number(status) === 401
+-          ? 'login.messages.invalidCredentials'
+-          : 'login.messages.failed'
+-        ElMessage.error(t(messageKey))
+-      } finally {
+-        loading.value = false
+-      }
++  if (!loginFormRef.value || loading.value) return
++
++  loading.value = true
++  let transition
++  try {
++    const valid = await loginFormRef.value.validate(valid => valid)
++    if (!valid || !active) return
++
++    await userStore.login(loginForm)
++    if (!active || router.currentRoute.value.name !== 'Login') return
++
++    if (rememberMe.value) {
++      localStorage.setItem('rememberedUsername', loginForm.username)
++    } else {
++      localStorage.removeItem('rememberedUsername')
+     }
+-  })
+-}
+ 
+-const fillAccount = (account) => {
+-  loginForm.username = account.username
+-  loginForm.password = account.password
++    ElMessage.success(t('common.success'))
++    transition = prepareLoginTopbarTransition()
++    await router.replace('/')
++    await nextTick()
++  } catch (error) {
++    if (!active) return
++    console.error('登录错误:', error)
++    const status = error.response?.status ?? error.code
++    const messageKey = Number(status) === 401
++      ? 'login.messages.invalidCredentials'
++      : 'login.messages.failed'
++    ElMessage.error(t(messageKey))
++  } finally {
++    cancelLoginTopbarTransition(transition)
++    loading.value = false
++  }
+ }
+ 
+ const rememberedUsername = localStorage.getItem('rememberedUsername')
+@@ -213,7 +208,7 @@ if (rememberedUsername) {
+ 
+ .login-shell {
+   display: grid;
+-  grid-template-columns: 1.08fr 0.92fr;
++  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+   overflow: hidden;
+   border: 1px solid var(--border-primary);
+   border-radius: 32px;
+@@ -232,12 +227,10 @@ if (rememberedUsername) {
+ .login-hero {
+   display: flex;
+   flex-direction: column;
+-  justify-content: space-between;
+-  min-height: 620px;
+-  background:
+-    linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent),
+-    radial-gradient(circle at 18% 18%, rgba(113, 112, 255, 0.18), transparent 28%),
+-    transparent;
++  justify-content: center;
++  gap: 24px;
++  min-height: 540px;
++  background: var(--bg-glow);
+   border-right: 1px solid var(--border-secondary);
+ }
+ 
+@@ -245,7 +238,7 @@ if (rememberedUsername) {
+   display: flex;
+   align-items: center;
+   justify-content: flex-start;
+-  width: 224px;
++  width: min(224px, 100%);
+   height: 80px;
+ }
+ 
+@@ -256,12 +249,13 @@ if (rememberedUsername) {
+ 
+ .hero-copy {
+   max-width: 460px;
++  overflow-wrap: anywhere;
+ }
+ 
+ .brand-title {
+   margin: 0 0 16px;
+   font-size: clamp(40px, 6vw, 64px);
+-  line-height: 0.96;
++  line-height: 1.08;
+   letter-spacing: -0.05em;
+   font-weight: 590;
+   color: var(--text-primary);
+@@ -279,50 +273,6 @@ if (rememberedUsername) {
+   color: var(--text-secondary);
+ }
+ 
+-.hero-ornament {
+-  display: grid;
+-  grid-template-columns: minmax(0, 1.3fr) 120px;
+-  gap: 16px;
+-  align-items: end;
+-}
+-
+-.ornament-card {
+-  padding: 20px;
+-  border: 1px solid var(--border-primary);
+-  border-radius: 24px;
+-  background: rgba(255, 255, 255, 0.03);
+-}
+-
+-.ornament-line {
+-  height: 12px;
+-  margin-bottom: 12px;
+-  border-radius: 999px;
+-  background: rgba(255, 255, 255, 0.06);
+-}
+-
+-.ornament-line.strong {
+-  width: 72%;
+-  background: linear-gradient(90deg, var(--primary), rgba(255, 255, 255, 0.08));
+-}
+-
+-.ornament-line.short {
+-  width: 46%;
+-  margin-bottom: 0;
+-}
+-
+-.ornament-grid {
+-  display: grid;
+-  grid-template-columns: repeat(2, 1fr);
+-  gap: 10px;
+-}
+-
+-.ornament-grid span {
+-  aspect-ratio: 1;
+-  border: 1px solid var(--border-primary);
+-  border-radius: 18px;
+-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent);
+-}
+-
+ .login-card {
+   display: flex;
+   flex-direction: column;
+@@ -337,6 +287,7 @@ if (rememberedUsername) {
+ }
+ 
+ .brand-icon {
++  flex: 0 0 44px;
+   width: 44px;
+   height: 44px;
+   display: flex;
+@@ -344,14 +295,16 @@ if (rememberedUsername) {
+   justify-content: center;
+   border-radius: 16px;
+   background: linear-gradient(135deg, var(--primary), var(--primary-light));
+-  color: var(--text-inverse);
+-  box-shadow: 0 18px 36px rgba(94, 106, 210, 0.28);
++  color: var(--primary-on-solid);
++  box-shadow: 0 18px 36px color-mix(in srgb, var(--primary) 28%, transparent);
+ }
+ 
+ .brand-meta {
+   display: flex;
+   flex-direction: column;
++  min-width: 0;
+   gap: 2px;
++  overflow-wrap: anywhere;
+ }
+ 
+ .login-heading {
+@@ -363,12 +316,11 @@ if (rememberedUsername) {
+ 
+ .login-caption {
+   font-size: 13px;
+-  color: var(--text-tertiary);
++  color: var(--text-secondary);
+ }
+ 
+ .login-form {
+   text-align: left;
+-  margin-bottom: 24px;
+ }
+ 
+ .login-form :deep(.el-form-item) {
+@@ -395,7 +347,7 @@ if (rememberedUsername) {
+   font-size: 15px;
+   font-weight: 590;
+   border-radius: 14px;
+-  box-shadow: 0 22px 44px rgba(94, 106, 210, 0.24);
++  box-shadow: 0 22px 44px color-mix(in srgb, var(--primary) 24%, transparent);
+ }
+ 
+ .demo-card {
+@@ -405,7 +357,7 @@ if (rememberedUsername) {
+   border: 1px solid var(--border-primary);
+ }
+ 
+-.demo-card-header {
++.login-card :deep(.demo-card-header) {
+   display: flex;
+   align-items: center;
+   gap: 8px;
+@@ -414,15 +366,17 @@ if (rememberedUsername) {
+   font-weight: 510;
+ }
+ 
+-.demo-card-body {
++.login-card :deep(.demo-card-body) {
+   display: grid;
+   gap: 10px;
+ }
+ 
+-.demo-account-item {
++.login-card :deep(.demo-account-item) {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
++  flex-wrap: wrap;
++  gap: 8px;
+   padding: 14px 16px;
+   border-radius: 14px;
+   cursor: pointer;
+@@ -430,30 +384,29 @@ if (rememberedUsername) {
+   border: 1px solid var(--border-secondary);
+ }
+ 
+-.demo-account-item:hover {
++.login-card :deep(.demo-account-item:hover) {
+   border-color: var(--border-primary);
+   background: rgba(255, 255, 255, 0.05);
+ }
+ 
+-.demo-role {
++.login-card :deep(.demo-role) {
+   font-weight: 510;
+   color: var(--text-primary);
+ }
+ 
+-.demo-username {
++.login-card :deep(.demo-username) {
+   font-family: var(--font-mono);
+-  color: var(--text-tertiary);
++  color: var(--text-secondary);
+   font-size: 13px;
+ }
+ 
+ @media (max-width: 980px) {
+   .login-shell {
+-    grid-template-columns: 1fr;
++    grid-template-columns: minmax(0, 1fr);
+   }
+ 
+   .login-hero {
+     min-height: auto;
+-    gap: 40px;
+     border-right: none;
+     border-bottom: 1px solid var(--border-secondary);
+   }
+@@ -466,14 +419,10 @@ if (rememberedUsername) {
+   }
+ 
+   .hero-brand-surface {
+-    width: 192px;
++    width: min(192px, 100%);
+     height: 68px;
+   }
+ 
+-  .hero-ornament {
+-    grid-template-columns: 1fr;
+-  }
+-
+   .brand-title {
+     font-size: 38px;
+   }
+diff --git a/platform-world/frontend-javascript/src/styles/theme.css b/platform-world/frontend-javascript/src/styles/theme.css
+index f3eaf9d..840c0b2 100644
+--- a/platform-world/frontend-javascript/src/styles/theme.css
++++ b/platform-world/frontend-javascript/src/styles/theme.css
+@@ -20,7 +20,7 @@
+   --bg-overlay: rgba(255, 255, 255, 0.72);
+   --bg-panel: rgba(255, 255, 255, 0.84);
+   --bg-dialog: #ffffff;
+-  --bg-glow: radial-gradient(circle at top left, rgba(94, 106, 210, 0.18), transparent 40%);
++  --bg-glow: radial-gradient(circle at top left, color-mix(in srgb, var(--primary) 18%, transparent), transparent 40%);
+ 
+   --text-primary: #14171f;
+   --text-secondary: #4e5562;
+@@ -32,18 +32,20 @@
+   --border-secondary: rgba(17, 24, 39, 0.05);
+   --border-strong: rgba(17, 24, 39, 0.12);
+ 
+-  --primary: #5e6ad2;
+-  --primary-light: #717dff;
+-  --primary-dark: #4956bd;
+-  --primary-subtle: rgba(94, 106, 210, 0.12);
++  --primary: #00738A;
++  --primary-on-solid: #FFFFFF;
++  --primary-light: #00637A;
++  --primary-dark: #005268;
++  --primary-subtle: #E4F2F6;
++  --focus-ring: var(--primary);
+ 
+   --success: #27a644;
+   --warning: #d97706;
+   --danger: #dc2626;
+   --info: #4f46e5;
+ 
+-  --chart-area-strong: rgba(94, 106, 210, 0.28);
+-  --chart-area-weak: rgba(94, 106, 210, 0.08);
++  --chart-area-strong: color-mix(in srgb, var(--primary) 28%, transparent);
++  --chart-area-weak: color-mix(in srgb, var(--primary) 08%, transparent);
+ 
+   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+   --shadow-md: 0 18px 40px rgba(15, 23, 42, 0.06);
+@@ -59,7 +61,7 @@
+   --sidebar-bg: rgba(255, 255, 255, 0.76);
+   --sidebar-text: #5b6270;
+   --sidebar-active: #202430;
+-  --sidebar-active-bg: rgba(17, 24, 39, 0.06);
++  --sidebar-active-bg: var(--primary-subtle);
+ 
+   --header-bg: rgba(255, 255, 255, 0.68);
+   --header-border: rgba(17, 24, 39, 0.07);
+@@ -71,7 +73,7 @@
+     0 22px 48px rgba(15, 23, 42, 0.08);
+   --brand-logo-glow-light: rgba(255, 255, 255, 0.72);
+   --brand-logo-glow-high-light: rgba(255, 255, 255, 0.92);
+-  --brand-logo-glow-accent: rgba(94, 106, 210, 0.18);
++  --brand-logo-glow-accent: color-mix(in srgb, var(--primary) 18%, transparent);
+   --brand-logo-glow-none: transparent;
+   --brand-logo-glow-display: none;
+ 
+@@ -92,7 +94,7 @@
+   --el-text-color-primary: var(--text-primary);
+   --el-text-color-regular: var(--text-secondary);
+   --el-text-color-secondary: var(--text-tertiary);
+-  --el-text-color-placeholder: var(--text-muted);
++  --el-text-color-placeholder: var(--text-secondary);
+   --el-border-color: var(--border-primary);
+   --el-border-color-light: var(--border-secondary);
+   --el-border-color-lighter: var(--border-secondary);
+@@ -106,12 +108,13 @@
+   --el-box-shadow: var(--shadow-lg);
+   --el-overlay-color-lighter: rgba(15, 23, 42, 0.58);
+   --el-color-primary: var(--primary);
+-  --el-color-primary-light-3: #7d88e7;
+-  --el-color-primary-light-5: #a0a8ef;
+-  --el-color-primary-light-7: #c9cef7;
+-  --el-color-primary-light-8: #d9ddfa;
+-  --el-color-primary-light-9: #eceefd;
+-  --el-color-primary-dark-2: #4956bd;
++  --el-color-primary-light-3: color-mix(in srgb, var(--primary) 70%, var(--bg-dialog));
++  --el-color-primary-light-5: color-mix(in srgb, var(--primary) 50%, var(--bg-dialog));
++  --el-color-primary-light-7: color-mix(in srgb, var(--primary) 30%, var(--bg-dialog));
++  --el-color-primary-light-8: color-mix(in srgb, var(--primary) 20%, var(--bg-dialog));
++  --el-color-primary-light-9: var(--primary-subtle);
++  --el-color-primary-dark-2: var(--primary-dark);
++  --el-radio-button-checked-text-color: var(--primary-on-solid);
+   --el-border-radius-base: 12px;
+   --el-border-radius-small: 10px;
+   --el-font-family: var(--font-sans);
+@@ -127,7 +130,7 @@
+   --bg-overlay: rgba(15, 16, 17, 0.7);
+   --bg-panel: rgba(15, 16, 17, 0.88);
+   --bg-dialog: #101113;
+-  --bg-glow: radial-gradient(circle at top left, rgba(113, 112, 255, 0.16), transparent 38%);
++  --bg-glow: radial-gradient(circle at top left, color-mix(in srgb, var(--primary) 16%, transparent), transparent 38%);
+ 
+   --text-primary: #f7f8f8;
+   --text-secondary: #cfd4dc;
+@@ -139,18 +142,20 @@
+   --border-secondary: rgba(255, 255, 255, 0.05);
+   --border-strong: rgba(255, 255, 255, 0.14);
+ 
+-  --primary: #7170ff;
+-  --primary-light: #828fff;
+-  --primary-dark: #5e6ad2;
+-  --primary-subtle: rgba(113, 112, 255, 0.14);
++  --primary: #65D3E4;
++  --primary-on-solid: #08090A;
++  --primary-light: #88DFEC;
++  --primary-dark: #52C4D7;
++  --primary-subtle: #1E3B43;
++  --focus-ring: var(--primary-light);
+ 
+   --success: #27a644;
+   --warning: #d1a14a;
+   --danger: #ef4444;
+   --info: #7170ff;
+ 
+-  --chart-area-strong: rgba(113, 112, 255, 0.32);
+-  --chart-area-weak: rgba(113, 112, 255, 0.1);
++  --chart-area-strong: color-mix(in srgb, var(--primary) 32%, transparent);
++  --chart-area-weak: color-mix(in srgb, var(--primary) 1%, transparent);
+ 
+   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+   --shadow-md: 0 18px 48px rgba(0, 0, 0, 0.32);
+@@ -165,7 +170,7 @@
+   --sidebar-bg: rgba(15, 16, 17, 0.82);
+   --sidebar-text: #8a8f98;
+   --sidebar-active: #f7f8f8;
+-  --sidebar-active-bg: rgba(255, 255, 255, 0.05);
++  --sidebar-active-bg: var(--primary-subtle);
+ 
+   --header-bg: rgba(15, 16, 17, 0.68);
+   --header-border: rgba(255, 255, 255, 0.06);
+@@ -177,7 +182,7 @@
+     0 28px 64px rgba(0, 0, 0, 0.42);
+   --brand-logo-glow-light: rgba(255, 255, 255, 0.64);
+   --brand-logo-glow-high-light: rgba(255, 255, 255, 0.92);
+-  --brand-logo-glow-accent: rgba(113, 112, 255, 0.16);
++  --brand-logo-glow-accent: color-mix(in srgb, var(--primary) 16%, transparent);
+   --brand-logo-glow-none: transparent;
+   --brand-logo-glow-display: grid;
+ 
+@@ -187,7 +192,7 @@
+   --el-text-color-primary: var(--text-primary);
+   --el-text-color-regular: var(--text-secondary);
+   --el-text-color-secondary: var(--text-tertiary);
+-  --el-text-color-placeholder: var(--text-muted);
++  --el-text-color-placeholder: var(--text-secondary);
+   --el-border-color: var(--border-primary);
+   --el-border-color-light: var(--border-secondary);
+   --el-border-color-lighter: var(--border-secondary);
+@@ -200,13 +205,6 @@
+   --el-box-shadow-light: var(--shadow-md);
+   --el-box-shadow: var(--shadow-lg);
+   --el-overlay-color-lighter: rgba(0, 0, 0, 0.82);
+-  --el-color-primary: var(--primary);
+-  --el-color-primary-light-3: #8c8aff;
+-  --el-color-primary-light-5: #a6a3ff;
+-  --el-color-primary-light-7: #c8c6ff;
+-  --el-color-primary-light-8: #d8d6ff;
+-  --el-color-primary-light-9: rgba(113, 112, 255, 0.18);
+-  --el-color-primary-dark-2: #5e6ad2;
+ }
+ 
+ * {
+@@ -222,7 +220,7 @@ body {
+   min-width: 1280px;
+   background:
+     var(--bg-glow),
+-    radial-gradient(circle at 100% 0%, rgba(113, 112, 255, 0.08), transparent 32%),
++    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--primary) 08%, transparent), transparent 32%),
+     var(--bg-primary);
+   color: var(--text-primary);
+   font-family: var(--font-sans);
+@@ -231,6 +229,10 @@ body {
+   -moz-osx-font-smoothing: grayscale;
+ }
+ 
++body:has(.auth-layout) {
++  min-width: 0;
++}
++
+ a {
+   color: inherit;
+   text-decoration: none;
+@@ -458,7 +460,7 @@ select {
+ }
+ 
+ .el-message-box__btns .el-button--primary {
+-  box-shadow: 0 16px 32px rgba(94, 106, 210, 0.18);
++  box-shadow: 0 16px 32px color-mix(in srgb, var(--primary) 18%, transparent);
+ }
+ 
+ .card:hover,
+@@ -628,13 +630,13 @@ select {
+ .btn-primary {
+   background: var(--primary);
+   border-color: transparent;
+-  color: var(--text-inverse);
++  color: var(--primary-on-solid);
+ }
+ 
+ .btn-primary:hover {
+   background: var(--primary-light);
+-  color: var(--text-inverse);
+-  box-shadow: 0 18px 36px rgba(94, 106, 210, 0.28);
++  color: var(--primary-on-solid);
++  box-shadow: 0 18px 36px color-mix(in srgb, var(--primary) 28%, transparent);
+ }
+ 
+ .card-action-button.el-button {
+@@ -714,15 +716,15 @@ select {
+ .action-button--primary.el-button {
+   border-color: transparent;
+   background: var(--primary);
+-  color: var(--text-inverse);
+-  box-shadow: 0 14px 30px rgba(94, 106, 210, 0.22);
++  color: var(--primary-on-solid);
++  box-shadow: 0 14px 30px color-mix(in srgb, var(--primary) 22%, transparent);
+ }
+ 
+ .action-button--primary.el-button:hover,
+ .action-button--primary.el-button:focus {
+   border-color: transparent;
+   background: var(--primary-light);
+-  color: var(--text-inverse);
++  color: var(--primary-on-solid);
+ }
+ 
+ .action-button--secondary.el-button,
+@@ -778,11 +780,11 @@ select {
+ 
+ .card-action-segmented .el-radio-button__original-radio:checked + .el-radio-button__inner {
+   background: var(--primary);
+-  color: var(--text-inverse);
+-  box-shadow: 0 8px 18px rgba(94, 106, 210, 0.22) !important;
++  color: var(--primary-on-solid);
++  box-shadow: 0 8px 18px color-mix(in srgb, var(--primary) 22%, transparent) !important;
+ }
+ 
+-.card-action-segmented .el-radio-button__inner:hover {
++.card-action-segmented .el-radio-button__original-radio:not(:checked) + .el-radio-button__inner:hover {
+   color: var(--primary);
+ }
+ 
+@@ -848,7 +850,7 @@ select {
+ }
+ 
+ .card-action-segmented--independent .el-radio-button__original-radio:focus-visible + .el-radio-button__inner .action-button {
+-  outline: 2px solid var(--primary);
++  outline: 2px solid var(--focus-ring);
+   outline-offset: 2px;
+ }
+ 
+@@ -900,7 +902,7 @@ select {
+ }
+ 
+ .card-action-switch:has(.el-switch__input:focus-visible) {
+-  outline: 2px solid var(--primary);
++  outline: 2px solid var(--focus-ring);
+   outline-offset: 2px;
+ }
+ 
+@@ -947,7 +949,7 @@ select {
+ 
+ .input:focus {
+   outline: none;
+-  border-color: var(--primary);
++  border-color: var(--focus-ring);
+   box-shadow: 0 0 0 3px var(--primary-subtle);
+ }
+ 
+@@ -984,7 +986,7 @@ select {
+ .el-input-number.is-controls-right .el-input__wrapper.is-focus,
+ .el-date-editor.el-input__wrapper.is-focus {
+   box-shadow:
+-    0 0 0 1px var(--primary) inset !important,
++    0 0 0 1px var(--focus-ring) inset !important,
+     0 0 0 4px var(--primary-subtle) !important;
+ }
+ 
+@@ -1013,17 +1015,43 @@ select {
+ }
+ 
+ .el-button--primary {
++  --el-button-text-color: var(--primary-on-solid);
++  --el-button-hover-text-color: var(--primary-on-solid);
++  --el-button-active-text-color: var(--primary-on-solid);
+   background: var(--primary);
+   border-color: var(--primary);
+-  color: var(--text-inverse);
+-  box-shadow: 0 18px 40px rgba(94, 106, 210, 0.22);
++  color: var(--primary-on-solid);
++  box-shadow: 0 18px 40px color-mix(in srgb, var(--primary) 22%, transparent);
+ }
+ 
+ .el-button--primary:hover,
+ .el-button--primary:focus {
+   background: var(--primary-light);
+   border-color: var(--primary-light);
+-  color: var(--text-inverse);
++  color: var(--primary-on-solid);
++}
++
++.btn-primary:not(:disabled):active,
++.action-button--primary.el-button:not(.is-disabled):active,
++.el-button--primary:not(.is-disabled):active {
++  background: var(--primary-dark);
++  border-color: var(--primary-dark);
++  color: var(--primary-on-solid);
++}
++
++.el-button:focus-visible,
++.el-checkbox__input.is-focus .el-checkbox__inner,
++.el-radio-button__original-radio:focus-visible + .el-radio-button__inner {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 2px;
++}
++
++.el-checkbox {
++  --el-checkbox-checked-icon-color: var(--primary-on-solid);
++}
++
++.el-radio-button {
++  --el-radio-button-checked-text-color: var(--primary-on-solid);
+ }
+ 
+ .el-radio-group,
+@@ -1052,7 +1080,7 @@ select {
+ 
+ .el-radio-button__original-radio:checked + .el-radio-button__inner {
+   background: var(--primary-subtle);
+-  border-color: rgba(113, 112, 255, 0.35) !important;
++  border-color: color-mix(in srgb, var(--primary) 35%, transparent) !important;
+   color: var(--primary);
+ }
+ 
+diff --git a/platform-world/frontend-javascript/vite.config.js b/platform-world/frontend-javascript/vite.config.js
+index badd801..4c1d22c 100644
+--- a/platform-world/frontend-javascript/vite.config.js
++++ b/platform-world/frontend-javascript/vite.config.js
+@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue'
+ import path from 'path'
+ import { checkPageAccess } from './scripts/check-page-access.mjs'
+ 
+-export default defineConfig(async ({ mode }) => {
++export default defineConfig(async ({ mode, command, isPreview }) => {
+   // 加载环境变量
+   await checkPageAccess(process.cwd(), mode)
+   const env = loadEnv(mode, process.cwd(), '')
+@@ -11,6 +11,10 @@ export default defineConfig(async ({ mode }) => {
+   
+   return {
+     plugins: [vue()],
++    define: {
++      __PW_LOGIN_DEMO_ACCOUNTS__: command === 'serve' && !isPreview
++        && env.VITE_LOGIN_DEMO_ACCOUNTS_ENABLED === 'true'
++    },
+     resolve: {
+       alias: {
+         '@': path.resolve(__dirname, 'src')
+@@ -36,6 +40,11 @@ export default defineConfig(async ({ mode }) => {
+               return 'vendor-element-icons'
+             }
+ 
++            // Keep Ant components and their Vue-specific dependencies in the lazy page graph.
++            if (/\/node_modules\/(?:ant-design-vue|@ant-design\/icons-vue|vue-types)\//.test(id)) {
++              return
++            }
++
+             if (id.includes('vue') || id.includes('pinia') || id.includes('vue-router')) {
+               return 'vendor-vue'
+             }

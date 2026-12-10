@@ -1,0 +1,14 @@
+{
+  "task": "ARCH-FE-010",
+  "acceptance_scope": "登录、青蓝主题、顶栏胶囊及业务页面验证，通过回退复验。",
+  "report_summaries": {
+    "motion-report.json": {
+      "original_sha256": "04bbc0439e85f5165a7718d8cfeb791745ce673aa596c04d34fe5e4cff2092af",
+      "cases_count": 4
+    },
+    "route-header-report.json": {
+      "original_sha256": "5af0e9266d3f7c0a5e22646d9db3b957403cdd02c6764b271d0a8d84101de530",
+      "record_count": 16
+    }
+  }
+}

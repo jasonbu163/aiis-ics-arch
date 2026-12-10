@@ -1,12 +1,12 @@
 Task ID: ARCH-FE-005
 Revision: r2
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: QA / Verification -> Human Owner 最终验收 ARCH-FE-005 r2
+Handoff: Human Owner 已最终验收 ARCH-FE-005 r2。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
-Updated: 2026-11-11 Asia/Shanghai
+Updated: 2026-12-10 Asia/Shanghai
 
 # 独立 Verification · QA1
 
@@ -292,3 +292,7 @@ Chrome 390×900，侧栏默认展开，英文暗色，浏览器时区 `America/L
 
 **`qa_passed`。** ARCH-FE-005 r2 的页面反馈复验完成。交 Human Owner 最终验收。 [获批验收标准](spec.md#5-验收标准)
 
+
+## Human Owner 最终验收登记
+
+2026-12-10（Asia/Shanghai），Human Owner 针对采集数据与配置管理两项回复「这两个验收吧。」Verification 据此登记 ARCH-FE-005 r2 为 `owner_accepted`。历史依据为 QA5 页面反馈复验通过。本次仅登记决定，未重跑测试、联机验收或部署。

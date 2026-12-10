@@ -1,0 +1,255 @@
+{
+  "checklist.md": {
+    "original_sha256": "940362315a7e6950786d2db363734f54c763b1a101a360deffd74c60fe2d4e39",
+    "linked_sha256": "20c67a09e2d4ebe4e693d90e53f5730e812f4e1b78ad2997262c14eae818b637",
+    "replacement_character_offsets": [
+      {
+        "at": 638,
+        "new": "](evidence/product.diff)",
+        "old": "](../../../.local/ARCH-FE-010-r1/product.diff)"
+      },
+      {
+        "at": 945,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/shell-screens/report-all.json)"
+      },
+      {
+        "at": 1057,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/shell-screens/brand-fullscreen-report.json)"
+      },
+      {
+        "at": 1084,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/shell-screens/)"
+      },
+      {
+        "at": 1224,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/glyph-ink.log)"
+      },
+      {
+        "at": 1261,
+        "new": "](evidence/acceptance-summary.json)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/route-header-report.json)"
+      },
+      {
+        "at": 1406,
+        "new": "](evidence/acceptance-summary.json)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/motion-report.json)"
+      },
+      {
+        "at": 1449,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/motion-screens/)"
+      },
+      {
+        "at": 1672,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/modules.log)"
+      },
+      {
+        "at": 1704,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/build-gate-witness.json)"
+      },
+      {
+        "at": 1836,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/business-ab-report.json)"
+      },
+      {
+        "at": 1863,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/business-screens/)"
+      },
+      {
+        "at": 2073,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/build-rollback-matched.log)"
+      },
+      {
+        "at": 2549,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/install.log)"
+      },
+      {
+        "at": 3603,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/qa-independent/)"
+      }
+    ]
+  },
+  "spec.md": {
+    "original_sha256": "2b346b092d023116555b0cfad6391aaa4aca65e86fdf937b0caecaefce8d39e9",
+    "linked_sha256": "79fe4b6088e983ea69bdb370fa99e1c8930ad706df1ac3e45ae7d545f77eb823",
+    "replacement_character_offsets": [
+      {
+        "at": 8301,
+        "new": "archive-origin/ARCH-FE-010-r1",
+        "old": ".local/ARCH-FE-010-r1"
+      }
+    ]
+  },
+  "tasks.md": {
+    "original_sha256": "d0ed2829d9430ca874a9935ad2d47c59987b98bbb2296b87a9845b2d21690601",
+    "linked_sha256": "5296bd3e34516c7f1beaa9168eacd4cb65776674b76d18e5e9dbd16934680fd7",
+    "replacement_character_offsets": [
+      {
+        "at": 565,
+        "new": "](evidence/product.diff)",
+        "old": "](../../../.local/ARCH-FE-010-r1/product.diff)"
+      },
+      {
+        "at": 600,
+        "new": "](evidence/product-fingerprints.json)",
+        "old": "](../../../.local/ARCH-FE-010-r1/product-fingerprints.json)"
+      },
+      {
+        "at": 2963,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/logs/install.log)"
+      },
+      {
+        "at": 2992,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/logs/formal-source-compare.log)"
+      },
+      {
+        "at": 3027,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/logs/docs-and-locales.log)"
+      },
+      {
+        "at": 3221,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/logs/checks.log)"
+      },
+      {
+        "at": 3269,
+        "new": "archive-origin/ARCH-FE-010-r1",
+        "old": ".local/ARCH-FE-010-r1"
+      },
+      {
+        "at": 3455,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/shell-screens/report-all.json)"
+      },
+      {
+        "at": 3485,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/logs/browser-final-all.log)"
+      },
+      {
+        "at": 3530,
+        "new": "archive-origin/ARCH-FE-010-r1",
+        "old": ".local/ARCH-FE-010-r1"
+      },
+      {
+        "at": 3716,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/shell-screens/brand-fullscreen-report.json)"
+      },
+      {
+        "at": 3747,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/shell-screens/brand-valid-en-US.png)"
+      },
+      {
+        "at": 3777,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/shell-screens/report-boundaries.json)"
+      },
+      {
+        "at": 3953,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/logs/glyph-ink.log)"
+      },
+      {
+        "at": 3983,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/shell-screens/report-all.json)"
+      },
+      {
+        "at": 4012,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/shell-screens/brand-fullscreen-report.json)"
+      },
+      {
+        "at": 4056,
+        "new": "archive-origin/ARCH-FE-010-r1",
+        "old": ".local/ARCH-FE-010-r1"
+      },
+      {
+        "at": 4317,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/motion-report.json)"
+      },
+      {
+        "at": 4346,
+        "new": "](evidence/auth-1024-dark.png)",
+        "old": "](../../../.local/ARCH-FE-010-r1/motion-screens/)"
+      },
+      {
+        "at": 4385,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/shell-screens/report-fallback.json)"
+      },
+      {
+        "at": 4733,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/logs/default-build.log)"
+      },
+      {
+        "at": 4768,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/logs/true-build.log)"
+      },
+      {
+        "at": 4797,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/logs/dist-gate-static.log)"
+      },
+      {
+        "at": 4831,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/shell-screens/report-all.json)"
+      },
+      {
+        "at": 4881,
+        "new": "archive-origin/ARCH-FE-010-r1",
+        "old": ".local/ARCH-FE-010-r1"
+      },
+      {
+        "at": 5112,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/business-ab-report.json)"
+      },
+      {
+        "at": 5143,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/business-screens/)"
+      },
+      {
+        "at": 5302,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/inverse-final.log)"
+      },
+      {
+        "at": 5331,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-010-r1/rollback-final-build.log)"
+      },
+      {
+        "at": 5361,
+        "new": "](evidence/product-fingerprints.json)",
+        "old": "](../../../.local/ARCH-FE-010-r1/product-fingerprints.json)"
+      },
+      {
+        "at": 5567,
+        "new": "archive-origin/ARCH-FE-010-r1",
+        "old": ".local/ARCH-FE-010-r1"
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "AGENTS.md": "5ca150a565767891419bff4c0dbb74c8ae60df29080c592d79b0e9cba2b4fed2",
+  "CODE_INDEX.md": "ace92f531470889688c1eade6fd0bfbc765acfaff29826e6daf04502625845bc",
+  "platform-world/frontend-javascript/DESIGN.md": "4e5678d62345bc63c323b57b4d2c195cc6281da8bcb4b769a79e8fd4fa8d1f46",
+  "platform-world/frontend-javascript/DESIGN.zh-CN.md": "c1f1b10a84a094a68fbe3071ae50d64ce53284d10b2ed2282b8416617c502638",
+  "platform-world/frontend-javascript/package.json": "f662fd6d07520848e147e650496818dfa21e6affaee5a9789011df84ecad0e35",
+  "platform-world/frontend-javascript/pnpm-lock.yaml": "f5b74f1a2b1c1702998278bc45b25ca1ddb5c8a459efa3b47a45b24e17411675",
+  "platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json": "afc9ced5c76046b786b2c3c13dd484e56c94f017a1822f9636d82b8435911528",
+  "platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json": "b65ece114ec8aa474f03040538242f419f9e431fca3b38a0ac69567cefb84080",
+  "platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue": "1ba2328bde59285e17b8efbb7c2524a5572226fcb25bb91d5fd7632164752727",
+  "platform-world/frontend-javascript/vite.config.js": "044edb00ffb25e51809adb5e9c2058270e2c443cdce6f7e12cdbf70547f9618a",
+  "platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js": "0b3cde9d66f1fc9304c29a99341c309aadc3539ad91a892c8dd24ad5b9e0a816"
+}

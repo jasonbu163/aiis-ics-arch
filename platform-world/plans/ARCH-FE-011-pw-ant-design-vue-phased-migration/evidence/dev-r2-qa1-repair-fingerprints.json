@@ -1,0 +1,46 @@
+{
+  "platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue": {
+    "before": "0c6740cfa7ac2b46ada7862a24e9e8f4d60d0efc9df7239d49b71c6c8a0a0c93",
+    "after": "06cf0f8babf6627f2b4d694e3995db574e8975832ffee341406a2b6fa76955c1"
+  },
+  "platform-world/frontend-javascript/src/components/common/usePwAntPage.js": {
+    "before": null,
+    "after": "ba476abcfdab27d629e8e29e96bb027e7a276b85eeb70f1893a67b7f1307a733"
+  },
+  "platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js": {
+    "before": "b518e9b78c4dec532e721f71700a036146ef8fc2eed4300cffc05c6764443494",
+    "after": "075523481493ee5429f7dc1b53f893087ed8e6207956c76519b466f9ca951cc4"
+  },
+  "platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue": {
+    "before": "6968885494a28440369e0ccf36bd75a8e1427f2b8410682a5775be39f4b3420f",
+    "after": "4dafeb232c8e49eab0a76d799616f7b93cccf7be8644d8901205be28243555fb"
+  },
+  "platform-world/frontend-javascript/src/app/quality/locales/en-US.json": {
+    "before": "fdd94c6e52eb9fe40318be0590396c179c99b9b0af944ed9a5d7912e59c6b65d",
+    "after": "aa7a7b2f58f3c6eae224692b9898d5d657a4fe663c41cd31e71c38ba524da313"
+  },
+  "platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json": {
+    "before": "75fbc1843b1d53ad3cdbcec07bee552e472a414fcfed7e34cca20d1a1682584b",
+    "after": "3f3045b0603e04d2ae91f92e71667f0eec7ea28d84582242667d9d7f5a12956e"
+  },
+  "AGENTS.md": {
+    "before": "5ca150a565767891419bff4c0dbb74c8ae60df29080c592d79b0e9cba2b4fed2",
+    "after": "10fd49898c2ea9a38b9f132f8bab2b86a71a016e70053caec6c82790f0f76ec1"
+  },
+  "CODE_INDEX.md": {
+    "before": "3a67057f77660370ccf45b4c40911822469fdf4965cebf07c8c97198dd4418b2",
+    "after": "2ca1682e8e375f468affa504b77c041ee876a1bb3d0b437a78954bef36d53760"
+  },
+  "platform-world/frontend-javascript/DESIGN.md": {
+    "before": "877da902e3b38b6a7349e8fe8070c5596a16be17c390e2305b1c56ce9ea7f918",
+    "after": "d1e202b88b636b8a238c1f0fee09578b4e49cd40b68f1ca80d4b3df527afc2f2"
+  },
+  "platform-world/frontend-javascript/DESIGN.zh-CN.md": {
+    "before": "eca942b7170a69ecc20b6ce657f5c6283798f04004881f8a9c0f00368dee84bc",
+    "after": "f31324ac4f92bf1d2f40a172a981b64ffb5a5f62e52c7d91d0f2dff746b3f658"
+  },
+  "platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs": {
+    "before": "81e8897378ed02de7538705a159479bbc13615fe0710bd17dc0ed5656df5d2c5",
+    "after": "4be73167ce73bc0deebce698a03d7c86c351e4ba4ba6ce2adede588b9c8a3922"
+  }
+}

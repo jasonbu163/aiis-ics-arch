@@ -2,10 +2,10 @@
 
 Task ID: ARCH-FE-001
 Revision: r3
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: 第二轮 fresh-context Verification 通过 r3；交 Human Owner final acceptance，第一轮失败历史保留于 §1–5
+Handoff: Human Owner 已验收 r3 源码装配交付；验收依据与当前主线复核见 §7。
 
 以下 §1–5 为第一轮 qa_failed 的原始历史；当前有效 verdict 与第二轮证据见 §6。
 
@@ -204,3 +204,13 @@ Vue 的 `vue/compiler-sfc` 公共入口后成功，没有安装依赖。shell �
 - 第一轮正式 `qa_failed` 和 QA-001/002/003 证据完整保留；本节的第二轮 `qa_passed` 是当前有效 QA verdict。
 - 下一 gate：Human Owner final acceptance（pending）。精确版本与发布、部署、Git refs 和真实环境操作
   仍需单独批准；本 Verification 无权最终接受或授权这些动作。
+
+## 7. Human Owner 最终验收（2026-12-10，Asia/Shanghai）
+
+Human Owner 原话：“那先看 ARCH-FE-001 r3。这个任务具体做了什么？现在可以验收的话，就按 STD 收尾吧。” 本节记录该条件已满足。验收对象为 §6 已通过独立 QA 的 r3 源码装配交付。QA verdict 为 `qa_passed`，任务状态为 `owner_accepted`。
+
+- 正式源码已整合至 main。通过 `git merge-base --is-ancestor d781573 HEAD` 核对实现提交是当前 `66c8c5e` 的祖先。原 `frontend-js/src/app/moduleManifest.js` 与当前 `platform-world/frontend-javascript/src/app/moduleManifest.js` 的 Git blob 均为 `434232ff5f4e5c3d3b3ebd2777af5848342f643d`。当前 router、菜单、默认入口及语言装配仍消费同一 Registry。
+- 正式 JS 目录使用现有依赖，Node v22.19.0、pnpm 11.11.0。`pnpm --config.verify-deps-before-run=false test:modules` 报告 135 项通过、0 失败、0 跳过。`node scripts/check-module-manifests.mjs --check` 退出 0，当前 10 个活动模块、34 条路由、10 个菜单组。system 启用，aiis_demo 默认关闭。
+- §6 的两条 system 路由是 r3 交付时的兼容证据。后续 [ARCH-ACQ-002 r2](../ARCH-ACQ-002-legacy-projection-retirement/spec.md) 明确退役旧投影入口，当前 system manifest 保留 SystemUser；今日复核不把 SystemProjectionMapping 计入当前可用路由。
+- 生产构建及内存菜单挂载沿用 §6 的独立记录和限制。本轮复核覆盖当前源码与离线测试，未启动浏览器、服务或登录流程，未复验部署环境。精确 SemVer、tag 和发布另行决定。
+- 本轮无临时资源。逐项检查历史 Development 和两轮 QA 的三个副本 `/private/tmp/arch-fe-r3.R829xG`、`/private/tmp/arch-fe-r3-qa.h5fAh0`、`/private/tmp/arch-fe-r3-qa2.Gd1NNc` 和仓库 `.local/ARCH-FE-001`，均已不存在。本轮无清退操作。

@@ -1,0 +1,125 @@
+{
+  "checklist.md": {
+    "original_sha256": "d138a37646fbcf58163dae11dd5dc1cfef62a1409a482e0583ba54ec5b9bbb97",
+    "linked_sha256": "b596966cdda19301aecc88085bdeb3dc08d087a1987d06816c5a800644fb8fa0",
+    "replacement_character_offsets": [
+      {
+        "at": 410,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 440,
+        "new": "](evidence/sidebar-formal-light.png)",
+        "old": "](../../../.local/ARCH-FE-013/qa/)"
+      },
+      {
+        "at": 1976,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 2029,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 2749,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 2834,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 3786,
+        "new": "](evidence/sha256.json)",
+        "old": "](../../../.local/ARCH-FE-013/dev/sha256.json)"
+      },
+      {
+        "at": 3845,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-013/closeout/before-owner-acceptance/)"
+      }
+    ]
+  },
+  "spec.md": {
+    "original_sha256": "f4e760884a32d5b1625f09a3058f7b785713ce5096d9e92a7996edd8cbc452b4",
+    "linked_sha256": "be6a0f1d2be95a56c93d2b3693499cf3594e825208ad13af9a7e4ed2ca3add50",
+    "replacement_character_offsets": [
+      {
+        "at": 963,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 1269,
+        "new": "](../ARCH-FE-012-pw-ant-design-vue-complete-migration/evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/direct-inclusive-preview/resources.json)"
+      },
+      {
+        "at": 1352,
+        "new": "](../ARCH-FE-012-pw-ant-design-vue-complete-migration/evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/direct-inclusive-preview/browser-date-copy-live.json)"
+      },
+      {
+        "at": 1433,
+        "new": "](../ARCH-FE-012-pw-ant-design-vue-complete-migration/evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/direct-inclusive-preview/sidebar-live.json)"
+      },
+      {
+        "at": 4070,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      }
+    ]
+  },
+  "tasks.md": {
+    "original_sha256": "3e7abd4e92647ac6af091049151fe36996ed63b7cfd6d3d3666e6a350e68a80f",
+    "linked_sha256": "677aa973db76df843b9b7de18d8abdfd9939630b1c225c9a2df60be8c7eb5274",
+    "replacement_character_offsets": [
+      {
+        "at": 662,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 1193,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 2068,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 2254,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 3719,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 3806,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 3963,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      },
+      {
+        "at": 4520,
+        "new": "archive-origin/ARCH-FE-013",
+        "old": ".local/ARCH-FE-013"
+      }
+    ]
+  }
+}

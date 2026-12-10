@@ -1,0 +1,1301 @@
+diff --git a/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue b/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue
+index 87a7d40..8408245 100644
+--- a/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue
++++ b/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue
+@@ -1,173 +1,219 @@
+ <!-- 按质量字段配置展示、详情查看、人工新增和编辑任务质量结果。 -->
+ <template>
+-  <BaseCard class="quality-results-card">
+-    <template #title>
+-      <h3 class="card-title">{{ label('title') }}</h3>
+-      <el-tooltip placement="bottom-start" :trigger="['hover', 'focus']" :trigger-keys="[]">
+-        <template #content><div class="help-content">{{ label('timeZone') }}</div></template>
+-        <button class="help-trigger" type="button" :aria-label="label('timeZone')"
+-          @click="$event.currentTarget.focus()" @keydown.esc.stop="$event.currentTarget.blur()">
+-          <el-icon><QuestionFilled /></el-icon>
+-        </button>
+-      </el-tooltip>
+-    </template>
+-    <template #actions>
+-      <div class="table-actions">
+-        <ActionButton v-if="canWrite" variant="primary" :disabled="loading || !!listError" @click="openCreate">
+-          {{ label('create') }}
+-        </ActionButton>
+-        <el-tooltip :content="label('resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
+-          <ActionButton @click="columns.reset">{{ label('resetWidths') }}</ActionButton>
+-        </el-tooltip>
+-        <ActionButton :loading="loading" @click="load">{{ label('refresh') }}</ActionButton>
+-      </div>
+-    </template>
+-    <div class="filter-section">
+-      <el-form label-position="top" class="filter-form" @submit.prevent="search">
+-        <div class="filter-keywords">
+-          <el-form-item :label="label('taskNo')"><el-input v-model="filters.taskNo" clearable /></el-form-item>
+-          <el-form-item :label="label('targetKey')"><el-input v-model="filters.targetKey" clearable /></el-form-item>
+-        </div>
+-        <div class="filter-conditions">
+-          <el-form-item :label="label('createdFrom')">
+-            <el-date-picker v-model="filters.createdFrom" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[+08:00]" />
+-          </el-form-item>
+-          <el-form-item :label="label('createdTo')">
+-            <el-date-picker v-model="filters.createdTo" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[+08:00]" />
+-          </el-form-item>
+-          <div class="filter-actions">
+-            <ActionButton variant="primary" native-type="submit">{{ $t('common.search') }}</ActionButton>
+-            <ActionButton @click="resetFilters">{{ $t('common.reset') }}</ActionButton>
++  <ConfigProvider :prefix-cls="antPrefix" icon-prefix-cls="pw-quality-anticon"
++    :auto-insert-space-in-button="false" :theme="antTheme" :locale="antLocale">
++    <div ref="routeFrame" class="quality-results-route" :style="{ maxWidth: availableWidth, paddingTop: headerInset }">
++      <BaseCard class="quality-results-card">
++        <template #title>
++          <h3 ref="listTitle" class="card-title" tabindex="-1">{{ label('title') }}</h3>
++          <Tooltip v-if="popupHost" :open="activePopup === 'help'" :title="label('timeZone')"
++            :color="antTheme.token.colorBgElevated" :trigger="tooltipTriggers" placement="bottomLeft"
++            :get-popup-container="getPagePopup" :z-index="2300" overlay-class-name="pw-quality-hint"
++            @open-change="setPopup('help', $event)">
++            <button class="help-trigger" type="button" :aria-label="label('timeZone')">
++              <QuestionFilled />
++            </button>
++          </Tooltip>
++        </template>
++        <template #actions>
++          <div class="table-actions">
++            <Button v-if="canWrite" type="primary" :disabled="loading || !!listError" @click="openCreate($event)">
++              {{ label('create') }}
++            </Button>
++            <Button :loading="loading" @click="load">{{ label('refresh') }}</Button>
+           </div>
+-        </div>
+-      </el-form>
+-    </div>
+-    <div class="table-scroll">
+-      <el-alert v-if="listError" type="error" :closable="false" :title="listError" role="alert" />
+-      <el-table
+-        v-else :key="columns.version" v-loading="loading" :data="rows" row-key="id" stripe border
+-        class="vibe-table" :empty-text="label('empty')" @header-dragend="columns.onHeaderDragEnd"
+-      >
+-        <el-table-column v-for="key in fixedKeys" :key="key" :prop="key" :label="label(key)"
+-          :width="identityKeys.includes(key) ? undefined : columns.widths[key]"
+-          :min-width="identityKeys.includes(key) ? columns.widths[key] : 110" show-overflow-tooltip>
+-          <template #default="{ row }">{{ formatFixed(key, row[key]) }}</template>
+-        </el-table-column>
+-        <el-table-column v-for="field in visibleFields" :key="field.name" :prop="fieldKey(field)"
+-          :label="fieldLabel(field)" :width="columns.widths[fieldKey(field)]" :min-width="100" show-overflow-tooltip>
+-          <template #default="{ row }">
+-            <a v-if="field.type === 'link' && linkUrl(row.items[field.name])"
+-              :href="linkUrl(row.items[field.name])" target="_blank" rel="noopener noreferrer">
+-              {{ field.linkText || row.items[field.name] }}
+-            </a>
+-            <span v-else>{{ displayValue(field, row.items[field.name]) }}</span>
+-          </template>
+-        </el-table-column>
+-        <TableActionColumn :label="label('actions')">
+-          <template #default="{ row }">
+-            <div class="row-actions">
+-              <ActionButton variant="row" @click="open(row.taskNo, false)">{{ label('details') }}</ActionButton>
+-              <ActionButton v-if="canEdit" variant="row" @click="open(row.taskNo, true)">{{ label('edit') }}</ActionButton>
++        </template>
++
++        <Form layout="vertical" class="filter-form" @submit.prevent="search">
++          <div class="filter-keywords">
++            <FormItem :label="label('taskNo')" html-for="quality-filter-task">
++              <Input id="quality-filter-task" v-model:value="filters.taskNo" allow-clear />
++            </FormItem>
++            <FormItem :label="label('targetKey')" html-for="quality-filter-target">
++              <Input id="quality-filter-target" v-model:value="filters.targetKey" allow-clear />
++            </FormItem>
++          </div>
++          <div class="filter-conditions">
++            <FormItem v-for="key in dateKeys" :key="key" :label="label(key)" :html-for="'quality-filter-' + key">
++              <DatePicker v-if="popupHost" :id="'quality-filter-' + key" v-model:value="filters[key]"
++                show-time format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DDTHH:mm:ss[+08:00]"
++                :open="activePopup === key" :get-popup-container="getPagePopup" popup-class-name="pw-quality-date"
++                @open-change="setPopup(key, $event)" />
++            </FormItem>
++            <div class="filter-actions">
++              <Button type="primary" html-type="submit">{{ t('common.search') }}</Button>
++              <Button @click="resetFilters">{{ t('common.reset') }}</Button>
+             </div>
+-          </template>
+-        </TableActionColumn>
+-      </el-table>
+-    </div>
+-    <div class="pagination-scroll">
+-      <el-pagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]"
+-        layout="total, sizes, prev, pager, next" :total="total" @change="load" />
+-    </div>
+-  </BaseCard>
++          </div>
++        </Form>
+ 
+-  <el-dialog v-model="dialogOpen" class="standard-form-dialog compact-form-dialog" width="min(760px, calc(100vw - 24px))" align-center
+-    :title="label(creating ? 'create' : editing ? 'edit' : 'details')" :close-on-click-modal="true"
+-    :close-on-press-escape="!saving" :before-close="beforeClose" :show-close="false" @closed="detailRequest++">
+-    <div v-loading="detailLoading" class="result-dialog-body">
+-      <el-alert v-if="detailError" type="error" :closable="false" :title="detailError" role="alert" />
+-      <ActionButton v-if="detailError && !record && !creating" @click="open(selectedTask, editing)">{{ label('refresh') }}</ActionButton>
+-      <el-form v-if="record || creating" id="quality-result-form" label-position="top"
+-        :disabled="saving" @submit.prevent="submit">
+-        <section class="dialog-section">
+-          <h3 class="dialog-section__title">{{ label('basicInfo') }}</h3>
+-          <div v-if="creating" class="dialog-form-grid">
+-            <el-form-item :label="label('taskNo')" required>
+-              <el-input v-model="identity.taskNo" maxlength="50" />
+-            </el-form-item>
+-            <el-form-item :label="label('targetKey')">
+-              <el-input v-model="identity.targetKey" maxlength="64" />
+-            </el-form-item>
++        <div class="quality-list">
++          <div class="quality-column-tools">
++            <Tooltip v-if="popupHost" :open="activePopup === 'reset'" :title="label('resetWidthsHint')"
++              :color="antTheme.token.colorBgElevated" :trigger="tooltipTriggers" :get-popup-container="getPagePopup"
++              :z-index="2300" overlay-class-name="pw-quality-hint" @open-change="setPopup('reset', $event)">
++              <Button size="small" :aria-description="label('resetWidthsHint')" @click="resetWidths">
++                {{ label('resetWidths') }}
++              </Button>
++            </Tooltip>
+           </div>
+-          <dl v-else class="dialog-form-grid">
+-            <div v-for="key in identityKeys" :key="key"><dt>{{ label(key) }}</dt><dd>{{ formatFixed(key, record[key]) }}</dd></div>
+-          </dl>
+-        </section>
+-        <section v-if="editing ? editableFields.length : fields.length" class="dialog-section">
+-          <h3 class="dialog-section__title">{{ label('resultFields') }}</h3>
+-          <div v-if="editing" class="dialog-form-grid">
+-            <el-form-item v-for="field in editableFields" :key="field.name" :label="fieldLabel(field)">
+-              <div class="result-input">
+-                <el-select v-if="field.type === 'boolean'" v-model="draft[field.name]" :empty-values="[]">
+-                  <el-option v-if="field.isNullable || (!creating && draft[field.name] === null)"
+-                    :value="null" :label="label('emptyValue')" />
+-                  <el-option :value="true" :label="label('yes')" />
+-                  <el-option :value="false" :label="label('no')" />
+-                </el-select>
+-                <el-input v-else :model-value="draft[field.name] ?? ''"
+-                  :type="field.type === 'link' ? 'url' : 'text'"
+-                  :inputmode="field.type === 'number' ? 'decimal' : undefined"
+-                  :maxlength="field.type === 'link' ? 2048 : field.type === 'string' ? 255 : undefined"
+-                  @update:model-value="draft[field.name] = $event" />
+-                <ActionButton v-if="field.isNullable && field.type !== 'boolean'" :disabled="saving" @click="draft[field.name] = null">
+-                  {{ label('clearValue') }}
+-                </ActionButton>
++          <Alert v-if="listError" type="error" :message="listError" show-icon role="alert" />
++          <div v-else ref="tableFrame" class="quality-table" :aria-busy="loading" @pointerdown.capture="captureResize">
++            <div ref="actionMeasure" class="quality-action-measure" aria-hidden="true" inert>
++              <span>{{ label('actions') }}</span>
++              <div v-if="rows.length" class="quality-row-actions">
++                <Button class="quality-row-action" size="small" type="text">{{ label('details') }}</Button>
++                <Button v-if="canEdit" class="quality-row-action" size="small" type="text">{{ label('edit') }}</Button>
+               </div>
+-            </el-form-item>
+-          </div>
+-          <dl v-else class="dialog-form-grid">
+-            <div v-for="field in fields" :key="field.name">
+-              <dt>{{ fieldLabel(field) }}</dt>
+-              <dd>
+-                <a v-if="field.type === 'link' && linkUrl(record.items[field.name])"
+-                  :href="linkUrl(record.items[field.name])" target="_blank" rel="noopener noreferrer">
+-                  {{ field.linkText || record.items[field.name] }}
+-                </a>
+-                <span v-else>{{ displayValue(field, record.items[field.name]) }}</span>
+-              </dd>
+             </div>
+-          </dl>
+-        </section>
+-        <section v-if="record" class="dialog-section">
+-          <h3 class="dialog-section__title">{{ label('timeInfo') }}</h3>
+-          <dl class="dialog-form-grid">
+-            <div v-for="key in timeKeys" :key="key"><dt>{{ label(key) }}</dt><dd>{{ formatFixed(key, record[key]) }}</dd></div>
+-          </dl>
+-        </section>
+-      </el-form>
++            <Table :key="columns.version" :columns="tableColumns" :data-source="rows" row-key="id"
++              bordered size="small" :pagination="false" :loading="loading" :scroll="{ x: tableWidth }"
++              @resize-column="resizeColumn">
++              <template #headerCell="{ column }">
++                <span class="quality-column-title" :title="column.title">{{ column.title }}</span>
++              </template>
++              <template #bodyCell="{ column, record: row }">
++                <div v-if="column.key === 'actions'" class="quality-row-actions">
++                  <Button class="quality-row-action" size="small" type="text" @click="open(row.taskNo, false, $event)">
++                    {{ label('details') }}
++                  </Button>
++                  <Button v-if="canEdit" class="quality-row-action" size="small" type="text"
++                    @click="open(row.taskNo, true, $event)">{{ label('edit') }}</Button>
++                </div>
++                <template v-else-if="column.field">
++                  <a v-if="column.field.type === 'link' && linkUrl(row.items[column.field.name])" class="quality-cell"
++                    :href="linkUrl(row.items[column.field.name])" target="_blank" rel="noopener noreferrer"
++                    :title="column.field.linkText || row.items[column.field.name]">
++                    {{ column.field.linkText || row.items[column.field.name] }}
++                  </a>
++                  <span v-else class="quality-cell" :title="String(displayValue(column.field, row.items[column.field.name]))">
++                    {{ displayValue(column.field, row.items[column.field.name]) }}
++                  </span>
++                </template>
++                <span v-else class="quality-cell" :title="String(formatFixed(column.key, row[column.key]))">
++                  {{ formatFixed(column.key, row[column.key]) }}
++                </span>
++              </template>
++              <template #emptyText>{{ loading ? t('common.loading') : label('empty') }}</template>
++            </Table>
++          </div>
++          <div class="quality-pagination">
++            <span>{{ t('common.total', { total }) }}</span>
++            <Pagination :current="page" :page-size="pageSize" :total="total" size="small" :disabled="total === 0"
++              :show-size-changer="false" show-less-items @change="page = $event" />
++            <label class="quality-page-size-label" for="quality-page-size">{{ label('pageSize') }}</label>
++            <Select v-if="popupHost" id="quality-page-size" :value="pageSize" :options="pageSizeOptions"
++              size="small" :virtual="false" :open="activePopup === 'pageSize'" :get-popup-container="getPagePopup"
++              popup-class-name="pw-quality-page-options" @dropdown-visible-change="setPopup('pageSize', $event)"
++              @change="changePageSize" />
++          </div>
++        </div>
++      </BaseCard>
+     </div>
+-    <template #footer>
+-      <div class="core-dialog-footer">
+-        <ActionButton :disabled="saving" @click="dialogOpen = false">{{ label(editing ? 'cancel' : 'close') }}</ActionButton>
+-        <ActionButton v-if="editing" variant="primary" native-type="submit" form="quality-result-form"
+-          :loading="saving" :disabled="detailLoading || (!record && !creating)">{{ label('save') }}</ActionButton>
++
++    <Modal v-if="popupHost" :open="dialogOpen" :title="label(creating ? 'create' : editing ? 'edit' : 'details')"
++      :width="760" :z-index="2400" :get-container="getPagePopup" centered destroy-on-close
++      :closable="false" :mask-closable="!saving" :keyboard="false" :focus-trigger-after-close="false"
++      class="pw-quality-dialog" :after-close="restoreFocus" @cancel="closeDialog">
++      <div ref="dialogBody" class="result-dialog-body" @scroll="positionDialogPopup">
++        <Spin :spinning="detailLoading">
++          <Alert v-if="detailError" type="error" :message="detailError" show-icon role="alert" />
++          <Button v-if="detailError && !record && !creating" @click="open(selectedTask, editing)">{{ label('refresh') }}</Button>
++          <Form v-if="record || creating" id="quality-result-form" layout="vertical" novalidate
++            :disabled="saving" @submit.prevent="submit">
++            <section class="dialog-section">
++              <h3 class="dialog-section__title">{{ label('basicInfo') }}</h3>
++              <div v-if="creating" class="dialog-form-grid">
++                <FormItem :label="label('taskNo')" html-for="quality-create-task" required>
++                  <Input id="quality-create-task" v-model:value="identity.taskNo" :maxlength="50" />
++                </FormItem>
++                <FormItem :label="label('targetKey')" html-for="quality-create-target">
++                  <Input id="quality-create-target" v-model:value="identity.targetKey" :maxlength="64" />
++                </FormItem>
++              </div>
++              <dl v-else class="dialog-form-grid">
++                <div v-for="key in identityKeys" :key="key"><dt>{{ label(key) }}</dt><dd>{{ formatFixed(key, record[key]) }}</dd></div>
++              </dl>
++            </section>
++            <section v-if="editing ? editableFields.length : fields.length" class="dialog-section">
++              <h3 class="dialog-section__title">{{ label('resultFields') }}</h3>
++              <div v-if="editing" class="dialog-form-grid">
++                <FormItem v-for="field in editableFields" :key="field.name" :label="fieldLabel(field)" :html-for="fieldId(field)">
++                  <div class="result-input">
++                    <Select v-if="field.type === 'boolean'" :id="fieldId(field)"
++                      :value="draft[field.name] === null ? nullOption : draft[field.name]"
++                      :options="booleanOptions(field)" :virtual="false" :open="activePopup === fieldId(field)"
++                      :get-popup-container="getDialogPopup" popup-class-name="pw-quality-boolean-options"
++                      @dropdown-visible-change="setDialogPopup(fieldId(field), $event)"
++                      @change="draft[field.name] = $event === nullOption ? null : $event" />
++                    <Input v-else :id="fieldId(field)" :value="draft[field.name] ?? ''"
++                      :type="field.type === 'link' ? 'url' : 'text'"
++                      :inputmode="field.type === 'number' ? 'decimal' : undefined"
++                      :maxlength="field.type === 'link' ? 2048 : field.type === 'string' ? 255 : undefined"
++                      @update:value="draft[field.name] = $event" />
++                    <Button v-if="field.isNullable && field.type !== 'boolean'" :disabled="saving"
++                      @click="draft[field.name] = null">{{ label('clearValue') }}</Button>
++                  </div>
++                </FormItem>
++              </div>
++              <dl v-else class="dialog-form-grid">
++                <div v-for="field in fields" :key="field.name">
++                  <dt>{{ fieldLabel(field) }}</dt>
++                  <dd>
++                    <a v-if="field.type === 'link' && linkUrl(record.items[field.name])"
++                      :href="linkUrl(record.items[field.name])" target="_blank" rel="noopener noreferrer">
++                      {{ field.linkText || record.items[field.name] }}
++                    </a>
++                    <span v-else>{{ displayValue(field, record.items[field.name]) }}</span>
++                  </dd>
++                </div>
++              </dl>
++            </section>
++            <section v-if="record" class="dialog-section">
++              <h3 class="dialog-section__title">{{ label('timeInfo') }}</h3>
++              <dl class="dialog-form-grid">
++                <div v-for="key in timeKeys" :key="key"><dt>{{ label(key) }}</dt><dd>{{ formatFixed(key, record[key]) }}</dd></div>
++              </dl>
++            </section>
++          </Form>
++        </Spin>
+       </div>
+-    </template>
+-  </el-dialog>
++      <template #footer>
++        <Button :disabled="saving" @click="closeDialog">{{ label(editing ? 'cancel' : 'close') }}</Button>
++        <Button v-if="editing" type="primary" html-type="submit" form="quality-result-form"
++          :loading="saving" :disabled="detailLoading || (!record && !creating)">{{ label('save') }}</Button>
++      </template>
++    </Modal>
++  </ConfigProvider>
+ </template>
+ 
+ <script setup>
+-import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+-import TableActionColumn from '@/components/common/TableActionColumn.vue'
++import Alert from 'ant-design-vue/es/alert'
++import Button from 'ant-design-vue/es/button'
++import ConfigProvider from 'ant-design-vue/es/config-provider'
++import DatePicker from 'ant-design-vue/es/date-picker'
++import Form, { FormItem } from 'ant-design-vue/es/form'
++import Input from 'ant-design-vue/es/input'
++import Modal from 'ant-design-vue/es/modal'
++import Pagination from 'ant-design-vue/es/pagination'
++import Select from 'ant-design-vue/es/select'
++import Spin from 'ant-design-vue/es/spin'
++import Table from 'ant-design-vue/es/table'
++import Tooltip from 'ant-design-vue/es/tooltip'
+ import { QuestionFilled } from '@element-plus/icons-vue'
++import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+-import ActionButton from '@/components/common/ActionButton.vue'
++import { usePwAntPage } from '@/components/common/usePwAntPage'
+ import BaseCard from '@/components/common/BaseCard.vue'
+ import { useUserStore } from '@/store/user'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+ import { createQualityResult, getQualityResult, listQualityResults, saveQualityResult } from '../../api'
+ 
+ const { t, locale } = useI18n()
++const { antPrefix, antTheme, antLocale, popupHost, getPagePopup } = usePwAntPage(locale, 'pw-quality-ant', 'pw-quality-popups')
+ const label = key => t(`quality.results.${key}`)
+ const emptyFilters = () => ({ taskNo: '', targetKey: '', createdFrom: '', createdTo: '' })
++const dateKeys = ['createdFrom', 'createdTo']
+ const filters = reactive(emptyFilters())
+ let applied = emptyFilters()
+ const rows = ref([])
+@@ -175,6 +221,11 @@ const fields = ref([])
+ const page = ref(1)
+ const pageSize = ref(20)
+ const total = ref(0)
++const pageSizeOptions = [10, 20, 50, 100].map(value => ({ value, label: String(value) }))
++function changePageSize(size) {
++  pageSize.value = size
++  page.value = Math.min(page.value, Math.max(1, Math.ceil(total.value / size)))
++}
+ const loading = ref(false)
+ const listError = ref('')
+ const identityKeys = ['taskNo', 'targetKey']
+@@ -186,16 +237,108 @@ const editableFields = computed(() => fields.value.filter(field => field.enabled
+ const user = useUserStore()
+ const canWrite = computed(() => ['admin', 'supervisor', 'operator'].includes(user.role))
+ const canEdit = computed(() => canWrite.value && editableFields.value.length > 0)
+-const columns = shallowRef()
+-watch(() => visibleFields.value.map(fieldKey).join(','), () => {
+-  const layout = Object.fromEntries(fixedKeys.map(key => [key, {
++const columnLayout = computed(() => Object.fromEntries([
++  ...fixedKeys.map(key => [key, {
+     width: key.endsWith('At') ? 180 : 150, minWidth: 110, flexible: identityKeys.includes(key)
+-  }]))
+-  for (const field of visibleFields.value) layout[fieldKey(field)] = { width: 155, minWidth: 100 }
+-  const bindings = useTableColumnWidths('quality.results', layout)
+-  columns.value = reactive(bindings)
++  }]),
++  ...visibleFields.value.map(field => [fieldKey(field), { width: 155, minWidth: 100 }])
++]))
++const columns = shallowRef()
++watch(() => JSON.stringify(visibleFields.value.map(fieldKey)), () => {
++  columns.value = reactive(useTableColumnWidths('quality.results', columnLayout.value))
+ }, { immediate: true })
+ 
++const tableFrame = ref(null)
++const actionMeasure = ref(null)
++const frameWidth = ref(0)
++const actionWidth = ref(108)
++const preferredTableWidth = computed(() =>
++  Object.values(columns.value.widths).reduce((sum, width) => sum + width, actionWidth.value))
++const tableWidth = computed(() => Math.max(preferredTableWidth.value, frameWidth.value))
++const tableColumns = computed(() => {
++  const extra = tableWidth.value - preferredTableWidth.value
++  const taskExtra = Math.floor(extra / 2)
++  const extraWidths = { taskNo: taskExtra, targetKey: extra - taskExtra }
++  const column = (key, title, field) => ({
++    key,
++    dataIndex: key,
++    title,
++    field,
++    width: columns.value.widths[key] + (extraWidths[key] ?? 0),
++    minWidth: columnLayout.value[key].minWidth,
++    resizable: true,
++    customHeaderCell: () => ({ 'data-quality-column': key })
++  })
++  return [
++    ...fixedKeys.map(key => column(key, label(key))),
++    ...visibleFields.value.map(field => column(fieldKey(field), fieldLabel(field), field)),
++    { key: 'actions', title: label('actions'), width: actionWidth.value, fixed: 'right', className: 'quality-actions-column' }
++  ]
++})
++
++watch([tableFrame, actionMeasure], ([frame, measure], _, cleanup) => {
++  if (!frame || !measure) return
++  const observer = new ResizeObserver(() => {
++    frameWidth.value = frame.clientWidth
++    actionWidth.value = Math.ceil(measure.getBoundingClientRect().width) + 34
++  })
++  observer.observe(frame)
++  observer.observe(measure)
++  cleanup(() => observer.disconnect())
++}, { flush: 'post' })
++
++let resizeStart
++function captureResize(event) {
++  const handle = event.target.closest('.pw-quality-ant-table-resize-handle')
++  const header = handle?.closest('[data-quality-column]')
++  if (!header) return
++  const key = header.dataset.qualityColumn
++  resizeStart = { key, actual: header.getBoundingClientRect().width, preferred: columns.value.widths[key] }
++}
++function resizeColumn(width, { key }) {
++  if (resizeStart?.key !== key) return
++  const { actual, preferred } = resizeStart
++  const previous = columns.value.widths[key]
++  columns.value.onHeaderDragEnd(width, actual + previous - preferred, { property: key })
++}
++function resetWidths() {
++  resizeStart = undefined
++  columns.value.reset()
++}
++
++const routeFrame = ref(null)
++const availableWidth = ref()
++const headerInset = ref()
++let frameObserver
++let mainContent
++let headerShell
++function fitRoute() {
++  // 根壳有 1280 px 最小宽度。卡片按当前视口内的实际空间收敛。
++  const style = getComputedStyle(mainContent)
++  const gutter = Number.parseFloat(style.paddingRight)
++  const left = routeFrame.value.getBoundingClientRect().left
++  availableWidth.value = `${Math.max(0, document.documentElement.clientWidth - left - gutter)}px`
++  if (headerShell) {
++    const contentTop = mainContent.getBoundingClientRect().top + Number.parseFloat(style.paddingTop)
++    // 顶栏的长面包屑可能换行，卡头仍需落在可操作区域。
++    headerInset.value = `${Math.max(0, Math.ceil(headerShell.getBoundingClientRect().bottom + 8 - contentTop))}px`
++  }
++}
++
++const activePopup = ref('')
++const tooltipTriggers = ['hover', 'focus', 'click']
++function setPopup(key, open) {
++  if (open) activePopup.value = key
++  else if (activePopup.value === key) activePopup.value = ''
++}
++function onEscape(event) {
++  if (event.key !== 'Escape' || (!activePopup.value && !dialogOpen.value)) return
++  if (activePopup.value) activePopup.value = ''
++  else closeDialog()
++  event.preventDefault()
++  event.stopPropagation()
++}
++
+ let listRequest = 0
+ async function load() {
+   const request = ++listRequest
+@@ -220,6 +363,8 @@ async function load() {
+   }
+ }
+ 
++watch([page, pageSize], load)
++
+ function search() {
+   applied = { ...filters, taskNo: filters.taskNo.trim(), targetKey: filters.targetKey.trim() }
+   if (page.value === 1) load()
+@@ -260,6 +405,36 @@ function displayValue(field, value) {
+   return value
+ }
+ 
++const listTitle = ref(null)
++const dialogBody = ref(null)
++let returnFocus
++let popupScrollStart = 0
++const getDialogPopup = trigger => trigger.closest('.pw-quality-ant-modal-content')
++const fieldId = field => `quality-edit-${field.name}`
++// Ant Select 的 undefined 表示未填，使用第三个选项明确表达 null。
++const nullOption = 'null'
++function booleanOptions(field) {
++  const options = [
++    { value: true, label: label('yes') },
++    { value: false, label: label('no') }
++  ]
++  if (field.isNullable || (!creating.value && draft.value[field.name] === null)) {
++    options.unshift({ value: nullOption, label: label('emptyValue') })
++  }
++  return options
++}
++function setDialogPopup(key, open) {
++  setPopup(key, open)
++  if (!open) return
++  popupScrollStart = dialogBody.value.scrollTop
++  positionDialogPopup()
++}
++function positionDialogPopup() {
++  if (!activePopup.value.startsWith('quality-edit-')) return
++  const body = dialogBody.value
++  getDialogPopup(body).style.setProperty('--pw-quality-popup-offset', `${popupScrollStart - body.scrollTop}px`)
++}
++
+ const dialogOpen = ref(false)
+ const editing = ref(false)
+ const creating = ref(false)
+@@ -271,7 +446,9 @@ const selectedTask = ref('')
+ const identity = reactive({ taskNo: '', targetKey: '' })
+ const draft = ref({})
+ let detailRequest = 0
+-function openCreate() {
++function openCreate(event) {
++  returnFocus = event.currentTarget
++  activePopup.value = ''
+   ++detailRequest
+   creating.value = true
+   editing.value = true
+@@ -283,11 +460,24 @@ function openCreate() {
+   dialogOpen.value = true
+ }
+ 
+-function beforeClose(done) {
+-  if (!saving.value) done()
++function closeDialog() {
++  if (!dialogOpen.value || saving.value) return
++  ++detailRequest
++  activePopup.value = ''
++  draft.value = {}
++  dialogOpen.value = false
+ }
+ 
+-async function open(taskNo, edit) {
++function restoreFocus() {
++  if (dialogOpen.value) return
++  const target = returnFocus?.isConnected && !returnFocus.disabled ? returnFocus : listTitle.value
++  target?.focus({ preventScroll: true })
++  returnFocus = null
++}
++
++async function open(taskNo, edit, event) {
++  if (event) returnFocus = event.currentTarget
++  activePopup.value = ''
+   const request = ++detailRequest
+   selectedTask.value = taskNo
+   dialogOpen.value = true
+@@ -309,7 +499,7 @@ async function open(taskNo, edit) {
+ }
+ 
+ async function submit() {
+-  if (!editing.value || !canWrite.value || saving.value || (!creating.value && !record.value)) return
++  if (!dialogOpen.value || !editing.value || !canWrite.value || saving.value || (!creating.value && !record.value)) return
+   const create = creating.value
+   const patch = []
+   detailError.value = ''
+@@ -343,7 +533,7 @@ async function submit() {
+     if (create || value !== record.value.items[key]) patch.push([key, value])
+   }
+   if (!create && !patch.length) {
+-    dialogOpen.value = false
++    closeDialog()
+     return
+   }
+   saving.value = true
+@@ -355,7 +545,8 @@ async function submit() {
+     } else {
+       await saveQualityResult(body)
+     }
+-    dialogOpen.value = false
++    saving.value = false
++    closeDialog()
+     await load()
+   } catch (error) {
+     const response = error?.response
+@@ -371,33 +562,93 @@ async function submit() {
+   }
+ }
+ 
+-onMounted(load)
++onMounted(() => {
++  mainContent = routeFrame.value.closest('.main-content')
++  headerShell = mainContent.previousElementSibling?.querySelector('.header-shell')
++  fitRoute()
++  frameObserver = new ResizeObserver(fitRoute)
++  frameObserver.observe(mainContent)
++  if (headerShell) frameObserver.observe(headerShell)
++  window.addEventListener('resize', fitRoute)
++  document.addEventListener('keydown', onEscape, true)
++  load()
++})
++
++onBeforeUnmount(() => {
++  ++listRequest
++  ++detailRequest
++  frameObserver?.disconnect()
++  window.removeEventListener('resize', fitRoute)
++  document.removeEventListener('keydown', onEscape, true)
++})
+ </script>
+ 
+ <style scoped>
++.quality-results-route { min-width: 0; }
+ .quality-results-card { height: auto; --quality-inset: 24px; container-type: inline-size; }
+ .quality-results-card :deep(.base-card__body) { padding: 0; }
+ .quality-results-card :deep(.base-card__header) { padding-inline: var(--quality-inset); }
+-.filter-section { padding: 16px var(--quality-inset); border-bottom: 1px solid var(--border-secondary); }
+-.filter-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
++.quality-results-card :deep(.table-actions button) { min-height: 40px; }
++.card-title { margin: 0; color: var(--text-primary); font-size: 16px; font-weight: 590; line-height: 1.35; overflow-wrap: anywhere; }
++.help-trigger {
++  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
++  width: 24px; height: 24px; padding: 4px; border: 0; border-radius: 50%;
++  background: transparent; color: var(--text-secondary); cursor: pointer;
++}
++.help-trigger:hover { color: var(--primary); }
++.help-trigger:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
++.filter-form {
++  display: flex; flex-wrap: wrap; align-items: end; gap: 12px;
++  padding: 16px var(--quality-inset); border-bottom: 1px solid var(--border-secondary);
++}
+ .filter-keywords, .filter-conditions { display: grid; align-items: end; min-width: 0; gap: 12px; }
+ .filter-keywords { grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 1 240px; }
+ .filter-conditions { grid-template-columns: repeat(2, minmax(160px, 1fr)) max-content; flex: 2 1 500px; }
+ .filter-actions { display: flex; justify-content: flex-end; gap: 8px; }
+-.filter-form :deep(.el-form-item) { min-width: 0; margin: 0; }
+-.filter-form :deep(.el-date-editor) { width: 100%; }
+-.card-title { margin: 0; color: var(--text-primary); font-size: 16px; font-weight: 590; line-height: 1.35; overflow-wrap: anywhere; }
+-.help-trigger { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-secondary); font-size: 16px; cursor: pointer; }
+-.help-trigger:hover { color: var(--primary); }
+-.help-trigger:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+-.help-content { max-width: min(340px, calc(100vw - 56px)); white-space: normal; overflow-wrap: anywhere; }
+-.table-scroll { padding: 20px var(--quality-inset) 0; overflow-x: auto; }
+-.pagination-scroll { padding: 18px var(--quality-inset) 24px; overflow-x: auto; }
+-.pagination-scroll :deep(.el-pagination) { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
+-.result-dialog-body { min-height: 60px; }
+-.result-input { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
+-.result-input :deep(.el-input) { flex: 1 1 120px; min-width: 0; }
++.filter-form :deep(.pw-quality-ant-form-item) { min-width: 0; margin: 0; }
++.filter-form :deep(.pw-quality-ant-picker) { width: 100%; }
++
++.quality-list { padding: 16px var(--quality-inset) 24px; min-width: 0; }
++.quality-column-tools {
++  display: flex; justify-content: flex-end; align-items: center; min-height: 36px;
++  margin-bottom: 8px; padding: 5px 8px; border: 1px solid var(--border-primary);
++  border-radius: 12px; background: var(--bg-tertiary);
++}
++.quality-table { position: relative; min-width: 0; }
++.quality-table :deep(.pw-quality-ant-table-content) { border-radius: 12px 12px 0 0; }
++.quality-table :deep(.pw-quality-ant-table-cell) { padding: 8px 12px !important; }
++.quality-table :deep(.pw-quality-ant-table-thead > tr > th) { background: var(--bg-secondary); }
++.quality-table :deep(td.quality-actions-column) { background: var(--bg-dialog); }
++.quality-table :deep(.quality-actions-column) { padding-inline: 16px !important; box-shadow: -1px 0 var(--border-strong); }
++.quality-table :deep(th.quality-actions-column) { text-align: center; }
++.quality-column-title, .quality-cell { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++.quality-column-title { padding-inline-end: 3px; }
++.quality-row-actions { display: flex; gap: 4px; justify-content: flex-end; }
++.quality-row-action { color: color-mix(in srgb, var(--primary) 72%, var(--text-primary)); background: var(--primary-subtle); }
++.quality-action-measure {
++  position: absolute; visibility: hidden; pointer-events: none; display: flex; flex-direction: column;
++  align-items: start; width: max-content; font: 600 13px var(--font-sans);
++}
++.quality-pagination {
++  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px;
++  border-radius: 0 0 12px 12px; background: var(--bg-secondary); color: var(--text-primary); font-size: 13px;
++}
++.quality-pagination :deep(.pw-quality-ant-pagination) { display: flex; flex-wrap: wrap; }
++.quality-page-size-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
++
++.result-dialog-body { min-height: 60px; overflow: auto; padding: 16px 24px; }
++.result-dialog-body :deep(.pw-quality-ant-alert) { margin-bottom: 12px; }
++.dialog-section + .dialog-section { border-top: 1px solid var(--border-primary); padding-top: 12px; }
++.dialog-section__title { margin: 0 0 12px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
++.dialog-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
++.dialog-form-grid :deep(.pw-quality-ant-form-item) { margin-bottom: 14px; min-width: 0; }
++.dialog-form-grid dt { color: var(--text-secondary); }
++.dialog-form-grid dd { margin: 3px 0 12px; color: var(--text-primary); overflow-wrap: anywhere; }
++.result-input { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
++.result-input :deep(.pw-quality-ant-input) { flex: 1 1 110px; min-width: 0; }
++.result-input :deep(.pw-quality-ant-select) { flex: 1; min-width: 0; }
+ a { color: var(--primary); text-decoration: underline; }
++
+ @container (max-width: 650px) {
+   .filter-conditions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+   .filter-actions { grid-column: 1 / -1; }
+@@ -406,5 +657,30 @@ a { color: var(--primary); text-decoration: underline; }
+ }
+ @media (max-width: 600px) {
+   .quality-results-card { --quality-inset: 16px; }
++  .dialog-form-grid { grid-template-columns: minmax(0, 1fr); }
++  .result-dialog-body { padding-inline: 16px; }
++}
++
++:global(.pw-quality-popups .pw-quality-dialog .pw-quality-ant-modal-content) {
++  display: flex; flex-direction: column; max-height: calc(100dvh - 32px);
++  padding: 0; border: 1px solid var(--border-strong);
++}
++:global(.pw-quality-popups .pw-quality-dialog .pw-quality-ant-modal-header) {
++  flex: none; margin: 0; padding: 16px 24px; border-bottom: 1px solid var(--border-primary);
++  border-radius: 14px 14px 0 0;
++}
++:global(.pw-quality-popups .pw-quality-dialog .pw-quality-ant-modal-title) {
++  color: var(--text-primary); font-size: 16px; font-weight: 590; line-height: 1.35;
++}
++:global(.pw-quality-popups .pw-quality-dialog .pw-quality-ant-modal-body) { display: flex; min-height: 0; }
++:global(.pw-quality-popups .pw-quality-dialog .pw-quality-ant-modal-body > *) { flex: 1; }
++:global(.pw-quality-popups .pw-quality-dialog .pw-quality-ant-modal-footer) {
++  flex: none; margin: 0; padding: 12px 24px; border-top: 1px solid var(--border-primary);
++}
++:global(.pw-quality-popups .pw-quality-boolean-options) { translate: 0 var(--pw-quality-popup-offset, 0px); }
++:global(.pw-quality-popups .pw-quality-page-options) { z-index: 2300; }
++:global(.pw-quality-popups .pw-quality-date) { z-index: 2300; }
++:global(.pw-quality-popups .pw-quality-hint .pw-quality-ant-tooltip-inner) {
++  border: 1px solid var(--border-strong); color: var(--text-primary);
+ }
+ </style>
+diff --git a/platform-world/frontend-javascript/src/components/common/usePwAntPage.js b/platform-world/frontend-javascript/src/components/common/usePwAntPage.js
+new file mode 100644
+index 0000000..69d8dff
+--- /dev/null
++++ b/platform-world/frontend-javascript/src/components/common/usePwAntPage.js
+@@ -0,0 +1,76 @@
++/** 为 PW 的局部 Ant 页面提供主题、语言和独立浮层宿主。 */
++import theme from 'ant-design-vue/es/theme'
++import enUS from 'ant-design-vue/es/locale/en_US'
++import zhCN from 'ant-design-vue/es/locale/zh_CN'
++import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
++import { useThemeStore } from '@/store/theme'
++
++// 保留暗色派生调色，同时让主动作和复选框使用 PW 精确主色。
++const darkAlgorithm = seed => ({
++  ...theme.darkAlgorithm(seed),
++  colorPrimary: seed.colorPrimary
++})
++
++export function usePwAntPage(locale, antPrefix, popupClass) {
++  const store = useThemeStore()
++  const antTheme = shallowRef()
++  const antLocale = computed(() => locale.value === 'zh-CN' ? zhCN : enUS)
++  watch(() => store.isDark, dark => {
++    const root = document.documentElement
++    const style = getComputedStyle(root)
++    const token = name => style.getPropertyValue(name).trim()
++    const surface = token('--bg-dialog')
++    const onPrimary = token('--primary-on-solid')
++    const focus = token('--focus-ring')
++    const text = token('--text-primary')
++
++    antTheme.value = {
++      algorithm: dark ? darkAlgorithm : theme.defaultAlgorithm,
++      token: {
++        colorPrimary: token('--primary'),
++        colorPrimaryHover: token('--primary-light'),
++        colorPrimaryActive: token('--primary-dark'),
++        colorPrimaryBg: token('--primary-subtle'),
++        colorPrimaryText: token('--primary'),
++        colorPrimaryTextHover: token('--primary-light'),
++        colorPrimaryTextActive: token('--primary-dark'),
++        colorPrimaryBorder: focus,
++        colorPrimaryBorderHover: focus,
++        controlOutline: focus,
++        colorText: text,
++        colorTextHeading: text,
++        colorTextSecondary: token('--text-secondary'),
++        colorTextPlaceholder: token('--text-secondary'),
++        colorBgBase: surface,
++        colorBgContainer: surface,
++        colorBgElevated: surface,
++        colorBorder: token('--border-strong'),
++        colorBorderSecondary: token('--border-primary'),
++        colorError: token('--danger'),
++        fontFamily: token('--font-sans'),
++        fontSize: 13,
++        borderRadius: Number.parseInt(token('--el-border-radius-base'), 10),
++        borderRadiusLG: 14,
++        controlHeight: 32,
++        controlHeightSM: 24
++      },
++      components: {
++        Button: { colorTextLightSolid: onPrimary },
++        Checkbox: { borderRadiusSM: 3, colorWhite: onPrimary },
++        Pagination: { borderRadius: 6 }
++      }
++    }
++  }, { immediate: true, flush: 'post' })
++  const popupHost = shallowRef(null)
++  const getPagePopup = () => popupHost.value
++  onMounted(() => {
++    const host = document.createElement('div')
++    host.className = popupClass
++    document.body.append(host)
++    popupHost.value = host
++  })
++  // 子组件先卸载 Teleport 及其滚动锁，再移除宿主。
++  onUnmounted(() => popupHost.value?.remove())
++
++  return { antPrefix, antTheme, antLocale, popupHost, getPagePopup }
++}
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+index 500acfe..e209554 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+@@ -1,67 +1,6 @@
+-/** 维保字段管理 Ant Design Vue 试点的 PW 主题与双语桥接。 */
+-import theme from 'ant-design-vue/es/theme'
+-import enUS from 'ant-design-vue/es/locale/en_US'
+-import zhCN from 'ant-design-vue/es/locale/zh_CN'
+-import { computed, shallowRef, watch } from 'vue'
+-import { useThemeStore } from '@/store/theme'
+-
+-const antPrefix = 'pw-fields-ant'
+-
+-// 保留暗色派生调色，同时让主动作和复选框使用 PW 精确主色。
+-const darkAlgorithm = seed => ({
+-  ...theme.darkAlgorithm(seed),
+-  colorPrimary: seed.colorPrimary
+-})
++/** 维保字段管理试点的 Ant 前缀和浮层宿主接线。 */
++import { usePwAntPage } from '@/components/common/usePwAntPage'
+ 
+ export function useFieldsAntTheme(locale) {
+-  const store = useThemeStore()
+-  const antTheme = shallowRef()
+-  const antLocale = computed(() => locale.value === 'zh-CN' ? zhCN : enUS)
+-  watch(() => store.isDark, dark => {
+-    const root = document.documentElement
+-    const style = getComputedStyle(root)
+-    const token = name => style.getPropertyValue(name).trim()
+-    const surface = token('--bg-dialog')
+-    const onPrimary = token('--primary-on-solid')
+-    const focus = token('--focus-ring')
+-    const text = token('--text-primary')
+-
+-    antTheme.value = {
+-      algorithm: dark ? darkAlgorithm : theme.defaultAlgorithm,
+-      token: {
+-        colorPrimary: token('--primary'),
+-        colorPrimaryHover: token('--primary-light'),
+-        colorPrimaryActive: token('--primary-dark'),
+-        colorPrimaryBg: token('--primary-subtle'),
+-        colorPrimaryText: token('--primary'),
+-        colorPrimaryTextHover: token('--primary-light'),
+-        colorPrimaryTextActive: token('--primary-dark'),
+-        colorPrimaryBorder: focus,
+-        colorPrimaryBorderHover: focus,
+-        controlOutline: focus,
+-        colorText: text,
+-        colorTextHeading: text,
+-        colorTextSecondary: token('--text-secondary'),
+-        colorTextPlaceholder: token('--text-secondary'),
+-        colorBgBase: surface,
+-        colorBgContainer: surface,
+-        colorBgElevated: surface,
+-        colorBorder: token('--border-strong'),
+-        colorBorderSecondary: token('--border-primary'),
+-        colorError: token('--danger'),
+-        fontFamily: token('--font-sans'),
+-        fontSize: 13,
+-        borderRadius: Number.parseInt(token('--el-border-radius-base'), 10),
+-        borderRadiusLG: 14,
+-        controlHeight: 32,
+-        controlHeightSM: 24
+-      },
+-      components: {
+-        Button: { colorTextLightSolid: onPrimary },
+-        Checkbox: { borderRadiusSM: 3, colorWhite: onPrimary },
+-        Pagination: { borderRadius: 6 }
+-      }
+-    }
+-  }, { immediate: true, flush: 'post' })
+-  return { antPrefix, antTheme, antLocale }
++  return usePwAntPage(locale, 'pw-fields-ant', 'pw-fields-popups')
+ }
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+index 97f6e6f..dbf3a37 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+@@ -131,7 +131,7 @@ import { RadioButton, RadioGroup } from 'ant-design-vue/es/radio'
+ import Select from 'ant-design-vue/es/select'
+ import Table from 'ant-design-vue/es/table'
+ import Tooltip from 'ant-design-vue/es/tooltip'
+-import { computed, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
++import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ import BaseCard from '@/components/common/BaseCard.vue'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+@@ -140,7 +140,7 @@ import { recordKinds } from '../records'
+ import { useFieldsAntTheme } from './fieldsAntTheme'
+ 
+ const { t, locale } = useI18n()
+-const { antPrefix, antTheme, antLocale } = useFieldsAntTheme(locale)
++const { antPrefix, antTheme, antLocale, popupHost, getPagePopup } = useFieldsAntTheme(locale)
+ const label = key => t('maintenance.record.' + (key === 'required' ? 'requiredFlag' : key))
+ const kindTitle = value => {
+   const title = recordKinds[value].title
+@@ -252,10 +252,8 @@ function resetWidths() {
+   columns.value.reset()
+ }
+ 
+-const popupHost = shallowRef(null)
+ const resetHintOpen = ref(false)
+ const pageSizeOpen = ref(false)
+-const getPagePopup = () => popupHost.value
+ const getDialogPopup = trigger => trigger.closest('.pw-fields-ant-modal-content')
+ function onEscape(event) {
+   if (event.key !== 'Escape') return
+@@ -267,20 +265,12 @@ function onEscape(event) {
+   event.preventDefault()
+   event.stopPropagation()
+ }
+-onMounted(() => {
+-  const host = document.createElement('div')
+-  host.className = 'pw-fields-popups'
+-  document.body.append(host)
+-  popupHost.value = host
+-  document.addEventListener('keydown', onEscape, true)
+-})
++onMounted(() => document.addEventListener('keydown', onEscape, true))
+ onBeforeUnmount(() => {
+   loadGeneration++
+   dialogGeneration++
+   document.removeEventListener('keydown', onEscape, true)
+ })
+-// Modal 的 Teleport 与滚动锁先由子组件卸载。
+-onUnmounted(() => popupHost.value?.remove())
+ 
+ const listTitle = ref(null)
+ const dialog = ref(false)
+diff --git a/platform-world/frontend-javascript/src/app/quality/locales/en-US.json b/platform-world/frontend-javascript/src/app/quality/locales/en-US.json
+index e8bdb10..d0c1045 100644
+--- a/platform-world/frontend-javascript/src/app/quality/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/quality/locales/en-US.json
+@@ -103,6 +103,7 @@
+     }
+   },
+   "results": {
++    "pageSize": "Rows per page",
+     "create": "New Quality Result",
+     "invalidTaskNo": "Enter a task number of 1–50 letters, digits, dots, underscores or hyphens.",
+     "invalidTargetKey": "Enter a target of 1–64 letters, digits, dots, underscores or hyphens.",
+diff --git a/platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json b/platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json
+index e27125d..eb3b45e 100644
+--- a/platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json
+@@ -103,6 +103,7 @@
+     }
+   },
+   "results": {
++    "pageSize": "每页条数",
+     "create": "新增质量记录",
+     "invalidTaskNo": "请输入有效任务号，限 1–50 个字母、数字、点、下划线或连字符。",
+     "invalidTargetKey": "请输入有效目标，限 1–64 个字母、数字、点、下划线或连字符。",
+diff --git a/AGENTS.md b/AGENTS.md
+index 646545a..6d989a7 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -11,7 +11,7 @@
+ ## 2. 仓库边界
+ 
+ - `platform-world/backend-python/` 是 FastAPI、SQLAlchemy、Alembic 和 Core Service 的源码。
+-- `platform-world/frontend-javascript/` 保持 Vue 3 + Vite + JavaScript 的 Core 前端模板形态。新增或重构页面优先遵循本项目的[前端设计基线](platform-world/frontend-javascript/DESIGN.zh-CN.md)（[英文版](platform-world/frontend-javascript/DESIGN.md)），沿用本项目的主题和共享组件。`/maintenance/fields` 采用[维保字段管理 Ant Design Vue 试点](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)的页面组件变体。需要查看实现时，参考 `frontend-ui` 的[工业 JavaScript 模板](.codex/skills/frontend-ui/templates/frontend-admin-industrial-js/)。
++- `platform-world/frontend-javascript/` 保持 Vue 3 + Vite + JavaScript 的 Core 前端模板形态。新增或重构页面优先遵循本项目的[前端设计基线](platform-world/frontend-javascript/DESIGN.zh-CN.md)（[英文版](platform-world/frontend-javascript/DESIGN.md)），沿用本项目的主题和共享组件。`/maintenance/fields` 采用[维保字段管理 Ant Design Vue 试点](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)的页面组件变体，`/quality/list` 采用[任务质量 Ant Design Vue 变体](platform-world/frontend-javascript/DESIGN.zh-CN.md#任务质量-ant-design-vue-变体)。这两条路由局部接入 Ant Design Vue，其他存量界面沿用 Element Plus。需要查看实现时，参考 `frontend-ui` 的[工业 JavaScript 模板](.codex/skills/frontend-ui/templates/frontend-admin-industrial-js/)。
+ - `automation-world/` 统一管理现场采集和语义映射。`automation-world/field-flow-studio/` 是 Field Flow Studio（FFS）。后续文档与任务统一使用 FFS，CA 仅用于指代历史名称和旧兼容入口。Field Flow 各运行时源码与 FFS 同属 AW。DAA/SMA 为独立工程，均不依赖 backend 进程内轮询 PLC。
+ - 旧布局的根 `tools/` 已退出当前仓库结构。项目级独立工具不默认导入后端、数据库或 `.env`。
+ - `contracts/` 是根目录 Core 跨运行时公开合同中心；源码版本由 Git refs 固定，不建立实体 `release/` 源码目录。
+@@ -87,20 +87,20 @@ STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运
+ - 普通业务数据列默认支持通过拖拽表头列边界调整宽度，同时设置合理的最小列宽；表格总宽度超出容器时允许横向滚动，避免内容被强行挤压。
+ - 选择框、序号、操作等特殊功能列可根据交互需要固定宽度，作为默认可拖拽规则的例外。
+ - 业务数据表至少保留一列可扩展的数据列，如名称、标识或备注。列宽合计小于容器时，由弹性列分配剩余空间，表头和数据行均铺满至右缘。拖拽和恢复列宽后仍须保留此行为。
+-- 业务表格设有操作列时，将其放在最右侧并固定在表格右缘。操作列按表头和当前页最宽的可见按钮组定宽，居中排列，默认左右各留约 16 px。剩余宽度由弹性数据列吸收。横向滚动时，操作列及其按钮保持可见、可操作。`platform-world/frontend-javascript/` 复用 [TableActionColumn](platform-world/frontend-javascript/src/components/common/TableActionColumn.vue)。
++- 业务表格设有操作列时，将其放在最右侧并固定在表格右缘。操作列按表头和当前页最宽的可见按钮组定宽，居中排列，默认左右各留约 16 px。剩余宽度由弹性数据列吸收。横向滚动时，操作列及其按钮保持可见、可操作。`platform-world/frontend-javascript/` 的 Element Plus 现行页复用 [TableActionColumn](platform-world/frontend-javascript/src/components/common/TableActionColumn.vue)。两个已定义的 Ant 变体保持表头居中，行内按钮组靠右。
+ - 用户调整后的列宽应在翻页、筛选、数据刷新及页面切换时保留，并在页面重新加载或应用重启后恢复。
+ - 列宽作为本机界面偏好保存，按应用、页面/表格及稳定字段标识隔离，不使用翻译后的字段标题作为存储键；不写入业务数据或业务配置版本，跨设备同步另立范围。
+ - 每张表提供“重置列宽”入口，清除当前表的本机列宽偏好并恢复默认布局。按钮提示使用“恢复默认列宽”。列结构变化时，失效的偏好回退到默认值。
+-- 拖拽、列宽记忆和恢复默认通过公共表格组件或公共列宽工具统一提供，页面不重复实现同一套机制。维保字段管理页复用公共列宽存取工具，操作靠右及表头上方重置按[维保字段管理 Ant Design Vue 试点](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)验收。
++- 拖拽、列宽记忆和恢复默认通过公共表格组件或公共列宽工具统一提供，页面不重复实现同一套机制。两个 Ant 变体复用公共列宽存取工具，表头上方的重置入口及固定操作列按[维保字段管理](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)与[任务质量](platform-world/frontend-javascript/DESIGN.zh-CN.md#任务质量-ant-design-vue-变体)各自变体验收。
+ 
+ ## 9. 业务弹窗布局与验收
+ 
+ 本节适用于 `platform-world/frontend-javascript/` 中新建或调整的业务弹窗。现有弹窗随所属任务逐步对齐。
+ 
+-- 遵循[前端设计基线的弹窗布局](platform-world/frontend-javascript/DESIGN.zh-CN.md#弹窗布局)，以计划／实绩列表和本地字段管理的在用弹窗为参考。常规详情、查看、新增和编辑采用紧凑三段式布局，复用 `standard-form-dialog` 与 `compact-form-dialog`。
++- 遵循[前端设计基线的弹窗布局](platform-world/frontend-javascript/DESIGN.zh-CN.md#弹窗布局)，以计划／实绩列表和本地字段管理的在用弹窗为参考。常规详情、查看、新增和编辑采用紧凑三段式布局，Element Plus 存量页复用 `standard-form-dialog` 与 `compact-form-dialog`，维保字段管理与任务质量使用其页面宿主中的 Ant Modal。
+ - 标题靠左，与页面主卡标题同级。标题、正文和页脚的左右边距对齐，正文按业务含义分组。内容超长时正文独立滚动，标题和页脚保持可见、可操作。
+-- 页脚操作统一右对齐。纯查看使用只读展示，页脚只放「关闭」。新增和编辑使用公共 `ActionButton`，页脚放「取消」和主操作「保存」。维保字段管理页的页脚及浮层组件采用[维保字段管理 Ant Design Vue 试点](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)的局部实现。
+-- 所有业务弹窗（含确认弹窗）都必须开启点击遮罩关闭。点击弹窗外部等同于「关闭」或「取消」，不提交表单，也不执行待确认操作。新增或调整弹窗时一并验证此行为。
++- 页脚操作统一右对齐。纯查看使用只读展示，页脚只放「关闭」。新增和编辑的页脚放「取消」和主操作「保存」。Element Plus 存量页用公共 `ActionButton`，两个 Ant 变体用局部 Ant Button 与页面浮层宿主。
++- 所有业务弹窗（含确认弹窗）都必须开启点击遮罩关闭。弹窗可关闭时，点击弹窗外部等同于「关闭」或「取消」，不提交表单，也不执行待确认操作。新增或调整弹窗时一并验证此行为。
+ - 交付前在浏览器按 PC 和平板横屏两个尺寸验收，覆盖浅色和深色主题。优先使用现场设备的实际浏览器可视区，设备未确定时用 PC `1440 × 900`、平板横屏 `1024 × 768`，单位为 CSS 像素。核对标题和页脚是否始终可达、正文能否独立滚动，以及字段、按钮有无截断或重叠。手机窄屏和平板竖屏在有明确使用场景时纳入验收。
+ 
+ ## 10. 业务列表卡片布局
+@@ -111,4 +111,4 @@ STD 交接或 BACKFILL 回填时先更新所属任务文档；三个模式均运
+ - 标题、筛选、表格和分页使用一致的横向边距。简短的时间或筛选口径放在标题旁的帮助入口。
+ - `platform-world/frontend-javascript/` 新建或调整的复选框统一采用 [设计基线中的小方框样式](platform-world/frontend-javascript/DESIGN.zh-CN.md#业务列表卡片)。表格选择列的表头和行复选框均居中，选中记录时高亮整行，包括固定列。表单及表格内用于编辑布尔字段的复选框只显示控件自身的状态。
+ - 筛选区按卡片可用宽度成组换行。查询和重置优先与末组筛选同排，按钮成组靠右，并与筛选控件底边对齐。
+-- 列表采用分页时，在主卡内紧跟表格，从表格左边缘依次排列总条数、每页条数选择和翻页控件。空列表也保留这一组控件。维保字段管理页采用[维保字段管理 Ant Design Vue 试点](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)的总条数、翻页、每页条数顺序。
++- 列表采用分页时，在主卡内紧跟表格，从表格左边缘依次排列总条数、每页条数选择和翻页控件。空列表也保留这一组控件。[维保字段管理](platform-world/frontend-javascript/DESIGN.zh-CN.md#维保字段管理-ant-design-vue-试点)与[任务质量](platform-world/frontend-javascript/DESIGN.zh-CN.md#任务质量-ant-design-vue-变体)采用总条数、翻页、每页条数顺序。
+diff --git a/CODE_INDEX.md b/CODE_INDEX.md
+index b69fe97..275fddb 100644
+--- a/CODE_INDEX.md
++++ b/CODE_INDEX.md
+@@ -115,6 +115,7 @@ source topology or important entrypoints change.
+ - `platform-world/frontend-javascript/src/utils/tableColumnWidths.js` — shared local column-width preferences keyed by table and field.
+ - `platform-world/frontend-javascript/src/components/common/ClientPaginatedTable.vue` — shared client-side pagination for already-loaded table rows, including empty results and scope changes.
+ - `platform-world/frontend-javascript/src/components/common/TableActionColumn.vue` — shared right-pinned action column sized to the widest visible button group or header.
++- `platform-world/frontend-javascript/src/components/common/usePwAntPage.js` — PW theme tokens, locale, and page-owned popup host shared by QualityList and the maintenance field pilot.
+ - `platform-world/frontend-javascript/src/config/systemName.js` — independent bilingual build-time system names and optional login descriptions consumed through global i18n.
+ - `platform-world/frontend-javascript/src/App.vue` — root view and reactive system-name browser title.
+ - `platform-world/frontend-javascript/tests/module-registry/system-name.test.mjs` — independent name fallback, optional description and literal-text i18n contracts.
+@@ -396,7 +397,8 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
+ - `platform-world/backend-python/app/quality/{domain.py,models/results.py,schemas/results.py}` — independent result tables, typed fields, and validation.
+ - `platform-world/backend-python/app/quality/{api,services,crud}/results.py` — quality read/write routes, permissions, configuration revisions, manual creation, and transactional partial writes.
+ - `platform-world/backend-python/alembic/versions/20261123_1500_f0a2b4c6d8e1_quality_results.py` — guarded two-table forward migration and initial field configuration.
+-- `platform-world/frontend-javascript/src/app/quality/views/results/` and `views/local-fields/index.vue` — task results, manual creation, and administrator field management.
++- `platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue` — lazy Ant task quality results, manual creation, and editing via the shared PW Ant theme and popup bridge.
++- `platform-world/frontend-javascript/src/app/quality/views/local-fields/index.vue` — administrator field management.
+ - `platform-world/frontend-javascript/src/app/quality/views/control/index.vue` — hidden legacy link compatibility through the quality list route guard.
+ - `platform-world/backend-python/app/quality/api/routes.py` — SPC endpoints retained after retiring legacy inspection and defect APIs.
+ - `platform-world/frontend-javascript/src/app/quality/components/QualityFieldForm.vue` — editor for local field definitions and link text.
+@@ -417,6 +419,6 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
+ - `platform-world/backend-python/app/maintenance/api/records.py` and `api/machine_auth.py` own the user and machine APIs.
+ - `platform-world/backend-python/app/maintenance/models/records.py` owns stop, fault and field definitions. `services/records.py` applies per-type validation and storage.
+ - `platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue` implements the three lists and dialogs.
+-- `platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue` manages per-type field definitions in the lazy-loaded Ant Design Vue pilot.
+-- `platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js` maps PW theme tokens and locale to the page’s Ant Design Vue provider.
++- `platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue` manages per-type field definitions in the lazy-loaded Ant pilot and obtains its popup host from the shared PW bridge.
++- `platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js` adapts the shared PW Ant bridge with the maintenance pilot’s existing prefix and popup namespace.
+ - `platform-world/frontend-javascript/src/components/shell/loginTopbarTransition.js` transfers the measured login capsule bounds once to the authenticated top bar.
+diff --git a/platform-world/frontend-javascript/DESIGN.md b/platform-world/frontend-javascript/DESIGN.md
+index 7c7230c..95a6032 100644
+--- a/platform-world/frontend-javascript/DESIGN.md
++++ b/platform-world/frontend-javascript/DESIGN.md
+@@ -15,7 +15,7 @@ Use this baseline when designing or refactoring Core workspaces in `frontend-js`
+ | Subtle selection | `#E4F2F6` | `#1E3B43` |
+ | Focus ring | `#00738A` | `#88DFEC` |
+ 
+-- Use the shared theme tokens for Element Plus and map them through the page-local Ant Design Vue provider. Measure foreground against the rendered surface, including translucent layers. Ordinary enabled text must reach 4.5:1. Actionable icons and focus indicators must reach 3:1 against adjacent colors.
++- Element Plus and Ant Design Vue share the PW theme tokens. Ant Design Vue 4.2.6 is used on two lazy routes, Maintenance Field Management and Task Quality. The two pages use the [shared theme and locale bridge](src/components/common/usePwAntPage.js) with distinct prefixes and popup hosts. The authenticated shell and other existing routes retain their Element Plus integration. Measure foreground against the rendered surface, including translucent layers. Ordinary enabled text must reach 4.5:1. Actionable icons and focus indicators must reach 3:1 against adjacent colors.
+ - Use the shared theme background and a 32 px sign-in shell. Group the existing logo, name and optional description vertically in the left area and place the form to the right. Stack the brand above the form on narrower screens and allow vertical scrolling. Wrap long names and descriptions, including unbroken strings. The sign-in shell has no separate decorative blocks.
+ - Center three equal horizontal lines in the 40 × 40 px navigation button. Share the clock, moon theme toggle, fullscreen and language buttons in that order across both shells. Center the three tool labels or icons within 44 × 44 px circles. The Chinese UI offers `EN`, and the English UI offers `中`. Keep keyboard focus visible.
+ - After successful credentials navigate to an authorized default page, expand only the top bar surface leftward for about 420 ms from the measured sign-in capsule width, using the same viewport right edge. Fade in the navigation, breadcrumb and account area with the expansion. The tools and page layout stay at their normal size. The transition runs once per successful sign-in and respects reduced motion by showing the final layout immediately.
+@@ -41,27 +41,27 @@ Two-section and three-section layouts describe the vertical order within one mai
+ - Use the same horizontal insets for the card header, filters, table, and pagination. Use a help button beside the title to briefly explain which time field the filter uses and its precision.
+ - Fill the visible table width with the header and data rows. On wide screens, let flexible data columns such as names, identifiers, or notes absorb surplus width so the last column meets the table’s inner right border. When space is limited, preserve the usable minimum column widths and allow horizontal scrolling.
+ - Place the actions column last and pin it to the table’s right edge whenever the table has one. Keep its controls visible and usable during horizontal scrolling. Use an opaque surface in both themes and separate the column from scrolling content with a subtle divider or shadow.
+-- Size the actions column to the wider of its header and the widest visible action group on the current page. Center both and allow about 16 px of space on each side by default. Recalculate the width when language, permissions, or row state change the visible controls. For empty tables, use the header and the component’s minimum width. In narrow containers, use an Actions menu when the button group would crowd out the data. [Shared actions column](src/components/common/TableActionColumn.vue)
++- Size the actions column to the wider of its header and the widest visible action group on the current page. Center both and allow about 16 px of space on each side by default. Recalculate the width when language, permissions, or row state change the visible controls. For empty tables, use the header and the component’s minimum width. In narrow containers, use an Actions menu when the button group would crowd out the data. The two Ant variants align their row actions to the right. [Element Plus actions column](src/components/common/TableActionColumn.vue)
+ - Use a 16 × 16 px square with 3 px corners for checkboxes. Show a clear outline when unchecked, a check mark on a solid primary fill when checked, and a horizontal dash for partial selection in the header. Share the theme styles across forms and tables, with visible keyboard focus and disabled states.
+ - Center header and row selection checkboxes horizontally and vertically in their cells. Tint the entire selected row with a subtle primary color, including pinned columns, so selection stays visible in both themes and on hover. Checkboxes that edit Boolean fields indicate state on the control itself. [Shared styles](src/styles/theme.css) · [Field management selection column](src/app/plan/views/shared-fields/index.vue)
+ - Keep filters and actions on one row when the card has room. When space runs out, wrap the last filter group together with Search and Reset. Align the buttons as a group on the right and align their bottoms with the controls in the same row. Allow further wrapping at the controls’ minimum usable widths.
+ - In a two-row Stop Records toolbar, the first row contains line code, status, source, and shift. Start the second row with stop type and a wider business time range, with Search and Reset on the right.
+-- For paginated lists, place pagination directly after the table within the same main card. Start at the table’s left edge and show the total, page size selector, then Previous, page numbers, and Next. Keep the controls in that position for empty lists, including the page size selector. Disable unavailable navigation at page boundaries.
++- For paginated lists, place pagination directly after the table within the same main card and align it to the table’s left edge. Existing Element Plus pages show the total, page size selector, then Previous/page numbers/Next. The two Ant variants show the total, Previous/page numbers/Next, then the page size selector. Keep the controls in that position for empty lists, including the page size selector. Disable unavailable navigation at page boundaries.
+ - Choose page sizes and the default according to the business needs. The maintenance records lists provide 10, 20, 50, and 100 rows per page, with 20 as the default. [Maintenance records pagination](src/app/maintenance/views/RecordsPage.vue)
+ 
+ ## Card header, status, and actions
+ 
+ - Align the title and any help trigger left. Place a whole-card status on the right, immediately before the action group. Show it when supported by actual card-level facts. Keep record-level status in its row.
+ - Use one visible status summary with text and semantic color. A single status uses a static label. For multiple statuses, summarize the highest-priority item and add a chevron to reveal the details. Prioritize warnings over routine states. Use an opaque neutral theme surface, a thin border, a light shadow, a small “Status details” heading, and divided rows with readable names and values. Support hover, keyboard activation, and tap. Allow dismissal with Escape or an outside click or tap. Keep the summary and its details reachable when the header wraps.
+-- Use text labels by default for header actions, with Refresh last when present. Use the shared large `ActionButton` for header and toolbar actions, and the small `row` variant in a centered `row-actions` group for ordinary table row actions. The current theme uses 40px and 24px heights respectively. Use `table-actions` for page action groups. Primary actions use the theme’s primary fill, and secondary actions use its lower-emphasis style. [Shared ActionButton](src/components/common/ActionButton.vue) · [Theme styles](src/styles/theme.css)
++- Use text labels by default for header actions, with Refresh last when present. Existing Element Plus pages use the shared large `ActionButton` for header and toolbar actions and the small `row` variant in a centered `row-actions` group. The two Ant variants use local Ant Buttons with the same sizes, order, and emphasis. The current theme uses 40px and 24px heights respectively. Use `table-actions` for page action groups. Primary actions use the theme’s primary fill, and secondary actions use its lower-emphasis style. [Shared ActionButton](src/components/common/ActionButton.vue) · [Theme styles](src/styles/theme.css)
+ 
+ ## Tooltip
+ 
+-Use the themed Element Plus Tooltip for short explanations of a term, time convention, or action. Keep essential information visible in the workspace. Anchor title help at `bottom-start` and prefer `top` for short tool-button hints. Allow the floating layer to adjust to available space. Use a focusable, accessibly named trigger and support hover, keyboard focus, and touch access. Escape dismisses the tooltip. Verify the theme and placement in light and dark modes and on narrow screens. [Plan list title and tool-button help](src/app/plan/components/TaskPage.vue)
++Use a themed Tooltip for short explanations of a term, time convention, or action. Existing Element Plus pages use their library’s Tooltip. The Ant variants use local Ant Tooltip instances in their page hosts. Keep essential information visible in the workspace. Anchor title help at `bottom-start` and prefer `top` for short tool-button hints. Allow the floating layer to adjust to available space. Use a focusable, accessibly named trigger and support hover, keyboard focus, and touch access. Escape dismisses the tooltip. Verify the theme and placement in light and dark modes and on narrow screens. [Plan list title and tool-button help](src/app/plan/components/TaskPage.vue)
+ 
+ ## Dialog layout
+ 
+-Use the shared `standard-form-dialog` shell and build the dialog in vertical sections.
++Build dialogs in vertical sections. Existing Element Plus pages use the shared `standard-form-dialog` shell. The Ant variants use Modal in their page hosts. Clicking the mask cancels or closes the dialog under the owning workflow’s rules for saving.
+ 
+ | Dialog | First section | Second section | Third section | Fourth section |
+ | --- | --- | --- | --- | --- |
+@@ -76,7 +76,15 @@ The process-monitoring data-management dialogs for metric-column settings and re
+ 
+ ## Maintenance field management Ant Design Vue pilot
+ 
+-- Maintenance field management (`/maintenance/fields`) is an administrator workspace in the PW JavaScript authenticated shell. The page lazy loads Ant Design Vue 4.2.6 and uses the existing shell, `BaseCard`, project theme, and Chinese and English settings. Dialogs and list popups use page-owned containers. Type options in the dialog appear above its mask and follow the scrolling form. Existing component conventions apply to all other pages.
++- Maintenance field management (`/maintenance/fields`) is an administrator workspace in the PW JavaScript authenticated shell. The page lazy loads Ant Design Vue 4.2.6 and uses the existing shell, `BaseCard`, project theme, and Chinese and English settings. Dialogs and list popups use page-owned containers. Type options in the dialog appear above its mask and follow the scrolling form. Task Quality uses the separate variant below.
+ - Give the switch card and main card the same width. Align the three standalone Stop, Fault, and Maintenance buttons to the left and wrap them in order. The main header shows the selected record type, Add field, then Refresh at the far right. Place Reset column widths immediately above the table on the right, with the Restore default column widths tooltip. Keep it available when the list is empty. Save widths locally by record type and field. Name columns fill surplus width, and wide tables scroll internally.
+ - Place the footer immediately after the table on the same opaque surface as the header. Keep the footer in place during horizontal scrolling. Show the total, Previous/page numbers/Next, then the page size selector. Default to 20 rows and offer 10, 20, 50, and 100. Empty tables retain these controls and disable unavailable navigation. Pin the actions column to the right, center its header, and right-align the row Edit button.
+ - Add and Edit dialogs have a title, an independently scrolling form, and right-aligned Cancel and Save buttons. Clicking the mask or pressing Escape cancels and restores focus. Validation or save failures preserve the draft. Review Chinese and English, light and dark themes, keyboard and touch interaction, pagination and widths, opaque popups and tooltip text contrast, and cleanup after navigation at 1440 × 900 and 1024 × 768 CSS pixels. [Page implementation](src/app/maintenance/views/FieldsPage.vue)
++
++
++## Task Quality Ant Design Vue variant
++
++- Task Quality (`/quality/list`) uses the authenticated shell, sidebar, breadcrumbs, permissions, `BaseCard`, theme, and Chinese and English settings. The page uses Ant Design Vue controls and its own host for date, page size, and help popups. Boolean options track the scrolling dialog body. Navigation removes the page’s popup host. Adjacent quality pages keep their Element Plus controls. [Page implementation](src/app/quality/views/results/QualityList.vue)
++- The single card explains Shanghai time beside the title. Search and Reset wrap with the final filter group and align right. Refresh is the last header action. Reset Column Widths sits just above the table on the right, outside the scrolling region and available for empty results. Data columns use the existing local width preferences. Task number and target absorb surplus space. The opaque actions column remains pinned to the right. Its width follows the header and visible actions, with a centered heading and right-aligned row buttons.
++- The footer follows the table and aligns left. It shows the total, page navigation, and page size, in that order. The default is 20, with 10, 20, 50, and 100 available. Paging, size changes, and filtering use server results. Empty results retain the page size selector. On tablets the card fits the viewport’s available area and wide tables scroll internally.
++- The details footer contains Close. Add and Edit use right-aligned Cancel and Save. Long content scrolls within the dialog. The mask, Escape, and Cancel discard the draft and return focus. Saving keeps the dialog open until the request completes, and a failure preserves the draft and feedback. Check 1440 × 900 and 1024 × 768, both languages and themes, column widths and server paging, keyboard and touch input, popup positioning, and navigation cleanup.
+diff --git a/platform-world/frontend-javascript/DESIGN.zh-CN.md b/platform-world/frontend-javascript/DESIGN.zh-CN.md
+index d7b3b37..78cc1f5 100644
+--- a/platform-world/frontend-javascript/DESIGN.zh-CN.md
++++ b/platform-world/frontend-javascript/DESIGN.zh-CN.md
+@@ -15,7 +15,7 @@
+ | 低强调选中底 | `#E4F2F6` | `#1E3B43` |
+ | 焦点线 | `#00738A` | `#88DFEC` |
+ 
+-- Element Plus 共用公共主题 token，Ant Design Vue 通过试点页私有主题桥接入。按实际叠合背景量测对比度。普通非禁用文字至少 4.5:1，可操作图标与焦点线相对于相邻底色至少 3:1。
++- Element Plus 与 Ant Design Vue 共用 PW 主题 token。Ant Design Vue 4.2.6 的采用范围为维保字段管理和任务质量两条懒加载路由，两页通过 [公共主题及语言桥](src/components/common/usePwAntPage.js) 配置独立的前缀及浮层宿主。认证壳和其他存量路由沿用现行 Element Plus 接入。按实际叠合背景量测对比度。普通非禁用文字至少 4.5:1，可操作图标与焦点线相对于相邻底色至少 3:1。
+ - 登录使用共享主题背景和 32 px 圆角外壳。宽屏左侧将现有 Logo、系统名与可选描述成组垂直居中，右侧放表单。窄屏把品牌移到表单上方，允许纵向滚动。长名称和描述可换行，包括无空格连续文字。登录区取消独立装饰块。
+ - 40 × 40 px 导航按钮内居中显示三条等长横线。两处顶栏依次共用时钟、月亮主题、全屏和语言控件。三个工具的图标或文字在 44 × 44 px 圆按钮内居中。中文界面显示 `EN`，英文界面显示 `中`。键盘焦点清晰可见。
+ - 账号登录成功并进入授权默认页时，顶栏表面以登录胶囊实际宽度为起点，贴同一视口右缘向左展开约 420 ms。导航、面包屑与账号区淡入。工具和内容按正常尺寸布局。每次成功登录只执行一次，减少动态效果时直接显示最终顶栏。
+@@ -41,27 +41,27 @@
+ - 卡头、筛选、表格和分页的横向边距一致。简短的时间口径放在标题旁的帮助入口，说明页面实际使用的时间字段和精度。
+ - 表头和数据行应铺满表格可视区。宽屏下由名称、标识或备注等弹性数据列吸收剩余空间，最后一列右侧与表格内边框对齐。宽度不足时，数据列保留最小可用宽度，表格允许横向滚动。
+ - 表格设有操作列时，将其放在最右侧并固定在表格右缘。横向滚动时，按钮保持可见、可操作。明暗主题均使用实底背景，以细分隔线或轻阴影区分固定列和滚动内容。
+-- 操作列取表头与当前页最宽的可见按钮组两者中的较大宽度，默认左右各留约 16 px，并将表头和按钮组居中。语言、权限或行状态改变可见按钮时，列宽随内容更新。空表按表头及组件最小宽度显示。窄容器中按钮组明显挤占数据区时，可收进「操作」菜单。 [共用操作列组件](src/components/common/TableActionColumn.vue)
++- 操作列取表头与当前页最宽的可见按钮组两者中的较大宽度，默认左右各留约 16 px，并将表头和按钮组居中。语言、权限或行状态改变可见按钮时，列宽随内容更新。空表按表头及组件最小宽度显示。窄容器中按钮组明显挤占数据区时，可收进「操作」菜单。两处 Ant 页面按各自变体在列内将操作组靠右。 [Element Plus 操作列组件](src/components/common/TableActionColumn.vue)
+ - 复选框统一使用 16 × 16 px、3 px 圆角的小方框。未选中时显示清晰边框，选中时使用主题主色实底和对勾，表头部分选中时用短横线。表单和表格共用主题样式，保留可见的键盘焦点和禁用状态。
+ - 表格选择列的表头和行复选框在单元格内水平、垂直居中。选中记录时整行使用浅主色背景，固定列与数据列一致，明暗主题和悬停时均能辨认。用于编辑布尔字段的复选框只更新控件自身的状态。 [公共样式](src/styles/theme.css) · [字段管理选择列](src/app/plan/views/shared-fields/index.vue)
+ - 可用宽度充足时筛选和操作保持一行。宽度不足时让末组筛选与「查询」「重置」一起换行。按钮成组靠右，底边与同排控件对齐。更窄时按控件的最小可用宽度继续换行。
+ - 以停机实绩为例，两行布局的首行是产线编码、状态、来源和班次。次行从左侧排列停机类型和较宽的业务时间范围，右侧放查询和重置。
+-- 列表采用分页时，在同一张主卡内紧跟表格，从表格左边缘依次排列总条数、每页条数选择，以及上一页、页码和下一页。空列表也在相同位置保留控件，含每页条数选择。到达页码边界时禁用不可用的翻页动作。
++- 列表采用分页时，在同一张主卡内紧跟表格，从表格左边缘开始排列。Element Plus 存量页依次显示总条数、每页条数选择、上一页／页码／下一页。两个 Ant 变体依次显示总条数、上一页／页码／下一页、每页条数选择。空列表也在相同位置保留控件，含每页条数选择。到达页码边界时禁用不可用的翻页动作。
+ - 每页条数的档位和默认值按业务需要选择。维保记录列表提供 10、20、50、100 条/页，默认 20 条/页。 [维保记录列表分页](src/app/maintenance/views/RecordsPage.vue)
+ 
+ ## 卡头、状态与操作
+ 
+ - 标题和帮助入口靠左。整卡状态靠右，紧贴按钮组左侧，有实际的整卡状态时才显示。记录级状态留在各自的行内。
+ - 状态摘要只显示一项，以文字和语义色表达。单一状态用静态标签。多项状态时摘要显示优先级最高的一项，并用箭头展开详情。异常状态优先于常规状态。详情使用主题中性色实底、细边框、轻阴影、小号「状态详情」标题和分隔行，状态名称和值应清晰可读。支持悬停、键盘激活和点按，按 Escape 或点按浮层外部可关闭。卡头换行后仍要能访问摘要与详情。
+-- 卡头操作默认用纯文字，有「刷新」时排最右。卡头和工具区用共享大号 `ActionButton`，普通表格行内操作用小号 `row` 按钮，通过 `row-actions` 在操作列居中排布。当前主题高度分别为 40px 和 24px。页面级操作组使用 `table-actions`。主操作用主题主色实底，次要操作用主题的低强调样式。 [共享 ActionButton](src/components/common/ActionButton.vue) · [主题样式](src/styles/theme.css)
++- 卡头操作默认用纯文字，有「刷新」时排最右。Element Plus 存量页在卡头和工具区用共享大号 `ActionButton`，普通表格行内操作用小号 `row` 按钮，通过 `row-actions` 在操作列居中排布。两个 Ant 变体用局部 Ant Button 承接同样的尺寸、顺序和主次语义。当前主题高度分别为 40px 和 24px。页面级操作组使用 `table-actions`。主操作用主题主色实底，次要操作用主题的低强调样式。 [共享 ActionButton](src/components/common/ActionButton.vue) · [主题样式](src/styles/theme.css)
+ 
+ ## Tooltip
+ 
+-用适配主题的 Element Plus Tooltip 简短解释术语、时间口径或动作含义。必要信息直接显示在工作区。标题帮助默认从左下方 `bottom-start` 展开，工具按钮短提示优先向上 `top` 展开，浮层可按可用空间避让。触发项可聚焦且具备可访问名称，支持悬停、键盘聚焦和触屏访问，按 Escape 关闭。检查明暗主题和窄屏下的样式与位置。 [计划列表标题与工具按钮提示](src/app/plan/components/TaskPage.vue)
++用适配主题的 Tooltip 简短解释术语、时间口径或动作含义。存量页用 Element Plus Tooltip，Ant 变体用局部 Ant Tooltip 与其页面宿主。必要信息直接显示在工作区。标题帮助默认从左下方 `bottom-start` 展开，工具按钮短提示优先向上 `top` 展开，浮层可按可用空间避让。触发项可聚焦且具备可访问名称，支持悬停、键盘聚焦和触屏访问，按 Escape 关闭。检查明暗主题和窄屏下的样式与位置。 [计划列表标题与工具按钮提示](src/app/plan/components/TaskPage.vue)
+ 
+ ## 弹窗布局
+ 
+-复用共享 `standard-form-dialog` 外壳，将弹窗从上到下分段。
++将弹窗从上到下分段。Element Plus 存量页复用共享 `standard-form-dialog` 外壳，Ant 变体使用页面宿主中的 Modal。点击遮罩按取消或关闭处理，由所属流程处理保存期间的关闭限制。
+ 
+ | 弹窗 | 第一栏 | 第二栏 | 第三栏 | 第四栏 |
+ | --- | --- | --- | --- | --- |
+@@ -76,7 +76,15 @@
+ 
+ ## 维保字段管理 Ant Design Vue 试点
+ 
+-- 维保字段管理（`/maintenance/fields`）是 PW JavaScript 认证壳中的管理员工作区。该页使用随路由懒加载的 Ant Design Vue 4.2.6，沿用认证壳、`BaseCard`、项目主题和中英文设置。弹窗和列表浮层使用本页容器，弹窗中的类型选项在遮罩上方并随正文滚动定位。其他页面继续沿用现行组件约定。
++- 维保字段管理（`/maintenance/fields`）是 PW JavaScript 认证壳中的管理员工作区。该页使用随路由懒加载的 Ant Design Vue 4.2.6，沿用认证壳、`BaseCard`、项目主题和中英文设置。弹窗和列表浮层使用本页容器，弹窗中的类型选项在遮罩上方并随正文滚动定位。任务质量采用下述独立变体。
+ - 上卡与主卡等宽，停机、故障和保养三个独立按钮靠左，按原顺序换行。主卡卡头依次放当前类型标题、新增字段和最右侧的刷新。表头正上方右端提供「重置列宽」，提示「恢复默认列宽」，空表也可使用。列宽按记录类型和字段保存在本机，名称列补足余量，宽表在内部横滚。
+ - 页脚紧跟表格，和表头使用同系列实底，横滚时留在原位。从左依次为总数、上一页／页码／下一页、每页条数。默认 20，提供 10、20、50、100 档位，空表保留这些控件并禁用不可用的翻页。操作列固定右边，表头居中，行内编辑按钮靠右。
+ - 新增和编辑弹窗分为标题、可独立滚动的表单和右对齐的「取消」「保存」页脚。遮罩和 Escape 取消并恢复焦点，校验或保存失败时保留草稿。使用 1440 × 900 和 1024 × 768 的 CSS 视口复核中英文、明暗主题、键盘和触屏、分页与列宽、浮层实底和提示文字对比度，以及切离后的清理。 [页面实现](src/app/maintenance/views/FieldsPage.vue)
++
++
++## 任务质量 Ant Design Vue 变体
++
++- 任务质量（`/quality/list`）沿用认证壳、侧栏、面包屑、权限、`BaseCard`、主题和中英文设置。页面内使用 Ant Design Vue，日期、页大小与提示附着本页专属宿主。布尔选项随弹窗正文滚动定位，离开页面卸载本页浮层。相邻质量页面沿用 Element Plus。 [页面实现](src/app/quality/views/results/QualityList.vue)
++- 单卡标题旁说明上海时间。查询和重置随末组筛选换行并靠右，卡头刷新放最右。「重置列宽」紧贴表头右侧上方，在横滚区外，空表仍可用。普通列复用本机列宽偏好，任务号和目标列分担容器余量，操作列实底固定右侧。操作列按表头和可见动作组定宽，表头居中，行内操作靠右。
++- 分页靠左紧跟表格，依次为总数、页码导航、每页条数，默认 20 条，提供 10、20、50、100 四档。翻页、改档和筛选由服务端返回结果，空列表保留页大小选择。平板按当前视口内的可用区域收敛卡片，宽表在内部横滚。
++- 详情页脚只放「关闭」。新增和编辑使用右对齐的「取消」「保存」，长正文独立滚动。遮罩、Escape 或取消放弃本次草稿并恢复焦点，保存期间保持弹窗，失败保留草稿及反馈。验收覆盖 1440 × 900 和 1024 × 768、中英文、明暗主题、列宽及服务端分页、键盘和触屏、浮层定位及路由离开清理。
+diff --git a/platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs b/platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs
+index a1c1333..e375db0 100644
+--- a/platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs
++++ b/platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs
+@@ -12,27 +12,43 @@ const source = file => readFile(new URL(root + file, import.meta.url), 'utf8')
+ async function mount(file, api, role = 'admin') {
+   const { descriptor } = parse(await source(file))
+   const executable = compileScript(descriptor, { id: file }).content
+-    .replace(/^import\s+(.+?)\s+from\s+['"](.+?)['"];?$/gm, (_line, binding, key) =>
+-      `const ${binding.replace(/\bas\b/g, ':')} = deps[${JSON.stringify(key)}]`)
++    .replace(/^import\s+(.+?)\s+from\s+['"](.+?)['"];?$/gm, (_line, binding, key) => {
++      const dependency = key.startsWith('ant-design-vue/es/') ? '{}' : `deps[${JSON.stringify(key)}]`
++      return binding.split(/,\s*(?=\{)/).map(part =>
++        `const ${part.replace(/\bas\b/g, ':')} = ${dependency}`).join('\n')
++    })
+     .replace('export default', 'return')
+   const hooks = []
+   const deps = {
+-    vue: { ...vue, onMounted: hook => hooks.push(hook) },
++    vue: { ...vue, onMounted: hook => hooks.push(hook), onBeforeUnmount: () => {} },
+     '@element-plus/icons-vue': { QuestionFilled: {} },
+     'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('en-US') }) },
+     '@/store/user': { useUserStore: () => ({ role }) },
+     '@/utils/tableColumnWidths': { useTableColumnWidths },
+     '@/components/common/ActionButton.vue': {},
+     '@/components/common/BaseCard.vue': {},
++    '@/components/common/usePwAntPage': {
++      usePwAntPage: () => ({ popupHost: vue.ref(null) })
++    },
+     '../../api': api,
+     '../../components/QualityFieldForm.vue': {}
+   }
+   const effect = vue.effectScope()
+-  const state = effect.run(() => new Function('deps', executable)(deps).setup({}, {
+-    expose() {},
+-    emit() {}
+-  }))
+-  const start = async () => { for (const hook of hooks) await hook() }
++  const eventTarget = { addEventListener() {} }
++  const frame = { closest: () => ({}), getBoundingClientRect: () => ({ left: 0 }) }
++  class ResizeObserver {
++    observe() {}
++  }
++  const state = effect.run(() => new Function('deps', 'document', 'window', 'ResizeObserver', 'getComputedStyle', executable)(
++    deps, eventTarget, eventTarget, ResizeObserver, () => ({ paddingRight: '0px' })
++  ).setup({}, { expose() {}, emit() {} }))
++  const start = async () => {
++    if (state.routeFrame) {
++      state.routeFrame.value = frame
++      eventTarget.documentElement = { clientWidth: 1024 }
++    }
++    for (const hook of hooks) await hook()
++  }
+   return { state, start, close: () => effect.stop(), template: descriptor.template.content }
+ }
+ 
+@@ -79,7 +95,8 @@ test('fixed columns preserve date-looking identifiers and format only both times
+     assert.equal(state.formatFixed('createdAt', '2026-11-23T09:00:00.123456+08:00'), '2026-11-23 09:00:00')
+     assert.equal(state.formatFixed('updatedAt', '2026-11-23T09:30:05+08:00'), '2026-11-23 09:30:05')
+     assert.equal(state.formatFixed('targetKey', null), 'quality.results.emptyValue')
+-    assert.match(template, /formatFixed\(key, row\[key\]\)/)
++    assert.match(template, /#bodyCell="\{ column, record: row \}"/)
++    assert.match(template, /formatFixed\(column.key, row\[column.key\]\)/)
+     assert.match(template, /formatFixed\(key, record\[key\]\)/)
+   } finally { component.close() }
+ })
+@@ -150,10 +167,11 @@ test('manual creation submits only touched writable fields and retains a conflic
+     assert.equal(state.canWrite.value, true)
+     assert.deepEqual(state.editableFields.value.map(field => field.name),
+       ['reportUrl', 'defect_count', 'secretNote', 'approved'])
+-    assert.match(template, /:close-on-click-modal="true"/)
++    assert.match(template, /:mask-closable="!saving"/)
++    assert.match(template, /@cancel="closeDialog"/)
+     state.filters.targetKey = 'KeepCase'
+     state.search()
+-    state.openCreate()
++    state.openCreate({ currentTarget: null })
+     assert.deepEqual(Object.keys(state.draft.value), [])
+     state.identity.taskNo = ' duplicate '
+     state.identity.targetKey = 'KeepCase'
+@@ -163,9 +181,8 @@ test('manual creation submits only touched writable fields and retains a conflic
+     const pending = state.submit()
+     assert.equal(state.saving.value, true)
+     await state.submit()
+-    let closed = false
+-    state.beforeClose(() => { closed = true })
+-    assert.equal(closed, false)
++    state.closeDialog()
++    assert.equal(state.dialogOpen.value, true)
+     assert.deepEqual(calls, [{
+       taskNo: 'duplicate', targetKey: 'KeepCase', items: { defect_count: 0, secretNote: '', approved: false },
+     }])
+@@ -192,10 +209,16 @@ test('manual creation submits only touched writable fields and retains a conflic
+     assert.equal(state.dialogOpen.value, false)
+     assert.equal(requests.at(-1).targetKey, 'KeepCase')
+     state.fields.value = []
+-    state.openCreate()
++    state.openCreate({ currentTarget: null })
+     state.identity.taskNo = 'EMPTY'
+     await state.submit()
+     assert.deepEqual(calls.at(-1), { taskNo: 'EMPTY', items: {} })
++    state.openCreate({ currentTarget: null })
++    state.draft.value.approved = false
++    state.closeDialog()
++    assert.equal(state.dialogOpen.value, false)
++    assert.deepEqual(state.draft.value, {})
++    assert.equal(calls.length, 5)
+   } finally { component.close() }
+ })
+ 

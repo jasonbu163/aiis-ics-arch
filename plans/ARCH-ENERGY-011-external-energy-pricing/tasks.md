@@ -95,3 +95,57 @@ Web 继续按既有读、写和管理员依赖访问原有价格路由。三个�
 交 fresh-context Verification。待复验重点为实际匿名 HTTP 及持久层不变，合法偏移边界、Web 权限和两套 OpenAPI 快照。首轮通过的浏览器卡片及其他断言见 [QA1 事实记录](checklist.md)，前端文件字节与首轮一致，Web 路由和两个外部 GET 的实现与首轮一致。正式实现面尚未应用补丁，目标 dev 尚未采用。正式 `.env`、3307、8000/5190、SMA 及部署均未操作。采用阶段仍须确认可信内网隔离。
 
 已回收专用 MySQL 容器、回环端口 53424、tmpfs 和合成 schema，已确认 Uvicorn 53563 监听停止。已回收候选归档 `/private/tmp/arch-energy-011-r1-rework1.Hl4IUO`、测试日志、临时 HTTP 夹具、本地 Git 索引和独立重放目录。保留首轮和返工补丁及摘要作为持久证据。无保留的临时资源。
+
+## PW Python 路径适配 · 2026-12-10
+
+Human Owner 同意在现有 PW Python 目录适配并隔离复验 `ARCH-ENERGY-011 r1`，沿用原接口和计价逻辑。当前基线为 `66c8c5e7fbac7d10f4aa136b0305e6522b32af66`，从该提交的 Git 归档实施。输入为 [QA2 复验记录](checklist.md#第二轮独立复验--2026-12-02)对应的 [r1 返工补丁](candidate-r1-rework1.patch)，SHA-256 `8280c2c66620f7eeba58a47f936b5ed801d6571cd7cc41c7e3a3e2bcc818c211`。历史规格中的 `backend/`、`frontend-js/` 分别对应现行 `platform-world/backend-python/`、`platform-world/frontend-javascript/`。
+
+| 本轮证据 | SHA-256 |
+| --- | --- |
+| [批准的 spec.md](spec.md) | `cbaa584356bac6335c85ec9390acdc2a72cf6e1094a1064634b3a17df7ed66ee` |
+| [candidate-r1-pw-python.patch](candidate-r1-pw-python.patch) | `61d4aa9aca62d9aeccb697d97e13dd067a1d4441aaba466c7a484462da5c89bd` |
+| [candidate-r1-pw-python.sha256.json](candidate-r1-pw-python.sha256.json) | `818799e650d74d25cd9c9e121a8d3333d0cb6ee82047eafb918c082a376ec468` |
+
+路径清单覆盖 16 个文件。逐项映射后，9 个后像与原候选逐字节一致。其中包括两份生产路由、MySQL 聚焦用例以及发布合同的双语正文、OpenAPI 和三个示例。双语 `contracts/README` 在现行前像上应用相同新增段落，并保留既有的 FFS 说明。
+
+| 实际改动文件 | 适配内容 |
+| --- | --- |
+| `platform-world/backend-python/app/energy/api/energy_pricing.py`、`platform-world/backend-python/app/energy/api/routes.py` | 按原候选挂载三个可信内网接口，使用现有时间、金额、精确 JSON 解析和单价事务。原候选中的非法偏移分钟校验一并保留。 |
+| `platform-world/backend-python/tests/test_energy_price_api.py`、`platform-world/backend-python/tests/test_openapi_router_tags.py`、`platform-world/backend-python/tests_mysql/test_energy_pricing_mysql.py` | 保留现行私有合同测试及 `repository_root()` 定位。新增的公开快照测试也使用该工具。MySQL 测试按原候选重放。 |
+| `contracts/published/http-api/energy-pricing-integration-v1/` | 加入原候选的六个合同文件。 |
+| `CODE_INDEX.md`、`contracts/README.md`、`contracts/README.zh-CN.md`、`platform-world/backend-python/app/energy/README.md`、`platform-world/backend-python/app/energy/README.zh-CN.md` | 在现行内容上加入双语合同链接与索引。Energy 模块 README 相对链接按 PW Python 深度调整。 |
+
+单价的 schema、模型、应用服务和持久化逻辑沿用当前源码。补丁范围不含迁移、配置、前端源码或依赖锁文件。
+
+### DEV self-check · PW Python
+
+macOS arm64，Python 3.13.3、uv 0.7.8、FastAPI 0.135.1、SQLAlchemy 2.0.48、pytest 9.0.2。使用正式 `platform-world/backend-python/.venv` 的现有依赖，以 `--offline --no-sync` 复用。归档中 `uv.lock` 和 `pyproject.toml` 与正式源码逐字节相同。从 `env -i` 注入合成设置，候选配置仅取归档中的公开 `.env.example`。无库测试把 MySQL 地址限定为 `127.0.0.1:1`。MySQL 测试经专用实例端口和 UUID 守卫，使用各用例独占的随机 schema。
+
+Docker context `desktop-linux`。普通 sandbox 读取 Docker socket 被拒绝（退出 1）后，自动审查放行只读镜像核对、专用容器及隔离测试。使用缓存镜像 `mysql:8.4.6`，镜像 ID `sha256:869218921e61d6c3c89820955d63cca42971f0e3e6c1e2792247bbd944ebc6e9`。容器名 `arch-energy-011-r1-pw-dev-mysql`，ID `ca41d860198f26e3b8d10df5302b7d8b033acbe7c1163abe056d3cb3c05b1e75`。使用默认 bridge 和 `--pull never --rm`，未创建数据卷或专用网络，`/var/lib/mysql` 只使用 tmpfs。端口为随机发布的 `127.0.0.1:51992`。实测 MySQL `8.4.6`、UUID `de9814c6-f45d-11f1-aac7-b2aa7ba9e1cf`、`+08:00`、`REPEATABLE-READ`。迁移夹具只操作该实例中的合成 schema。
+
+| 自检命令 | 结果 |
+| --- | --- |
+| 正式源码树 `git apply --check --whitespace=error-all plans/ARCH-ENERGY-011-external-energy-pricing/candidate-r1-pw-python.patch` | 退出 0，全部 16 个前像与当前正式源码及基线一致。 |
+| 独立归档 `git apply --whitespace=error-all`、`git apply --reverse --check --whitespace=error-all`，候选 `git diff --check` | 均退出 0，16 个重放后像与清单一致。5 个 Python 文件编译、4 个 JSON 文件解析、19 个新增 Markdown 链接校验通过。 |
+| `uv --no-cache run --offline --no-sync python -m pytest -q -m no_db --tb=short --basetemp=<任务目录>/no-db tests/test_energy_price_api.py tests/test_openapi_router_tags.py -k 'not contains_only and not excludes_disabled and not retired_realtime'` | 退出 0，58 passed、3 deselected，136.16 s。排除仓库全局标签、历史 C2 夹具与退役监控路由三个断言，沿用原候选的聚焦范围。 |
+| `uv --no-cache run --offline --no-sync python -m pytest -q --tb=short --basetemp=<任务目录>/mysql tests_mysql/test_energy_pricing_mysql.py` | 退出 0，6 passed，140.89 s。使用 `OBS010_TEST_PORT`、`OBS010_TEST_UUID`、`OBS010_TEST_PASSWORD` 和 `OBS010_TEST_ACK=ARCH-OBS-010-r1:127.0.0.1:<port>:<uuid>` 的现有隔离夹具。 |
+
+隔离 MySQL 用例经实际 FastAPI 路由的 ASGI 测试入口验证匿名三包、Web 权限、同小时跨入口并发、补录、稀疏历史和 Shanghai 自然日切换。电价现价为 10:10 的 0.85，水价现价为 09:05 的 3.60。09:25 写入仅更新电价，保留 09:05 水价及元数据。四种非法偏移分钟均返回 422，两个公开 GET 及两张小时表保持原值。实际 TCP 与现行 PW 页面浏览器回归交独立 Verification。
+
+### Developer handoff · PW Python
+
+本轮 `developer_handoff` 的唯一候选由上述基线、补丁、逐文件清单及批准规格固定。正式实现面仍待整合，无源码提交。请 fresh-context Verification 从该 SHA 新建隔离归档，重放 16 路径并核对前后像，独立验证 AC01–AC05。使用当前 `platform-world/frontend-javascript/` 的 `/auxiliary/price` 核对首次进入和刷新后的分项记录时间、零价与空价。QA2 是原目录候选的历史证据。
+
+正式 dev 的 MySQL 3307、后端 8000、前端 5190、正式配置、SMA 和外部推送在本轮未操作。目标 dev 仍待正式采用。启用前按 r1 核对部署侧可信内网可达范围，具备访问权的调用方可改写指定项目小时。Human Owner 自行执行后端重启及手动推送数据。
+
+### 临时资源收尾
+
+测试夹具结束后核对专用 MySQL 中剩余的 `obs010_` 随机 schema 数量为 0。按容器 ID 停止后，`docker ps -a` 无匹配，`lsof` 确认 51992 无监听。专用 tmpfs 已随容器回收，默认 bridge 继续由 Docker 共享。已移除 `.local/ARCH-ENERGY-011/dev-pw-r1/` 内的开发与重放归档、临时环境和日志。本轮持久证据由当前任务记录、补丁和清单提供。无保留的 Development 临时资源。
+
+## 本机 dev 源码整合 · 2026-12-10
+
+Human Owner 授权将 [独立复验通过的 ARCH-ENERGY-011 r1 候选](checklist.md#qa3--arch-energy-011-r1--当前-pw-python-布局)应用到正式工作树，并自行重启后端及手动 POST。协调者于上海时间 2026-12-10 在当前正式工作树（HEAD `66c8c5e7fbac7d10f4aa136b0305e6522b32af66`）应用 [PW Python 适配补丁](candidate-r1-pw-python.patch)，SHA-256 `61d4aa9aca62d9aeccb697d97e13dd067a1d4441aaba466c7a484462da5c89bd`。改动已进入正式工作树，尚未提交。
+
+- 应用前，`lsof -nP -iTCP:8000 -sTCP:LISTEN` 退出 1、无监听。补丁、清单及 QA3 对应摘要一致。清单中 16 个前像全部匹配。对该补丁执行 `git apply --check --whitespace=error-all` 和 `git apply --whitespace=error-all`，均退出 0。
+- 应用后，16 个后像全部匹配 [逐路径清单](candidate-r1-pw-python.sha256.json)。使用 PW Python 的现有虚拟环境内存编译 5 个 Python 文件并解析 4 个 JSON 文件，均成功。补丁逆向检查 `git apply --reverse --check --whitespace=error-all` 与按补丁范围执行的 `git diff --check` 均退出 0。8000 再次确认无监听。
+- 目标运行时等待 Human Owner 在 `platform-world/backend-python/` 用 `uv run run.py` 重启，随后核对运行时 OpenAPI 并手动提交。整合过程未操作运行进程、配置或数据库，也未发送业务请求。无临时资源。

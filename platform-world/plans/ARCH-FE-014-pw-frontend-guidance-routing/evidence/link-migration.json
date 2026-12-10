@@ -1,0 +1,35 @@
+{
+  "checklist.md": {
+    "original_sha256": "05dd12d25448b7103448e14bd8bc9614b7ee91542b3c033831f6af06a5aefed4",
+    "linked_sha256": "464a7834f3cd197d2c7fd0a2229bf33b7c6e45568516a952d17177f10ed04bfd",
+    "replacement_character_offsets": [
+      {
+        "at": 2578,
+        "new": "archive-origin/ARCH-FE-014",
+        "old": ".local/ARCH-FE-014"
+      }
+    ]
+  },
+  "spec.md": {
+    "original_sha256": "a46005eb02f08436c38e4b5b8ad54fd9d5a703d5daa611a9a6d737ef98eaa26f",
+    "linked_sha256": "96b0d0dd18c84b742f8ac2e173bed4cfd169728a798e9f6ae2bd016804e5e9e3",
+    "replacement_character_offsets": [
+      {
+        "at": 926,
+        "new": "](evidence/r1-spec.md)",
+        "old": "](../../../.local/ARCH-FE-014/r1/spec.md)"
+      }
+    ]
+  },
+  "tasks.md": {
+    "original_sha256": "1eaec9f5393a2a522a977586c395c903c5fb82fb4cd2b86dc8d9981c6e95fd91",
+    "linked_sha256": "27cc1bb58283210ecc86ad19d4e725d5a2175ba7c97b84b9d797db4d0cf5e49e",
+    "replacement_character_offsets": [
+      {
+        "at": 3923,
+        "new": "archive-origin/ARCH-FE-014",
+        "old": ".local/ARCH-FE-014"
+      }
+    ]
+  }
+}

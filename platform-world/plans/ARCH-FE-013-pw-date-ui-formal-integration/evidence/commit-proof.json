@@ -1,0 +1,58 @@
+{
+  "topbarCommit": "a7c0fddc1ce0e6b0cb4740b94eeedb7944e6c0bb",
+  "topbarParent": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+  "observedOriginMain": "a7c0fddc1ce0e6b0cb4740b94eeedb7944e6c0bb",
+  "topbarCommitFileSHA256": {
+    "platform-world/frontend-javascript/DESIGN.md": "c688c69af7e4ae1e0314ac540a3bbe7befba612d34c24d20a3730bfa10705c68",
+    "platform-world/frontend-javascript/DESIGN.zh-CN.md": "91e5f6f4743e44429510f6bbde38758dcc44c53d0d0a44a64e039e471a7968b9",
+    "platform-world/frontend-javascript/src/components/shell/HeaderUtilityCapsule.vue": "ed19b3cc4395983d26e34da2554e66cfade0f2038703e39a2c73d8f59b9c1b86",
+    "platform-world/frontend-javascript/src/components/shell/loginTopbarTransition.js": "7edf98c74dacde1410cac4b006a1f5b9e57b61b4574206f4eae024406a4b680c",
+    "platform-world/frontend-javascript/src/layouts/MainLayout.vue": "1a2d5fb5eb3aa0e91f134cb115d4fcf31424d3fab3a1722c11e6dad8ed55e6c0",
+    "platform-world/frontend-javascript/src/styles/theme.css": "509e1d4aa8753820a13cc8783282d5e0f705754db9eff3e05ea81c21fbd51959"
+  },
+  "topbarMatchesReviewedPWReference": true,
+  "archFe013FrozenProductVerified": 25,
+  "archFe013FilesMatchingTopbarParent": 20,
+  "laterChangesToArchivedPaths": {
+    "platform-world/frontend-javascript/DESIGN.md": {
+      "parent": "9bb0ad0952b2a752080da34f80acee7b6de75c93653269036eaf6d40cb94847a",
+      "current": "c688c69af7e4ae1e0314ac540a3bbe7befba612d34c24d20a3730bfa10705c68",
+      "accepted": "9bb0ad0952b2a752080da34f80acee7b6de75c93653269036eaf6d40cb94847a"
+    },
+    "platform-world/frontend-javascript/DESIGN.zh-CN.md": {
+      "parent": "2a8de9669ab45548ec8a3760e7924acf200c3fd85e8dfa33079e7d03b980e72a",
+      "current": "91e5f6f4743e44429510f6bbde38758dcc44c53d0d0a44a64e039e471a7968b9",
+      "accepted": "2a8de9669ab45548ec8a3760e7924acf200c3fd85e8dfa33079e7d03b980e72a"
+    },
+    "platform-world/frontend-javascript/src/app/acquisition-data/views/history/index.vue": {
+      "parent": "1c6daf10094debdd943bf0808b092e5911904406220eba938c3fd9668835d5e2",
+      "current": "1c6daf10094debdd943bf0808b092e5911904406220eba938c3fd9668835d5e2",
+      "accepted": "9e9e8eade32049437463b1b22dcde8c04acddddf44374e30945953305baac4eb"
+    },
+    "platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue": {
+      "parent": "111df6c3d046cdf05e1b2ff87d5700222d949bda22c7a0182f7a9625dff522d7",
+      "current": "111df6c3d046cdf05e1b2ff87d5700222d949bda22c7a0182f7a9625dff522d7",
+      "accepted": "248bac75758b5816ff06b310ae9b4783975b1d6663aa40f7b37713c2f31314d2"
+    },
+    "platform-world/frontend-javascript/src/app/energy/views/price.vue": {
+      "parent": "f1ebad26003fcae290b46b3cde25b0726e16c0bf64381c381f63144768912c5a",
+      "current": "f1ebad26003fcae290b46b3cde25b0726e16c0bf64381c381f63144768912c5a",
+      "accepted": "d8847127646fe27b7fb779c48a5ccfeca4c4ec859a090f66c6d5a84434811a53"
+    },
+    "platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue": {
+      "parent": "253303ad06f558914eb45dbc17447070219615c3e71e9a0110765416e29b204f",
+      "current": "253303ad06f558914eb45dbc17447070219615c3e71e9a0110765416e29b204f",
+      "accepted": "f133001e82f830922e238f6ba3eab56371ee268005f1d0f16eae0f2fcf0f0222"
+    },
+    "platform-world/frontend-javascript/src/layouts/MainLayout.vue": {
+      "parent": "74933123c783016b83cfb8b0793cba65c2e9dc552271e3c97c1b296dcdab67b8",
+      "current": "1a2d5fb5eb3aa0e91f134cb115d4fcf31424d3fab3a1722c11e6dad8ed55e6c0",
+      "accepted": "74933123c783016b83cfb8b0793cba65c2e9dc552271e3c97c1b296dcdab67b8"
+    },
+    "platform-world/frontend-javascript/tests/module-registry/price-page.test.mjs": {
+      "parent": "6af46fd198619ec5994be02665cd9fc2aa2c358836880d3f7588a9692946c610",
+      "current": "6af46fd198619ec5994be02665cd9fc2aa2c358836880d3f7588a9692946c610",
+      "accepted": "cdde6547a6c44a6ec9a47291d6deb6f631b2b370aefc718db69029188c8d4003"
+    }
+  }
+}

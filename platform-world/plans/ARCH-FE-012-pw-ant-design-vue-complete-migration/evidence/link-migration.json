@@ -1,0 +1,900 @@
+{
+  "checklist.md": {
+    "original_sha256": "91683769b23a331fdfba1b55b43658388cd5ac421f7555b2dde8da901e2456b1",
+    "linked_sha256": "00a1c0dca43bda33664edc186ec406027b32a688c608a31433f55ac61ffd41bc",
+    "replacement_character_offsets": [
+      {
+        "at": 1688,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 1775,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 2355,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 2408,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 2458,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 5193,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 5887,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 5953,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 10022,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 12335,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 14299,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 16809,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 22401,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 24224,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 27185,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 29724,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 31228,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 34415,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 34812,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 37532,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 43221,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 43981,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 45375,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 46363,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 49592,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 53864,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 56689,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 59775,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 60082,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/fixture.mjs)"
+      },
+      {
+        "at": 60867,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 61929,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/build-exact.log)"
+      },
+      {
+        "at": 62347,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/matrix/)"
+      },
+      {
+        "at": 62377,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/r4-controls.log)"
+      },
+      {
+        "at": 62404,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/supplement.log)"
+      },
+      {
+        "at": 63306,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/variants/)"
+      },
+      {
+        "at": 63333,
+        "new": "](evidence/acceptance-summary.json)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/route-chrome.json)"
+      },
+      {
+        "at": 63374,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/cards.log)"
+      },
+      {
+        "at": 63402,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/sidebar-scroll.log)"
+      },
+      {
+        "at": 63838,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/evidence/mutations.json)"
+      },
+      {
+        "at": 63942,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/evidence/concurrency.json)"
+      },
+      {
+        "at": 64415,
+        "new": "](evidence/acceptance-summary.json)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/qa/)"
+      },
+      {
+        "at": 64598,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 64701,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/ui-followup-handoff.md)"
+      },
+      {
+        "at": 64730,
+        "new": "](evidence/acceptance-summary.json)",
+        "old": "](../../../.local/ARCH-FE-012/worktree-retirement.json)"
+      },
+      {
+        "at": 66214,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 67073,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      }
+    ]
+  },
+  "spec.md": {
+    "original_sha256": "ffe486025e4f7109e4028ccf91152d1b1d9820d83fc2eed4e50b7b4841f5c1b0",
+    "linked_sha256": "4165eacab902ba8e558b3f748581c79276c7fd5514948b1e8ec5756605c5ffe5",
+    "replacement_character_offsets": [
+      {
+        "at": 1035,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 1441,
+        "new": "](evidence/r3-frozen.json)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/qa4-rework/source/)"
+      },
+      {
+        "at": 1573,
+        "new": "](evidence/rev3-candidate-fingerprints.json)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/qa4-rework/candidate-fingerprints.json)"
+      },
+      {
+        "at": 1698,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/qa4-rework/candidate-cumulative.patch)"
+      },
+      {
+        "at": 1809,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/qa4-rework/revised-dist/.vite/manifest.json)"
+      },
+      {
+        "at": 2046,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/app/)"
+      },
+      {
+        "at": 2084,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/dist/.vite/manifest.json)"
+      },
+      {
+        "at": 2270,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/ui-followup-handoff.md)"
+      },
+      {
+        "at": 2305,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/dialog-style-audit.md)"
+      },
+      {
+        "at": 2337,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/ui-patterns-and-design-review.md)"
+      },
+      {
+        "at": 2368,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/ui-preview-runtime.csv)"
+      },
+      {
+        "at": 4125,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/dialog-style-evidence/audit.json)"
+      },
+      {
+        "at": 6678,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/qa4-rework/fixture.mjs)"
+      },
+      {
+        "at": 10222,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 14158,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 14850,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/ui-preview-runtime.csv)"
+      },
+      {
+        "at": 15118,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/spec.md)"
+      },
+      {
+        "at": 17174,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 17251,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 18160,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 25028,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 40705,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 61536,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      }
+    ]
+  },
+  "tasks.md": {
+    "original_sha256": "82ce62a407c861c456c70ee65abafc1345489a5674be0f6d0d719e57e8f663c6",
+    "linked_sha256": "fa1d2f4a43320ccd71c1d624a6f05da88d3a97d7dd6eb0bb384dc72d881b085c",
+    "replacement_character_offsets": [
+      {
+        "at": 1143,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 1591,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 1639,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 4107,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 4404,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 5383,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 6161,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 7248,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 8475,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 8969,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 9771,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 10432,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 11102,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 11613,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 12198,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 13028,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 13714,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 14212,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 15005,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 15598,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 16335,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 16848,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 17538,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 18797,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 20108,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 21444,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 22739,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 24483,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 27439,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 28352,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 29055,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 31860,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 33202,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 35740,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 38982,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 41831,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 44154,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/tasks-before-r4.md)"
+      },
+      {
+        "at": 44281,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/source/)"
+      },
+      {
+        "at": 44318,
+        "new": "](evidence/r3-frozen.json)",
+        "old": "](../../../.local/ARCH-FE-012/rev3/qa4-rework/source/)"
+      },
+      {
+        "at": 44596,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/doc-links.log)"
+      },
+      {
+        "at": 44715,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/build.mjs)"
+      },
+      {
+        "at": 44744,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/fixture.mjs)"
+      },
+      {
+        "at": 44930,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/README.md)"
+      },
+      {
+        "at": 45202,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/fingerprints.json)"
+      },
+      {
+        "at": 45308,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/r3-to-r4.patch)"
+      },
+      {
+        "at": 45416,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/formal-to-r4.patch)"
+      },
+      {
+        "at": 45523,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/dist/.vite/manifest.json)"
+      },
+      {
+        "at": 45632,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/compile/.vite/manifest.json)"
+      },
+      {
+        "at": 45737,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/fixture.mjs)"
+      },
+      {
+        "at": 46044,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 46456,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/)"
+      },
+      {
+        "at": 46574,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/route-chrome.json)"
+      },
+      {
+        "at": 46619,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/evidence/final-matrix/)"
+      },
+      {
+        "at": 46691,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/evidence/variants/)"
+      },
+      {
+        "at": 46762,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/evidence/final-affected-variants-stable/)"
+      },
+      {
+        "at": 46833,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/final-controls-stable.log)"
+      },
+      {
+        "at": 47090,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/final-clear-complete.log)"
+      },
+      {
+        "at": 47212,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/final-surface-stable.log)"
+      },
+      {
+        "at": 47286,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/final-scenarios.log)"
+      },
+      {
+        "at": 47385,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/access-browser.log)"
+      },
+      {
+        "at": 47481,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/mutations-r4.log)"
+      },
+      {
+        "at": 47514,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/final-mutations.log)"
+      },
+      {
+        "at": 47605,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/final-concurrency-recheck.log)"
+      },
+      {
+        "at": 47704,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/final-fixture-performance.log)"
+      },
+      {
+        "at": 47731,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/final-fixture-performance-mutations.log)"
+      },
+      {
+        "at": 47780,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/product-checks.log)"
+      },
+      {
+        "at": 47807,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/doc-links.log)"
+      },
+      {
+        "at": 47838,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/artifact-check.log)"
+      },
+      {
+        "at": 48021,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 48217,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 48316,
+        "new": "](evidence/acceptance-summary.json)",
+        "old": "](../../../.local/ARCH-FE-012/worktree-retirement.json)"
+      },
+      {
+        "at": 48357,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/ui-followup-handoff.md)"
+      },
+      {
+        "at": 48397,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 49104,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa1-rework/fixture-before.mjs)"
+      },
+      {
+        "at": 49131,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa1-rework/fingerprints-before.json)"
+      },
+      {
+        "at": 49159,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa1-rework/tasks-before.md)"
+      },
+      {
+        "at": 49217,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/fixture.mjs)"
+      },
+      {
+        "at": 49392,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/fingerprints.json)"
+      },
+      {
+        "at": 49582,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/r4-energy-permissions.mjs)"
+      },
+      {
+        "at": 50123,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa1-rework/energy-permissions.log)"
+      },
+      {
+        "at": 50293,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa1-rework/page-roles.log)"
+      },
+      {
+        "at": 50459,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa1-rework/sample-write.log)"
+      },
+      {
+        "at": 50488,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/evidence/qa1-rework-sample-write.json)"
+      },
+      {
+        "at": 50622,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/fingerprints.py)"
+      },
+      {
+        "at": 50684,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa1-rework/artifact-check.log)"
+      },
+      {
+        "at": 50818,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 51325,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/build.mjs)"
+      },
+      {
+        "at": 51626,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa2-preview/dist/)"
+      },
+      {
+        "at": 51696,
+        "new": "archive-origin/ARCH-FE-012",
+        "old": ".local/ARCH-FE-012"
+      },
+      {
+        "at": 51855,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa2-preview/fingerprints-before.json)"
+      },
+      {
+        "at": 51957,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/fingerprints.json)"
+      },
+      {
+        "at": 52264,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa2-preview/build-before.mjs)"
+      },
+      {
+        "at": 52292,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa2-preview/tasks-before.md)"
+      },
+      {
+        "at": 52620,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa2-preview/artifact-check.log)"
+      },
+      {
+        "at": 52821,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/r4-fast-login.mjs)"
+      },
+      {
+        "at": 52850,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/evidence/qa2-preview/fast-login.log)"
+      },
+      {
+        "at": 52879,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/preview/README.md)"
+      },
+      {
+        "at": 53138,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/direct-date-range/preview-switch.json)"
+      },
+      {
+        "at": 53167,
+        "new": "](evidence/formal-source-receipt.json)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/formal-integration/formal-source-receipt.json)"
+      },
+      {
+        "at": 53368,
+        "new": "](evidence/apply-to-formal-dev.patch)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/formal-integration/apply-to-formal-dev.patch)"
+      },
+      {
+        "at": 53416,
+        "new": "](evidence/acceptance-summary.json)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/formal-integration/formal-verification.json)"
+      },
+      {
+        "at": 53568,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/formal-integration/formal-build.log)"
+      },
+      {
+        "at": 53599,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/formal-integration/formal-unit.log)"
+      },
+      {
+        "at": 53831,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/formal-integration/browser-primary.json)"
+      },
+      {
+        "at": 53862,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/formal-integration/browser-dev.json)"
+      },
+      {
+        "at": 53891,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/formal-integration/browser-build.json)"
+      },
+      {
+        "at": 54216,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-012/rev4/formal-integration/resources.json)"
+      }
+    ]
+  }
+}

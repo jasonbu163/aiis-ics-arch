@@ -1,11 +1,11 @@
 Task ID: ARCH-OBS-005
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
-Handoff: QA2 已通过精确隔离候选，提交 Human Owner 最终验收。正式整合、dev 迁移、服务切换与演示另待确认。
+Handoff: Human Owner 已验收 r1。
 
 # QA1 独立验证 · 2026-11-20
 
@@ -73,3 +73,9 @@ Chrome 验证和锁检查已结束，Uvicorn/Vite 通过 Ctrl-C 收尾，启动�
 - 正式 backend/.venv Python 通过 SQLAlchemy 连接 127.0.0.1:3307 的 industrial_level_2_system，使用 `START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY` 后回滚。MySQL 8.4.6，UUID 摘要前缀 ac2319a3fdc8，唯一 Alembic revision e9f3b5d7c021。首次探针假设会话时区为字面 +08:00，实测为 SYSTEM，改以 NOW 与 UTC_TIMESTAMP 比较确认实际偏移为 480 分钟。全部 64 张现有业务表的 SHOW CREATE TABLE 摘要、行数与排序后的逐行摘要均与切换后指纹一致，涵盖设备、过程、采集及回执。新增登记表为空，七个字段、source_key 主键与 storage_identity 唯一索引符合迁移。
 - httpx 正式回环验证退出 0。健康检查 200，OpenAPI 含四个新合同路径，匿名列登记 401，通过 Vite 代理查询未知来源 404 且错误码符合合同。阅读认证实现后使用既有管理员登录，登记列表为空，设备、过程、能源消费选项、采集选项及最新数据浏览均返回 200。
 - 使用缓存 Playwright 和原生 Chrome，以临时会话登录 5190，访问设备状态的配置管理页并点开“写入登记”，确认表头“来源标识”和“新增”按钮可见，退出 0。浏览器拦截登录之外的非只读请求。lsof/ps 复核 8000 的 run.py PID 75521、子进程 75523 及 5190 的 Vite PID 75570，工作目录分别为正式 backend 和 frontend-js，退出 0。QA 未重启服务，未创建登记或写入样本。真实 dev 的写入行为沿用隔离 QA2 证据。
+
+## Human Owner 最终验收（2026-12-10）
+
+Human Owner 明确回复「验收通过 ARCH-TASK-001 r3、ARCH-TASK-002 r1、ARCH-TASK-005 r3、ARCH-ACQ-005 r1、ARCH-OBS-005 r1、ARCH-OBS-008 r1，按各自已验证范围做 STD 收尾。」本清单据此登记 ARCH-OBS-005 r1 为 `owner_accepted`。正式源码合入、dev 迁移及切换后的在线只读复核通过，写入行为沿用隔离 QA2 证据。终验前清单 SHA-256 为 `051cae8c81fb2b37e47d181cac94b525b8d7553d462ea98f3f2660d30085c318`。
+
+协调者收尾核对：原 dev 切换备份目录 `/private/tmp/arch-obs-005-r1-dev-cutover.HSPN9I` 已不存在，PW maintenance-evidence 与 .local 中也未找到同名归档。原 QA 摘要保留。 未发现该任务的临时监听服务或具名 Docker 资源。本轮未执行清理或查询业务数据。

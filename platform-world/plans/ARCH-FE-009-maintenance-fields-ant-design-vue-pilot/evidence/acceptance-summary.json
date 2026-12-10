@@ -1,0 +1,10 @@
+{
+  "task": "ARCH-FE-009",
+  "acceptance_scope": "维保字段管理单页验收，含工具条、分页和回退复验。",
+  "report_summaries": {
+    "ui-refinement-browser-report.json": {
+      "original_sha256": "aae332b688c1bd55ca229474973d885227d4b4b73f814b722c3c0987cb02d050",
+      "cases_count": 8
+    }
+  }
+}

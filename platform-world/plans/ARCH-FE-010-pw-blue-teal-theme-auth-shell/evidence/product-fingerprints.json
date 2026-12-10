@@ -1,0 +1,111 @@
+{
+  "head": "3a2e4189f5956668872a82ec0741253c91cbe650",
+  "allowedCount": 25,
+  "changed": {
+    "CODE_INDEX.md": {
+      "baseline": "ace92f531470889688c1eade6fd0bfbc765acfaff29826e6daf04502625845bc",
+      "candidate": "3a67057f77660370ccf45b4c40911822469fdf4965cebf07c8c97198dd4418b2"
+    },
+    "platform-world/deployment/README.md": {
+      "baseline": "b50822bc7bde5193b5c231576e731460da714f95b8f585efb920cac7a32fc694",
+      "candidate": "59d8e467a8b7f526dd8514563896b25d8ad0883f549e80e8fbdd1c8eb45aec54"
+    },
+    "platform-world/deployment/README.zh-CN.md": {
+      "baseline": "aaf4908c19822d3ac553e904231af51e270b447b225e974e13c71d7075fe2acf",
+      "candidate": "b6f5af5c6529662e6bc6368a0646a30cf9e5c3b41945efd554524b0de34281f8"
+    },
+    "platform-world/frontend-javascript/DESIGN.md": {
+      "baseline": "4e5678d62345bc63c323b57b4d2c195cc6281da8bcb4b769a79e8fd4fa8d1f46",
+      "candidate": "877da902e3b38b6a7349e8fe8070c5596a16be17c390e2305b1c56ce9ea7f918"
+    },
+    "platform-world/frontend-javascript/DESIGN.zh-CN.md": {
+      "baseline": "c1f1b10a84a094a68fbe3071ae50d64ce53284d10b2ed2282b8416617c502638",
+      "candidate": "eca942b7170a69ecc20b6ce657f5c6283798f04004881f8a9c0f00368dee84bc"
+    },
+    "platform-world/frontend-javascript/README.md": {
+      "baseline": "78b900d498c72d766317423080a398a792b35e86735cf2545d7d841bdb76b482",
+      "candidate": "908e50d5b76e88a6f2d9cfbf072af0b0268ac717358bd962507aa36306c85cd1"
+    },
+    "platform-world/frontend-javascript/README.zh-CN.md": {
+      "baseline": "f0ea84f8093ac3d24439000b987b1a700f0806d7f5a6f5a468722011651cb961",
+      "candidate": "b9560f3b9c5484292de80722602ea5a7581f1d0dfde04d6fa27a57f18e43e861"
+    },
+    "platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue": {
+      "baseline": "1ba2328bde59285e17b8efbb7c2524a5572226fcb25bb91d5fd7632164752727",
+      "candidate": "6968885494a28440369e0ccf36bd75a8e1427f2b8410682a5775be39f4b3420f"
+    },
+    "platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js": {
+      "baseline": "0b3cde9d66f1fc9304c29a99341c309aadc3539ad91a892c8dd24ad5b9e0a816",
+      "candidate": "b518e9b78c4dec532e721f71700a036146ef8fc2eed4300cffc05c6764443494"
+    },
+    "platform-world/frontend-javascript/src/components/FullscreenToggle.vue": {
+      "baseline": "ff14fd06f349588b801ce76ee5abf341e0d1e3658921e9460bc99bdd483cbb35",
+      "candidate": "0098ff3ac63a6b876f482c8b8a990a82c6b2846dea45884ecac1d4963af6478f"
+    },
+    "platform-world/frontend-javascript/src/components/LangSwitch.vue": {
+      "baseline": "821c5c4eed45b81cde1eba72317b862aeb462d2ab54e3eeb5bbaf99d732332ee",
+      "candidate": "04c709aee0dc7dc015a9cc434c1d46d3f8fce33f7dd7fd5c9ca1cfc73f848a1a"
+    },
+    "platform-world/frontend-javascript/src/components/ThemeToggle.vue": {
+      "baseline": "4c7534b4b11484eb163da66e3a83dc3ed6144f71ed19e66670ae21915bea47a0",
+      "candidate": "41861230179dc4b7b9635e99096b487db3b4f45f113159e9486a1e265a35b3cb"
+    },
+    "platform-world/frontend-javascript/src/components/shell/HeaderUtilityCapsule.vue": {
+      "baseline": "a6320fa78ca8cb3b33dbe0254243018f5ac068e7149758a4b3af310aa80fd754",
+      "candidate": "04267f6cd72bf7fcd028209250b9c5c89479be278715270f0b1ade490b5ee576"
+    },
+    "platform-world/frontend-javascript/src/components/shell/loginTopbarTransition.js": {
+      "baseline": null,
+      "candidate": "4f417b57d20bd84e63f8df3986eb418cac95916c0d3d946b52746f7d7701af61"
+    },
+    "platform-world/frontend-javascript/src/config/permissions.js": {
+      "baseline": "62ab8af635366684847d63ba33ea046bba6f31485ca443c639438d0dc0986c03",
+      "candidate": "067906a0cb15d503781930b890ac76a8b940316a6d0308e19ece728133e0dddb"
+    },
+    "platform-world/frontend-javascript/src/layouts/AuthLayout.vue": {
+      "baseline": "38bc8d2a54bed759d2a0c477e6415543df02fc52ea186d71000237c1a7b3cfb6",
+      "candidate": "e8db1b663e6c6fb66693b3d961149024aefff588f1d53cb2bb295f5b3b3a6e27"
+    },
+    "platform-world/frontend-javascript/src/layouts/MainLayout.vue": {
+      "baseline": "18725814aad45e90d34e5f28dbc3e72a589e8d9d84dcbf6a483c4ad47c46838f",
+      "candidate": "36f7c0c1126f016c531148bf762fc4fc4c41a2e794d42a561709a2edd556c1e6"
+    },
+    "platform-world/frontend-javascript/src/locales/en-US/common.json": {
+      "baseline": "fed27dfcf3df19569bc84ea7d3b4b7c7286108d5d16a4f940db998f2f6e03561",
+      "candidate": "189efab7207a937ad8b59f141b28f5559294dd03e05025195cac315452f4bd8e"
+    },
+    "platform-world/frontend-javascript/src/locales/en-US/login.json": {
+      "baseline": "87aa9c31c70158b97db05489de123fa11b423e329dac029fa298898895d74181",
+      "candidate": "b8c7fe677be1d8042cbe2e37c1cad442bf24d995abe8ec9901fe4bfd53c4bd29"
+    },
+    "platform-world/frontend-javascript/src/locales/zh-CN/common.json": {
+      "baseline": "d26fb54396173449bccefb5d5effa1a894fd8ae639dfa2d7bb0c44d83d26abd8",
+      "candidate": "77f0cfeddd3764a40df26829db5e8ae76e606c67d2d1930b5855a51d59164e04"
+    },
+    "platform-world/frontend-javascript/src/locales/zh-CN/login.json": {
+      "baseline": "b622ccaa359644e5f5c52028c7d697f83db62d644042481e24f3fdd98c2b43d8",
+      "candidate": "3732ae9e1826afe3c57ed27e7f300ce9f3e01d8b3226b1e44bd1070548707587"
+    },
+    "platform-world/frontend-javascript/src/pages/login/index.vue": {
+      "baseline": "58c652f01eae0351d690cfd5e603a6b1276aecdafbdd36b8b1fb2f25a729b4ec",
+      "candidate": "b6656e182175f0575580dc778730d96d090d5805c2bbc26be83202f23e382d5b"
+    },
+    "platform-world/frontend-javascript/src/store/theme.js": {
+      "baseline": "52580ee2de2821b3c976906f76e4a192dee99785e7a4da04062c73ce220daaa2",
+      "candidate": "0952ff2395bc06a2700dbc346a5ee7af05cfcafd9e3951bae5b0c71e7741e330"
+    },
+    "platform-world/frontend-javascript/src/styles/theme.css": {
+      "baseline": "93f9bf3f256f2d9d4e0995be969f0e066c7775fe3058ed4d5d921d86e196d0a8",
+      "candidate": "bc3affa0287792f66b8c0a457f83a2d5b54cb206d83fc1d596b978ccd141ffd3"
+    },
+    "platform-world/frontend-javascript/vite.config.js": {
+      "baseline": "044edb00ffb25e51809adb5e9c2058270e2c443cdce6f7e12cdbf70547f9618a",
+      "candidate": "0c5a6e8d7ee2ae7596ee11a0f9b58ca6e9dd45af5bfa53c884a037d49edeb0a2"
+    }
+  },
+  "patchSHA256": "2408df9b9d6e226aafad111f836b25a35d9f0fb2fa6fa2a10101d095707850a5",
+  "guidePreserved": {
+    "platform-world/frontend-javascript/FIELD_SETTINGS_GUIDE.zh-CN.md": null,
+    "platform-world/docs/FIELD_SETTINGS_GUIDE.zh-CN.md": "ece8e135433f434be9d1716c9cd8b1a13d6a226daf6c8779307b555e61435ccf"
+  }
+}

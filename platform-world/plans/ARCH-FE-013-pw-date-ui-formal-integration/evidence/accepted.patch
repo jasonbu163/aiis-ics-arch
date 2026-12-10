@@ -1,0 +1,222 @@
+diff --git a/platform-world/frontend-javascript/src/app/acquisition-data/views/history/index.vue b/platform-world/frontend-javascript/src/app/acquisition-data/views/history/index.vue
+index 30a067f..a10af38 100644
+--- a/platform-world/frontend-javascript/src/app/acquisition-data/views/history/index.vue
++++ b/platform-world/frontend-javascript/src/app/acquisition-data/views/history/index.vue
+@@ -68,7 +68,7 @@
+       <template v-else>
+         <div class="table-scroll">
+           <p v-if="recent" class="recent-hint">{{ $t('acquisition-data.recentHistory') }}</p>
+-          <a-table ref="tableRef" :key="columns.version.value" class="vibe-table pw-table-striped" :data-source="rows" bordered :locale="{ emptyText: $t(state === 'loading' ? 'acquisition-data.loading' : 'acquisition-data.emptyHistory') }" :scroll="{ x: tableWidth }" :loading="state === 'loading'" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
++          <a-table :key="columns.version.value" class="vibe-table pw-table-striped" :data-source="rows" bordered :locale="{ emptyText: $t(state === 'loading' ? 'acquisition-data.loading' : 'acquisition-data.emptyHistory') }" :scroll="{ x: &quot;max-content&quot; }" :loading="state === 'loading'" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+             <a-table-column :width="columns.widths.plcId" :min-width="120" :title="$t('acquisition-data.plc')" data-index="plcId" :ellipsis="true" :resizable="true" />
+             <a-table-column :width="columns.widths.dbNumber" :min-width="80" :title="$t('acquisition-data.db')" data-index="dbNumber" :resizable="true">
+               <template #default="{ record: row }">DB{{ row.dbNumber }}</template>
+@@ -76,11 +76,11 @@
+             <a-table-column :width="columns.widths.sourceType" :min-width="120" :title="$t('acquisition-data.columns.sourceType')" data-index="sourceType" :resizable="true">
+               <template #default="{ record: row }">{{ $t(`acquisition-data.source.${sourceKey(row.sourceType)}`) }}</template>
+             </a-table-column>
+-            <a-table-column :min-width="columnsDefinitions.sampleId.minWidth" :title="$t('acquisition-data.columns.sampleId')" data-index="sampleId" :width="columnWidth('sampleId')" :resizable="true" />
++            <a-table-column :min-width="columnsDefinitions.sampleId.minWidth" :title="$t('acquisition-data.columns.sampleId')" data-index="sampleId" :width="columns.widths.sampleId" :resizable="true" />
+             <a-table-column :width="columns.widths.sampledAt" :min-width="170" :title="$t('acquisition-data.columns.sampledAt')" data-index="sampledAt" :resizable="true">
+               <template #default="{ record: row }"><span :title="row.sampledAt || ''">{{ formatShanghaiDateTime(row.sampledAt) || $t('acquisition-data.missingTime') }}</span></template>
+             </a-table-column>
+-            <a-table-column :min-width="columnsDefinitions.groupId.minWidth" :title="$t('acquisition-data.columns.groupId')" data-index="groupId" :width="columnWidth('groupId')" :resizable="true">
++            <a-table-column :min-width="columnsDefinitions.groupId.minWidth" :title="$t('acquisition-data.columns.groupId')" data-index="groupId" :width="columns.widths.groupId" :resizable="true">
+               <template #default="{ record: row }">{{ row.groupId ?? '—' }}</template>
+             </a-table-column>
+             <a-table-column :width="columns.widths.pointCount" :min-width="90" :title="$t('acquisition-data.columns.pointCount')" data-index="pointCount" :resizable="true" />
+@@ -109,7 +109,6 @@ const { actionWidth, vMeasureAction } = useTableActionColumn()
+ import BaseCard from '@/components/common/BaseCard.vue'
+ import { formatShanghaiDateTime, shanghaiInputToRfc3339 } from '@/utils/date'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+-import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
+ import { getHistory, getHistoryDetail } from '../../api/index'
+ import { useAcquisitionScope, requestStatus, sourceKey } from '../../composables/useAcquisitionScope'
+ import HistoryDetailDialog from './HistoryDetailDialog.vue'
+@@ -121,9 +120,6 @@ const columnsDefinitions = {
+   groupId: { width: 190, minWidth: 120, flexible: true }, pointCount: { width: 110, minWidth: 90 }
+ }
+ const columns = useTableColumnWidths('acquisition-data.history', columnsDefinitions)
+-const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(
+-  () => columns.widths, () => actionWidth(1), ['sampleId', 'groupId']
+-)
+ const range = ref(null)
+ const submitted = ref(null)
+ const recent = computed(() => !submitted.value?.from)
+diff --git a/platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue b/platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue
+index 94f9c87..10df624 100644
+--- a/platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue
++++ b/platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue
+@@ -62,10 +62,10 @@
+                 {{ $t('common.add') }}
+               </ActionButton>
+             </template>
+-            <a-table ref="teamTableRef" class="vibe-table team-table" :data-source="teamInfo" bordered :scroll="{ x: teamTableWidth }" :loading="loading" :pagination="false">
+-              <a-table-column :title="$t('auxiliary.shift.teamName')" data-index="teamName" :width="teamColumnWidth('teamName')" :min-width="90" />
+-              <a-table-column :title="$t('auxiliary.shift.leader')" data-index="leader" :width="teamColumnWidth('leader')" :min-width="90" />
+-              <a-table-column align="right" :title="$t('auxiliary.shift.members')" data-index="members" :width="teamColumnWidth('members')" />
++            <a-table class="vibe-table team-table" :data-source="teamInfo" bordered :scroll="{ x: &quot;max-content&quot; }" :loading="loading" :pagination="false">
++              <a-table-column :title="$t('auxiliary.shift.teamName')" data-index="teamName" :width="90" :min-width="90" />
++              <a-table-column :title="$t('auxiliary.shift.leader')" data-index="leader" :width="90" :min-width="90" />
++              <a-table-column align="right" :title="$t('auxiliary.shift.members')" data-index="members" :width="80" />
+               <a-table-column :title="$t('common.operation')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+                 <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
+                   <div class="row-actions">
+@@ -108,20 +108,20 @@
+             </ActionButton>
+           </template>
+           <div class="table-scroll">
+-            <a-table ref="shiftTableRef" class="vibe-table pw-table-striped" :data-source="shiftList" bordered :scroll="{ x: shiftTableWidth }" :loading="shiftLoading" :pagination="false">
+-              <a-table-column :title="$t('auxiliary.shift.date')" data-index="date" :width="shiftColumnWidth('date')" />
+-              <a-table-column :title="shiftRule.id ? `${$t('auxiliary.shift.dayShift')} (${$t('auxiliary.shift.dayShiftTime')})` : $t('auxiliary.shift.dayShift')" :width="shiftColumnWidth('dayShift')" :min-width="180">
++            <a-table class="vibe-table pw-table-striped" :data-source="shiftList" bordered :scroll="{ x: &quot;max-content&quot; }" :loading="shiftLoading" :pagination="false">
++              <a-table-column :title="$t('auxiliary.shift.date')" data-index="date" :width="130" />
++              <a-table-column :title="shiftRule.id ? `${$t('auxiliary.shift.dayShift')} (${$t('auxiliary.shift.dayShiftTime')})` : $t('auxiliary.shift.dayShift')" :width="180" :min-width="180">
+                 <template #default="{ record: row }">
+                   <a-tag color="success">{{ getTeamName(row.dayLeader) }}</a-tag>
+                 </template>
+               </a-table-column>
+-              <a-table-column :title="shiftRule.id ? `${$t('auxiliary.shift.nightShift')} (${$t('auxiliary.shift.nightShiftTime')})` : $t('auxiliary.shift.nightShift')" :width="shiftColumnWidth('nightShift')" :min-width="180">
++              <a-table-column :title="shiftRule.id ? `${$t('auxiliary.shift.nightShift')} (${$t('auxiliary.shift.nightShiftTime')})` : $t('auxiliary.shift.nightShift')" :width="180" :min-width="180">
+                 <template #default="{ record: row }">
+                   <a-tag color="default">{{ getTeamName(row.nightLeader) }}</a-tag>
+                 </template>
+               </a-table-column>
+-              <a-table-column :title="$t('auxiliary.shift.dayShiftLeader')" data-index="dayLeader" :width="shiftColumnWidth('dayLeader')" />
+-              <a-table-column :title="$t('auxiliary.shift.nightShiftLeader')" data-index="nightLeader" :width="shiftColumnWidth('nightLeader')" />
++              <a-table-column :title="$t('auxiliary.shift.dayShiftLeader')" data-index="dayLeader" :width="130" />
++              <a-table-column :title="$t('auxiliary.shift.nightShiftLeader')" data-index="nightLeader" :width="130" />
+               <a-table-column :title="$t('common.operation')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(2)">
+                 <template #default="{ record: row }"><div v-measure-action="2" class="pw-action-cell">
+                   <div class="row-actions">
+@@ -269,18 +269,9 @@ import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+ const { actionWidth, vMeasureAction } = useTableActionColumn()
+ import BaseCard from '@/components/common/BaseCard.vue'
+ import { useUserStore } from '@/store/user'
+-import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
+ 
+ const { t } = useI18n()
+ const userStore = useUserStore()
+-const teamColumnWidths = { teamName: 90, leader: 90, members: 80 }
+-const { tableRef: teamTableRef, tableWidth: teamTableWidth, columnWidth: teamColumnWidth } = useFittedTableColumns(
+-  () => teamColumnWidths, () => actionWidth(1), ['teamName', 'leader']
+-)
+-const shiftColumnWidths = { date: 130, dayShift: 180, nightShift: 180, dayLeader: 130, nightLeader: 130 }
+-const { tableRef: shiftTableRef, tableWidth: shiftTableWidth, columnWidth: shiftColumnWidth } = useFittedTableColumns(
+-  () => shiftColumnWidths, () => actionWidth(2), ['dayShift', 'nightShift']
+-)
+ 
+ const currentDate = new Date()
+ const selectedMonth = ref(formatLocalDate(currentDate).slice(0, 7))
+diff --git a/platform-world/frontend-javascript/src/app/energy/views/price.vue b/platform-world/frontend-javascript/src/app/energy/views/price.vue
+index 95b5c27..263cd2d 100644
+--- a/platform-world/frontend-javascript/src/app/energy/views/price.vue
++++ b/platform-world/frontend-javascript/src/app/energy/views/price.vue
+@@ -38,14 +38,14 @@
+           </a-tooltip>
+         </div>
+         <ClientPaginatedTable :rows="history" :reset-key="selectedDate || ''" :page-sizes="[10, 20, 24]" v-slot="{ pageRows }">
+-          <a-table ref="tableRef" :key="columns.version.value" row-key="hourStart" class="vibe-table" :data-source="pageRows" bordered :locale="{ emptyText: selectedDate ? t('energy.price.historyEmpty') : t('common.noData') }" :scroll="{ x: tableWidth }" :loading="historyLoading" :pagination="false" @resize-column="(width, column) => resizeHistoryColumn(width, column.width, { property: column.dataIndex })">
++          <a-table :key="columns.version.value" row-key="hourStart" class="vibe-table" :data-source="pageRows" bordered :locale="{ emptyText: selectedDate ? t('energy.price.historyEmpty') : t('common.noData') }" :scroll="{ x: &quot;max-content&quot; }" :loading="historyLoading" :pagination="false" @resize-column="(width, column) => resizeHistoryColumn(width, column.width, { property: column.dataIndex })">
+             <a-table-column :width="columns.widths.hourStart" :min-width="165" :title="t('energy.price.hourStart')" data-index="hourStart" :resizable="true">
+               <template #default="{ record: row }">{{ businessDateTime(row.hourStart).slice(0, 16) }}</template>
+             </a-table-column>
+             <a-table-column v-for="item in historyColumns" :key="item.itemKey" :width="columns.widths[columnKey(item)]" :min-width="150" :title="label(item)" :data-index="columnKey(item)" :resizable="true">
+               <template #default="{ record: row }">{{ displayPrice(valueFor(row, item.itemKey)?.price) }}</template>
+             </a-table-column>
+-            <a-table-column :min-width="columnDefinitions.remark.minWidth" :title="t('energy.price.remark')" data-index="remark" :width="columnWidth('remark')" :resizable="true">
++            <a-table-column :min-width="columnDefinitions.remark.minWidth" :title="t('energy.price.remark')" data-index="remark" :width="columns.widths.remark" :resizable="true">
+               <template #default="{ record: row }">{{ row.remark || '—' }}</template>
+             </a-table-column>
+             <a-table-column :title="t('energy.observation.actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+@@ -129,7 +129,6 @@ const { actionWidth, vMeasureAction } = useTableActionColumn()
+ import BaseCard from '@/components/common/BaseCard.vue'
+ import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+-import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
+ import { currentPrices, hourlyPrices, pricingItems, saveHourlyPrices } from '../api/pricing'
+ import { businessDate, businessDateTime, encodeObservedAt, priceItemName, validPrice } from '../components/energyPricing'
+ 
+@@ -167,10 +166,6 @@ const columnDefinitions = {
+   hourStart: { width: 165, minWidth: 165 }, remark: { width: 220, minWidth: 180 }
+ }
+ const columns = shallowRef(useTableColumnWidths('energy.price.history', columnDefinitions))
+-const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(() => {
+-  const keys = ['hourStart', 'remark', ...historyColumns.value.map(columnKey)]
+-  return Object.fromEntries(keys.map(key => [key, columns.value.widths[key]]))
+-}, () => actionWidth(1), ['remark'])
+ 
+ function resizeHistoryColumn(newWidth, oldWidth, column) {
+   if (column.property === 'remark') {
+diff --git a/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue b/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue
+index 2dc4577..6cb1f50 100644
+--- a/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue
++++ b/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue
+@@ -41,13 +41,13 @@
+       </a-tooltip>
+     </div>
+     <a-alert v-if="failed || columnFailed" type="error" show-icon :closable="false" :message="t('equipment.observation.loadFailed')" />
+-    <a-table ref="tableRef" :key="columns.version.value" :data-source="items" bordered :scroll="{ x: tableWidth }" :loading="loading" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
++    <a-table :key="columns.version.value" :data-source="items" bordered :scroll="{ x: &quot;max-content&quot; }" :loading="loading" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+       <a-table-column :min-width="fixedColumns.id.minWidth" :title="t('equipment.observation.recordId')" data-index="id" :width="columns.widths.id" :resizable="true" />
+       <a-table-column :min-width="fixedColumns.taskNo.minWidth" :title="t('equipment.observation.taskNo')" data-index="taskNo" :width="columns.widths.taskNo" :resizable="true" />
+-      <a-table-column :min-width="fixedColumns.equipmentId.minWidth" :title="t('equipment.observation.deviceOrSource')" data-index="equipmentId" :width="columnWidth('equipmentId')" :resizable="true">
++      <a-table-column :min-width="fixedColumns.equipmentId.minWidth" :title="t('equipment.observation.deviceOrSource')" data-index="equipmentId" :width="columns.widths.equipmentId" :resizable="true">
+         <template #default="{ record: row }">{{ recordSourceLabel(row, row.equipmentId) }}</template>
+       </a-table-column>
+-      <a-table-column :min-width="fixedColumns.groupKeys.minWidth" :title="t('equipment.observation.group')" data-index="groupKeys" :width="columnWidth('groupKeys')" :resizable="true">
++      <a-table-column :min-width="fixedColumns.groupKeys.minWidth" :title="t('equipment.observation.group')" data-index="groupKeys" :width="columns.widths.groupKeys" :resizable="true">
+         <template #default="{ record: row }">{{ row.groupKeys?.join(', ') || '—' }}</template>
+       </a-table-column>
+       <a-table-column :min-width="fixedColumns.observedAt.minWidth" :title="t('equipment.observation.sampledAt')" data-index="observedAt" :width="columns.widths.observedAt" :resizable="true">
+@@ -212,7 +212,6 @@ import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+ const { actionWidth, vMeasureAction } = useTableActionColumn()
+ import { formatShanghaiDateTime, shanghaiInputToRfc3339 } from '@/utils/date'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+-import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
+ import { equipmentOptions, latestList, latestDetail, updateLatest, observationListColumns, updateBinding } from '../../api/observations'
+ import { monitorOptions, historyList, historyDetail, updateHistory } from '@/app/monitor/api/observations'
+ import { metricField, metricTitle as localizedMetricTitle, metricValue, sourceLabel } from './columnModel'
+@@ -223,8 +222,8 @@ const { t, locale } = useI18n()
+ const tr = (key, params) => t(`equipment.observation.${key}`, params)
+ const fixedColumns = {
+   id: { width: 100, minWidth: 80 },
+-  taskNo: { width: 150, minWidth: 120 }, equipmentId: { width: 150, minWidth: 120, flexible: true },
+-  groupKeys: { width: 140, minWidth: 110, flexible: true }, observedAt: { width: 190, minWidth: 170 },
++  taskNo: { width: 150, minWidth: 120 }, equipmentId: { width: 150, minWidth: 120 },
++  groupKeys: { width: 140, minWidth: 110 }, observedAt: { width: 190, minWidth: 170 },
+   quality: { width: 120, minWidth: 110 }, reviewMark: { width: 130, minWidth: 110 }
+ }
+ const metricColumnDefaults = { width: 160, minWidth: 120 }
+@@ -257,11 +256,6 @@ const columnDialog = ref(false)
+ const columnSaving = ref(false)
+ const listColumns = ref([])
+ const visibleColumns = computed(() => listColumns.value.filter(field => field.listVisible))
+-const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(() => {
+-  const keys = Object.keys(fixedColumns).filter(key => key !== 'reviewMark' || isHistory.value)
+-  keys.push(...visibleColumns.value.map(field => metricField(field.metricKey)))
+-  return Object.fromEntries(keys.map(key => [key, columns.value.widths[key]]))
+-}, () => actionWidth(1), ['equipmentId', 'groupKeys'])
+ const columnDraft = ref([])
+ const columnFilters = reactive({ group: '', visibility: '', keyword: '' })
+ const appliedColumnFilters = ref({})
+diff --git a/platform-world/frontend-javascript/tests/module-registry/price-page.test.mjs b/platform-world/frontend-javascript/tests/module-registry/price-page.test.mjs
+index 0a65679..9aaad88 100644
+--- a/platform-world/frontend-javascript/tests/module-registry/price-page.test.mjs
++++ b/platform-world/frontend-javascript/tests/module-registry/price-page.test.mjs
+@@ -4,7 +4,6 @@ import assert from 'node:assert/strict'
+ import { readFile } from 'node:fs/promises'
+ import { parse, compileScript } from 'vue/compiler-sfc'
+ import * as vue from 'vue'
+-import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
+ import { createI18n } from 'vue-i18n'
+ import { useTableColumnWidths } from '../../src/utils/tableColumnWidths.js'
+ import * as priceHelpers from '../../src/app/energy/components/energyPricing.js'
+@@ -36,7 +35,6 @@ function page(api = {}, locale = 'en-US') {
+   const i18n = createI18n({ legacy: false, locale, messages: registry.messages })
+   const component = makeComponent({
+     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+-    '@/utils/useFittedTableColumns': { useFittedTableColumns },
+     '@/components/common/PwPagination.vue': {},
+     vue: { ...vue, onMounted: hook => hooks.push(hook), onBeforeUnmount: hook => unmounts.push(hook) },
+     'vue-i18n': { useI18n: () => i18n.global },

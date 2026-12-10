@@ -1,7 +1,11 @@
 """No-DB OpenAPI tag and route-surface checks for the public Core API."""
 
+import json
+from pathlib import Path
+
 import pytest
 
+from common.project_paths import repository_root
 from core.registrar import create_app
 
 
@@ -68,6 +72,9 @@ def test_energy_swagger_group_and_authentication_labels():
         ("/api/v1/integration/energy/samples", "get"),
         ("/api/v1/integration/energy/task-usage", "get"),
         ("/api/v1/integration/energy/registered-samples", "post"),
+        ("/api/v1/integration/energy/pricing/current", "get"),
+        ("/api/v1/integration/energy/pricing/hours", "get"),
+        ("/api/v1/integration/energy/pricing/hours", "post"),
     }
     assert "/api/v1/integration/energy/registered-samples/v2" not in paths
     assert public <= {(path, method) for path, methods in paths.items() for method in methods}
@@ -89,3 +96,25 @@ def test_energy_swagger_group_and_authentication_labels():
                 scheme = "ObservationMachineBearer" if path.startswith("/api/v1/integration/energy/") else "HTTPBearer"
                 assert operation["security"] == [{scheme: []}]
                 assert operation["summary"].startswith("Management — ") == is_management
+
+
+def test_public_energy_pricing_openapi_matches_published_contract():
+    root = repository_root(Path(__file__).resolve().parents[1])
+    published = root / "contracts/published/http-api/energy-pricing-integration-v1/openapi.json"
+    contract = json.loads(published.read_text())
+    runtime = create_app(testing=True).openapi()
+    prefix = "/api/v1/integration/energy/pricing/"
+    paths = {path: methods for path, methods in runtime["paths"].items() if path.startswith(prefix)}
+    assert {path: set(methods) for path, methods in paths.items()} == {
+        prefix + "current": {"get"},
+        prefix + "hours": {"get", "post"},
+    }
+    assert contract["paths"] == paths
+    for methods in paths.values():
+        for operation in methods.values():
+            assert operation["tags"] == ["Energy"]
+            assert operation["summary"].startswith("Public — ")
+            assert operation["security"] == []
+    assert set(contract["components"]) == {"schemas"}
+    for name, schema in contract["components"]["schemas"].items():
+        assert runtime["components"]["schemas"][name] == schema

@@ -1,0 +1,10 @@
+{
+  "task": "ARCH-FE-011",
+  "acceptance_scope": "维保、任务质量与页壳相关的分阶段迁移，独立返工复验通过。",
+  "report_summaries": {
+    "report.json": {
+      "original_sha256": "c577fcab1d7243d97ccb621dea8c9ff5bea2a3c7453faa2244ecd7f42e9ff394",
+      "record_count": 6
+    }
+  }
+}

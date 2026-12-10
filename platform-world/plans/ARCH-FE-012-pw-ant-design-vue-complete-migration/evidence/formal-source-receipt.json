@@ -1,0 +1,9 @@
+{
+  "source": "platform-world/frontend-javascript",
+  "candidateManifestSha256": "3a501be3e6dad7ccf071b8ab7533123abfe604b56b4a6a961b3adbf163f8e1ef",
+  "patchSha256": "14d7bcf33fc74a10d5aa0acd789c09cc26e735f21ef7f8cab7917a64d84a9407",
+  "appliedPaths": 110,
+  "comparedPaths": 260,
+  "indexPreserved": true,
+  "privateEnvironmentPreserved": true
+}

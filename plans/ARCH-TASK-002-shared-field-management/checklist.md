@@ -1,12 +1,12 @@
 Task ID: ARCH-TASK-002
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
-Handoff: Human Owner final acceptance pending
-Updated: 2026-11-20 Asia/Shanghai
+Handoff: Human Owner 已完成最终验收
+Updated: 2026-12-10 Asia/Shanghai
 
 # 独立验证 QA1
 
@@ -55,3 +55,9 @@ Updated: 2026-11-20 Asia/Shanghai
 - AC09 专属 QA MySQL 8.4.6，初次沙盒回环连接在 setup 失败。放行本机回环后，从任务私有 test.env 加载参数，以相同 pytest 参数执行 `tests_mysql/test_generic_task_shared_batch.py`，13/13 通过，1.55 秒，覆盖两种锁顺序与物理提交前回滚。数据库夹具按测试清理，实例由协调者收尾。
 - AC11 在 frontend-js 运行 `pnpm check:modules`，27 条路由通过；`pnpm build --outDir /private/tmp/task002-qa2-dist --emptyOutDir` 退出 0，有 chunk 大小提示。`pnpm test:modules` 94/97 通过，退出 1，三项失败名称与 QA1 的独立基线完全一致。Python 复查 20 个合同/指南本地链接有效，`git diff --check` 退出 0。当前无本任务阻塞。
 - 本轮 QA 自有资源为 `/private/tmp/task002-qa2-dist`、`/private/tmp/task002-qa2-build.log`、`/private/tmp/task002-qa2-mod.log`，交接后可由协调者清理。此次写入仅本 checklist。
+
+## ARCH-TASK-002 r1 最终验收
+
+2026-12-10（Asia/Shanghai），Human Owner 明确验收通过 ARCH-TASK-002 r1，按已验证范围完成 STD 验收。验收依据为QA2 与其沿用的 QA1 检查覆盖 AC01–AC11，包括隔离浏览器、合成 HTTP 与专属 MySQL。
+
+协调者只读核查确认，本任务命名的 .local 目录及登记的 /private/tmp 路径均已不存在，未发现登记的任务监听端口或匹配任务名称的 Docker 容器、卷、网络，本轮无清理操作。

@@ -22,14 +22,14 @@ Updated: 2026-12-08 Asia/Shanghai
 
 范围限已登记页面的组件、交互和 PW 项目规范，归属 [PW PLAN](../../PLAN.zh-CN.md)。Human Owner 已批准精确 r4 范围，原文见第 8 节。r3 QA5 已通过 AC13–AC20，原记录中的 Human Owner 最终验收仍待定。[r3 完整原文](#9-冻结的-r3-规格原文)和历次证据均保留。
 
-r4 用 55405 对应的 r3 QA5 冻结源码作底本，在 `.local/ARCH-FE-012/rev4/` 的同一套 dev 候选中吸收 55407 已列差异，再按 R15–R17 完成剩余样式调整和项目规范同步。现有 55405 服务与构建保持冻结身份，55407 服务和资料留作审阅对照。最终交一套通过独立 Verification 的 r4 dev 预览。Human Owner 验收通过后，才将累计差异一次合入现有 `platform-world/frontend-javascript/` 主开发目录并复验。
+r4 用 55405 对应的 r3 QA5 冻结源码作底本，在 `archive-origin/ARCH-FE-012/rev4/` 的同一套 dev 候选中吸收 55407 已列差异，再按 R15–R17 完成剩余样式调整和项目规范同步。现有 55405 服务与构建保持冻结身份，55407 服务和资料留作审阅对照。最终交一套通过独立 Verification 的 r4 dev 预览。Human Owner 验收通过后，才将累计差异一次合入现有 `platform-world/frontend-javascript/` 主开发目录并复验。
 
 | 依据 | 身份和用途 |
 | --- | --- |
-| r3 QA5 冻结 | [55405 完整预览](http://127.0.0.1:55405/login?preview=full) · [Development 交接](tasks.md)末节 · [独立验证](checklist.md)末节。实施基线为[冻结源码](../../../.local/ARCH-FE-012/rev3/qa4-rework/source/)。正式 r3 规格 SHA-256 为 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`。 |
-| 冻结与正式改前 | [指纹表](../../../.local/ARCH-FE-012/rev3/qa4-rework/candidate-fingerprints.json) SHA-256 `3b086cd282bbb6f0bbadf7cb55acab93f9ba74ec7ee66adfa151e7066ba6cc3b`。[累计补丁](../../../.local/ARCH-FE-012/rev3/qa4-rework/candidate-cumulative.patch) SHA-256 `35c546e125607418f5617451dd73f0b6af20730a400fa78d63fc8e3bcb517f8a`。[冻结构建 manifest](../../../.local/ARCH-FE-012/rev3/qa4-rework/revised-dist/.vite/manifest.json) SHA-256 `c2ac4fcc190ff558f460783132033108bcec92e1df51f233b7764e74d1642ad6`。本轮只读核对指纹表的正式改前 96 项、冻结源码 96 项和构建 95 个资产均相符。正式改前包含已验收而尚未提交的内容。 |
-| 后续 UI 审阅 | [55407 审阅预览](http://127.0.0.1:55407/login?preview=full) · [试改源码](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/app/) · [试改构建 manifest](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/dist/.vite/manifest.json)。manifest SHA-256 `c585791b32e24df42bfa166888cae3ac1fc9b8f2842a9ec7f1ad96ed8b1e4c00`。两份应用树对照得 9 个不同文件，内容见 R14。审阅版用于差异和视觉对照，r4 的 verdict 以新候选独立验证为准。 |
-| 入口和环境 | [会话交接](../../../.local/ARCH-FE-012/ui-followup-handoff.md) · [106 模式视觉走查](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/dialog-style-audit.md) · [范式和设计审阅](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/ui-patterns-and-design-review.md) · [预览资源清单](../../../.local/ARCH-FE-012/ui-preview-runtime.csv)。55407 的 212 次观测为 106 模式乘两组视口／主题／语言。QA5 的 234 条另计每视口 11 个无活动弹窗或兼容入口，另有写入、浮层及竞态证据。 |
+| r3 QA5 冻结 | [55405 完整预览](http://127.0.0.1:55405/login?preview=full) · [Development 交接](tasks.md)末节 · [独立验证](checklist.md)末节。实施基线为[冻结源码](evidence/r3-frozen.json)。正式 r3 规格 SHA-256 为 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`。 |
+| 冻结与正式改前 | [指纹表](evidence/rev3-candidate-fingerprints.json) SHA-256 `3b086cd282bbb6f0bbadf7cb55acab93f9ba74ec7ee66adfa151e7066ba6cc3b`。[累计补丁](evidence/README.md) SHA-256 `35c546e125607418f5617451dd73f0b6af20730a400fa78d63fc8e3bcb517f8a`。[冻结构建 manifest](evidence/README.md) SHA-256 `c2ac4fcc190ff558f460783132033108bcec92e1df51f233b7764e74d1642ad6`。本轮只读核对指纹表的正式改前 96 项、冻结源码 96 项和构建 95 个资产均相符。正式改前包含已验收而尚未提交的内容。 |
+| 后续 UI 审阅 | [55407 审阅预览](http://127.0.0.1:55407/login?preview=full) · [试改源码](evidence/README.md) · [试改构建 manifest](evidence/README.md)。manifest SHA-256 `c585791b32e24df42bfa166888cae3ac1fc9b8f2842a9ec7f1ad96ed8b1e4c00`。两份应用树对照得 9 个不同文件，内容见 R14。审阅版用于差异和视觉对照，r4 的 verdict 以新候选独立验证为准。 |
+| 入口和环境 | [会话交接](evidence/README.md) · [106 模式视觉走查](evidence/README.md) · [范式和设计审阅](evidence/README.md) · [预览资源清单](evidence/README.md)。55407 的 212 次观测为 106 模式乘两组视口／主题／语言。QA5 的 234 条另计每视口 11 个无活动弹窗或兼容入口，另有写入、浮层及竞态证据。 |
 
 ## 2. 本轮产品需求
 
@@ -57,7 +57,7 @@ r4 用 55405 对应的 r3 QA5 冻结源码作底本，在 `.local/ARCH-FE-012/re
 
 ### R16 · 剩余在用入口和拟定选择
 
-下表沿用 55407 走查截图从 001 开始的编号。[逐入口测量](../../../.local/ARCH-FE-012/rev3/batch-dialog-review/dialog-style-evidence/audit.json)中的 `index` 从 0 开始，截图编号为 `index + 1`。模式定义沿用 r3 §4。
+下表沿用 55407 走查截图从 001 开始的编号。[逐入口测量](evidence/README.md)中的 `index` 从 0 开始，截图编号为 `index + 1`。模式定义沿用 r3 §4。
 
 | 改动 | 入口及拟定选择 |
 | --- | --- |
@@ -78,7 +78,7 @@ r4 用 55405 对应的 r3 QA5 冻结源码作底本，在 `.local/ARCH-FE-012/re
 
 ### R18 · 单入口、可重复的前端合成状态
 
-dev 候选预览用 `VITE_FRONTEND_MOCK_ENABLED=true`，先走现有 [Mock 开关](../../../platform-world/frontend-javascript/src/api/mockMode.js) 和 API facade。已接入入口包括鉴权、系统用户、质量和辅助管理的既有模拟。计划／实绩共享任务、采集、设备状态、过程监控、维保记录与能耗观测／单价的直接 `request` 调用，按实际触达的 URL 和方法从 [r3 同源内存夹具](../../../.local/ARCH-FE-012/rev3/qa4-rework/fixture.mjs) 复用最小响应。已有 facade 模拟若缺渲染 106 模式所需的数据，只在候选的预览覆写内补同名返回。补充数据保存于任务目录，和产品差异分开核对。独立检查可用浏览器请求拦截补失败、时序与边界，Owner 预览以同一个可打开的回环入口和可重复的场景链接／操作提供必要状态。
+dev 候选预览用 `VITE_FRONTEND_MOCK_ENABLED=true`，先走现有 [Mock 开关](../../../platform-world/frontend-javascript/src/api/mockMode.js) 和 API facade。已接入入口包括鉴权、系统用户、质量和辅助管理的既有模拟。计划／实绩共享任务、采集、设备状态、过程监控、维保记录与能耗观测／单价的直接 `request` 调用，按实际触达的 URL 和方法从 [r3 同源内存夹具](evidence/README.md) 复用最小响应。已有 facade 模拟若缺渲染 106 模式所需的数据，只在候选的预览覆写内补同名返回。补充数据保存于任务目录，和产品差异分开核对。独立检查可用浏览器请求拦截补失败、时序与边界，Owner 预览以同一个可打开的回环入口和可重复的场景链接／操作提供必要状态。
 
 现有 `src/api/mock/auth.js` 返回固定诊断 token，r3 同源夹具按其登录生成的 token 查找会话。dev 预览的鉴权 Mock 与 HTTP 补位使用同一个任务内会话。由同源合成登录分配角色和身份，鉴权 Mock 返回既有解包形状，端点按该会话继续校验访问，退出与重新登录按角色隔离，未知身份沿用拒绝。该兼容层属于预览覆写，产品鉴权入口按冻结源码。
 
@@ -104,7 +104,7 @@ dev 候选预览用 `VITE_FRONTEND_MOCK_ENABLED=true`，先走现有 [Mock 开�
 | 双语界面文案 | `src/locales/zh-CN/common.json`、`src/locales/en-US/common.json`。以下模块的 `locales/zh-CN.json`、`locales/en-US.json` 两个精确文件按模块限定为 `src/app/plan`、`src/app/quality`、`src/app/maintenance`、`src/app/acquisition-data`、`src/app/auxiliary`、`src/app/equipment`、`src/app/monitor`、`src/app/energy`。只处理本轮标题、动作、列宽提示与字段可访问名称，优先使用现有键。 |
 | 文档与现有测试 | `DESIGN.md`、`DESIGN.zh-CN.md`、仓库根 `AGENTS.md` 的 R17 各节。需适配模板或补已复现回归时，限 `tests/module-registry/` 下的 `generic-task.test.mjs`、`quality-results.test.mjs`、`acquisition-data.test.mjs`、`shift-rule-empty-state.test.mjs`、`equipment-observation-columns.test.mjs`、`energy-curve-groups.test.mjs`、`energy-write-sources.test.mjs`、`price-page.test.mjs`。保持既有业务断言强度。 |
 
-- 候选实施、Mock 覆写、编译检查、测试脚本、严格补丁往返和独立复验共用 `.local/ARCH-FE-012/rev4/`。用任务目录隔离一套 dev 候选，沿用现有仓库、Git 分支和工作树。合入范围以产品补丁为准。角色交接记录经过批准的源码、编译检查和场景数据的对应关系。
+- 候选实施、Mock 覆写、编译检查、测试脚本、严格补丁往返和独立复验共用 `archive-origin/ARCH-FE-012/rev4/`。用任务目录隔离一套 dev 候选，沿用现有仓库、Git 分支和工作树。合入范围以产品补丁为准。角色交接记录经过批准的源码、编译检查和场景数据的对应关系。
 - 最终验收精确候选后，现有 PW JavaScript 主开发目录只接收通过 Verification 的累计补丁。r3 指纹表内的累计变动包含原包清单、锁文件、已有测试和根 `CODE_INDEX.md` 的已验证迁移差异。r4 产品增量沿用冻结版本的依赖、Vite 入口、页面注册、真实 API 与权限。
 - 本文件记录 r4 精确规格和范围批准，第 9 节保存可按 SHA-256 核验的 r3 原文。Development 和 fresh Verification 各自在其阶段追加 `tasks.md`、`checklist.md`，完整保留既有记录。依据角色事实由协调者机械同步 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md`、`platform-world/plans/README.zh-CN.md` 中该任务的索引行。
 
@@ -134,9 +134,9 @@ Development 在同一套 dev 候选完成 R14–R16 的样式收口及 R17 的�
 ## 7. 范围批准、验收后一次合入及收尾
 
 1. **范围已批准。** Human Owner 于 2026-12-08 批准当前精确 r4 审阅稿。批准原文和身份见第 8 节，Development 按本规格执行。
-2. **完成同一 dev 候选并验收。** 复用现有 Git 分支和工作树，在 `.local/ARCH-FE-012/rev4/` 内实施，只为 r4 使用一个空闲回环展示端口，登记进程、端口和实际启动配置。Development 出具 `developer_handoff`，以源码及场景指纹锁定交接对象。命名 Verification 在 `fork_turns="none"` 的独立上下文核验该交接版本和预览。独立 `qa_passed` 后，将同一套预览、合成账号和可重复场景交 Human Owner 一次最终验收。
+2. **完成同一 dev 候选并验收。** 复用现有 Git 分支和工作树，在 `archive-origin/ARCH-FE-012/rev4/` 内实施，只为 r4 使用一个空闲回环展示端口，登记进程、端口和实际启动配置。Development 出具 `developer_handoff`，以源码及场景指纹锁定交接对象。命名 Verification 在 `fork_turns="none"` 的独立上下文核验该交接版本和预览。独立 `qa_passed` 后，将同一套预览、合成账号和可重复场景交 Human Owner 一次最终验收。
 3. **一次合入主开发目录。** Human Owner 明确验收精确 dev 候选后，核对补丁指纹、改前字节、并行改动及 Git 暂存状态。一次将通过核验的累计差异应用到现有 `platform-world/frontend-javascript/` 开发源码及准写范围内的项目规范。复验该目录的正常 `pnpm dev` 入口，使用任务回环端口和公开合成配置做代表页冒烟。按锁文件核查依赖及既有模块、权限、测试和编译检查，按需在同一任务目录输出检查产物。沿用现有私有配置、服务和数据。路径或依赖冲突导致结果无法证明一致时保留候选和可逆补丁，暂停受影响的合入。若需实际恢复，依据适用授权仅逆转本任务差异。
-4. **保存证据并收尾。** 现有开发服务 `5190`、`8000`、`3307` 继续保留。55405 冻结预览和 55407 审阅预览当前保留作对照。待 r4 最终验收、一次合入及 dev 入口复验完成且关键证据已归档，再按归属和授权收尾 r4 专属资源，并停用届时已无依赖的旧预览。现有资源见[盘点](../../../.local/ARCH-FE-012/ui-preview-runtime.csv)，批准的审阅稿和 r3 原文按第 8、9 节保存，以供追溯。
+4. **保存证据并收尾。** 现有开发服务 `5190`、`8000`、`3307` 继续保留。55405 冻结预览和 55407 审阅预览当前保留作对照。待 r4 最终验收、一次合入及 dev 入口复验完成且关键证据已归档，再按归属和授权收尾 r4 专属资源，并停用届时已无依赖的旧预览。现有资源见[盘点](evidence/README.md)，批准的审阅稿和 r3 原文按第 8、9 节保存，以供追溯。
 
 ## 8. 范围批准与修订记录
 
@@ -144,7 +144,7 @@ Development 在同一套 dev 候选完成 R14–R16 的样式收口及 R17 的�
 | --- | --- |
 | r1／r2 | 原批准、范围和证据入口包含在第 9 节的 r3 原文。 |
 | r3 | 保留原 `owner_approved` 规格和 QA5 `qa_passed` 记录。冻结的 55405 候选继续作对照。 |
-| r4 | 2026-12-08（Asia/Shanghai），Human Owner 在本聊天批准[精确审阅稿](../../../.local/ARCH-FE-012/rev4/spec.md)，SHA-256 为 `01ba3fdb0f3f6498c6103d22cc8bcb58276bb4af2eb73a7a8f638cfeac68da0e`。本[正式规格](spec.md)据此记录 `owner_approved`。 |
+| r4 | 2026-12-08（Asia/Shanghai），Human Owner 在本聊天批准[精确审阅稿](evidence/README.md)，SHA-256 为 `01ba3fdb0f3f6498c6103d22cc8bcb58276bb4af2eb73a7a8f638cfeac68da0e`。本[正式规格](spec.md)据此记录 `owner_approved`。 |
 
 Human Owner 原文
 
@@ -187,7 +187,7 @@ Updated: 2026-12-08 Asia/Shanghai
 
 将两栏／三栏列表主卡、已审阅调试修正和全量弹窗走查放入同一套 PW JavaScript 验收候选。以计划列表的紧凑布局对齐用户管理，保留维保字段管理的独立工作区与已验收交互。以系统用户编辑窗为首验，随后逐个打开第 4 节登记的可达模式。r3 继承 r1／r2 的迁移合同和 AC01–AC12，受本次改动影响的条目在最终 r3 产物复验。r2 的 `qa_passed` 对应历史冻结产物，正式整合仍在候选最终验收之后。 [r2 交接](tasks.md#2026-12-08--arch-fe-012-r2-development-交接) · [r2 独立验证](checklist.md#arch-fe-012-r2-独立-verification--2026-12-08)
 
-本轮 PM 授权范围为只读盘点与本规格。2026-12-08 在正式根只读核对，原 HEAD 为 `3a2e4189f5956668872a82ec0741253c91cbe650`。按冻结指纹确认正式目录 93 个产品路径匹配 before，隔离 worktree 93 个产品路径匹配 after，冻结应用副本内 91 个相关应用路径及 92 个构建文件匹配 r2。改前正式基线包含已经验收但未提交的源码。隔离 worktree 为 `/Users/jason/.codex/worktrees/arch-fe-012-r1/aiis-ics-arch`，对应的应用副本为 `.local/ARCH-FE-012/rev2/frozen/`。55364 为 r2 建置及合成数据对照，55368／55369 为 `.local/ARCH-FE-012/rev2/quick-fill-dev/app/` 的调试参考。PM 对现象的源码判断仅作复现线索。
+本轮 PM 授权范围为只读盘点与本规格。2026-12-08 在正式根只读核对，原 HEAD 为 `3a2e4189f5956668872a82ec0741253c91cbe650`。按冻结指纹确认正式目录 93 个产品路径匹配 before，隔离 worktree 93 个产品路径匹配 after，冻结应用副本内 91 个相关应用路径及 92 个构建文件匹配 r2。改前正式基线包含已经验收但未提交的源码。隔离 worktree 为 `/Users/jason/.codex/worktrees/arch-fe-012-r1/aiis-ics-arch`，对应的应用副本为 `archive-origin/ARCH-FE-012/rev2/frozen/`。55364 为 r2 建置及合成数据对照，55368／55369 为 `archive-origin/ARCH-FE-012/rev2/quick-fill-dev/app/` 的调试参考。PM 对现象的源码判断仅作复现线索。
 
 | r2 对象 | 位置或 SHA-256 |
 | --- | --- |
@@ -197,7 +197,7 @@ Updated: 2026-12-08 Asia/Shanghai
 | 55364 对应冻结 manifest | `rev2/candidate-dist/.vite/manifest.json`，`448a2cc3856670c15fe4e762f182f370e2f7468eabaff2a845a5ae23d98e0d98` |
 | 原始及合成全样本夹具 | `rev2/fixture-r2.mjs`，`b214753844ae6c1227b8b1f3c9985853b02dbebf9e96017aaa9722df6f3270ca`。活跃回环全样本为 `rev2/review-data/fixture-full.mjs`，`edd7f6cb9cca3ad90396a6f421e463987a989d70ad9544009a6ba631e8da110a`，及 `rev2/review-data/full-data.mjs`，`432abb0e3c70ff76c156e81d8daaa1394e06426a45d8d9bc4e0186d3740f1978` |
 
-表中 `rev2/` 以正式仓库的 `.local/ARCH-FE-012/` 为根。原始夹具、全样本、快捷登录和 Mock 空表的历史证据各按其交接范围引用。 [r2 全样本与快捷填充复核](checklist.md#2026-12-08--r2-合成审阅夹具补充-verification)
+表中 `rev2/` 以正式仓库的 `archive-origin/ARCH-FE-012/` 为根。原始夹具、全样本、快捷登录和 Mock 空表的历史证据各按其交接范围引用。 [r2 全样本与快捷填充复核](checklist.md#2026-12-08--r2-合成审阅夹具补充-verification)
 
 ## 2. r3 需求与实施顺序
 
@@ -251,7 +251,7 @@ B1 先验证 R10 三张参考页、R11 调试差异和系统用户编辑的首�
 | 通用双语提示和项目文档 | `src/locales/zh-CN/common.json`、`src/locales/en-US/common.json` 限重置、空态及必要的共用可访问提示，优先用原键。`DESIGN.md`、`DESIGN.zh-CN.md`，以及仓库根 `AGENTS.md` 的 §8–§10、仓库根 `CODE_INDEX.md` 中新共用文件和变更职责。 |
 | 必要的原测试接线与本轮回归断言 | `tests/module-registry/generic-task.test.mjs`、`tests/module-registry/quality-results.test.mjs`、`tests/module-registry/acquisition-data.test.mjs`、`tests/module-registry/shift-rule-empty-state.test.mjs`、`tests/module-registry/equipment-observation-columns.test.mjs`、`tests/module-registry/energy-sampling-groups.test.mjs`、`tests/module-registry/energy-curve-groups.test.mjs`、`tests/module-registry/energy-write-sources.test.mjs`、`tests/module-registry/price-page.test.mjs`。保留原业务执行与断言强度，更新直接受共享导入、模板、Ant 事件或既有 UI 守卫影响的接线。 |
 
-调试复现和合成夹具在 `.local/ARCH-FE-012/rev3/` 任务目录中保存。可生成本轮独立应用及 QA 副本、测试脚本、样例、输出、截图、日志、两份补丁和指纹，任务产物不属于产品路径表。复用既有夹具时复制必要内容并记录原哈希，历史 r2 工作树基线、构建产物、夹具、日志和当前服务身份作为对照保全。
+调试复现和合成夹具在 `archive-origin/ARCH-FE-012/rev3/` 任务目录中保存。可生成本轮独立应用及 QA 副本、测试脚本、样例、输出、截图、日志、两份补丁和指纹，任务产物不属于产品路径表。复用既有夹具时复制必要内容并记录原哈希，历史 r2 工作树基线、构建产物、夹具、日志和当前服务身份作为对照保全。
 
 依赖清单／锁、Vite 产品配置、产品登录和产品 Mock 文件、各 manifest、路由、页面权限、API facade 与业务合同按 r2。已停用路由、历史弹窗、旧 inline 确认、从未接入的设备或业务功能按第 4 节负向核对。范围限 PW JS 和对应消费项目设计规则。后端、真实账号与业务数据、共享模板／skill、AW／AIW、PW TypeScript、Docker、外部发送、Git 提交与远端、现场和发布部署各自另走授权。获批后由 Development、Verification 分别在本任务的 `tasks.md`、`checklist.md` 追加角色事实，保留 r1／r2。后续有权威状态后，由协调者仅同步 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md` 和 `platform-world/plans/README.zh-CN.md` 的本任务索引行。当前 draft 仅交 `spec.md`。
 
@@ -456,7 +456,7 @@ Human Owner 批准原文
 >
 > 复用 Ant 现有分页 locale 及能耗现有语言键，文案接线按 `i18n-workflow`。本范围的产品增量限上述六路径。各调用页、维保字段的独立实现、质量公用浮层桥、全局主题、依赖锁、测试文件、API facade、Registry、权限配置与源码索引取 QA12 字节。共享 skill／模板、其他应用及消费项目、后端、真实账号／业务数据／设备、Git 远端、发布部署和 Docker 操作沿用 r1 排除项。
 >
-> 合成夹具及取证程序归本任务 `.local/ARCH-FE-012/`。沿用现有回环 HTTP 夹具、合成账号、角色配置和 API 入口，在任务目录内提供样本状态，有需要时为测试覆盖提供局部合成响应。产品通过原有 facade 运行，前端 mock 保持关闭。历史预览、补丁、指纹及夹具按 QA12 身份保全。Development 和 Verification 在各自获准阶段续写本 bundle 各自的记录，保留 r1 证据。协调者只同步 PW 双语 PLAN 与双语任务目录的四条既有索引行。
+> 合成夹具及取证程序归本任务 `archive-origin/ARCH-FE-012/`。沿用现有回环 HTTP 夹具、合成账号、角色配置和 API 入口，在任务目录内提供样本状态，有需要时为测试覆盖提供局部合成响应。产品通过原有 facade 运行，前端 mock 保持关闭。历史预览、补丁、指纹及夹具按 QA12 身份保全。Development 和 Verification 在各自获准阶段续写本 bundle 各自的记录，保留 r1 证据。协调者只同步 PW 双语 PLAN 与双语任务目录的四条既有索引行。
 >
 > ## 4. 候选和独立验收
 >
@@ -617,7 +617,7 @@ Human Owner 批准原文
 > >
 > > `r1` 如获明确批准，Development 建立专用 Git worktree。建议逻辑名称 `arch-fe-012-r1`，在 Codex worktree 管理目录下由工具记录实际路径，预期形态 `/Users/jason/.codex/worktrees/<name>/aiis-ics-arch`。若平台支持 worktree 附加，用实际隔离 worktree 关联执行会话。创建时先核对正常工具权限。保存正式工作树当前 HEAD、暂存快照和必要文件的缺失／存在状态及 SHA-256，基线取完整当前 PW JavaScript 源码、依赖、测试和此任务触达的根文档，纳入已验收而未提交文件，保留基线副本。另记录其他任务已存在的改动（含 AW）并保护其字节与暂存状态。隔离 worktree 以该当前源码为改前底本，忽略私有环境配置、已有依赖、缓存和 dist。区分原工作树快照与 ARCH-FE-012 自身差异，候选各批的技术改动均在隔离 worktree 内。有共用旧组件消费者时，在全部切换前维持候选批次可构建。每批先运行对应已有测试、构建和受影响页面的回环检查，记录各路由和共享消费者的结果，再进入下一批。最后一个批次完成全量构建和回归后一次性交接集成候选。
 > >
-> > 基线、合成环境、补丁、报告、浏览器临时程序、数据及产物放在正式仓库根下 `.local/ARCH-FE-012/`，按 Revision／角色标记所属。按项目锁定 Node 22 和 `pnpm@11.11.0`。在隔离环境以可重置的回环 HTTP 合成夹具接现行真实请求入口，设置 `VITE_FRONTEND_MOCK_ENABLED=false`、有效的隔离角色数组和本地 `/api/v1`，阻止碰触真实 API。使用同一套夹具、浏览器条件、可识别的角色和测试数据对比现行基线。独立 Verification 以 fresh context 重建并核验精确指纹，覆盖下表；Development 自检保留每批命令、结果和相应场景。候选预览由实际构建产物和已核验的回环服务提供。
+> > 基线、合成环境、补丁、报告、浏览器临时程序、数据及产物放在正式仓库根下 `archive-origin/ARCH-FE-012/`，按 Revision／角色标记所属。按项目锁定 Node 22 和 `pnpm@11.11.0`。在隔离环境以可重置的回环 HTTP 合成夹具接现行真实请求入口，设置 `VITE_FRONTEND_MOCK_ENABLED=false`、有效的隔离角色数组和本地 `/api/v1`，阻止碰触真实 API。使用同一套夹具、浏览器条件、可识别的角色和测试数据对比现行基线。独立 Verification 以 fresh context 重建并核验精确指纹，覆盖下表；Development 自检保留每批命令、结果和相应场景。候选预览由实际构建产物和已核验的回环服务提供。
 > >
 > > | 验收项 | 独立 Verification 对验收前的集成候选执行 |
 > > | --- | --- |

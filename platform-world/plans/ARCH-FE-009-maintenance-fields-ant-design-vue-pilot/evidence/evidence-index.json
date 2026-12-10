@@ -1,0 +1,16 @@
+{
+  "task": "ARCH-FE-009",
+  "accepted_source_reference": "66c8c5e7fbac7d10f4aa136b0305e6522b32af66",
+  "original_bundle_sha256": "0fd68567e8d346b428b457ac418d35e7784091e0e3aaee514ee1cce7605d4156",
+  "evidence_files_from_previous_archive": {
+    "developer-product.diff": "developer-product.diff",
+    "ui-refinement-product.diff": "ui-refinement-product.diff",
+    "ui-refinement-visual.diff": "ui-refinement-visual.diff",
+    "ui-refinement-source-shas.json": "ui-refinement-source-shas.json",
+    "qa-refinement/ui-refinement-browser-report.json": "acceptance-summary.json",
+    "qa-refinement/screenshots/dialog-1024-dark-en-US.png": "dialog-1024-dark-en-US.png"
+  },
+  "reproduction_snapshots": [
+    "baseline"
+  ]
+}

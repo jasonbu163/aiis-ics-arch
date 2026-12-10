@@ -1,9 +1,9 @@
 Task ID: ARCH-ACQ-005
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: AC01–AC04 独立验证通过，交 Human Owner 最终验收。
+Handoff: Human Owner 已验收 r1。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 
@@ -57,3 +57,9 @@ Human Owner 最终验收待记录。
 ### 资源收尾
 
 协调者确认两个临时目录无进程占用，先解除候选中的依赖符号链接，再回收目录。Verification 只读核实 `/private/tmp/arch-acq005-dev.xJGP5L` 和 `/private/tmp/arch-acq005-qa.CD4bS4zC` 均已移除，正式树的 `backend/.venv/bin/python` 与 `frontend-js/node_modules/vite/package.json` 均存在。
+
+## Human Owner 最终验收（2026-12-10）
+
+Human Owner 明确回复「验收通过 ARCH-TASK-001 r3、ARCH-TASK-002 r1、ARCH-TASK-005 r3、ARCH-ACQ-005 r1、ARCH-OBS-005 r1、ARCH-OBS-008 r1，按各自已验证范围做 STD 收尾。」本清单据此登记 ARCH-ACQ-005 r1 为 `owner_accepted`。dev 环境以合成 PLC 来源验证来源删除、历史查询、API 与浏览器行为。终验前清单 SHA-256 为 `4196052ce7fdcdd55b0d9cc832d7928048b128d94a0b02ce78f73e0c9e42d9e9`。
+
+协调者收尾核对：旧开发及 QA 临时目录均已不存在，与原清退记录一致。 未发现该任务的临时监听服务或具名 Docker 资源。本轮未执行清理或查询业务数据。

@@ -43,9 +43,9 @@ Handoff: r3 QA5 → Human Owner，候选指纹 3b086cd282bbb6f0bbadf7cb55acab93f
 ## 身份及复现
 
 - 完整 spec SHA-256 为 `1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b`，tasks 为 `381bcb7cdaadb149474c11a0024df06d7fb4f32df2956e50b344bb6714a55559`。
-- 候选位于 `/Users/jason/.codex/worktrees/arch-fe-012-r1/aiis-ics-arch`，补丁为 `8c599b583eff0e491e19d09b7af8ea565ccfd6cdbff25a7d8a63a04801e544a4`。逐个比较指纹表中 93 条正式源 before、候选 after SHA-256 及文件是否存在，全部相符。正式目录运行 `git apply --check --whitespace=error-all .local/ARCH-FE-012/candidate.patch` 退出 0。
-- 将候选应用排除 node_modules、dist 后复制到正式根 `.local/ARCH-FE-012/qa-r1/app/`。使用 tasks 中的合成权限和 mock 开关，冻结安装命令 `pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts --registry=https://registry.npmjs.org --store-dir=../../../ARCH-FE-009-r1/pnpm-store` 成功。依次运行 `pnpm check:modules`、`pnpm test:modules`、`pnpm check:access --mode development`、`pnpm check:access --mode production`、`pnpm build --manifest`，退出码均为 0。独立构建与交接产物 manifest 的 SHA-256 同为 `985ef6d24a9f27db228ee1f14e07a21fd72d9c4c7cb3ac3d5ae2895ad5b97b98`。
-- Chrome 通过 127.0.0.1 的 55365 基线和 55364 候选，以同一合成管理员登录。账号写响应和采集记录均为测试夹具，浏览器捕获请求。命令为 `node .local/ARCH-FE-012/qa-r1/business.mjs`、`node .local/ARCH-FE-012/qa-r1/probe.mjs`、`node .local/ARCH-FE-012/qa-r1/roles.mjs`；前者按场景输出结果，第二项以候选缺少按钮超时退出 1，第三项 12 组通过。定位证据在同目录 business.log、action-roles.json 和截图。
+- 候选位于 `/Users/jason/.codex/worktrees/arch-fe-012-r1/aiis-ics-arch`，补丁为 `8c599b583eff0e491e19d09b7af8ea565ccfd6cdbff25a7d8a63a04801e544a4`。逐个比较指纹表中 93 条正式源 before、候选 after SHA-256 及文件是否存在，全部相符。正式目录运行 `git apply --check --whitespace=error-all archive-origin/ARCH-FE-012/candidate.patch` 退出 0。
+- 将候选应用排除 node_modules、dist 后复制到正式根 `archive-origin/ARCH-FE-012/qa-r1/app/`。使用 tasks 中的合成权限和 mock 开关，冻结安装命令 `pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts --registry=https://registry.npmjs.org --store-dir=../../../ARCH-FE-009-r1/pnpm-store` 成功。依次运行 `pnpm check:modules`、`pnpm test:modules`、`pnpm check:access --mode development`、`pnpm check:access --mode production`、`pnpm build --manifest`，退出码均为 0。独立构建与交接产物 manifest 的 SHA-256 同为 `985ef6d24a9f27db228ee1f14e07a21fd72d9c4c7cb3ac3d5ae2895ad5b97b98`。
+- Chrome 通过 127.0.0.1 的 55365 基线和 55364 候选，以同一合成管理员登录。账号写响应和采集记录均为测试夹具，浏览器捕获请求。命令为 `node archive-origin/ARCH-FE-012/qa-r1/business.mjs`、`node archive-origin/ARCH-FE-012/qa-r1/probe.mjs`、`node archive-origin/ARCH-FE-012/qa-r1/roles.mjs`；前者按场景输出结果，第二项以候选缺少按钮超时退出 1，第三项 12 组通过。定位证据在同目录 business.log、action-roles.json 和截图。
 
 ## 阻断项
 
@@ -73,7 +73,7 @@ Handoff: r3 QA5 → Human Owner，候选指纹 3b086cd282bbb6f0bbadf7cb55acab93f
 
 ## 交接及资源
 
-Development 按上述 ID 修复，更新任务事实、候选指纹、各页面差分证据，再交 fresh-context Verification 完整复核 AC01–AC08。正式产品和 5190 未操作。QA 临时 Chrome 进程已关闭。保留正式根 `.local/ARCH-FE-012/qa-r1/` 的隔离应用、依赖、产物、脚本、日志和截图，供本轮问题复现和复审，证据归档及后续验收后由协调者定向清理。使用既有两个回环预览，未新增常驻服务。
+Development 按上述 ID 修复，更新任务事实、候选指纹、各页面差分证据，再交 fresh-context Verification 完整复核 AC01–AC08。正式产品和 5190 未操作。QA 临时 Chrome 进程已关闭。保留正式根 `archive-origin/ARCH-FE-012/qa-r1/` 的隔离应用、依赖、产物、脚本、日志和截图，供本轮问题复现和复审，证据归档及后续验收后由协调者定向清理。使用既有两个回环预览，未新增常驻服务。
 
 ## QA2 独立复核 · 2026-12-07
 
@@ -81,8 +81,8 @@ Development 按上述 ID 修复，更新任务事实、候选指纹、各页面�
 
 ### 精确身份和环境
 
-- macOS、Node 22.19.0、pnpm 11.11.0、Chrome，源工作树及两个回环端口沿用 QA1。spec SHA-256 为 `1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b`，tasks 为 `ef9736d960a9f21f8f449251feddbbe02ee4b69852899cf76d22cde2738eea70`，candidate.patch 为 `7388e18b8635340a3e81f24ef4497718b722aebf3f92a9ac144167dcda99371f`。逐项校验 93 个 before/after 指纹和缺失文件。正式根执行 `git apply --check --whitespace=error-all .local/ARCH-FE-012/candidate.patch` 退出 0。
-- 以下日志与脚本均在正式根 `.local/ARCH-FE-012/qa-r1-rework/`。独立复制 app 后按 QA1 相同参数冻结离线安装，使用 tasks 的 mock 关闭和合成角色数组。依次运行 `pnpm check:modules`、`pnpm test:modules`、开发和生产两种 `pnpm check:access --mode ...`、`pnpm build --manifest` 均退出 0。独立产物与交接 manifest SHA-256 一致，为 `25a77445ddbc675576888ed16dc635bbf8e500b821f84aa7c73339d8fd08acf1`。
+- macOS、Node 22.19.0、pnpm 11.11.0、Chrome，源工作树及两个回环端口沿用 QA1。spec SHA-256 为 `1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b`，tasks 为 `ef9736d960a9f21f8f449251feddbbe02ee4b69852899cf76d22cde2738eea70`，candidate.patch 为 `7388e18b8635340a3e81f24ef4497718b722aebf3f92a9ac144167dcda99371f`。逐项校验 93 个 before/after 指纹和缺失文件。正式根执行 `git apply --check --whitespace=error-all archive-origin/ARCH-FE-012/candidate.patch` 退出 0。
+- 以下日志与脚本均在正式根 `archive-origin/ARCH-FE-012/qa-r1-rework/`。独立复制 app 后按 QA1 相同参数冻结离线安装，使用 tasks 的 mock 关闭和合成角色数组。依次运行 `pnpm check:modules`、`pnpm test:modules`、开发和生产两种 `pnpm check:access --mode ...`、`pnpm build --manifest` 均退出 0。独立产物与交接 manifest SHA-256 一致，为 `25a77445ddbc675576888ed16dc635bbf8e500b821f84aa7c73339d8fd08acf1`。
 - 运行 `node <脚本名>.mjs`。recheck、qa1-business-replay、qa1-copy-replay、mask、action-roles、pc-roles、plan-browser、pagination-shell、quality-business、shift-roles、submit、routes 均完成。mask、submit 和 shift-roles 输出实际状态，退出 0 表示测量完成，产品差分以日志为准。首个 smoke-full 长时间等待，已定向终止，由带等待上限的 routes 完成全量入口扫描。浏览器使用各自的合成会话，所有写入针对回环夹具。
 
 ### 本轮失败
@@ -124,7 +124,7 @@ Development 按 F07–F10 处理并重新提交精确候选、可复现差分及
 
 ### 身份与环境
 
-独立读取交接和源码，使用正式根下 `.local/ARCH-FE-012/qa3/`。五项 SHA-256 均已核实。spec 为 `1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b`。tasks 初次交接为 `70221d9a603286e4479067bcbb3e8a7c7fb8d8e8c63eb55ea5807f270a10dad3`，补述隔离 Vite 冒烟和 Demo SFC 验证后为 `9201e640a9f2340e5efa8972c849ee1cecdefeeb347166f832ef953d395fb9da`。补丁、manifest 和指纹清单依次为 `7377acd2722913d2221d1c33470cff4214fc1573a6393bfcb1a9b6ab85e685d0`、`7cd0bcb87da6a4ddc534acc843838d5d7bcfd32389410cfa8333c6e1502d7151`、`0f94fcf987667fdecc082eb382453cf68aa0a6bcae14a93a1acfae542b31d1f6`。
+独立读取交接和源码，使用正式根下 `archive-origin/ARCH-FE-012/qa3/`。五项 SHA-256 均已核实。spec 为 `1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b`。tasks 初次交接为 `70221d9a603286e4479067bcbb3e8a7c7fb8d8e8c63eb55ea5807f270a10dad3`，补述隔离 Vite 冒烟和 Demo SFC 验证后为 `9201e640a9f2340e5efa8972c849ee1cecdefeeb347166f832ef953d395fb9da`。补丁、manifest 和指纹清单依次为 `7377acd2722913d2221d1c33470cff4214fc1573a6393bfcb1a9b6ab85e685d0`、`7cd0bcb87da6a4ddc534acc843838d5d7bcfd32389410cfa8333c6e1502d7151`、`0f94fcf987667fdecc082eb382453cf68aa0a6bcae14a93a1acfae542b31d1f6`。
 
 | 验收项 | 检查与结果 |
 | --- | --- |
@@ -141,7 +141,7 @@ F07 在 mask 和 controls 中验证空闲遮罩关闭、焦点归还及延迟写
 
 ### Handoff 与资源
 
-Development 处理 F11 后重新交接精确候选，fresh Verification 复验受影响入口并补齐尚未核签的验收项。正式前端和用户 5190 继续使用原有状态，尚未进入 §5。QA Chrome 均已关闭。保留正式根 `.local/ARCH-FE-012/qa3/` 的独立应用副本、依赖、重建产物、反向补丁副本、日志、脚本和截图，用于定位 F11 和复审；证据归档及最终验收后按任务归属清理。
+Development 处理 F11 后重新交接精确候选，fresh Verification 复验受影响入口并补齐尚未核签的验收项。正式前端和用户 5190 继续使用原有状态，尚未进入 §5。QA Chrome 均已关闭。保留正式根 `archive-origin/ARCH-FE-012/qa3/` 的独立应用副本、依赖、重建产物、反向补丁副本、日志、脚本和截图，用于定位 F11 和复审；证据归档及最终验收后按任务归属清理。
 
 ## QA4 独立复核 · 2026-12-07
 
@@ -158,7 +158,7 @@ Development 处理 F11 后重新交接精确候选，fresh Verification 复验�
 
 - macOS、Node 22.19.0、pnpm 11.11.0、Chrome。spec SHA-256 为 `1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b`，tasks 为 `064c9edc8d4ae775c47ee2b4911c09e4132f2dafffb0a79305d3eead5b2d619a`。候选 patch、重建 manifest、指纹清单分别为 `9b5ac23582a32681c332c9893b87f4c32970881b256782621f75eeeb0626a205`、`4b91da806ceefd026f88e41eab58352c499a2165c18c37ef4e557aa8853f12e3`、`c5109d2fe3129c50acd438d2fdf67a2cc6c6d41f53e9fd5239bf0fdfb26850ad`。逐项核对全部 93 个正式改前和候选改后指纹。与 QA3 退回清单相比，差异仅 RecordsPage.vue 和双语 DESIGN。
 - 独立副本 qa4/app 采用 tasks 的合成角色环境、既有离线缓存，运行 `pnpm install --frozen-lockfile --offline --trust-lockfile --ignore-scripts`（registry 和 store-dir 同 tasks）、check:modules、两模式 check:access、test:modules、build --manifest。全部退出 0，134/134 测试通过。正式根 git apply --check --whitespace=error-all 退出 0。隔离 rollback-git 执行 git apply -R 并核对 93 个 before 字节或原先缺失状态，全部通过。首次嵌套目录回退试验未得到完整结果，最终核对使用独立 git init 的副本。
-- 证据均在正式根 `.local/ARCH-FE-012/qa4/`。以 Chrome 新上下文、回环 55365/55364、合成管理员使用真实页面操作。新增测试在浏览器请求边界返回夹具数据、503 和成功响应。records.log 和补充 log2.log 合起来覆盖三个台账 create/edit/delete 及保养 complete，两侧各十个动作；每个动作实际触发失败一次，保留对话框，重试提交相同 body 并成功关窗。business3.log 两侧各四个动作通过，实绩编辑向 /performances/upsert 提交 actual=3.125；从实绩详情补建向 /plans/upsert 另带 backfillExisting=true；表计 POST 保存双语名和 admin/supervisor，PATCH 只含标识、改动名称和角色。各有 503/200 的 method、endpoint 和 body。较早脚本中的定位或夹具失败按最终成功复跑的实际动作核销。
+- 证据均在正式根 `archive-origin/ARCH-FE-012/qa4/`。以 Chrome 新上下文、回环 55365/55364、合成管理员使用真实页面操作。新增测试在浏览器请求边界返回夹具数据、503 和成功响应。records.log 和补充 log2.log 合起来覆盖三个台账 create/edit/delete 及保养 complete，两侧各十个动作；每个动作实际触发失败一次，保留对话框，重试提交相同 body 并成功关窗。business3.log 两侧各四个动作通过，实绩编辑向 /performances/upsert 提交 actual=3.125；从实绩详情补建向 /plans/upsert 另带 backfillExisting=true；表计 POST 保存双语名和 admin/supervisor，PATCH 只含标识、改动名称和角色。各有 503/200 的 method、endpoint 和 body。较早脚本中的定位或夹具失败按最终成功复跑的实际动作核销。
 - `node title-help.mjs` 在三条台账路由、中英、明暗、两种宽度实际测试悬停、Tab/Escape 与触屏，共 72 项通过。最低对比 14.42:1，浮层全部处于视口内。header.mjs 对同矩阵内的帮助和全部卡头操作做 104 次中心点命中及视口检查。action-roles.mjs 的平板 12 组保留中性描边详情、青色编辑、危险色删除。submit、mask、shift-roles、recheck 四个旧回归脚本在本轮候选均退出 0。F03/F04 的按钮、复制与详情证据沿用 QA3 同字节页面和公共组件。retry.log 和 record-width.log 为 F12/F13 的直接复现。
 
 | 验收项 | 本轮判定 |
@@ -184,7 +184,7 @@ Development 修复 F12/F13 后交 fresh-context Verification。复验除两项�
 | --- | --- | --- |
 | F14 · 中 | 在 55365 与 55364 登录合成管理员，打开 `/monitor/observations/admin`。给 `GET /monitor/curve-configs` 返回两条仅标识、enabled 不同的曲线，给指标目录返回空数组。基线两行状态分别显示 `true` 和 `false`，候选两行状态单元格均为空；同一行标识、分类、名称、操作正常。候选 `monitor/views/observations/admin.vue:41` 让 Ant Table 直接渲染布尔值。另有 `equipment/views/observations/admin.vue:60,97` 的设备指标组、卡片配置使用同形列，属源码证据。 | 分别在过程曲线、设备指标组、设备卡片的真实列表上显示并区分两种状态；核对实际布尔值与可读文本相符，检查其他隐式布尔列与动态字段。 |
 
-验证环境为 macOS、Chrome、Node 22.19.0、pnpm 11.11.0。证据目录为正式根 `.local/ARCH-FE-012/qa5/`。本次 spec、tasks、候选补丁、指纹表、独立重建 manifest 的 SHA-256 依次为：
+验证环境为 macOS、Chrome、Node 22.19.0、pnpm 11.11.0。证据目录为正式根 `archive-origin/ARCH-FE-012/qa5/`。本次 spec、tasks、候选补丁、指纹表、独立重建 manifest 的 SHA-256 依次为：
 
 ```text
 1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b
@@ -232,7 +232,7 @@ c08c308360e5aa76dd47d31f6b5a0e3012d156fe13d937d6292ba9b81627c86b
 
 核心命令为 `python3 identity.py`、`pnpm install --frozen-lockfile --offline --trust-lockfile --ignore-scripts`（沿用 FE-009 store 和 npmjs registry）、`pnpm check:modules`、`pnpm check:access --mode development` 与 production、`pnpm test:modules`、`pnpm build --manifest`。浏览器与 HTTP 检查从 qa6 执行 `node status.mjs`、status-baseline、action-roles、routes、role-sweep、demo、suggest、switch-pixels、record-fixture、sampling 与 contracts。首次角色矩阵将无 quality.control 权限的主管误期望为质量列表，依据该页独立 pageId 修订测试，重跑全部 280 个检查通过。
 
-**交接及资源**。Development 修复三个问题后提交新的精确候选，fresh Verification 核对变更、复验上述入口并收口剩余权限及表单证据。正式产品仍为 before 字节，待候选 QA 通过及 Human Owner 一次验收后再进入 §5。所有业务验证限于合成回环，用户 5190 保持原状态。QA 专用临时 Vite 55474–55476、随机 HTTP 端口及本轮浏览器均按脚本结束关闭。保留正式根 .local/ARCH-FE-012/qa6/ 的复现脚本、截图、日志、冻结应用和 rollback 副本，原候选工作树和两侧预览继续用于返工复核；最终验收、正式整合及证据归档后依归属清理。
+**交接及资源**。Development 修复三个问题后提交新的精确候选，fresh Verification 核对变更、复验上述入口并收口剩余权限及表单证据。正式产品仍为 before 字节，待候选 QA 通过及 Human Owner 一次验收后再进入 §5。所有业务验证限于合成回环，用户 5190 保持原状态。QA 专用临时 Vite 55474–55476、随机 HTTP 端口及本轮浏览器均按脚本结束关闭。保留正式根 archive-origin/ARCH-FE-012/qa6/ 的复现脚本、截图、日志、冻结应用和 rollback 副本，原候选工作树和两侧预览继续用于返工复核；最终验收、正式整合及证据归档后依归属清理。
 
 ## QA7 独立复核 · 2026-12-07
 
@@ -249,7 +249,7 @@ c08c308360e5aa76dd47d31f6b5a0e3012d156fe13d937d6292ba9b81627c86b
 | AC06 | F15 复验空框点开、键盘浏览、大小写搜索、选择、清空、切换来源和旧请求迟到均通过；无意外写请求。F17 在 55364 实际夹具的设备快照和过程历史各直达及重载，均显示非空压力列且无控制台错误。F18 证实槽位指标按显示名过滤回归。 |
 | AC07 | 新增两侧真实槽位表单轨迹。通过键选中 KP01 后，POST /api/v1/equipment/metric-slot-bindings 首次 503 保留草稿，重试 200 关闭。两侧成功和失败 body 均为 target=latest、groupKey=G1、slotNo=1、metricKey=KP01、enabled=true。39 项 facade、双时区和分页覆盖见 QA6。其余未实际逐项验证的配置表单、禁止路径仍保留为证据限制。 |
 
-独立证据目录为正式根 `.local/ARCH-FE-012/qa7/`。浏览器通过任务回环 URL 运行 node suggest.mjs、switch.mjs、fixture-check.mjs、action-roles.mjs 和 slot-search.mjs。前四项重放 Development 的复现程序，槽位对照由 QA 单独编写。正式源码仍为改前字节。F18 修复后交 fresh Verification 重验；Human Owner 的整体验收和 §5 正式整合待后续。用户 5190 与真实业务数据均未触达。
+独立证据目录为正式根 `archive-origin/ARCH-FE-012/qa7/`。浏览器通过任务回环 URL 运行 node suggest.mjs、switch.mjs、fixture-check.mjs、action-roles.mjs 和 slot-search.mjs。前四项重放 Development 的复现程序，槽位对照由 QA 单独编写。正式源码仍为改前字节。F18 修复后交 fresh Verification 重验；Human Owner 的整体验收和 §5 正式整合待后续。用户 5190 与真实业务数据均未触达。
 
 本轮 Chrome 及测试会话均已退出。保留 qa7/ 的脚本、日志、截图、冻结构建与逆向副本用于回归对照，既有候选工作树及两侧任务预览仍供返工复核，正式整合复验及证据归档后按归属清理。
 
@@ -277,7 +277,7 @@ c08c308360e5aa76dd47d31f6b5a0e3012d156fe13d937d6292ba9b81627c86b
 
 交接给 Development 修复 F19、F20，并复查相同弹窗的各关闭路径。正式产品仍是冻结基线。候选补丁为 299a21f375fca58f078bbcc4ea9ba082d1daa44c495c9cd778f0c0e2013fa8d1。证据来自任务回环夹具，未触达用户 5190 或真实业务服务。
 
-本轮浏览器、上下文和随机 HTTP 监听均已关闭。保留正式根 .local/ARCH-FE-012/qa8/ 的冻结应用、逆向副本、脚本、日志与截图，既有候选工作树和两个回环预览供返工复验，最终整合复验及证据归档后按所属任务清理。
+本轮浏览器、上下文和随机 HTTP 监听均已关闭。保留正式根 archive-origin/ARCH-FE-012/qa8/ 的冻结应用、逆向副本、脚本、日志与截图，既有候选工作树和两个回环预览供返工复验，最终整合复验及证据归档后按所属任务清理。
 
 ## QA9 独立复核 · 2026-12-07
 
@@ -301,7 +301,7 @@ c08c308360e5aa76dd47d31f6b5a0e3012d156fe13d937d6292ba9b81627c86b
 | AC07 | 通过。独立重放 39 个 facade 在真实回环 HTTP 下的两侧 method/path/query/body、503/200；与表单绑定核对、模块测试、上述实际浏览器提交及 QA3 双时区和分页记录交叉验证。部分配置操作的底层记录使用合成参数，浏览器覆盖代表性表单和专用路径。用户密码字段以存在性核验，未向输出写入字段内容。 |
 | AC08 | 通过。严格正向补丁检查、独立 Git 副本逆向应用及 93 项字节／缺失状态核对全部成功；基线构建和历史文档检查沿用相同来源。本轮在 55365、55364 两个环境打开实际页面并操作，QA9 保存精确候选快照。 |
 
-环境为 macOS、Node 22.19.0、pnpm 11.11.0 和本机 Chrome。使用 FE-009 离线 store、交接的合成主管及操作员权限和关闭 mock 的开关。执行 `pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts`（npmjs registry、指定 store）、`pnpm check:modules`、`pnpm check:access --mode development`、`pnpm check:access --mode production`、`pnpm test:modules`、`pnpm build --manifest`、候选范围 `git diff --check`、`python3 identity.py`、`python3 scope.py`，均退出 0。新证据在正式根 `.local/ARCH-FE-012/qa9/`。浏览器及传输日志含 close.log、roles.log、denied.log、contracts.log、price-items.log、accounts-stable.log。沙箱内启动 Chrome 失败后获准在本机复测。
+环境为 macOS、Node 22.19.0、pnpm 11.11.0 和本机 Chrome。使用 FE-009 离线 store、交接的合成主管及操作员权限和关闭 mock 的开关。执行 `pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts`（npmjs registry、指定 store）、`pnpm check:modules`、`pnpm check:access --mode development`、`pnpm check:access --mode production`、`pnpm test:modules`、`pnpm build --manifest`、候选范围 `git diff --check`、`python3 identity.py`、`python3 scope.py`，均退出 0。新证据在正式根 `archive-origin/ARCH-FE-012/qa9/`。浏览器及传输日志含 close.log、roles.log、denied.log、contracts.log、price-items.log、accounts-stable.log。沙箱内启动 Chrome 失败后获准在本机复测。
 
 **确认框时序限制。** 系统用户的启用确认框刚挂载时，测试在进入动画准备阶段立即派发 Escape，候选曾需第二次按键。随后以实际可见度为条件（透明度至少 0.5）分别重载三次，两侧均首按关闭且零写入；等待 100 ms 重载复测也是各三次通过。正常可见态的启用和删除均可一次取消。保留 confirm-keyboard、confirm-visible、confirm-cold 三组脚本及日志。
 
@@ -314,7 +314,7 @@ c08c308360e5aa76dd47d31f6b5a0e3012d156fe13d937d6292ba9b81627c86b
 **qa_passed，提交 Human Owner 最终验收。** 验证对象为隔离工作树及 [55364 合成登录预览](http://127.0.0.1:55364/login)。正式产品源码保持 before 字节，等待人工验收与 §5 整合复验。本轮未操作 5190 或真实服务、账号和数据。
 
 - 身份核对。spec SHA-256 为 `1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b`，tasks 为 `f3984eab8ce700d182bc1c817f76534f46d3607ac164215ebf0ed0cf2734c113`，补丁为 `a8eb69d51b6d1e6c33363f2aaa99e7dbff136a3c76405b9124a2d5f539c043a0`，指纹为 `86958606c750b99efdfa9fce6a93a8539be33b0d92f85827ba501f5e4054e4a0`，独立构建 manifest 为 `5665aea2cf810ba2f054374afae2344f25a497038e0f7b8b2b002c1cef69672e`，夹具为 `d7cf00079a7705b5ed644851c3e94829ea77fcbed33cd7306dec9f2b98858993`。与 owner-review-before-login 归档比对，93 项仅 login/index.vue 的 after 变化，逐行差异为 scoped CSS。正向严格检查、逆向恢复 93 项、基线索引和独立 dist 全文件比对通过。
-- 环境与命令。macOS，Node 22.19.0、pnpm 11.11.0、本机 Chrome。独立证据目录为正式根 `.local/ARCH-FE-012/qa-login-owner/`。首次离线安装引用错误缓存路径，修正为 qa-login-owner/app 相对路径后，`pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts --registry=https://registry.npmjs.org --store-dir=../../../ARCH-FE-009-r1/pnpm-store` 成功。沿用 tasks 合成权限和 mock 开关执行 `pnpm check:modules`、`pnpm check:access --mode development`、`pnpm check:access --mode production`、`pnpm test:modules`、`pnpm build --manifest`，以及 `python3 identity.py`、`python3 scope.py`、隔离工作树 `git diff --check`，均退出 0。模块测试 134/134。
+- 环境与命令。macOS，Node 22.19.0、pnpm 11.11.0、本机 Chrome。独立证据目录为正式根 `archive-origin/ARCH-FE-012/qa-login-owner/`。首次离线安装引用错误缓存路径，修正为 qa-login-owner/app 相对路径后，`pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts --registry=https://registry.npmjs.org --store-dir=../../../ARCH-FE-009-r1/pnpm-store` 成功。沿用 tasks 合成权限和 mock 开关执行 `pnpm check:modules`、`pnpm check:access --mode development`、`pnpm check:access --mode production`、`pnpm test:modules`、`pnpm build --manifest`，以及 `python3 identity.py`、`python3 scope.py`、隔离工作树 `git diff --check`，均退出 0。模块测试 134/134。
 - R02／AC04。全局 theme.css 的 affix-wrapper 与 input 两条命中给两层加 inset shadow。1317 × 960 下取旧截图与独立 Chrome 新截图同点比较，浅色旧输入上缘和填充为 RGB (236,237,238) 与 (255,255,255)，新图两处均为 (255,255,255)。深色旧图为 (42,43,44) 与 (24,25,26)，新图均为 (19,20,21)。外壳保持 1 px 边框及 40 px 高，内层边框为 0、背景透明、两层阴影均为 none。
 - 实际预览重放 `node login.mjs`，补充独立 `node focus.mjs`，均退出 0。覆盖 1317 × 960、1440 × 900、1024 × 768、390 × 844 的浅深两套主题，8 组、96 条字段状态量测。普通聚焦边框浅色为 RGB (0,99,122)，深色为 (136,223,236)。校验失败后两框保持危险色，聚焦位置由实际插入光标指示，1317 视口截图像素量测错误态光标相对背景对比度分别为 17.92:1 与 17.33:1。清除用户名、密码显隐、空提交零请求、连续 Enter 仅发一次合成请求且进入计划列表均通过。两主题另以鼠标点击有效登录，均只发一次请求并进入计划列表。
 - AC01／AC08 已复核当前冻结构建、白名单与回退。AC02、AC03、AC05–AC07 及 AC04 其余共享页面沿用上节 QA9 逐项证据与已注明的确认框时序限制。其余应用源码、依赖、夹具与 QA9 一致。此次仅重跑登录视口矩阵。Human Owner 最终验收待记录。
@@ -335,14 +335,14 @@ Chrome 1317 × 960，以独立浏览器上下文在候选 55364 和基线 55365 
 - 在 QA 副本按任务离线 store 执行 pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts，随后 check:modules、开发及生产 check:access、test:modules、build --manifest 全部退出 0。10 个启用模块、34 条路由、10 个导航组，134/134 测试通过。全部构建产物匹配；manifest 为 `129f4d57c0ff217412666fbb947cd3c4e2f4dd47b49859b34202ab7d9ece9702`。
 - 复用已审阅的合成浏览器驱动重新运行 `node surfaces.mjs`、`node families.mjs`、`node login.mjs`，证据为本轮独立生成。六组尺寸／主题各测 11 个常规页面、3 个客户端表入口、2 个参考页。检查 1317×960 改前图及实拍改后图、固定及悬停侧栏的组和叶节点图文间距 8–10 px、18 次带图标输入焦点、表头页脚等宽同色、单一表体横滚和右固定操作列、操作表头居中、重置靠右、批量操作和数量居左。1317 下分别实施拖宽／重置、每页 20 改 10、翻页、勾选、显式空表及双语回归。48 个专项／客户端工作区入口未出现运行时异常。登录 4 种尺寸含 390 px、两主题，常态／焦点／错误、清除、密码显示及键盘登录通过。计划和共享字段合成数据行实测高 41 px。
 - `node direct.mjs` 以全新独立上下文检查入口。匿名计划链接登录后可见 12 条合成数据。匿名共享字段链接登录后统一进入计划页，同一标签再次打开共享字段后可见 12 条或 0 条。已登录用户直接打开相应链接即可。测试仅触达本机任务夹具。本轮未对真实服务验收，历史未变 facade 的写请求证据沿用原记录。
-- QA 证据位于正式根 `.local/ARCH-FE-012/qa-owner-surfaces/`。保留截图、日志、冻结源码／依赖及 rollback 副本用于修复复验，最终验收及正式整合完成后定向清理。QA 浏览器进程已退出。任务原有 55364/55365 预览保留，正式产品仍为 before 字节。
+- QA 证据位于正式根 `archive-origin/ARCH-FE-012/qa-owner-surfaces/`。保留截图、日志、冻结源码／依赖及 rollback 副本用于修复复验，最终验收及正式整合完成后定向清理。QA 浏览器进程已退出。任务原有 55364/55365 预览保留，正式产品仍为 before 字节。
 
 
 ## QA12 · 2026-12-08 人工反馈与全部页面复核
 
 **ARCH-FE-012 r1 隔离候选通过独立 Verification，F-QA11-01 已关闭，交 Human Owner 最终验收。** 正式源码仍为本任务改前字节，正式目录整合和复验待规格 §5。QA1–QA11 的记录和附件保留。
 
-- macOS、Chrome、Node 22.19.0、pnpm 11.11.0。fresh context 从正式 bundle 和指定隔离工作树复核。独立证据根为 `.local/ARCH-FE-012/qa-owner-all-surfaces/`。spec SHA-256 `1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b`，tasks `e89af84b5c0ff2e91b014fe1292c94a3220f330bdba959412ad3e45ac9620726`，补丁 `a894207d67e2e2ee7fa3b0dd7c2f6bd930033be6de541345ef41c7d114cca51f`，指纹表 `f24c9d816224af8ff3f5cac6c63c12a96e2627143c985dc57bf2200f897b9277`，构建 manifest `ca92930932402f9258b1d73c3c07d949b961a08c061e2df2b85367c2edd1542b`，夹具 `060b632390b6bd97a0fbcb6bb31a61ad965379fc15a27ae8fff14ee44e9a724a`。
+- macOS、Chrome、Node 22.19.0、pnpm 11.11.0。fresh context 从正式 bundle 和指定隔离工作树复核。独立证据根为 `archive-origin/ARCH-FE-012/qa-owner-all-surfaces/`。spec SHA-256 `1984d46037021bb101aabd313941aac3e9784c7a2df5006b4d53fe99152e344b`，tasks `e89af84b5c0ff2e91b014fe1292c94a3220f330bdba959412ad3e45ac9620726`，补丁 `a894207d67e2e2ee7fa3b0dd7c2f6bd930033be6de541345ef41c7d114cca51f`，指纹表 `f24c9d816224af8ff3f5cac6c63c12a96e2627143c985dc57bf2200f897b9277`，构建 manifest `ca92930932402f9258b1d73c3c07d949b961a08c061e2df2b85367c2edd1542b`，夹具 `060b632390b6bd97a0fbcb6bb31a61ad965379fc15a27ae8fff14ee44e9a724a`。
 - AC01/02/08。执行 `python3 scope.py`、`python3 identity.py`、候选 `git diff --check`。93 个路径均在批准清单，正式 before、隔离 after、一份独立副本逆向恢复均逐字节符合指纹；正向 apply --check 通过。相对 QA11 归档的实际 24 个变化路径见 identity.log。复制候选源码排除 node_modules 和 dist，使用任务既定模拟角色变量和关闭前端 mock 的配置，执行 pnpm 离线冻结安装、check:modules、check:access 两模式、test:modules、build --manifest，均退出 0。10 模块、34 路由、10 导航组，134/134 测试通过，独立构建的全部 dist 文件和已交接产物一致。Vite 保留大块体积提示。
 - AC03/04。浏览器仅访问 55364 回环夹具。settled.mjs 在 1317×960、1440×900、1024×768、390×844 的两种主题，等待浮层动画完全结束后量得面板左侧分别为 20、20、20、12 CSS px，宽均为 236，顶边分别为 86、86、86、194，各自距真实 header 下边缘 10。面板均在视口内，主体无位移，鼠标跨过间隙仍展开，Escape 收起并归还焦点。固定与悬浮菜单实际子列表计算背景透明，选中行保留填充；组与叶图标距文字各 9 px。与 QA11 同视口截图对照，旧图整组灰色矩形消失，顶栏下方可见留白。新开会话进入带 populated 参数的登录页后，通过菜单按名称点击共享字段，确认加载合成字段。direct.mjs 核实计划／共享字段各 12 条，empty 共享字段为 0；未登录直接访问共享字段后按现行守卫先落到计划列表。
 - AC04/05/06/07。route-chrome.mjs 的 136 次路由访问覆盖 34 个入口在用户视口和平板的明暗模式，其中旧质量控制入口如约回到质量列表。108 个可见表、208 个嵌套原生输入、88 个通用页脚，未见页面或控制台错误。嵌套输入边框 0、阴影 none、背景透明。surfaces.mjs 另完成 66 个普通表、18 个客户端表、12 个参考页、18 组聚焦输入和 12 组导航检查，覆盖中英文、三个窗口宽度、固定操作列、表头与页脚、零选中／勾选、数值编辑、列宽拖拽及恢复、20 改 10 并翻页。系统用户页脚与表格左边线、宽度、垂直接合偏差均为 0。三张维保记录在 1024 两主题均为 698 px，与页脚齐平。login.mjs 的八组复核涵盖中文登录、主题、焦点、错误、眼睛与清空，登录和普通带装饰输入均保留单层外框。
@@ -356,7 +356,7 @@ Chrome 1317 × 960，以独立浏览器上下文在候选 55364 和基线 55365 
 
 ### 候选身份及静态验证
 
-独立证据根 `.local/ARCH-FE-012/rev2/qa-r2/`。核对正式根与最近作用域文档、获批 spec、Development tasks、原 checklist、QA12 同源记录、六路径增量及累计范围。spec SHA-256 为 `8b19deba4f53b03a216380c76541f9f922f087fa767d0f93ea4efbbad14fa3f8`，tasks 为 `df98fe5fa78eb4c0bf57ddee54217b2ece77aaee1e8ff3eb24bf2eebb1b4b73a`，原 checklist 为 `ddeeb6d7b922bbda5ce2c9a3277b7c9645918c1d4421f7941e1549aaa6fc5ac6`。补丁、指纹与构建 SHA-256 如下。
+独立证据根 `archive-origin/ARCH-FE-012/rev2/qa-r2/`。核对正式根与最近作用域文档、获批 spec、Development tasks、原 checklist、QA12 同源记录、六路径增量及累计范围。spec SHA-256 为 `8b19deba4f53b03a216380c76541f9f922f087fa767d0f93ea4efbbad14fa3f8`，tasks 为 `df98fe5fa78eb4c0bf57ddee54217b2ece77aaee1e8ff3eb24bf2eebb1b4b73a`，原 checklist 为 `ddeeb6d7b922bbda5ce2c9a3277b7c9645918c1d4421f7941e1549aaa6fc5ac6`。补丁、指纹与构建 SHA-256 如下。
 
 | 内容 | SHA-256 |
 | --- | --- |
@@ -429,12 +429,12 @@ Chrome 1317 × 960，以独立浏览器上下文在候选 55364 和基线 55365 
 **qa_passed**。本次独立复核对象为额外的 `preview=full` 合成预览，原 r2 产品 QA 结论沿用。Human Owner 最终验收与正式工作树整合待办。
 
 - 以 `shasum -a 256` 核对规格、Development 交接、两份新夹具、累计及增量补丁、原夹具和指纹表，均与交接一致。以 Python hashlib 对照指纹清单，正式工作树 93 项匹配 before，隔离工作树 93 项匹配 after，冻结构建 92 个文件全部匹配且无额外文件。正式环境目前仍运行其原有版本的情况未作运行时探测。
-- macOS、Chrome、中文浅色、1317 × 960，在独立浏览器会话中以合成管理员登录。于 `rev2/review-data/qa/` 执行 `PW_PREVIEW=http://127.0.0.1:55364 node ../check-full.mjs`，退出 0。34 个 Registry 地址（含质量旧入口重定向）及 11 次工作区切换，共 45 次画面观测，逐项比对交接的目的地址、表格行数、卡片数及画布数一致。共 91 条观测到的 API 响应，无 HTTP 错误、页面异常或可见错误提示。计划、实绩、采集历史及能耗样本各显示 20 行，四类设备画面各 3 张卡，三类过程曲线和能耗曲线各 1 张画布，SPC 有 3 张画布。结果在 `.local/ARCH-FE-012/rev2/review-data/qa/results.json`，SHA-256 为 `05b67449d943f632902d78905e926a5305174e0fd80feb4116922b56f0525cbd`，同目录保存运行日志和六张截图。未逐点核对每张图的数值，也未穷举详情、筛选与业务写入。
+- macOS、Chrome、中文浅色、1317 × 960，在独立浏览器会话中以合成管理员登录。于 `rev2/review-data/qa/` 执行 `PW_PREVIEW=http://127.0.0.1:55364 node ../check-full.mjs`，退出 0。34 个 Registry 地址（含质量旧入口重定向）及 11 次工作区切换，共 45 次画面观测，逐项比对交接的目的地址、表格行数、卡片数及画布数一致。共 91 条观测到的 API 响应，无 HTTP 错误、页面异常或可见错误提示。计划、实绩、采集历史及能耗样本各显示 20 行，四类设备画面各 3 张卡，三类过程曲线和能耗曲线各 1 张画布，SPC 有 3 张画布。结果在 `archive-origin/ARCH-FE-012/rev2/review-data/qa/results.json`，SHA-256 为 `05b67449d943f632902d78905e926a5305174e0fd80feb4116922b56f0525cbd`，同目录保存运行日志和六张截图。未逐点核对每张图的数值，也未穷举详情、筛选与业务写入。
 - 独立 Node fetch 检查登录页响应、页面产生的 cookie 及计划总数／能耗表计数／样本总数。默认及 empty 均为 1／0／0，populated 为 12／0／0，full 为 28／1／32。full 上显式叠加能耗 empty、zero、populated 后分别为 28／0／0、28／1／0、28／1／32。首次断言误预期默认计划为 0；复核原 r2 夹具保留一条 PLAN-FIXTURE 后按原合同重跑，七组断言全部通过。Development 的 45 个旧新响应对照另见 compat.log。
 - 本机 55364 的 HTTP 登录页可达，lsof 核对 PID 78405 仅监听 127.0.0.1。浏览器只允许该 origin，本轮操作仅含合成登录、导航与查询。未访问 5190 或真实后端，未执行产品写入。
 - 视觉意见沿用已有量测。选中行「编辑」按钮的轮廓与行底色过近，建议保留文字与填色并增强边线。建议普通成功空态统一采用紧凑的 Ant 箱形插图和场景短文案，如「暂无采样记录」「暂无采样组配置」，筛选无匹配时说明可调整查询条件。保留表头和页脚；加载、读取失败、权限不足各自呈现实际状态。两项均为人工审阅建议，当前精确产品候选尚未实施。
 
-**交接与资源**。本次 QA 浏览器已退出。保留独立输出目录 `.local/ARCH-FE-012/rev2/review-data/qa/`、完整样例预览 55364 和前次登记的候选与证据，供 Human Owner 验收并在正式整合复验后定向清退。
+**交接与资源**。本次 QA 浏览器已退出。保留独立输出目录 `archive-origin/ARCH-FE-012/rev2/review-data/qa/`、完整样例预览 55364 和前次登记的候选与证据，供 Human Owner 验收并在正式整合复验后定向清退。
 
 ## 2026-12-08 · r2 开发预览快捷填充独立复核
 
@@ -448,7 +448,7 @@ QA 浏览器已退出，无新增保留临时资源。55368、55364 及既有任
 
 精确 spec SHA-256 为 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`，Development tasks 为 `944245847d70cf06ab383d1243ff5fb90dd102b0eddb94a7a345555ce6e1d793`。逐条核查 candidate-fingerprints.json 的候选源码、夹具及 final-dist 资产哈希一致。独立 Chrome 使用本机 55382 的登录入口、合成管理员和独立浏览器会话，跨源流量封锁，测试拦截业务 PUT 并返回合成成功响应。
 
-**F-R3-QA1-001 · AC16 · D01**。在任务 rev3 目录执行 `node qa/late.mjs`。打开用户编辑并保存，截留 PUT 后用页脚取消关闭，打开「新增用户」，再释放旧成功响应。预期新增窗保留；实际输出 `held PUT / reopened 新增用户 / new dialog still visible false`。脚本以 0 退出，末行是交互实测值，按 AC16 判失败。用户页 handleSubmit 在等待 updateUser 后直接关闭共享 dialogVisible。证据在 `.local/ARCH-FE-012/rev3/qa/late.mjs` 与 `late.log`。
+**F-R3-QA1-001 · AC16 · D01**。在任务 rev3 目录执行 `node qa/late.mjs`。打开用户编辑并保存，截留 PUT 后用页脚取消关闭，打开「新增用户」，再释放旧成功响应。预期新增窗保留；实际输出 `held PUT / reopened 新增用户 / new dialog still visible false`。脚本以 0 退出，末行是交互实测值，按 AC16 判失败。用户页 handleSubmit 在等待 updateUser 后直接关闭共享 dialogVisible。证据在 `archive-origin/ARCH-FE-012/rev3/qa/late.mjs` 与 `late.log`。
 
 本轮 AC16 失败，其余 AC13–AC15、AC17–AC20 未完成独立全覆盖，冻结重建、回退演练与完整浏览器矩阵尚无本轮独立结论。交回 Development 修正并重交精确指纹，复验覆盖编辑与新增交错、重置密码同类路径。正式 JS 集成与 Owner 验收待后续。独立浏览器已关闭；保留 qa 复现脚本及日志至修复复验、证据归档完成。
 
@@ -458,7 +458,7 @@ QA 浏览器已退出，无新增保留临时资源。55368、55364 及既有任
 
 ## ARCH-FE-012 r3 · 2026-12-08 · 独立 QA2 · qa_failed
 
-阶段 A 返工精确交接。spec SHA-256 为 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`，tasks 为 `2ca9972a0d1e4a44a8eba1507af8c94a918e3c9d1899520536d151738b023b96`，候选指纹为 `39dc2100e685a5e92a1a1f8f41818f62d33b48016c50dac1de16ebe44d47b3e4`。证据目录为 `.local/ARCH-FE-012/rev3/qa2/evidence/`。macOS arm64、Node 22.19.0、pnpm 11.11.0、独立 Chrome，以 55386 提供精确返工产物和会话级合成数据。
+阶段 A 返工精确交接。spec SHA-256 为 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`，tasks 为 `2ca9972a0d1e4a44a8eba1507af8c94a918e3c9d1899520536d151738b023b96`，候选指纹为 `39dc2100e685a5e92a1a1f8f41818f62d33b48016c50dac1de16ebe44d47b3e4`。证据目录为 `archive-origin/ARCH-FE-012/rev3/qa2/evidence/`。macOS arm64、Node 22.19.0、pnpm 11.11.0、独立 Chrome，以 55386 提供精确返工产物和会话级合成数据。
 
 **F-R3-QA2-001 · AC16/17 · 接管父窗关闭后丢失行焦点。** 来源登记行「编辑」→ 修改实例 → 保存打开接管确认 → Escape → 父窗「取消」。子层正确回到实例输入，父层关闭后 800 ms 的 activeElement 为 BODY，原编辑按钮仍连接。两次独立重现。两视口在子层经遮罩或页脚取消后再取消父窗也出现。运行 `node focus-nested.mjs`、`node walk-focus.mjs`，见 focus-nested.log 和 focus-{escape,mask,footer}/。规格第 3 节要求回触发项。应分别保护内层输入和外层行触发项。
 
@@ -479,7 +479,7 @@ QA 浏览器已退出，无新增保留临时资源。55368、55364 及既有任
 
 ## ARCH-FE-012 r3 · 2026-12-08 · 独立 QA3 · qa_failed
 
-阶段 A 的精确对象为 spec SHA-256 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`、tasks SHA-256 `00ecde0b299616c841a5eee4d9073fe0886c0a86a7ab8f27d05a4a7b56332f04`、候选指纹 `81bae066c6414b77206102467557ea406075df25aa99fe0e5b362dd4f242def1`。本轮 fresh Verification 在 macOS arm64、Node 22.19.0、pnpm 11.11.0、本机 Chrome 执行。关闭 mock，只访问回环合成 HTTP。独立脚本、构建、逐项 JSON、截图与日志位于 `.local/ARCH-FE-012/rev3/qa3/`。以下两个问题违反 spec §3 的子浮层 Escape 顺序，影响 AC16、AC17 及 AC18 继承的键盘回归。
+阶段 A 的精确对象为 spec SHA-256 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`、tasks SHA-256 `00ecde0b299616c841a5eee4d9073fe0886c0a86a7ab8f27d05a4a7b56332f04`、候选指纹 `81bae066c6414b77206102467557ea406075df25aa99fe0e5b362dd4f242def1`。本轮 fresh Verification 在 macOS arm64、Node 22.19.0、pnpm 11.11.0、本机 Chrome 执行。关闭 mock，只访问回环合成 HTTP。独立脚本、构建、逐项 JSON、截图与日志位于 `archive-origin/ARCH-FE-012/rev3/qa3/`。以下两个问题违反 spec §3 的子浮层 Escape 顺序，影响 AC16、AC17 及 AC18 继承的键盘回归。
 
 **F-R3-QA3-001 · 已显示的帮助提示与父窗同时关闭，丢失未保存输入。** 在 55393 独立精确构建以合成管理员打开实绩列表，进入未关联计划行的「详情」→「补建计划」。在「目标 / Target」输入 `QA3-draft`，保持该输入框聚焦。仅用鼠标悬停在回写选项旁的问号上，确认提示正文已经显示，再按一次 Escape。1440×900 中文浅色、1024×768 英文深色均同时关闭了提示和父窗，body overflow 从 `auto hidden` 变为 `visible`，业务写入 0 次。重开同一行的补建窗，目标值均为空。预期首次 Escape 收起提示并保留父窗、滚动锁和草稿，第二次才关闭父窗。按按钮打开并持焦的 T02 对照按预期工作。命令为 `node hover-sweep.mjs`、`node draft-loss.mjs` 和 `node anchor-focus.mjs`，见 evidence/draft-loss.json、两个语言各自的 draft-tooltip / after-tooltip 截图及以下覆盖。
 
@@ -509,7 +509,7 @@ QA 浏览器已退出，无新增保留临时资源。55368、55364 及既有任
 
 ## 2026-12-08 · ARCH-FE-012 r3 阶段 A · QA4
 
-**qa_failed。F-R3-QA4-001 交回 Development，影响 AC16、AC17 和 AC18 的继承键盘回归。** 精确 spec SHA-256 为 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`，tasks 为 `d7a6fe12a0f9ba1dff10295df93bc04a02f10b3beaec39708d72dd2c9c60225e`，候选指纹为 `ab503648f046f12935801c0fee6cdfb0aa2b239f0b28ec2928a9903ef36ed398`。使用独立 Chrome 会话、macOS arm64、Node 22.19.0、pnpm 11.11.0 和 55404 回环合成服务。QA4 证据路径为 `.local/ARCH-FE-012/rev3/qa4/evidence/`。
+**qa_failed。F-R3-QA4-001 交回 Development，影响 AC16、AC17 和 AC18 的继承键盘回归。** 精确 spec SHA-256 为 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`，tasks 为 `d7a6fe12a0f9ba1dff10295df93bc04a02f10b3beaec39708d72dd2c9c60225e`，候选指纹为 `ab503648f046f12935801c0fee6cdfb0aa2b239f0b28ec2928a9903ef36ed398`。使用独立 Chrome 会话、macOS arm64、Node 22.19.0、pnpm 11.11.0 和 55404 回环合成服务。QA4 证据路径为 `archive-origin/ARCH-FE-012/rev3/qa4/evidence/`。
 
 1. 在 1440 × 900 中文浅色视口，以合成管理员在计划共享字段打开新增窗，填写稳定字段键 `qa4-motion`，保留输入焦点，用鼠标悬停「使用设置」的帮助按钮。等提示正文完整出现。
 2. 按 Escape，紧接着把真实鼠标从帮助按钮移入当前可见的提示正文中央。静置 550 ms 后，连续两次复现均仍显示高 417 px 的提示，按钮仍有 `ant-tooltip-open`；输入仍持焦且保有草稿，滚动锁仍为 `auto hidden`。
@@ -531,7 +531,7 @@ QA 浏览器已退出，无新增保留临时资源。55368、55364 及既有任
 
 ## 2026-12-08 · ARCH-FE-012 r3 阶段 A · QA5
 
-独立核对的 spec SHA-256 为 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`，tasks 第 403 行交接所在文件为 `746799a742eea79e8bb7039d0e58f2e40450259754e2e344b8ed8280141d4e3e`，重算候选指纹为 `3b086cd282bbb6f0bbadf7cb55acab93f9ba74ec7ee66adfa151e7066ba6cc3b`。本轮在 macOS arm64、Node 22.19.0、pnpm 11.11.0 上使用 QA5 源码副本、独立 Chrome 会话及 55406 回环合成服务。脚本及原始证据在 `.local/ARCH-FE-012/rev3/qa5/` 和其 `evidence/`。精确交接与 QA4 验证对象间的产品差异只有 `src/components/common/pwFeedback.js`。
+独立核对的 spec SHA-256 为 `b6d6ef3ef8577a1d90e54a119aaff49aa43c6896461f6fd01e1288ca0b2d3a9a`，tasks 第 403 行交接所在文件为 `746799a742eea79e8bb7039d0e58f2e40450259754e2e344b8ed8280141d4e3e`，重算候选指纹为 `3b086cd282bbb6f0bbadf7cb55acab93f9ba74ec7ee66adfa151e7066ba6cc3b`。本轮在 macOS arm64、Node 22.19.0、pnpm 11.11.0 上使用 QA5 源码副本、独立 Chrome 会话及 55406 回环合成服务。脚本及原始证据在 `archive-origin/ARCH-FE-012/rev3/qa5/` 和其 `evidence/`。精确交接与 QA4 验证对象间的产品差异只有 `src/components/common/pwFeedback.js`。
 
 | 标准 | QA5 证据 |
 | --- | --- |
@@ -549,7 +549,7 @@ QA 浏览器已退出，无新增保留临时资源。55368、55364 及既有任
 
 **QA5 verdict 为 `qa_passed`，AC13–AC20 通过。** 本次交接给 Human Owner 进行 r3 阶段 A 完整预览与最终验收。[打开 r3 完整预览](http://127.0.0.1:55405/login?preview=full)，以合成管理员 `quality-admin`、测试口令 `quality-fixture-only` 登录。产品 Mock 与预填关闭，业务数据由同源合成服务提供。[冻结 r2 对照](http://127.0.0.1:55364/login?preview=full) 可用。候选仍在隔离目录，正式 JS 整合等待 Human Owner 对此精确候选的最终验收。实际后端、数据库、现场设备与部署不在本次验证范围。
 
-**资源收尾。** QA5 的 Chrome 会话已关闭，55406 合成服务 PID 25245 已退出，补丁往返临时目录已回收。复核 55405 PID 22588、55364 PID 89559 继续监听。QA5 的源码副本、重建资产、复验脚本与证据保留于 `.local/ARCH-FE-012/rev3/qa5/`，供 Owner 追溯，正式整合及必要证据归档后定向清理。候选和冻结对照继续供 Owner 验收。
+**资源收尾。** QA5 的 Chrome 会话已关闭，55406 合成服务 PID 25245 已退出，补丁往返临时目录已回收。复核 55405 PID 22588、55364 PID 89559 继续监听。QA5 的源码副本、重建资产、复验脚本与证据保留于 `archive-origin/ARCH-FE-012/rev3/qa5/`，供 Owner 追溯，正式整合及必要证据归档后定向清理。候选和冻结对照继续供 Owner 验收。
 
 ## 2026-12-08 · ARCH-FE-012 r4 · 第一次独立 Verification
 
@@ -557,22 +557,22 @@ QA 浏览器已退出，无新增保留临时资源。55368、55364 及既有任
 
 ### F-R4-QA1-001 · AC26 未满足合成端点的角色合同
 
-[预览夹具](../../../.local/ARCH-FE-012/rev4/preview/fixture.mjs) 第 241–256 行的能耗场景在读取指标配置和管理样本时先返回结果，分支条件只有场景和请求路径。前面的通用会话检查确认了已登录，但没有检查管理员角色。真实后端的 [指标配置和管理样本路由](../../backend-python/app/equipment_observation/api/routes.py) 第 512–520、576–585 行均依赖 `get_current_active_admin`。R18 要求 HTTP 补位保留原权限判断。该发现来自独立控制流审查，影响本地合成夹具。QA 在管理员界面观察到零样本场景依次收到 options、metric-configs、admin/consumption-samples 三个 200；在无表计场景只查 options。主管和操作员的页面拒绝另经浏览器验证。底层角色分支以源码为证，未对未授权端点执行探测。修复复验应覆盖全部同类提前返回、普通／空／零数据场景和已授权读。
+[预览夹具](evidence/README.md) 第 241–256 行的能耗场景在读取指标配置和管理样本时先返回结果，分支条件只有场景和请求路径。前面的通用会话检查确认了已登录，但没有检查管理员角色。真实后端的 [指标配置和管理样本路由](../../backend-python/app/equipment_observation/api/routes.py) 第 512–520、576–585 行均依赖 `get_current_active_admin`。R18 要求 HTTP 补位保留原权限判断。该发现来自独立控制流审查，影响本地合成夹具。QA 在管理员界面观察到零样本场景依次收到 options、metric-configs、admin/consumption-samples 三个 200；在无表计场景只查 options。主管和操作员的页面拒绝另经浏览器验证。底层角色分支以源码为证，未对未授权端点执行探测。修复复验应覆盖全部同类提前返回、普通／空／零数据场景和已授权读。
 
 ### 精确交接、产品检查与浏览器证据
 
-- 独立输入 SHA-256 为 spec `ffe486025e4f7109e4028ccf91152d1b1d9820d83fc2eed4e50b7b4841f5c1b0`、Development tasks `b4b0f5c4e25522cdd370167fe2c90b4510b6ce8c2e7fe6bf7d69b002fa96ad6b`、产品及预览指纹表 `8dc81a94aa408ccd72907c392b244326997c2953fb602f0df6d940ac42fd5309`。本机 macOS arm64、Node 22.19.0、pnpm 11.11.0、Chrome 和 Playwright。实际候选为 `.local/ARCH-FE-012/rev4/source/`；[唯一 r4 预览](http://127.0.0.1:55408/login?preview=full)使用合成账号、内存数据、Mock 开、快捷填充关。宿主回环健康检查返回 r4 和端口 55408。
+- 独立输入 SHA-256 为 spec `ffe486025e4f7109e4028ccf91152d1b1d9820d83fc2eed4e50b7b4841f5c1b0`、Development tasks `b4b0f5c4e25522cdd370167fe2c90b4510b6ce8c2e7fe6bf7d69b002fa96ad6b`、产品及预览指纹表 `8dc81a94aa408ccd72907c392b244326997c2953fb602f0df6d940ac42fd5309`。本机 macOS arm64、Node 22.19.0、pnpm 11.11.0、Chrome 和 Playwright。实际候选为 `archive-origin/ARCH-FE-012/rev4/source/`；[唯一 r4 预览](http://127.0.0.1:55408/login?preview=full)使用合成账号、内存数据、Mock 开、快捷填充关。宿主回环健康检查返回 r4 和端口 55408。
 - AC21、AC29：用 Python hashlib 复算 260 项候选源码、95 项预览产物、95 项编译产物和 17 个预览脚本。对 96 条冻结记录同时校验正式改前和 r3 QA5 底本，另核对 95 个冻结资产。将两组文件分别复制到 QA 临时目录，执行 `git apply --whitespace=error --check`、应用、反向检查与反向应用，每一方向逐路径比对 SHA-256 及缺失状态。24 项增量补丁 SHA-256 为 `82aafaee7eeb2d684673505ea31e84b363537fc2e30e7d1b3309bc309babd9c9`，98 项累计补丁为 `db878701f1ef9ce1961452857f66983f3615845ac9cbfa0c7c87d212e59a982c`。
-- AC28：在 QA 复制树离线执行 `pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts`，指定本仓 ARCH-FE-009-r1 离线 store。运行 `pnpm check:modules`、两种模式 `pnpm check:access`、`pnpm test:modules` 与 `pnpm build --manifest`。10 模块、34 路由、10 导航组，测试 134/134。首次编译未显式传入公开 API base，摘要有差异；补入 `VITE_API_BASE_URL=/api/v1` 后，以与 Development 一致的权限值、Mock 和快捷填充均 false 重建，`diff -qr` 证明 95 项完全相同。manifest SHA-256 为 `58bfb3d5ce4bf6a097d005ccebf8b2ff128ef8d14a0051367157ae0d9af6d636`。Vite 大分块提示仍在。执行 `python3 evidence/doc-links.py`，通过 60 个相对链接和两项新增中英文标题。见 [QA 编译输出](../../../.local/ARCH-FE-012/rev4/qa/build-exact.log)。
-- AC22–AC25：在同一运行预览独立执行 `dialog-matrix.mjs`、`r4-controls.mjs`、`r4-clear.mjs`、`r4-surface.mjs` 和 `overlay-motion.mjs`。两份 walk 各 117/117，共 234/234，含两套视口下的 11 个负例；13 个紧凑危险确认取消首焦、36 px 和遮罩零写，11 张表实拖／重载／重置通过；11 个同行清空键盘操作通过。两视口补充 26 项，Tooltip 实际指针和 Escape 12 项通过。另用一次仅限当前浏览器的质量详情响应拦截，保留原包形状，赋值 score=0、passed=false、note=null，分别显示 0、否、空内容，只读字段没有可编辑输入。实际按 Space／Enter 切换过程温度图例，aria-pressed 往返成功。[QA 入口矩阵](../../../.local/ARCH-FE-012/rev4/qa/matrix/)、[表格与危险确认](../../../.local/ARCH-FE-012/rev4/qa/r4-controls.log)、[补充检查](../../../.local/ARCH-FE-012/rev4/qa/supplement.log)。
+- AC28：在 QA 复制树离线执行 `pnpm install --offline --frozen-lockfile --trust-lockfile --ignore-scripts`，指定本仓 ARCH-FE-009-r1 离线 store。运行 `pnpm check:modules`、两种模式 `pnpm check:access`、`pnpm test:modules` 与 `pnpm build --manifest`。10 模块、34 路由、10 导航组，测试 134/134。首次编译未显式传入公开 API base，摘要有差异；补入 `VITE_API_BASE_URL=/api/v1` 后，以与 Development 一致的权限值、Mock 和快捷填充均 false 重建，`diff -qr` 证明 95 项完全相同。manifest SHA-256 为 `58bfb3d5ce4bf6a097d005ccebf8b2ff128ef8d14a0051367157ae0d9af6d636`。Vite 大分块提示仍在。执行 `python3 evidence/doc-links.py`，通过 60 个相对链接和两项新增中英文标题。见 [QA 编译输出](evidence/README.md)。
+- AC22–AC25：在同一运行预览独立执行 `dialog-matrix.mjs`、`r4-controls.mjs`、`r4-clear.mjs`、`r4-surface.mjs` 和 `overlay-motion.mjs`。两份 walk 各 117/117，共 234/234，含两套视口下的 11 个负例；13 个紧凑危险确认取消首焦、36 px 和遮罩零写，11 张表实拖／重载／重置通过；11 个同行清空键盘操作通过。两视口补充 26 项，Tooltip 实际指针和 Escape 12 项通过。另用一次仅限当前浏览器的质量详情响应拦截，保留原包形状，赋值 score=0、passed=false、note=null，分别显示 0、否、空内容，只读字段没有可编辑输入。实际按 Space／Enter 切换过程温度图例，aria-pressed 往返成功。[QA 入口矩阵](evidence/README.md)、[表格与危险确认](evidence/README.md)、[补充检查](evidence/README.md)。
 - AC26：除上述 finding，`r4-scenarios.mjs` 复测正常、成功空表、503、加载延迟和恢复。`final-public-config.mjs` 的四项页面授权和拒绝检查通过。浏览器自动化只允许预览同源。浏览器从未访问现有服务 5190、8000、3307、真实 API、设备或数据库。
 
 - AC26 的同类路径补充：夹具第 261–277 行的普通／空场景兜底同样将上述两项列在成功返回的 catalogs／pages 内，有限的管理员检查清单未包含这两项。修复范围需覆盖统一入口的权限分派及同类直接返回，不能只改 zero 场景。真实质量结果读写在 [results.py](../../backend-python/app/quality/api/results.py) 使用 `require_permissions('quality')`；预览的质量结果分支直接使用已登录会话，请在修复时一起核对合成角色映射。未据此推定真实服务存在缺陷。
-- AC21–AC25 补充：独立 `node route-census.mjs` 完成当前资产 6 × 34 = 204 次路由访问，控制台错误为零。用 `PW_DIRECT_VARIANTS=1`、实际受影响的 45 个模式和六组视口／语言／主题再次执行 `dialog-matrix.mjs`，最终资产 270/270 通过。四种设备指标卡在两种视口／主题用原响应形状模拟长标题、长指标名、单位、缺测与 0，8/8 无横向溢出，保留 0 和缺测状态。1024 × 768 的菜单可独立滚动，固定品牌区域底边误差 0、边框 0；浮动栏与顶栏实测间距 10 px；10 个有表弹窗横滚 7–80 px，工具条横移均为 0。55407 九个差异路径逐项对照，过程曲线、TaskFieldEditor、TaskPage、固定侧栏 4 个文件与 r4 字节相同；双语 DESIGN、RecordsPage、共享字段页和 theme.css 5 个路径在 r4 继续修改。[变体逐项记录](../../../.local/ARCH-FE-012/rev4/qa/variants/)、[路由资料](../../../.local/ARCH-FE-012/rev4/qa/route-chrome.json)、[卡片实测](../../../.local/ARCH-FE-012/rev4/qa/cards.log)、[横滚及侧栏](../../../.local/ARCH-FE-012/rev4/qa/sidebar-scroll.log)。
-- AC27：独立执行 `PW_TEST_WORKERS=2 PW_TEST_TIMEOUT=10000 node qa/concurrency.mjs`，新旧响应隔离 40/40。初次将写入脚本放入 QA 子目录缺少其相邻 fixture-writes 模块，在访问页面前退出；改从原预览目录运行 `PW_MATRIX_OUTPUT=../../qa/evidence/mutations node preview/save-focus.mjs`。最终 95/95 成功，每模式一次成功请求；74 项先 503 后重试，草稿保留。93 项最终焦点为按钮，改密和退出返回登录。与 r3 QA5 逐模式比对，91 组完整请求完全相同。4 组实际值有差别，分别为实绩编辑选中了补齐的可编辑业务字段、质量链接使用当前合成端口、两个新增维保记录使用本轮上海时间；对应 method/path/query/status 一致。[写入证据](../../../.local/ARCH-FE-012/rev4/qa/evidence/mutations.json) SHA-256 为 `3af8dc58e3860c710025455ce7240f81d097e9ac09df311fe8485a5c4cc91daf`，[竞态证据](../../../.local/ARCH-FE-012/rev4/qa/evidence/concurrency.json) 为 `b15d091ab8635d8572d6ae6782c422a2f66167e0605ef66376e875f0fae3e4a7`。
+- AC21–AC25 补充：独立 `node route-census.mjs` 完成当前资产 6 × 34 = 204 次路由访问，控制台错误为零。用 `PW_DIRECT_VARIANTS=1`、实际受影响的 45 个模式和六组视口／语言／主题再次执行 `dialog-matrix.mjs`，最终资产 270/270 通过。四种设备指标卡在两种视口／主题用原响应形状模拟长标题、长指标名、单位、缺测与 0，8/8 无横向溢出，保留 0 和缺测状态。1024 × 768 的菜单可独立滚动，固定品牌区域底边误差 0、边框 0；浮动栏与顶栏实测间距 10 px；10 个有表弹窗横滚 7–80 px，工具条横移均为 0。55407 九个差异路径逐项对照，过程曲线、TaskFieldEditor、TaskPage、固定侧栏 4 个文件与 r4 字节相同；双语 DESIGN、RecordsPage、共享字段页和 theme.css 5 个路径在 r4 继续修改。[变体逐项记录](evidence/README.md)、[路由资料](evidence/acceptance-summary.json)、[卡片实测](evidence/README.md)、[横滚及侧栏](evidence/README.md)。
+- AC27：独立执行 `PW_TEST_WORKERS=2 PW_TEST_TIMEOUT=10000 node qa/concurrency.mjs`，新旧响应隔离 40/40。初次将写入脚本放入 QA 子目录缺少其相邻 fixture-writes 模块，在访问页面前退出；改从原预览目录运行 `PW_MATRIX_OUTPUT=../../qa/evidence/mutations node preview/save-focus.mjs`。最终 95/95 成功，每模式一次成功请求；74 项先 503 后重试，草稿保留。93 项最终焦点为按钮，改密和退出返回登录。与 r3 QA5 逐模式比对，91 组完整请求完全相同。4 组实际值有差别，分别为实绩编辑选中了补齐的可编辑业务字段、质量链接使用当前合成端口、两个新增维保记录使用本轮上海时间；对应 method/path/query/status 一致。[写入证据](evidence/README.md) SHA-256 为 `3af8dc58e3860c710025455ce7240f81d097e9ac09df311fe8485a5c4cc91daf`，[竞态证据](evidence/README.md) 为 `b15d091ab8635d8572d6ae6782c422a2f66167e0605ef66376e875f0fae3e4a7`。
 - 范围与限制：按正式 r4 准写表逐路径复核 24 项增量，相对冻结底本执行 `git diff --no-index --check` 无空白错误。编译扫描未见本地测试账号、密码、场景端点或专用插件名称。r3 QA5 的额外浮层组合、全量校验细则和完整业务时间边界保留为继承证据；本轮对变更模式的直接测量见 QA 目录，未独立覆盖所有表格排列下的相邻表偏好隔离、每项必填拒绝或实际现场设备。所有结论限本机合成预览。旧 checklist 原始字节 SHA-256 `dad7757a406e9a254556590ad7cbfe3ea3bfaa1a5661075a9e69d7587e4c95e5`，可从所保留历史原样重算。
 
-**资源与交还。** 本轮浏览器进程已正常退出，全部 PATCH 正反向校验临时副本已回收。保留 [QA 专用证据、构建和离线复制树](../../../.local/ARCH-FE-012/rev4/qa/)供 Development 修复对照、下次独立 Verification 和交付追溯；最终验收、正式整合复验并归档证据后按任务授权定向清理。55408 合成预览由 Development 继续管理。本轮没有启动第二套服务，也不存在针对 55408 的残留 QA 测试。r3 QA5 冻结底本为 `.local/ARCH-FE-012/rev3/qa4-rework/source/`；55405、55407 留作对照。无 r1 worktree 依赖，已按原授权清退，状态以 [共享交接](../../../.local/ARCH-FE-012/ui-followup-handoff.md) 和 [归档核对](../../../.local/ARCH-FE-012/worktree-retirement.json) 为准。下一关为 Development 修复和 fresh-context 复验。
+**资源与交还。** 本轮浏览器进程已正常退出，全部 PATCH 正反向校验临时副本已回收。保留 [QA 专用证据、构建和离线复制树](evidence/acceptance-summary.json)供 Development 修复对照、下次独立 Verification 和交付追溯；最终验收、正式整合复验并归档证据后按任务授权定向清理。55408 合成预览由 Development 继续管理。本轮没有启动第二套服务，也不存在针对 55408 的残留 QA 测试。r3 QA5 冻结底本为 `archive-origin/ARCH-FE-012/rev3/qa4-rework/source/`；55405、55407 留作对照。无 r1 worktree 依赖，已按原授权清退，状态以 [共享交接](evidence/README.md) 和 [归档核对](evidence/acceptance-summary.json) 为准。下一关为 Development 修复和 fresh-context 复验。
 
 ## ARCH-FE-012 r4 · QA2 独立复验 · 2026-12-08
 
@@ -581,7 +581,7 @@ QA 浏览器已退出，无新增保留临时资源。55368、55364 及既有任
 - AC21、AC29 通过。在 rev4 用 Python pathlib/hashlib 对新旧 JSON 作键值比较，逐项重算现候选 source 260、preview/dist 95、compile 95、previewOverlay 18 个文件的 SHA-256，全部符合。24 和 98 路径两套补丁实际摘要及逐路径前后值与 QA1 一致，沿用其双向应用证据。新旧总表实测摘要分别为 `40b59aa5e1e516ed47bb5e4bd906662613c6f161456aa95336e70d6838b36e0a`、`8dc81a94aa408ccd72907c392b244326997c2953fb602f0df6d940ac42fd5309`。
 - AC22、AC23、AC24、AC25、AC27、AC28 各通过。仅夹具和新增回归脚本发生变化。对归档 fixture 与运行源码执行 diff -u，唯一行为变化是两条 GET 对非管理员的拒绝；其余五条原受限路径跨过的完整数据分支本就仅限管理员，场景特判只匹配能耗 options 或上述两条。写入在 GET 分派前返回。因而沿用 QA1 对同字节产品、展示/编译资产和相同行为分支的弹窗、控件、竞态、写入、双关构建及链接证据。
 - AC26 通过。在 macOS、Node v22.19.0、Chrome 上独立运行 `node r4-energy-permissions.mjs` 和 `node final-public-config.mjs`。初次沙盒请求回环 EPERM，获准运行后两个命令均退出 0。三角色 × 五场景共 45 请求，主管和操作员读取两项管理数据均 403 且 data=null，管理员 200，公共 options 均 200。实际 Chrome 无表计只请求 options，有表计时再读取指标和样本；零样本显示空态，有样本展示数据行。管理员读到 32 条总数并保留首条 0 kW。四项页面权限通过，含主管可进质量页、主管进用户管理及操作员进质量页均回计划列表、管理员进用户管理成功。真实 routes.py 第 510、576 行对应 GET 均依赖 get_current_active_admin，仅作源码比较。网络测试仅访问 127.0.0.1:55408。
-- 当前验收位置 [r4 完整合成预览](http://127.0.0.1:55408/login?preview=full)，源码为 .local/ARCH-FE-012/rev4/source/，底本 rev3/qa4-rework/source/。使用交接中的 quality-admin 合成账号，依次检查计划列表弹窗与能耗观测数据页。预览使用 Mock；正式编译的 Mock、快捷填充双关。Human Owner 确认后方可一次整合正式 JS 工作树，随后复验实际入口与构建。
+- 当前验收位置 [r4 完整合成预览](http://127.0.0.1:55408/login?preview=full)，源码为 archive-origin/ARCH-FE-012/rev4/source/，底本 rev3/qa4-rework/source/。使用交接中的 quality-admin 合成账号，依次检查计划列表弹窗与能耗观测数据页。预览使用 Mock；正式编译的 Mock、快捷填充双关。Human Owner 确认后方可一次整合正式 JS 工作树，随后复验实际入口与构建。
 - 资源：QA2 临时 Chrome 会话均已退出，无新增持久临时资源。保留既有候选、证据、55408 与旧对照服务至人工验收及后续收尾。已清退的 arch-fe-012-r1 无本轮运行、脚本或读取依赖；旧资源清退结果以 ui-followup-handoff.md 为准。
 
 ## ARCH-FE-012 r4 · QA3 开发预览快捷填充 · 2026-12-08
@@ -589,7 +589,7 @@ QA 浏览器已退出，无新增保留临时资源。55368、55364 及既有任
 **qa_passed**。本轮复验快捷卡片及展示身份。QA2 其它验收项沿用上节证据。规格、追加交接与 QA2 原 checklist 的 SHA-256 分别为 ffe486025e4f7109e4028ccf91152d1b1d9820d83fc2eed4e50b7b4841f5c1b0、548c69f4f3c3027c828df416d683169413ae5d54a7e6286d8d15224388dd0df7、67423c41cb2c818a588e45c4b4d94021d9de4be196bfa54249aad00f45821092。
 
 - 在 macOS 以 Python hashlib 逐文件重算候选源码 260 项、双关编译 95 项、本轮展示及归档展示各 95 项、展示脚本等 19 项，全部匹配。两版指纹中的源码、双关编译和两份补丁记录相等。任务内 build.mjs 仅在显式 true 时编入合成卡片；产品 Vite 配置限制在 serve 且非 preview。双关编译所有 JS 中均无合成口令或卡片元素类名。
-- 运行 `node .local/ARCH-FE-012/rev4/preview/r4-fast-login.mjs`，Chrome 三个独立上下文全部通过，退出 0。三种角色各见三张卡，单击对应卡片后账号及口令符合夹具，仍在登录页，登录请求为零。点击登录后各发一次 POST，计划响应均为 200 且总数大于零。管理员进入用户管理，主管进入质量列表，操作员访问质量列表时回到计划列表。浏览器检查期间全部请求同源 55408。
+- 运行 `node archive-origin/ARCH-FE-012/rev4/preview/r4-fast-login.mjs`，Chrome 三个独立上下文全部通过，退出 0。三种角色各见三张卡，单击对应卡片后账号及口令符合夹具，仍在登录页，登录请求为零。点击登录后各发一次 POST，计划响应均为 200 且总数大于零。管理员进入用户管理，主管进入质量列表，操作员访问质量列表时回到计划列表。浏览器检查期间全部请求同源 55408。
 - 待 Human Owner 确认[同一开发预览](http://127.0.0.1:55408/login?preview=full)。底本为 rev3/qa4-rework/source，候选为 rev4/source，展示使用 rev4/preview/dist 和同源完整合成数据，Mock 与快捷填充均开启。验收后再整合、复验正式入口。本轮 Chrome 已退出，无新增持久临时资源。候选、证据和原服务保留至验收后收尾；已清退工作树无本轮依赖。
 
 ## ARCH-FE-012 r4 · Human Owner 最终验收

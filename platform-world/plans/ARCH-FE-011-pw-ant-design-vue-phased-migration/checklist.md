@@ -25,7 +25,7 @@ ARCH-FE-011 r2 第二次交接通过 AC01–08。F-R2-QA1-001 已关闭。正式
 
 macOS，Node 22.19.0、pnpm 11.11.0、本机 Chrome 和 Playwright。独立复制正式前端，排除 .env*、dist 与 node_modules。按 tasks 中五项合成 VITE 环境运行 pnpm install --frozen-lockfile --offline --trust-lockfile --ignore-scripts，复用任务缓存；运行 pnpm check:modules、两模式 check:access、pnpm test:modules、pnpm build --manifest、diff -qr。浏览器仅使用任务回环夹具。首次业务脚本沿用了 QA1 的资源图，改用新图后的独立运行见 business-debug.log，最终通过。一次重复业务进程无输出，在成功复跑后定向停止。
 
-交接 Human Owner 作最终验收，[候选预览](http://127.0.0.1:55352/quality/list)。证据限于本机合成 HTTP、Chrome 及触摸模拟。QA 已释放 55353 和 55357。独立构建、回退副本、截图和日志保留在 .local/ARCH-FE-011-r1/qa-r2-rework/，供最终验收及证据持久化后按任务归属清退。
+交接 Human Owner 作最终验收，[候选预览](http://127.0.0.1:55352/quality/list)。证据限于本机合成 HTTP、Chrome 及触摸模拟。QA 已释放 55353 和 55357。独立构建、回退副本、截图和日志保留在 archive-origin/ARCH-FE-011-r1/qa-r2-rework/，供最终验收及证据持久化后按任务归属清退。
 
 ---
 
@@ -50,7 +50,7 @@ macOS，Node 22.19.0、pnpm 11.11.0、本机 Chrome 和 Playwright。独立复�
 
 ## 环境、命令及证据
 
-macOS、Node 22.19.0、pnpm 11.11.0、Chrome／Playwright。QA 证据位于仓库根部 `.local/ARCH-FE-011-r1/qa-r2/`。从正式前端独立复制源码，以任务缓存执行 `pnpm install --frozen-lockfile --offline --trust-lockfile --ignore-scripts`，指定任务副本 store 和 npm registry。运行 `pnpm check:modules`、`pnpm check:access --mode development`、`pnpm check:access --mode production`、`pnpm test:modules`、`pnpm build --manifest`，均退出 0。首次构建因副本带有本机环境文件产生不同字节；移除副本中的本机覆盖并使用开发交接合成环境后重新构建，`diff -qr` 退出 0。回退时设置 GIT_CEILING_DIRECTORIES 避免 Git 将副本当成正式仓库子目录，逐个复核改前指纹再冻结重建。
+macOS、Node 22.19.0、pnpm 11.11.0、Chrome／Playwright。QA 证据位于仓库根部 `archive-origin/ARCH-FE-011-r1/qa-r2/`。从正式前端独立复制源码，以任务缓存执行 `pnpm install --frozen-lockfile --offline --trust-lockfile --ignore-scripts`，指定任务副本 store 和 npm registry。运行 `pnpm check:modules`、`pnpm check:access --mode development`、`pnpm check:access --mode production`、`pnpm test:modules`、`pnpm build --manifest`，均退出 0。首次构建因副本带有本机环境文件产生不同字节；移除副本中的本机覆盖并使用开发交接合成环境后重新构建，`diff -qr` 退出 0。回退时设置 GIT_CEILING_DIRECTORIES 避免 Git 将副本当成正式仓库子目录，逐个复核改前指纹再冻结重建。
 
 候选 HTTP 为 127.0.0.1:55353，回退为 55357，使用任务专属合成夹具。QA 目录中 coordinator-r2-browser.mjs、dev-r2-{business,layout,pagination-shell,rollback}-browser.mjs 均用 node 独立执行并退出 0，日志、截图及 JSON 保留于同目录。额外 header.mjs 记录失败事实。验证范围为本机合成数据与浏览器触摸模拟。Human Owner 预览仍为 [任务质量](http://127.0.0.1:55352/quality/list)，夹具账号见开发交接。
 

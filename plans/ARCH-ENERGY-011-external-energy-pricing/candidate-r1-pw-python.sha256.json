@@ -1,0 +1,119 @@
+{
+  "taskId": "ARCH-ENERGY-011",
+  "revision": "r1",
+  "candidate": "pw-python",
+  "baseCommit": "66c8c5e7fbac7d10f4aa136b0305e6522b32af66",
+  "approvedSpecSha256": "cbaa584356bac6335c85ec9390acdc2a72cf6e1094a1064634b3a17df7ed66ee",
+  "patch": "candidate-r1-pw-python.patch",
+  "patchSha256": "61d4aa9aca62d9aeccb697d97e13dd067a1d4441aaba466c7a484462da5c89bd",
+  "sourceCandidate": {
+    "baseCommit": "2b4c529bb2980e8a57655834ea8216c3fcda5173",
+    "patch": "candidate-r1-rework1.patch",
+    "patchSha256": "8280c2c66620f7eeba58a47f936b5ed801d6571cd7cc41c7e3a3e2bcc818c211",
+    "manifestSha256": "43b277f1212babcbc973e7372d45d2c65365c593863f8122bf1ff16fb721fbdf"
+  },
+  "files": [
+    {
+      "path": "CODE_INDEX.md",
+      "beforeSha256": "b7be3d933d2aae11fc02e6583cd4caf7e9dbd1b8da29e9d2812b1e421c99e6b3",
+      "afterSha256": "52becfa3874daa42eeb2e7185778380f61585ab4d106d90de50e637cbc360c24"
+    },
+    {
+      "path": "contracts/README.md",
+      "beforeSha256": "aa76148e903563ff6b40ffcf4f5835a98281ad9324772d3bb73c2eb9fd3b8d53",
+      "afterSha256": "95cff01c5d9022ddf0d67712ecd5d6c4ad0c6e995c1ac068fceaf05125a225cd"
+    },
+    {
+      "path": "contracts/README.zh-CN.md",
+      "beforeSha256": "81cc378d070c0eb3a913d1b3317176a058e7f03f6acfcd0d00b648f4218c4daa",
+      "afterSha256": "a705436f01bdd63e429eb4b66f29ac2594a367ce16306b3c8463e7659c69039b"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/README.md",
+      "beforeSha256": null,
+      "afterSha256": "5d5f4fdc4844973a8a0b29de4c792c11c6da8eb4d51373f552068ae2d6aa5e56"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/README.zh-CN.md",
+      "beforeSha256": null,
+      "afterSha256": "2af6f65f2263e58482e6803b7ab0fa8e0d9ad6629eae7d96ae9146648063a5c2"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/examples/write-0905.json",
+      "beforeSha256": null,
+      "afterSha256": "3bbe07d37d86c1e58ea48520506becb3d9c4f5ea9e841562011753778540d3e5"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/examples/write-0925.json",
+      "beforeSha256": null,
+      "afterSha256": "0f44df98813042978921e19591b2b0fcc6eabd133371a4b82e4d1ccadb668a9b"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/examples/write-1010.json",
+      "beforeSha256": null,
+      "afterSha256": "a9d87b3fee57db7be4330a07cf245ee1ffde8944d5eda01ee5c1762ee39498f3"
+    },
+    {
+      "path": "contracts/published/http-api/energy-pricing-integration-v1/openapi.json",
+      "beforeSha256": null,
+      "afterSha256": "2e9cbeb501bdb755989317bc7a50e7be51e46d5ea1096917a576c4b8fe9ed14d"
+    },
+    {
+      "path": "platform-world/backend-python/app/energy/README.md",
+      "beforeSha256": "5b7e8cc648679474f8962a5c432465f7101e07b64023d7688b0ee6b55490b045",
+      "afterSha256": "715fc8b5d152980d443063c9a691a40fcdde3f69c755a0e1d317aeecc9b281b1"
+    },
+    {
+      "path": "platform-world/backend-python/app/energy/README.zh-CN.md",
+      "beforeSha256": "6fa7ed6091a50701de89a1854cd1ca616a2f038890628c402f7897444d817434",
+      "afterSha256": "ebc2216883668083560fa3adeb9b2e7ad9e4e98ef89453245e6b29805c5d7fb6"
+    },
+    {
+      "path": "platform-world/backend-python/app/energy/api/energy_pricing.py",
+      "beforeSha256": "6b2e657232c97c4660910834f1dde1a8cb2c1b501d59397ed7609ac7fddb534e",
+      "afterSha256": "7f8f91874f4c7f74151699f22b150c12fa9f647209e74673f11ea55e0da25be8"
+    },
+    {
+      "path": "platform-world/backend-python/app/energy/api/routes.py",
+      "beforeSha256": "c531eb6e160acc1cd36f2b0931075688d79fd3e27460639aab6ec590bcf8c8f4",
+      "afterSha256": "cb1beef794cb7c2b890dbc01851abedc9413a09261a59b60b8c92cccd45f26cd"
+    },
+    {
+      "path": "platform-world/backend-python/tests/test_energy_price_api.py",
+      "beforeSha256": "d19747fe4b934e7b0a182a94f13981e9df1852b8d182ee40de921d6ede9a6c1b",
+      "afterSha256": "855b57d7c3f23604531ae260c30695e84862379c137d0cfc5860d96d8f9350ee"
+    },
+    {
+      "path": "platform-world/backend-python/tests/test_openapi_router_tags.py",
+      "beforeSha256": "649a0039f0f6ffd73d202e9bb9c8b9338b6a5455cdcf715524a61cab193717d8",
+      "afterSha256": "a56c362bc5bcb66de0426a7b8305a6e2442720ef1fd6dafd085c695d1abd856c"
+    },
+    {
+      "path": "platform-world/backend-python/tests_mysql/test_energy_pricing_mysql.py",
+      "beforeSha256": "a4e9415dfd8d417ff50a64f81aaa8ca3878f776ae995ab545d4f41dcbf59520a",
+      "afterSha256": "836a2348132ca1ace7539f93cfcac04b58a4b84d6f6ddb7aab433d1df528e911"
+    }
+  ],
+  "identicalSourceCandidateAfterImages": [
+    "contracts/published/http-api/energy-pricing-integration-v1/README.md",
+    "contracts/published/http-api/energy-pricing-integration-v1/README.zh-CN.md",
+    "contracts/published/http-api/energy-pricing-integration-v1/examples/write-0905.json",
+    "contracts/published/http-api/energy-pricing-integration-v1/examples/write-0925.json",
+    "contracts/published/http-api/energy-pricing-integration-v1/examples/write-1010.json",
+    "contracts/published/http-api/energy-pricing-integration-v1/openapi.json",
+    "platform-world/backend-python/app/energy/api/energy_pricing.py",
+    "platform-world/backend-python/app/energy/api/routes.py",
+    "platform-world/backend-python/tests_mysql/test_energy_pricing_mysql.py"
+  ],
+  "pathsAdaptedForCurrentLayout": [
+    "CODE_INDEX.md",
+    "platform-world/backend-python/app/energy/README.md",
+    "platform-world/backend-python/app/energy/README.zh-CN.md",
+    "platform-world/backend-python/tests/test_energy_price_api.py",
+    "platform-world/backend-python/tests/test_openapi_router_tags.py"
+  ],
+  "rebasedCatalogsWithUnchangedAdditions": [
+    "contracts/README.md",
+    "contracts/README.zh-CN.md"
+  ]
+}

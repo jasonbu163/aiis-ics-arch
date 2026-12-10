@@ -1,0 +1,1898 @@
+diff --git a/CODE_INDEX.md b/CODE_INDEX.md
+--- a/CODE_INDEX.md
++++ b/CODE_INDEX.md
+@@ -419,3 +419,4 @@
+ - `platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue` implements the three lists and dialogs.
+ - `platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue` manages per-type field definitions in the lazy-loaded Ant Design Vue pilot.
+ - `platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js` maps PW theme tokens and locale to the page’s Ant Design Vue provider.
++- `platform-world/frontend-javascript/src/components/shell/loginTopbarTransition.js` transfers the measured login capsule bounds once to the authenticated top bar.
+diff --git a/platform-world/deployment/README.md b/platform-world/deployment/README.md
+--- a/platform-world/deployment/README.md
++++ b/platform-world/deployment/README.md
+@@ -234,6 +234,8 @@
+ 
+ Confirm each step succeeds before continuing. VITE settings are public build values; review both VITE_SUPERVISOR_PAGE_ACCESS_JSON and VITE_OPERATOR_PAGE_ACCESS_JSON in the shared ../frontend-javascript/.env (operator must be a subset of supervisor), and never include secrets. Host dev/build share this file; existing mode/local files and process variables override it by Vite precedence. Docker dev uses .env.docker.dev. Preserve and migrate old role arrays; comment the retired VITE_ROLE_PAGE_ACCESS_JSON line instead of keeping it active. Run pnpm --dir ../frontend-javascript check:access --mode production before building; unknown, disabled or admin-only pageIds fail explicitly. Nginx serves dist and does not build it or mount source/node_modules.
+ 
++The demo account flag only enables fill-only examples on the Vite development server, including Docker dev. Every `pnpm build` excludes the examples and their prefill data. This also applies to the standalone frontend Dockerfile if a build argument requests `true`. Both `pnpm preview` and prod Nginx serve the existing static result. Keep the delivery commands above explicit.
++
+ Set the MySQL database, non-root application user/password and root password in `../backend-python/.env`. Host-source backend uses `127.0.0.1:3307`. On first empty-volume startup the MySQL image creates the configured database and application account. Editing env for an existing volume does not update its accounts/passwords.
+ 
+ Set an independent JWT secret, `BACKEND_HOST=0.0.0.0`, `BACKEND_PORT=8000` and `LOG_DIR=logs` in `../backend-python/.env.docker.prod`; keep mocks/Projection runner off. To reuse database-only on Docker Desktop, use `MYSQL_HOST=host.docker.internal`, `MYSQL_PORT=3307` and matching database/application credentials. For external MySQL use deployment-owned reachable host/port and have the database administrator provision the database/account/grants first. Do not use container-local `localhost` for external databases.
+diff --git a/platform-world/deployment/README.zh-CN.md b/platform-world/deployment/README.zh-CN.md
+--- a/platform-world/deployment/README.zh-CN.md
++++ b/platform-world/deployment/README.zh-CN.md
+@@ -234,6 +234,8 @@
+ 
+ 确认每一步成功再继续。VITE 配置是公开构建值，检查共用 ../frontend-javascript/.env 中 VITE_SUPERVISOR_PAGE_ACCESS_JSON 与 VITE_OPERATOR_PAGE_ACCESS_JSON 是否符合部署需求（operator 必须是 supervisor 子集），不能放密钥。宿主机 dev/build 共用该文件；已有 mode/local 文件及进程变量按 Vite 优先级覆盖。Docker dev 使用 .env.docker.dev。保留并迁移旧角色数组，旧 VITE_ROLE_PAGE_ACCESS_JSON 原行可注释，不能保持活动。构建前运行 pnpm --dir ../frontend-javascript check:access --mode production；未知、关闭或 admin 专属 pageId 明确失败。Nginx 不负责构建前端；它读取 `dist`，不挂源码或 node_modules。
+ 
++演示账号开关只在 Vite 开发服务（含 Docker dev）启用仅填表的示例。每次 `pnpm build` 都会剔除演示入口和预填数据，独立前端 Dockerfile 的构建参数填 `true` 时也适用。`pnpm preview` 和 prod Nginx 读取现有静态构建结果。交付时沿用上方显式关闭项。
++
+ 在 `../backend-python/.env` 设置 MySQL 库名、应用用户及强密码、root 强密码；宿主机 backend 用 `127.0.0.1:3307`。database-only 首次空卷启动由 MySQL 镜像创建该库及应用用户，应用用户使用非 root 用户。已有卷修改 env 不会自动修改数据库账号或密码。
+ 
+ 在 `../backend-python/.env.docker.prod` 设置独立 JWT secret、`BACKEND_HOST=0.0.0.0`、`BACKEND_PORT=8000`、`LOG_DIR=logs`，保持 mock/Projection runner 关闭。若复用 database-only，Docker Desktop 使用 `MYSQL_HOST=host.docker.internal`、`MYSQL_PORT=3307`，库名/应用账号与数据库一致；外部 MySQL 则填写部署方可达地址及端口，并由数据库管理员预先创建库、账号和授权。不使用容器内 `localhost` 连接外部数据库。
+diff --git a/platform-world/frontend-javascript/DESIGN.md b/platform-world/frontend-javascript/DESIGN.md
+--- a/platform-world/frontend-javascript/DESIGN.md
++++ b/platform-world/frontend-javascript/DESIGN.md
+@@ -3,6 +3,23 @@
+ Chinese version: [DESIGN.zh-CN.md](DESIGN.zh-CN.md)
+ 
+ Use this baseline when designing or refactoring Core workspaces in `frontend-js`, including planning, acquisition, equipment status, and process monitoring. Keep the shell restrained, data readable, and controls accessible on desktop and narrow screens. Module-specific visuals can live within the content area. Apply this project baseline first and use the shared `frontend-ui` skill for general guidance. Reuse shared components and light and dark theme tokens. Accessibility, locale completeness, and API-contract fidelity remain release checks. [Theme and tokens](src/styles/theme.css)
++
++## Theme, sign-in and top bar
++
++| Primary color role | Light | Dark |
++| --- | --- | --- |
++| Default fill | `#00738A` | `#65D3E4` |
++| Foreground on solid fill | `#FFFFFF` | `#08090A` |
++| Solid fill on hover | `#00637A` | `#88DFEC` |
++| Solid fill while pressed | `#005268` | `#52C4D7` |
++| Subtle selection | `#E4F2F6` | `#1E3B43` |
++| Focus ring | `#00738A` | `#88DFEC` |
++
++- Use the shared theme tokens for Element Plus and map them through the page-local Ant Design Vue provider. Measure foreground against the rendered surface, including translucent layers. Ordinary enabled text must reach 4.5:1. Actionable icons and focus indicators must reach 3:1 against adjacent colors.
++- Use the shared theme background and a 32 px sign-in shell. Group the existing logo, name and optional description vertically in the left area and place the form to the right. Stack the brand above the form on narrower screens and allow vertical scrolling. Wrap long names and descriptions, including unbroken strings. The sign-in shell has no separate decorative blocks.
++- Center three equal horizontal lines in the 40 × 40 px navigation button. Share the clock, moon theme toggle, fullscreen and language buttons in that order across both shells. Center the three tool labels or icons within 44 × 44 px circles. The Chinese UI offers `EN`, and the English UI offers `中`. Keep keyboard focus visible.
++- After successful credentials navigate to an authorized default page, expand only the top bar surface leftward for about 420 ms from the measured sign-in capsule width, using the same viewport right edge. Fade in the navigation, breadcrumb and account area with the expansion. The tools and page layout stay at their normal size. The transition runs once per successful sign-in and respects reduced motion by showing the final layout immediately.
++- Verify the rendered controls and transition at 1440 × 900 and 1024 × 768 in both languages and themes. Also verify sign-in at 390 px, with long localized brand text and keyboard navigation. Check focus, hover, pressed and selected states, fullscreen and login failure, retry and session restoration. [Theme source](src/styles/theme.css) · [Shared top bar controls](src/components/shell/HeaderUtilityCapsule.vue)
+ 
+ ## Page layout and workspace switching
+ 
+diff --git a/platform-world/frontend-javascript/DESIGN.zh-CN.md b/platform-world/frontend-javascript/DESIGN.zh-CN.md
+--- a/platform-world/frontend-javascript/DESIGN.zh-CN.md
++++ b/platform-world/frontend-javascript/DESIGN.zh-CN.md
+@@ -3,6 +3,23 @@
+ 英文版见 [DESIGN.md](DESIGN.md)。
+ 
+ 本基线用于 `frontend-js` Core 工作区的新建设计和重构，适用于计划管理、采集数据、设备状态和过程监控等模块。保持壳层克制、数据易读，桌面和窄屏均可操作。模块可在内容区使用自身的视觉表达。优先遵循本项目基线，通用设计参考共享 `frontend-ui` skill。复用公共组件与明暗主题 token。可访问性、locale 完整性和 API 契约一致性仍是发布检查项。 [主题与 token](src/styles/theme.css)
++
++## 主题、登录与顶栏
++
++| 主色语义 | 浅色 | 深色 |
++| --- | --- | --- |
++| 默认实底 | `#00738A` | `#65D3E4` |
++| 实底文字与图标 | `#FFFFFF` | `#08090A` |
++| 实底悬停 | `#00637A` | `#88DFEC` |
++| 实底按下 | `#005268` | `#52C4D7` |
++| 低强调选中底 | `#E4F2F6` | `#1E3B43` |
++| 焦点线 | `#00738A` | `#88DFEC` |
++
++- Element Plus 共用公共主题 token，Ant Design Vue 通过试点页私有主题桥接入。按实际叠合背景量测对比度。普通非禁用文字至少 4.5:1，可操作图标与焦点线相对于相邻底色至少 3:1。
++- 登录使用共享主题背景和 32 px 圆角外壳。宽屏左侧将现有 Logo、系统名与可选描述成组垂直居中，右侧放表单。窄屏把品牌移到表单上方，允许纵向滚动。长名称和描述可换行，包括无空格连续文字。登录区取消独立装饰块。
++- 40 × 40 px 导航按钮内居中显示三条等长横线。两处顶栏依次共用时钟、月亮主题、全屏和语言控件。三个工具的图标或文字在 44 × 44 px 圆按钮内居中。中文界面显示 `EN`，英文界面显示 `中`。键盘焦点清晰可见。
++- 账号登录成功并进入授权默认页时，顶栏表面以登录胶囊实际宽度为起点，贴同一视口右缘向左展开约 420 ms。导航、面包屑与账号区淡入。工具和内容按正常尺寸布局。每次成功登录只执行一次，减少动态效果时直接显示最终顶栏。
++- 在 1440 × 900 和 1024 × 768 以中英文、明暗主题核验实际控件和过渡。登录额外检查 390 px 窄屏、长品牌文案和键盘路径。覆盖聚焦、悬停、按下、选中、全屏、登录失败重试与会话恢复。 [主题源码](src/styles/theme.css) · [共享顶栏控件](src/components/shell/HeaderUtilityCapsule.vue)
+ 
+ ## 页面布局与工作区切换
+ 
+diff --git a/platform-world/frontend-javascript/README.md b/platform-world/frontend-javascript/README.md
+--- a/platform-world/frontend-javascript/README.md
++++ b/platform-world/frontend-javascript/README.md
+@@ -63,7 +63,7 @@
+ These commands share the effective-env validation used by dev/build. `pnpm check:modules` validates only
+ module contracts without reading env; bare invocation of either checker only shows help. Restart dev after
+ env changes. Rebuild dist for delivery; restarting Nginx alone cannot change compiled grants. Review API
+-addresses and disable mocks/demo accounts for production; fixture builds are not delivery artifacts.
++addresses and disable mocks for production. Production builds omit demo accounts. Use fixture builds only in isolated testing.
+ 
+ ## Environment variables
+ 
+@@ -82,7 +82,7 @@
+ | `VITE_FRONTEND_MOCK_ENABLED` | Exact `true` selects local frontend diagnostic API mocks; other values use the real API facade. Mock results do not verify backend behavior. Keep false for delivery. |
+ | `VITE_SUPERVISOR_PAGE_ACCESS_JSON` | JSON array of enabled, non-admin leaf `meta.pageId` grants for supervisor. `[]` grants no pages. The array does not change module `enabled` or backend permissions. |
+ | `VITE_OPERATOR_PAGE_ACCESS_JSON` | JSON array of operator pageId grants; must be a subset of supervisor. Unknown/disabled/admin-only pages and invalid arrays prevent dev/build. Admin is built in and has no env grant array. |
+-| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Exact `true` displays the login page's demo account hints. It does not create accounts, authenticate users, enable mocks or grant pages. Keep false for delivery. |
++| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Exact `true` enables fill-only examples on the Vite development server, including Docker dev. Every `pnpm build` omits the examples and their prefill data regardless of the flag. `pnpm preview` and Nginx serve that result. |
+ | `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | Optional per-language system names, applied through global `common.systemTitle` to the login hero title, right-hand caption, Logo alt and browser title. Trim independently; missing/blank values retain that language's original default. |
+ | `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` | Optional per-language login hero descriptions through `login.subtitle`. Trim independently; missing/blank hides the whole row and its spacing, with no language/name fallback. Examples show an active demo signature; source and standalone Dockerfile defaults are empty. |
+ | `VITE_OPEN_BROWSER` (optional, absent from these four files) | Exact `true` opens the browser when the Vite dev server starts; absent/other values leave it closed. This development-only setting is read by `vite.config.js`. |
+@@ -240,7 +240,7 @@
+ 
+ ## Prebuilt dist deployment
+ 
+-The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and disable mocks/demo accounts for the production build. The frontend Dockerfile remains available as a standalone image-build recipe; prod uses host-built dist. See [deployment preparation](../deployment/README.md#single-host-deployment).
++The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and explicitly disable mocks and demo accounts in the delivery command. The frontend Dockerfile uses the same build exclusion for demo accounts, including when its build argument is set to `true`. Prod uses the host-built dist. See [deployment preparation](../deployment/README.md#single-host-deployment).
+ 
+ 
+ ## Business observation source selection
+diff --git a/platform-world/frontend-javascript/README.zh-CN.md b/platform-world/frontend-javascript/README.zh-CN.md
+--- a/platform-world/frontend-javascript/README.zh-CN.md
++++ b/platform-world/frontend-javascript/README.zh-CN.md
+@@ -58,7 +58,7 @@
+ 
+ 这两个命令与 dev/build 共用有效 env 校验。`pnpm check:modules` 只校验模块合同，不读取 env；
+ 两个 checker 裸调用仅显示帮助。修改 env 后重启 dev；交付时重新 build dist，单独重启 Nginx
+-不会改变已编译权限。生产构建应核对 API 地址并关闭 mock/演示账号，测试 fixture 不作为交付产物。
++不会改变已编译权限。生产构建应核对 API 地址并关闭 mock。生产构建会移除演示账号，夹具构建仅用于隔离测试。
+ 
+ ## 环境变量用途
+ 
+@@ -76,7 +76,7 @@
+ | `VITE_FRONTEND_MOCK_ENABLED` | 精确为 `true` 时使用前端本地诊断 mock；其他值走真实 API facade。mock 结果不验证后端行为，交付时保持 false。 |
+ | `VITE_SUPERVISOR_PAGE_ACCESS_JSON` | supervisor 的 JSON 授权数组，元素为已启用、非 admin 专属 leaf 的 `meta.pageId`。`[]` 不授权页面；数组不改变模块 `enabled` 或后端权限。 |
+ | `VITE_OPERATOR_PAGE_ACCESS_JSON` | operator 的 JSON pageId 授权数组，必须是 supervisor 子集。未知、关闭、admin 专属页面或非法数组会阻止 dev/build。admin 内置，没有 env 授权数组。 |
+-| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | 精确为 `true` 时显示登录页的演示账号提示；它不创建账号、不完成认证、不开启 mock，也不授予页面权限。交付时保持 false。 |
++| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Vite 开发服务（含 Docker dev）仅在精确为 `true` 时显示仅填表的演示项。每次 `pnpm build` 都剔除入口和预填数据。`pnpm preview` 和 Nginx 使用该构建结果。 |
+ | `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | 可选逐语言系统名，通过全局 `common.systemTitle` 用于登录 hero 大标题、右侧 caption、Logo alt 与浏览器标题。独立 trim，缺失/空白时保留各语言原有默认。 |
+ | `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` | 可选逐语言登录 hero 描述，通过 `login.subtitle` 显示。独立 trim，缺失/空白时整行和间距隐藏，不回退到另一语言或名称。example 为活动 demo 署名，源码及独立 Dockerfile 默认空。 |
+ | `VITE_OPEN_BROWSER`（可选，四文件当前未配置） | 精确为 `true` 时在 Vite dev 启动时打开浏览器；缺失或其他值不自动打开。仅用于开发，由 `vite.config.js` 读取。 |
+@@ -222,7 +222,7 @@
+ 
+ ## 预构建 dist 部署
+ 
+-部署目录的 [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) 使用固定版本 Nginx 和本目录现有 `nginx.conf`，把 `dist` 只读挂载到 `/usr/share/nginx/html/current`。启动前使用已提交的 pnpm 锁文件构建；缺少 `dist/index.html` 会明确启动失败。生产构建使用 `/api/v1`，关闭 mock 和演示账号。前端 Dockerfile 保留为独立镜像构建配方；prod 使用宿主机构建的 dist。详见[部署准备](../deployment/README.zh-CN.md#单机部署)。
++部署目录的 [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) 使用固定版本 Nginx 和本目录现有 `nginx.conf`，把 `dist` 只读挂载到 `/usr/share/nginx/html/current`。启动前使用已提交的 pnpm 锁文件构建；缺少 `dist/index.html` 会明确启动失败。交付命令使用 `/api/v1`，显式关闭 mock 和演示账号。独立前端 Dockerfile 即使收到值为 `true` 的构建参数，也沿用生产构建的演示账号剔除规则。prod 使用宿主机构建的 dist。详见[部署准备](../deployment/README.zh-CN.md#单机部署)。
+ 
+ 
+ ## 业务观测来源选择
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+@@ -407,13 +407,23 @@
+   white-space: normal;
+ }
+ .field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked) {
+-  color: white;
++  color: var(--primary-on-solid);
+   background: var(--primary);
+   border-color: var(--primary);
+ }
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked:hover) {
++  color: var(--primary-on-solid);
++  background: var(--primary-light);
++  border-color: var(--primary-light);
++}
++.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked:active) {
++  color: var(--primary-on-solid);
++  background: var(--primary-dark);
++  border-color: var(--primary-dark);
++}
+ .field-kind-group :deep(.pw-fields-ant-radio-button-wrapper::before) { display: none; }
+ .field-kind-group :deep(.pw-fields-ant-radio-button-wrapper:focus-within) {
+-  outline: 2px solid var(--primary);
++  outline: 2px solid var(--focus-ring);
+   outline-offset: 2px;
+ }
+ .field-card-actions :deep(button) { min-height: 40px; }
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+@@ -6,6 +6,12 @@
+ import { useThemeStore } from '@/store/theme'
+ 
+ const antPrefix = 'pw-fields-ant'
++
++// 保留暗色派生调色，同时让主动作和复选框使用 PW 精确主色。
++const darkAlgorithm = seed => ({
++  ...theme.darkAlgorithm(seed),
++  colorPrimary: seed.colorPrimary
++})
+ 
+ export function useFieldsAntTheme(locale) {
+   const store = useThemeStore()
+@@ -16,13 +22,23 @@
+     const style = getComputedStyle(root)
+     const token = name => style.getPropertyValue(name).trim()
+     const surface = token('--bg-dialog')
+-    const primary = token('--primary')
++    const onPrimary = token('--primary-on-solid')
++    const focus = token('--focus-ring')
+     const text = token('--text-primary')
+ 
+     antTheme.value = {
+-      algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
++      algorithm: dark ? darkAlgorithm : theme.defaultAlgorithm,
+       token: {
+-        colorPrimary: primary,
++        colorPrimary: token('--primary'),
++        colorPrimaryHover: token('--primary-light'),
++        colorPrimaryActive: token('--primary-dark'),
++        colorPrimaryBg: token('--primary-subtle'),
++        colorPrimaryText: token('--primary'),
++        colorPrimaryTextHover: token('--primary-light'),
++        colorPrimaryTextActive: token('--primary-dark'),
++        colorPrimaryBorder: focus,
++        colorPrimaryBorderHover: focus,
++        controlOutline: focus,
+         colorText: text,
+         colorTextHeading: text,
+         colorTextSecondary: token('--text-secondary'),
+@@ -41,7 +57,8 @@
+         controlHeightSM: 24
+       },
+       components: {
+-        Checkbox: { borderRadiusSM: 3 },
++        Button: { colorTextLightSolid: onPrimary },
++        Checkbox: { borderRadiusSM: 3, colorWhite: onPrimary },
+         Pagination: { borderRadius: 6 }
+       }
+     }
+diff --git a/platform-world/frontend-javascript/src/components/FullscreenToggle.vue b/platform-world/frontend-javascript/src/components/FullscreenToggle.vue
+--- a/platform-world/frontend-javascript/src/components/FullscreenToggle.vue
++++ b/platform-world/frontend-javascript/src/components/FullscreenToggle.vue
+@@ -1,48 +1,64 @@
+ <!--
+   文件路径: /frontend-js/src/components/FullscreenToggle.vue
+-  功能描述: 全屏切换组件
+-  主要功能:
+-    - 切换浏览器全屏模式
+-    - 监听全屏状态变化
+-    - 支持日夜双模式
++  功能描述: 浏览器全屏切换，挂载时同步实际状态并监听全屏变化。
+ -->
+ <template>
+-  <div class="fullscreen-toggle" @click="toggleFullscreen">
+-    <el-icon :size="20">
+-      <FullScreen v-if="!isFullscreen" />
+-      <Aim v-else />
+-    </el-icon>
+-  </div>
++  <button
++    class="fullscreen-toggle"
++    type="button"
++    :aria-label="label"
++    :title="label"
++    :aria-disabled="!canToggle"
++    @click="toggleFullscreen"
++  >
++    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none"
++      stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
++      <path v-if="isFullscreen" d="M3 7h4V3m10 4h-4V3M3 13h4v4m10-4h-4v4" />
++      <path v-else d="M3 7V3h4m10 4V3h-4M3 13v4h4m10-4v4h-4" />
++    </svg>
++  </button>
+ </template>
+ 
+ <script setup>
+-import { ref, onMounted, onUnmounted } from 'vue'
+-import { FullScreen, Aim } from '@element-plus/icons-vue'
++import { computed, ref, onMounted, onUnmounted } from 'vue'
++import { useI18n } from 'vue-i18n'
+ 
+-const isFullscreen = ref(false)
++const { t } = useI18n()
++const isFullscreen = ref(Boolean(document.fullscreenElement))
++const entryFailed = ref(false)
++const canToggle = computed(() => isFullscreen.value
++  ? typeof document.exitFullscreen === 'function'
++  : !entryFailed.value && document.fullscreenEnabled
++    && typeof document.documentElement.requestFullscreen === 'function')
++const label = computed(() => t(!canToggle.value ? 'common.fullscreenUnavailable'
++  : isFullscreen.value ? 'common.exitFullscreen' : 'common.enterFullscreen'))
+ 
+-const toggleFullscreen = () => {
+-  if (!document.fullscreenElement) {
+-    document.documentElement.requestFullscreen().catch((err) => {
+-      console.error(`Error attempting to enable fullscreen: ${err.message}`)
+-    })
+-  } else {
+-    if (document.exitFullscreen) {
+-      document.exitFullscreen()
++const syncFullscreen = () => {
++  isFullscreen.value = Boolean(document.fullscreenElement)
++  entryFailed.value = false
++}
++
++const toggleFullscreen = async () => {
++  if (!canToggle.value) return
++
++  try {
++    if (document.fullscreenElement) {
++      await document.exitFullscreen()
++    } else {
++      await document.documentElement.requestFullscreen()
+     }
++  } catch {
++    if (!document.fullscreenElement) entryFailed.value = true
+   }
+ }
+ 
+-const handleFullscreenChange = () => {
+-  isFullscreen.value = !!document.fullscreenElement
+-}
+-
+ onMounted(() => {
+-  document.addEventListener('fullscreenchange', handleFullscreenChange)
++  syncFullscreen()
++  document.addEventListener('fullscreenchange', syncFullscreen)
+ })
+ 
+ onUnmounted(() => {
+-  document.removeEventListener('fullscreenchange', handleFullscreenChange)
++  document.removeEventListener('fullscreenchange', syncFullscreen)
+ })
+ </script>
+ 
+@@ -51,21 +67,31 @@
+   display: flex;
+   align-items: center;
+   justify-content: center;
++  flex: none;
+   width: 44px;
+   height: 44px;
+-  background: rgba(255, 255, 255, 0.03);
++  padding: 0;
++  background: var(--card-bg);
+   border: 1px solid var(--border-primary);
+   border-radius: 999px;
+   cursor: pointer;
+   box-sizing: border-box;
+-  transition: all var(--transition-normal);
+   color: var(--text-secondary);
+ }
+ 
+-.fullscreen-toggle:hover {
+-  background: rgba(255, 255, 255, 0.06);
++.fullscreen-toggle[aria-disabled="true"] {
++  cursor: default;
++  opacity: 0.55;
++}
++
++.fullscreen-toggle[aria-disabled="false"]:hover {
+   border-color: var(--border-strong);
+   color: var(--text-primary);
+   box-shadow: var(--shadow-sm);
+ }
++
++.fullscreen-toggle:focus-visible {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 3px;
++}
+ </style>
+diff --git a/platform-world/frontend-javascript/src/components/LangSwitch.vue b/platform-world/frontend-javascript/src/components/LangSwitch.vue
+--- a/platform-world/frontend-javascript/src/components/LangSwitch.vue
++++ b/platform-world/frontend-javascript/src/components/LangSwitch.vue
+@@ -14,7 +14,7 @@
+     :aria-label="switchLabel"
+     @click="toggleLocale"
+   >
+-    {{ isChinese ? t('language.switchToEnglishShort') : t('language.switchToChineseShort') }}
++    <span aria-hidden="true">{{ isChinese ? t('language.switchToEnglishShort') : t('language.switchToChineseShort') }}</span>
+   </button>
+ </template>
+ 
+@@ -64,7 +64,7 @@
+ }
+ 
+ .lang-switch:focus-visible {
+-  outline: 2px solid var(--primary);
++  outline: 2px solid var(--focus-ring);
+   outline-offset: 3px;
+ }
+ </style>
+diff --git a/platform-world/frontend-javascript/src/components/ThemeToggle.vue b/platform-world/frontend-javascript/src/components/ThemeToggle.vue
+--- a/platform-world/frontend-javascript/src/components/ThemeToggle.vue
++++ b/platform-world/frontend-javascript/src/components/ThemeToggle.vue
+@@ -7,16 +7,19 @@
+     - 平滑过渡动画
+ -->
+ <template>
+-  <div
++  <button
++    type="button"
+     class="theme-toggle"
+     :class="{ 'is-dark': isDark }"
++    :aria-label="$t('common.darkTheme')"
++    :aria-pressed="isDark"
+     @click="toggleTheme"
+     :title="isDark ? $t('common.switchToLight') : $t('common.switchToDark')"
+   >
+-    <el-icon :size="20">
++    <el-icon :size="20" aria-hidden="true">
+       <Moon />
+     </el-icon>
+-  </div>
++  </button>
+ </template>
+ 
+ <script setup>
+@@ -37,7 +40,9 @@
+   display: flex;
+   align-items: center;
+   justify-content: center;
++  flex: none;
+   width: 44px;
++  padding: 0;
+   height: 44px;
+   border: 1px solid var(--border-primary);
+   border-radius: 999px;
+@@ -58,12 +63,21 @@
+ .theme-toggle.is-dark {
+   background: var(--primary);
+   border-color: var(--primary);
+-  color: var(--text-primary);
++  color: var(--primary-on-solid);
+ }
+ 
+ .theme-toggle.is-dark:hover {
+   background: var(--primary-light);
+   border-color: var(--primary-light);
+-  color: var(--text-primary);
++  color: var(--primary-on-solid);
++}
++.theme-toggle.is-dark:active {
++  background: var(--primary-dark);
++  border-color: var(--primary-dark);
++}
++
++.theme-toggle:focus-visible {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 3px;
+ }
+ </style>
+diff --git a/platform-world/frontend-javascript/src/components/shell/HeaderUtilityCapsule.vue b/platform-world/frontend-javascript/src/components/shell/HeaderUtilityCapsule.vue
+--- a/platform-world/frontend-javascript/src/components/shell/HeaderUtilityCapsule.vue
++++ b/platform-world/frontend-javascript/src/components/shell/HeaderUtilityCapsule.vue
+@@ -11,7 +11,7 @@
+     <CurrentTime />
+     <ThemeToggle />
+     <FullscreenToggle />
+-    <LangSwitch class="header-utility-lang" />
++    <LangSwitch />
+     <slot />
+   </div>
+ </template>
+@@ -35,6 +35,7 @@
+   display: flex;
+   align-items: center;
+   justify-content: flex-end;
++  gap: 10px;
+   flex-wrap: wrap;
+ }
+ 
+@@ -43,7 +44,6 @@
+   top: 10px;
+   right: 20px;
+   z-index: 10;
+-  gap: 12px;
+   padding: 10px 12px;
+   border: 1px solid var(--border-primary);
+   border-radius: 22px;
+@@ -53,25 +53,14 @@
+   -webkit-backdrop-filter: blur(34px) saturate(1.08);
+ }
+ 
+-.header-utility-capsule--inline {
+-  gap: 10px;
+-}
+-
+-.header-utility-lang {
+-  margin-right: 2px;
+-}
+-
+-@media (max-width: 980px) {
++@media (max-width: 768px) {
+   .header-utility-capsule--floating {
+     position: static;
+-    align-self: flex-end;
++    align-self: stretch;
+     margin-bottom: 20px;
+-  }
+-}
+-
+-@media (max-width: 768px) {
+-  .header-utility-capsule--floating {
+-    align-self: stretch;
++    justify-content: center;
++    gap: 8px;
++    padding-inline: 8px;
+   }
+ 
+   .header-utility-capsule--inline {
+diff --git a/platform-world/frontend-javascript/src/components/shell/loginTopbarTransition.js b/platform-world/frontend-javascript/src/components/shell/loginTopbarTransition.js
+new file mode 100644
+--- /dev/null
++++ b/platform-world/frontend-javascript/src/components/shell/loginTopbarTransition.js
+@@ -0,0 +1,34 @@
++/**
++ * 文件路径: /frontend-js/src/components/shell/loginTopbarTransition.js
++ * 功能描述: 一次性交接登录胶囊的视口几何，用于认证顶栏表面的展开。
++ */
++let pending
++
++export function prepareLoginTopbarTransition() {
++  const capsule = document.querySelector('.auth-layout .header-utility-capsule--floating')
++  const bounds = capsule?.getBoundingClientRect()
++  if (!bounds?.width || !bounds.height) return
++
++  clearTimeout(pending?.timeout)
++  const transition = {
++    width: bounds.width,
++    right: bounds.right,
++    top: bounds.top
++  }
++  transition.timeout = setTimeout(() => cancelLoginTopbarTransition(transition), 2000)
++  pending = transition
++  return transition
++}
++
++export function cancelLoginTopbarTransition(transition) {
++  if (transition && pending === transition) {
++    clearTimeout(transition.timeout)
++    pending = undefined
++  }
++}
++
++export function takeLoginTopbarTransition() {
++  const transition = pending
++  cancelLoginTopbarTransition(transition)
++  return transition
++}
+diff --git a/platform-world/frontend-javascript/src/config/permissions.js b/platform-world/frontend-javascript/src/config/permissions.js
+--- a/platform-world/frontend-javascript/src/config/permissions.js
++++ b/platform-world/frontend-javascript/src/config/permissions.js
+@@ -7,4 +7,5 @@
+ 
+ const viteEnv = import.meta.env || {}
+ export const ROLE_PAGE_ACCESS = parseRolePageAccess(viteEnv, moduleRegistry)
+-export const isLoginDemoAccountsEnabled = viteEnv.VITE_LOGIN_DEMO_ACCOUNTS_ENABLED === 'true'
++export const isLoginDemoAccountsEnabled = typeof __PW_LOGIN_DEMO_ACCOUNTS__ !== 'undefined'
++  && __PW_LOGIN_DEMO_ACCOUNTS__
+diff --git a/platform-world/frontend-javascript/src/layouts/AuthLayout.vue b/platform-world/frontend-javascript/src/layouts/AuthLayout.vue
+--- a/platform-world/frontend-javascript/src/layouts/AuthLayout.vue
++++ b/platform-world/frontend-javascript/src/layouts/AuthLayout.vue
+@@ -4,7 +4,7 @@
+   主要功能:
+     - 承载登录前页面内容
+     - 显示未登录顶部工具胶囊
+-    - 保持登录页背景与装饰布局
++    - 使用共享背景并支持登录页纵向滚动
+ -->
+ <template>
+   <div class="auth-layout">
+@@ -17,10 +17,6 @@
+         </transition>
+       </router-view>
+     </main>
+-
+-    <div class="decoration decoration-1"></div>
+-    <div class="decoration decoration-2"></div>
+-    <div class="decoration decoration-3"></div>
+   </div>
+ </template>
+ 
+@@ -30,56 +26,19 @@
+ 
+ <style scoped>
+ .auth-layout {
++  position: relative;
++  display: flex;
++  justify-content: center;
+   min-height: 100vh;
+-  display: flex;
+-  align-items: center;
+-  justify-content: center;
+-  padding: 32px;
+-  background:
+-    radial-gradient(circle at top left, rgba(113, 112, 255, 0.14), transparent 34%),
+-    radial-gradient(circle at bottom right, rgba(94, 106, 210, 0.12), transparent 32%),
+-    var(--bg-primary);
+-  position: relative;
+-  overflow: hidden;
++  padding: 88px 32px 32px;
++  background: var(--bg-primary);
+ }
+ 
+ .auth-content {
+-  position: relative;
+-  z-index: 1;
++  align-self: center;
+   width: 100%;
+   display: flex;
+   justify-content: center;
+-}
+-
+-.decoration {
+-  position: absolute;
+-  border-radius: 50%;
+-  pointer-events: none;
+-  filter: blur(90px);
+-}
+-
+-.decoration-1 {
+-  width: 320px;
+-  height: 320px;
+-  top: -80px;
+-  left: -60px;
+-  background: rgba(94, 106, 210, 0.16);
+-}
+-
+-.decoration-2 {
+-  width: 220px;
+-  height: 220px;
+-  bottom: -70px;
+-  right: 8%;
+-  background: rgba(113, 112, 255, 0.1);
+-}
+-
+-.decoration-3 {
+-  width: 180px;
+-  height: 180px;
+-  top: 30%;
+-  right: -40px;
+-  background: rgba(39, 166, 68, 0.08);
+ }
+ 
+ .fade-enter-active,
+@@ -93,16 +52,10 @@
+   transform: translateY(8px);
+ }
+ 
+-@media (max-width: 980px) {
+-  .auth-layout {
+-    flex-direction: column;
+-    padding: 20px;
+-  }
+-}
+-
+ @media (max-width: 768px) {
+   .auth-layout {
+     align-items: stretch;
++    flex-direction: column;
+     justify-content: flex-start;
+     padding: 16px;
+   }
+@@ -110,11 +63,12 @@
+   .auth-content {
+     display: block;
+   }
++}
+ 
+-  .decoration-1,
+-  .decoration-2,
+-  .decoration-3 {
+-    display: none;
++@media (prefers-reduced-motion: reduce) {
++  .fade-enter-active,
++  .fade-leave-active {
++    transition: none;
+   }
+ }
+ </style>
+diff --git a/platform-world/frontend-javascript/src/layouts/MainLayout.vue b/platform-world/frontend-javascript/src/layouts/MainLayout.vue
+--- a/platform-world/frontend-javascript/src/layouts/MainLayout.vue
++++ b/platform-world/frontend-javascript/src/layouts/MainLayout.vue
+@@ -11,6 +11,7 @@
+ <template>
+   <el-container class="main-layout">
+     <el-aside
++      id="main-navigation"
+       :width="isCollapse ? '0' : '236px'"
+       :class="[
+         'sidebar',
+@@ -46,21 +47,28 @@
+     <!-- 主内容区 -->
+     <el-container :class="['main-container', { 'main-container-sidebar-hidden': isCollapse }]">
+       <el-header class="header">
+-        <div class="header-shell">
++        <div
++          ref="headerShell"
++          class="header-shell"
++          :class="{ 'header-shell--entering': loginCapsuleWidth }"
++          :style="loginCapsuleWidth ? { '--login-capsule-width': `${loginCapsuleWidth}px` } : null"
++        >
++          <div class="header-shell-surface" aria-hidden="true"
++            @animationend="finishTopbarTransition" @animationcancel="finishTopbarTransition" />
+           <div class="header-left">
+             <button
+               :class="['collapse-btn', { 'collapse-btn-active': isCollapse }]"
+               type="button"
++              :aria-label="$t(isCollapse ? 'common.pinSidebar' : 'common.collapseSidebar')"
++              :aria-expanded="!isCollapse || isFloatingSidebarOpen"
++              aria-controls="main-navigation"
+               @click="toggleCollapse"
+               @mouseenter="handleTriggerEnter"
+               @mouseleave="handleTriggerLeave"
+               @focus="handleTriggerEnter"
+               @blur="handleTriggerLeave"
+             >
+-              <el-icon>
+-                <Fold v-if="!isCollapse" />
+-                <Expand v-else />
+-              </el-icon>
++              <span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+             </button>
+             <div class="header-copy">
+               <div class="header-breadcrumb">
+@@ -231,7 +239,7 @@
+ </template>
+ 
+ <script setup>
+-import { ref, reactive, computed, onBeforeUnmount } from 'vue'
++import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+ import { useRoute, useRouter } from 'vue-router'
+ import { useUserStore } from '@/store/user'
+ import { useThemeStore } from '@/store/theme'
+@@ -239,6 +247,7 @@
+ import { useI18n } from 'vue-i18n'
+ import HeaderUtilityCapsule from '@/components/shell/HeaderUtilityCapsule.vue'
+ import BrandLogo from '@/components/shell/BrandLogo.vue'
++import { takeLoginTopbarTransition } from '@/components/shell/loginTopbarTransition'
+ import ModuleNavigation from '@/components/navigation/ModuleNavigation.vue'
+ import { moduleRegistry } from '@/app/moduleRegistry'
+ import { accessibleNavigation } from '@/app/moduleManifest'
+@@ -267,6 +276,26 @@
+ const passwordFormRef = ref()
+ const currentRoute = computed(() => route)
+ const activeMenu = computed(() => route.path)
++const headerShell = ref()
++const loginCapsuleWidth = ref(0)
++
++function finishTopbarTransition() {
++  loginCapsuleWidth.value = 0
++}
++
++onMounted(() => {
++  const entry = takeLoginTopbarTransition()
++  if (!entry || route.redirectedFrom?.path !== '/' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
++
++  const bounds = headerShell.value.getBoundingClientRect()
++  if (entry.width < bounds.width && Math.abs(entry.right - bounds.right) <= 1
++    && Math.abs(entry.top - bounds.top) <= 1) {
++    loginCapsuleWidth.value = entry.width
++  }
++})
++
++watch(() => route.fullPath, finishTopbarTransition)
++
+ let floatingSidebarTimer = null
+ let userMenuTimer = null
+ let sidebarTransitionTimer = null
+@@ -583,6 +612,7 @@
+ <style scoped>
+ .main-layout {
+   --layout-gutter: 20px;
++  container-type: inline-size;
+   height: 100vh;
+   background: transparent;
+ }
+@@ -694,7 +724,8 @@
+ .header {
+   position: absolute;
+   top: 0;
+-  right: 0;
++  /* 以应用壳的实际宽度补偿超出视口的部分。 */
++  right: max(0px, calc(100cqw - 100vw));
+   left: 0;
+   z-index: 1200;
+   height: auto;
+@@ -713,19 +744,36 @@
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+-  width: 99.5%;
++  width: 100%;
+   min-height: 64px;
+   gap: 16px;
+-  padding: 10px 12px;
++  padding: 11px 13px;
++  border-radius: 22px;
++  isolation: isolate;
++  pointer-events: auto;
++}
++
++.header-shell-surface {
++  position: absolute;
++  z-index: -1;
++  inset: 0 0 0 auto;
++  width: 100%;
+   border: 1px solid var(--border-primary);
+-  border-radius: 22px;
++  border-radius: inherit;
+   background: var(--header-glass-bg);
+   box-shadow: var(--header-glass-shadow);
+   backdrop-filter: blur(34px) saturate(1.08);
+   -webkit-backdrop-filter: blur(34px) saturate(1.08);
+-  pointer-events: auto;
+-  transform-origin: right top;
++  pointer-events: none;
++}
++
++.header-shell--entering .header-shell-surface {
+   animation: header-capsule-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
++}
++
++.header-shell--entering .header-left,
++.header-shell--entering .user-menu {
++  animation: header-content-enter 240ms ease 180ms both;
+ }
+ 
+ .header-left {
+@@ -733,12 +781,13 @@
+   align-items: center;
+   gap: 14px;
+   min-width: 0;
+-  animation: header-content-enter 300ms ease 120ms both;
+ }
+ 
+ .collapse-btn {
++  flex: 0 0 40px;
+   width: 40px;
+   height: 40px;
++  padding: 0;
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+@@ -758,8 +807,27 @@
+ 
+ .collapse-btn-active {
+   color: var(--primary);
+-  border-color: rgba(113, 112, 255, 0.35);
++  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+   background: var(--primary-subtle);
++}
++
++.collapse-btn:focus-visible,
++.user-info:focus-visible,
++.user-menu-action:focus-visible {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 3px;
++}
++
++.menu-lines {
++  display: grid;
++  gap: 3px;
++}
++
++.menu-lines > span {
++  width: 16px;
++  height: 2px;
++  border-radius: 1px;
++  background: currentColor;
+ }
+ 
+ .header-copy {
+@@ -781,7 +849,6 @@
+   gap: 10px;
+   flex: 0 0 auto;
+   flex-wrap: wrap;
+-  animation: header-content-enter 300ms ease 80ms both;
+ }
+ 
+ .header-brand-zone {
+@@ -835,7 +902,7 @@
+ 
+ .user-avatar {
+   background: linear-gradient(135deg, var(--primary), var(--primary-light));
+-  color: var(--text-inverse);
++  color: var(--primary-on-solid);
+ }
+ 
+ .username {
+@@ -982,42 +1049,23 @@
+ }
+ 
+ @keyframes header-capsule-enter {
+-  0% {
+-    opacity: 0.82;
+-    transform: translateY(-10px) scaleX(0.36);
+-    filter: blur(1px);
+-  }
+-
+-  62% {
+-    opacity: 1;
+-    transform: translateY(0) scaleX(1.012);
+-    filter: blur(0);
+-  }
+-
+-  100% {
+-    opacity: 1;
+-    transform: translateY(0) scaleX(1);
+-    filter: blur(0);
+-  }
++  from { width: var(--login-capsule-width); }
++  to { width: 100%; }
+ }
+ 
+ @keyframes header-content-enter {
+-  from {
+-    opacity: 0;
+-    transform: translateY(-3px);
+-  }
+-
+-  to {
+-    opacity: 1;
+-    transform: translateY(0);
+-  }
++  from { opacity: 0; }
++  to { opacity: 1; }
+ }
+ 
+ @media (prefers-reduced-motion: reduce) {
+-  .header-shell,
+-  .header-left,
+-  .header-right {
++  .header-shell--entering .header-shell-surface,
++  .header-shell--entering .header-left,
++  .header-shell--entering .user-menu,
++  .fade-enter-active,
++  .fade-leave-active {
+     animation: none;
++    transition: none;
+   }
+ }
+ 
+diff --git a/platform-world/frontend-javascript/src/locales/en-US/common.json b/platform-world/frontend-javascript/src/locales/en-US/common.json
+--- a/platform-world/frontend-javascript/src/locales/en-US/common.json
++++ b/platform-world/frontend-javascript/src/locales/en-US/common.json
+@@ -37,8 +37,14 @@
+   "total": "Total {total} items",
+   "refresh": "Refresh",
+   "refreshSuccess": "Data refreshed",
++  "darkTheme": "Dark theme",
+   "switchToDark": "Switch to dark mode",
+   "switchToLight": "Switch to light mode",
++  "collapseSidebar": "Collapse side navigation",
++  "pinSidebar": "Pin side navigation",
++  "enterFullscreen": "Enter fullscreen",
++  "exitFullscreen": "Exit fullscreen",
++  "fullscreenUnavailable": "Fullscreen unavailable",
+   "loadFailed": "Failed to load data",
+   "detail": "Detail",
+   "startTime": "Start Time",
+diff --git a/platform-world/frontend-javascript/src/locales/en-US/login.json b/platform-world/frontend-javascript/src/locales/en-US/login.json
+--- a/platform-world/frontend-javascript/src/locales/en-US/login.json
++++ b/platform-world/frontend-javascript/src/locales/en-US/login.json
+@@ -2,7 +2,7 @@
+   "subtitle": "",
+   "username": "Username",
+   "password": "Password",
+-  "rememberMe": "Remember me",
++  "rememberMe": "Remember username",
+   "login": "Login",
+   "loggingIn": "Logging in...",
+   "demoAccount": "Demo Account",
+diff --git a/platform-world/frontend-javascript/src/locales/zh-CN/common.json b/platform-world/frontend-javascript/src/locales/zh-CN/common.json
+--- a/platform-world/frontend-javascript/src/locales/zh-CN/common.json
++++ b/platform-world/frontend-javascript/src/locales/zh-CN/common.json
+@@ -37,8 +37,14 @@
+   "total": "共 {total} 条",
+   "refresh": "刷新",
+   "refreshSuccess": "数据已刷新",
++  "darkTheme": "深色主题",
+   "switchToDark": "切换到深色模式",
+   "switchToLight": "切换到浅色模式",
++  "collapseSidebar": "收起侧栏",
++  "pinSidebar": "固定侧栏",
++  "enterFullscreen": "进入全屏",
++  "exitFullscreen": "退出全屏",
++  "fullscreenUnavailable": "全屏不可用",
+   "loadFailed": "加载数据失败",
+   "detail": "详情",
+   "startTime": "开始时间",
+diff --git a/platform-world/frontend-javascript/src/locales/zh-CN/login.json b/platform-world/frontend-javascript/src/locales/zh-CN/login.json
+--- a/platform-world/frontend-javascript/src/locales/zh-CN/login.json
++++ b/platform-world/frontend-javascript/src/locales/zh-CN/login.json
+@@ -2,7 +2,7 @@
+   "subtitle": "",
+   "username": "用户名",
+   "password": "密码",
+-  "rememberMe": "记住密码",
++  "rememberMe": "记住用户名",
+   "login": "登录",
+   "loggingIn": "登录中...",
+   "demoAccount": "演示账号",
+diff --git a/platform-world/frontend-javascript/src/pages/login/index.vue b/platform-world/frontend-javascript/src/pages/login/index.vue
+--- a/platform-world/frontend-javascript/src/pages/login/index.vue
++++ b/platform-world/frontend-javascript/src/pages/login/index.vue
+@@ -18,20 +18,6 @@
+           <h1 class="brand-title" :class="{ 'brand-title--only': !subtitle }">{{ $t('common.systemTitle') }}</h1>
+           <p v-if="subtitle" class="brand-subtitle">{{ subtitle }}</p>
+         </div>
+-
+-        <div class="hero-ornament">
+-          <div class="ornament-card">
+-            <div class="ornament-line strong"></div>
+-            <div class="ornament-line"></div>
+-            <div class="ornament-line short"></div>
+-          </div>
+-          <div class="ornament-grid">
+-            <span></span>
+-            <span></span>
+-            <span></span>
+-            <span></span>
+-          </div>
+-        </div>
+       </section>
+ 
+       <section class="login-card">
+@@ -56,6 +42,8 @@
+             <el-input
+               v-model="loginForm.username"
+               :placeholder="$t('login.username')"
++              :aria-label="$t('login.username')"
++              autocomplete="username"
+               size="large"
+               prefix-icon="User"
+               clearable
+@@ -68,11 +56,12 @@
+               v-model="loginForm.password"
+               type="password"
+               :placeholder="$t('login.password')"
++              :aria-label="$t('login.password')"
++              autocomplete="current-password"
+               size="large"
+               prefix-icon="Lock"
+               show-password
+               class="login-input"
+-              @keyup.enter="handleLogin"
+             />
+           </el-form-item>
+ 
+@@ -85,47 +74,32 @@
+           <el-form-item>
+             <el-button
+               type="primary"
++              native-type="submit"
+               size="large"
+               :loading="loading"
+               class="login-btn"
+-              @click="handleLogin"
+             >
+               {{ loading ? $t('login.loggingIn') : $t('login.login') }}
+             </el-button>
+           </el-form-item>
+         </el-form>
+ 
+-        <div v-if="isLoginDemoAccountsEnabled" class="demo-card">
+-          <div class="demo-card-header">
+-            <el-icon><InfoFilled /></el-icon>
+-            <span>{{ $t('login.demoAccount') }}</span>
+-          </div>
+-          <div class="demo-card-body">
+-            <div
+-              v-for="account in demoAccounts"
+-              :key="account.role"
+-              class="demo-account-item"
+-              @click="fillAccount(account)"
+-            >
+-              <span class="demo-role">{{ $t(`login.roles.${account.role}`) }}</span>
+-              <span class="demo-username">{{ account.username }}</span>
+-            </div>
+-          </div>
+-        </div>
++        <component :is="DemoAccountCard" />
+       </section>
+     </div>
+   </div>
+ </template>
+ 
+ <script setup>
+-import { computed, ref, reactive } from 'vue'
++import { computed, h, nextTick, onBeforeUnmount, ref, reactive } from 'vue'
+ import { useRouter } from 'vue-router'
+ import { useUserStore } from '@/store/user'
+-import { ElMessage } from 'element-plus'
++import { ElIcon, ElMessage } from 'element-plus'
+ import { useI18n } from 'vue-i18n'
+ import { InfoFilled } from '@element-plus/icons-vue'
+ import { isLoginDemoAccountsEnabled } from '@/config/permissions'
+ import BrandLogo from '@/components/shell/BrandLogo.vue'
++import { prepareLoginTopbarTransition, cancelLoginTopbarTransition } from '@/components/shell/loginTopbarTransition'
+ 
+ const router = useRouter()
+ const userStore = useUserStore()
+@@ -136,12 +110,15 @@
+ const loading = ref(false)
+ const rememberMe = ref(false)
+ 
++let active = true
++onBeforeUnmount(() => { active = false })
++
+ const loginForm = reactive({
+   username: '',
+   password: ''
+ })
+ 
+-const loginRules = {
++const loginRules = computed(() => ({
+   username: [
+     { required: true, message: t('login.rules.usernameRequired'), trigger: 'blur' },
+     { min: 3, max: 20, message: t('login.rules.usernameLength'), trigger: 'blur' }
+@@ -150,50 +127,68 @@
+     { required: true, message: t('login.rules.passwordRequired'), trigger: 'blur' },
+     { min: 6, max: 20, message: t('login.rules.passwordLength'), trigger: 'blur' }
+   ]
+-}
+-
+-const demoAccounts = [
+-  { role: 'supervisor', username: 'supervisor', password: 'supervisor123', type: '' },
+-  { role: 'operator', username: 'operator', password: 'operator123', type: 'success' },
+-]
++}))
++
++// 让正式构建同时移除开发示例的界面和预填数据。
++const DemoAccountCard = __PW_LOGIN_DEMO_ACCOUNTS__ && isLoginDemoAccountsEnabled ? () => {
++  const accounts = [
++    { role: 'supervisor', username: 'supervisor', password: 'supervisor123' },
++    { role: 'operator', username: 'operator', password: 'operator123' }
++  ]
++  return h('div', { class: 'demo-card' }, [
++    h('div', { class: 'demo-card-header' }, [
++      h(ElIcon, null, { default: () => h(InfoFilled) }),
++      h('span', t('login.demoAccount'))
++    ]),
++    h('div', { class: 'demo-card-body' }, accounts.map(account => h('button', {
++      type: 'button',
++      key: account.role,
++      class: 'demo-account-item',
++      onClick: () => {
++        loginForm.username = account.username
++        loginForm.password = account.password
++      }
++    }, [
++      h('span', { class: 'demo-role' }, t(`login.roles.${account.role}`)),
++      h('span', { class: 'demo-username' }, account.username)
++    ])))
++  ])
++} : null
+ 
+ const handleLogin = async () => {
+-  if (!loginFormRef.value) return
+-
+-  await loginFormRef.value.validate(async (valid) => {
+-    if (valid) {
+-      loading.value = true
+-      try {
+-        await userStore.login(loginForm)
+-
+-        if (rememberMe.value) {
+-          localStorage.setItem('rememberedUsername', loginForm.username)
+-        } else {
+-          localStorage.removeItem('rememberedUsername')
+-        }
+-
+-        ElMessage.success(t('common.success'))
+-
+-        setTimeout(() => {
+-          router.replace('/')
+-        }, 300)
+-      } catch (error) {
+-        console.error('登录错误:', error)
+-        const status = error.response?.status ?? error.code
+-        const messageKey = Number(status) === 401
+-          ? 'login.messages.invalidCredentials'
+-          : 'login.messages.failed'
+-        ElMessage.error(t(messageKey))
+-      } finally {
+-        loading.value = false
+-      }
++  if (!loginFormRef.value || loading.value) return
++
++  loading.value = true
++  let transition
++  try {
++    const valid = await loginFormRef.value.validate(valid => valid)
++    if (!valid || !active) return
++
++    await userStore.login(loginForm)
++    if (!active || router.currentRoute.value.name !== 'Login') return
++
++    if (rememberMe.value) {
++      localStorage.setItem('rememberedUsername', loginForm.username)
++    } else {
++      localStorage.removeItem('rememberedUsername')
+     }
+-  })
+-}
+-
+-const fillAccount = (account) => {
+-  loginForm.username = account.username
+-  loginForm.password = account.password
++
++    ElMessage.success(t('common.success'))
++    transition = prepareLoginTopbarTransition()
++    await router.replace('/')
++    await nextTick()
++  } catch (error) {
++    if (!active) return
++    console.error('登录错误:', error)
++    const status = error.response?.status ?? error.code
++    const messageKey = Number(status) === 401
++      ? 'login.messages.invalidCredentials'
++      : 'login.messages.failed'
++    ElMessage.error(t(messageKey))
++  } finally {
++    cancelLoginTopbarTransition(transition)
++    loading.value = false
++  }
+ }
+ 
+ const rememberedUsername = localStorage.getItem('rememberedUsername')
+@@ -213,7 +208,7 @@
+ 
+ .login-shell {
+   display: grid;
+-  grid-template-columns: 1.08fr 0.92fr;
++  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+   overflow: hidden;
+   border: 1px solid var(--border-primary);
+   border-radius: 32px;
+@@ -232,12 +227,10 @@
+ .login-hero {
+   display: flex;
+   flex-direction: column;
+-  justify-content: space-between;
+-  min-height: 620px;
+-  background:
+-    linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent),
+-    radial-gradient(circle at 18% 18%, rgba(113, 112, 255, 0.18), transparent 28%),
+-    transparent;
++  justify-content: center;
++  gap: 24px;
++  min-height: 540px;
++  background: var(--bg-glow);
+   border-right: 1px solid var(--border-secondary);
+ }
+ 
+@@ -245,7 +238,7 @@
+   display: flex;
+   align-items: center;
+   justify-content: flex-start;
+-  width: 224px;
++  width: min(224px, 100%);
+   height: 80px;
+ }
+ 
+@@ -256,12 +249,13 @@
+ 
+ .hero-copy {
+   max-width: 460px;
++  overflow-wrap: anywhere;
+ }
+ 
+ .brand-title {
+   margin: 0 0 16px;
+   font-size: clamp(40px, 6vw, 64px);
+-  line-height: 0.96;
++  line-height: 1.08;
+   letter-spacing: -0.05em;
+   font-weight: 590;
+   color: var(--text-primary);
+@@ -279,50 +273,6 @@
+   color: var(--text-secondary);
+ }
+ 
+-.hero-ornament {
+-  display: grid;
+-  grid-template-columns: minmax(0, 1.3fr) 120px;
+-  gap: 16px;
+-  align-items: end;
+-}
+-
+-.ornament-card {
+-  padding: 20px;
+-  border: 1px solid var(--border-primary);
+-  border-radius: 24px;
+-  background: rgba(255, 255, 255, 0.03);
+-}
+-
+-.ornament-line {
+-  height: 12px;
+-  margin-bottom: 12px;
+-  border-radius: 999px;
+-  background: rgba(255, 255, 255, 0.06);
+-}
+-
+-.ornament-line.strong {
+-  width: 72%;
+-  background: linear-gradient(90deg, var(--primary), rgba(255, 255, 255, 0.08));
+-}
+-
+-.ornament-line.short {
+-  width: 46%;
+-  margin-bottom: 0;
+-}
+-
+-.ornament-grid {
+-  display: grid;
+-  grid-template-columns: repeat(2, 1fr);
+-  gap: 10px;
+-}
+-
+-.ornament-grid span {
+-  aspect-ratio: 1;
+-  border: 1px solid var(--border-primary);
+-  border-radius: 18px;
+-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent);
+-}
+-
+ .login-card {
+   display: flex;
+   flex-direction: column;
+@@ -337,6 +287,7 @@
+ }
+ 
+ .brand-icon {
++  flex: 0 0 44px;
+   width: 44px;
+   height: 44px;
+   display: flex;
+@@ -344,14 +295,16 @@
+   justify-content: center;
+   border-radius: 16px;
+   background: linear-gradient(135deg, var(--primary), var(--primary-light));
+-  color: var(--text-inverse);
+-  box-shadow: 0 18px 36px rgba(94, 106, 210, 0.28);
++  color: var(--primary-on-solid);
++  box-shadow: 0 18px 36px color-mix(in srgb, var(--primary) 28%, transparent);
+ }
+ 
+ .brand-meta {
+   display: flex;
+   flex-direction: column;
++  min-width: 0;
+   gap: 2px;
++  overflow-wrap: anywhere;
+ }
+ 
+ .login-heading {
+@@ -363,12 +316,11 @@
+ 
+ .login-caption {
+   font-size: 13px;
+-  color: var(--text-tertiary);
++  color: var(--text-secondary);
+ }
+ 
+ .login-form {
+   text-align: left;
+-  margin-bottom: 24px;
+ }
+ 
+ .login-form :deep(.el-form-item) {
+@@ -395,7 +347,7 @@
+   font-size: 15px;
+   font-weight: 590;
+   border-radius: 14px;
+-  box-shadow: 0 22px 44px rgba(94, 106, 210, 0.24);
++  box-shadow: 0 22px 44px color-mix(in srgb, var(--primary) 24%, transparent);
+ }
+ 
+ .demo-card {
+@@ -405,7 +357,7 @@
+   border: 1px solid var(--border-primary);
+ }
+ 
+-.demo-card-header {
++.login-card :deep(.demo-card-header) {
+   display: flex;
+   align-items: center;
+   gap: 8px;
+@@ -414,15 +366,17 @@
+   font-weight: 510;
+ }
+ 
+-.demo-card-body {
++.login-card :deep(.demo-card-body) {
+   display: grid;
+   gap: 10px;
+ }
+ 
+-.demo-account-item {
++.login-card :deep(.demo-account-item) {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
++  flex-wrap: wrap;
++  gap: 8px;
+   padding: 14px 16px;
+   border-radius: 14px;
+   cursor: pointer;
+@@ -430,30 +384,29 @@
+   border: 1px solid var(--border-secondary);
+ }
+ 
+-.demo-account-item:hover {
++.login-card :deep(.demo-account-item:hover) {
+   border-color: var(--border-primary);
+   background: rgba(255, 255, 255, 0.05);
+ }
+ 
+-.demo-role {
++.login-card :deep(.demo-role) {
+   font-weight: 510;
+   color: var(--text-primary);
+ }
+ 
+-.demo-username {
++.login-card :deep(.demo-username) {
+   font-family: var(--font-mono);
+-  color: var(--text-tertiary);
++  color: var(--text-secondary);
+   font-size: 13px;
+ }
+ 
+ @media (max-width: 980px) {
+   .login-shell {
+-    grid-template-columns: 1fr;
++    grid-template-columns: minmax(0, 1fr);
+   }
+ 
+   .login-hero {
+     min-height: auto;
+-    gap: 40px;
+     border-right: none;
+     border-bottom: 1px solid var(--border-secondary);
+   }
+@@ -466,12 +419,8 @@
+   }
+ 
+   .hero-brand-surface {
+-    width: 192px;
++    width: min(192px, 100%);
+     height: 68px;
+-  }
+-
+-  .hero-ornament {
+-    grid-template-columns: 1fr;
+   }
+ 
+   .brand-title {
+diff --git a/platform-world/frontend-javascript/src/store/theme.js b/platform-world/frontend-javascript/src/store/theme.js
+--- a/platform-world/frontend-javascript/src/store/theme.js
++++ b/platform-world/frontend-javascript/src/store/theme.js
+@@ -22,7 +22,6 @@
+     '--bg-elevated': 'rgba(255, 255, 255, 0.9)',
+     '--bg-overlay': 'rgba(255, 255, 255, 0.72)',
+     '--bg-panel': 'rgba(255, 255, 255, 0.84)',
+-    '--bg-glow': 'radial-gradient(circle at top left, rgba(94, 106, 210, 0.18), transparent 40%)',
+     '--text-primary': '#14171f',
+     '--text-secondary': '#4e5562',
+     '--text-tertiary': '#707887',
+@@ -31,16 +30,10 @@
+     '--border-primary': 'rgba(17, 24, 39, 0.08)',
+     '--border-secondary': 'rgba(17, 24, 39, 0.05)',
+     '--border-strong': 'rgba(17, 24, 39, 0.12)',
+-    '--primary': '#5e6ad2',
+-    '--primary-light': '#717dff',
+-    '--primary-dark': '#4956bd',
+-    '--primary-subtle': 'rgba(94, 106, 210, 0.12)',
+     '--success': '#27a644',
+     '--warning': '#d97706',
+     '--danger': '#dc2626',
+     '--info': '#4f46e5',
+-    '--chart-area-strong': 'rgba(94, 106, 210, 0.28)',
+-    '--chart-area-weak': 'rgba(94, 106, 210, 0.08)',
+     '--shadow-sm': '0 1px 2px rgba(15, 23, 42, 0.05)',
+     '--shadow-md': '0 18px 40px rgba(15, 23, 42, 0.06)',
+     '--shadow-lg': '0 24px 60px rgba(15, 23, 42, 0.12)',
+@@ -52,12 +45,10 @@
+     '--sidebar-bg': 'rgba(255, 255, 255, 0.76)',
+     '--sidebar-text': '#5b6270',
+     '--sidebar-active': '#202430',
+-    '--sidebar-active-bg': 'rgba(17, 24, 39, 0.06)',
+     '--header-bg': 'rgba(255, 255, 255, 0.68)',
+     '--header-border': 'rgba(17, 24, 39, 0.07)',
+     '--brand-logo-glow-light': 'rgba(255, 255, 255, 0.72)',
+     '--brand-logo-glow-high-light': 'rgba(255, 255, 255, 0.92)',
+-    '--brand-logo-glow-accent': 'rgba(94, 106, 210, 0.18)',
+     '--brand-logo-glow-none': 'transparent',
+     '--brand-logo-glow-display': 'none',
+   }
+@@ -69,7 +60,6 @@
+     '--bg-elevated': 'rgba(25, 26, 27, 0.88)',
+     '--bg-overlay': 'rgba(15, 16, 17, 0.7)',
+     '--bg-panel': 'rgba(15, 16, 17, 0.88)',
+-    '--bg-glow': 'radial-gradient(circle at top left, rgba(113, 112, 255, 0.16), transparent 38%)',
+     '--text-primary': '#f7f8f8',
+     '--text-secondary': '#cfd4dc',
+     '--text-tertiary': '#8a8f98',
+@@ -78,16 +68,10 @@
+     '--border-primary': 'rgba(255, 255, 255, 0.08)',
+     '--border-secondary': 'rgba(255, 255, 255, 0.05)',
+     '--border-strong': 'rgba(255, 255, 255, 0.14)',
+-    '--primary': '#7170ff',
+-    '--primary-light': '#828fff',
+-    '--primary-dark': '#5e6ad2',
+-    '--primary-subtle': 'rgba(113, 112, 255, 0.14)',
+     '--success': '#27a644',
+     '--warning': '#d1a14a',
+     '--danger': '#ef4444',
+     '--info': '#7170ff',
+-    '--chart-area-strong': 'rgba(113, 112, 255, 0.32)',
+-    '--chart-area-weak': 'rgba(113, 112, 255, 0.1)',
+     '--shadow-sm': '0 1px 2px rgba(0, 0, 0, 0.3)',
+     '--shadow-md': '0 18px 48px rgba(0, 0, 0, 0.32)',
+     '--shadow-lg': '0 32px 80px rgba(0, 0, 0, 0.42)',
+@@ -99,12 +83,10 @@
+     '--sidebar-bg': 'rgba(15, 16, 17, 0.82)',
+     '--sidebar-text': '#8a8f98',
+     '--sidebar-active': '#f7f8f8',
+-    '--sidebar-active-bg': 'rgba(255, 255, 255, 0.05)',
+     '--header-bg': 'rgba(15, 16, 17, 0.68)',
+     '--header-border': 'rgba(255, 255, 255, 0.06)',
+     '--brand-logo-glow-light': 'rgba(255, 255, 255, 0.64)',
+     '--brand-logo-glow-high-light': 'rgba(255, 255, 255, 0.92)',
+-    '--brand-logo-glow-accent': 'rgba(113, 112, 255, 0.16)',
+     '--brand-logo-glow-none': 'transparent',
+     '--brand-logo-glow-display': 'grid',
+   }
+@@ -144,7 +126,8 @@
+     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+     mediaQuery.addEventListener('change', (e) => {
+       if (!localStorage.getItem('theme')) {
+-        setTheme(e.matches)
++        isDark.value = e.matches
++        applyTheme(e.matches)
+       }
+     })
+   }
+diff --git a/platform-world/frontend-javascript/src/styles/theme.css b/platform-world/frontend-javascript/src/styles/theme.css
+--- a/platform-world/frontend-javascript/src/styles/theme.css
++++ b/platform-world/frontend-javascript/src/styles/theme.css
+@@ -20,7 +20,7 @@
+   --bg-overlay: rgba(255, 255, 255, 0.72);
+   --bg-panel: rgba(255, 255, 255, 0.84);
+   --bg-dialog: #ffffff;
+-  --bg-glow: radial-gradient(circle at top left, rgba(94, 106, 210, 0.18), transparent 40%);
++  --bg-glow: radial-gradient(circle at top left, color-mix(in srgb, var(--primary) 18%, transparent), transparent 40%);
+ 
+   --text-primary: #14171f;
+   --text-secondary: #4e5562;
+@@ -32,18 +32,20 @@
+   --border-secondary: rgba(17, 24, 39, 0.05);
+   --border-strong: rgba(17, 24, 39, 0.12);
+ 
+-  --primary: #5e6ad2;
+-  --primary-light: #717dff;
+-  --primary-dark: #4956bd;
+-  --primary-subtle: rgba(94, 106, 210, 0.12);
++  --primary: #00738A;
++  --primary-on-solid: #FFFFFF;
++  --primary-light: #00637A;
++  --primary-dark: #005268;
++  --primary-subtle: #E4F2F6;
++  --focus-ring: var(--primary);
+ 
+   --success: #27a644;
+   --warning: #d97706;
+   --danger: #dc2626;
+   --info: #4f46e5;
+ 
+-  --chart-area-strong: rgba(94, 106, 210, 0.28);
+-  --chart-area-weak: rgba(94, 106, 210, 0.08);
++  --chart-area-strong: color-mix(in srgb, var(--primary) 28%, transparent);
++  --chart-area-weak: color-mix(in srgb, var(--primary) 08%, transparent);
+ 
+   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+   --shadow-md: 0 18px 40px rgba(15, 23, 42, 0.06);
+@@ -59,7 +61,7 @@
+   --sidebar-bg: rgba(255, 255, 255, 0.76);
+   --sidebar-text: #5b6270;
+   --sidebar-active: #202430;
+-  --sidebar-active-bg: rgba(17, 24, 39, 0.06);
++  --sidebar-active-bg: var(--primary-subtle);
+ 
+   --header-bg: rgba(255, 255, 255, 0.68);
+   --header-border: rgba(17, 24, 39, 0.07);
+@@ -71,7 +73,7 @@
+     0 22px 48px rgba(15, 23, 42, 0.08);
+   --brand-logo-glow-light: rgba(255, 255, 255, 0.72);
+   --brand-logo-glow-high-light: rgba(255, 255, 255, 0.92);
+-  --brand-logo-glow-accent: rgba(94, 106, 210, 0.18);
++  --brand-logo-glow-accent: color-mix(in srgb, var(--primary) 18%, transparent);
+   --brand-logo-glow-none: transparent;
+   --brand-logo-glow-display: none;
+ 
+@@ -92,7 +94,7 @@
+   --el-text-color-primary: var(--text-primary);
+   --el-text-color-regular: var(--text-secondary);
+   --el-text-color-secondary: var(--text-tertiary);
+-  --el-text-color-placeholder: var(--text-muted);
++  --el-text-color-placeholder: var(--text-secondary);
+   --el-border-color: var(--border-primary);
+   --el-border-color-light: var(--border-secondary);
+   --el-border-color-lighter: var(--border-secondary);
+@@ -106,12 +108,13 @@
+   --el-box-shadow: var(--shadow-lg);
+   --el-overlay-color-lighter: rgba(15, 23, 42, 0.58);
+   --el-color-primary: var(--primary);
+-  --el-color-primary-light-3: #7d88e7;
+-  --el-color-primary-light-5: #a0a8ef;
+-  --el-color-primary-light-7: #c9cef7;
+-  --el-color-primary-light-8: #d9ddfa;
+-  --el-color-primary-light-9: #eceefd;
+-  --el-color-primary-dark-2: #4956bd;
++  --el-color-primary-light-3: color-mix(in srgb, var(--primary) 70%, var(--bg-dialog));
++  --el-color-primary-light-5: color-mix(in srgb, var(--primary) 50%, var(--bg-dialog));
++  --el-color-primary-light-7: color-mix(in srgb, var(--primary) 30%, var(--bg-dialog));
++  --el-color-primary-light-8: color-mix(in srgb, var(--primary) 20%, var(--bg-dialog));
++  --el-color-primary-light-9: var(--primary-subtle);
++  --el-color-primary-dark-2: var(--primary-dark);
++  --el-radio-button-checked-text-color: var(--primary-on-solid);
+   --el-border-radius-base: 12px;
+   --el-border-radius-small: 10px;
+   --el-font-family: var(--font-sans);
+@@ -127,7 +130,7 @@
+   --bg-overlay: rgba(15, 16, 17, 0.7);
+   --bg-panel: rgba(15, 16, 17, 0.88);
+   --bg-dialog: #101113;
+-  --bg-glow: radial-gradient(circle at top left, rgba(113, 112, 255, 0.16), transparent 38%);
++  --bg-glow: radial-gradient(circle at top left, color-mix(in srgb, var(--primary) 16%, transparent), transparent 38%);
+ 
+   --text-primary: #f7f8f8;
+   --text-secondary: #cfd4dc;
+@@ -139,18 +142,20 @@
+   --border-secondary: rgba(255, 255, 255, 0.05);
+   --border-strong: rgba(255, 255, 255, 0.14);
+ 
+-  --primary: #7170ff;
+-  --primary-light: #828fff;
+-  --primary-dark: #5e6ad2;
+-  --primary-subtle: rgba(113, 112, 255, 0.14);
++  --primary: #65D3E4;
++  --primary-on-solid: #08090A;
++  --primary-light: #88DFEC;
++  --primary-dark: #52C4D7;
++  --primary-subtle: #1E3B43;
++  --focus-ring: var(--primary-light);
+ 
+   --success: #27a644;
+   --warning: #d1a14a;
+   --danger: #ef4444;
+   --info: #7170ff;
+ 
+-  --chart-area-strong: rgba(113, 112, 255, 0.32);
+-  --chart-area-weak: rgba(113, 112, 255, 0.1);
++  --chart-area-strong: color-mix(in srgb, var(--primary) 32%, transparent);
++  --chart-area-weak: color-mix(in srgb, var(--primary) 1%, transparent);
+ 
+   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+   --shadow-md: 0 18px 48px rgba(0, 0, 0, 0.32);
+@@ -165,7 +170,7 @@
+   --sidebar-bg: rgba(15, 16, 17, 0.82);
+   --sidebar-text: #8a8f98;
+   --sidebar-active: #f7f8f8;
+-  --sidebar-active-bg: rgba(255, 255, 255, 0.05);
++  --sidebar-active-bg: var(--primary-subtle);
+ 
+   --header-bg: rgba(15, 16, 17, 0.68);
+   --header-border: rgba(255, 255, 255, 0.06);
+@@ -177,7 +182,7 @@
+     0 28px 64px rgba(0, 0, 0, 0.42);
+   --brand-logo-glow-light: rgba(255, 255, 255, 0.64);
+   --brand-logo-glow-high-light: rgba(255, 255, 255, 0.92);
+-  --brand-logo-glow-accent: rgba(113, 112, 255, 0.16);
++  --brand-logo-glow-accent: color-mix(in srgb, var(--primary) 16%, transparent);
+   --brand-logo-glow-none: transparent;
+   --brand-logo-glow-display: grid;
+ 
+@@ -187,7 +192,7 @@
+   --el-text-color-primary: var(--text-primary);
+   --el-text-color-regular: var(--text-secondary);
+   --el-text-color-secondary: var(--text-tertiary);
+-  --el-text-color-placeholder: var(--text-muted);
++  --el-text-color-placeholder: var(--text-secondary);
+   --el-border-color: var(--border-primary);
+   --el-border-color-light: var(--border-secondary);
+   --el-border-color-lighter: var(--border-secondary);
+@@ -200,13 +205,6 @@
+   --el-box-shadow-light: var(--shadow-md);
+   --el-box-shadow: var(--shadow-lg);
+   --el-overlay-color-lighter: rgba(0, 0, 0, 0.82);
+-  --el-color-primary: var(--primary);
+-  --el-color-primary-light-3: #8c8aff;
+-  --el-color-primary-light-5: #a6a3ff;
+-  --el-color-primary-light-7: #c8c6ff;
+-  --el-color-primary-light-8: #d8d6ff;
+-  --el-color-primary-light-9: rgba(113, 112, 255, 0.18);
+-  --el-color-primary-dark-2: #5e6ad2;
+ }
+ 
+ * {
+@@ -222,13 +220,17 @@
+   min-width: 1280px;
+   background:
+     var(--bg-glow),
+-    radial-gradient(circle at 100% 0%, rgba(113, 112, 255, 0.08), transparent 32%),
++    radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--primary) 08%, transparent), transparent 32%),
+     var(--bg-primary);
+   color: var(--text-primary);
+   font-family: var(--font-sans);
+   font-feature-settings: "cv01", "ss03";
+   -webkit-font-smoothing: antialiased;
+   -moz-osx-font-smoothing: grayscale;
++}
++
++body:has(.auth-layout) {
++  min-width: 0;
+ }
+ 
+ a {
+@@ -458,7 +460,7 @@
+ }
+ 
+ .el-message-box__btns .el-button--primary {
+-  box-shadow: 0 16px 32px rgba(94, 106, 210, 0.18);
++  box-shadow: 0 16px 32px color-mix(in srgb, var(--primary) 18%, transparent);
+ }
+ 
+ .card:hover,
+@@ -628,13 +630,13 @@
+ .btn-primary {
+   background: var(--primary);
+   border-color: transparent;
+-  color: var(--text-inverse);
++  color: var(--primary-on-solid);
+ }
+ 
+ .btn-primary:hover {
+   background: var(--primary-light);
+-  color: var(--text-inverse);
+-  box-shadow: 0 18px 36px rgba(94, 106, 210, 0.28);
++  color: var(--primary-on-solid);
++  box-shadow: 0 18px 36px color-mix(in srgb, var(--primary) 28%, transparent);
+ }
+ 
+ .card-action-button.el-button {
+@@ -714,15 +716,15 @@
+ .action-button--primary.el-button {
+   border-color: transparent;
+   background: var(--primary);
+-  color: var(--text-inverse);
+-  box-shadow: 0 14px 30px rgba(94, 106, 210, 0.22);
++  color: var(--primary-on-solid);
++  box-shadow: 0 14px 30px color-mix(in srgb, var(--primary) 22%, transparent);
+ }
+ 
+ .action-button--primary.el-button:hover,
+ .action-button--primary.el-button:focus {
+   border-color: transparent;
+   background: var(--primary-light);
+-  color: var(--text-inverse);
++  color: var(--primary-on-solid);
+ }
+ 
+ .action-button--secondary.el-button,
+@@ -778,11 +780,11 @@
+ 
+ .card-action-segmented .el-radio-button__original-radio:checked + .el-radio-button__inner {
+   background: var(--primary);
+-  color: var(--text-inverse);
+-  box-shadow: 0 8px 18px rgba(94, 106, 210, 0.22) !important;
+-}
+-
+-.card-action-segmented .el-radio-button__inner:hover {
++  color: var(--primary-on-solid);
++  box-shadow: 0 8px 18px color-mix(in srgb, var(--primary) 22%, transparent) !important;
++}
++
++.card-action-segmented .el-radio-button__original-radio:not(:checked) + .el-radio-button__inner:hover {
+   color: var(--primary);
+ }
+ 
+@@ -848,7 +850,7 @@
+ }
+ 
+ .card-action-segmented--independent .el-radio-button__original-radio:focus-visible + .el-radio-button__inner .action-button {
+-  outline: 2px solid var(--primary);
++  outline: 2px solid var(--focus-ring);
+   outline-offset: 2px;
+ }
+ 
+@@ -900,7 +902,7 @@
+ }
+ 
+ .card-action-switch:has(.el-switch__input:focus-visible) {
+-  outline: 2px solid var(--primary);
++  outline: 2px solid var(--focus-ring);
+   outline-offset: 2px;
+ }
+ 
+@@ -947,7 +949,7 @@
+ 
+ .input:focus {
+   outline: none;
+-  border-color: var(--primary);
++  border-color: var(--focus-ring);
+   box-shadow: 0 0 0 3px var(--primary-subtle);
+ }
+ 
+@@ -984,7 +986,7 @@
+ .el-input-number.is-controls-right .el-input__wrapper.is-focus,
+ .el-date-editor.el-input__wrapper.is-focus {
+   box-shadow:
+-    0 0 0 1px var(--primary) inset !important,
++    0 0 0 1px var(--focus-ring) inset !important,
+     0 0 0 4px var(--primary-subtle) !important;
+ }
+ 
+@@ -1013,17 +1015,43 @@
+ }
+ 
+ .el-button--primary {
++  --el-button-text-color: var(--primary-on-solid);
++  --el-button-hover-text-color: var(--primary-on-solid);
++  --el-button-active-text-color: var(--primary-on-solid);
+   background: var(--primary);
+   border-color: var(--primary);
+-  color: var(--text-inverse);
+-  box-shadow: 0 18px 40px rgba(94, 106, 210, 0.22);
++  color: var(--primary-on-solid);
++  box-shadow: 0 18px 40px color-mix(in srgb, var(--primary) 22%, transparent);
+ }
+ 
+ .el-button--primary:hover,
+ .el-button--primary:focus {
+   background: var(--primary-light);
+   border-color: var(--primary-light);
+-  color: var(--text-inverse);
++  color: var(--primary-on-solid);
++}
++
++.btn-primary:not(:disabled):active,
++.action-button--primary.el-button:not(.is-disabled):active,
++.el-button--primary:not(.is-disabled):active {
++  background: var(--primary-dark);
++  border-color: var(--primary-dark);
++  color: var(--primary-on-solid);
++}
++
++.el-button:focus-visible,
++.el-checkbox__input.is-focus .el-checkbox__inner,
++.el-radio-button__original-radio:focus-visible + .el-radio-button__inner {
++  outline: 2px solid var(--focus-ring);
++  outline-offset: 2px;
++}
++
++.el-checkbox {
++  --el-checkbox-checked-icon-color: var(--primary-on-solid);
++}
++
++.el-radio-button {
++  --el-radio-button-checked-text-color: var(--primary-on-solid);
+ }
+ 
+ .el-radio-group,
+@@ -1052,7 +1080,7 @@
+ 
+ .el-radio-button__original-radio:checked + .el-radio-button__inner {
+   background: var(--primary-subtle);
+-  border-color: rgba(113, 112, 255, 0.35) !important;
++  border-color: color-mix(in srgb, var(--primary) 35%, transparent) !important;
+   color: var(--primary);
+ }
+ 
+diff --git a/platform-world/frontend-javascript/vite.config.js b/platform-world/frontend-javascript/vite.config.js
+--- a/platform-world/frontend-javascript/vite.config.js
++++ b/platform-world/frontend-javascript/vite.config.js
+@@ -3,7 +3,7 @@
+ import path from 'path'
+ import { checkPageAccess } from './scripts/check-page-access.mjs'
+ 
+-export default defineConfig(async ({ mode }) => {
++export default defineConfig(async ({ mode, command, isPreview }) => {
+   // 加载环境变量
+   await checkPageAccess(process.cwd(), mode)
+   const env = loadEnv(mode, process.cwd(), '')
+@@ -11,6 +11,10 @@
+   
+   return {
+     plugins: [vue()],
++    define: {
++      __PW_LOGIN_DEMO_ACCOUNTS__: command === 'serve' && !isPreview
++        && env.VITE_LOGIN_DEMO_ACCOUNTS_ENABLED === 'true'
++    },
+     resolve: {
+       alias: {
+         '@': path.resolve(__dirname, 'src')

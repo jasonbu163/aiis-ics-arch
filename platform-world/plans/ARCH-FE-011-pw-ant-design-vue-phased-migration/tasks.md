@@ -8,7 +8,7 @@ Workflow Mode: STD
 
 # Development 实施与交接
 
-r2 批准：[spec.md](spec.md) SHA-256 `57c8ef97f23c63134e2f2088a234afc05f8967aee64dfc7419b24430c0fccb7a`。r1 暂停时获准的 [冻结规格](spec.md#8-冻结的-r1-规格) SHA-256 为 `6426d0deb0320f24a9715b9cac3215db88795e49713e396c54f2ced09425cd8f`。实施目标为 `/Users/jason/Desktop/DreamCode/aiis-ics-arch` 正式工作树，基线 HEAD `3a2e4189f5956668872a82ec0741253c91cbe650` 含既有未提交改动。协调者在产品编辑前保存 `.local/ARCH-FE-011-r1/baseline.json` 和源码副本。
+r2 批准：[spec.md](spec.md) SHA-256 `57c8ef97f23c63134e2f2088a234afc05f8967aee64dfc7419b24430c0fccb7a`。r1 暂停时获准的 [冻结规格](spec.md#8-冻结的-r1-规格) SHA-256 为 `6426d0deb0320f24a9715b9cac3215db88795e49713e396c54f2ced09425cd8f`。实施目标为 `/Users/jason/Desktop/DreamCode/aiis-ics-arch` 正式工作树，基线 HEAD `3a2e4189f5956668872a82ec0741253c91cbe650` 含既有未提交改动。协调者在产品编辑前保存 `archive-origin/ARCH-FE-011-r1/baseline.json` 和源码副本。
 
 1. 提取局部主题与宿主桥，迁移质量列表控件，沿用业务数据及 API。验证：源码差异、列宽及隔离 HTTP 请求。
 2. 同步设计规则和索引。验证：双语条款、链接与文件 allowlist。
@@ -25,7 +25,7 @@ r2 批准：[spec.md](spec.md) SHA-256 `57c8ef97f23c63134e2f2088a234afc05f8967ae
 - `platform-world/frontend-javascript/src/app/quality/locales/en-US.json`
 - `platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json`
 
-仓库内临时目录 `.local/ARCH-FE-011-r1/` 存放基线、候选和证据。相对改前工作树的 `dev-r1-partial-product.diff` 可由 `git apply --numstat` 读取，SHA-256 为 `b1b0e238c467bfbff6a497f6064649e3710b063a86a563736b2e43c3089be535`。六个源码文件和候选构建 manifest 的指纹见 `dev-r1-partial-sha256.txt`。候选源码从正式工作树同步到隔离构建目录。双语 DESIGN、根 AGENTS 与 CODE_INDEX 待后续实施。
+仓库内临时目录 `archive-origin/ARCH-FE-011-r1/` 存放基线、候选和证据。相对改前工作树的 `dev-r1-partial-product.diff` 可由 `git apply --numstat` 读取，SHA-256 为 `b1b0e238c467bfbff6a497f6064649e3710b063a86a563736b2e43c3089be535`。六个源码文件和候选构建 manifest 的指纹见 `dev-r1-partial-sha256.txt`。候选源码从正式工作树同步到隔离构建目录。双语 DESIGN、根 AGENTS 与 CODE_INDEX 待后续实施。
 
 ## 已执行的 DEV 检查
 
@@ -56,7 +56,7 @@ r2 批准：[spec.md](spec.md) SHA-256 `57c8ef97f23c63134e2f2088a234afc05f8967ae
 - `platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs` 适配既有 setup 夹具的 Ant 导入和 PW 桥替身，使用 Ant Table 行插槽及 Modal 的遮罩和关闭入口。保留原用例和业务断言，覆盖保存中拒绝关闭、可关闭时草稿清空。其他测试文件字节一致。
 - `AGENTS.md`、`platform-world/frontend-javascript/DESIGN.md` 和 `platform-world/frontend-javascript/DESIGN.zh-CN.md` 登记两页采用边界及控件交互语义。`CODE_INDEX.md` 记录共享桥、两处调用者与试点适配入口。
 
-r2 的精确候选差异包含 11 个获批文件。脚本输出 `dev-r2-final-scope.log` 同时核对协调者负责的 4 个索引行、其余 4041 个工作树路径、原 HEAD 和暂存区。每个获批文件的改前、改后指纹记录于 `dev-r2-fingerprints.json`，精确差异为 `dev-r2-product.diff`，SHA-256 `5174ead97517120cf35fe4c3f982da1ae8b8d88783b10d5de387e18738a10489`。构建 manifest SHA-256 为 `9efa6e179677f70d48a7511102bc4585e2959e78decd6bab2dcc5e9f4f70ea78`。基线清单 SHA-256 为 `a7e75ae78a665a1579039f85e7f9a4bfe64489a0c01413100a96b9fb5a9a60a9`。证据名以下均相对于 `.local/ARCH-FE-011-r1/`。
+r2 的精确候选差异包含 11 个获批文件。脚本输出 `dev-r2-final-scope.log` 同时核对协调者负责的 4 个索引行、其余 4041 个工作树路径、原 HEAD 和暂存区。每个获批文件的改前、改后指纹记录于 `dev-r2-fingerprints.json`，精确差异为 `dev-r2-product.diff`，SHA-256 `5174ead97517120cf35fe4c3f982da1ae8b8d88783b10d5de387e18738a10489`。构建 manifest SHA-256 为 `9efa6e179677f70d48a7511102bc4585e2959e78decd6bab2dcc5e9f4f70ea78`。基线清单 SHA-256 为 `a7e75ae78a665a1579039f85e7f9a4bfe64489a0c01413100a96b9fb5a9a60a9`。证据名以下均相对于 `archive-origin/ARCH-FE-011-r1/`。
 
 ## r2 DEV self-check
 
@@ -91,7 +91,7 @@ export VITE_API_BASE_URL=/api/v1
 
 ## r2 第二次 Developer handoff
 
-本次交接接续同一获准的 r2。独立 QA1 原记录与复现保留于 `.local/ARCH-FE-011-r1/qa-r2/`。QA1 checklist SHA-256 为 `5beb6cb8e86685cf4ba4f8b819a85ee12f585bbc7ecc06292eb53c29c811b0d3`。缺陷 F-R2-QA1-001 的原现象为 1024 × 768 中文深色触屏下，418 px 完整标签在 130 px 表头中截断，点按无完整提示，标签不能取得焦点。
+本次交接接续同一获准的 r2。独立 QA1 原记录与复现保留于 `archive-origin/ARCH-FE-011-r1/qa-r2/`。QA1 checklist SHA-256 为 `5beb6cb8e86685cf4ba4f8b819a85ee12f585bbc7ecc06292eb53c29c811b0d3`。缺陷 F-R2-QA1-001 的原现象为 1024 × 768 中文深色触屏下，418 px 完整标签在 130 px 表头中截断，点按无完整提示，标签不能取得焦点。
 
 - 仅修复 `platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue`。实际测出截断时才提供可 Tab 聚焦的原生按钮。提示使用本页现有 Ant Tooltip、浮层宿主、主题实底及 Escape 优先级，普通未截断列保持静态标题。拖拽把手与固定操作列仍走原路径。页面换列宽或退出时更新或移除浮层和监听。
 - 在已构建候选复跑 QA1 的同一标签、视口、语种和主题。真实触屏点按、鼠标悬停、键盘 Tab 聚焦和 Enter 均显示完整标签。可见提示的前景 `rgb(247, 248, 248)`、实底 `rgb(16, 17, 19)`，对比度 17.76:1，无横向截断。Escape 关闭提示并保留键盘焦点，离页移除宿主。拖拽后标签可见宽度 130→162 px，右侧操作表头居中且仍在视口内。证据 `dev-r2-qa1-repair-header.mjs`、`dev-r2-qa1-repair-header.log` 和 `dev-r2-qa1-repair-browser/`。

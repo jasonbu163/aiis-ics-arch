@@ -65,7 +65,7 @@ The current source contracts include [PLC facts v2](contracts/published/http-api
 
 The backend module registry discovers only modules that provide an enabled manifest. Registry discovery exposes routes and metadata; it does not create database tables. Schema changes require an explicit migration task. Field Flow Studio and the Field Flow runtimes are independent AW projects.
 
-Frontend route and locale discovery are part of the JavaScript template. Manifest-driven route/menu/access assembly passed independent r3 QA and awaits Owner final acceptance under [ARCH-FE-001](plans/ARCH-FE-001-frontend-module-auto-assembly/spec.md). Packaged database settings and YAML upload are tracked separately in [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md).
+Frontend route and locale discovery are part of the JavaScript template. [ARCH-FE-001 r3](plans/ARCH-FE-001-frontend-module-auto-assembly/spec.md) established the accepted baseline for manifest-driven route, menu, and page access assembly. Packaged database settings and YAML upload are tracked separately in [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md).
 
 ## Local validation
 

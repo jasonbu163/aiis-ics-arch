@@ -1,0 +1,18 @@
+{
+  "task": "ARCH-FE-013",
+  "acceptance_scope": "日期与侧栏正式复验、连续圆角顶栏与登录展开。正式玻璃顶栏提交 a7c0fdd，其父提交 8203714。",
+  "report_summaries": {
+    "browser-date-copy-formal.json": {
+      "original_sha256": "790d0fba06a461f20bb551cca163d0f2c4f4db3ebea9ccad7565ed9094bde907",
+      "results_count": 2
+    },
+    "topbar-login-handoff-browser-result.json": {
+      "original_sha256": "54a109c3c08f5088d19facca2e9df4601034eee8ea1cb42583936a2f141bdf5d",
+      "results_count": 7
+    },
+    "topbar-roll-through-browser-result.json": {
+      "original_sha256": "b4270b36bfa5dc3fb792613776793ad4017987ccd1f9d95c95532d6a634f8f20",
+      "matrices_count": 4
+    }
+  }
+}

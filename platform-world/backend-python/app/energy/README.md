@@ -4,6 +4,8 @@
 
 The enabled `energy` module owns price definitions and actual changes by project and hour. See the [public pricing API](../../../../contracts/published/http-api/energy-pricing-v1/README.md) and [ARCH-ENERGY-001 r2](../../../../plans/ARCH-ENERGY-001-configurable-hourly-pricing/spec.md).
 
+[External energy pricing v1](../../../../contracts/published/http-api/energy-pricing-integration-v1/README.md) provides trusted-network hourly writes, current prices and hourly history without Bearer authentication or registration. These operations share storage and transactions with the authenticated Web API and record `integration` as the external operator.
+
 - `energy_price_items` defines project keys, labels, units, ordering and availability. The migration adds the three built-ins. A deployment with no hourly price history starts with empty prices.
 - `energy_price_item_hours` stores actual project updates, one exact `DECIMAL(10,4)` amount per project and canonical Shanghai civil hour. An omitted project stays as recorded. Writes hold locks on the submitted items and the hour, and commit once.
 - `energy_price_hour_meta` keeps hour identity, shared remarks and same-hour write coordination. Each price row keeps its own timestamps and operator.

@@ -1,0 +1,25 @@
+{
+  "task": "ARCH-FE-012",
+  "accepted_source_reference": "66c8c5e7fbac7d10f4aa136b0305e6522b32af66",
+  "original_bundle_sha256": "47097ee0f082ce0bb368af53b4eaa484ec8da15e9155fcf1780c7a43fbbd608a",
+  "evidence_files_from_previous_archive": {
+    "rev2/candidate-fingerprints.json": "rev2-candidate-fingerprints.json",
+    "rev2/candidate-cumulative.patch": "README.md",
+    "rev3/qa4-rework/candidate-cumulative.patch": "README.md",
+    "rev3/qa4-rework/candidate-fingerprints.json": "rev3-candidate-fingerprints.json",
+    "rev4/formal-integration/apply-to-formal-dev.patch": "apply-to-formal-dev.patch",
+    "rev4/formal-integration/formal-source-receipt.json": "formal-source-receipt.json",
+    "rev4/formal-integration/formal-verification.json": "acceptance-summary.json",
+    "rev4/formal-integration/plan-list-1024.png": "plan-list-1024.png",
+    "rev4/qa/route-chrome.json": "acceptance-summary.json",
+    "worktree-retirement.json": "acceptance-summary.json",
+    "rev2/frozen": "r2-frozen.json",
+    "rev3/qa4-rework/source": "r3-frozen.json",
+    "rev4/formal-integration/before": "r4-preimage.json"
+  },
+  "reproduction_snapshots": [
+    "r2-frozen",
+    "r3-frozen",
+    "r4-preimage"
+  ]
+}

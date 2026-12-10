@@ -1,9 +1,9 @@
 Task ID: ARCH-OBS-004
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
 Allowed Writers: Verification, Human Owner
-Handoff: 正式源码交付核对通过，交 Human Owner 启动服务并最终验收。
+Handoff: Human Owner 已最终验收 ARCH-OBS-004 r1。
 
 # 第一轮隔离候选独立验证（qa_failed）
 
@@ -47,3 +47,7 @@ Handoff: 正式源码交付核对通过，交 Human Owner 启动服务并最终�
 - 正式设备和过程模块 manifest 将原有可见管理员菜单分别指向 `equipment/observations/admin`、`monitor/observations/admin`，并加载清单内的两个 admin.vue。后端两个 GET 的签名均保留管理员依赖，槽位 target / groupKey 可选并执行目标检查，表计 meterId / groupKey 可选，显式表计执行 allowed_meter，省略时取角色 meterReadScopes。
 - **结论为 qa_passed**。正式源码与前两轮已验证的返工候选一致，原窄屏问题和交付阻塞均已关闭。AC01–AC07 的行为依据及覆盖限制见前两轮，本轮仅核对交付。正式服务联机行为与当前账号实际可见数据尚待 Human Owner 启动 8000、5190 后，通过两个配置管理菜单自行验收。Human Owner 最终决定待记录。
 - 本次核对所需的摘要、路径、检查命令和结果均已留存在任务 bundle。协调者确认没有其他进程或任务占用后，可回收本任务专用候选目录。
+
+## Human Owner 最终验收登记
+
+2026-12-10（Asia/Shanghai），Human Owner 针对采集数据与配置管理两项回复「这两个验收吧。」Verification 据此登记 ARCH-OBS-004 r1 为 `owner_accepted`。历史依据为第二轮返工候选通过及第三轮正式源码一致性核对通过。正式服务联机行为和当前账号实际可见数据仍无实测记录。本次仅登记决定，未重跑测试、联机验收或部署。

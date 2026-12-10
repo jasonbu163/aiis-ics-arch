@@ -1,0 +1,183 @@
+{
+  "snapshot": "before",
+  "patch": "before.patch",
+  "files": {
+    "platform-world/docs/generic-plan-performance-guide.md": {
+      "sha256": "dcb7d9556ffcf9d27a7a54c4ef402b1c9efc9a338d5db1650a14c886ef2acd1b",
+      "read": {
+        "commit": "3a2e4189f5956668872a82ec0741253c91cbe650",
+        "path": "platform-world/docs/generic-plan-performance-guide.md"
+      }
+    },
+    "platform-world/docs/generic-plan-performance-guide.zh-CN.md": {
+      "sha256": "169790044526fc0df287ca85096d82e9d4c9c6177591f0559485dcf7b5221c5b",
+      "read": {
+        "commit": "3a2e4189f5956668872a82ec0741253c91cbe650",
+        "path": "platform-world/docs/generic-plan-performance-guide.zh-CN.md"
+      }
+    },
+    "platform-world/frontend-javascript/DESIGN.md": {
+      "sha256": "5775bc37bc8e7cc9fcddaf1ad5b0915d0f006dce65ef2cac6080dc643b0b6966",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/DESIGN.md"
+      }
+    },
+    "platform-world/frontend-javascript/DESIGN.zh-CN.md": {
+      "sha256": "08b9037774405e5f866cca041960b2d5d4680b0fd1f9cb715f528531560a636a",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/DESIGN.zh-CN.md"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/acquisition-data/locales/en-US.json": {
+      "sha256": "469efff14398ddc932dda03e5367f5ac03fb47aa91caa21ffb4245f05839481b",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/acquisition-data/locales/en-US.json"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/acquisition-data/locales/zh-CN.json": {
+      "sha256": "02f6a7e53b07443aca8bcdbfee096f532824d4b423ef4d1a49f7086082ff5dd5",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/acquisition-data/locales/zh-CN.json"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/acquisition-data/views/history/index.vue": {
+      "sha256": "cd95d0ceee113689a4804762a12046b1db2acbec678e819da70807b8d349cf7b",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/acquisition-data/views/history/index.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/auxiliary/locales/en-US.json": {
+      "sha256": "1400e0eeebcab45a4ae3503f7613d9e16e38fe74a801594cce4f8e06467ad550",
+      "read": {
+        "commit": "3a2e4189f5956668872a82ec0741253c91cbe650",
+        "path": "platform-world/frontend-javascript/src/app/auxiliary/locales/en-US.json"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/auxiliary/locales/zh-CN.json": {
+      "sha256": "ecc7acb73b641e0905b0ed1f005fcf1fe12bfbc1b8adcee2ff0395ac3165f770",
+      "read": {
+        "commit": "3a2e4189f5956668872a82ec0741253c91cbe650",
+        "path": "platform-world/frontend-javascript/src/app/auxiliary/locales/zh-CN.json"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue": {
+      "sha256": "ce33b74d71cf3ecaf62d5567c6fc78df7dd7e1b68b2b947392bbfc7967863d13",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/energy/locales/en-US.json": {
+      "sha256": "dbc4c7f2bc1d441a0c94914aa968037c4e7a7df6b7055ab240ce15e0042f4c9f",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/energy/locales/en-US.json"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/energy/locales/zh-CN.json": {
+      "sha256": "c8fb8ce442cf487b38970987cc4ffea7616d8655be30c220b09806d4e0bb25ba",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/energy/locales/zh-CN.json"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/energy/views/consumption.vue": {
+      "sha256": "ee6af39623cdd76fb8e00e43fd303177adcf88009e68391caf36b3b8ccf0de29",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/energy/views/consumption.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/energy/views/price.vue": {
+      "sha256": "9692119ea07a1bc961a921da60b54966a9ef344b670c6028d9a50c0d7f9e1695",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/energy/views/price.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue": {
+      "sha256": "349d1822be45c85e1cee738cd8716ef736b9519a812ebc185f09b2ba3ccdf645",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json": {
+      "sha256": "8a5f49336b0c893a39389a656a24c8121f54acfe346c1742d5143bee4364244f",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json": {
+      "sha256": "b49506a0edbc2c4e42513c92833494d0b8f43eaa2886f99b6f7be29f74526a06",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue": {
+      "sha256": "da9f6a53831cf69b8a4523aaaa86080221d11e5bef8d0c4566fb12c4450eb164",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/monitor/views/observations/curves.vue": {
+      "sha256": "0cf5d8d97fc8295c0ec6676ae1fb38320128fc956f83a45d404aec29a20c6b3f",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/monitor/views/observations/curves.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/plan/components/TaskPage.vue": {
+      "sha256": "a07d93d87ee4aeacec68f13566c2c6c3f24ee2c12ddef479410c3dad9ede7a08",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/plan/components/TaskPage.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue": {
+      "sha256": "f36312c6053c895e5132d8423db5b5f8e02966402f0a7f7d317783ab211fb133",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/layouts/MainLayout.vue": {
+      "sha256": "4c7dc5a227520c13ec7f3f64340cf00a51db8166be14c25383917611a3f5b3b0",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/layouts/MainLayout.vue"
+      }
+    },
+    "platform-world/frontend-javascript/src/locales/en-US/common.json": {
+      "sha256": "e3c8dea76ed718440d818b231ba93bc0eb7e22bf45de43bfbce74ec44185b0de",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/locales/en-US/common.json"
+      }
+    },
+    "platform-world/frontend-javascript/src/locales/zh-CN/common.json": {
+      "sha256": "03365ba1b3bb132484a6b834fb25decdb2a5ce523b0b1c230cdd843663cb5cf2",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/src/locales/zh-CN/common.json"
+      }
+    },
+    "platform-world/frontend-javascript/tests/module-registry/price-page.test.mjs": {
+      "sha256": "839c2e16eed77cf75e106870b9330ebecb3c1778562651169fd69434b7ce3ca5",
+      "read": {
+        "commit": "8203714010f1faf24c92e3d6108495e1a376cb8d",
+        "path": "platform-world/frontend-javascript/tests/module-registry/price-page.test.mjs"
+      }
+    }
+  },
+  "git_exact": 4,
+  "reconstructed_by_patch": 21
+}

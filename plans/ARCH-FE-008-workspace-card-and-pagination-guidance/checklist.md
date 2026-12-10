@@ -1,9 +1,9 @@
 Task ID: ARCH-FE-008
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
 Allowed Writers: Verification, Human Owner
-Handoff: Human Owner 最终验收
+Handoff: Human Owner 已最终验收，STD 收尾
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -26,5 +26,13 @@ Task Namespace: aiis-ics-arch
 - `git diff -- AGENTS.md frontend-js/DESIGN{,.zh-CN}.md`、`git diff --check` 退出 0。HEAD 差异包含开发前已有的列表卡片指导；任务包保留前后摘要和 Development 的逐字节比较记录，未附写入前三份完整正文，独立审计以当前候选、HEAD 差异及该记录为据。
 - `python3 -` 标准库检查退出 0。提取根契约第 10 节、双语设计工作区与列表节及任务规格、交接中的 Markdown 链接，逐一断言文件存在，带片段的链接匹配目标标题。通过 `rg -n` 及人工阅读核对字段表、分页模板、默认页大小与主题尺寸。
 - 正式工作树已具备本次文档指导。按 AC05 执行静态验收，前端构建、浏览器交互和页面整改验收留给后续软件任务。QA 无阻塞。最终验收待 Human Owner 记录。
+
+无临时资源。
+
+## Human Owner 最终验收
+
+2026-12-10（Asia/Shanghai），Human Owner 明确决定「那 ARCH-FE-006 r1 和 ARCH-FE-008 r1 也验收通过，按 STD 收尾。」Verification 据此登记 ARCH-FE-008 r1 为 `owner_accepted`。验收范围为工作区切换上卡和业务列表分页指导（AC01–AC05），依据为上述独立文档 QA（`qa_passed`）。现有页面与组件的代码改动和运行验证由对应后续任务承接。
+
+后续任务已调整分页控件次序。现行[中文 DESIGN](../../platform-world/frontend-javascript/DESIGN.zh-CN.md)规定按总条数、翻页、每页条数排列，启用的跳页位于翻页组末尾。本次登记保留 r1 的历史验收口径。
 
 无临时资源。

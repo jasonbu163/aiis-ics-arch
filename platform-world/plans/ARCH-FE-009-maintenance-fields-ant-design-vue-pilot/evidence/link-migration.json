@@ -1,0 +1,305 @@
+{
+  "checklist.md": {
+    "original_sha256": "4bc630c42143d4181790d75c56716e32ebc36c021be824f337df541dae111840",
+    "linked_sha256": "01dbed945db5144b2a72d8ae198272a88fc711d18dd6ff0fd274c2fdc02d0a23",
+    "replacement_character_offsets": [
+      {
+        "at": 666,
+        "new": "](evidence/developer-product.diff)",
+        "old": "](../../../.local/ARCH-FE-009-r1/developer-product.diff)"
+      },
+      {
+        "at": 862,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-browser-report.json)"
+      },
+      {
+        "at": 1046,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 1364,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 1427,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 1932,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-build.log)"
+      },
+      {
+        "at": 2131,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-browser.log)"
+      },
+      {
+        "at": 2158,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-screenshots)"
+      },
+      {
+        "at": 2366,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-inverse.log)"
+      },
+      {
+        "at": 2395,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-rollback-build.log)"
+      },
+      {
+        "at": 3998,
+        "new": "](evidence/ui-refinement-source-shas.json)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-source-shas.json)"
+      },
+      {
+        "at": 4693,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-refinement/build.log)"
+      },
+      {
+        "at": 4873,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-refinement/toolbar.log)"
+      },
+      {
+        "at": 4902,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-refinement/toolbar-screenshots)"
+      },
+      {
+        "at": 5252,
+        "new": "](evidence/acceptance-summary.json)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-refinement/ui-refinement-browser-report.json)"
+      },
+      {
+        "at": 5296,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-refinement/browser.log)"
+      },
+      {
+        "at": 5326,
+        "new": "](evidence/dialog-1024-dark-en-US.png)",
+        "old": "](../../../.local/ARCH-FE-009-r1/qa-refinement/screenshots)"
+      },
+      {
+        "at": 5632,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      }
+    ]
+  },
+  "spec.md": {
+    "original_sha256": "8834d237775b9ac5aa3491850787f51c070eb95989acc75f250f411580a9e0d0",
+    "linked_sha256": "ba03a88af22fb43d4fa0e9881e82c6814f1479955e06882eeec259111dcb9318",
+    "replacement_character_offsets": [
+      {
+        "at": 7390,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      }
+    ]
+  },
+  "tasks.md": {
+    "original_sha256": "fa56a490e160994687729c3c88161ac682c7e25ffe4bc4bc934d95497eb00f77",
+    "linked_sha256": "4324f60f6e2ad2a2c5755ca09d6d0f5977b4b32d9b0770373ba781f9293cd355",
+    "replacement_character_offsets": [
+      {
+        "at": 599,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/baseline.json)"
+      },
+      {
+        "at": 1048,
+        "new": "](evidence/developer-product.diff)",
+        "old": "](../../../.local/ARCH-FE-009-r1/developer-product.diff)"
+      },
+      {
+        "at": 3402,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/candidate-src/platform-world/frontend-javascript)"
+      },
+      {
+        "at": 4141,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/candidate-install-clean-frozen.log)"
+      },
+      {
+        "at": 4169,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/dev-lock-proof.log)"
+      },
+      {
+        "at": 4627,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/candidate-exitcodes.txt)"
+      },
+      {
+        "at": 4654,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/candidate-build.log)"
+      },
+      {
+        "at": 4778,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 4841,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 4958,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/dev-static-check.log)"
+      },
+      {
+        "at": 5034,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 5148,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/dev-browser-check.log)"
+      },
+      {
+        "at": 5178,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/dev-browser-report.json)"
+      },
+      {
+        "at": 5207,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/dev-screenshots)"
+      },
+      {
+        "at": 5381,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/rollback-inverse.json)"
+      },
+      {
+        "at": 5410,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/rollback-recheck-install.log)"
+      },
+      {
+        "at": 5439,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/rollback-recheck-build.log)"
+      },
+      {
+        "at": 7327,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 7804,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 7833,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1)"
+      },
+      {
+        "at": 8760,
+        "new": "](evidence/ui-refinement-product.diff)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-product.diff)"
+      },
+      {
+        "at": 8892,
+        "new": "](evidence/ui-refinement-visual.diff)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-visual.diff)"
+      },
+      {
+        "at": 9016,
+        "new": "](evidence/ui-refinement-source-shas.json)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-source-shas.json)"
+      },
+      {
+        "at": 9070,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-integrity.log)"
+      },
+      {
+        "at": 9554,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-install.log)"
+      },
+      {
+        "at": 9858,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-modules.log)"
+      },
+      {
+        "at": 9887,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-test.log)"
+      },
+      {
+        "at": 9916,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-access-development.log)"
+      },
+      {
+        "at": 9945,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-access-production.log)"
+      },
+      {
+        "at": 9972,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-build.log)"
+      },
+      {
+        "at": 10072,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 10120,
+        "new": "archive-origin/ARCH-FE-009-r1",
+        "old": ".local/ARCH-FE-009-r1"
+      },
+      {
+        "at": 10323,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-browser.log)"
+      },
+      {
+        "at": 10350,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-browser-report.json)"
+      },
+      {
+        "at": 10377,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-screenshots)"
+      },
+      {
+        "at": 10603,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-reversed-install.log)"
+      },
+      {
+        "at": 10632,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-reversed-build.log)"
+      },
+      {
+        "at": 10661,
+        "new": "](evidence/README.md)",
+        "old": "](../../../.local/ARCH-FE-009-r1/ui-refinement-reversed-dist-diff.log)"
+      }
+    ]
+  }
+}

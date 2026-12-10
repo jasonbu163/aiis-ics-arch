@@ -61,7 +61,7 @@ Updated: 2026-12-07 Asia/Shanghai
 | `platform-world/frontend-javascript/DESIGN.md`、`platform-world/frontend-javascript/DESIGN.zh-CN.md`、`AGENTS.md` | R07 的单页采用说明及相应引用。 |
 | `CODE_INDEX.md` | 登记该页和新增私有桥接，保持其他索引内容。 |
 
-本目录 `spec.md` 归 PM／Human Owner，`tasks.md` 归 Development，`checklist.md` 归 fresh-context Verification，后两份按阶段创建。协调者仅同步 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md`、`platform-world/plans/README.zh-CN.md` 的本任务行。临时夹具、浏览器和网络报告、截图、构建及回退证明统一放在仓库根 `.local/ARCH-FE-009-r1/`，记录交付路径和回收条件。
+本目录 `spec.md` 归 PM／Human Owner，`tasks.md` 归 Development，`checklist.md` 归 fresh-context Verification，后两份按阶段创建。协调者仅同步 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md`、`platform-world/plans/README.zh-CN.md` 的本任务行。临时夹具、浏览器和网络报告、截图、构建及回退证明统一放在仓库根 `archive-origin/ARCH-FE-009-r1/`，记录交付路径和回收条件。
 
 业务定义、记录 CRUD、后端与数据库、权限、路由和菜单装配、认证壳、共享主题与组件、其余 PW 页面、TypeScript、AW/CU、AIW、共享 AIIS 规范和模板、候选预览、现有环境配置、测试套件和其他任务均排除。保留既有 `platform-world/frontend-javascript/FIELD_SETTINGS_GUIDE.zh-CN.md` 删除与 `platform-world/docs/FIELD_SETTINGS_GUIDE.zh-CN.md` 新路径的工作树状态。本范围包含隔离夹具写入，真实后端／数据库写入、服务切换、数据库迁移、Docker 生命周期、Git 提交／推送、发布、部署和其他应用采用均另行决定。
 

@@ -4,6 +4,8 @@
 
 启用的 `energy` 模块统一维护单价项目及每项目每小时的实际变更。[公开单价 API](../../../../contracts/published/http-api/energy-pricing-v1/README.zh-CN.md) · [ARCH-ENERGY-001 r2](../../../../plans/ARCH-ENERGY-001-configurable-hourly-pricing/spec.md)
 
+[能源单价外部接口 v1](../../../../contracts/published/http-api/energy-pricing-integration-v1/README.zh-CN.md) 在可信内网提供免 Bearer、免登记的小时写入、现价和小时历史。外部入口与需登录的 Web 单价 API 共用存储和事务，外部操作者记为 `integration`。
+
 - `energy_price_items` 存项目键、名称、单位、排序和启用状态。迁移初始化原三个内置项目。没有旧小时历史的环境从空价格开始。
 - `energy_price_item_hours` 以项目和规范上海民用小时为唯一键，金额精度为 `DECIMAL(10,4)`。未提交项目保留原记录。写入锁定涉及的项目和小时，并在一个事务提交。
 - `energy_price_hour_meta` 保存小时身份、总备注并提供同小时写入协调。逐项价格保存各自时间和操作人。

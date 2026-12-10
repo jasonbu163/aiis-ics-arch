@@ -1,0 +1,9 @@
+{
+  "task": "ARCH-FE-014",
+  "accepted_source_reference": "66c8c5e7fbac7d10f4aa136b0305e6522b32af66",
+  "original_bundle_sha256": "fc5ecfe1f76ccde81bbb5debc2c0d2e6e08d08eec69a1f881884a4836f42e58e",
+  "evidence_files_from_previous_archive": {
+    "r1/spec.md": "r1-spec.md"
+  },
+  "reproduction_snapshots": []
+}

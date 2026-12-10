@@ -1,10 +1,10 @@
 Task ID: ARCH-TASK-005
 Revision: r3
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
 Allowed Writers: Verification, Human Owner
 Workflow Mode: STD
-Handoff: Human Owner final acceptance pending
+Handoff: Human Owner 已完成最终验收
 
 # 独立验证记录
 
@@ -34,3 +34,9 @@ macOS arm64，Python 3.13.3，Node 22.19.0，pnpm 11.11.0。
 ## 临时资源收尾
 
 QA 的浏览器、独立夹具、uv 缓存与构建目录已回收。Development 夹具 `/private/tmp/task005-browser.QgkaoG` 的复核依赖已解除，按交接由协调者回收。
+
+## ARCH-TASK-005 r3 最终验收
+
+2026-12-10（Asia/Shanghai），Human Owner 明确验收通过 ARCH-TASK-005 r3，按已验证范围完成 STD 验收。验收依据为本清单逐项核验的正式源码及隔离环境结果。现有 dev 和生产采用状态未经验证。
+
+协调者只读核查确认，本任务命名的 .local 目录及登记的 /private/tmp 路径均已不存在，未发现登记的任务监听端口或匹配任务名称的 Docker 容器、卷、网络，本轮无清理操作。

@@ -1,0 +1,15 @@
+{
+  "task": "ARCH-FE-010",
+  "accepted_source_reference": "66c8c5e7fbac7d10f4aa136b0305e6522b32af66",
+  "original_bundle_sha256": "43f9b2e94b78b9fcd2c1ca39b2cb0206364a2214a5255c9c688b6237b445d174",
+  "evidence_files_from_previous_archive": {
+    "product.diff": "product.diff",
+    "product-fingerprints.json": "product-fingerprints.json",
+    "qa-independent/route-header-report.json": "acceptance-summary.json",
+    "qa-independent/motion-report.json": "acceptance-summary.json",
+    "motion-screens/auth-1024-dark.png": "auth-1024-dark.png"
+  },
+  "reproduction_snapshots": [
+    "baseline"
+  ]
+}

@@ -78,3 +78,19 @@ QA 专用 `arch-energy-011-r1-qa-o` 容器已停止并由 --rm 回收。临时 s
 两次 TCP 测试各有两条现有 WebSocket 依赖弃用警告。正式树实现仍待整合，目标 dev 尚未采用。正式配置、数据库 3307、服务 8000/5190 和 SMA 均未接入，部署与最终验收由 Human Owner 决定。
 
 **资源收尾。** 已停止并自动移除 arch-energy011-qa2-v47，回收 tmpfs、合成 schema、两个 Uvicorn、Vite、Chrome 临时 profile。lsof 核查上述四个专用端口均无监听。QA 专用归档 /private/tmp/energy011-qa2.247inZ（两次候选、夹具、前端依赖副本和日志）已回收。无保留的临时资源。
+
+## QA3 · ARCH-ENERGY-011 r1 · 当前 PW Python 布局
+
+**qa_passed**，交 Human Owner 最终验收。2026-12-10 在 macOS arm64 从基线 `66c8c5e7fbac7d10f4aa136b0305e6522b32af66` 独立归档重放。补丁 SHA-256 `61d4aa9aca62d9aeccb697d97e13dd067a1d4441aaba466c7a484462da5c89bd`，清单 `818799e650d74d25cd9c9e121a8d3333d0cb6ee82047eafb918c082a376ec468`，规格 `cbaa584356bac6335c85ec9390acdc2a72cf6e1094a1064634b3a17df7ed66ee`，Development 交接 `5157a5c1595d391185291ada64fc5439564c669dfabed7e7796e06c1fcf15053`，追加前 checklist `0d2d9c79f3212d5f6d1fa58b7d66ebfb99643684a30a4acb71d1f2fa6b4c08c9`。
+
+| 验收 | 独立结果 |
+| --- | --- |
+| AC01 | 公开三操作经回环 HTTP 匿名读写；私有读取分别返回匿名 401、仅管理 403、读权限 200，私有录价匿名 401、只读 403、管理成功。新增项目仅管理 403、管理员成功。运行时 Swagger 通过聚焦测试。 |
+| AC02 | 实发 09:05、09:25 和 10:10 三包，09:25 响应仅电价 0.82，历史 09 时水价 3.60 的原备注、时间、操作人均保留。10 时只有电价 0.85。私有与公开读取一致，补录较早小时保持现价，跨入口并发分项写入均保留。 |
+| AC03 | 对四个非法分钟偏移（含 +08:99）、混合未知或停用项目逐次实发，均返回 422。请求前后两个 GET 以及两张小时表完整排序行均相同。备注省略、清空通过。其余非法输入沿用 QA2 和已交接的 API 测试证据。 |
+| AC04 | 专用 Vite 53883 代理到回环 Uvicorn，Chrome 进入现行 PW JS 的 /auxiliary/price 后点击刷新，私有现价 GET 200。两次 DOM 均显示电价 0.85／10:10:00、水价 3.6／09:05:00／水价首录（水价无单位）、氢价 0／09:05:00、氩价与时间均为 —，日期 2026-11-30。HTTP 自然日、分页、稀疏行和停用列通过。 |
+| AC05 | git archive 和 patch -p1 重放前后各 16 个 SHA-256 全部匹配。正式树 git apply --check --whitespace=error-all 退出 0。两个运行时文件、OpenAPI、三个 JSON 示例、双语合同及 MySQL 测试与 QA2 后像逐字节相同。两种语言各 7 个链接目标存在。 |
+
+独立运行 Python 3.13.3 和当前后端虚拟环境。pytest 聚焦 `tests/test_energy_price_api.py tests/test_openapi_router_tags.py -k 'offset or published_pricing_openapi or energy_swagger or public_energy_pricing_openapi'` 得 12 passed、49 deselected，41.67 秒。临时 `tests_mysql/_verify_tcp.py -k public_pricing` 用 Uvicorn 真实绑定随机 loopback 端口替换 ASGITransport，数据库依赖指向专属随机 schema，关闭 lifespan。TCP 检查 1 passed、5 deselected，27.21 秒。浏览器夹具首次运行退出 1，调整 Node 路径、显式等待 Vite 就绪后重跑退出 0，1 passed、5 deselected，17.28 秒。两次通过的网络用例各有两条 WebSocket 依赖弃用警告。
+
+MySQL 8.4.6，UUID 92c16d10-f45e-11f1-9dae-c2e7b4616b7f，+08:00，127.0.0.1:53557。QA 后核查合成 schema 数量为零，专属容器 cdf8f5f13353 已自动删除。回收 tmpfs、Uvicorn、Vite、Chrome 和 .local/ARCH-ENERGY-011/qa-pw/。仅使用归档内合成配置，本轮未整合正式实现、重启正式服务或向目标推送。无保留的 QA 临时资源。

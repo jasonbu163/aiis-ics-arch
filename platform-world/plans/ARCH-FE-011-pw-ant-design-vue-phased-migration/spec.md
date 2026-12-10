@@ -83,7 +83,7 @@ r2 延续 r1 在 PW 现有 Vue 3、Vite、JavaScript 工程内迁移「质量管
 | `CODE_INDEX.md` | 登记新增的共用模块、两处调用以及原试点主题桥现有条目的职责调整。 |
 | `platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs` | 必须适配的现有测试文件。仅调整现有 Vue setup 测试的 Ant 组件导入处理和 PW 共享桥替身，以及三项 `QualityList.vue` 用例中依赖旧库的模板绑定与关闭入口。用 Ant Modal 的实际 `maskClosable` 绑定和关闭处理函数验证可取消及保存中关闭保护。表格格式化调用核对 Ant 行插槽传入同一字段键和值。保留原用例、业务断言及其筛选、链接、时间、增量提交、重复提交和错误草稿覆盖。该文件另外两项用例保持原有断言和运行路径。 |
 
-Development 获批后在现有 `tasks.md` 中登记精确 r2 并保留 r1 记录，收到 r2 的 `developer_handoff` 后 fresh-context Verification 创建 `checklist.md`。协调者只同步本任务在 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md`、`platform-world/plans/README.zh-CN.md` 中的行。临时基线、脚本、合成 HTTP 数据、截图、日志、浏览器状态与构建产物沿用根目录 `.local/ARCH-FE-011-r1/`，保留协调者已存的 r1 证据，按 Revision 标注后续证据。
+Development 获批后在现有 `tasks.md` 中登记精确 r2 并保留 r1 记录，收到 r2 的 `developer_handoff` 后 fresh-context Verification 创建 `checklist.md`。协调者只同步本任务在 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md`、`platform-world/plans/README.zh-CN.md` 中的行。临时基线、脚本、合成 HTTP 数据、截图、日志、浏览器状态与构建产物沿用根目录 `archive-origin/ARCH-FE-011-r1/`，保留协调者已存的 r1 证据，按 Revision 标注后续证据。
 
 排除项包括其他业务页面、共用 Element Plus 组件、全局入口与样式、认证和侧栏实现、Registry／manifest／路由／权限、API 或业务逻辑变更、前后端配置与依赖锁、后端与数据库、上表之外的正式测试文件、共享 AIIS 模板与 skill、AW／CU、AIW、TypeScript 前端与消费项目。隔离浏览器夹具允许合成写入。真实服务／数据库写入、设备操作、环境切换、Docker 生命周期、发布、部署和 Git 提交／推送属于另行授权。保留现有所有任务的工作树差异和记录。
 
@@ -120,7 +120,7 @@ Development 获批后在现有 `tasks.md` 中登记精确 r2 并保留 r1 记录
 
 2026-12-07（Asia/Shanghai）· Human Owner 批准 ARCH-FE-011 r1 的精确单页范围和 AC01–AC08。获批完整规格及原话见第 8 节。已登记批准的 r1 规格 SHA-256 为 `6426d0deb0320f24a9715b9cac3215db88795e49713e396c54f2ced09425cd8f`。
 
-2026-12-07（Asia/Shanghai）· r1 Development 自检发现批准文件边界与 AC02 的全量模块测试相冲突。改前基线 `pnpm test:modules` 为 134 项通过。候选 131 项通过，三项 `QualityList.vue` 用例在 `new Function` 装载阶段因 Ant 的默认与命名混合导入语句转换报语法错误。现有替身缺少 Ant／PW 主题与宿主桥，现有模板断言也依赖 Element Plus 的 `close-on-click-modal`、关闭回调和旧表格插槽。候选日志与改前全量测试日志分别保存在 `.local/ARCH-FE-011-r1/dev-r1-dev-build-suite.log` 和 `.local/ARCH-FE-011-r1/coordinator-baseline-tests.log`。Development 暂停正式写入，唯一待增列的测试文件字节与改前基线一致。r1 自检尚未交接，既有实施记录和协调者保存的任务证据保留。 [r1 Development 记录](tasks.md) · [现有测试源码](../../frontend-javascript/tests/module-registry/quality-results.test.mjs)
+2026-12-07（Asia/Shanghai）· r1 Development 自检发现批准文件边界与 AC02 的全量模块测试相冲突。改前基线 `pnpm test:modules` 为 134 项通过。候选 131 项通过，三项 `QualityList.vue` 用例在 `new Function` 装载阶段因 Ant 的默认与命名混合导入语句转换报语法错误。现有替身缺少 Ant／PW 主题与宿主桥，现有模板断言也依赖 Element Plus 的 `close-on-click-modal`、关闭回调和旧表格插槽。候选日志与改前全量测试日志分别保存在 `archive-origin/ARCH-FE-011-r1/dev-r1-dev-build-suite.log` 和 `archive-origin/ARCH-FE-011-r1/coordinator-baseline-tests.log`。Development 暂停正式写入，唯一待增列的测试文件字节与改前基线一致。r1 自检尚未交接，既有实施记录和协调者保存的任务证据保留。 [r1 Development 记录](tasks.md) · [现有测试源码](../../frontend-javascript/tests/module-registry/quality-results.test.mjs)
 
 2026-12-07（Asia/Shanghai）· PM 提交同一 Task ID 的 r2 草案。实质增量为一个现有测试文件的定向适配，AC02 明确现有全量用例继续通过，AC08 将该测试文件纳入精确逆向差异。r1 的产品范围、其他验收条目和业务边界沿用原文。r2 待 Human Owner 明确批准，正式写入保持暂停。
 
@@ -224,7 +224,7 @@ Development 获批后在现有 `tasks.md` 中登记精确 r2 并保留 r1 记录
 > | `platform-world/frontend-javascript/DESIGN.md`、`platform-world/frontend-javascript/DESIGN.zh-CN.md`、`AGENTS.md` | R05 范围内的双语设计说明和精确根条款。 |
 > | `CODE_INDEX.md` | 登记新增的共用模块、两处调用以及原试点主题桥现有条目的职责调整。 |
 >
-> Development 获批后在本任务目录创建 `tasks.md`，收到 `developer_handoff` 后 fresh-context Verification 创建 `checklist.md`。协调者只同步本任务在 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md`、`platform-world/plans/README.zh-CN.md` 中的行。临时基线、脚本、合成 HTTP 数据、截图、日志、浏览器状态与构建产物归根目录 `.local/ARCH-FE-011-r1/`。
+> Development 获批后在本任务目录创建 `tasks.md`，收到 `developer_handoff` 后 fresh-context Verification 创建 `checklist.md`。协调者只同步本任务在 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md`、`platform-world/plans/README.zh-CN.md` 中的行。临时基线、脚本、合成 HTTP 数据、截图、日志、浏览器状态与构建产物归根目录 `archive-origin/ARCH-FE-011-r1/`。
 >
 > 排除项包括其他业务页面、共用 Element Plus 组件、全局入口与样式、认证和侧栏实现、Registry／manifest／路由／权限、API 或业务逻辑变更、前后端配置与依赖锁、后端与数据库、正式测试文件、共享 AIIS 模板与 skill、AW／CU、AIW、TypeScript 前端与消费项目。隔离浏览器夹具允许合成写入。真实服务／数据库写入、设备操作、环境切换、Docker 生命周期、发布、部署和 Git 提交／推送属于另行授权。保留现有所有任务的工作树差异和记录。
 >

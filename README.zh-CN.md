@@ -64,7 +64,7 @@ Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验�
 
 后端 Registry 只发现声明了启用 manifest 的模块。Registry 负责暴露路由和 metadata，不负责创建数据表；表结构变化必须走显式迁移任务。Field Flow Studio 和各 Field Flow 运行时均为 AW 的独立工程。
 
-前端 route 和 locale 自动发现属于 JavaScript 模板。manifest驱动的路由/菜单/权限装配已通过r3独立QA、待Owner终验，由 [ARCH-FE-001](plans/ARCH-FE-001-frontend-module-auto-assembly/spec.md) 单独跟踪；打包后的数据库设置和 YAML 上传由 [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md) 单独跟踪。
+前端 route 和 locale 自动发现属于 JavaScript 模板。[ARCH-FE-001 r3](plans/ARCH-FE-001-frontend-module-auto-assembly/spec.md) 已终验，确立了 manifest 驱动的路由、菜单和页面访问装配基线。打包后的数据库设置和 YAML 上传由 [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md) 单独跟踪。
 
 ## 本地验证
 

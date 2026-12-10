@@ -1,9 +1,9 @@
 Task ID: ARCH-FE-006
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: Human Owner 最终验收待定
+Handoff: Human Owner 已最终验收，STD 收尾
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 
@@ -28,3 +28,9 @@ Execution Mode: agent_team_same_session
 - 本次为文档静态验收，按规格省略前端构建、运行时测试与视觉验证。未创建临时工作树或验证产物。
 
 **结论**　ARCH-FE-006 r1 为 `qa_passed`，无阻塞，交 Human Owner 最终验收。共享 skill 任务的结论由其独立记录承载。
+
+## Human Owner 最终验收
+
+2026-12-10（Asia/Shanghai），Human Owner 明确决定「那 ARCH-FE-006 r1 和 ARCH-FE-008 r1 也验收通过，按 STD 收尾。」Verification 据此登记 ARCH-FE-006 r1 为 `owner_accepted`。验收范围为双语页面与弹窗设计指导（AC01–AC06），依据为上述独立文档 QA（`qa_passed`）。现有页面与组件的代码改动和运行验证由对应后续任务承接。
+
+无临时资源。

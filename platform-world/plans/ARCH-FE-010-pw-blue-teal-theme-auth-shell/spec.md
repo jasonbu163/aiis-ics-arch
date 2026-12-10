@@ -89,7 +89,7 @@ Element Plus 表单保留用户名／密码规则、密码显隐、键盘提交�
 | `platform-world/frontend-javascript/DESIGN.md`、`platform-world/frontend-javascript/DESIGN.zh-CN.md`、`platform-world/frontend-javascript/README.md`、`platform-world/frontend-javascript/README.zh-CN.md`、`platform-world/deployment/README.md`、`platform-world/deployment/README.zh-CN.md` | R06 对应的设计和构建说明。 |
 | `CODE_INDEX.md` | 仅当新增过渡模块时登记其路径和职责。 |
 
-本任务 `spec.md` 由 PM／Human Owner 维护，Development 和 fresh-context Verification 分别在对应阶段创建 `tasks.md`、`checklist.md`。协调者只同步 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md`、`platform-world/plans/README.zh-CN.md` 中本任务行。浏览器夹具、构建、对照、截图、日志和回退证明留在仓库根 `.local/ARCH-FE-010-r1/`。
+本任务 `spec.md` 由 PM／Human Owner 维护，Development 和 fresh-context Verification 分别在对应阶段创建 `tasks.md`、`checklist.md`。协调者只同步 `platform-world/PLAN.md`、`platform-world/PLAN.zh-CN.md`、`platform-world/plans/README.md`、`platform-world/plans/README.zh-CN.md` 中本任务行。浏览器夹具、构建、对照、截图、日志和回退证明留在仓库根 `archive-origin/ARCH-FE-010-r1/`。
 
 组件库迁移、锁文件、角色／Registry、auth API／store／路由、后端、业务表和时区语义、品牌配置和资产、真实 env、示例 env、Dockerfile、Compose、根 AGENTS、共享 AIIS skill、AW/CU、AIW、TypeScript、测试套件及原本机 v22 资料均排除。既有 FIELD_SETTINGS_GUIDE 移位和 FE-009 角色记录保留。Docker build／up／down、正式环境联调和数据库写入、Git 提交／推送、发布及部署另立授权。
 

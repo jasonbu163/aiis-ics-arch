@@ -1,0 +1,7 @@
+{
+  "observedAt": "2026-11-30T09:05:00+08:00",
+  "items": {
+    "electric": {"price": 0.78},
+    "industrial_water": {"price": 3.60, "remark": "水价首录"}
+  }
+}

@@ -105,4 +105,6 @@ Historical write snapshots cover [meter-first v1](published/http-api/energy-regi
 
 [Energy pricing v1](published/http-api/energy-pricing-v1/README.md) documents configured price items, current prices and actual hourly writes.
 
+[External energy pricing v1](published/http-api/energy-pricing-integration-v1/README.md) exposes hourly writes, current prices and hourly history to trusted-network callers.
+
 [Maintenance Records Integration API v1](published/http-api/maintenance-records-v1/README.md) defines scoped machine creates and reads of stop, fault and maintenance records.

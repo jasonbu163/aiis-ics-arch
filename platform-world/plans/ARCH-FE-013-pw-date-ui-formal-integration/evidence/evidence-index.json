@@ -1,0 +1,21 @@
+{
+  "task": "ARCH-FE-013",
+  "accepted_source_reference": "66c8c5e7fbac7d10f4aa136b0305e6522b32af66",
+  "original_bundle_sha256": "577b5df9e5c4682d4e52c43cd727419e249eb0d0885074ac7a8d2d307c5d885c",
+  "evidence_files_from_previous_archive": {
+    "dev/integrate.patch": "integrate.patch",
+    "dev/sha256.json": "sha256.json",
+    "closeout/commit-proof.json": "commit-proof.json",
+    "dev/browser-date-copy-formal.json": "acceptance-summary.json",
+    "qa/sidebar-formal-light.png": "sidebar-formal-light.png",
+    "topbar/roll-through/browser-result.json": "acceptance-summary.json",
+    "topbar/login-handoff/browser-result.json": "acceptance-summary.json",
+    "topbar/login-handoff/handoff-first-frame.png": "topbar-login-handoff-handoff-first-frame.png",
+    "dev/before": "before.json",
+    "dev/expected": "accepted.json"
+  },
+  "reproduction_snapshots": [
+    "before",
+    "accepted"
+  ]
+}

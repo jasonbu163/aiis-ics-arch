@@ -20,7 +20,7 @@ Related Task: ARCH-FE-012 r4
 
 将 Human Owner 已确认的 55408 界面修订一次整合到现有本地 `main` 工作树中的 [PW JavaScript 前端](../../frontend-javascript/README.zh-CN.md)，使用户从正式 Vite 入口 5190 使用闭区间日期筛选和已确认样式。交付限本地正式 dev。沿用 [ARCH-FE-012 r4 正式整合记录](../ARCH-FE-012-pw-ant-design-vue-complete-migration/tasks.md#2026-12-09--55408-正式合入与复验) 的在用基线，本任务单独审批和验收。
 
-- 冻结 [55408](http://127.0.0.1:55408/login?preview=full) 的视觉和交互参考。候选源码位于 `.local/ARCH-FE-012/rev4/direct-inclusive-preview/source`，构建 manifest SHA-256 为 `c4c215bb4b2bad23fb4c13baad2f2a9724992ab731c0bcfe6443a12690f40043`。第 3 节 22 个候选映射文件的聚合 SHA-256 为 `388900f8b2c837835decd8ea3fcc792670ecc59dfe2a232ddac43669b61e08e7`。按前端根目录相对路径排序，连接每行「文件 SHA-256、两个空格、相对路径、LF」后计算聚合指纹。[资源记录](../../../.local/ARCH-FE-012/rev4/direct-inclusive-preview/resources.json) · [日期控件证据](../../../.local/ARCH-FE-012/rev4/direct-inclusive-preview/browser-date-copy-live.json) · [侧栏证据](../../../.local/ARCH-FE-012/rev4/direct-inclusive-preview/sidebar-live.json)。
+- 冻结 [55408](http://127.0.0.1:55408/login?preview=full) 的视觉和交互参考。候选源码位于 `archive-origin/ARCH-FE-012/rev4/direct-inclusive-preview/source`，构建 manifest SHA-256 为 `c4c215bb4b2bad23fb4c13baad2f2a9724992ab731c0bcfe6443a12690f40043`。第 3 节 22 个候选映射文件的聚合 SHA-256 为 `388900f8b2c837835decd8ea3fcc792670ecc59dfe2a232ddac43669b61e08e7`。按前端根目录相对路径排序，连接每行「文件 SHA-256、两个空格、相对路径、LF」后计算聚合指纹。[资源记录](../ARCH-FE-012-pw-ant-design-vue-complete-migration/evidence/README.md) · [日期控件证据](../ARCH-FE-012-pw-ant-design-vue-complete-migration/evidence/README.md) · [侧栏证据](../ARCH-FE-012-pw-ant-design-vue-complete-migration/evidence/README.md)。
 - [ARCH-BE-014 r1](../ARCH-BE-014-pw-inclusive-time-ranges/checklist.md#human-owner-最终验收记录) 已由 Human Owner 最终验收。协调者预审在本机 8000 的实际 OpenAPI 看到四路 GET 声明布尔参数 `endInclusive`，默认 `false`。实际 5190 代理的采集历史只读请求返回 HTTP 200。该预审证明基线可达。本任务在正式整合后独立核验请求与页面。
 
 ## 2. 要求
@@ -54,7 +54,7 @@ Related Task: ARCH-FE-012 r4
 | 维保与观测 | `src/app/maintenance/views/RecordsPage.vue`、`src/app/maintenance/locales/{en-US,zh-CN}.json`、`src/app/equipment/components/observations/RecordList.vue`、`src/app/monitor/views/observations/curves.vue` |
 | 侧栏与公共文案 | `src/layouts/MainLayout.vue`、`src/locales/{en-US,zh-CN}/common.json` |
 
-另允许在该前端目录下的 `tests/module-registry/price-page.test.mjs` 同步能耗单价的中英提示断言，并修改仓库根相对路径 `platform-world/docs/generic-plan-performance-guide.md` 与 `platform-world/docs/generic-plan-performance-guide.zh-CN.md` 对应的时间筛选段落。产品白名单共 25 个路径。任务角色文件和 PW 双语状态索引各自按 STD 写入，测试脚本、临时构建和文件指纹存放在 `.local/ARCH-FE-013/`。
+另允许在该前端目录下的 `tests/module-registry/price-page.test.mjs` 同步能耗单价的中英提示断言，并修改仓库根相对路径 `platform-world/docs/generic-plan-performance-guide.md` 与 `platform-world/docs/generic-plan-performance-guide.zh-CN.md` 对应的时间筛选段落。产品白名单共 25 个路径。任务角色文件和 PW 双语状态索引各自按 STD 写入，测试脚本、临时构建和文件指纹存放在 `archive-origin/ARCH-FE-013/`。
 
 Development 在范围批准后记录正式工作树、暂存状态与上述路径的写入前指纹，核对候选证据后对当前正式文件进行有界差异整合。保留每个文件内不属于本任务的既有编辑，核对最终差异受白名单约束。交付以同一份经记录的正式工作树为准。原有 55408 继续提供视觉参照，正式 5190 沿用实际 Vite 配置。SPC、其他业务页、后端代码、API 发布合同、生产环境和共享 DESIGN／Skill／JS/TS 模板由各自工作范围管理。本任务在现有 checkout 完成，Git 提交、推送及发布单独授权。
 

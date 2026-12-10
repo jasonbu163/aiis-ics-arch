@@ -1,0 +1,44 @@
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+@@ -33,7 +33,7 @@
+               <Tooltip v-if="popupHost" v-model:open="resetHintOpen" :title="label('resetWidthsHint')"
+                 :color="antTheme.token.colorBgElevated" :trigger="['hover', 'focus', 'click']"
+                 :get-popup-container="getPagePopup" :z-index="2300" overlay-class-name="pw-fields-reset-hint">
+-                <Button :aria-description="label('resetWidthsHint')" @click="resetWidths">
++                <Button size="small" :aria-description="label('resetWidthsHint')" @click="resetWidths">
+                   {{ label('resetWidths') }}
+                 </Button>
+               </Tooltip>
+@@ -417,7 +417,17 @@
+   outline-offset: 2px;
+ }
+ .field-card-actions :deep(button) { min-height: 40px; }
+-.field-column-tools { display: flex; justify-content: flex-end; margin-bottom: 8px; }
++.field-column-tools {
++  display: flex;
++  align-items: center;
++  justify-content: flex-end;
++  min-height: 36px;
++  margin-bottom: 8px;
++  padding: 5px 8px;
++  border: 1px solid var(--border-primary);
++  border-radius: 12px;
++  background: var(--bg-tertiary);
++}
+ .field-table-shell {
+   position: relative;
+   min-width: 0;
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js
+@@ -41,7 +41,8 @@
+         controlHeightSM: 24
+       },
+       components: {
+-        Checkbox: { borderRadiusSM: 3 }
++        Checkbox: { borderRadiusSM: 3 },
++        Pagination: { borderRadius: 6 }
+       }
+     }
+   }, { immediate: true, flush: 'post' })

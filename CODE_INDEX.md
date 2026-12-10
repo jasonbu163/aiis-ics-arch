@@ -192,6 +192,7 @@ documentation initialization in this repository.
 
 - `platform-world/backend-python/app/energy/models/energy_pricing.py` and `platform-world/backend-python/app/energy/pricing.py` — project, price and hour metadata models with Shanghai time boundaries.
 - `platform-world/backend-python/app/energy/api/energy_pricing.py` / `schemas/energy_pricing.py` / `services/async_energy_pricing.py` — authenticated configuration, current prices and actual history.
+- [External energy pricing v1](contracts/published/http-api/energy-pricing-integration-v1/README.md) — trusted-network hourly writes, current prices and hourly history using the shared pricing service.
 - `platform-world/backend-python/alembic/versions/20261125_1800_7cb6e40f3d19_configurable_energy_pricing.py` — guarded UTC import, reconciliation and pristine rollback.
 - `platform-world/frontend-javascript/src/app/energy/components/EnergyPriceItems.vue` / `api/pricing.js` — project configuration and pricing API facade.
 - `platform-world/backend-python/tests_mysql/test_energy_pricing_mysql.py` — isolated migration, concurrency, legacy projection and HTTP-contract regression.

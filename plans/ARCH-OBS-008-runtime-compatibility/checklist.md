@@ -1,8 +1,8 @@
 Task ID: ARCH-OBS-008
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
-Handoff: QA2 已通过，交 Human Owner 最终验收
+Handoff: Human Owner 已验收 r1。
 
 ## 独立验证与候选
 
@@ -51,3 +51,9 @@ QA1 判定为 `qa_failed`，上文保留原始证据。QA2 在新的 Verificatio
 **Verdict** 为 `qa_passed`。F01 关闭，交 Human Owner 最终验收。
 
 已回收 /private/tmp/obs008-qa2.mk8ZKjUQ，无保留的 QA2 临时资源。沿用的 DEV 测试任务及回执见上文。
+
+## Human Owner 最终验收（2026-12-10）
+
+Human Owner 明确回复「验收通过 ARCH-TASK-001 r3、ARCH-TASK-002 r1、ARCH-TASK-005 r3、ARCH-ACQ-005 r1、ARCH-OBS-005 r1、ARCH-OBS-008 r1，按各自已验证范围做 STD 收尾。」本清单据此登记 ARCH-OBS-008 r1 为 `owner_accepted`。既有 dev 的过程与实时观测兼容检查通过，QA2 已关闭数据库异常响应问题。既有测试记录及回执按原约定保留。终验前清单 SHA-256 为 `97916095d486561bf06793b02d3cd6781085ada481bb143a014ee1c6e1290ec7`。
+
+协调者收尾核对：QA2 临时目录已不存在。既有 dev 测试任务及回执按原约定保留。 未发现该任务的临时监听服务或具名 Docker 资源。本轮未执行清理或查询业务数据。
