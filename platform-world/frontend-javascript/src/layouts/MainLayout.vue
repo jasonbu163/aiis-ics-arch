@@ -30,15 +30,16 @@
     </aside>
 
     <!-- 主内容区 -->
-    <div :class="['main-container', { 'main-container-sidebar-hidden': isCollapse }]">
-      <header class="header">
+    <div :class="['main-container', { 'main-container-sidebar-hidden': isCollapse }]"
+      :style="{ '--header-height': `${headerHeight}px`, '--content-scrollbar-width': `${contentScrollbarWidth}px` }">
+      <header ref="headerFrame" class="header">
         <div
           ref="headerShell"
           class="header-shell"
-          :class="{ 'header-shell--entering': loginCapsuleWidth }"
-          :style="loginCapsuleWidth ? { '--login-capsule-width': `${loginCapsuleWidth}px` } : null"
+          :class="{ 'header-shell--entering': loginCapsuleStyle }"
+          :style="loginCapsuleStyle"
         >
-          <div class="header-shell-surface" aria-hidden="true"
+          <div class="header-glass-surface header-shell-surface" aria-hidden="true"
             @animationend="finishTopbarTransition" @animationcancel="finishTopbarTransition" />
           <div class="header-left">
             <button
@@ -118,7 +119,7 @@
         </div>
       </header>
 
-      <main ref="contentScroll" class="main-content">
+      <main ref="contentScroll" class="main-content" @focusin="revealContentFocus">
         <div class="content-shell">
           <router-view v-slot="{ Component }">
             <transition name="fade" mode="out-in">
@@ -193,7 +194,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, reactive, computed, nextTick, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { FloatButton } from 'ant-design-vue'
 import { useUserStore } from '@/store/user'
@@ -239,34 +240,72 @@ watch(activeMenu, current => {
   const active = navigationGroups.value.find(group => group.children.some(leaf => leaf.path === current))
   if (active) openGroups.value = [active.name]
 })
+const headerFrame = ref()
 const headerShell = ref()
+const headerHeight = ref(0)
 const sidebarToggle = ref()
 const floatingSidebarTop = ref(86)
-let headerObserver
+const contentScroll = ref(null)
+const contentScrollbarWidth = ref(0)
+let layoutObserver
 onMounted(() => {
-  const update = () => { floatingSidebarTop.value = headerShell.value.getBoundingClientRect().bottom + 10 }
+  const update = () => {
+    headerHeight.value = headerFrame.value.offsetHeight
+    floatingSidebarTop.value = headerShell.value.getBoundingClientRect().bottom + 10
+    const scroll = contentScroll.value
+    contentScrollbarWidth.value = scroll.offsetWidth - scroll.clientWidth
+  }
   update()
-  headerObserver = new ResizeObserver(update)
-  headerObserver.observe(headerShell.value)
+  layoutObserver = new ResizeObserver(update)
+  layoutObserver.observe(headerFrame.value)
+  layoutObserver.observe(headerShell.value)
+  layoutObserver.observe(contentScroll.value)
 })
 const BackTop = FloatButton.BackTop
-const contentScroll = ref(null)
 const backTopTarget = () => contentScroll.value
-const loginCapsuleWidth = ref(0)
+const loginCapsuleStyle = ref(null)
+const topbarEnterTiming = { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+let topbarControlAnimations = []
 
-function finishTopbarTransition() {
-  loginCapsuleWidth.value = 0
+function revealContentFocus({ target, currentTarget: scroll }) {
+  if (!scroll.scrollTop) return
+  const clearance = parseFloat(getComputedStyle(scroll).scrollPaddingBlockStart)
+  const visibleTop = scroll.getBoundingClientRect().top + clearance
+  const overlap = visibleTop - target.getBoundingClientRect().top
+  if (overlap > 0) scroll.scrollTop -= Math.ceil(overlap)
 }
 
-onMounted(() => {
-  const entry = takeLoginTopbarTransition()
-  if (!entry || route.redirectedFrom?.path !== '/' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+function finishTopbarTransition() {
+  for (const animation of topbarControlAnimations) animation.cancel()
+  topbarControlAnimations = []
+  loginCapsuleStyle.value = null
+}
 
-  const bounds = headerShell.value.getBoundingClientRect()
-  if (entry.width < bounds.width && Math.abs(entry.right - bounds.right) <= 1
-    && Math.abs(entry.top - bounds.top) <= 1) {
-    loginCapsuleWidth.value = entry.width
+onMounted(async () => {
+  const entry = takeLoginTopbarTransition()
+  if (!entry || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+  const destination = route.fullPath
+  await nextTick()
+  const shell = headerShell.value
+  if (!shell || route.fullPath !== destination) return
+  const bounds = shell.getBoundingClientRect()
+  loginCapsuleStyle.value = {
+    '--login-capsule-width': `${entry.bounds.width}px`,
+    '--login-capsule-height': `${entry.bounds.height}px`,
+    '--login-capsule-left': `${entry.bounds.left - bounds.left}px`,
+    '--login-capsule-top': `${entry.bounds.top - bounds.top}px`,
+    '--login-capsule-duration': `${topbarEnterTiming.duration}ms`,
+    '--login-capsule-easing': topbarEnterTiming.easing
   }
+  topbarControlAnimations = Array.from(shell.querySelectorAll('[data-topbar-control]'), (control, index) => {
+    const start = entry.controls[index]
+    const end = control.getBoundingClientRect()
+    return control.animate([
+      { translate: `${start.left - end.left}px ${start.top - end.top}px` },
+      { translate: 'none' }
+    ], { ...topbarEnterTiming, fill: 'both' })
+  })
 })
 
 watch(() => route.fullPath, finishTopbarTransition)
@@ -608,7 +647,8 @@ const handleLogout = async () => {
 onBeforeUnmount(() => {
   passwordDialogGeneration.value++
   clearPasswordForm()
-  headerObserver?.disconnect()
+  layoutObserver?.disconnect()
+  finishTopbarTransition()
   clearFloatingSidebarTimer()
   clearUserMenuTimer()
   clearSidebarTransitionTimer()
@@ -625,6 +665,10 @@ onBeforeUnmount(() => {
 }
 
 .main-container {
+  --content-gutter: var(--layout-gutter);
+  --header-outset: 6px;
+  --header-gap: 14px;
+  --header-underlay: calc(var(--header-height) + var(--header-gap));
   flex: 1 1 auto;
   position: relative;
   display: flex;
@@ -742,18 +786,17 @@ onBeforeUnmount(() => {
 .header {
   position: relative;
   flex: none;
-  /* 以应用壳的实际宽度补偿超出视口的部分。 */
-  margin-inline-end: max(0px, calc(100cqw - 100vw));
   z-index: 1200;
   min-height: 76px;
-  padding: 10px var(--layout-gutter) 0;
+  padding: 10px calc(var(--content-gutter) - var(--header-outset)) 0;
+  padding-inline-end: calc(var(--content-gutter) - var(--header-outset) + var(--content-scrollbar-width));
   background: transparent;
   border-bottom: 0;
   overflow: visible;
-  pointer-events: none;
 }
 
 .header-shell {
+  --topbar-radius: 27px;
   position: relative;
   container-name: app-header;
   container-type: inline-size;
@@ -764,27 +807,16 @@ onBeforeUnmount(() => {
   min-height: 64px;
   gap: 16px;
   padding: 11px 13px;
-  border-radius: 22px;
+  border-radius: var(--topbar-radius);
   isolation: isolate;
-  pointer-events: auto;
 }
 
-.header-shell-surface {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 0 auto;
-  width: 100%;
-  border: 1px solid var(--border-primary);
-  border-radius: inherit;
-  background: var(--header-glass-bg);
-  box-shadow: var(--header-glass-shadow);
-  backdrop-filter: blur(34px) saturate(1.08);
-  -webkit-backdrop-filter: blur(34px) saturate(1.08);
-  pointer-events: none;
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .main-container { --header-underlay: 0px; }
 }
 
 .header-shell--entering .header-shell-surface {
-  animation: header-capsule-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: header-capsule-enter var(--login-capsule-duration) var(--login-capsule-easing) both;
 }
 
 .header-shell--entering .header-left,
@@ -1000,7 +1032,10 @@ onBeforeUnmount(() => {
 
 .main-content {
   background: transparent;
-  padding: 14px var(--layout-gutter) var(--layout-gutter);
+  /* 首屏留出顶栏和间距，滚动视口延伸到玻璃背后。 */
+  margin-block-start: calc(var(--header-gap) - var(--header-underlay));
+  padding: var(--header-underlay) var(--content-gutter) var(--content-gutter);
+  scroll-padding-block-start: var(--header-underlay);
   overflow-y: auto;
   flex: 1;
 }
@@ -1085,8 +1120,13 @@ onBeforeUnmount(() => {
 }
 
 @keyframes header-capsule-enter {
-  from { width: var(--login-capsule-width); }
-  to { width: 100%; }
+  from {
+    width: var(--login-capsule-width);
+    height: var(--login-capsule-height);
+    left: var(--login-capsule-left);
+    top: var(--login-capsule-top);
+  }
+  to { width: 100%; height: 100%; left: 0; top: 0; }
 }
 
 @keyframes header-content-enter {
@@ -1112,6 +1152,12 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 768px) {
+  .main-container {
+    --content-gutter: 12px;
+    --header-outset: 0px;
+    --header-gap: 12px;
+  }
+
   .sidebar {
     padding: 0;
   }
@@ -1132,15 +1178,15 @@ onBeforeUnmount(() => {
 
   .header {
     min-height: 132px;
-    padding: 12px 12px 0;
+    padding-block-start: 12px;
   }
 
   .header-shell {
+    --topbar-radius: 22px;
     align-items: stretch;
     flex-direction: column;
     gap: 12px;
     padding: 12px;
-    border-radius: 18px;
   }
 
   .header-left,
@@ -1152,10 +1198,6 @@ onBeforeUnmount(() => {
 
   .username {
     display: none;
-  }
-
-  .main-content {
-    padding: 12px;
   }
 
   :deep(.main-backtop.ant-float-btn) {

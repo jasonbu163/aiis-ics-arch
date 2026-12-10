@@ -66,6 +66,11 @@
   --header-bg: rgba(255, 255, 255, 0.68);
   --header-border: rgba(17, 24, 39, 0.07);
   --header-glass-bg: rgba(255, 255, 255, 0.64);
+  --topbar-fill: rgb(251 253 255 / 45%);
+  --topbar-highlight: rgb(255 255 255 / 94%);
+  --topbar-glint: rgb(255 255 255 / 67%);
+  --topbar-rim: rgb(63 91 106 / 26%);
+  --topbar-depth: rgb(55 79 96 / 15%);
   --header-glass-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.64) inset,
     0 0 0 1px rgba(17, 24, 39, 0.04),
@@ -175,6 +180,11 @@
   --header-bg: rgba(15, 16, 17, 0.68);
   --header-border: rgba(255, 255, 255, 0.06);
   --header-glass-bg: rgba(18, 19, 21, 0.72);
+  --topbar-fill: rgb(24 31 37 / 70%);
+  --topbar-highlight: rgb(181 220 236 / 44%);
+  --topbar-glint: rgb(141 188 205 / 15%);
+  --topbar-rim: rgb(0 3 8 / 72%);
+  --topbar-depth: rgb(0 7 12 / 50%);
   --header-glass-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.08) inset,
     0 0 0 1px rgba(255, 255, 255, 0.06),
@@ -256,6 +266,66 @@ select {
 
 ::selection {
   background: var(--primary-subtle);
+}
+
+/* 登录胶囊和工作区顶栏共用的玻璃表面。 */
+.header-glass-surface {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  corner-shape: superellipse(1.75);
+  background:
+    radial-gradient(ellipse at 16% 0%, var(--topbar-glint), transparent 49%),
+    linear-gradient(178deg, transparent 47%, var(--topbar-depth)),
+    var(--topbar-fill);
+  box-shadow: 0 1px 2px rgb(16 34 45 / 12%), 0 9px 23px rgb(16 34 45 / 10%);
+  backdrop-filter: blur(22px) saturate(1.28);
+  -webkit-backdrop-filter: blur(22px) saturate(1.28);
+  pointer-events: none;
+}
+
+.header-glass-surface::before,
+.header-glass-surface::after {
+  content: "";
+  position: absolute;
+  corner-shape: inherit;
+  pointer-events: none;
+}
+
+.header-glass-surface::before {
+  inset: 0;
+  border-radius: inherit;
+  padding: 2px;
+  background: linear-gradient(162deg,
+    var(--topbar-highlight), var(--topbar-glint) 34%,
+    var(--topbar-rim) 66%, var(--topbar-depth) 86%, var(--topbar-highlight));
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.header-glass-surface::after {
+  inset: 1px;
+  border-radius: calc(var(--topbar-radius) - 1px);
+  box-shadow:
+    inset 0 3px 5px -3px var(--topbar-highlight),
+    inset 0 -3px 5px -3px var(--topbar-rim),
+    inset 2px 0 5px -4px var(--topbar-highlight),
+    inset -2px 0 5px -4px var(--topbar-rim);
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .header-glass-surface {
+    background: var(--bg-dialog);
+    border: 1px solid var(--border-primary);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .header-glass-surface::before,
+  .header-glass-surface::after { display: none; }
 }
 
 ::-webkit-scrollbar {

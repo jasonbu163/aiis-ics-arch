@@ -8,10 +8,11 @@
 -->
 <template>
   <div :class="['header-utility-capsule', `header-utility-capsule--${variant}`]">
-    <CurrentTime />
-    <ThemeToggle />
-    <FullscreenToggle />
-    <LangSwitch />
+    <div v-if="variant === 'floating'" class="header-glass-surface" aria-hidden="true" />
+    <CurrentTime data-topbar-control />
+    <ThemeToggle data-topbar-control />
+    <FullscreenToggle data-topbar-control />
+    <LangSwitch data-topbar-control />
     <slot />
   </div>
 </template>
@@ -40,27 +41,26 @@ defineProps({
 }
 
 .header-utility-capsule--floating {
+  --topbar-radius: 27px;
   position: absolute;
   top: 10px;
   right: 20px;
   z-index: 10;
-  padding: 10px 12px;
-  border: 1px solid var(--border-primary);
-  border-radius: 22px;
-  background: var(--header-glass-bg);
-  box-shadow: var(--header-glass-shadow);
-  backdrop-filter: blur(34px) saturate(1.08);
-  -webkit-backdrop-filter: blur(34px) saturate(1.08);
+  padding: 11px 13px;
+  border-radius: var(--topbar-radius);
+  isolation: isolate;
 }
 
 @media (max-width: 768px) {
   .header-utility-capsule--floating {
-    position: static;
+    --topbar-radius: 22px;
+    position: relative;
+    inset: auto;
     align-self: stretch;
     margin-bottom: 20px;
     justify-content: center;
     gap: 8px;
-    padding-inline: 8px;
+    padding-inline: 9px;
   }
 
   .header-utility-capsule--inline {
