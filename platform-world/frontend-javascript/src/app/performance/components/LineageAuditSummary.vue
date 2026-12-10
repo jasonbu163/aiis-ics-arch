@@ -9,77 +9,56 @@
 <template>
   <BaseCard :title="$t('performance.splitWorkbench.audit.title')" compact>
     <div class="lineage-audit-summary">
-      <el-alert
-        v-if="errorCode"
-        class="lineage-audit-summary__alert"
-        :title="formatError(errorCode)"
-        type="error"
-        :closable="false"
-      />
+      <a-alert v-if="errorCode" class="lineage-audit-summary__alert" type="error" :closable="false" :message="formatError(errorCode)" />
 
-      <el-descriptions
-        v-if="transform"
-        class="lineage-audit-summary__meta"
-        :column="3"
-        border
-      >
-        <el-descriptions-item :label="$t('performance.splitWorkbench.audit.transformId')">
+      <a-descriptions v-if="transform" class="lineage-audit-summary__meta" :column="3" bordered>
+        <a-descriptions-item :label="$t('performance.splitWorkbench.audit.transformId')">
           {{ transform.id }}
-        </el-descriptions-item>
-        <el-descriptions-item :label="$t('performance.splitWorkbench.audit.transformType')">
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('performance.splitWorkbench.audit.transformType')">
           {{ formatDict('transformTypes', transform.transformType) }}
-        </el-descriptions-item>
-        <el-descriptions-item :label="$t('performance.splitWorkbench.audit.status')">
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('performance.splitWorkbench.audit.status')">
           {{ formatDict('transformStatuses', transform.status) }}
-        </el-descriptions-item>
-        <el-descriptions-item :label="$t('performance.splitWorkbench.audit.reason')">
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('performance.splitWorkbench.audit.reason')">
           {{ transform.requestedReason || $t('performance.splitWorkbench.empty') }}
-        </el-descriptions-item>
-        <el-descriptions-item :label="$t('performance.splitWorkbench.audit.confirmedAt')">
+        </a-descriptions-item>
+        <a-descriptions-item :label="$t('performance.splitWorkbench.audit.confirmedAt')">
           {{ transform.confirmedAt || transform.createdAt || $t('performance.splitWorkbench.empty') }}
-        </el-descriptions-item>
-      </el-descriptions>
+        </a-descriptions-item>
+      </a-descriptions>
 
-      <el-empty
-        v-else
-        class="lineage-audit-summary__empty"
-        :description="$t('performance.splitWorkbench.audit.empty')"
-      />
+      <a-empty v-else class="lineage-audit-summary__empty" :description="$t('performance.splitWorkbench.audit.empty')" />
 
-      <el-table
-        v-if="transform"
-        :data="transform.lineageEntries || []"
-        class="lineage-audit-summary__table"
-        border
-        :empty-text="$t('performance.splitWorkbench.audit.noLineage')"
-      >
-        <el-table-column prop="performanceId" :label="$t('performance.splitWorkbench.audit.performanceId')" min-width="130" />
-        <el-table-column :label="$t('performance.splitWorkbench.audit.role')" min-width="110">
-          <template #default="{ row }">
+      <a-table v-if="transform" class="lineage-audit-summary__table" :data-source="transform.lineageEntries || []" bordered :locale="{ emptyText: $t('performance.splitWorkbench.audit.noLineage') }" :scroll="{ x: &quot;max-content&quot; }" :pagination="false">
+        <a-table-column :title="$t('performance.splitWorkbench.audit.performanceId')" data-index="performanceId" :width="130" :min-width="130" />
+        <a-table-column :title="$t('performance.splitWorkbench.audit.role')" :width="110" :min-width="110">
+          <template #default="{ record: row }">
             {{ formatDict('lineageRoles', row.role) }}
           </template>
-        </el-table-column>
-        <el-table-column :label="$t('performance.splitWorkbench.allocation.allocatedWeight')" min-width="140">
-          <template #default="{ row }">
+        </a-table-column>
+        <a-table-column :title="$t('performance.splitWorkbench.allocation.allocatedWeight')" :width="140" :min-width="140">
+          <template #default="{ record: row }">
             {{ formatWeight(row.allocatedWeight) }}
           </template>
-        </el-table-column>
-        <el-table-column :label="$t('performance.splitWorkbench.source.effectiveWeight')" min-width="140">
-          <template #default="{ row }">
+        </a-table-column>
+        <a-table-column :title="$t('performance.splitWorkbench.source.effectiveWeight')" :width="140" :min-width="140">
+          <template #default="{ record: row }">
             {{ formatWeight(row.effectiveWeightSnapshot) }}
           </template>
-        </el-table-column>
-        <el-table-column :label="$t('performance.splitWorkbench.source.availableWeight')" min-width="150">
-          <template #default="{ row }">
+        </a-table-column>
+        <a-table-column :title="$t('performance.splitWorkbench.source.availableWeight')" :width="150" :min-width="150">
+          <template #default="{ record: row }">
             {{ formatWeight(row.availableWeightAfterSnapshot) }}
           </template>
-        </el-table-column>
-        <el-table-column :label="$t('performance.splitWorkbench.source.effectiveWeightSource')" min-width="180">
-          <template #default="{ row }">
+        </a-table-column>
+        <a-table-column :title="$t('performance.splitWorkbench.source.effectiveWeightSource')" :width="180" :min-width="180">
+          <template #default="{ record: row }">
             {{ formatDict('effectiveWeightSources', row.effectiveWeightSourceSnapshot) }}
           </template>
-        </el-table-column>
-      </el-table>
+        </a-table-column>
+      </a-table>
     </div>
   </BaseCard>
 </template>

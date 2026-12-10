@@ -7,6 +7,7 @@ import { renderToString } from 'vue/server-renderer'
 import * as vue from 'vue'
 import * as echarts from 'echarts'
 import { curveIssue, curveTitle } from '../../src/app/energy/components/energyCurveGroups.js'
+import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
 import { splitObservedPoints } from '../../src/app/monitor/components/observations/curveSeries.js'
 import { metricField, metricTitle, metricValue } from '../../src/app/equipment/components/observations/columnModel.js'
 import { useTableColumnWidths } from '../../src/utils/tableColumnWidths.js'
@@ -55,8 +56,13 @@ test('actual list setup saves independent display settings and restores stable c
     }
   }
   const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/PwPagination.vue': {},
+
     vue: { ...vue, onMounted: fn => hooks.push(fn), onBeforeUnmount: () => {} }, 'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
-    '@element-plus/icons-vue': {}, '@/components/common/BaseCard.vue': {},
+    '@ant-design/icons-vue': {}, '@/components/common/BaseCard.vue': {},
     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: v => v, shanghaiInputToRfc3339: v => v },
     '@/utils/tableColumnWidths': { useTableColumnWidths }, '../../api/observations': api,
     '@/app/monitor/api/observations': { monitorOptions: async () => [], historyList: async () => ({ items: [], total: 0 }), historyDetail: async () => ({}), updateHistory: async () => {} },
@@ -129,8 +135,13 @@ test('energy settings save column order and the sample list respects it', async 
     updateEnergyConfig: async (meter, group, metric, changes) => { calls.push({ meter, group, metric, changes }) }
   }
   const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/PwPagination.vue': {},
+
     vue: { ...vue, onMounted: fn => hooks.push(fn) }, 'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
     '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': { energySamplingGroups, ...api }
   }
   const scope = vue.effectScope()
@@ -140,7 +151,7 @@ test('energy settings save column order and the sample list respects it', async 
     state.meter.value = 'meter1'
     await state.load()
     assert.deepEqual(state.visibleColumns.value.map(field => field.metricKey), ['b', 'a', 'd'])
-    assert.match(descriptor.template.content, /v-model="form\.listOrder"/)
+    assert.match(descriptor.template.content, /v-model:value="form\.listOrder"/)
     const editor = scope.run(() => component.setup({ kind: 'config', active: true }, { expose() {} }))
     await editor.loadConfig()
     editor.openConfig(editor.configs.value[0])
@@ -163,9 +174,14 @@ async function energyAdminFixture(kind, api) {
   const store = new Map()
   globalThis.localStorage = { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value), removeItem: key => store.delete(key) }
   let mount
-  const deps = { vue: { ...vue, onMounted: fn => { mount = fn }, onBeforeUnmount: () => {} },
+  const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/PwPagination.vue': {},
+ vue: { ...vue, onMounted: fn => { mount = fn }, onBeforeUnmount: () => {} },
     'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
     '@/utils/tableColumnWidths': { useTableColumnWidths }, '../api/observations': { energySamplingGroups, ...api } }
   const scope = vue.effectScope()
   const component = new Function('deps', script)(deps)
@@ -357,6 +373,10 @@ test('curve area picker uses localized labels while retaining stable group keys'
     }).replace('export default', 'return')
   const group = vue.reactive({ title: '温度', series: [{ groupKey: 'heatZone1', groupLabel: '一号加热区', points: [] }] })
   const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/PwPagination.vue': {},
+
     vue: { ...vue, onMounted: () => {}, onBeforeUnmount: () => {} },
     'vue-i18n': { useI18n: () => ({ t: key => key }) }, '@/utils/echarts': { default: {}, getEChartsTheme: () => ({}) },
     '@/utils/date': { formatShanghaiDateTime: value => value }, '@/store/theme': { useThemeStore: () => ({ theme: 'light' }) },
@@ -371,7 +391,7 @@ test('curve area picker uses localized labels while retaining stable group keys'
     group.series[0].groupLabel = 'Renamed Zone One'
     assert.equal(state.areaLabels.value.get('heatZone1'), 'Renamed Zone One')
     assert.deepEqual(state.selected.value, ['heatZone1'])
-    assert.match(descriptor.template.content, /:value="key"\s+:label="areaLabels\.get\(key\)"/)
+    assert.match(descriptor.template.content, /:value="key"[^>]*>\{\{ areaLabels\.get\(key\) \}\}/)
   } finally { scope.stop() }
 })
 
@@ -395,6 +415,10 @@ test('actual ECharts time axis retains microsecond order and missing or simultan
   ] }] }
   let chart
   const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/PwPagination.vue': {},
+
     vue: { ...vue, onMounted: () => {}, onBeforeUnmount: () => {} }, 'vue-i18n': { useI18n: () => ({ t: key => key }) },
     '@/utils/echarts': { default: { init: () => (chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 1000, height: 400 })) }, getEChartsTheme: () => null },
     '@/utils/date': { formatShanghaiDateTime: value => value }, '@/store/theme': { useThemeStore: () => ({ theme: 'light' }) },
@@ -446,6 +470,10 @@ async function energyPageFixture(api, { translate = key => key, parseDate = valu
     }).replace('export default', 'return')
   let mount, unmount
   const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/PwPagination.vue': {},
+
     vue: { ...vue, onMounted: fn => { mount = fn }, onBeforeUnmount: fn => { unmount = fn } },
     'vue-i18n': { useI18n: () => ({ t: translate, locale: vue.ref('zh-CN') }) },
     '@/components/common/ActionButton.vue': {}, '@/components/common/BaseCard.vue': {},
@@ -877,7 +905,7 @@ test('stale device cards render their own real observed time in both languages',
     const app = vue.createSSRApp({ setup:() => context, render })
     app.config.globalProperties.$t = context.t
     const slot = { inheritAttrs:false, render() { return vue.h('div', { class: this.$attrs.class }, this.$slots.default?.()) } }
-    for (const name of ['BaseCard','el-select','el-option','ActionButton','el-alert','el-empty','el-tag','el-switch','el-form','el-form-item','el-icon','Clock']) app.component(name, slot)
+    for (const name of ['BaseCard','a-select','a-select-option','ActionButton','el-alert','el-empty','el-tag','el-switch','el-form','el-form-item','el-icon','Clock']) app.component(name, slot)
     app.component('el-tooltip', {
       inheritAttrs:false,
       render() { return vue.cloneVNode(this.$slots.default()[0], { 'aria-expanded':undefined }) }
@@ -918,7 +946,11 @@ test('same metric labels from different regions remain identifiable and individu
     { groupKey:'zoneB', groupLabel:'Zone B', metricKey:'b', label:'Actual temperature', lineStyle:'dashed', points:[{ observedAt:time,value:3 }] }
   ] })
   let chart
-  const deps = { vue:{ ...vue, onMounted:() => {}, onBeforeUnmount:() => {} },
+  const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/PwPagination.vue': {},
+ vue:{ ...vue, onMounted:() => {}, onBeforeUnmount:() => {} },
     'vue-i18n':{ useI18n:() => ({ t:key => key }) },
     '@/utils/echarts':{ default:{ init:() => (chart=echarts.init(null,null,{ renderer:'svg', ssr:true, width:1000, height:400 })) }, getEChartsTheme:() => null },
     '@/utils/date':{ formatShanghaiDateTime:value => value }, '@/store/theme':{ useThemeStore:() => ({ theme:'light' }) },
@@ -979,10 +1011,15 @@ test('slots initially load both targets, preserve submitted filters, and reject 
   const slot1 = { target: 'latest', groupKey: 'heatZone1', slotNo: 1, metricKey: 'actual', enabled: true }
   const slot2 = { target: 'history', groupKey: 'heatZone2', slotNo: 1, metricKey: 'set', enabled: false }
   const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/PwPagination.vue': {},
+
     vue: { ...vue, onMounted: fn => hooks.push(fn), onBeforeUnmount: () => {} },
-    'element-plus': {},
+    '@/components/common/pwFeedback': {},
     'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
     '@/components/common/ActionButton.vue': {}, '@/components/common/BaseCard.vue': {},
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
     '@/utils/date': {}, '@/utils/tableColumnWidths': { useTableColumnWidths },
     '../../api/observations': {
       metricGroups: async () => [{ groupKey: 'heatZone1' }, { groupKey: 'heatZone2' }],
@@ -1038,6 +1075,10 @@ test('process page discovers scoped history and applies exact task or manual ran
   let nextContext = async params => params.equipmentId === 'empty' ? empty : { anchor, recentTasks:[anchor], hasCurves:true }
   const window = { clearInterval:() => {}, setInterval:() => 1 }
   const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/PwPagination.vue': {},
+
     vue:{ ...vue, onMounted:fn => hooks.push(fn), onBeforeUnmount:() => {} },
     'vue-i18n':{ useI18n:() => ({ t:key => key, locale:vue.ref('zh-CN') }) },
     'vue-router':{ useRoute:() => vue.reactive({ meta:{ observationCategory:'temperature' } }) },

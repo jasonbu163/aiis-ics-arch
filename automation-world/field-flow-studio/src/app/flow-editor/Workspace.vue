@@ -1,14 +1,15 @@
 <!-- FFS 工作台、已保存版本和流程编辑器。 -->
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { ElDialog } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { Connection, Document as DocumentIcon, Link, Monitor, RefreshRight, Tickets } from '@element-plus/icons-vue'
 import { AgentLayout, AgentSidebar, AgentTopbar, ConsoleActionButton, ConsoleCard, LanguageSwitch,
-  StatusCapsule, ThemeToggle, type NavigationItem } from '@aw-ui'
+  StatusCapsule, ThemeToggle, useTableColumnWidths, type NavigationItem } from '@aw-ui'
 import '@aw-ui-styles'
 import { useAgentLocale } from '../../console/composables/useAgentLocale'
 import { useAgentTheme } from '../../console/composables/useAgentTheme'
-import { exportFlow,getFlow,importFlow,listFlows,previewFlow,saveFlow,validateFlow,
+import { copyIdError,exportFlow,getFlow,importFlow,listFlows,previewFlow,saveFlow,validateFlow,
   type Document,type Edge,type FlowNode,type FlowPreview,type Issue,type Position,type Saved } from '../../services/caFlow'
 import {listResources,type Resources} from '../../services/caResources'
 import {listTests,type TestResult} from '../../services/caNodeTest'
@@ -18,6 +19,9 @@ import Params from './Params.vue'
 import PlcResources from '../plc-catalog/PlcResources.vue'
 import HttpResources from '../http-connections/HttpResources.vue'
 import NodeTester from '../node-tests/NodeTester.vue'
+import TestSummary from '../node-tests/TestSummary.vue'
+import ImportPreview from './ImportPreview.vue'
+import VersionDialog from './VersionDialog.vue'
 import './workspace.css'
 
 const props=defineProps<{offline:boolean}>()
@@ -40,6 +44,12 @@ const saved=ref<Saved[]>([])
 const resources=ref<Resources>({plcs:[],http:[],fake:false})
 const records=ref<TestResult[]>([])
 const record=ref<TestResult>()
+const {
+  widths:flowWidths, tableVersion:flowTableVersion, resize:resizeFlowTable, reset:resetFlowTable,
+}=useTableColumnWidths('ffs','flows',{id:140,revision:130})
+const {
+  widths:recordWidths, tableVersion:recordTableVersion, resize:resizeRecordTable, reset:resetRecordTable,
+}=useTableColumnWidths('ffs','node-tests',{flow_id:110,revision:130,node_id:100,mode:95,status:125})
 const selected=ref('')
 const selectedEdge=ref('')
 const panel=ref<'parameters'|'test'>('parameters')
@@ -51,7 +61,7 @@ let suppressPaletteClick=false
 const viewJson=ref(false)
 const jsonText=ref<HTMLTextAreaElement>()
 const undoStack=ref<Document[]>([])
-const baseline=ref('')
+const baseline=ref(JSON.stringify(doc.value))
 const current=ref<Saved>()
 const issues=ref<Issue[]>([])
 const checking=ref(false)
@@ -60,23 +70,57 @@ const busy=ref(false)
 const error=ref('')
 const message=ref('')
 const importing=ref<FlowPreview>()
-const copyId=ref('')
-const duplicate=ref(false)
-const selectedFlow=ref('')
-const selectedVersion=ref(0)
+const importError=ref('')
+const importInvalidated=ref(false)
+const versionFlow=ref('')
+const requestedVersion=ref<number>()
+const recent=ref<Saved>()
+const bindingEpoch=ref(0)
+const discardAction=ref<()=>void>()
 let validation=0
 let debounce:number|undefined
 const node=computed(()=>doc.value.flow.nodes.find(n=>n.id===selected.value))
 const upstream=computed(()=>outputs(doc.value,selected.value))
 const dirty=computed(()=>baseline.value!==JSON.stringify(doc.value))
-const versionChoices=computed(()=>saved.value.filter(s=>s.document.flow.flow_id===selectedFlow.value).sort((a,b)=>b.document.flow.revision-a.document.flow.revision))
-const flowIds=computed(()=>Array.from(new Set(saved.value.map(s=>s.document.flow.flow_id))).sort())
-const canSave=computed(()=>!props.offline&&!busy.value&&!checking.value&&!issues.value.length&&exists.value&&dirty.value)
+const byFlow=computed(()=>{
+  const grouped=new Map<string,Saved[]>()
+  for(const version of saved.value){
+    const id=version.document.flow.flow_id
+    const versions=grouped.get(id)??[]
+    versions.push(version)
+    grouped.set(id,versions)
+  }
+  for(const versions of grouped.values())versions.sort((a,b)=>b.document.flow.revision-a.document.flow.revision)
+  return grouped
+})
+const flowIds=computed(()=>Array.from(byFlow.value.keys()).sort())
+const versionChoices=computed(()=>byFlow.value.get(versionFlow.value)??[])
+const flowRows=computed(()=>flowIds.value.map(id=>({id,revision:byFlow.value.get(id)![0].document.flow.revision})))
+const currentIdentity=computed(()=>current.value?.document.flow.flow_id===doc.value.flow.flow_id?current.value:undefined)
+const editingIdConflict=computed(()=>!currentIdentity.value&&byFlow.value.has(doc.value.flow.flow_id))
+const editorTitle=computed(()=>{
+  const id=doc.value.flow.flow_id||t(key('newFlow'))
+  const version=currentIdentity.value?.document.flow.revision
+  return version?`${id} · r${version}`:id
+})
+const versionState=computed(()=>{
+  if(editingIdConflict.value)return t(key('editingIdConflict'))
+  if(!currentIdentity.value)return t(key('newDraft'))
+  return dirty.value?t(key('basedOnRevision'),{revision:'r'+currentIdentity.value.document.flow.revision}):t(key('savedVersion'))
+})
+const canSave=computed(()=>!props.offline&&!busy.value&&!checking.value&&!editingIdConflict.value&&!issues.value.length&&exists.value&&dirty.value)
 const canExport=computed(()=>!props.offline&&!busy.value&&!checking.value&&!issues.value.length&&exists.value&&!dirty.value&&!!current.value)
 const fileJson=computed(()=>JSON.stringify(doc.value,null,2))
 const key=(s:string)=>'flow-editor.'+s
 const local=(s:string)=>te(key(s))?t(key(s)):s
-watch(selectedFlow,()=>{selectedVersion.value=versionChoices.value[0]?.document.flow.revision??0})
+function recordVersion(row:TestResult){
+  if(row.version_source==='saved'&&row.revision)return 'r'+row.revision
+  if(row.version_source==='based_on_revision'&&row.revision){
+    return t(key('basedOnRevision'),{revision:'r'+row.revision})
+  }
+  return t(key(row.version_source==='unsaved'?'newDraft':'sourceUnrecorded'))
+}
+
 function edit(f:(draft:Document)=>void){
   const next=clone(doc.value)
   f(next)
@@ -127,7 +171,7 @@ function remove(){
 }
 function updateNode(updated:FlowNode){edit(d=>{const i=d.flow.nodes.findIndex(n=>n.id===updated.id);if(i>=0)d.flow.nodes[i]=updated})}
 function shortcuts(event:KeyboardEvent){
-  if(page.value!=='editor'||event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement||event.target instanceof HTMLTextAreaElement)return
+  if(page.value!=='editor'||importing.value||versionFlow.value||discardAction.value||event.target instanceof HTMLInputElement||event.target instanceof HTMLSelectElement||event.target instanceof HTMLTextAreaElement)return
   if((event.key==='Delete'||event.key==='Backspace')&&(selected.value||selectedEdge.value)){event.preventDefault();remove()}
   if((event.metaKey||event.ctrlKey)&&event.key.toLowerCase()==='z'){event.preventDefault();undo()}
 }
@@ -178,11 +222,29 @@ function scheduleValidation(){
 watch(doc,scheduleValidation)
 function setDoc(next:Document,stored?:Saved){
   doc.value=clone(next);current.value=stored
-  baseline.value=stored?JSON.stringify(doc.value):''
+  baseline.value=JSON.stringify(doc.value)
+  if(stored)recent.value=stored
   undoStack.value=[];viewJson.value=false;inspector.value=true;selectNode('')
   page.value='editor'
 }
-function newFlow(){const next=fresh();let i=1;while(flowIds.value.includes('flow_'+i))i++;next.flow.flow_id='flow_'+i;setDoc(next)}
+function replaceDraft(action:()=>void){
+  if(dirty.value)discardAction.value=action
+  else action()
+}
+function newFlow(){
+  replaceDraft(()=>{
+    const next=fresh()
+    let i=1
+    while(flowIds.value.includes('flow_'+i))i++
+    next.flow.flow_id='flow_'+i
+    setDoc(next)
+  })
+}
+function discardDraft(){
+  const action=discardAction.value
+  discardAction.value=undefined
+  action?.()
+}
 async function attempt(operation:()=>Promise<void>){
   if(busy.value)return
   busy.value=true;error.value='';message.value=''
@@ -193,17 +255,43 @@ async function refresh(){
   if(props.offline)return
   const [f,r,tests]=await Promise.all([listFlows(),listResources(),listTests()])
   saved.value=f;resources.value=r;records.value=tests
+  bindingEpoch.value++
   if(page.value==='editor')scheduleValidation()
 }
 const refreshUI=()=>attempt(refresh)
-async function open(id:string,revision:number){await attempt(async()=>{const s=await getFlow(id,revision);setDoc(s.document,s)})}
+async function refreshTests(){
+  if(!props.offline)records.value=await listTests()
+}
+function showVersions(id:string,requested?:number){
+  versionFlow.value=id
+  requestedVersion.value=requested
+}
+function closeVersions(){versionFlow.value='';requestedVersion.value=undefined}
+async function open(id:string,revision:number){
+  await attempt(async()=>{
+    const result=await getFlow(id,revision)
+    closeVersions()
+    setDoc(result.document,result)
+  })
+}
+function requestOpen(id:string,revision:number){
+  if(dirty.value)showVersions(id,revision)
+  else void open(id,revision)
+}
+function continueRecent(){
+  const flow=recent.value?.document.flow
+  if(!flow)return
+  if(current.value?.document.flow.flow_id===flow.flow_id&&current.value.document.flow.revision===flow.revision)navigate('editor')
+  else requestOpen(flow.flow_id,flow.revision)
+}
 async function save(){
   if(!canSave.value)return
   await attempt(async()=>{
     const expected=current.value?.document.flow.flow_id===doc.value.flow.flow_id?
       Math.max(...saved.value.filter(s=>s.document.flow.flow_id===doc.value.flow.flow_id).map(s=>s.document.flow.revision),0):0
     const result=await saveFlow(doc.value,expected)
-    current.value=result;doc.value=clone(result.document);baseline.value=JSON.stringify(doc.value);message.value='saved'
+    current.value=result;recent.value=result;doc.value=clone(result.document)
+    baseline.value=JSON.stringify(doc.value);message.value='saved'
     await refresh()
   })
 }
@@ -213,17 +301,46 @@ async function exportCurrent(){
   await attempt(async()=>{await exportFlow(f.flow_id,f.revision);message.value='exported'})
 }
 async function selectFile(){
-  await attempt(async()=>{importing.value=await previewFlow();copyId.value='';duplicate.value=importing.value.status==='conflict'})
-}
-async function confirmImport(){
-  const pending=importing.value
-  if(!pending||pending.issues.length)return
   await attempt(async()=>{
-    const result=await importFlow(pending.token,duplicate.value?copyId.value:null)
-    importing.value=undefined;setDoc(result.document,result);await refresh()
+    importing.value=await previewFlow()
+    importError.value=''
+    importInvalidated.value=false
   })
 }
-function navigate(next:Page){page.value=next;error.value='';message.value='';importing.value=undefined}
+async function refreshImport(){
+  const pending=importing.value
+  if(!pending)return
+  await attempt(async()=>{
+    importError.value=''
+    try{
+      const [latest,problems]=await Promise.all([listResources(),validateFlow(pending.document)])
+      resources.value=latest
+      bindingEpoch.value++
+      if(importing.value?.token===pending.token)importing.value={...pending,issues:problems}
+    }catch(e){
+      importError.value=String(e)
+      importInvalidated.value=true
+    }
+  })
+}
+async function confirmImport(copyId:string|null){
+  const pending=importing.value
+  if(!pending||pending.issues.length||importInvalidated.value)return
+  if(copyId===null?pending.status==='conflict':copyIdError(copyId,pending.document.flow.flow_id,flowIds.value))return
+  await attempt(async()=>{
+    try{
+      const result=await importFlow(pending.token,copyId)
+      importing.value=undefined
+      setDoc(result.document,result)
+      await refresh()
+    }catch(e){
+      importError.value=String(e)
+      // The existing IPC consumes every attempted confirmation token.
+      importInvalidated.value=true
+    }
+  })
+}
+function navigate(next:Page){page.value=next;error.value='';message.value=''}
 async function copyJson(){
   jsonText.value?.select()
   try{await navigator.clipboard.writeText(fileJson.value);message.value='copied'}
@@ -254,60 +371,95 @@ onUnmounted(()=>{window.removeEventListener('keydown',shortcuts);window.clearTim
       <p v-if="offline" class="ca-note">{{t(key('offline'))}}</p>
       <p v-if="error" class="ca-error" role="alert">{{local(error)}}</p>
       <p v-if="message" class="ca-note" role="status">{{local(message)}}</p>
-      <section v-if="importing" class="ca-card ca-fields" aria-labelledby="ca-import-title">
-        <div class="ca-bar"><h2 id="ca-import-title">{{t(key('importPreview'))}}</h2><button @click="importing=undefined">{{t(key('cancel'))}}</button></div>
-        <p>{{importing.document.flow.flow_id}} · r{{importing.document.flow.revision}} · {{t(key('import_'+importing.status))}}</p>
-        <p class="ca-digest">SHA-256 · {{importing.file_sha256}}</p>
-        <ul v-if="importing.issues.length" class="ca-error"><li v-for="(issue,index) in importing.issues" :key="index">{{issue.node_id||'—'}} · {{local(issue.code)}}</li></ul>
-        <template v-else>
-          <label v-if="importing.status==='identical'" class="ca-check"><input v-model="duplicate" type="checkbox">{{t(key('newCopy'))}}</label>
-          <label v-if="duplicate">{{t(key('logicalId'))}}<input v-model.trim="copyId" placeholder="status_gate_copy"></label>
-          <button class="ca-primary" :disabled="busy||duplicate&&!copyId" @click="confirmImport">{{t(key(duplicate?'newCopy':importing.status==='identical'?'open':'import'))}}</button>
+      <ImportPreview v-if="importing" :key="importing.token" :preview="importing" :resources="resources" :flow-ids="flowIds" :busy="busy"
+        :error="importError" :invalidated="importInvalidated" @cancel="importing=undefined"
+        @refresh="refreshImport" @confirm="copy=>replaceDraft(()=>void confirmImport(copy))" @reselect="selectFile" />
+      <VersionDialog v-if="versionFlow" :key="versionFlow" :flow-id="versionFlow" :versions="versionChoices"
+        :current="current?.document.flow.flow_id===versionFlow?current.document.flow.revision:undefined" :guard="dirty"
+        :busy="busy" :requested="requestedVersion" @close="closeVersions" @choose="revision=>open(versionFlow,revision)" />
+      <ElDialog v-if="discardAction" :model-value="true" :title="t(key('discardDraftTitle'))"
+        width="min(480px, calc(100% - 32px))" class="ffs-dialog" @update:model-value="discardAction=undefined">
+        <p>{{t(key('discardDraftGeneric'))}}</p>
+        <template #footer>
+          <div class="ffs-dialog-actions">
+            <ConsoleActionButton size="small" :label="t(key('cancel'))" @click="discardAction=undefined" />
+            <ConsoleActionButton size="small" tone="danger" :label="t(key('discardDraft'))" @click="discardDraft" />
+          </div>
         </template>
-      </section>
+      </ElDialog>
 
-      <ConsoleCard v-if="page==='workbench'" :title="t(key('workbench'))" compact>
-        <div class="ca-fields">
-        <p>{{t(key('runtimeUnavailable'))}}</p>
-        <div class="ca-actions">
-          <label>{{t(key('flowId'))}}<select v-model="selectedFlow"><option value="">{{t(key('select'))}}</option><option v-for="id in flowIds" :key="id">{{id}}</option></select></label>
-          <label>{{t(key('revision'))}}<select v-model="selectedVersion"><option v-for="v in versionChoices" :key="v.document.flow.revision" :value="v.document.flow.revision">r{{v.document.flow.revision}}</option></select></label>
-          <button class="ca-primary" :disabled="!selectedVersion" @click="open(selectedFlow,selectedVersion)">{{t(key('open'))}}</button>
-        </div>
-        <h2>{{t(key('recentTests'))}}</h2>
-        <p v-if="!records.length">{{t(key('noRecords'))}}</p>
-        <button v-for="r in records.slice(0,6)" :key="r.id" @click="record=r;navigate('records')">{{r.node_id}} · {{local(r.mode)}} · {{local(r.status)}}</button>
-        </div>
-      </ConsoleCard>
+      <template v-if="page==='workbench'">
+        <ConsoleCard :title="t(key('recentVersion'))" compact>
+          <div class="ca-fields">
+            <p>{{t(key('runtimeUnavailable'))}}</p>
+            <div v-if="recent" class="ca-bar">
+              <div class="ca-fields">
+                <strong>{{recent.document.flow.flow_id}} · r{{recent.document.flow.revision}}</strong>
+                <span>{{t(key('interval'))}} · {{recent.document.flow.trigger.interval_ms}}</span>
+              </div>
+              <div class="ca-actions">
+                <ConsoleActionButton size="small" tone="primary" :label="t(key('continueDraft'))" @click="continueRecent" />
+                <ConsoleActionButton size="small" :label="t(key('chooseVersion'))" @click="showVersions(recent.document.flow.flow_id)" />
+              </div>
+            </div>
+            <ConsoleActionButton v-else size="small" :label="t(key('flows'))" @click="navigate('flows')" />
+          </div>
+        </ConsoleCard>
+        <ConsoleCard :title="t(key('recentTests'))" compact>
+          <p v-if="!records.length">{{t(key('noRecords'))}}</p>
+          <div v-else class="ca-actions">
+            <ConsoleActionButton v-for="r in records.slice(0,6)" :key="r.id" size="small"
+              :label="`${r.flow_id} · ${r.node_id} · ${local(r.status)}`" @click="record=r;navigate('records')" />
+          </div>
+        </ConsoleCard>
+      </template>
 
       <ConsoleCard v-if="page==='flows'" :title="t(key('flows'))" compact>
         <template #actions>
           <ConsoleActionButton size="small" :disabled="offline||busy" :label="t(key('import'))" @click="selectFile" />
           <ConsoleActionButton size="small" tone="primary" :label="t(key('newFlow'))" @click="newFlow" />
-          <ConsoleActionButton v-if="doc.flow.nodes.length" size="small" :label="t(key('continueDraft'))" @click="navigate('editor')" />
+          <ConsoleActionButton v-if="dirty||current" size="small" :label="t(key('continueDraft'))" @click="navigate('editor')" />
+          <ConsoleActionButton v-if="saved.length" size="small" :label="t(key('resetWidths'))" :title="t(key('restoreWidths'))" @click="resetFlowTable" />
         </template>
         <p v-if="!saved.length">{{t(key('noFlows'))}}</p>
-        <div v-else class="ca-table-wrap"><table><thead><tr><th>{{t(key('flowId'))}}</th><th>{{t(key('revision'))}}</th><th>{{t(key('status'))}}</th><th></th></tr></thead>
-          <tbody><tr v-for="s in [...saved].reverse()" :key="s.document.flow.flow_id+'-'+s.document.flow.revision">
-            <td>{{s.document.flow.flow_id}}</td><td>r{{s.document.flow.revision}}</td><td>{{t(key('valid'))}}</td>
-            <td><button @click="open(s.document.flow.flow_id,s.document.flow.revision)">{{t(key('open'))}}</button></td>
-          </tr></tbody>
-        </table></div>
+        <el-table v-else :key="flowTableVersion" :data="flowRows" row-key="id" border class="aw-data-table" @header-dragend="resizeFlowTable">
+          <el-table-column prop="id" :label="t(key('flowId'))" :width="flowWidths.id" min-width="140" />
+          <el-table-column prop="revision" :label="t(key('latestVersion'))" :width="flowWidths.revision" min-width="130">
+            <template #default="{row}">r{{row.revision}}</template>
+          </el-table-column>
+          <el-table-column :label="t(key('actions'))" width="210" align="center" fixed="right" :resizable="false">
+            <template #default="{row}">
+              <div class="console-row-actions">
+                <ConsoleActionButton variant="row" tone="primary" :label="t(key('editFlow'))" @click="requestOpen(row.id,row.revision)" />
+                <ConsoleActionButton variant="row" :label="t(key('historyVersions'))" @click="showVersions(row.id)" />
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
       </ConsoleCard>
 
-      <ConsoleCard v-if="page==='editor'" :title="doc.flow.flow_id||t(key('newFlow'))" compact class="ca-editor">
-        <template #title-aside><small>{{t(key('editor'))}}</small></template>
+      <ConsoleCard v-if="page==='editor'" :title="editorTitle" compact class="ca-editor">
+        <template #title-aside><StatusCapsule :label="versionState" :tone="editingIdConflict?'danger':dirty||!current?'warning':'success'" /></template>
         <template #actions>
           <ConsoleActionButton size="small" :label="t(key('back'))" @click="navigate('flows')" />
-          <ConsoleActionButton size="small" :disabled="!undoStack.length" :label="t(key('undo'))" @click="undo" />
           <ConsoleActionButton size="small" :disabled="offline||busy" :label="t(key('validate'))" @click="validate" />
-          <ConsoleActionButton size="small" :aria-pressed="viewJson" label="JSON" @click="viewJson=!viewJson" />
-          <ConsoleActionButton size="small" :disabled="!canExport" :label="t(key('export'))" @click="exportCurrent" />
+          <ConsoleActionButton size="small" :aria-pressed="viewJson" :label="t(key('jsonPreview'))" @click="viewJson=!viewJson" />
           <ConsoleActionButton size="small" tone="primary" :disabled="!canSave" :label="t(key('saveRevision'))" @click="save" />
+        </template>
+        <template #tools>
+          <div class="ca-bar">
+            <span>{{t(key('interval'))}} · {{doc.flow.trigger.interval_ms}}</span>
+            <ConsoleActionButton v-if="current" size="small" :label="t(key('chooseVersion'))"
+              @click="showVersions(current.document.flow.flow_id)" />
+          </div>
+          <p v-if="editingIdConflict" class="ca-error" role="alert">{{t(key('editingIdConflictHelp'))}}</p>
         </template>
         <template v-if="viewJson">
           <div class="ca-json-view">
-            <div class="ca-actions"><button @click="copyJson">{{t(key('copyJson'))}}</button></div>
+            <div class="ca-actions">
+              <ConsoleActionButton size="small" :label="t(key('copyJson'))" @click="copyJson" />
+              <ConsoleActionButton size="small" :disabled="!canExport" :label="t(key('export'))" @click="exportCurrent" />
+            </div>
             <textarea ref="jsonText" readonly :aria-label="t(key('jsonPreview'))" :value="fileJson" spellcheck="false"></textarea>
           </div>
         </template>
@@ -319,7 +471,7 @@ onUnmounted(()=>{window.removeEventListener('keydown',shortcuts);window.clearTim
               {{t(key('node.'+kind))}}
             </button>
           </aside>
-          <FlowCanvas ref="flowCanvas" :document="doc" :selected="selected" :edge="selectedEdge" :invalid="issues.flatMap(i=>i.node_id?[i.node_id]:[])"
+          <FlowCanvas ref="flowCanvas" :document="doc" :selected="selected" :edge="selectedEdge" :invalid="issues.flatMap(i=>i.node_id?[i.node_id]:[])" :can-undo="!!undoStack.length" @undo="undo"
             @move="move" @select="selectNode" @select-edge="selectEdge" @connect="connect" @invalid="error='invalidConnection'" />
           <aside v-if="inspector" class="ca-inspector">
             <div class="ca-bar"><h2>{{node?t(key('node.'+paletteKey(node))):selectedEdge?t(key('edge')):t(key('flowSettings'))}}</h2>
@@ -328,12 +480,15 @@ onUnmounted(()=>{window.removeEventListener('keydown',shortcuts);window.clearTim
               <p class="ca-node-id">{{node.id}} · v{{node.version}}</p>
               <div class="ca-actions">
                 <button :aria-pressed="panel==='parameters'" @click="panel='parameters'">{{t(key('parameters'))}}</button>
-                <button :aria-pressed="panel==='test'" @click="panel='test'">{{t(key('testNode'))}}</button>
-                <button class="ca-danger" @click="remove">{{t(key('deleteNode'))}}</button>
+                <button :aria-pressed="panel==='test'" :disabled="editingIdConflict" @click="panel='test'">{{t(key('testNode'))}}</button>
               </div>
+              <details class="ffs-node-actions">
+                <summary>{{t(key('nodeActions'))}}</summary>
+                <ConsoleActionButton size="small" tone="danger" :label="t(key('deleteNode'))" @click="remove" />
+              </details>
               <Params v-if="panel==='parameters'" :node="node" :options="upstream" :resources="resources" @change="updateNode" />
-              <NodeTester v-else :key="node.id" :node="node" :document="doc" :options="upstream" :flow-id="doc.flow.flow_id" :revision="doc.flow.revision"
-                :records="records" :fake="resources.fake" @done="refreshUI" />
+              <NodeTester v-else-if="!editingIdConflict" :key="node.id" :node="node" :document="doc" :options="upstream" :flow-id="doc.flow.flow_id" :revision="doc.flow.revision"
+                :records="records" :fake="resources.fake" :binding-epoch="bindingEpoch" @done="refreshTests" />
             </template>
             <template v-else-if="selectedEdge">
               <p class="ca-node-id">{{selectedEdge}}</p><button class="ca-danger" @click="remove">{{t(key('deleteEdge'))}}</button>
@@ -368,11 +523,32 @@ onUnmounted(()=>{window.removeEventListener('keydown',shortcuts);window.clearTim
       <PlcResources v-if="page==='plcs'" :plcs="resources.plcs" @changed="refreshUI" />
       <HttpResources v-if="page==='httpResources'" :connections="resources.http" @changed="refreshUI" />
       <ConsoleCard v-if="page==='records'" :title="t(key('records'))" compact>
+        <template #actions>
+          <ConsoleActionButton v-if="records.length" size="small" :label="t(key('resetWidths'))" :title="t(key('restoreWidths'))" @click="resetRecordTable" />
+        </template>
         <p v-if="!records.length">{{t(key('noRecords'))}}</p>
-        <div v-else class="ca-table-wrap"><table><thead><tr><th>{{t(key('nodeId'))}}</th><th>{{t(key('mode'))}}</th><th>{{t(key('status'))}}</th><th>{{t(key('startedAt'))}}</th><th></th></tr></thead>
-          <tbody><tr v-for="r in records" :key="r.id"><td>{{r.node_id}}</td><td>{{local(r.mode)}}</td><td>{{local(r.status)}}</td><td>{{r.started_at}}</td><td><button @click="record=r">{{t(key('details'))}}</button></td></tr></tbody>
-        </table></div>
-        <pre v-if="record">{{JSON.stringify(record,null,2)}}</pre>
+        <el-table v-else :key="recordTableVersion" :data="records" row-key="id" border class="aw-data-table" @header-dragend="resizeRecordTable">
+          <el-table-column prop="flow_id" :label="t(key('flowId'))" :width="recordWidths.flow_id" min-width="110" />
+          <el-table-column prop="revision" :label="t(key('revision'))" :width="recordWidths.revision" min-width="130">
+            <template #default="{row}">{{recordVersion(row)}}</template>
+          </el-table-column>
+          <el-table-column prop="node_id" :label="t(key('nodeId'))" :width="recordWidths.node_id" min-width="100" />
+          <el-table-column prop="mode" :label="t(key('mode'))" :width="recordWidths.mode" min-width="95">
+            <template #default="{row}">{{local(row.mode)}}</template>
+          </el-table-column>
+          <el-table-column prop="status" :label="t(key('status'))" :width="recordWidths.status" min-width="125">
+            <template #default="{row}">
+              {{local(row.status)}}<template v-if="typeof row.output?.status==='number'"> · HTTP {{row.output.status}}</template>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t(key('actions'))" width="110" align="center" fixed="right" :resizable="false">
+            <template #default="{row}">
+              <ConsoleActionButton variant="row" :label="t(key(record?.id===row.id?'closeDetails':'details'))"
+                @click="record=record?.id===row.id?undefined:row" />
+            </template>
+          </el-table-column>
+        </el-table>
+        <TestSummary v-if="record" :key="record.id" class="ffs-history-summary" :result="record" />
       </ConsoleCard>
       </div>
     <div v-if="paletteDrag" class="ca-palette-ghost" :style="{left:paletteDrag.x+'px',top:paletteDrag.y+'px'}" aria-hidden="true">

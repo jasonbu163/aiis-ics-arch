@@ -64,3 +64,23 @@
   .ca-editor-body { grid-template-columns:112px minmax(0,1fr) 236px; }
   .ca-compact-editor { grid-template-columns:112px minmax(0,1fr); }
 }
+
+.ffs-dialog { color:var(--agent-text); background:var(--agent-surface); border:1px solid var(--agent-border); }
+.ffs-dialog :is(.el-dialog__title,.el-dialog__body) { color:var(--agent-text); }
+.ffs-dialog .el-dialog__body { min-width:0; }
+.ffs-dialog-body { max-height:min(61vh, 620px); overflow:auto; padding:3px; min-width:0; }
+.ffs-dialog-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+.ffs-version,.ffs-import-issue { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--agent-border); }
+.ffs-version:last-child,.ffs-import-issue:last-child { border-bottom:0; }
+.ffs-import-description { display:grid; min-width:0; gap:4px; overflow-wrap:anywhere; }
+.ffs-node-actions { color:var(--agent-text-muted); }
+.ffs-node-actions .console-action-button { margin-top:6px; }
+.ffs-test-summary { border-top:1px solid var(--agent-border); padding-top:10px; min-width:0; }
+.ffs-history-summary { margin-top:14px; }
+.ffs-result-fields { display:grid; grid-template-columns:minmax(54px,auto) minmax(0,1fr); gap:7px 10px; margin:0; }
+.ffs-result-fields dt { color:var(--agent-text-muted); }
+.ffs-result-fields dd { margin:0; overflow-wrap:anywhere; }
+.ffs-result-fields ul { list-style:none; padding:0; margin:0; }
+.ca-content .ca-check { display:flex; align-items:center; gap:7px; }
+.ca-content .ca-inspector { max-height:max(360px, calc(100dvh - 232px)); }
+.ca-content .aw-data-table td.el-table__cell { vertical-align:middle; }

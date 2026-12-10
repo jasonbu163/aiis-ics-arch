@@ -8,9 +8,9 @@
           <ActionButton variant="refresh" :loading="currentLoading || historyLoading" @click="refresh">{{ t('common.refresh') }}</ActionButton>
         </div>
       </template>
-      <section class="price-editor-section" v-loading="currentLoading">
-        <el-alert v-if="currentError" :title="t('energy.price.currentLoadError')" type="error" :closable="false" />
-        <el-empty v-else-if="!currentLoading && !current.length" :description="tr('noEnabledItems')" />
+      <section class="price-editor-section"  :aria-busy="currentLoading">
+        <a-alert v-if="currentError" type="error" :closable="false" :message="t('energy.price.currentLoadError')" />
+        <a-empty v-else-if="!currentLoading && !current.length" :description="tr('noEnabledItems')" />
         <div class="price-editor-grid">
           <article v-for="item in current" :key="item.itemKey" class="price-editor-item">
             <h3>{{ name(item) }}</h3>
@@ -22,56 +22,55 @@
         </div>
       </section>
       <BaseCard class="price-history-card" :title="t('energy.price.history')" compact>
-        <template #actions>
-          <div class="table-actions">
-            <el-date-picker v-model="selectedDate" type="date" size="large" value-format="YYYY-MM-DD" clearable
-              :placeholder="t('energy.price.historyLatest')" :aria-label="t('energy.price.historyDate')" @change="loadHistory" />
-            <el-tooltip :content="t('energy.observation.resetWidths')" placement="top">
-              <ActionButton @click="columns.reset()">{{ t('energy.observation.resetWidthsButton') }}</ActionButton>
-            </el-tooltip>
+        <a-form class="price-history-filter pw-card-tools" layout="vertical" @submit.prevent="queryHistory">
+          <a-form-item :label="t('energy.price.historyDateFilter')">
+            <a-date-picker value-format="YYYY-MM-DD" :placeholder="t('common.selectDate')" :aria-label="t('energy.price.historyDate')" v-model:value="historyDateDraft" allow-clear />
+          </a-form-item>
+          <div class="price-history-filter-actions table-actions">
+            <ActionButton variant="primary" html-type="submit" :loading="historyLoading">{{ t('common.search') }}</ActionButton>
+            <ActionButton @click="resetHistoryFilter">{{ t('common.reset') }}</ActionButton>
           </div>
-        </template>
-        <el-alert v-if="historyError" :title="t('energy.price.historyLoadError')" type="error" :closable="false" />
+        </a-form>
+        <a-alert v-if="historyError" type="error" :closable="false" :message="t('energy.price.historyLoadError')" />
+        <div class="pw-list-toolbar">
+          <a-tooltip placement="top" :title="t('energy.observation.resetWidths')">
+            <ActionButton size="small" @click="columns.reset()">{{ t('energy.observation.resetWidthsButton') }}</ActionButton>
+          </a-tooltip>
+        </div>
         <ClientPaginatedTable :rows="history" :reset-key="selectedDate || ''" :page-sizes="[10, 20, 24]" v-slot="{ pageRows }">
-          <el-table :key="columns.version.value" :data="pageRows" row-key="hourStart" class="vibe-table" border scrollbar-always-on
-            v-loading="historyLoading" :empty-text="selectedDate ? t('energy.price.historyEmpty') : t('common.noData')"
-            @header-dragend="resizeHistoryColumn">
-            <el-table-column prop="hourStart" :label="t('energy.price.hourStart')" :width="columns.widths.hourStart" :min-width="165">
-              <template #default="{ row }">{{ businessDateTime(row.hourStart).slice(0, 16) }}</template>
-            </el-table-column>
-            <el-table-column v-for="item in historyColumns" :key="item.itemKey" :prop="columnKey(item)"
-              :label="label(item)" :width="columns.widths[columnKey(item)]" :min-width="150">
-              <template #default="{ row }">{{ displayPrice(valueFor(row, item.itemKey)?.price) }}</template>
-            </el-table-column>
-            <el-table-column prop="remark" :label="t('energy.price.remark')" :min-width="columns.widths.remark">
-              <template #default="{ row }">{{ row.remark || '—' }}</template>
-            </el-table-column>
-            <TableActionColumn :label="t('energy.observation.actions')">
-              <template #default="{ row }">
+          <a-table ref="tableRef" :key="columns.version.value" row-key="hourStart" class="vibe-table" :data-source="pageRows" bordered :locale="{ emptyText: selectedDate ? t('energy.price.historyEmpty') : t('common.noData') }" :scroll="{ x: tableWidth }" :loading="historyLoading" :pagination="false" @resize-column="(width, column) => resizeHistoryColumn(width, column.width, { property: column.dataIndex })">
+            <a-table-column :width="columns.widths.hourStart" :min-width="165" :title="t('energy.price.hourStart')" data-index="hourStart" :resizable="true">
+              <template #default="{ record: row }">{{ businessDateTime(row.hourStart).slice(0, 16) }}</template>
+            </a-table-column>
+            <a-table-column v-for="item in historyColumns" :key="item.itemKey" :width="columns.widths[columnKey(item)]" :min-width="150" :title="label(item)" :data-index="columnKey(item)" :resizable="true">
+              <template #default="{ record: row }">{{ displayPrice(valueFor(row, item.itemKey)?.price) }}</template>
+            </a-table-column>
+            <a-table-column :min-width="columnDefinitions.remark.minWidth" :title="t('energy.price.remark')" data-index="remark" :width="columnWidth('remark')" :resizable="true">
+              <template #default="{ record: row }">{{ row.remark || '—' }}</template>
+            </a-table-column>
+            <a-table-column :title="t('energy.observation.actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+              <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
                 <div v-if="historyColumns.some(item => valueFor(row, item.itemKey))" class="row-actions">
-                  <ActionButton size="small" variant="row" @click="details = row">{{ tr('details') }}</ActionButton>
+                  <ActionButton size="small" variant="secondary" @click="details = row">{{ tr('details') }}</ActionButton>
                 </div>
-              </template>
-            </TableActionColumn>
-          </el-table>
+              </div></template>
+            </a-table-column>
+          </a-table>
         </ClientPaginatedTable>
       </BaseCard>
     </BaseCard>
 
-    <el-dialog v-model="dialogVisible" :title="t('energy.price.add')" width="min(720px, calc(100vw - 24px))"
-      class="standard-form-dialog compact-form-dialog" align-center :close-on-click-modal="true"
-      :close-on-press-escape="!saving" :show-close="!saving" :before-close="beforeClose">
-      <el-form :disabled="saving" label-position="top" @submit.prevent="save">
+    <a-modal :title="t('energy.price.add')" width="min(720px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog" :open="dialogVisible" :mask-closable="true" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialogVisible = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <a-form :disabled="saving" @submit.prevent="save" layout="vertical">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('recordInfo') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item :label="t('energy.price.observedAt')">
-              <el-date-picker v-model="observedAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" :editable="false"
-                clearable :placeholder="t('energy.price.serverTimeHint')" />
-            </el-form-item>
-            <el-form-item :label="t('energy.price.remark')">
-              <el-input v-model="remark" :maxlength="2000" clearable @update:model-value="remarkTouched = true" />
-            </el-form-item>
+            <a-form-item :label="t('energy.price.observedAt')" :extra="t('energy.price.serverTimeHint')">
+              <a-date-picker value-format="YYYY-MM-DDTHH:mm:ss" format="YYYY-MM-DD HH:mm:ss" :placeholder="t('common.selectDateTime')" v-model:value="observedAt" allow-clear :show-time="true" input-read-only />
+            </a-form-item>
+            <a-form-item :label="t('energy.price.remark')">
+              <a-input :maxlength="2000" v-model:value="remark" @update:value="remarkTouched = true" allow-clear />
+            </a-form-item>
           </div>
         </section>
         <section class="dialog-section">
@@ -79,35 +78,33 @@
           <p class="price-form-hint">{{ tr('partialHint') }}</p>
           <div class="dialog-form-grid">
             <template v-for="item in formItems" :key="item.itemKey">
-              <el-form-item :label="label(item)">
-                <el-input v-model="item.price" inputmode="decimal" />
-              </el-form-item>
-              <el-form-item :label="tr('itemRemark', { name: name(item) })">
-                <el-input v-model="item.remark" :maxlength="500" clearable @update:model-value="item.remarkTouched = true" />
-              </el-form-item>
+              <a-form-item :label="label(item)">
+                <a-input inputmode="decimal" v-model:value="item.price" />
+              </a-form-item>
+              <a-form-item :label="tr('itemRemark', { name: name(item) })">
+                <a-input :maxlength="500" v-model:value="item.remark" @update:value="item.remarkTouched = true" allow-clear />
+              </a-form-item>
             </template>
           </div>
         </section>
-      </el-form>
+      </a-form>
       <template #footer>
         <div class="core-dialog-footer">
           <ActionButton :disabled="saving" @click="dialogVisible = false">{{ t('common.cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="saving" :disabled="saving" @click="save">{{ t('common.save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
 
-    <el-dialog :model-value="Boolean(details)" :title="tr('details')" width="min(690px, calc(100vw - 24px))"
-      class="standard-form-dialog compact-form-dialog" align-center :close-on-click-modal="true"
-      @update:model-value="details = null">
+    <a-modal :title="tr('details')" width="min(690px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog" :open="Boolean(details)" destroy-on-close :mask-closable="true" centered :closable="false" @cancel="details = null">
       <template v-if="details">
         <section v-for="item in detailItems" :key="item.itemKey" class="dialog-section">
           <h3 class="dialog-section__title">{{ label(item) }}</h3>
           <dl class="dialog-form-grid">
             <div><dt>{{ tr('priceValue') }}</dt><dd>{{ displayPrice(item.value.price) }}</dd></div>
             <div><dt>{{ t('energy.price.operator') }}</dt><dd>{{ item.value.operator }}</dd></div>
-            <div><dt>{{ t('energy.price.observedAt') }}</dt><dd>{{ businessDateTime(item.value.observedAt) }}</dd></div>
-            <div><dt>{{ t('energy.price.lastModified') }}</dt><dd>{{ businessDateTime(item.value.updatedAt) }}</dd></div>
+            <div><dt>{{ t('energy.price.observedAt') }}</dt><dd>{{ item.value.observedAt ? businessDateTime(item.value.observedAt) : '—' }}</dd></div>
+            <div><dt>{{ t('energy.price.lastModified') }}</dt><dd>{{ item.value.updatedAt ? businessDateTime(item.value.updatedAt) : '—' }}</dd></div>
             <div><dt>{{ t('energy.price.remark') }}</dt><dd>{{ item.value.remark || '—' }}</dd></div>
           </dl>
         </section>
@@ -117,19 +114,22 @@
           <ActionButton @click="details = null">{{ t('common.close') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import { ElMessage } from 'element-plus'
+import { useDialogReturnFocus, notify } from '@/components/common/pwFeedback'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { currentPrices, hourlyPrices, pricingItems, saveHourlyPrices } from '../api/pricing'
 import { businessDate, businessDateTime, encodeObservedAt, priceItemName, validPrice } from '../components/energyPricing'
 
@@ -147,11 +147,13 @@ const historyColumns = shallowRef([])
 const historyLoading = ref(false)
 const historyError = ref(false)
 const selectedDate = ref(null)
+const historyDateDraft = ref(null)
 const observedAt = ref(null)
 const remark = ref('')
 const remarkTouched = ref(false)
 const formItems = ref([])
 const dialogVisible = ref(false)
+const focus = useDialogReturnFocus(() => dialogVisible.value)
 const saving = ref(false)
 const details = shallowRef(null)
 const valueFor = (row, key) => Object.hasOwn(row.values, key) ? row.values[key] : null
@@ -165,6 +167,10 @@ const columnDefinitions = {
   hourStart: { width: 165, minWidth: 165 }, remark: { width: 220, minWidth: 180 }
 }
 const columns = shallowRef(useTableColumnWidths('energy.price.history', columnDefinitions))
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(() => {
+  const keys = ['hourStart', 'remark', ...historyColumns.value.map(columnKey)]
+  return Object.fromEntries(keys.map(key => [key, columns.value.widths[key]]))
+}, () => actionWidth(1), ['remark'])
 
 function resizeHistoryColumn(newWidth, oldWidth, column) {
   if (column.property === 'remark') {
@@ -196,7 +202,7 @@ async function loadCurrent() {
   } catch {
     if (active && request === currentRequest) {
       currentError.value = true
-      ElMessage.error(t('energy.price.currentLoadError'))
+      notify.error(t('energy.price.currentLoadError'))
     }
   } finally {
     if (active && request === currentRequest) currentLoading.value = false
@@ -220,11 +226,21 @@ async function loadHistory() {
   } catch {
     if (active && request === historyRequest) {
       historyError.value = true
-      ElMessage.error(t('energy.price.historyLoadError'))
+      notify.error(t('energy.price.historyLoadError'))
     }
   } finally {
     if (active && request === historyRequest) historyLoading.value = false
   }
+}
+
+function queryHistory() {
+  selectedDate.value = historyDateDraft.value
+  return loadHistory()
+}
+
+function resetHistoryFilter() {
+  historyDateDraft.value = null
+  return queryHistory()
 }
 
 async function loadDefinitions() {
@@ -240,7 +256,8 @@ function refresh() {
   return Promise.all([loadCurrent(), loadHistory(), loadDefinitions()])
 }
 
-function openAdd() {
+function openAdd(event) {
+  focus.capture(event?.currentTarget)
   if (saving.value) return
   formItems.value = current.value.map(item => ({ ...item, price: '', remark: '', remarkTouched: false }))
   observedAt.value = null
@@ -257,16 +274,16 @@ async function save() {
   if (!dialogVisible.value || saving.value) return
   const entered = formItems.value.filter(item => item.price.trim())
   if (!entered.length) {
-    ElMessage.warning(tr('atLeastOnePrice'))
+    notify.warning(tr('atLeastOnePrice'))
     return
   }
   if (entered.some(item => !validPrice(item.price.trim()))) {
-    ElMessage.error(t('energy.price.invalidPrice'))
+    notify.error(t('energy.price.invalidPrice'))
     return
   }
   let observed
   try { observed = encodeObservedAt(observedAt.value) }
-  catch { ElMessage.error(t('energy.price.invalidObservedAt')); return }
+  catch { notify.error(t('energy.price.invalidObservedAt')); return }
   const items = Object.fromEntries(entered.map(item => [item.itemKey, {
     price: item.price.trim(), ...(item.remarkTouched ? { remark: item.remark } : {})
   }]))
@@ -276,12 +293,13 @@ async function save() {
       observedAt: observed, items, ...(remarkTouched.value ? { remark: remark.value } : {})
     })
     if (!active) return
-    dialogVisible.value = false
-    ElMessage.success(t('common.success'))
+    notify.success(t('common.success'))
     selectedDate.value = businessDate(Object.values(saved.values)[0].observedAt)
+    historyDateDraft.value = selectedDate.value
     await refresh()
+    if (active) dialogVisible.value = false
   } catch {
-    if (active) ElMessage.error(tr('priceSaveError'))
+    if (active) notify.error(tr('priceSaveError'))
   } finally {
     saving.value = false
   }
@@ -300,6 +318,16 @@ onBeforeUnmount(() => { active = false })
 }
 .price-main-card, .price-history-card { min-width: 0; height: auto; }
 .price-page :deep(.base-card__header) { flex-wrap: wrap; padding-block: 10px; }
+.price-history-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-sm) var(--space-md);
+  margin-block-end: 12px;
+}
+.price-history-filter :deep(.ant-form-item) { flex: 1 1 min(100%, 220px); min-width: 0; }
+.price-history-filter :deep(.ant-picker) { width: 100%; }
+.price-history-filter-actions { margin-inline-start: auto; }
 .price-editor-section { display: grid; gap: var(--space-sm); margin-block-end: var(--space-lg); }
 .price-editor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-md); }
 .price-editor-item {

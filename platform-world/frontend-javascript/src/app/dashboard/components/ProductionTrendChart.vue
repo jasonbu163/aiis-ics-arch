@@ -10,10 +10,10 @@
 <template>
   <BaseCard class="chart-card" :title="$t('dashboard.charts.productionTrend')">
     <template #actions>
-      <el-radio-group v-model="trendChartType" size="small" class="card-action-segmented">
-        <el-radio-button label="line">{{ $t('dashboard.charts.lineChart') }}</el-radio-button>
-        <el-radio-button label="bar">{{ $t('dashboard.charts.barChart') }}</el-radio-button>
-      </el-radio-group>
+      <a-radio-group size="small" class="card-action-segmented" v-model:value="trendChartType">
+        <a-radio-button value="line">{{ $t('dashboard.charts.lineChart') }}</a-radio-button>
+        <a-radio-button value="bar">{{ $t('dashboard.charts.barChart') }}</a-radio-button>
+      </a-radio-group>
     </template>
     <div ref="chartRef" class="chart-container" style="height: 320px;"></div>
   </BaseCard>

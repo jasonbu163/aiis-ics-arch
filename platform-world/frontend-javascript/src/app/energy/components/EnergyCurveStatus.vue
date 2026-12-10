@@ -1,7 +1,6 @@
 <!-- 曲线卡头读数与统计状态，支持悬停查看和点按固定。 -->
 <template>
-  <el-tooltip :visible="open" trigger="click" placement="bottom-end" effect="light" role="dialog" :aria-label="tr('statusDetails')"
-    :persistent="false" popper-class="energy-curve-status-popper">
+  <a-popover trigger="click" placement="bottomRight" role="dialog" :aria-label="tr('statusDetails')" :open="open" overlay-class-name="energy-curve-status-popper">
     <template #content>
       <div ref="details" class="energy-status-details" @pointerenter="showPreview" @pointerleave="leavePreview">
         <strong>{{ tr('statusDetails') }}</strong>
@@ -18,15 +17,15 @@
       :class="{ 'energy-status-warning': warning }" :aria-expanded="open"
       @pointerenter="showPreview" @pointerleave="leavePreview" @click="togglePinned">
       {{ label }}
-      <el-icon aria-hidden="true"><ArrowDown /></el-icon>
+      <span aria-hidden="true" class="pw-icon"><ArrowDown /></span>
     </button>
-  </el-tooltip>
+  </a-popover>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ArrowDown } from '@element-plus/icons-vue'
+import { DownOutlined as ArrowDown } from '@ant-design/icons-vue'
 import { formatShanghaiDateTime } from '@/utils/date'
 
 const props = defineProps({
@@ -107,7 +106,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .energy-status-trigger { cursor: pointer; font-family: inherit; text-align: start; }
-.energy-status-trigger[aria-expanded="true"] .el-icon { transform: rotate(180deg); }
+.energy-status-trigger[aria-expanded="true"] .pw-icon { transform: rotate(180deg); }
 .energy-status-warning {
   border-color: color-mix(in srgb, var(--warning) 30%, transparent);
   background: color-mix(in srgb, var(--warning) 12%, var(--card-bg));
@@ -123,5 +122,5 @@ onBeforeUnmount(() => {
 }
 .energy-status-details dt { color: var(--text-secondary); }
 .energy-status-details dd { margin: 0; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-:global(.el-popper.energy-curve-status-popper) { padding: 0; }
+:global(.ant-popper.energy-curve-status-popper) { padding: 0; }
 </style>

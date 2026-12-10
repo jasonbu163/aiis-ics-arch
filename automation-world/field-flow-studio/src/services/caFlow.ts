@@ -24,8 +24,16 @@ export interface Document {
   layout?: {nodes: Record<string, Position>}
 }
 export interface Saved {document: Document; semantic_sha256: string; file_sha256: string}
-export interface Issue {code: string; node_id: string | null}
+export interface Issue {
+  code: string;
+  node_id: string | null;
+  resource_reason?: 'missing_plc' | 'missing_point' | 'point_type_mismatch' | 'missing_http';
+}
 export interface FlowPreview {document: Document; issues: Issue[]; status: 'new'|'identical'|'conflict'; token: string; file_sha256: string}
+export function copyIdError(value: string, sourceId: string, flowIds: readonly string[]) {
+  if (!/^[A-Za-z_][A-Za-z0-9_-]{0,99}$/.test(value)) return 'copyIdInvalid'
+  return value === sourceId || flowIds.includes(value) ? 'flow_identity_conflict' : ''
+}
 export const validateFlow = (document: Document) => invoke<Issue[]>('ca_flow_validate', {document})
 export const listFlows = () => invoke<Saved[]>('ca_flow_list')
 export const getFlow = (id: string, revision: number) => invoke<Saved>('ca_flow_get', {id, revision})

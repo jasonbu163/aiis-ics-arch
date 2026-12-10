@@ -11,7 +11,7 @@ test('energy admin opens the sampling catalog and still hosts the existing works
     source('views/admin.vue'), source('components/EnergyAdmin.vue'), source('components/EnergyMeters.vue'),
     source('locales/en-US.json').then(JSON.parse), source('locales/zh-CN.json').then(JSON.parse)
   ])
-  const workspaces = [...view.matchAll(/<el-radio-button value="(\w+)"/g)].map(match => match[1])
+  const workspaces = [...view.matchAll(/<a-radio-button value="(\w+)"/g)].map(match => match[1])
   assert.deepEqual(workspaces, ['groups', 'meters', 'metrics', 'curves', 'sources', 'prices'])
   assert.match(view, /const active = ref\('groups'\)/)
   assert.match(view, /<EnergyMeters v-else-if="active === 'meters'" \/>/)
@@ -38,7 +38,7 @@ test('write registration remains in the energy admin configuration route and kee
   for (const language of [en, zh]) {
     assert.ok(Object.values(language.writeSources).every(value => value.trim()))
   }
-  assert.equal((panel.match(/:close-on-click-modal="true"/g) || []).length, 2)
+  assert.equal((panel.match(/:mask-closable="!saving"/g) || []).length, 2)
   assert.match(panel, /useTableColumnWidths\('energy\.writeSources'/)
 })
 

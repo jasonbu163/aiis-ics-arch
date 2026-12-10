@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parse, compileScript } from 'vue/compiler-sfc'
 import * as vue from 'vue'
+import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
 import { loadRegistry } from '../../scripts/check-module-manifests.mjs'
 import { acquisitionDataModule } from '../../src/app/acquisition-data/manifest.js'
 import { createModuleRegistry, accessibleNavigation, canAccessRoute, defaultAuthenticatedPath, resolveMessage } from '../../src/app/moduleManifest.js'
@@ -158,7 +159,11 @@ function acquisitionPage(name, handlers = {}) {
   const scope = makeScope({ vue: customVue, '../api/index': api })
   const { component, template } = makePage(name)
   const deps = {
-    vue: customVue, '@element-plus/icons-vue': { QuestionFilled: {} },
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
+    '@/components/common/PwPagination.vue': {},
+
+    vue: customVue, '@ant-design/icons-vue': { QuestionCircleOutlined: {} },
     '@/components/common/ActionButton.vue': {}, '@/components/common/BaseCard.vue': {},
     '@/utils/date': { formatShanghaiDateTime, shanghaiInputToRfc3339 },
     '@/utils/tableColumnWidths': { useTableColumnWidths }, '../../api/index': api,
@@ -170,48 +175,63 @@ function acquisitionPage(name, handlers = {}) {
     unmount: () => { unmounts.forEach(fn => fn()); effect.stop() } }
 }
 
-test('actual realtime setup queries all first, preserves compatible DB and makes one request per selection', async () => {
+test('realtime preserves compatible DB and applies selected filters only on search', async () => {
   const p = acquisitionPage('realtime')
   await p.mount()
   assert.deepEqual(p.optionCalls, [undefined])
   assert.deepEqual(p.calls, [{ page: 1, pageSize: 50 }])
   assert.deepEqual(p.state.dbNumbers.value, [1, 2, 21])
   p.state.dbNumber.value = 21; await tick()
-  assert.deepEqual(p.calls.at(-1), { dbNumber: 21, page: 1, pageSize: 50 })
   p.state.plcId.value = 'PLC-A'; await tick()
   assert.equal(p.state.dbNumber.value, 21)
+  assert.equal(p.calls.length, 1)
+  await p.state.queryLatest()
   assert.deepEqual(p.calls.at(-1), { plcId: 'PLC-A', dbNumber: 21, page: 1, pageSize: 50 })
   p.state.dbNumber.value = 1; await tick()
   const before = p.calls.length
   p.state.plcId.value = 'PLC-B'; await tick()
   assert.equal(p.state.dbNumber.value, null)
+  assert.equal(p.calls.length, before)
+  await p.state.queryLatest()
   assert.equal(p.calls.length, before + 1)
   assert.deepEqual(p.calls.at(-1), { plcId: 'PLC-B', page: 1, pageSize: 50 })
   p.state.dbNumber.value = 21; await tick()
   p.state.plcId.value = ''; await tick()
   assert.equal(p.state.dbNumber.value, 21)
+  await p.state.queryLatest()
   assert.deepEqual(p.calls.at(-1), { dbNumber: 21, page: 1, pageSize: 50 })
+  p.state.search.value = 'unapplied'
   p.state.changeSize(20); await tick()
   assert.deepEqual(p.calls.at(-1), { dbNumber: 21, page: 1, pageSize: 20 })
   p.state.changePage(2); await tick()
   assert.deepEqual(p.calls.at(-1), { dbNumber: 21, page: 2, pageSize: 20 })
-  for (const field of ['plcId', 'dbNumber', 'sourceType']) assert.match(p.template, new RegExp(`prop="${field}"`))
+  const beforeReset = p.calls.length
+  await p.state.resetFilters()
+  assert.equal(p.calls.length, beforeReset + 1)
+  assert.deepEqual(p.calls.at(-1), { page: 1, pageSize: 20 })
+  assert.equal(p.state.search.value, '')
+  assert.equal(p.state.dbNumber.value, null)
+  for (const field of ['plcId', 'dbNumber', 'sourceType']) assert.match(p.template, new RegExp(`data-index="${field}"`))
   p.unmount()
 })
 
-test('actual realtime debounce sends a literal server search, clears old state and ignores late responses', async () => {
+test('realtime search submits a literal server search and ignores late responses', async () => {
   const old = deferred(), recent = deferred()
   let n = 0
   const p = acquisitionPage('realtime', { list: () => ++n === 1 ? old.promise : recent.promise })
   await p.mount()
   p.state.rows.value = [{ pointId: 'old' }]; p.state.total.value = 4
   p.state.search.value = '  %_\\ X  '
+  await tick()
+  assert.deepEqual(p.state.rows.value, [{ pointId: 'old' }])
+  assert.equal(p.state.total.value, 4)
+  assert.equal(p.calls.length, 1)
+  const submitted = p.state.queryLatest()
   assert.deepEqual(p.state.rows.value, [])
   assert.equal(p.state.total.value, 0)
-  assert.equal(p.calls.length, 1)
-  await new Promise(resolve => setTimeout(resolve, 350))
+  assert.equal(p.calls.length, 2)
   assert.deepEqual(p.calls.at(-1), { pointSearch: '%_\\ X', page: 1, pageSize: 50 })
-  recent.resolve({ items: [{ pointId: 'new' }], total: 1 }); await tick()
+  recent.resolve({ items: [{ pointId: 'new' }], total: 1 }); await submitted
   old.resolve({ items: [{ pointId: 'late' }], total: 99 }); await tick()
   assert.deepEqual(p.state.rows.value, [{ pointId: 'new' }])
   assert.equal(p.state.total.value, 1)
@@ -246,66 +266,88 @@ test('actual history setup queries recent samples, filters independently and val
   assert.equal('to' in p.calls[0], false)
   assert.equal('plcId' in p.calls[0], false)
   assert.equal('dbNumber' in p.calls[0], false)
-  p.state.from.value = '2026-11-01 10:00:00'
+  p.state.updateRange(['2026-11-01 10:00:00', null])
   p.state.submit(); await tick()
   assert.equal(p.state.state.value, 'invalid')
-  p.state.to.value = '2026-11-08 10:00:00'
+  p.state.updateRange(['2026-11-01 10:00:00', '2026-11-08 10:00:00'])
   await tick(); assert.equal(p.calls.length, 1)
   p.state.submit(); await tick()
   assert.equal(p.calls.length, 2)
   assert.equal(p.calls.at(-1).from, '2026-11-01T10:00:00+08:00')
   assert.equal(p.calls.at(-1).pageSize, 50)
   p.state.dbNumber.value = 2; await tick()
+  assert.equal(p.calls.length, 2)
+  await p.state.submit()
   assert.equal(p.calls.length, 3)
   assert.equal(p.calls.at(-1).dbNumber, 2)
   p.state.plcId.value = 'PLC-A'; await tick()
   assert.equal(p.state.dbNumber.value, null)
+  assert.equal(p.calls.length, 3)
+  await p.state.submit()
   assert.equal(p.calls.length, 4)
   assert.equal(p.calls.at(-1).plcId, 'PLC-A')
-  p.state.to.value = '2026-11-08 10:00:01'; p.state.submit(); await tick()
+  p.state.updateRange(['2026-11-01 10:00:00', '2026-11-08 10:00:01'])
+  p.state.submit(); await tick()
   assert.equal(p.calls.length, 4)
   assert.equal(p.state.state.value, 'invalid')
-  p.state.from.value = ''; p.state.to.value = ''; await tick()
+  p.state.updateRange(null); await tick()
+  assert.equal(p.calls.length, 4)
+  await p.state.submit()
   assert.equal(p.calls.length, 5)
   assert.deepEqual(p.calls.at(-1), { plcId: 'PLC-A', page: 1, pageSize: 20 })
   p.state.changePage(2); await tick()
   assert.deepEqual(p.calls.at(-1), { plcId: 'PLC-A', page: 2, pageSize: 20 })
   p.state.changeSize(50); await tick()
   assert.deepEqual(p.calls.at(-1), { plcId: 'PLC-A', page: 1, pageSize: 50 })
-  assert.match(p.template, /<TableActionColumn[^>]+columns\.actions/)
-  for (const field of ['plcId', 'dbNumber', 'sourceType']) assert.match(p.template, new RegExp(`prop="${field}"`))
+  const beforeReset = p.calls.length
+  await p.state.resetFilters()
+  assert.equal(p.calls.length, beforeReset + 1)
+  assert.deepEqual(p.calls.at(-1), { page: 1, pageSize: 50 })
+  assert.equal(p.state.plcId.value, '')
+  assert.match(p.template, /<a-table-column[^>]+columns\.actions/)
+  for (const field of ['plcId', 'dbNumber', 'sourceType']) assert.match(p.template, new RegExp(`data-index="${field}"`))
   p.unmount()
 })
 
-test('history date selection and typed input preserve Shanghai wall time and seconds', async () => {
+test('history range selection and typed Enter preserve Shanghai wall time and seconds', async () => {
   const p = acquisitionPage('history')
   await p.mount()
-  p.state.selectDateTime('from', { target: { value: '2026-03-08T02:30:42' } })
-  p.state.selectDateTime('to', { target: { value: '2026-03-08T03:30' } })
-  assert.equal(p.state.from.value, '2026-03-08 02:30:42')
-  assert.equal(p.state.to.value, '2026-03-08 03:30:00')
-  assert.equal(p.state.toNativeDateTime(p.state.from.value), '2026-03-08T02:30:42')
-  p.state.to.value = '2026-03-08 03:35:12' // 也支持直接输入
-  p.state.submit(); await tick()
+  p.state.updateRange(['2026-03-08 02:30:42', '2026-03-08 03:30:00'])
+  await p.state.submit()
+  assert.equal(p.calls.at(-1).to, '2026-03-08T03:30:00+08:00')
+  const start = { tagName: 'INPUT' }
+  const end = { tagName: 'INPUT', value: '2026-03-08 03:35:12' }
+  const currentTarget = { querySelectorAll: () => [start, end] }
+  p.state.captureRangeInput({ currentTarget, target: end })
+  assert.equal(p.calls.length, 2)
+  let prevented = false
+  await p.state.submitTypedRange({ target: end, preventDefault() { prevented = true }, stopPropagation() {} })
+  assert.equal(prevented, true)
   assert.equal(p.calls.at(-1).from, '2026-03-08T02:30:42+08:00')
   assert.equal(p.calls.at(-1).to, '2026-03-08T03:35:12+08:00')
-  let focused = false
-  p.state.openDateTimePicker({ showPicker() { throw new Error('unsupported') }, focus() { focused = true } }, 'to')
-  await tick()
-  assert.equal(p.state.pickerFallback.value, 'to')
-  assert.equal(focused, true)
+  assert.deepEqual(p.state.range.value, ['2026-03-08 02:30:42', '2026-03-08 03:35:12'])
+  end.value = '2026-02-30 00:00:00'
+  p.state.captureRangeInput({ currentTarget, target: end })
+  await p.state.submit()
+  assert.equal(p.calls.length, 3)
+  assert.equal(p.state.state.value, 'invalid')
   p.unmount()
 })
 
-test('history input change invalidates in-flight list and detail; missing source has a bilingual label', async () => {
+test('history submission invalidates in-flight list and detail; missing source has a bilingual label', async () => {
   const oldList = deferred(), oldDetail = deferred()
   let count = 0
   const p = acquisitionPage('history', { list: () => ++count === 1 ? oldList.promise : Promise.resolve({ items: [{ id: '7' }], total: 1 }), detail: () => oldDetail.promise })
   await p.mount()
   p.state.plcId.value = 'PLC-A'; await tick()
+  assert.equal(p.calls.length, 1)
+  await p.state.submit()
   assert.deepEqual(p.state.rows.value, [{ id: '7' }])
   const pending = p.state.openDetail('7')
-  p.state.from.value = '2026-11-01 10:00:00'
+  p.state.updateRange(['2026-11-01 10:00:00', null])
+  assert.equal(p.state.detailVisible.value, true)
+  assert.deepEqual(p.state.rows.value, [{ id: '7' }])
+  p.state.submit()
   assert.equal(p.state.detailVisible.value, false)
   assert.deepEqual(p.state.rows.value, [])
   oldDetail.resolve({ id: '7', points: [] }); oldList.resolve({ items: [{ id: '2' }], total: 2 })
@@ -328,12 +370,16 @@ function sourcesPage(handlers = {}) {
     updateSource: async body => { calls.push(['PATCH', body]); return handlers.save?.(body) }
   }
   const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/PwPagination.vue': {},
+
     vue: customVue,
-    'element-plus': { ElMessage: { success: message => successes.push(message), warning() {}, error: message => errors.push(message) },
-      ElMessageBox: { confirm: async (...args) => { confirms.push(args); return handlers.confirm?.(...args) } } },
+    '@/components/common/pwFeedback': { captureDialogFocus: () => () => {}, notify: { success: message => successes.push(message), warning() {}, error: message => errors.push(message) },
+      confirmAction: async (...args) => { confirms.push(args); return handlers.confirm?.(...args) } },
     'vue-i18n': { useI18n: () => ({ t: key => key }) },
     '@/components/common/ActionButton.vue': {}, '@/components/common/BaseCard.vue': {},
     '@/utils/date': { formatShanghaiDateTime }, '@/utils/tableColumnWidths': { useTableColumnWidths },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
     '../../api/index': api
   }
   const { component, template } = makePage('sources')

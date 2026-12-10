@@ -13,58 +13,46 @@
       <template #actions>
         <div class="page-actions">
           <ActionButton @click="handleExport">
-            <el-icon><Download /></el-icon>
+            <span class="pw-icon"><Download /></span>
             {{ $t('quality.spcPage.form.exportReport') }}
           </ActionButton>
         </div>
       </template>
 
-      <el-form :model="searchForm" class="filter-form" label-position="top">
-        <el-form-item :label="$t('quality.spcPage.form.analysisItem')">
-          <el-select v-model="searchForm.item" :placeholder="$t('quality.spcPage.form.selectAnalysisItem')">
-            <el-option
-              v-for="item in analysisItems"
-              :key="item"
-              :label="$t(`quality.spcPage.items.${item}`)"
-              :value="item"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="$t('quality.spcPage.form.grade')">
-          <el-select v-model="searchForm.grade" :placeholder="$t('quality.spcPage.form.selectGrade')" clearable>
-            <el-option v-for="grade in gradeOptions" :key="grade" :label="grade" :value="grade" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="$t('quality.spcPage.form.dateRange')">
-          <el-date-picker
-            v-model="searchForm.dateRange"
-            type="daterange"
-            :range-separator="$t('quality.spcPage.form.rangeSeparator')"
-            :start-placeholder="$t('quality.spcPage.form.startDate')"
-            :end-placeholder="$t('quality.spcPage.form.endDate')"
-            value-format="YYYY-MM-DD"
-          />
-        </el-form-item>
-        <el-form-item :label="$t('quality.spcPage.form.subgroupSize')">
-          <el-select v-model="searchForm.subgroupSize" :placeholder="$t('quality.spcPage.form.subgroupSize')">
-            <el-option v-for="size in subgroupOptions" :key="size" :label="String(size)" :value="size" />
-          </el-select>
-        </el-form-item>
-        <el-form-item class="filter-actions">
+      <a-form :model="searchForm" class="filter-form" layout="vertical">
+        <a-form-item :label="$t('quality.spcPage.form.analysisItem')">
+          <a-select :placeholder="$t('quality.spcPage.form.selectAnalysisItem')" v-model:value="searchForm.item">
+            <a-select-option v-for="item in analysisItems" :key="item" :value="item">{{ $t(`quality.spcPage.items.${item}`) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('quality.spcPage.form.grade')">
+          <a-select :placeholder="$t('quality.spcPage.form.selectGrade')" v-model:value="searchForm.grade" allow-clear>
+            <a-select-option v-for="grade in gradeOptions" :key="grade" :value="grade">{{ grade }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="$t('quality.spcPage.form.dateRange')">
+          <a-range-picker value-format="YYYY-MM-DD" v-model:value="searchForm.dateRange" :placeholder="[$t('quality.spcPage.form.startDate'), $t('quality.spcPage.form.endDate')]" :separator="$t('quality.spcPage.form.rangeSeparator')" />
+        </a-form-item>
+        <a-form-item :label="$t('quality.spcPage.form.subgroupSize')">
+          <a-select :placeholder="$t('quality.spcPage.form.subgroupSize')" v-model:value="searchForm.subgroupSize">
+            <a-select-option v-for="size in subgroupOptions" :key="size" :value="size">{{ String(size) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item class="filter-actions">
           <ActionButton variant="primary" :loading="loading" @click="handleAnalyze">
-            <el-icon><DataAnalysis /></el-icon>
+            <span class="pw-icon"><DataAnalysis /></span>
             {{ $t('quality.spcPage.form.analyze') }}
           </ActionButton>
           <ActionButton @click="handleReset">
-            <el-icon><Refresh /></el-icon>
+            <span class="pw-icon"><Refresh /></span>
             {{ $t('common.reset') }}
           </ActionButton>
-        </el-form-item>
-      </el-form>
+        </a-form-item>
+      </a-form>
 
       <div class="spc-results-section spc-print-area">
-        <el-row :gutter="24" class="metric-row">
-          <el-col v-for="metric in metrics" :key="metric.key" :xs="24" :sm="12" :lg="6">
+        <a-row :gutter="24" class="metric-row">
+          <a-col v-for="metric in metrics" :key="metric.key" :xs="24" :sm="12" :lg="6">
             <MetricCard
               :title="metric.title"
               :value="metric.value"
@@ -73,74 +61,68 @@
               align="start"
             >
               <template #icon>
-                <el-icon><component :is="metric.icon" /></el-icon>
+                <span class="pw-icon"><component :is="metric.icon" /></span>
               </template>
             </MetricCard>
-          </el-col>
-        </el-row>
+          </a-col>
+        </a-row>
 
-        <el-row :gutter="24" class="chart-row">
-          <el-col :xs="24" :lg="16">
+        <a-row :gutter="24" class="chart-row">
+          <a-col :xs="24" :lg="16">
             <BaseCard :title="$t(getChartTitleKey(chartType))">
               <template #actions>
-                <el-radio-group v-model="chartType" size="small" class="card-action-segmented">
-                  <el-radio-button label="xbar">{{ $t('quality.spcPage.charts.xbarTab') }}</el-radio-button>
-                  <el-radio-button label="r">{{ $t('quality.spcPage.charts.rTab') }}</el-radio-button>
-                  <el-radio-button label="s">{{ $t('quality.spcPage.charts.sTab') }}</el-radio-button>
-                </el-radio-group>
+                <a-radio-group size="small" class="card-action-segmented" v-model:value="chartType">
+                  <a-radio-button value="xbar">{{ $t('quality.spcPage.charts.xbarTab') }}</a-radio-button>
+                  <a-radio-button value="r">{{ $t('quality.spcPage.charts.rTab') }}</a-radio-button>
+                  <a-radio-button value="s">{{ $t('quality.spcPage.charts.sTab') }}</a-radio-button>
+                </a-radio-group>
               </template>
               <div ref="controlChartRef" class="chart-canvas"></div>
             </BaseCard>
-          </el-col>
-          <el-col :xs="24" :lg="8">
+          </a-col>
+          <a-col :xs="24" :lg="8">
             <BaseCard :title="$t('quality.spcPage.charts.histogram')">
               <div ref="histogramChartRef" class="chart-canvas"></div>
             </BaseCard>
-          </el-col>
-        </el-row>
+          </a-col>
+        </a-row>
 
-        <el-row :gutter="24" class="chart-row">
-          <el-col :xs="24" :lg="12">
+        <a-row :gutter="24" class="chart-row">
+          <a-col :xs="24" :lg="12">
             <BaseCard :title="$t('quality.spcPage.charts.capability')">
               <div ref="capabilityChartRef" class="chart-canvas chart-canvas--compact"></div>
             </BaseCard>
-          </el-col>
-          <el-col :xs="24" :lg="12">
+          </a-col>
+          <a-col :xs="24" :lg="12">
             <BaseCard class="table-card" :title="$t('quality.spcPage.charts.abnormal')">
               <div class="table-scroll">
-                <el-table :data="abnormalPoints" border stripe class="vibe-table spc-table" max-height="320">
-                  <el-table-column prop="subgroup" :label="$t('quality.spcPage.charts.subgroup')" width="90" />
-                  <el-table-column prop="value" :label="$t('quality.spcPage.charts.value')" width="120" align="right">
-                    <template #default="{ row }">{{ formatNumber(row.value, 4) }}</template>
-                  </el-table-column>
-                  <el-table-column prop="type" :label="$t('quality.spcPage.charts.abnormalType')" width="140">
-                    <template #default="{ row }">
-                      <el-tag :type="row.type === 'outOfLimit' ? 'danger' : 'warning'">
+                <a-table class="vibe-table spc-table pw-table-striped" :data-source="abnormalPoints" bordered :scroll="{ x: &quot;max-content&quot;, y: &quot;320&quot; }" :pagination="false">
+                  <a-table-column :title="$t('quality.spcPage.charts.subgroup')" data-index="subgroup" :width="90" />
+                  <a-table-column align="right" :title="$t('quality.spcPage.charts.value')" data-index="value" :width="120">
+                    <template #default="{ record: row }">{{ formatNumber(row.value, 4) }}</template>
+                  </a-table-column>
+                  <a-table-column :title="$t('quality.spcPage.charts.abnormalType')" data-index="type" :width="140">
+                    <template #default="{ record: row }">
+                      <a-tag :color="row.type === 'outOfLimit' ? 'error' : 'warning'">
                         {{ $t(`quality.spcPage.abnormal.${row.type}`) }}
-                      </el-tag>
+                      </a-tag>
                     </template>
-                  </el-table-column>
-                  <el-table-column :label="$t('quality.spcPage.charts.rule')" min-width="160">
-                    <template #default="{ row }">{{ $t(`quality.spcPage.abnormal.${row.rule}`) }}</template>
-                  </el-table-column>
-                  <el-table-column prop="time" :label="$t('quality.spcPage.charts.time')" width="170">
-                    <template #default="{ row }">{{ formatDateTime(row.time) }}</template>
-                  </el-table-column>
-                </el-table>
+                  </a-table-column>
+                  <a-table-column :title="$t('quality.spcPage.charts.rule')" :width="160" :min-width="160">
+                    <template #default="{ record: row }">{{ $t(`quality.spcPage.abnormal.${row.rule}`) }}</template>
+                  </a-table-column>
+                  <a-table-column :title="$t('quality.spcPage.charts.time')" data-index="time" :width="170">
+                    <template #default="{ record: row }">{{ formatDateTime(row.time) }}</template>
+                  </a-table-column>
+                </a-table>
               </div>
             </BaseCard>
-          </el-col>
-        </el-row>
+          </a-col>
+        </a-row>
 
         <BaseCard :title="$t('quality.spcPage.charts.conclusion')">
           <div class="conclusion-section">
-            <el-alert
-              :title="conclusion.title"
-              :type="conclusion.type"
-              :description="conclusion.description"
-              show-icon
-              :closable="false"
-            />
+            <a-alert :type="conclusion.type" :description="conclusion.description" show-icon :closable="false" :message="conclusion.title" />
             <div class="recommendations">
               <h4>{{ $t('quality.spcPage.charts.recommendations') }}</h4>
               <ul>
@@ -153,30 +135,30 @@
         <BaseCard class="table-card" :title="$t('quality.spcPage.charts.rawData')">
           <template #actions>
             <ActionButton size="small" @click="handleExportData">
-              <el-icon><Download /></el-icon>
+              <span class="pw-icon"><Download /></span>
               {{ $t('quality.spcPage.charts.exportData') }}
             </ActionButton>
           </template>
           <div class="table-scroll">
-            <el-table :data="rawData" border stripe class="vibe-table spc-table" max-height="360">
-              <el-table-column type="index" :label="$t('quality.spcPage.charts.index')" width="70" />
-              <el-table-column prop="coilNo" :label="$t('quality.spcPage.charts.coilNo')" min-width="150" />
-              <el-table-column prop="grade" :label="$t('quality.spcPage.charts.grade')" width="100" />
-              <el-table-column prop="value" :label="$t('quality.spcPage.charts.value')" width="130" align="right">
-                <template #default="{ row }">{{ formatNumber(row.value, 4) }}</template>
-              </el-table-column>
-              <el-table-column prop="time" :label="$t('quality.spcPage.charts.measureTime')" width="180">
-                <template #default="{ row }">{{ formatDateTime(row.time) }}</template>
-              </el-table-column>
-              <el-table-column prop="operator" :label="$t('quality.spcPage.charts.operator')" width="130" />
-              <el-table-column :label="$t('quality.spcPage.charts.status')" width="110" align="center">
-                <template #default="{ row }">
-                  <el-tag :type="row.isNormal ? 'success' : 'danger'">
+            <a-table class="vibe-table spc-table pw-table-striped" :data-source="rawData" bordered :scroll="{ x: &quot;max-content&quot;, y: &quot;360&quot; }" :pagination="false">
+              <a-table-column :title="$t('quality.spcPage.charts.index')" :width="70" />
+              <a-table-column :title="$t('quality.spcPage.charts.coilNo')" data-index="coilNo" :width="150" :min-width="150" />
+              <a-table-column :title="$t('quality.spcPage.charts.grade')" data-index="grade" :width="100" />
+              <a-table-column align="right" :title="$t('quality.spcPage.charts.value')" data-index="value" :width="130">
+                <template #default="{ record: row }">{{ formatNumber(row.value, 4) }}</template>
+              </a-table-column>
+              <a-table-column :title="$t('quality.spcPage.charts.measureTime')" data-index="time" :width="180">
+                <template #default="{ record: row }">{{ formatDateTime(row.time) }}</template>
+              </a-table-column>
+              <a-table-column :title="$t('quality.spcPage.charts.operator')" data-index="operator" :width="130" />
+              <a-table-column align="center" :title="$t('quality.spcPage.charts.status')" :width="110">
+                <template #default="{ record: row }">
+                  <a-tag :color="row.isNormal ? 'success' : 'error'">
                     {{ row.isNormal ? $t('quality.spcPage.status.normalPoint') : $t('quality.spcPage.status.abnormalPoint') }}
-                  </el-tag>
+                  </a-tag>
                 </template>
-              </el-table-column>
-            </el-table>
+              </a-table-column>
+            </a-table>
           </div>
         </BaseCard>
       </div>
@@ -186,16 +168,8 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
-import {
-  Aim,
-  DataAnalysis,
-  DataLine,
-  Download,
-  Refresh,
-  TrendCharts,
-  Warning
-} from '@element-plus/icons-vue'
+import { notify } from '@/components/common/pwFeedback'
+import { AimOutlined as Aim, AreaChartOutlined as DataAnalysis, LineChartOutlined as DataLine, DownloadOutlined as Download, ReloadOutlined as Refresh, LineChartOutlined as TrendCharts, WarningOutlined as Warning } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
@@ -606,7 +580,7 @@ const handleAnalyze = async () => {
     }, 120)
   } catch (error) {
     console.error(t('quality.spcPage.messages.analyzeFailed'), error)
-    ElMessage.error(t('quality.spcPage.messages.analyzeFailed'))
+    notify.error(t('quality.spcPage.messages.analyzeFailed'))
   } finally {
     loading.value = false
   }
@@ -622,7 +596,7 @@ const handleReset = () => {
 
 const handleExport = () => {
   if (!rawData.value.length) {
-    ElMessage.warning(t('common.noData'))
+    notify.warning(t('common.noData'))
     return
   }
 
@@ -655,10 +629,10 @@ const handleExportData = () => {
   })
 
   if (!exported) {
-    ElMessage.warning(t('common.noData'))
+    notify.warning(t('common.noData'))
     return
   }
-  ElMessage.success(t('quality.spcPage.messages.exportDataSuccess'))
+  notify.success(t('quality.spcPage.messages.exportDataSuccess'))
 }
 
 const handleResize = () => {
@@ -708,11 +682,11 @@ watch(() => themeStore.theme, () => nextTick(initCharts))
   border-bottom: 1px solid var(--border-secondary);
 }
 
-.filter-form :deep(.el-form-item) {
+.filter-form :deep(.ant-form-item) {
   margin-bottom: 0;
 }
 
-.filter-form :deep(.el-form-item__label) {
+.filter-form :deep(.ant-form-item-label) {
   margin-bottom: 8px;
   padding: 0;
   color: var(--text-secondary);
@@ -720,12 +694,12 @@ watch(() => themeStore.theme, () => nextTick(initCharts))
   line-height: 1.2;
 }
 
-.filter-form :deep(.el-select),
-.filter-form :deep(.el-date-editor) {
+.filter-form :deep(.ant-select),
+.filter-form :deep(.ant-picker) {
   width: 100%;
 }
 
-.filter-actions :deep(.el-form-item__content) {
+.filter-actions :deep(.ant-form-item-control-input-content) {
   display: flex;
   gap: 10px;
   justify-content: flex-end;
@@ -744,8 +718,8 @@ watch(() => themeStore.theme, () => nextTick(initCharts))
   margin-bottom: 0;
 }
 
-.metric-row .el-col,
-.chart-row .el-col {
+.metric-row .ant-col,
+.chart-row .ant-col {
   margin-bottom: 0;
 }
 
@@ -772,7 +746,7 @@ watch(() => themeStore.theme, () => nextTick(initCharts))
   width: 100%;
 }
 
-.spc-table :deep(.el-tag) {
+.spc-table :deep(.ant-tag) {
   min-width: 56px;
   justify-content: center;
   font-weight: 590;
@@ -808,7 +782,7 @@ watch(() => themeStore.theme, () => nextTick(initCharts))
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .filter-actions :deep(.el-form-item__content) {
+  .filter-actions :deep(.ant-form-item-control-input-content) {
     justify-content: flex-start;
   }
 }
@@ -862,8 +836,8 @@ watch(() => themeStore.theme, () => nextTick(initCharts))
     margin-right: -5px !important;
   }
 
-  .metric-row :deep(.el-col),
-  .chart-row :deep(.el-col) {
+  .metric-row :deep(.ant-col),
+  .chart-row :deep(.ant-col) {
     padding-left: 5px !important;
     padding-right: 5px !important;
     margin-bottom: 12px;
@@ -911,7 +885,7 @@ watch(() => themeStore.theme, () => nextTick(initCharts))
     grid-template-columns: 1fr;
   }
 
-  .filter-actions :deep(.el-form-item__content) {
+  .filter-actions :deep(.ant-form-item-control-input-content) {
     flex-wrap: wrap;
   }
 

@@ -4,9 +4,11 @@
 
 `POST /api/v1/integration/plc-facts/samples` accepts raw PLC data from DAA, third-party producers and backup collectors. A synthetic sample can exercise backend ingestion, deduplication, latest values and history independently of a collector.
 
-The sample POST and all five GETs require no Bearer credential in the current development stage. Each POST submits one complete DB sample from one instance and PLC, with 1–512 points and up to 524288 bytes of UTF-8 `application/json`. Submit each DB separately and track its receipt separately when a collection round covers multiple DBs. [Development OpenAPI](openapi-acquisition-dev-r5.json) · [Request schema](schema-acquisition-lreal-r1.json) · [LREAL request and receipt vectors](vectors-acquisition-lreal-r1.json)
+The sample POST and all five GETs require no Bearer credential in the current development stage. Each POST submits one complete DB sample from one instance and PLC, with 1–512 points and up to 524288 bytes of UTF-8 `application/json`. Submit each DB separately and track its receipt separately when a collection round covers multiple DBs. [Development OpenAPI](openapi-acquisition-dev-r6.json) · [Request schema](schema-acquisition-lreal-r1.json) · [LREAL request and receipt vectors](vectors-acquisition-lreal-r1.json)
 
 The r5 OpenAPI adds LREAL to the r4 sample type set. A good LREAL is a JSON number that rounds to a finite IEEE 754 binary64 value. Reads preserve the original numeric token, including negative zero and scientific notation. Bad LREAL points carry null and a reason. URLs and the `plc-facts/v2` version remain the same. Receivers pinned to an older type list need the new contract before handling LREAL points. [Previous OpenAPI](openapi-acquisition-dev-r4.json) · [Previous request schema](schema-acquisition-r2.json)
+
+The r6 OpenAPI adds an optional `endInclusive` query parameter to the shared history route. Requests that omit the parameter continue to use the half-open interval. [r5 OpenAPI](openapi-acquisition-dev-r5.json)
 
 ## Source registration
 
@@ -76,7 +78,9 @@ The paths below start with `/api/v1/acquisition-data`. Realtime reads use the cu
 | `GET /history` | Omit both `from` and `to` to browse up to 50 unexpired samples, newest by sample time first. Supply both to query a time range. Optional `plcId` and `dbNumber` apply in either case. Each entry in `data.items` includes the history `id`. |
 | `GET /history/{id}` | Takes a decimal string `id` and returns the complete sample with its points in `data.points`. |
 
-Paginated reads default to 50 items with a maximum of 100 per page. History uses the Shanghai interval `[from, to)` with a maximum span of seven days. Historical `sourceType`, `groupId` and `configRevision` may be `null`. Each raw value stays readable until three calendar months after observation minus 24 hours. The complete sample uses the earliest point cutoff. REAL uses validated decimal numeric text inside the database JSON fields. Reads restore a JSON number, retaining input precision, negative zero and scientific notation. [Maintenance CLI](../../../../backend/scripts/plc_facts_maintenance/README.md)
+Explicit history ranges require both `from` and `to` with the `+08:00` offset and allow a maximum span of exactly seven days. The default is `[from, to)`. Set `endInclusive=true` to use `[from, to]` or to query a single instant with equal bounds. A whole-second timestamp matches its `.000000` instant. For example, a closed range ending `2026-12-09T10:00:00+08:00` excludes `2026-12-09T10:00:00.000001+08:00`. Reversed bounds, a missing bound in a range, or a span exceeding seven days return HTTP 422. Consumers such as SMA can continue to omit `endInclusive` when joining adjacent ranges.
+
+Paginated reads default to 50 items with a maximum of 100 per page. Historical `sourceType`, `groupId` and `configRevision` may be `null`. Each raw value stays readable until three calendar months after observation minus 24 hours. The complete sample uses the earliest point cutoff. REAL uses validated decimal numeric text inside the database JSON fields. Reads restore a JSON number, retaining input precision, negative zero and scientific notation. [Maintenance CLI](../../../../backend/scripts/plc_facts_maintenance/README.md)
 
 ## Manual test in Swagger
 

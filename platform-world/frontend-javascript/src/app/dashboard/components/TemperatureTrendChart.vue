@@ -10,10 +10,10 @@
 <template>
   <BaseCard class="chart-card" :title="$t('dashboard.charts.temperatureTrend')">
     <template #actions>
-      <el-button text type="primary" size="small" class="card-action-button" @click="$emit('refresh')">
-        <el-icon><Refresh /></el-icon>
+      <a-button type="text" size="small" class="card-action-button" @click="$emit('refresh')">
+        <span class="pw-icon"><Refresh /></span>
         {{ $t('common.refresh') }}
-      </el-button>
+      </a-button>
     </template>
     <div ref="chartRef" class="chart-container" style="height: 320px;"></div>
   </BaseCard>

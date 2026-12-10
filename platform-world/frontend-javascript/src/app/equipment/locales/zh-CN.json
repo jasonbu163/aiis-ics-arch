@@ -5,7 +5,6 @@
   "temperature": "温控工艺",
   "observation": {
     "autoRefresh": "自动刷新",
-    "restoreDefault": "恢复默认",
     "showCardTimes": "展开{card}的采集时间",
     "hideCardTimes": "收起{card}的采集时间",
     "noSources": "暂无可访问的设备或来源",
@@ -56,6 +55,8 @@
     "retry": "重试",
     "metricConfig": "指标设置",
     "slotConfig": "槽位设置",
+    "addCard": "新增卡片",
+    "editCard": "编辑卡片",
     "cardConfig": "卡片设置",
     "curveConfig": "曲线设置",
     "snapshots": "实时快照",

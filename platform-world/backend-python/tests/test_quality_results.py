@@ -2,6 +2,7 @@
 
 from common.project_paths import repository_root
 import asyncio
+from datetime import datetime, timedelta
 import json
 from pathlib import Path
 
@@ -14,11 +15,13 @@ from alembic.script import ScriptDirectory
 from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 import pytest
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
+from sqlalchemy.dialects.mysql import dialect as mysql_dialect
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.quality.models import QualityDefectRecord, QualityInspection, QualitySPCMeasurement
+from app.quality.models.results import QualityResult
 from core.deps import get_current_user
 from core.registrar import create_app
 from database import Base, get_db
@@ -391,10 +394,106 @@ async def test_legacy_quality_routes_retire_without_changing_old_storage_or_spc(
 
 
 @pytest.mark.asyncio
+async def test_pw_created_time_ranges(client, built):
+    http, engine, identity = client
+    start = datetime.fromisoformat('2026-12-09T09:00:00+08:00')
+    end = datetime.fromisoformat('2026-12-09T10:00:00+08:00')
+    tick = timedelta(microseconds=1)
+    timestamps = [start - tick, start, end - tick, end, end, end + tick,
+                  end + timedelta(microseconds=500_000), end]
+    with engine.begin() as connection:
+        connection.execute(QualityResult.__table__.insert(), [
+            {'id': row_id, 'task_no': f'PW-TIME-{row_id}', 'target_key': 'PW' if row_id < 8 else 'OTHER',
+             'items': {}, 'created_at': timestamp, 'updated_at': timestamp}
+            for row_id, timestamp in enumerate(timestamps, 1)
+        ])
+
+    async def page_ids(expected, path=WEB + '/results', **query):
+        result = data(await http.get(path, params={'targetKey': 'PW', **query}))
+        assert [item['id'] for item in result['items']] == list(map(str, expected))
+        assert result['total'] == len(expected)
+        assert ('fields' in result) is (path != PUB)
+        return result
+
+    bounds = {'createdFrom': start.isoformat(), 'createdTo': end.isoformat()}
+    point = dict.fromkeys(bounds, end.isoformat())
+    reverse = {'createdFrom': '2026-12-09T02:00:00Z', 'createdTo': start.isoformat()}
+    await page_ids([3, 2], **bounds)
+    await page_ids([3, 2], **bounds, endInclusive='false')
+    closed = await page_ids([5, 4, 3, 2], **bounds, endInclusive='true')
+    assert closed['items'][0]['createdAt'] == end.isoformat()
+    for flag in ({}, {'endInclusive': 'true'}):
+        await page_ids([7, 6, 5, 4], createdFrom=end.isoformat(),
+                       createdTo=(end + timedelta(seconds=1)).isoformat(), **flag)
+    await page_ids([5, 4], **point, endInclusive='true')
+    await page_ids([5, 4], **{**point, 'createdFrom': '2026-12-09T02:00:00Z'}, endInclusive='true')
+    await page_ids([], **dict.fromkeys(bounds, (end + 2 * tick).isoformat()), endInclusive='true')
+    for query in (point, reverse):
+        for flag in ({}, {'endInclusive': 'false'}):
+            rejects(await http.get(WEB + '/results', params=query | flag), 422, 'invalid_request')
+        rejects(await http.get(PUB, params=query), 422, 'invalid_request')
+    invalid = await http.get(WEB + '/results', params=reverse | {'endInclusive': 'true'})
+    rejects(invalid, 422, 'invalid_request')
+    assert invalid.json()['details']['reason'] == 'value_error'
+
+    for flag in ({}, {'endInclusive': 'false'}, {'endInclusive': 'true'}):
+        await page_ids([7, 6, 5, 4], createdFrom=end.isoformat(), **flag)
+        await page_ids([7, 6, 5, 4, 3, 2, 1], **flag)
+    await page_ids([3, 2, 1], createdTo=end.isoformat())
+    await page_ids([3, 2, 1], createdTo=end.isoformat(), endInclusive='false')
+    await page_ids([5, 4, 3, 2, 1], createdTo='2026-12-09T02:00:00Z', endInclusive='true')
+    await page_ids([6, 5, 4, 3, 2], **{**bounds, 'createdTo': (end + tick).isoformat()}, endInclusive='true')
+
+    await page_ids([3, 2], path=PUB, **bounds)
+    invalid = await http.get(PUB, params={**bounds, 'endInclusive': 'true'})
+    rejects(invalid, 422, 'invalid_request')
+    assert invalid.json()['details'] == {'field': 'endInclusive', 'reason': 'extra_forbidden'}
+    for key, value in [('endInclusive', 'invalid'), ('createdTo', '2026-12-09T10:00:00'),
+                       ('createdTo', '2026-12-09T10:00:00.0000001+08:00'), ('createdTo', '')]:
+        invalid = await http.get(WEB + '/results', params={key: value})
+        rejects(invalid, 422, 'invalid_request')
+        assert invalid.json()['details']['field'] == key
+    for page, row_id in enumerate([5, 4, 3, 2], 1):
+        result = data(await http.get(WEB + '/results', params={**bounds, 'endInclusive': 'true',
+                                                              'targetKey': 'PW', 'page': page, 'pageSize': 1}))
+        assert [item['id'] for item in result['items']] == [str(row_id)]
+        assert (result['total'], result['totalPages'], result['page'], result['pageSize']) == (4, 4, page, 1)
+
+    def capture(execution):
+        compiled = execution.statement.compile(dialect=mysql_dialect())
+        if 'quality_main.created_at >=' in str(compiled):
+            statements.append(compiled)
+
+    statements = []
+    event.listen(Session, 'do_orm_execute', capture)
+    try:
+        for flag, operator, expected in [('false', '<', [5, 4, 3, 2]), ('true', '<=', [6, 5, 4, 3, 2])]:
+            statements.clear()
+            await page_ids(expected, **{**bounds, 'createdTo': (end + tick).isoformat()}, endInclusive=flag)
+            assert len(statements) == 2 and 'count(' in str(statements[0]) and 'LIMIT' in str(statements[1])
+            for compiled in statements:
+                assert f'quality_main.created_at {operator} %s' in str(compiled)
+                bound = [compiled.binds[name].type.dialect_impl(compiled.dialect).bind_processor(compiled.dialect)(value)
+                         for name, value in compiled.params.items() if isinstance(value, datetime)]
+                assert bound == [start.replace(tzinfo=None), (end + tick).replace(tzinfo=None)]
+    finally:
+        event.remove(Session, 'do_orm_execute', capture)
+
+    _, app, _ = built
+    identity.role = 'operator'
+    app.state.role_api_permissions['operator'] = ()
+    rejects(await http.get(WEB + '/results', params=point | {'endInclusive': 'true'}), 403, 'forbidden')
+    identity.role = None
+    anonymous = http.build_request('GET', WEB + '/results', params=point | {'endInclusive': 'true'})
+    del anonymous.headers['Authorization']
+    rejects(await http.send(anonymous), 401, 'unauthenticated')
+
+
+@pytest.mark.asyncio
 async def test_published_contract_matches_routes_and_examples(client):
     http, _, _ = client
     contract = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/quality-results-v1"
-    published = json.loads((contract / "openapi.json").read_text())
+    published = json.loads((contract / 'openapi-pw-time-ranges-r1.json').read_text())
     source = (await http.get("/openapi.json")).json()
     assert len(published["paths"]) == 8
     assert sum(map(len, published["paths"].values())) == 10
@@ -402,6 +501,12 @@ async def test_published_contract_matches_routes_and_examples(client):
         assert item == source["paths"][path]
     for category, entries in published["components"].items():
         assert all(schema == source["components"][category][key] for key, schema in entries.items())
+    params = published['paths'][WEB + '/results']['get']['parameters']
+    [flag] = [p for p in params if p['name'] == 'endInclusive']
+    assert flag['in'] == 'query' and flag['required'] is False and flag['description']
+    assert flag['schema']['type'] == 'boolean' and flag['schema']['default'] is False
+    params.remove(flag)
+    assert published == json.loads((contract / 'openapi.json').read_text())
     for request in json.loads((contract / "examples/requests.json").read_text())["requests"]:
         response = await http.request(request["method"], request["path"], params=request.get("query"), json=request.get("body"))
         data(response, request.get("expectedStatus", 200))

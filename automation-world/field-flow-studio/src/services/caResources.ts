@@ -1,5 +1,6 @@
 /** 本机逻辑资源、来源点表和绑定 IPC。 */
 import { invoke } from '@tauri-apps/api/core'
+import type { Kind } from './caFlow'
 export interface PlcTarget {host:string; port:number; rack:number; slot:number; local_tsap?:number; remote_tsap?:number}
 export interface Point {id:string; name:string; data_type:string; byte_offset:number; bit?:number; source_enabled:boolean; source_path?:string; display_name?:string; display_names?:Record<string,string>; description?:string}
 export interface Catalog {
@@ -10,6 +11,12 @@ export interface Catalog {
 }
 export interface Plc {id:string; catalog:Catalog; file_sha256:string; binding:PlcTarget|null; point_aliases:Record<string,string>}
 export interface Resources { plcs:Plc[]; http:{id:string; base_url:string; header_names:string[]}[]; fake:boolean }
+export function pointKind(type: string): Kind | null {
+  if (type==='INT') return 'int16'
+  if (type==='BOOL') return 'boolean'
+  if (type==='REAL') return 'real'
+  return type.startsWith('STRING[') ? 'string' : null
+}
 interface BlockSnapshot {number:number; name:string; size_bytes:number; source_enabled:boolean|null}
 interface CatalogDiff {
   added:string[];

@@ -16,41 +16,33 @@
     <BaseCard class="efficiency-workspace-card" :title="$t('performance.modules.efficiency')" body-class="efficiency-workspace-body">
       <template #actions>
         <ActionButton variant="primary" @click="handleExport">
-          <el-icon><Download /></el-icon>
+          <span class="pw-icon"><Download /></span>
           {{ $t('performance.efficiency.exportReport') }}
         </ActionButton>
       </template>
 
-      <el-form :model="searchForm" class="filter-form" label-position="top">
-        <el-form-item :label="$t('performance.common.dateRange')">
-          <el-date-picker
-            v-model="searchForm.dateRange"
-            type="daterange"
-            :range-separator="$t('performance.common.to')"
-            :start-placeholder="$t('performance.common.startDate')"
-            :end-placeholder="$t('performance.common.endDate')"
-            value-format="YYYY-MM-DD"
-            :shortcuts="dateShortcuts"
-          />
-        </el-form-item>
-        <el-form-item :label="$t('performance.common.shift')">
-          <el-select v-model="searchForm.shift" :placeholder="$t('common.all')" clearable>
-            <el-option :label="$t('performance.common.dayShift')" value="dayShift" />
-            <el-option :label="$t('performance.common.middleShift')" value="middleShift" />
-            <el-option :label="$t('performance.common.nightShift')" value="nightShift" />
-          </el-select>
-        </el-form-item>
-        <el-form-item class="filter-actions">
+      <a-form :model="searchForm" class="filter-form" layout="vertical">
+        <a-form-item :label="$t('performance.common.dateRange')">
+          <a-range-picker value-format="YYYY-MM-DD" v-model:value="searchForm.dateRange" :placeholder="[$t('performance.common.startDate'), $t('performance.common.endDate')]" :separator="$t('performance.common.to')" />
+        </a-form-item>
+        <a-form-item :label="$t('performance.common.shift')">
+          <a-select :placeholder="$t('common.all')" v-model:value="searchForm.shift" allow-clear>
+            <a-select-option value="dayShift">{{ $t('performance.common.dayShift') }}</a-select-option>
+            <a-select-option value="middleShift">{{ $t('performance.common.middleShift') }}</a-select-option>
+            <a-select-option value="nightShift">{{ $t('performance.common.nightShift') }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item class="filter-actions">
           <ActionButton variant="primary" @click="handleSearch">
-            <el-icon><Search /></el-icon>
+            <span class="pw-icon"><Search /></span>
             {{ $t('common.search') }}
           </ActionButton>
           <ActionButton @click="handleReset">
-            <el-icon><Refresh /></el-icon>
+            <span class="pw-icon"><Refresh /></span>
             {{ $t('common.reset') }}
           </ActionButton>
-        </el-form-item>
-      </el-form>
+        </a-form-item>
+      </a-form>
 
       <div class="efficiency-results-section">
         <div class="efficiency-export-area">
@@ -65,9 +57,9 @@
               align="start"
             >
               <template #icon>
-                <el-icon>
+                <span class="pw-icon">
                   <component :is="metric.icon" />
-                </el-icon>
+                </span>
               </template>
             </MetricCard>
           </div>
@@ -80,13 +72,9 @@
                     <h4>{{ factor.title }}</h4>
                     <p>{{ factor.description }}</p>
                   </div>
-                  <el-tag :type="getTagType(factor.value)" size="small">{{ factor.value }}%</el-tag>
+                  <a-tag :color="getTagType(factor.value)">{{ factor.value }}%</a-tag>
                 </header>
-                <el-progress
-                  :percentage="factor.value"
-                  :color="getProgressColor(factor.value)"
-                  :stroke-width="10"
-                />
+                <a-progress :stroke-width="10" :percent="factor.value" :stroke-color="getProgressColor(factor.value)" />
                 <div class="factor-detail">
                   <div v-for="detail in factor.details" :key="detail.label" class="detail-row">
                     <span>{{ detail.label }}</span>
@@ -97,79 +85,63 @@
             </div>
           </BaseCard>
 
-          <el-row :gutter="20" class="chart-row">
-            <el-col :xs="24" :lg="16">
+          <a-row :gutter="20" class="chart-row">
+            <a-col :xs="24" :lg="16">
               <BaseCard :title="$t('performance.efficiency.oeeTrend')">
                 <div ref="oeeTrendChart" class="chart-canvas"></div>
               </BaseCard>
-            </el-col>
-            <el-col :xs="24" :lg="8">
+            </a-col>
+            <a-col :xs="24" :lg="8">
               <BaseCard :title="$t('performance.efficiency.downtimeAnalysis')">
                 <div ref="downtimeChart" class="chart-canvas"></div>
               </BaseCard>
-            </el-col>
-          </el-row>
+            </a-col>
+          </a-row>
 
           <BaseCard class="list-card" :title="$t('performance.efficiency.detailedData')">
             <template #actions>
-              <el-radio-group v-model="tableType" size="small" class="card-action-segmented">
-                <el-radio-button label="daily">{{ $t('performance.common.daily') }}</el-radio-button>
-                <el-radio-button label="shift">{{ $t('performance.common.shift') }}</el-radio-button>
-              </el-radio-group>
+              <a-radio-group size="small" class="card-action-segmented" v-model:value="tableType">
+                <a-radio-button value="daily">{{ $t('performance.common.daily') }}</a-radio-button>
+                <a-radio-button value="shift">{{ $t('performance.common.shift') }}</a-radio-button>
+              </a-radio-group>
             </template>
 
             <div class="table-scroll">
-              <el-table
-                :data="tableData"
-                v-loading="loading"
-                border
-                stripe
-                class="vibe-table efficiency-table"
-                max-height="420"
-              >
-                <el-table-column prop="date" :label="$t('performance.common.date')" width="130" fixed />
-                <el-table-column v-if="tableType === 'shift'" prop="shift" :label="$t('performance.common.shift')" width="110">
-                  <template #default="{ row }">
+              <a-table class="vibe-table efficiency-table pw-table-striped" :data-source="tableData" bordered :scroll="{ x: &quot;max-content&quot;, y: &quot;420&quot; }" :loading="loading" :pagination="false">
+                <a-table-column fixed :title="$t('performance.common.date')" data-index="date" :width="130" />
+                <a-table-column v-if="tableType === 'shift'" :title="$t('performance.common.shift')" data-index="shift" :width="110">
+                  <template #default="{ record: row }">
                     {{ formatShift(row.shift) }}
                   </template>
-                </el-table-column>
-                <el-table-column prop="plannedTime" :label="`${$t('performance.efficiency.factors.plannedTime')}(${$t('common.unit.hour')})`" min-width="150" align="right" />
-                <el-table-column prop="runningTime" :label="`${$t('performance.efficiency.runningTime')}(${$t('common.unit.hour')})`" min-width="140" align="right" />
-                <el-table-column prop="downtime" :label="`${$t('performance.efficiency.downtime')}(${$t('common.unit.hour')})`" width="140" align="right" />
-                <el-table-column prop="processedCoils" :label="$t('performance.efficiency.processedCoils')" width="120" align="right" />
-                <el-table-column :label="$t('performance.efficiency.availability')" width="120" align="center">
-                  <template #default="{ row }">
-                    <el-tag :type="getTagType(row.availability)">{{ row.availability }}%</el-tag>
+                </a-table-column>
+                <a-table-column align="right" :title="`${$t('performance.efficiency.factors.plannedTime')}(${$t('common.unit.hour')})`" data-index="plannedTime" :width="150" :min-width="150" />
+                <a-table-column align="right" :title="`${$t('performance.efficiency.runningTime')}(${$t('common.unit.hour')})`" data-index="runningTime" :width="140" :min-width="140" />
+                <a-table-column align="right" :title="`${$t('performance.efficiency.downtime')}(${$t('common.unit.hour')})`" data-index="downtime" :width="140" />
+                <a-table-column align="right" :title="$t('performance.efficiency.processedCoils')" data-index="processedCoils" :width="120" />
+                <a-table-column align="center" :title="$t('performance.efficiency.availability')" :width="120">
+                  <template #default="{ record: row }">
+                    <a-tag :color="getTagType(row.availability)">{{ row.availability }}%</a-tag>
                   </template>
-                </el-table-column>
-                <el-table-column :label="$t('performance.efficiency.performance')" width="120" align="center">
-                  <template #default="{ row }">
-                    <el-tag :type="getTagType(row.performance)">{{ row.performance }}%</el-tag>
+                </a-table-column>
+                <a-table-column align="center" :title="$t('performance.efficiency.performance')" :width="120">
+                  <template #default="{ record: row }">
+                    <a-tag :color="getTagType(row.performance)">{{ row.performance }}%</a-tag>
                   </template>
-                </el-table-column>
-                <el-table-column :label="$t('performance.efficiency.quality')" width="120" align="center">
-                  <template #default="{ row }">
-                    <el-tag :type="getTagType(row.quality)">{{ row.quality }}%</el-tag>
+                </a-table-column>
+                <a-table-column align="center" :title="$t('performance.efficiency.quality')" :width="120">
+                  <template #default="{ record: row }">
+                    <a-tag :color="getTagType(row.quality)">{{ row.quality }}%</a-tag>
                   </template>
-                </el-table-column>
-                <el-table-column label="OEE" width="110" align="center">
-                  <template #default="{ row }">
-                    <el-tag :type="getTagType(row.oee)" effect="dark">{{ row.oee }}%</el-tag>
+                </a-table-column>
+                <a-table-column align="center" title="OEE" :width="110">
+                  <template #default="{ record: row }">
+                    <a-tag :color="getTagType(row.oee)">{{ row.oee }}%</a-tag>
                   </template>
-                </el-table-column>
-              </el-table>
+                </a-table-column>
+              </a-table>
             </div>
 
-            <el-pagination
-              v-model:current-page="pagination.currentPage"
-              v-model:page-size="pagination.pageSize"
-              :page-sizes="[10, 20, 50, 100]"
-              :total="pagination.total"
-              layout="total, sizes, prev, pager, next, jumper"
-              class="pagination"
-              @size-change="handleSizeChange"
-              @current-change="handleCurrentChange"
-            />
+            <PwPagination v-model:current-page="pagination.currentPage" v-model:page-size="pagination.pageSize" :page-sizes="[10, 20, 50, 100]" :total="pagination.total" class="pagination" @size-change="handleSizeChange" @current-change="handleCurrentChange" :show-size-changer="true" :show-quick-jumper="true" />
           </BaseCard>
         </div>
       </div>
@@ -178,10 +150,11 @@
 </template>
 
 <script setup>
+import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, ref, reactive, onMounted, nextTick, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
-import { Box, Clock, TrendCharts, Warning } from '@element-plus/icons-vue'
+import { notify } from '@/components/common/pwFeedback'
+import { InboxOutlined as Box, ClockCircleOutlined as Clock, LineChartOutlined as TrendCharts, WarningOutlined as Warning } from '@ant-design/icons-vue'
 import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import MetricCard from '@/components/common/MetricCard.vue'
@@ -490,7 +463,7 @@ const loadData = async () => {
     initDowntimeChart()
   } catch (error) {
     console.error('加载数据失败:', error)
-    ElMessage.error(t('performance.messages.loadFailed'))
+    notify.error(t('performance.messages.loadFailed'))
   } finally {
     loading.value = false
   }
@@ -740,8 +713,8 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--border-secondary);
 }
 
-.filter-form :deep(.el-date-editor),
-.filter-form :deep(.el-select) {
+.filter-form :deep(.ant-picker),
+.filter-form :deep(.ant-select) {
   width: 100%;
 }
 
@@ -750,18 +723,18 @@ onBeforeUnmount(() => {
   justify-self: end;
 }
 
-.filter-actions :deep(.el-form-item__content) {
+.filter-actions :deep(.ant-form-item-control-input-content) {
   display: flex;
   flex-wrap: nowrap;
   justify-content: flex-end;
   gap: 10px;
 }
 
-:deep(.el-form-item) {
+:deep(.ant-form-item) {
   margin-bottom: 0;
 }
 
-:deep(.el-form-item__label) {
+:deep(.ant-form-item-label) {
   margin-bottom: 8px;
   padding: 0;
   color: var(--text-secondary);
@@ -857,7 +830,7 @@ onBeforeUnmount(() => {
   margin-bottom: 0;
 }
 
-.chart-row .el-col {
+.chart-row .ant-col {
   margin-bottom: 0;
 }
 
@@ -876,8 +849,8 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 
-.efficiency-table :deep(.el-table__fixed),
-.efficiency-table :deep(.el-table-fixed-column--left) {
+.efficiency-table :deep(.ant-table-fixed),
+.efficiency-table :deep(.ant-table-fixed-column-left) {
   background: var(--table-fixed-bg) !important;
 }
 
@@ -887,7 +860,7 @@ onBeforeUnmount(() => {
   padding: 18px 24px 24px;
 }
 
-:deep(.el-progress-bar__outer) {
+:deep(.ant-progress-bar-outer) {
   background-color: var(--border-primary);
 }
 
@@ -950,18 +923,18 @@ onBeforeUnmount(() => {
     margin-right: -5px !important;
   }
 
-  .chart-row :deep(.el-col) {
+  .chart-row :deep(.ant-col) {
     padding-left: 5px !important;
     padding-right: 5px !important;
     margin-bottom: 12px;
   }
 
-  .chart-row :deep(.el-col:first-child) {
+  .chart-row :deep(.ant-col:first-child) {
     max-width: 66.6667% !important;
     flex: 0 0 66.6667% !important;
   }
 
-  .chart-row :deep(.el-col:last-child) {
+  .chart-row :deep(.ant-col:last-child) {
     max-width: 33.3333% !important;
     margin-bottom: 12px;
     flex: 0 0 33.3333% !important;
@@ -991,7 +964,7 @@ onBeforeUnmount(() => {
     overflow: visible;
   }
 
-  .list-card :deep(.el-table) {
+  .list-card :deep(.ant-table) {
     max-height: none !important;
   }
 
@@ -1015,7 +988,7 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
   }
 
-  .filter-actions :deep(.el-form-item__content) {
+  .filter-actions :deep(.ant-form-item-control-input-content) {
     justify-content: flex-start;
   }
 

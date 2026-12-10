@@ -1,58 +1,57 @@
 <!-- 按字段作用域展示单项新增和编辑表单，草稿由字段管理页面管理。 -->
 <template>
-  <el-form :model="draft" :disabled="disabled" label-position="top" class="shared-field-form" @submit.prevent>
+  <a-form :model="draft" :disabled="disabled" class="shared-field-form" @submit.prevent layout="vertical">
     <section class="field-form-section">
       <h3>{{ tr('dialog.definition') }}</h3>
       <div class="field-form-grid">
-        <el-form-item :label="tr('fieldName')"><el-input v-model="draft.name" :disabled="!isNew" maxlength="64" /></el-form-item>
-        <el-form-item :label="tr('slot')"><el-input-number v-model="draft.slotNo" :min="1" :max="100" :precision="0" :disabled="!isNew" /></el-form-item>
-        <el-form-item :label="tr('type')">
-          <el-select v-model="draft.type" :disabled="!isNew">
-            <el-option v-for="type in ['string','number','boolean']" :key="type" :value="type" :label="tr('types.' + type)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="tr('labelZh')"><el-input v-model="draft.labels['zh-CN']" maxlength="128" /></el-form-item>
-        <el-form-item :label="tr('labelEn')"><el-input v-model="draft.labels['en-US']" maxlength="128" /></el-form-item>
-        <el-form-item :label="tr('unit')"><el-input v-model="draft.unit" :disabled="!isNew" maxlength="32" /></el-form-item>
+        <a-form-item :label="tr('fieldName')"><a-input :disabled="!isNew" maxlength="64" v-model:value="draft.name" /></a-form-item>
+        <a-form-item :label="tr('slot')"><a-input-number :min="1" :max="100" :precision="0" :disabled="!isNew" v-model:value="draft.slotNo" /></a-form-item>
+        <a-form-item :label="tr('type')">
+          <a-select :disabled="!isNew" v-model:value="draft.type">
+            <a-select-option v-for="type in ['string','number','boolean']" :key="type" :value="type">{{ tr('types.' + type) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="tr('labelZh')"><a-input maxlength="128" v-model:value="draft.labels['zh-CN']" /></a-form-item>
+        <a-form-item :label="tr('labelEn')"><a-input maxlength="128" v-model:value="draft.labels['en-US']" /></a-form-item>
+        <a-form-item :label="tr('unit')"><a-input :disabled="!isNew" maxlength="32" v-model:value="draft.unit" /></a-form-item>
       </div>
     </section>
     <section v-for="group in groups" :key="group.name" class="field-form-section">
       <div class="field-form-heading">
         <h3>{{ tr('dialog.' + group.name) }}</h3>
-        <el-tooltip placement="bottom-start" :trigger="['hover', 'focus']" :trigger-keys="[]">
-          <template #content>
+        <a-tooltip placement="bottomLeft" :open="activeHelp === group.name" @open-change="activeHelp = $event ? group.name : ''" :trigger="['hover', 'focus']">
+          <template #title>
             <div class="field-form-help">
               <p v-for="hint in group.hints" :key="hint">{{ tr('fieldHelp.' + hint) }}</p>
             </div>
           </template>
-          <el-button link native-type="button" class="field-form-help-trigger"
-            :aria-label="tr('fieldHelp.label', { section: tr('dialog.' + group.name) })"
-            @click="$event.currentTarget.focus()" @keydown.esc.stop="$event.currentTarget.blur()">
-            <el-icon><QuestionFilled /></el-icon>
-          </el-button>
-        </el-tooltip>
+          <a-button class="field-form-help-trigger" :aria-label="tr('fieldHelp.label', { section: tr('dialog.' + group.name) })" @click="activeHelp = group.name" @keydown.esc.stop="activeHelp = ''" html-type="button" type="link">
+            <span class="pw-icon"><QuestionFilled /></span>
+          </a-button>
+        </a-tooltip>
       </div>
       <div class="field-form-grid">
-        <el-form-item v-if="group.name === 'usage' && settings.owners.length" :label="tr('owner')">
-          <el-select v-model="draft.performanceOwner" @change="updateFieldOwner(draft)">
-            <el-option v-for="owner in settings.owners" :key="owner" :value="owner" :label="tr('owners.' + owner)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-for="name in group.switches" :key="name">
-          <el-checkbox v-model="draft[name]" :disabled="settingDisabled(draft, name)">
+        <a-form-item v-if="group.name === 'usage' && settings.owners.length" :label="tr('owner')">
+          <a-select @change="updateFieldOwner(draft)" v-model:value="draft.performanceOwner">
+            <a-select-option v-for="owner in settings.owners" :key="owner" :value="owner">{{ tr('owners.' + owner) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item v-for="name in group.switches" :key="name">
+          <a-checkbox :disabled="settingDisabled(draft, name)" v-model:checked="draft[name]">
             {{ tr(name) }}
-          </el-checkbox>
-        </el-form-item>
-        <el-form-item v-for="name in group.orders" :key="name" :label="tr(name)">
-          <el-input-number v-model="draft[name]" :min="0" :max="65535" :precision="0" :value-on-clear="null" :placeholder="tr('slotDefault')" />
-        </el-form-item>
+          </a-checkbox>
+        </a-form-item>
+        <a-form-item v-for="name in group.orders" :key="name" :label="tr(name)">
+          <a-input-number :min="0" :max="65535" :precision="0" :placeholder="tr('slotDefault')" v-model:value="draft[name]" />
+        </a-form-item>
       </div>
     </section>
-  </el-form>
+  </a-form>
 </template>
 
 <script setup>
-import { QuestionFilled } from '@element-plus/icons-vue'
+import { ref } from 'vue'
+import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
 import { fieldSettings, settingDisabled, updateFieldOwner } from '../../components/fieldSettings'
 
 const props = defineProps({ tr: { type: Function, required: true }, kind: { type: String, default: 'shared' }, isNew: Boolean, disabled: Boolean })
@@ -73,6 +72,7 @@ const groups = [
     return { name: module, switches: settings.switches.filter(name => name.startsWith(module)), orders: [order], hints: [module, 'order'] }
   })
 ]
+const activeHelp = ref('')
 </script>
 
 <style scoped>
@@ -81,14 +81,14 @@ const groups = [
 .field-form-section h3 { margin: 0 0 12px; color: var(--text-primary); font-size: 14px; font-weight: 590; }
 .field-form-heading { display: flex; align-items: center; gap: 4px; margin-bottom: 12px; }
 .field-form-heading h3 { margin: 0; }
-.field-form-help-trigger.el-button { width: 24px; height: 24px; flex: 0 0 auto; font-size: 16px; }
+.field-form-help-trigger.ant-btn { width: 24px; height: 24px; flex: 0 0 auto; font-size: 16px; }
 .field-form-help { max-width: min(340px, calc(100vw - 56px)); white-space: normal; overflow-wrap: anywhere; }
 .field-form-help p { margin: 0; }
 .field-form-help p + p { margin-top: 6px; }
 .field-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
-.field-form-grid :deep(.el-form-item) { min-width: 0; margin-bottom: 0; }
-.field-form-grid :deep(.el-form-item__label) { height: auto; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
-.field-form-grid :deep(.el-input-number), .field-form-grid :deep(.el-select) { width: 100%; }
-.field-form-grid :deep(.el-checkbox), .field-form-grid :deep(.el-checkbox__label) { height: auto; white-space: normal; }
+.field-form-grid :deep(.ant-form-item) { min-width: 0; margin-bottom: 0; }
+.field-form-grid :deep(.ant-form-item-label) { height: auto; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+.field-form-grid :deep(.ant-input-number), .field-form-grid :deep(.ant-select) { width: 100%; }
+.field-form-grid :deep(.ant-checkbox-wrapper), .field-form-grid :deep(.ant-checkbox-label) { height: auto; white-space: normal; }
 @media (max-width: 520px) { .field-form-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

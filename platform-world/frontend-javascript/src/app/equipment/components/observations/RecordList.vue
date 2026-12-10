@@ -4,89 +4,94 @@
     <template #actions>
       <div class="table-actions">
         <ActionButton :disabled="columnSaving" @click="openColumnSettings">{{ tr('columnSettings') }}</ActionButton>
-        <el-tooltip :content="tr('resetWidths')" placement="top">
-          <ActionButton @click="columns.reset">{{ tr('resetWidthsButton') }}</ActionButton>
-        </el-tooltip>
       </div>
     </template>
-    <form class="record-toolbar" @submit.prevent="search">
-      <label>{{ tr('deviceOrSource') }}
-        <el-select v-model="filters.equipmentId" clearable :placeholder="tr('allConfigs')" filterable>
-          <el-option v-for="device in devices" :key="device.equipmentId" :value="device.equipmentId"
-            :label="recordSourceLabel(device, locale.startsWith('en') ? device.nameEn : device.nameZh)" />
-        </el-select>
+    <form class="record-toolbar pw-card-tools" @submit.prevent="search">
+      <label class="pw-card-tool-field">
+        <span class="pw-card-tool-label">{{ tr('deviceOrSource') }}</span>
+        <a-select :placeholder="tr('allConfigs')" v-model:value="filters.equipmentId" allow-clear show-search option-filter-prop="label">
+          <a-select-option v-for="device in devices" :key="device.equipmentId" :value="device.equipmentId" :label="recordSourceLabel(device, locale.startsWith('en') ? device.nameEn : device.nameZh)">{{ recordSourceLabel(device, locale.startsWith('en') ? device.nameEn : device.nameZh) }}</a-select-option>
+        </a-select>
       </label>
-      <label>{{ tr('group') }} <el-input v-model="filters.groupKey" clearable /></label>
-      <label>{{ tr('taskNo') }} <el-input v-model="filters.taskNo" clearable /></label>
-      <label v-if="isHistory" class="record-toolbar__range">{{ tr('sampledAt') }}
-        <el-date-picker v-model="range" type="datetimerange" value-format="YYYY-MM-DD HH:mm:ss"
-          format="YYYY-MM-DD HH:mm:ss" :range-separator="'–'" />
+      <label class="pw-card-tool-field">
+        <span class="pw-card-tool-label">{{ tr('group') }}</span>
+        <a-input v-model:value="filters.groupKey" allow-clear />
       </label>
-      <div class="table-actions">
-        <ActionButton variant="primary" native-type="submit">{{ tr('search') }}</ActionButton>
-        <ActionButton @click="resetFilters">{{ t('common.reset') }}</ActionButton>
+      <label class="pw-card-tool-field">
+        <span class="pw-card-tool-label">{{ tr('taskNo') }}</span>
+        <a-input v-model:value="filters.taskNo" allow-clear />
+      </label>
+      <div class="record-filter-tail" :class="{ 'record-filter-tail--history': isHistory }">
+        <label v-if="isHistory" class="record-toolbar__range pw-card-tool-field">
+          <span class="pw-card-tool-label">{{ tr('sampledAt') }}</span>
+          <a-range-picker value-format="YYYY-MM-DD HH:mm:ss" format="YYYY-MM-DD HH:mm:ss" v-model:value="range"
+            :show-time="true" :separator="'–'" :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]" />
+        </label>
+        <div class="record-filter-actions pw-card-tool-field">
+          <div class="table-actions">
+            <ActionButton variant="primary" native-type="submit">{{ tr('search') }}</ActionButton>
+            <ActionButton @click="resetFilters">{{ t('common.reset') }}</ActionButton>
+          </div>
+        </div>
       </div>
     </form>
-    <el-alert v-if="failed || columnFailed" :title="t('equipment.observation.loadFailed')" type="error" show-icon :closable="false" />
-    <el-table :key="columns.version.value" v-loading="loading" :data="items" border scrollbar-always-on
-      @header-dragend="(...args) => resizeFlexibleColumn(columns, ...args)">
-      <el-table-column prop="id" :label="t('equipment.observation.recordId')" :min-width="columns.widths.id" />
-      <el-table-column prop="taskNo" :label="t('equipment.observation.taskNo')" :min-width="columns.widths.taskNo" />
-      <el-table-column prop="equipmentId" :label="t('equipment.observation.deviceOrSource')" :min-width="columns.widths.equipmentId">
-        <template #default="{ row }">{{ recordSourceLabel(row, row.equipmentId) }}</template>
-      </el-table-column>
-      <el-table-column prop="groupKeys" :label="t('equipment.observation.group')" :min-width="columns.widths.groupKeys">
-        <template #default="{ row }">{{ row.groupKeys?.join(', ') || '—' }}</template>
-      </el-table-column>
-      <el-table-column prop="observedAt" :label="t('equipment.observation.sampledAt')" :min-width="columns.widths.observedAt">
-        <template #default="{ row }">{{ formatShanghaiDateTime(row.observedAt) }}</template>
-      </el-table-column>
-      <el-table-column prop="quality" :label="t('equipment.observation.quality')" :min-width="columns.widths.quality">
-        <template #default="{ row }">{{ qualityLabel(row.quality) }}</template>
-      </el-table-column>
-      <el-table-column v-if="isHistory" prop="reviewMark" :label="t('equipment.observation.reviewMark')" :min-width="columns.widths.reviewMark">
-        <template #default="{ row }">{{ reviewLabel(row.reviewMark) }}</template>
-      </el-table-column>
-      <el-table-column v-for="field in visibleColumns" :key="field.metricKey" :prop="metricField(field.metricKey)"
-        :label="metricTitle(field)" :min-width="columns.widths[metricField(field.metricKey)]">
-        <template #default="{ row }">{{ metricValue(row, field.metricKey) }}</template>
-      </el-table-column>
-      <TableActionColumn :label="tr('actions')">
-        <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="open(row.id)">{{ t('equipment.observation.detail') }}</ActionButton></div></template>
-      </TableActionColumn>
-    </el-table>
-    <el-pagination class="record-pagination" :current-page="page" :page-size="pageSize" :total="total"
-      :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next"
-      @update:current-page="changePage" @update:page-size="changePageSize" />
-    <el-dialog v-model="columnDialog" :title="tr('columnSettings')" class="standard-form-dialog record-column-dialog"
-      :show-close="false" :close-on-click-modal="false" :close-on-press-escape="!columnSaving" width="min(760px, 94vw)">
-      <template #header="{ titleId }">
+    <div class="pw-list-toolbar">
+      <a-tooltip placement="top" :title="tr('resetWidths')">
+        <ActionButton size="small" @click="columns.reset">{{ tr('resetWidthsButton') }}</ActionButton>
+      </a-tooltip>
+    </div>
+    <a-alert v-if="failed || columnFailed" type="error" show-icon :closable="false" :message="t('equipment.observation.loadFailed')" />
+    <a-table ref="tableRef" :key="columns.version.value" :data-source="items" bordered :scroll="{ x: tableWidth }" :loading="loading" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+      <a-table-column :min-width="fixedColumns.id.minWidth" :title="t('equipment.observation.recordId')" data-index="id" :width="columns.widths.id" :resizable="true" />
+      <a-table-column :min-width="fixedColumns.taskNo.minWidth" :title="t('equipment.observation.taskNo')" data-index="taskNo" :width="columns.widths.taskNo" :resizable="true" />
+      <a-table-column :min-width="fixedColumns.equipmentId.minWidth" :title="t('equipment.observation.deviceOrSource')" data-index="equipmentId" :width="columnWidth('equipmentId')" :resizable="true">
+        <template #default="{ record: row }">{{ recordSourceLabel(row, row.equipmentId) }}</template>
+      </a-table-column>
+      <a-table-column :min-width="fixedColumns.groupKeys.minWidth" :title="t('equipment.observation.group')" data-index="groupKeys" :width="columnWidth('groupKeys')" :resizable="true">
+        <template #default="{ record: row }">{{ row.groupKeys?.join(', ') || '—' }}</template>
+      </a-table-column>
+      <a-table-column :min-width="fixedColumns.observedAt.minWidth" :title="t('equipment.observation.sampledAt')" data-index="observedAt" :width="columns.widths.observedAt" :resizable="true">
+        <template #default="{ record: row }">{{ formatShanghaiDateTime(row.observedAt) }}</template>
+      </a-table-column>
+      <a-table-column :min-width="fixedColumns.quality.minWidth" :title="t('equipment.observation.quality')" data-index="quality" :width="columns.widths.quality" :resizable="true">
+        <template #default="{ record: row }">{{ qualityLabel(row.quality) }}</template>
+      </a-table-column>
+      <a-table-column v-if="isHistory" :min-width="fixedColumns.reviewMark.minWidth" :title="t('equipment.observation.reviewMark')" data-index="reviewMark" :width="columns.widths.reviewMark" :resizable="true">
+        <template #default="{ record: row }">{{ reviewLabel(row.reviewMark) }}</template>
+      </a-table-column>
+      <a-table-column v-for="field in visibleColumns" :key="field.metricKey" :min-width="metricColumnDefaults.minWidth" :title="metricTitle(field)" :data-index="metricField(field.metricKey)" :width="columns.widths[metricField(field.metricKey)]" :resizable="true">
+        <template #default="{ record: row }">{{ metricValue(row, field.metricKey) }}</template>
+      </a-table-column>
+      <a-table-column :title="tr('actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+        <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell"><div class="row-actions"><ActionButton size="small" variant="secondary" @click="open(row.id, $event)">{{ t('equipment.observation.detail') }}</ActionButton></div></div></template>
+      </a-table-column>
+    </a-table>
+    <PwPagination :current-page="page" :page-size="pageSize" :total="total" :page-sizes="[10, 20, 50, 100]" @update:current-page="changePage" @update:page-size="changePageSize" :show-size-changer="true" :show-quick-jumper="false" />
+    <a-modal class="standard-form-dialog record-column-dialog" width="min(760px, 94vw)" :open="columnDialog" :mask-closable="!columnSaving" :keyboard="!columnSaving" :closable="false" centered @cancel="columnDialog = false">
+      <template #title>
         <div class="record-dialog-title">
-          <h2 :id="titleId" class="el-dialog__title">{{ tr('columnSettings') }}</h2>
-          <el-tooltip :content="tr('columnSettingsHint')" placement="top">
+          <h2 class="pw-dialog-heading">{{ tr('columnSettings') }}</h2>
+          <a-tooltip placement="top" :title="tr('columnSettingsHint')">
             <button type="button" class="record-dialog-help" :aria-label="tr('columnSettingsHint')">
-              <el-icon><QuestionFilled /></el-icon>
+              <span class="pw-icon"><QuestionFilled /></span>
             </button>
-          </el-tooltip>
+          </a-tooltip>
         </div>
-        <el-tooltip :content="tr('resetWidths')" placement="top">
-          <ActionButton @click="columnWidths.reset">{{ tr('resetWidthsButton') }}</ActionButton>
-        </el-tooltip>
       </template>
       <form class="record-toolbar column-toolbar" @submit.prevent="searchColumnSettings">
         <label>{{ tr('group') }}
-          <el-select v-model="columnFilters.group" :placeholder="tr('allConfigs')" clearable filterable>
-            <el-option v-for="group in columnGroups" :key="group" :value="group" :label="group" />
-          </el-select>
+          <a-select :placeholder="tr('allConfigs')" v-model:value="columnFilters.group" allow-clear show-search option-filter-prop="label">
+            <a-select-option v-for="group in columnGroups" :key="group" :value="group" :label="group">{{ group }}</a-select-option>
+          </a-select>
         </label>
         <label>{{ tr('columnVisible') }}
-          <el-select v-model="columnFilters.visibility" :placeholder="tr('allConfigs')" clearable>
-            <el-option value="shown" :label="tr('yes')" />
-            <el-option value="hidden" :label="tr('no')" />
-          </el-select>
+          <a-select :placeholder="tr('allConfigs')" v-model:value="columnFilters.visibility" allow-clear>
+            <a-select-option value="shown">{{ tr('yes') }}</a-select-option>
+            <a-select-option value="hidden">{{ tr('no') }}</a-select-option>
+          </a-select>
         </label>
         <label class="record-toolbar__keyword">{{ tr('configKeyword') }}
-          <el-input v-model="columnFilters.keyword" :placeholder="tr('columnKeywordPlaceholder')" clearable />
+          <a-input :placeholder="tr('columnKeywordPlaceholder')" v-model:value="columnFilters.keyword" allow-clear />
         </label>
         <div class="table-actions">
           <ActionButton variant="primary" native-type="submit">{{ tr('search') }}</ActionButton>
@@ -94,31 +99,31 @@
         </div>
       </form>
       <div class="column-table-section">
-        <el-alert v-if="columnSaveFailures.length" type="error" :closable="false" show-icon
-          :title="tr('columnSaveFailed', { fields: columnSaveFailures.join(', ') })" />
-        <el-table :key="columnWidths.version.value" :data="columnPageRows"
-          :empty-text="tr(listColumns.length ? 'noMatchingConfigs' : 'empty')" row-key="metricKey" border scrollbar-always-on
-          @header-dragend="columnWidths.onHeaderDragEnd">
-          <el-table-column prop="metricKey" :label="tr('key')" :min-width="columnWidths.widths.metricKey">
-            <template #default="{ row }"><strong>{{ metricTitle(row) }}</strong><br><small>{{ row.groupKey }} · {{ row.metricKey }}</small></template>
-          </el-table-column>
-          <el-table-column prop="enabled" :label="tr('writeEnabled')" :width="columnWidths.widths.enabled" :min-width="100">
-            <template #default="{ row }">{{ tr(row.enabled ? 'yes' : 'no') }}</template>
-          </el-table-column>
-          <el-table-column prop="listVisible" :label="tr('columnVisible')" :width="columnWidths.widths.listVisible" :min-width="95">
-            <template #default="{ row }">
-              <el-switch v-model="row.listVisible" :disabled="columnSaving" :aria-label="metricTitle(row) + ' · ' + tr('columnVisible')" />
+        <a-alert v-if="columnSaveFailures.length" type="error" :closable="false" show-icon :message="tr('columnSaveFailed', { fields: columnSaveFailures.join(', ') })" />
+        <div class="pw-list-toolbar">
+          <a-tooltip placement="top" :title="tr('resetWidths')">
+            <ActionButton size="small" @click="columnWidths.reset">{{ tr('resetWidthsButton') }}</ActionButton>
+          </a-tooltip>
+        </div>
+        <a-table :key="columnWidths.version.value" row-key="metricKey" :data-source="columnPageRows" bordered :locale="{ emptyText: tr(listColumns.length ? 'noMatchingConfigs' : 'empty') }" :scroll="{ x: &quot;max-content&quot; }" :pagination="false" @resize-column="(width, column) => columnWidths.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+          <a-table-column :min-width="columnWidthDefaults.metricKey.minWidth" :title="tr('key')" data-index="metricKey" :width="columnWidths.widths.metricKey" :resizable="true">
+            <template #default="{ record: row }"><strong>{{ metricTitle(row) }}</strong><br><small>{{ row.groupKey }} · {{ row.metricKey }}</small></template>
+          </a-table-column>
+          <a-table-column :width="columnWidths.widths.enabled" :min-width="100" :title="tr('writeEnabled')" data-index="enabled" :resizable="true">
+            <template #default="{ record: row }">{{ tr(row.enabled ? 'yes' : 'no') }}</template>
+          </a-table-column>
+          <a-table-column :width="columnWidths.widths.listVisible" :min-width="95" :title="tr('columnVisible')" data-index="listVisible" :resizable="true">
+            <template #default="{ record: row }">
+              <a-switch :disabled="columnSaving" :aria-label="metricTitle(row) + ' · ' + tr('columnVisible')" v-model:checked="row.listVisible" />
             </template>
-          </el-table-column>
-          <el-table-column prop="listOrder" :label="tr('columnOrder')" :width="columnWidths.widths.listOrder" :min-width="176">
-            <template #default="{ row }">
-              <el-input-number class="column-order-input" :model-value="row.listOrder" :min="0" :max="2147483647" :precision="0" :disabled="columnSaving"
-                :aria-label="metricTitle(row) + ' · ' + tr('columnOrder')" @change="row.listOrder = $event ?? null" />
+          </a-table-column>
+          <a-table-column :width="columnWidths.widths.listOrder" :min-width="176" :title="tr('columnOrder')" data-index="listOrder" :resizable="true">
+            <template #default="{ record: row }">
+              <a-input-number class="column-order-input" :min="0" :max="2147483647" :precision="0" :disabled="columnSaving" :aria-label="metricTitle(row) + ' · ' + tr('columnOrder')" @change="row.listOrder = $event ?? null" :value="row.listOrder" />
             </template>
-          </el-table-column>
-        </el-table>
-        <el-pagination v-model:current-page="columnPage" :page-size="columnPageSize" :total="filteredColumns.length"
-          layout="total, prev, pager, next" :pager-count="5" />
+          </a-table-column>
+        </a-table>
+        <PwPagination v-model:current-page="columnPage" :page-size="columnPageSize" :total="filteredColumns.length" :show-size-changer="false" :show-quick-jumper="false" />
       </div>
       <template #footer>
         <div class="core-dialog-footer">
@@ -126,15 +131,13 @@
           <ActionButton variant="primary" :loading="columnSaving" @click="saveColumnSettings">{{ tr('save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
-    <el-dialog v-model="dialog" :title="tr(isHistory ? 'historyDetail' : 'snapshotDetail')"
-      class="standard-form-dialog record-detail-dialog" width="min(820px, 94vw)" align-center destroy-on-close
-      :show-close="false" :close-on-click-modal="false" :close-on-press-escape="!saving">
-      <template #header="{ titleId }">
-        <h2 :id="titleId" class="el-dialog__title record-detail-title">{{ tr(isHistory ? 'historyDetail' : 'snapshotDetail') }}</h2>
-        <el-tag v-if="detail" :type="detail.quality === 'good' ? 'success' : detail.quality === 'bad' ? 'danger' : 'info'">
+    </a-modal>
+    <a-modal class="standard-form-dialog record-detail-dialog" width="min(820px, 94vw)" destroy-on-close :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="dialog = false" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <template #title>
+        <h2 class="pw-dialog-heading record-detail-title">{{ tr(isHistory ? 'historyDetail' : 'snapshotDetail') }}</h2>
+        <a-tag v-if="detail" :color="detail.quality === 'good' ? 'success' : detail.quality === 'bad' ? 'error' : 'default'">
           {{ tr('quality') }} · {{ qualityLabel(detail.quality) }}
-        </el-tag>
+        </a-tag>
       </template>
       <template v-if="detail">
         <section class="record-detail-section">
@@ -148,22 +151,21 @@
           </dl>
         </section>
         <section class="record-detail-section">
-          <div class="record-detail-heading">
-            <h3>{{ tr('sampleValues') }} <small>· {{ tr('detailMetricCount', { count: detail.values?.length ?? 0 }) }}</small></h3>
-            <el-tooltip :content="tr('resetWidths')" placement="top">
+          <div class="record-detail-heading pw-list-toolbar">
+            <h3 class="pw-list-toolbar__start">{{ tr('sampleValues') }} <small>· {{ tr('detailMetricCount', { count: detail.values?.length ?? 0 }) }}</small></h3>
+            <a-tooltip placement="top" :title="tr('resetWidths')">
               <ActionButton size="small" @click="detailColumns.reset">{{ tr('resetWidthsButton') }}</ActionButton>
-            </el-tooltip>
+            </a-tooltip>
           </div>
-          <el-table :key="detailColumns.version.value" :data="detail.values" border scrollbar-always-on
-            @header-dragend="(...args) => resizeFlexibleColumn(detailColumns, ...args)">
-            <el-table-column prop="nameZh" :label="tr('detailMetric')" :min-width="detailColumns.widths.nameZh">
-              <template #default="{ row }">{{ metricTitle(row) }}</template>
-            </el-table-column>
-            <el-table-column prop="metricKey" :label="tr('key')" :min-width="detailColumns.widths.metricKey" />
-            <el-table-column prop="value" :label="tr('value')" :min-width="detailColumns.widths.value" align="right">
-              <template #default="{ row }"><strong>{{ String(row.value) }}</strong></template>
-            </el-table-column>
-          </el-table>
+          <a-table :key="detailColumns.version.value" :data-source="detail.values" bordered :scroll="{ x: &quot;max-content&quot; }" :pagination="false" @resize-column="(width, column) => detailColumns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+            <a-table-column :min-width="detailColumnsDefinitions.nameZh.minWidth" :title="tr('detailMetric')" data-index="nameZh" :width="detailColumns.widths.nameZh" :resizable="true">
+              <template #default="{ record: row }">{{ metricTitle(row) }}</template>
+            </a-table-column>
+            <a-table-column :min-width="detailColumnsDefinitions.metricKey.minWidth" :title="tr('key')" data-index="metricKey" :width="detailColumns.widths.metricKey" :resizable="true" />
+            <a-table-column :min-width="detailColumnsDefinitions.value.minWidth" align="right" :title="tr('value')" data-index="value" :width="detailColumns.widths.value" :resizable="true">
+              <template #default="{ record: row }"><strong>{{ String(row.value) }}</strong></template>
+            </a-table-column>
+          </a-table>
           <details class="record-detail-source">
             <summary>{{ tr('detailSource') }}</summary>
             <dl class="record-detail-facts">
@@ -176,15 +178,15 @@
         </section>
         <section class="record-detail-section">
           <h3>{{ tr('managementRecord') }}</h3>
-          <el-form label-position="top" class="dialog-form-grid record-detail-form" :class="{ 'is-history': isHistory }">
-            <el-form-item :label="tr('remark')"><el-input v-model="edit.remark" type="textarea" /></el-form-item>
-            <el-form-item v-if="isHistory" :label="tr('reviewMark')">
-              <el-select v-model="edit.reviewMark" clearable>
-                <el-option value="abnormal" :label="tr('abnormal')" />
-                <el-option value="reviewed" :label="tr('reviewed')" />
-              </el-select>
-            </el-form-item>
-          </el-form>
+          <a-form class="dialog-form-grid record-detail-form" :class="{ 'is-history': isHistory }" layout="vertical">
+            <a-form-item :label="tr('remark')"><a-textarea v-model:value="edit.remark" /></a-form-item>
+            <a-form-item v-if="isHistory" :label="tr('reviewMark')">
+              <a-select v-model:value="edit.reviewMark" allow-clear>
+                <a-select-option value="abnormal">{{ tr('abnormal') }}</a-select-option>
+                <a-select-option value="reviewed">{{ tr('reviewed') }}</a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-form>
         </section>
       </template>
       <template #footer>
@@ -193,19 +195,24 @@
           <ActionButton variant="primary" :loading="saving" @click="save">{{ tr('save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </BaseCard>
 </template>
 
 <script setup>
+import { useDialogReturnFocus } from '@/components/common/pwFeedback'
+import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { QuestionFilled } from '@element-plus/icons-vue'
+import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import { formatShanghaiDateTime, shanghaiInputToRfc3339 } from '@/utils/date'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { equipmentOptions, latestList, latestDetail, updateLatest, observationListColumns, updateBinding } from '../../api/observations'
 import { monitorOptions, historyList, historyDetail, updateHistory } from '@/app/monitor/api/observations'
 import { metricField, metricTitle as localizedMetricTitle, metricValue, sourceLabel } from './columnModel'
@@ -216,15 +223,17 @@ const { t, locale } = useI18n()
 const tr = (key, params) => t(`equipment.observation.${key}`, params)
 const fixedColumns = {
   id: { width: 100, minWidth: 80 },
-  taskNo: { width: 150, minWidth: 120 }, equipmentId: { width: 150, minWidth: 120 },
-  groupKeys: { width: 140, minWidth: 110 }, observedAt: { width: 190, minWidth: 170 },
+  taskNo: { width: 150, minWidth: 120 }, equipmentId: { width: 150, minWidth: 120, flexible: true },
+  groupKeys: { width: 140, minWidth: 110, flexible: true }, observedAt: { width: 190, minWidth: 170 },
   quality: { width: 120, minWidth: 110 }, reviewMark: { width: 130, minWidth: 110 }
 }
+const metricColumnDefaults = { width: 160, minWidth: 120 }
 const columns = shallowRef(useTableColumnWidths(`observation.${props.target}`, fixedColumns))
-const detailColumns = useTableColumnWidths(`observation.${props.target}.detail`, {
+const detailColumnsDefinitions = {
   metricKey: { width: 190, minWidth: 140 }, nameZh: { width: 180, minWidth: 140 },
   value: { width: 130, minWidth: 100 }
-})
+}
+const detailColumns = useTableColumnWidths(`observation.${props.target}.detail`, detailColumnsDefinitions)
 const columnWidthDefaults = {
   metricKey: { width: 235, minWidth: 140, flexible: true }, enabled: { width: 115, minWidth: 100 },
   listVisible: { width: 105, minWidth: 95 }, listOrder: { width: 184, minWidth: 176 }
@@ -243,10 +252,16 @@ const saving = ref(false)
 const failed = ref(false)
 const columnFailed = ref(false)
 const dialog = ref(false)
+const focus = useDialogReturnFocus(() => dialog.value)
 const columnDialog = ref(false)
 const columnSaving = ref(false)
 const listColumns = ref([])
 const visibleColumns = computed(() => listColumns.value.filter(field => field.listVisible))
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(() => {
+  const keys = Object.keys(fixedColumns).filter(key => key !== 'reviewMark' || isHistory.value)
+  keys.push(...visibleColumns.value.map(field => metricField(field.metricKey)))
+  return Object.fromEntries(keys.map(key => [key, columns.value.widths[key]]))
+}, () => actionWidth(1), ['equipmentId', 'groupKeys'])
 const columnDraft = ref([])
 const columnFilters = reactive({ group: '', visibility: '', keyword: '' })
 const appliedColumnFilters = ref({})
@@ -272,13 +287,6 @@ function recordSourceLabel(row, fallback) {
   return row.sourceDeleted ? t('equipment.observation.deletedSource', { label }) : label
 }
 
-function resizeFlexibleColumn(layout, newWidth, oldWidth, column) {
-  // 只保存拖动的变化量，剩余空间由表格重新分配。
-  const preferredWidth = layout.widths[column.property] + newWidth - oldWidth
-  layout.onHeaderDragEnd(preferredWidth, oldWidth, column)
-  column.width = undefined
-}
-
 function metricTitle(field) { return localizedMetricTitle(field, locale.value) }
 async function loadColumns() {
   const current = ++columnGeneration
@@ -288,7 +296,7 @@ async function loadColumns() {
     if (current !== columnGeneration || target !== props.target) return
     listColumns.value = result.items
     columnFailed.value = false
-    const fields = Object.fromEntries(result.items.map(field => [metricField(field.metricKey), { width: 160, minWidth: 120 }]))
+    const fields = Object.fromEntries(result.items.map(field => [metricField(field.metricKey), metricColumnDefaults]))
     columns.value = useTableColumnWidths(`observation.${target}`, { ...fixedColumns, ...fields })
   } catch { if (current === columnGeneration) columnFailed.value = true }
 }
@@ -391,7 +399,8 @@ function resetFilters() {
   range.value = null
   search()
 }
-async function open(id) {
+async function open(id, event) {
+  focus.capture(event?.currentTarget)
   const current = ++detailGeneration
   try {
     const value = await (isHistory.value ? historyDetail(id) : latestDetail(id))
@@ -403,14 +412,19 @@ async function open(id) {
   } catch { if (current === detailGeneration) failed.value = true }
 }
 async function save() {
-  if (!detail.value) return
+  if (!detail.value || saving.value) return
+  const current = detailGeneration
   saving.value = true
   try {
     const payload = { remark: edit.remark || null }
     if (isHistory.value) payload.reviewMark = edit.reviewMark || null
     await (isHistory.value ? updateHistory(detail.value.id, payload) : updateLatest(detail.value.id, payload))
-    dialog.value = false
-    await load()
+    if (current === detailGeneration) {
+      await load()
+      if (current === detailGeneration) dialog.value = false
+    }
+  } catch {
+    // The shared request client surfaces the error. Keep the editor and draft intact for retry.
   } finally { saving.value = false }
 }
 watch(filteredColumns, rows => {
@@ -444,17 +458,20 @@ onMounted(async () => {
   padding: 0 var(--record-inset) 16px;
   border-bottom: 1px solid var(--border-secondary);
 }
-.record-toolbar label { display: grid; gap: 6px; flex: 1 1 130px; min-width: 0; color: var(--text-secondary); }
+.record-toolbar label { flex: 1 1 130px; min-width: 0; }
+.record-toolbar:not(.pw-card-tools) label { display: grid; gap: 6px; color: var(--text-secondary); }
 .record-toolbar .record-toolbar__range { flex-basis: 310px; }
 .record-toolbar .record-toolbar__keyword { flex-grow: 1.5; }
-.record-toolbar :deep(.el-date-editor), .record-toolbar :deep(.el-select) { width: 100%; }
-.record-toolbar .table-actions { margin-inline-start: auto; }
-:global(.record-column-dialog.el-dialog) {
+.record-toolbar :deep(.ant-picker), .record-toolbar :deep(.ant-select) { width: 100%; }
+.record-filter-tail { display: flex; flex-wrap: wrap; align-items: end; gap: inherit; margin-inline-start: auto; min-width: 0; }
+.record-filter-tail--history { flex: 2 1 450px; }
+.record-filter-actions, .record-toolbar:not(.pw-card-tools) .table-actions { margin-inline-start: auto; }
+:global(.record-column-dialog.ant-modal) {
   --column-dialog-inset: 24px;
   max-width: calc(100vw - 24px);
   padding: 0;
 }
-:global(:is(.record-column-dialog, .record-detail-dialog) .el-dialog__header) {
+:global(:is(.record-column-dialog, .record-detail-dialog) .ant-modal-header) {
   flex: none;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -462,13 +479,13 @@ onMounted(async () => {
   min-height: 68px;
   padding: 10px var(--space-lg);
 }
-:global(.record-column-dialog .el-dialog__body) { padding: 0; }
-:global(.record-column-dialog .el-dialog__footer) { padding: 16px var(--column-dialog-inset); }
+:global(.record-column-dialog .ant-modal-body) { padding: 0; }
+:global(.record-column-dialog .ant-modal-footer) { padding: 16px var(--column-dialog-inset); }
 .record-toolbar.column-toolbar { margin: 0; padding: 16px var(--column-dialog-inset); }
 .column-table-section { min-width: 0; padding: 16px var(--column-dialog-inset); }
 .column-order-input { width: 100%; max-width: 150px; }
 .record-dialog-title, .record-detail-heading { display: flex; align-items: center; gap: 8px; }
-.record-dialog-title h2.el-dialog__title, h2.record-detail-title.el-dialog__title {
+.record-dialog-title h2.pw-dialog-heading, h2.record-detail-title.pw-dialog-heading {
   margin: 0;
   font-size: 16px;
   font-weight: 590;
@@ -476,7 +493,7 @@ onMounted(async () => {
 }
 .record-detail-heading h3 { margin: 0; }
 .record-detail-heading { justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-:global(.record-detail-dialog.el-dialog) {
+:global(.record-detail-dialog.ant-modal) {
   --detail-inset: 24px;
   display: flex;
   flex-direction: column;
@@ -484,13 +501,13 @@ onMounted(async () => {
   max-height: calc(100dvh - 24px);
   padding: 0;
 }
-:global(.record-detail-dialog .el-dialog__body) {
+:global(.record-detail-dialog .ant-modal-body) {
   min-height: 0;
   padding: 0;
   overflow: auto;
   overscroll-behavior: contain;
 }
-:global(.record-detail-dialog .el-dialog__footer) {
+:global(.record-detail-dialog .ant-modal-footer) {
   flex: none;
   padding: 12px var(--detail-inset);
 }
@@ -518,18 +535,17 @@ onMounted(async () => {
 .record-detail-source pre { margin-bottom: 0; padding: 8px; background: var(--bg-secondary); border-radius: 8px; }
 .record-detail-form { grid-template-columns: minmax(0, 1fr); }
 .record-detail-form.is-history { grid-template-columns: minmax(0, 1fr) minmax(140px, 25%); }
-.record-detail-form :deep(.el-form-item) { margin-bottom: 0; }
+.record-detail-form :deep(.ant-form-item) { margin-bottom: 0; }
 .record-dialog-help { display: inline-grid; place-items: center; border: 0; background: transparent; color: var(--text-secondary); cursor: pointer; }
-.el-pagination { margin-top: 14px; max-width: 100%; overflow-x: auto; }
-.record-pagination { justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
+.ant-pagination { margin-top: 14px; max-width: 100%; overflow-x: auto; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 768px) {
-  :global(:is(.record-column-dialog, .record-detail-dialog) .el-dialog__header) {
+  :global(:is(.record-column-dialog, .record-detail-dialog) .ant-modal-header) {
     min-height: 60px;
     padding-inline: 18px;
   }
-  :global(.record-column-dialog.el-dialog) { --column-dialog-inset: 12px; }
-  :global(.record-detail-dialog.el-dialog) { --detail-inset: 14px; }
+  :global(.record-column-dialog.ant-modal) { --column-dialog-inset: 12px; }
+  :global(.record-detail-dialog.ant-modal) { --detail-inset: 14px; }
   .record-detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .record-detail-form.is-history { grid-template-columns: minmax(0, 1fr); }
   .record-toolbar:not(.column-toolbar) { --record-inset: 18px; }

@@ -3,110 +3,115 @@
   <BaseCard :title="source('title')" class="energy-write-sources">
     <template #actions>
       <div class="table-actions">
-        <ActionButton variant="primary" :disabled="loading || saving || failed" @click="openEditor()">{{ tr('add') }}</ActionButton>
-        <el-tooltip :content="tr('resetWidths')" placement="top">
-          <ActionButton @click="columns.reset()">{{ tr('resetWidthsButton') }}</ActionButton>
-        </el-tooltip>
+        <ActionButton variant="primary" :disabled="loading || saving || failed" @click="openEditor(undefined, $event)">{{ tr('add') }}</ActionButton>
       </div>
     </template>
-    <el-form class="source-toolbar" label-position="top" @submit.prevent="keyword = draft.trim().toLowerCase()">
-      <el-form-item class="source-toolbar__keyword" :label="tr('configKeyword')">
-        <el-input v-model="draft" clearable />
-      </el-form-item>
-      <el-form-item class="source-toolbar__actions">
+    <a-form class="source-toolbar pw-card-tools" @submit.prevent="keyword = draft.trim().toLowerCase()" layout="vertical">
+      <a-form-item class="source-toolbar__keyword" :label="tr('configKeyword')">
+        <a-input v-model:value="draft" allow-clear />
+      </a-form-item>
+      <a-form-item class="source-toolbar__actions">
         <div class="table-actions">
           <ActionButton variant="primary" native-type="submit">{{ tr('search') }}</ActionButton>
           <ActionButton @click="resetFilters">{{ t('common.reset') }}</ActionButton>
         </div>
-      </el-form-item>
-    </el-form>
-    <el-alert v-if="failed" type="error" show-icon :title="tr('loadFailed')" :closable="false">
-      <ActionButton size="small" @click="load">{{ tr('retry') }}</ActionButton>
-    </el-alert>
+      </a-form-item>
+    </a-form>
+    <div class="pw-list-toolbar">
+      <a-tooltip placement="top" :title="tr('resetWidths')">
+        <ActionButton size="small" @click="columns.reset()">{{ tr('resetWidthsButton') }}</ActionButton>
+      </a-tooltip>
+    </div>
+    <a-alert v-if="failed" type="error" show-icon :closable="false" :message="tr('loadFailed')">
+      <template #action>
+        <ActionButton size="small" @click="load">{{ tr('retry') }}</ActionButton>
+      </template>
+    </a-alert>
     <ClientPaginatedTable v-else :rows="visibleRows" :reset-key="keyword" v-slot="{ pageRows }">
-      <el-table :key="columns.version.value" v-loading="loading" :data="pageRows"
-        :empty-text="source(rows.length ? 'noMatching' : 'empty')" row-key="sourceKey" border
-        @header-dragend="resizeColumn">
-        <el-table-column prop="sourceKey" :label="source('key')" :min-width="columns.widths.sourceKey" />
-        <el-table-column prop="name" :label="source('name')" :min-width="columns.widths.name">
-          <template #default="{ row }">{{ row.name || '—' }}</template>
-        </el-table-column>
-        <el-table-column prop="enabled" :label="source('status')" :min-width="columns.widths.enabled">
-          <template #default="{ row }">
-            <el-tag :type="row.enabled ? 'success' : 'info'">{{ source(row.enabled ? 'enabled' : 'disabled') }}</el-tag>
+      <a-table ref="tableRef" :key="columns.version.value" row-key="sourceKey" :data-source="pageRows" bordered :locale="{ emptyText: source(rows.length ? 'noMatching' : 'empty') }" :scroll="{ x: tableWidth }" :loading="loading" :pagination="false" @resize-column="(width, column) => resizeColumn(width, column.width, { property: column.dataIndex })">
+        <a-table-column :min-width="columnsDefinitions.sourceKey.minWidth" :title="source('key')" data-index="sourceKey" :width="columnWidth('sourceKey')" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.name.minWidth" :title="source('name')" data-index="name" :width="columnWidth('name')" :resizable="true">
+          <template #default="{ record: row }">{{ row.name || '—' }}</template>
+        </a-table-column>
+        <a-table-column :min-width="columnsDefinitions.enabled.minWidth" :title="source('status')" data-index="enabled" :width="columns.widths.enabled" :resizable="true">
+          <template #default="{ record: row }">
+            <a-tag :color="row.enabled ? 'success' : 'default'">{{ source(row.enabled ? 'enabled' : 'disabled') }}</a-tag>
           </template>
-        </el-table-column>
-        <TableActionColumn :label="tr('actions')">
-          <template #default="{ row }">
+        </a-table-column>
+        <a-table-column :title="tr('actions')" fixed="right" align="right" class-name="pw-action-column" :width="actionWidth(1)">
+          <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
             <div class="row-actions">
-              <ActionButton variant="row" :disabled="saving || loading" @click="openEditor(row)">{{ tr('edit') }}</ActionButton>
-              <ActionButton size="small" :disabled="saving || loading" @click="changeSource(row)">
+              <ActionButton variant="row" :disabled="saving || loading" @click="openEditor(row, $event)">{{ tr('edit') }}</ActionButton>
+              <ActionButton size="small" :disabled="saving || loading" @click="changeSource(row, false, $event)">
                 {{ source(row.enabled ? 'disable' : 'enable') }}
               </ActionButton>
-              <ActionButton variant="danger" size="small" :disabled="saving || loading" @click="changeSource(row, true)">
+              <ActionButton variant="danger" size="small" :disabled="saving || loading" @click="changeSource(row, true, $event)">
                 {{ source('remove') }}
               </ActionButton>
             </div>
-          </template>
-        </TableActionColumn>
-      </el-table>
+          </div></template>
+        </a-table-column>
+      </a-table>
     </ClientPaginatedTable>
 
-    <el-dialog v-model="dialog" :title="source(editing ? 'editTitle' : 'addTitle')" align-center
-      class="standard-form-dialog compact-form-dialog" width="min(540px, calc(100vw - 32px))"
-      :show-close="false" :close-on-click-modal="true">
-      <el-form label-position="top" @submit.prevent="save">
-        <el-form-item :label="source('key')">
-          <el-input v-model="form.sourceKey" :disabled="editing || saving" maxlength="64" />
+    <a-modal :title="source(editing ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(540px, calc(100vw - 32px))" :keyboard="!saving" :open="dialog" :mask-closable="!saving" :closable="false" centered @cancel="!saving && (dialog = false)" :focus-trigger-after-close="false" :after-close="restoreSourceFocus">
+      <a-form @submit.prevent="save" layout="vertical">
+        <a-form-item :label="source('key')">
+          <a-input :disabled="editing || saving" maxlength="64" v-model:value="form.sourceKey" />
           <small v-if="!editing">{{ source('keyHint') }}</small>
-        </el-form-item>
-        <el-form-item :label="source('name')"><el-input v-model="form.name" :disabled="saving" maxlength="128" /></el-form-item>
-        <el-form-item :label="source('status')">
-          <el-switch v-model="form.enabled" :aria-label="source('status')" :disabled="saving" />
-        </el-form-item>
-      </el-form>
+        </a-form-item>
+        <a-form-item :label="source('name')"><a-input :disabled="saving" maxlength="128" v-model:value="form.name" /></a-form-item>
+        <a-form-item :label="source('status')">
+          <a-switch :aria-label="source('status')" :disabled="saving" v-model:checked="form.enabled" />
+        </a-form-item>
+      </a-form>
       <template #footer>
         <div class="core-dialog-footer">
-          <ActionButton @click="dialog = false">{{ tr('cancel') }}</ActionButton>
+          <ActionButton :disabled="saving" @click="dialog = false">{{ tr('cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="saving" :disabled="!sourceKeyPattern.test(form.sourceKey)"
             @click="save">{{ tr('save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
 
-    <el-dialog v-model="confirmationOpen" :title="source(deleting ? 'removeTitle' : 'disableTitle')" align-center
-      class="standard-form-dialog compact-form-dialog" width="min(540px, calc(100vw - 32px))"
-      :show-close="false" :close-on-click-modal="true">
+    <a-modal :title="source(deleting ? 'removeTitle' : 'disableTitle')" class="standard-form-dialog compact-form-dialog pw-compact-confirm" width="min(540px, calc(100vw - 32px))" :keyboard="!saving" :open="confirmationOpen" :mask-closable="!saving" :closable="false" centered @cancel="!saving && (confirmationOpen = false)" :focus-trigger-after-close="false" :after-close="restoreSourceFocus">
       <p>{{ t(`energy.writeSources.${deleting ? 'removeHint' : 'disableHint'}`, { key: pendingSource?.sourceKey }) }}</p>
       <template #footer>
-        <div class="core-dialog-footer">
-          <ActionButton @click="confirmationOpen = false">{{ tr('cancel') }}</ActionButton>
-          <ActionButton :variant="deleting ? 'danger' : 'primary'" :loading="saving" @click="confirmChange">
+        <div class="core-dialog-footer" v-focus-confirm-cancel="confirmationOpen">
+          <ActionButton :disabled="saving" @click="confirmationOpen = false">{{ tr('cancel') }}</ActionButton>
+          <ActionButton variant="danger" :loading="saving" @click="confirmChange">
             {{ source(deleting ? 'remove' : 'disable') }}
           </ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </BaseCard>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { captureDialogFocus, notify, vFocusConfirmCancel } from '@/components/common/pwFeedback'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { createEnergyWriteSource, deleteEnergyWriteSource, energyWriteSources, updateEnergyWriteSource } from '../api/observations'
 
 const { t } = useI18n()
 const tr = key => t(`energy.observation.${key}`)
 const source = key => t(`energy.writeSources.${key}`)
-const columns = useTableColumnWidths('energy.writeSources', {
+const columnsDefinitions = {
   sourceKey: { width: 185, minWidth: 140 }, name: { width: 150, minWidth: 125 }, enabled: { width: 105, minWidth: 90 }
-})
+}
+const columns = useTableColumnWidths('energy.writeSources', columnsDefinitions)
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(
+  () => columns.widths, () => actionWidth(1), ['sourceKey', 'name']
+)
 const sourceKeyPattern = /^[A-Za-z0-9_.-]{1,64}$/
 const rows = ref([])
 const draft = ref('')
@@ -148,7 +153,15 @@ function resetFilters() {
   keyword.value = ''
 }
 
-function openEditor(row) {
+let focusAfterSource
+function restoreSourceFocus() {
+  if (dialog.value || confirmationOpen.value) return
+  focusAfterSource?.()
+  focusAfterSource = undefined
+}
+
+function openEditor(row, event) {
+  focusAfterSource = captureDialogFocus(event?.currentTarget)
   editing.value = !!row
   Object.assign(form, { sourceKey: row?.sourceKey ?? '', name: row?.name ?? '', enabled: row?.enabled ?? true })
   dialog.value = true
@@ -159,11 +172,11 @@ async function mutate(action) {
   saving.value = true
   try {
     await action()
+    await load()
     dialog.value = false
     confirmationOpen.value = false
-    await load()
   } catch (error) {
-    ElMessage.error(source(error.response?.status === 409 ? 'conflict' : 'saveFailed'))
+    notify.error(source(error.response?.status === 409 ? 'conflict' : 'saveFailed'))
   } finally {
     saving.value = false
   }
@@ -176,8 +189,9 @@ function save() {
   return mutate(() => editing.value ? updateEnergyWriteSource(sourceKey, data) : createEnergyWriteSource({ sourceKey, ...data }))
 }
 
-function changeSource(row, remove = false) {
+function changeSource(row, remove, event) {
   if (!remove && !row.enabled) return mutate(() => updateEnergyWriteSource(row.sourceKey, { enabled: true }))
+  focusAfterSource = captureDialogFocus(event?.currentTarget)
   pendingSource.value = row
   deleting.value = remove
   confirmationOpen.value = true
@@ -199,9 +213,9 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 4px 16px;
+  gap: 12px var(--space-md);
   margin: 0 calc(-1 * var(--source-card-inset)) 16px;
-  padding-inline: var(--source-card-inset);
+  padding: 0 var(--source-card-inset) var(--space-md);
   border-bottom: 1px solid var(--border-secondary);
 }
 .source-toolbar .source-toolbar__keyword { flex: 1 1 180px; min-width: 0; }

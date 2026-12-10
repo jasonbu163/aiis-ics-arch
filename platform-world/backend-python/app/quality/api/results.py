@@ -12,7 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.quality.domain import QualityError, QualityErrorCode
 from app.quality.schemas.results import (
-    ConfigSnapshot, CreatedResult, Envelope, ErrorEnvelope, IntegrationUpsert, Page, QueryFilters,
+    ConfigSnapshot, CreatedResult, Envelope, ErrorEnvelope, IntegrationUpsert, Page, PWQueryFilters, QueryFilters,
     ReadPage, Result, SaveResult, TaskNo, Upsert,
 )
 from app.quality.services import results
@@ -101,8 +101,8 @@ async def _commit(db):
 
 
 @router.get('/quality/results', response_model=Envelope[ReadPage])
-async def quality_page(filters: Annotated[QueryFilters, Query()], _user=Depends(quality_user), db=Depends(get_db)):
-    return _response(await results.list_results(db, filters, include_fields=True))
+async def quality_page(filters: Annotated[PWQueryFilters, Query()], _user=Depends(quality_user), db=Depends(get_db)):
+    return _response(await results.list_results(db, filters, include_fields=True, end_inclusive=filters.endInclusive))
 
 
 @router.post('/quality/results', status_code=201, response_model=Envelope[CreatedResult])

@@ -175,7 +175,6 @@
     "remark": "Remark",
     "resetWidths": "Reset column widths",
     "resetWidthsButton": "Reset widths",
-    "restoreDefault": "Restore defaults",
     "result": {
       "complete": "Complete",
       "incomplete": "Incomplete",
@@ -224,7 +223,7 @@
     "updateTime": "Update Time",
     "operator": "Operator",
     "historyDate": "History date",
-    "historyLatest": "Latest record",
+    "historyDateFilter": "History date (blank for latest)",
     "add": "Add prices",
     "observedAt": "Recorded at (Shanghai time)",
     "hourStart": "Hour",

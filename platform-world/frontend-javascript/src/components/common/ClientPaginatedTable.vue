@@ -1,12 +1,13 @@
 <!-- 为当前已加载的列表提供表格下方分页，业务操作仍使用原始数据。 -->
 <template>
-  <slot :page-rows="pageRows" />
-  <el-pagination class="table-pagination" v-model:current-page="page" :page-size="pageSize"
-    :page-sizes="pageSizes" :total="total" layout="total, sizes, prev, pager, next"
-    @update:page-size="changePageSize" />
+  <div class="pw-client-results">
+    <slot :page-rows="pageRows" />
+    <PwPagination v-model:current-page="page" :page-size="pageSize" :page-sizes="pageSizes" :total="total" @update:page-size="changePageSize" :show-size-changer="true" :show-quick-jumper="false" />
+  </div>
 </template>
 
 <script setup>
+import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, ref, watch } from 'vue'
 
 const props = defineProps({
@@ -32,12 +33,3 @@ watch(total, count => {
   page.value = Math.min(page.value, Math.max(1, Math.ceil(count / pageSize.value)))
 })
 </script>
-
-<style scoped>
-.table-pagination {
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  row-gap: var(--space-sm);
-  margin-top: var(--space-md);
-}
-</style>

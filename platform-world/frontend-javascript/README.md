@@ -1,5 +1,7 @@
 # AIIS ICS Architecture Frontend (JavaScript)
 
+The application uses Ant Design Vue 4.2.6 with the PW theme and shared controls.
+
 Chinese version: [README.zh-CN.md](README.zh-CN.md)
 
 Energy statistics appear under **Energy Management** at `/monitor/consumption` with the existing page grant `monitor.energy`. Energy prices remain at `/auxiliary/price` with the existing page grant `auxiliary.price`. The old `/monitor/energy` URL is retired. A deployment still using `monitor.consumption` requires explicit owner review and grant migration. The page grant adds no API permission, meter scope or management access. [Retirement specification](../../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
@@ -63,7 +65,7 @@ pnpm check:access --mode production
 These commands share the effective-env validation used by dev/build. `pnpm check:modules` validates only
 module contracts without reading env; bare invocation of either checker only shows help. Restart dev after
 env changes. Rebuild dist for delivery; restarting Nginx alone cannot change compiled grants. Review API
-addresses and disable mocks/demo accounts for production; fixture builds are not delivery artifacts.
+addresses and disable mocks for production. Production builds omit demo accounts. Use fixture builds only in isolated testing.
 
 ## Environment variables
 
@@ -82,8 +84,8 @@ build values. Updating env or restarting Nginx cannot rewrite an existing bundle
 | `VITE_FRONTEND_MOCK_ENABLED` | Exact `true` selects local frontend diagnostic API mocks; other values use the real API facade. Mock results do not verify backend behavior. Keep false for delivery. |
 | `VITE_SUPERVISOR_PAGE_ACCESS_JSON` | JSON array of enabled, non-admin leaf `meta.pageId` grants for supervisor. `[]` grants no pages. The array does not change module `enabled` or backend permissions. |
 | `VITE_OPERATOR_PAGE_ACCESS_JSON` | JSON array of operator pageId grants; must be a subset of supervisor. Unknown/disabled/admin-only pages and invalid arrays prevent dev/build. Admin is built in and has no env grant array. |
-| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Exact `true` displays the login page's demo account hints. It does not create accounts, authenticate users, enable mocks or grant pages. Keep false for delivery. |
-| `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | Optional per-language system names, applied through global `common.systemTitle` to the login hero title, right-hand caption, Logo alt and browser title. Trim independently; missing/blank values retain that language's original default. |
+| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Exact `true` enables fill-only examples on the Vite development server, including Docker dev. Every `pnpm build` omits the examples and their prefill data regardless of the flag. `pnpm preview` and Nginx serve that result. |
+| `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | Optional per-language system names, applied through global `common.systemTitle` to the login hero title, Logo alt and browser title. Trim independently; missing/blank values retain that language's original default. |
 | `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` | Optional per-language login hero descriptions through `login.subtitle`. Trim independently; missing/blank hides the whole row and its spacing, with no language/name fallback. Examples show an active demo signature; source and standalone Dockerfile defaults are empty. |
 | `VITE_OPEN_BROWSER` (optional, absent from these four files) | Exact `true` opens the browser when the Vite dev server starts; absent/other values leave it closed. This development-only setting is read by `vite.config.js`. |
 
@@ -122,7 +124,7 @@ standalone Dockerfile description defaults remain empty; the example demo is an 
 Each system name is trimmed independently. Missing, empty or whitespace-only names retain that language's
 existing default (`AIIS ICS Architecture`); the other language's setting is never borrowed. Names are
 plain text, including internal spaces and punctuation. Global i18n applies the values once; the login
-hero title, right-hand caption, shared Logo alt and browser tab title consume `common.systemTitle`.
+hero title, shared Logo alt and browser tab title consume `common.systemTitle`.
 The title follows language switches, persisted language refreshes, login and logout without page-name suffixes.
 Before JavaScript initializes, the HTML title remains the static default. No additional name UI is added to the shell.
 
@@ -130,8 +132,8 @@ The optional `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` descrip
 `login.subtitle` only below the login hero title. Each is trimmed independently; its source default is empty;
 missing, empty or whitespace-only values remove that language's entire description row and its spacing.
 There is no fallback to another language, the system name or a slogan. Internal spaces and punctuation
-(including `@ { } | < >`) remain plain text. The right-hand caption, Logo alt and browser title continue
-using the system name. The standalone Dockerfile passes both descriptions through ARG/ENV with empty defaults.
+(including `@ { } | < >`) remain plain text. The standalone Dockerfile passes both descriptions
+through ARG/ENV with empty defaults.
 
 These are public build-time values. For host dev, restart Vite after changes. For Docker dev, changes to
 its `env_file` require recreating the relevant container through the existing process to reload the
@@ -240,7 +242,7 @@ an Nginx runtime image. The runtime has no source or `node_modules` bind mount a
 
 ## Prebuilt dist deployment
 
-The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and disable mocks/demo accounts for the production build. The frontend Dockerfile remains available as a standalone image-build recipe; prod uses host-built dist. See [deployment preparation](../deployment/README.md#single-host-deployment).
+The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and explicitly disable mocks and demo accounts in the delivery command. The frontend Dockerfile uses the same build exclusion for demo accounts, including when its build argument is set to `true`. Prod uses the host-built dist. See [deployment preparation](../deployment/README.md#single-host-deployment).
 
 
 ## Business observation source selection

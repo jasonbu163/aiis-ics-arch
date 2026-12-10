@@ -40,7 +40,7 @@ and delivering `dist`. Disabled means unregistered, not excluded from bundler sc
 
 ```vue
 <template>
-  <div class="page-layout"><el-card>{{ $t('sample.list.title') }}</el-card></div>
+  <div class="page-layout"><a-card>{{ $t('sample.list.title') }}</a-card></div>
 </template>
 ```
 
@@ -98,7 +98,7 @@ Orphan grants cannot recreate deleted routes/menus; the Registry never edits the
   for ties. The first accessible non-parameter route is the authenticated default, or `/login` if none exists.
 - Navigation is optional; without it a module remains routable and localized but has no sidebar group.
   Only `meta.navigation.visible: true` creates a leaf. Parameter routes cannot be visible. Empty groups are hidden.
-- Icons are optional Element Plus icon names; missing/unknown hints use `Menu` without editing shared registration.
+- Icons refer to the stable keys in the [navigation icon map](../components/navigation/navigationIcons.js). Missing or unknown keys use `Menu`.
 - New-format module/route/parent titles must resolve in both languages in namespaces owned by the module.
   `<locale>.json` owns the module namespace; the legacy `<namespace>.<locale>.json` naming remains supported.
   Namespace collisions, including with global messages, are errors; bilingual key sets must match.

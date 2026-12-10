@@ -57,9 +57,9 @@ async def get_result(db, task_no):
     return _result(await _existing(db, task_no), definitions)
 
 
-async def list_results(db, filters, *, include_fields=False):
+async def list_results(db, filters, *, include_fields=False, end_inclusive=False):
     definitions = _definitions(await _configuration(db), enabled_only=True)
-    rows, total = await page_rows(db, filters)
+    rows, total = await page_rows(db, filters, end_inclusive=end_inclusive)
     page = {
         'items': [_result(row, definitions) for row in rows],
         'total': total, 'page': filters.page, 'pageSize': filters.pageSize,

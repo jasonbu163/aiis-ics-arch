@@ -92,13 +92,16 @@
   "stop": "停机实绩",
   "fault": "故障日志",
   "fields": "字段管理",
+  "fieldSettings": {
+    "pageSize": "每页条数",
+    "rowsPerPage": "{count} 条/页"
+  },
   "record": {
     "status": "状态",
     "sourceWeb": "网页",
     "source": "来源",
     "timeRange": "业务时间",
-    "rangeStart": "开始",
-    "rangeEnd": "结束",
+    "maintenanceDateRange": "保养日期范围",
     "timeHelpLabel": "业务时间说明",
     "timeHelp": {
       "stop": "时间采用上海时间（UTC+08:00），按停机开始时间筛选。",

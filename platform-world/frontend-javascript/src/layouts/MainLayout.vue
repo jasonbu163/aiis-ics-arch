@@ -9,69 +9,64 @@
     - 主题切换支持
 -->
 <template>
-  <el-container class="main-layout">
-    <el-aside
-      :width="isCollapse ? '0' : '236px'"
-      :class="[
+  <div class="main-layout">
+    <aside id="main-navigation" :class="[
         'sidebar',
         {
           'sidebar-hidden': isSidebarFloatingMode,
           'sidebar-floating-open': isSidebarFloatingMode && isFloatingSidebarOpen
         }
-      ]"
-      @mouseenter="handleSidebarEnter"
-      @mouseleave="handleSidebarLeave"
-    >
-      <el-menu
-        :default-active="activeMenu"
-        :collapse="false"
-        :unique-opened="true"
-        :background-color="sidebarBg"
-        :text-color="sidebarText"
-        :active-text-color="sidebarActive"
-        class="nav-menu"
-        router
-        @select="handleMenuSelect"
-      >
+      ]" @mouseenter="handleSidebarEnter" @mouseleave="handleSidebarLeave" @keydown.esc="dismissFloatingSidebar"
+      :style="{ width: isCollapse ? '0' : '236px', '--floating-sidebar-top': floatingSidebarTop + 'px' }">
+      <a-menu class="nav-menu" :open-keys="openGroups" @open-change="setOpenGroups" :selected-keys="[activeMenu]" @click="({ key }) => { $router.push(key); handleMenuSelect() }" mode="inline">
         <ModuleNavigation :groups="navigationGroups" />
-      </el-menu>
+      </a-menu>
 
       <div v-if="!isCollapse" class="sidebar-brand-footer">
         <div class="sidebar-brand-surface">
           <BrandLogo class="sidebar-brand-logo" variant="shell" />
         </div>
       </div>
-    </el-aside>
+    </aside>
 
     <!-- 主内容区 -->
-    <el-container :class="['main-container', { 'main-container-sidebar-hidden': isCollapse }]">
-      <el-header class="header">
-        <div class="header-shell">
+    <div :class="['main-container', { 'main-container-sidebar-hidden': isCollapse }]">
+      <header class="header">
+        <div
+          ref="headerShell"
+          class="header-shell"
+          :class="{ 'header-shell--entering': loginCapsuleWidth }"
+          :style="loginCapsuleWidth ? { '--login-capsule-width': `${loginCapsuleWidth}px` } : null"
+        >
+          <div class="header-shell-surface" aria-hidden="true"
+            @animationend="finishTopbarTransition" @animationcancel="finishTopbarTransition" />
           <div class="header-left">
             <button
+              ref="sidebarToggle"
               :class="['collapse-btn', { 'collapse-btn-active': isCollapse }]"
               type="button"
+              :aria-label="$t(isCollapse ? 'common.pinSidebar' : 'common.collapseSidebar')"
+              :aria-expanded="!isCollapse || isFloatingSidebarOpen"
+              aria-controls="main-navigation"
               @click="toggleCollapse"
+              @keydown.esc="dismissFloatingSidebar"
               @mouseenter="handleTriggerEnter"
               @mouseleave="handleTriggerLeave"
               @focus="handleTriggerEnter"
               @blur="handleTriggerLeave"
             >
-              <el-icon>
-                <Fold v-if="!isCollapse" />
-                <Expand v-else />
-              </el-icon>
+              <span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>
             </button>
             <div class="header-copy">
               <div class="header-breadcrumb">
-                <el-breadcrumb separator="/">
-                  <el-breadcrumb-item v-if="currentRoute.meta?.parentTitleKey">
+                <a-breadcrumb separator="/">
+                  <a-breadcrumb-item v-if="currentRoute.meta?.parentTitleKey">
                     {{ $t(currentRoute.meta.parentTitleKey) }}
-                  </el-breadcrumb-item>
-                  <el-breadcrumb-item v-if="currentRoute.meta?.titleKey">
+                  </a-breadcrumb-item>
+                  <a-breadcrumb-item v-if="currentRoute.meta?.titleKey" :title="$t(currentRoute.meta.titleKey)" aria-current="page">
                     {{ $t(currentRoute.meta.titleKey) }}
-                  </el-breadcrumb-item>
-                </el-breadcrumb>
+                  </a-breadcrumb-item>
+                </a-breadcrumb>
               </div>
             </div>
           </div>
@@ -91,28 +86,29 @@
               @focusout="handleUserMenuFocusOut"
             >
               <button
+                ref="userMenuTrigger"
                 class="user-info"
                 type="button"
                 @click="toggleUserMenu"
               >
-                <el-avatar :size="32" class="user-avatar" icon="User" />
+                <a-avatar :size="32" class="user-avatar"><template #icon><User /></template></a-avatar>
                 <span class="username">{{ userStore.username }}</span>
-                <el-tag size="small" class="role-tag" :type="userStore.isAdmin ? 'danger' : 'success'">
+                <a-tag class="role-tag" :color="userStore.isAdmin ? 'error' : 'success'">
                   {{ getRoleLabel(userStore.role) }}
-                </el-tag>
+                </a-tag>
               </button>
               <transition name="user-menu-fade">
                 <div v-if="isUserMenuOpen" class="user-menu-panel">
                   <button class="user-menu-action" type="button" @click="openProfileDialog">
-                    <el-icon><User /></el-icon>
+                    <span class="pw-icon"><User /></span>
                     <span>{{ $t('user.profile') }}</span>
                   </button>
                   <button class="user-menu-action" type="button" @click="openPasswordDialog">
-                    <el-icon><Lock /></el-icon>
+                    <span class="pw-icon"><Lock /></span>
                     <span>{{ $t('user.changePassword') }}</span>
                   </button>
                   <button class="user-menu-action" type="button" @click="handleLogout">
-                    <el-icon><SwitchButton /></el-icon>
+                    <span class="pw-icon"><SwitchButton /></span>
                     <span>{{ $t('user.logout') }}</span>
                   </button>
                 </div>
@@ -120,9 +116,9 @@
             </div>
           </HeaderUtilityCapsule>
         </div>
-      </el-header>
+      </header>
 
-      <el-main class="main-content">
+      <main ref="contentScroll" class="main-content">
         <div class="content-shell">
           <router-view v-slot="{ Component }">
             <transition name="fade" mode="out-in">
@@ -130,115 +126,83 @@
             </transition>
           </router-view>
         </div>
-      </el-main>
+      </main>
 
-      <el-backtop
-        target=".main-content"
-        :right="32"
-        :bottom="84"
-        :visibility-height="240"
-        class="main-backtop"
-        :title="$t('common.backToTop')"
-        :aria-label="$t('common.backToTop')"
-      >
-        <el-icon><ArrowUp /></el-icon>
-      </el-backtop>
-    </el-container>
+      <BackTop :visibility-height="240" :target="backTopTarget" class="main-backtop"
+        :title="$t('common.backToTop')" :aria-label="$t('common.backToTop')">
+        <template #icon><ArrowUp aria-hidden="true" /></template>
+      </BackTop>
+    </div>
 
-    <el-dialog
-      v-model="profileDialogVisible"
-      :title="$t('user.profileTitle')"
-      width="640px"
-      class="standard-form-dialog"
-      destroy-on-close
-      @close="handleProfileDialogClose"
-    >
-      <el-form
-        ref="profileFormRef"
-        v-loading="profileLoading"
-        :model="profileForm"
-        :rules="profileRules"
-        label-position="top"
-        class="standard-dialog-form"
-      >
+    <a-modal :title="$t('user.profileTitle')" width="640px" class="standard-form-dialog compact-form-dialog" centered destroy-on-close :open="profileDialogVisible" mask-closable :closable="false" @cancel="handleProfileDialogClose" :after-close="restoreUserMenuFocus" :focus-trigger-after-close="false">
+      <a-spin :spinning="profileLoading"><a-form ref="profileFormRef" :model="profileForm" :rules="profileRules" class="standard-dialog-form" layout="vertical">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ $t('common.basicInfo') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item :label="$t('system.name')" prop="name">
-              <el-input v-model="profileForm.name" :placeholder="$t('user.pleaseInputName')" />
-            </el-form-item>
-            <el-form-item :label="$t('system.phone')" prop="phone">
-              <el-input v-model="profileForm.phone" :placeholder="$t('user.pleaseInputPhone')" />
-            </el-form-item>
-            <el-form-item :label="$t('system.email')" prop="email">
-              <el-input v-model="profileForm.email" :placeholder="$t('user.pleaseInputEmail')" />
-            </el-form-item>
+            <a-form-item :label="$t('system.name')" name="name">
+              <a-input :placeholder="$t('user.pleaseInputName')" v-model:value="profileForm.name" />
+            </a-form-item>
+            <a-form-item :label="$t('system.phone')" name="phone">
+              <a-input :placeholder="$t('user.pleaseInputPhone')" v-model:value="profileForm.phone" />
+            </a-form-item>
+            <a-form-item :label="$t('system.email')" name="email">
+              <a-input :placeholder="$t('user.pleaseInputEmail')" v-model:value="profileForm.email" />
+            </a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-form></a-spin>
 
       <template #footer>
         <div class="core-dialog-footer">
-          <el-button @click="profileDialogVisible = false">{{ $t('common.cancel') }}</el-button>
-          <el-button type="primary" :loading="profileSubmitLoading" @click="handleProfileSubmit">
+          <a-button @click="handleProfileDialogClose">{{ $t('common.cancel') }}</a-button>
+          <a-button type="primary" :loading="profileSubmitLoading" @click="handleProfileSubmit">
             {{ $t('common.save') }}
-          </el-button>
+          </a-button>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
 
-    <el-dialog
-      v-model="passwordDialogVisible"
-      :title="$t('user.changePassword')"
-      width="560px"
-      class="standard-form-dialog"
-      destroy-on-close
-      @close="handlePasswordDialogClose"
-    >
-      <el-form
-        ref="passwordFormRef"
-        :model="passwordForm"
-        :rules="passwordRules"
-        label-position="top"
-        class="standard-dialog-form"
-      >
+    <a-modal :title="$t('user.changePassword')" width="560px" class="standard-form-dialog compact-form-dialog" centered destroy-on-close :open="passwordDialogVisible" mask-closable :closable="false" @cancel="handlePasswordDialogClose" :after-close="restoreUserMenuFocus" :focus-trigger-after-close="false">
+      <a-form :key="passwordDialogGeneration" ref="passwordFormRef" :model="passwordForm" :rules="passwordRules" class="standard-dialog-form" layout="vertical">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ $t('user.passwordSecurity') }}</h3>
           <div class="account-password-form-grid">
-            <el-form-item :label="$t('user.oldPassword')" prop="oldPassword">
-              <el-input v-model="passwordForm.oldPassword" type="password" :placeholder="$t('user.pleaseInputOldPassword')" show-password />
-            </el-form-item>
-            <el-form-item :label="$t('user.newPassword')" prop="newPassword">
-              <el-input v-model="passwordForm.newPassword" type="password" :placeholder="$t('user.pleaseInputNewPassword')" show-password />
-            </el-form-item>
-            <el-form-item :label="$t('user.confirmPassword')" prop="confirmPassword">
-              <el-input v-model="passwordForm.confirmPassword" type="password" :placeholder="$t('user.pleaseConfirmPassword')" show-password />
-            </el-form-item>
+            <a-form-item :label="$t('user.oldPassword')" name="oldPassword">
+              <a-input-password :placeholder="$t('user.pleaseInputOldPassword')" v-model:value="passwordForm.oldPassword" />
+            </a-form-item>
+            <a-form-item :label="$t('user.newPassword')" name="newPassword">
+              <a-input-password :placeholder="$t('user.pleaseInputNewPassword')" v-model:value="passwordForm.newPassword" />
+            </a-form-item>
+            <a-form-item :label="$t('user.confirmPassword')" name="confirmPassword">
+              <a-input-password :placeholder="$t('user.pleaseConfirmPassword')" v-model:value="passwordForm.confirmPassword" />
+            </a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-form>
 
       <template #footer>
         <div class="core-dialog-footer">
-          <el-button @click="passwordDialogVisible = false">{{ $t('common.cancel') }}</el-button>
-          <el-button type="primary" :loading="passwordSubmitLoading" @click="handlePasswordSubmit">
+          <a-button @click="handlePasswordDialogClose">{{ $t('common.cancel') }}</a-button>
+          <a-button type="primary" :loading="passwordSubmitLoading" @click="handlePasswordSubmit">
             {{ $t('common.confirm') }}
-          </el-button>
+          </a-button>
         </div>
       </template>
-    </el-dialog>
-  </el-container>
+    </a-modal>
+  </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onBeforeUnmount } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { FloatButton } from 'ant-design-vue'
 import { useUserStore } from '@/store/user'
 import { useThemeStore } from '@/store/theme'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { notify, confirmAction } from '@/components/common/pwFeedback'
 import { useI18n } from 'vue-i18n'
 import HeaderUtilityCapsule from '@/components/shell/HeaderUtilityCapsule.vue'
 import BrandLogo from '@/components/shell/BrandLogo.vue'
+import { takeLoginTopbarTransition } from '@/components/shell/loginTopbarTransition'
 import ModuleNavigation from '@/components/navigation/ModuleNavigation.vue'
 import { moduleRegistry } from '@/app/moduleRegistry'
 import { accessibleNavigation } from '@/app/moduleManifest'
@@ -258,6 +222,8 @@ const isCollapse = ref(false)
 const isFloatingSidebarOpen = ref(false)
 const isUserMenuOpen = ref(false)
 const isSidebarFloatingMode = ref(false)
+const userMenuTrigger = ref(null)
+let profileDialogGeneration = 0
 const profileDialogVisible = ref(false)
 const profileLoading = ref(false)
 const profileSubmitLoading = ref(false)
@@ -267,6 +233,44 @@ const profileFormRef = ref()
 const passwordFormRef = ref()
 const currentRoute = computed(() => route)
 const activeMenu = computed(() => route.path)
+const openGroups = ref([])
+const setOpenGroups = keys => { openGroups.value = keys.slice(-1) }
+watch(activeMenu, current => {
+  const active = navigationGroups.value.find(group => group.children.some(leaf => leaf.path === current))
+  if (active) openGroups.value = [active.name]
+})
+const headerShell = ref()
+const sidebarToggle = ref()
+const floatingSidebarTop = ref(86)
+let headerObserver
+onMounted(() => {
+  const update = () => { floatingSidebarTop.value = headerShell.value.getBoundingClientRect().bottom + 10 }
+  update()
+  headerObserver = new ResizeObserver(update)
+  headerObserver.observe(headerShell.value)
+})
+const BackTop = FloatButton.BackTop
+const contentScroll = ref(null)
+const backTopTarget = () => contentScroll.value
+const loginCapsuleWidth = ref(0)
+
+function finishTopbarTransition() {
+  loginCapsuleWidth.value = 0
+}
+
+onMounted(() => {
+  const entry = takeLoginTopbarTransition()
+  if (!entry || route.redirectedFrom?.path !== '/' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+  const bounds = headerShell.value.getBoundingClientRect()
+  if (entry.width < bounds.width && Math.abs(entry.right - bounds.right) <= 1
+    && Math.abs(entry.top - bounds.top) <= 1) {
+    loginCapsuleWidth.value = entry.width
+  }
+})
+
+watch(() => route.fullPath, finishTopbarTransition)
+
 let floatingSidebarTimer = null
 let userMenuTimer = null
 let sidebarTransitionTimer = null
@@ -277,6 +281,7 @@ const profileForm = reactive({
   email: ''
 })
 
+const passwordDialogGeneration = ref(0)
 const passwordForm = reactive({
   oldPassword: '',
   newPassword: '',
@@ -317,10 +322,11 @@ const passwordRules = {
   ]
 }
 
-const sidebarBg = computed(() => 'var(--sidebar-bg)')
-const sidebarText = computed(() => 'var(--sidebar-text)')
-const sidebarActive = computed(() => 'var(--sidebar-active)')
 const navigationGroups = computed(() => accessibleNavigation(moduleRegistry, userStore))
+onMounted(() => {
+  const active = navigationGroups.value.find(group => group.children.some(leaf => leaf.path === activeMenu.value))
+  if (active) openGroups.value = [active.name]
+})
 
 const getRoleLabel = (role) => {
   const roleKeyMap = {
@@ -403,6 +409,14 @@ const handleTriggerLeave = () => {
   scheduleFloatingSidebarClose()
 }
 
+const dismissFloatingSidebar = (event) => {
+  if (!isCollapse.value || !isFloatingSidebarOpen.value) return
+  event.stopPropagation()
+  sidebarToggle.value?.focus()
+  clearFloatingSidebarTimer()
+  isFloatingSidebarOpen.value = false
+}
+
 const handleSidebarEnter = () => {
   openFloatingSidebar()
 }
@@ -466,7 +480,14 @@ const getAccountErrorMessage = (error, fallback) => {
   return error?.response?.data?.detail || error?.message || fallback
 }
 
+const restoreUserMenuFocus = () => {
+  if (profileDialogVisible.value || passwordDialogVisible.value) return
+  userMenuTrigger.value?.focus({ preventScroll: true })
+  isUserMenuOpen.value = false
+}
+
 const openProfileDialog = async () => {
+  const current = ++profileDialogGeneration
   isUserMenuOpen.value = false
   fillProfileForm(userStore.userInfo)
   profileDialogVisible.value = true
@@ -475,11 +496,11 @@ const openProfileDialog = async () => {
   try {
     const currentUser = await getCurrentUser()
     userStore.setUserInfo(currentUser)
-    fillProfileForm(currentUser)
+    if (current === profileDialogGeneration) fillProfileForm(currentUser)
   } catch (error) {
-    ElMessage.error(getAccountErrorMessage(error, t('user.profileLoadFailed')))
+    if (current === profileDialogGeneration) notify.error(getAccountErrorMessage(error, t('user.profileLoadFailed')))
   } finally {
-    profileLoading.value = false
+    if (current === profileDialogGeneration) profileLoading.value = false
   }
 }
 
@@ -489,10 +510,11 @@ const openPasswordDialog = () => {
 }
 
 const handleProfileSubmit = async () => {
-  if (!profileFormRef.value) return
+  if (!profileFormRef.value || profileLoading.value || profileSubmitLoading.value) return
 
+  const current = profileDialogGeneration
   const valid = await profileFormRef.value.validate().catch(() => false)
-  if (!valid) return
+  if (!valid || current !== profileDialogGeneration || profileSubmitLoading.value) return
 
   profileSubmitLoading.value = true
   try {
@@ -502,20 +524,21 @@ const handleProfileSubmit = async () => {
       email: profileForm.email
     })
     userStore.setUserInfo(updatedUser)
-    profileDialogVisible.value = false
-    ElMessage.success(t('user.profileSaveSuccess'))
+    if (current === profileDialogGeneration) handleProfileDialogClose()
+    notify.success(t('user.profileSaveSuccess'))
   } catch (error) {
-    ElMessage.error(getAccountErrorMessage(error, t('user.profileSaveFailed')))
+    if (current === profileDialogGeneration) notify.error(getAccountErrorMessage(error, t('user.profileSaveFailed')))
   } finally {
     profileSubmitLoading.value = false
   }
 }
 
 const handlePasswordSubmit = async () => {
-  if (!passwordFormRef.value) return
+  if (!passwordFormRef.value || passwordSubmitLoading.value) return
 
+  const current = passwordDialogGeneration.value
   const valid = await passwordFormRef.value.validate().catch(() => false)
-  if (!valid) return
+  if (!valid || current !== passwordDialogGeneration.value || passwordSubmitLoading.value) return
 
   passwordSubmitLoading.value = true
   try {
@@ -523,41 +546,50 @@ const handlePasswordSubmit = async () => {
       oldPassword: passwordForm.oldPassword,
       newPassword: passwordForm.newPassword
     })
-    passwordDialogVisible.value = false
+    if (current === passwordDialogGeneration.value) handlePasswordDialogClose()
 
     if (result?.requiresRelogin || result?.requires_relogin) {
       userStore.clearSession()
-      ElMessage.success(t('user.passwordChangedRelogin'))
+      notify.success(t('user.passwordChangedRelogin'))
       router.replace('/login')
       return
     }
 
-    ElMessage.success(t('user.passwordChanged'))
+    notify.success(t('user.passwordChanged'))
   } catch (error) {
-    ElMessage.error(getAccountErrorMessage(error, t('user.passwordChangeFailed')))
+    notify.error(getAccountErrorMessage(error, t('user.passwordChangeFailed')))
   } finally {
     passwordSubmitLoading.value = false
   }
 }
 
 const handleProfileDialogClose = () => {
+  profileDialogGeneration++
+  profileDialogVisible.value = false
+  profileLoading.value = false
   profileFormRef.value?.resetFields()
 }
 
-const handlePasswordDialogClose = () => {
-  passwordFormRef.value?.resetFields()
+const clearPasswordForm = () => {
+  passwordFormRef.value?.clearValidate()
   passwordForm.oldPassword = ''
   passwordForm.newPassword = ''
   passwordForm.confirmPassword = ''
 }
 
+const handlePasswordDialogClose = () => {
+  passwordDialogGeneration.value++
+  passwordDialogVisible.value = false
+  clearPasswordForm()
+}
+
 const handleLogout = async () => {
   try {
     isUserMenuOpen.value = false
-    await ElMessageBox.confirm(
+    await confirmAction(
       t('user.logoutConfirm'),
       t('common.tip'),
-      { type: 'warning' }
+      { type: 'warning', returnFocus: restoreUserMenuFocus }
     )
 
     await userStore.logout()
@@ -565,7 +597,7 @@ const handleLogout = async () => {
     localStorage.removeItem('token')
     localStorage.removeItem('userInfo')
 
-    ElMessage.success(t('user.logoutSuccess'))
+    notify.success(t('user.logoutSuccess'))
 
     router.replace('/login')
   } catch (error) {
@@ -574,6 +606,9 @@ const handleLogout = async () => {
 }
 
 onBeforeUnmount(() => {
+  passwordDialogGeneration.value++
+  clearPasswordForm()
+  headerObserver?.disconnect()
   clearFloatingSidebarTimer()
   clearUserMenuTimer()
   clearSidebarTransitionTimer()
@@ -582,12 +617,15 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .main-layout {
+  display: flex;
   --layout-gutter: 20px;
+  container-type: inline-size;
   height: 100vh;
   background: transparent;
 }
 
 .main-container {
+  flex: 1 1 auto;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -596,6 +634,7 @@ onBeforeUnmount(() => {
 }
 
 .sidebar {
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   padding: 0;
@@ -614,12 +653,12 @@ onBeforeUnmount(() => {
 
 .sidebar-hidden {
   position: fixed;
-  top: 76px;
+  top: var(--floating-sidebar-top);
   left: var(--layout-gutter);
   z-index: 2200;
   width: 236px !important;
   height: auto;
-  max-height: calc(100vh - 96px);
+  max-height: calc(100dvh - var(--floating-sidebar-top) - var(--layout-gutter));
   border: 1px solid var(--border-primary);
   border-radius: 16px;
   box-shadow: var(--shadow-xl);
@@ -643,13 +682,16 @@ onBeforeUnmount(() => {
   padding: 18px 14px 14px;
 }
 
+.nav-menu.ant-menu-root.ant-menu-inline { border-inline-end: 0; }
+
+.nav-menu :deep(.ant-menu-submenu > .ant-menu-inline) { background: transparent !important; }
+
 .sidebar-brand-footer {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   min-height: 96px;
   padding: 12px 20px;
-  border-top: 1px solid var(--header-border);
 }
 
 .sidebar-brand-surface {
@@ -665,40 +707,45 @@ onBeforeUnmount(() => {
   height: 100%;
 }
 
-:deep(.el-menu-item),
-:deep(.el-sub-menu__title) {
+:deep(.ant-menu-item),
+:deep(.ant-menu-submenu-title) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-bottom: 6px;
+  color: var(--sidebar-text);
 }
 
-:deep(.el-menu-item > span),
-:deep(.el-sub-menu__title > span:first-of-type) {
+:deep(.ant-menu-title-content) {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-:deep(.el-sub-menu .el-menu-item) {
+:deep(.ant-menu-item-selected),
+:deep(.ant-menu-item-selected:hover) {
+  color: var(--sidebar-active);
+  background-color: var(--sidebar-active-bg);
+}
+
+:deep(.ant-menu-submenu .ant-menu-item) {
   min-width: 0;
 }
 
-:deep(.el-sub-menu__title .el-sub-menu__icon-arrow) {
-  margin-left: auto;
-  flex-shrink: 0;
-}
-
-:deep(.el-sub-menu__title:hover),
-:deep(.el-menu-item:hover) {
-  background-color: var(--sidebar-active-bg) !important;
+:deep(.ant-menu-submenu-title:hover),
+:deep(.ant-menu-item:hover) {
+  color: var(--sidebar-active);
+  background-color: var(--sidebar-active-bg);
 }
 
 .header {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
+  position: relative;
+  flex: none;
+  /* 以应用壳的实际宽度补偿超出视口的部分。 */
+  margin-inline-end: max(0px, calc(100cqw - 100vw));
   z-index: 1200;
-  height: auto;
-  min-height: 84px;
+  min-height: 76px;
   padding: 10px var(--layout-gutter) 0;
   background: transparent;
   border-bottom: 0;
@@ -713,19 +760,36 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 99.5%;
+  width: 100%;
   min-height: 64px;
   gap: 16px;
-  padding: 10px 12px;
-  border: 1px solid var(--border-primary);
+  padding: 11px 13px;
   border-radius: 22px;
+  isolation: isolate;
+  pointer-events: auto;
+}
+
+.header-shell-surface {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 100%;
+  border: 1px solid var(--border-primary);
+  border-radius: inherit;
   background: var(--header-glass-bg);
   box-shadow: var(--header-glass-shadow);
   backdrop-filter: blur(34px) saturate(1.08);
   -webkit-backdrop-filter: blur(34px) saturate(1.08);
-  pointer-events: auto;
-  transform-origin: right top;
+  pointer-events: none;
+}
+
+.header-shell--entering .header-shell-surface {
   animation: header-capsule-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.header-shell--entering .header-left,
+.header-shell--entering .user-menu {
+  animation: header-content-enter 240ms ease 180ms both;
 }
 
 .header-left {
@@ -733,12 +797,13 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 14px;
   min-width: 0;
-  animation: header-content-enter 300ms ease 120ms both;
 }
 
 .collapse-btn {
+  flex: 0 0 40px;
   width: 40px;
   height: 40px;
+  padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -758,8 +823,27 @@ onBeforeUnmount(() => {
 
 .collapse-btn-active {
   color: var(--primary);
-  border-color: rgba(113, 112, 255, 0.35);
+  border-color: color-mix(in srgb, var(--primary) 35%, transparent);
   background: var(--primary-subtle);
+}
+
+.collapse-btn:focus-visible,
+.user-info:focus-visible,
+.user-menu-action:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+.menu-lines {
+  display: grid;
+  gap: 3px;
+}
+
+.menu-lines > span {
+  width: 16px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }
 
 .header-copy {
@@ -770,6 +854,7 @@ onBeforeUnmount(() => {
 }
 
 .header-breadcrumb {
+  white-space: nowrap;
   min-width: 0;
   overflow: hidden;
 }
@@ -781,7 +866,6 @@ onBeforeUnmount(() => {
   gap: 10px;
   flex: 0 0 auto;
   flex-wrap: wrap;
-  animation: header-content-enter 300ms ease 80ms both;
 }
 
 .header-brand-zone {
@@ -835,7 +919,7 @@ onBeforeUnmount(() => {
 
 .user-avatar {
   background: linear-gradient(135deg, var(--primary), var(--primary-light));
-  color: var(--text-inverse);
+  color: var(--primary-on-solid);
 }
 
 .username {
@@ -916,7 +1000,7 @@ onBeforeUnmount(() => {
 
 .main-content {
   background: transparent;
-  padding: 90px var(--layout-gutter) var(--layout-gutter);
+  padding: 14px var(--layout-gutter) var(--layout-gutter);
   overflow-y: auto;
   flex: 1;
 }
@@ -925,7 +1009,9 @@ onBeforeUnmount(() => {
   width: 100%;
 }
 
-:deep(.main-backtop.el-backtop) {
+:deep(.main-backtop.ant-float-btn) {
+  inset-inline-end: 32px;
+  inset-block-end: 84px;
   width: 44px;
   height: 44px;
   color: var(--primary);
@@ -942,8 +1028,11 @@ onBeforeUnmount(() => {
     box-shadow var(--transition-fast);
 }
 
-:deep(.main-backtop.el-backtop:hover),
-:deep(.main-backtop.el-backtop:focus-visible) {
+:deep(.main-backtop .ant-float-btn-body) { background: transparent; }
+:deep(.main-backtop .ant-float-btn-icon) { color: inherit; }
+
+:deep(.main-backtop.ant-float-btn:hover),
+:deep(.main-backtop.ant-float-btn:focus-visible) {
   color: var(--primary);
   background: var(--primary-subtle);
   border-color: var(--border-strong);
@@ -962,62 +1051,57 @@ onBeforeUnmount(() => {
   transform: translateY(8px);
 }
 
-:deep(.el-breadcrumb__inner),
-:deep(.el-breadcrumb__inner a) {
+:deep(.ant-breadcrumb ol) { flex-wrap: nowrap; }
+
+:deep(.ant-breadcrumb li:last-child) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container app-header (max-width: 850px) {
+  .header-breadcrumb :deep(.ant-breadcrumb li:not(:last-child)) {
+    display: none;
+  }
+}
+
+:deep(.ant-breadcrumb-link),
+:deep(.ant-breadcrumb-link a) {
   color: var(--text-secondary);
   font-weight: 510;
 }
 
-:deep(.el-breadcrumb__inner a:hover) {
+:deep(.ant-breadcrumb-link a:hover) {
   color: var(--primary);
 }
 
-:deep(.el-breadcrumb__separator) {
+:deep(.ant-breadcrumb-separator) {
   color: var(--text-muted);
 }
 
-:deep(.el-breadcrumb__item:last-child .el-breadcrumb__inner) {
+:deep(.ant-breadcrumb-item:last-child .ant-breadcrumb-link) {
   color: var(--text-primary);
   font-weight: 590;
 }
 
 @keyframes header-capsule-enter {
-  0% {
-    opacity: 0.82;
-    transform: translateY(-10px) scaleX(0.36);
-    filter: blur(1px);
-  }
-
-  62% {
-    opacity: 1;
-    transform: translateY(0) scaleX(1.012);
-    filter: blur(0);
-  }
-
-  100% {
-    opacity: 1;
-    transform: translateY(0) scaleX(1);
-    filter: blur(0);
-  }
+  from { width: var(--login-capsule-width); }
+  to { width: 100%; }
 }
 
 @keyframes header-content-enter {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .header-shell,
-  .header-left,
-  .header-right {
+  .header-shell--entering .header-shell-surface,
+  .header-shell--entering .header-left,
+  .header-shell--entering .user-menu,
+  .fade-enter-active,
+  .fade-leave-active {
     animation: none;
+    transition: none;
   }
 }
 
@@ -1047,8 +1131,7 @@ onBeforeUnmount(() => {
   }
 
   .header {
-    height: auto;
-    min-height: 0;
+    min-height: 132px;
     padding: 12px 12px 0;
   }
 
@@ -1072,17 +1155,13 @@ onBeforeUnmount(() => {
   }
 
   .main-content {
-    padding: 144px 12px 12px;
+    padding: 12px;
   }
 
-  :deep(.main-backtop.el-backtop) {
-    right: 18px !important;
+  :deep(.main-backtop.ant-float-btn) {
+    inset-inline-end: 18px;
   }
 
-  .sidebar-hidden {
-    top: 84px;
-    left: 12px;
-    max-height: calc(100vh - 104px);
-  }
+  .sidebar-hidden { left: 12px; }
 }
 </style>

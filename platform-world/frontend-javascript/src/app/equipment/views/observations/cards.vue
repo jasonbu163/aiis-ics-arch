@@ -4,34 +4,39 @@
     <BaseCard :title="t(route.meta.titleKey)">
       <template #actions>
         <div class="table-actions">
-          <span v-if="applied.task || data?.taskNo" class="card-status-pill">
-            {{ tr(applied.task ? 'currentTask' : 'recentSample') }} · {{ applied.task || data.taskNo }}
-          </span>
-          <el-switch v-model="autoRefresh" class="card-action-switch" :inactive-text="tr('autoRefresh')" :aria-label="tr('autoRefresh')" />
+          <label class="card-action-switch">
+            <span>{{ tr('autoRefresh') }}</span>
+            <a-switch :aria-label="tr('autoRefresh')" v-model:checked="autoRefresh" />
+          </label>
           <ActionButton :disabled="loading || initializing" @click="retry">{{ tr('refresh') }}</ActionButton>
         </div>
       </template>
-      <el-form class="observation-toolbar" label-position="top" @submit.prevent="apply">
-        <el-form-item :label="tr('deviceOrSource')">
-          <el-select v-model="equipment" :placeholder="tr('selectDeviceOrSource')" filterable>
-            <el-option v-for="device in devices" :key="device.equipmentId" :value="device.equipmentId"
-              :label="sourceLabel(device, locale.startsWith('en') ? device.nameEn : device.nameZh)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="tr('taskNo')">
-          <el-select v-model="manualTask" :placeholder="tr('followRecent')" clearable :loading="loadingTasks">
-            <el-option v-for="item in tasks" :key="item.taskNo" :value="item.taskNo" :label="item.taskNo" />
-          </el-select>
-        </el-form-item>
-        <el-form-item class="observation-filter-actions">
+      <a-form class="observation-toolbar pw-card-tools" @submit.prevent="apply" layout="vertical">
+        <a-form-item :label="tr('deviceOrSource')">
+          <a-select :placeholder="tr('selectDeviceOrSource')" v-model:value="equipment" show-search option-filter-prop="label">
+            <a-select-option v-for="device in devices" :key="device.equipmentId" :value="device.equipmentId" :label="sourceLabel(device, locale.startsWith('en') ? device.nameEn : device.nameZh)">{{ sourceLabel(device, locale.startsWith('en') ? device.nameEn : device.nameZh) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="tr('taskNo')">
+          <a-select :placeholder="tr('followRecent')" :loading="loadingTasks" v-model:value="manualTask" allow-clear>
+            <a-select-option v-for="item in tasks" :key="item.taskNo" :value="item.taskNo">{{ item.taskNo }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item class="observation-filter-actions">
           <div class="table-actions">
             <ActionButton native-type="submit" variant="primary" :disabled="!equipment">{{ tr('search') }}</ActionButton>
-            <ActionButton :disabled="!devices.length" @click="restore">{{ tr('restoreDefault') }}</ActionButton>
+            <ActionButton :disabled="!devices.length" @click="restore">{{ $t('common.reset') }}</ActionButton>
           </div>
-        </el-form-item>
-      </el-form>
-      <el-alert v-if="manualUnavailable" :title="tr('taskUnavailable')" type="warning" show-icon :closable="false" />
-      <el-alert v-if="failed || taskOptionsFailed" :title="tr('loadFailed')" type="error" show-icon :closable="false" />
+        </a-form-item>
+        <div v-if="applied.task || data?.taskNo" class="pw-card-tool-readouts">
+          <div class="pw-card-tool-field">
+            <span class="pw-card-tool-label">{{ tr(applied.task ? 'currentTask' : 'recentSample') }}</span>
+            <span class="pw-card-tool-value">{{ applied.task || data.taskNo }}</span>
+          </div>
+        </div>
+      </a-form>
+      <a-alert v-if="manualUnavailable" type="warning" show-icon :closable="false" :message="tr('taskUnavailable')" />
+      <a-alert v-if="failed || taskOptionsFailed" type="error" show-icon :closable="false" :message="tr('loadFailed')" />
       <p v-if="(loading || initializing) && !data" class="observation-message" role="status">{{ t('common.loading') }}</p>
       <p v-else-if="!failed && !devices.length" class="observation-message" role="status">{{ tr('noSources') }}</p>
       <p v-else-if="data && !data.cards.length" class="observation-message" role="status">{{ tr('emptyCards') }}</p>
@@ -42,25 +47,25 @@
           <section v-for="card in data.cards" :key="card.cardKey" class="observation-card">
             <header class="observation-card__header">
               <h3>{{ card.title }}</h3>
-              <el-tooltip :content="timeLabel(card)" placement="top" :trigger="['hover', 'focus']" :trigger-keys="[]">
+              <a-tooltip placement="top" :trigger="['hover', 'focus']" :title="timeLabel(card)">
                 <span class="clock-trigger">
                   <button type="button" class="clock-action" :aria-label="timeLabel(card)"
                     :aria-expanded="expanded.has(card.cardKey)" @click="toggleTime(card.cardKey)">
-                    <el-icon aria-hidden="true"><Clock /></el-icon>
+                    <span aria-hidden="true" class="pw-icon"><Clock /></span>
                   </button>
                 </span>
-              </el-tooltip>
+              </a-tooltip>
             </header>
             <div class="observation-card__body">
               <div v-for="item in card.items" :key="item.metricKey" class="observation-item">
                 <div class="observation-label">{{ item.label }}<span v-if="item.unit"> ({{ item.unit }})</span></div>
                 <div class="observation-value">
-                  <el-tag v-if="!missing(item) && typeof item.value === 'boolean'" type="info" effect="plain" class="observation-boolean">
+                  <a-tag v-if="!missing(item) && typeof item.value === 'boolean'" class="observation-boolean" color="default">
                     {{ formatted(item) }}
-                  </el-tag>
+                  </a-tag>
                   <span v-else class="observation-measurement">{{ formatted(item) }}</span>
-                  <el-tag v-if="missing(item)" type="info" size="small" class="observation-state">{{ tr('missing') }}</el-tag>
-                  <el-tag v-else-if="item.dataState === 'stale'" type="warning" size="small" class="observation-state">{{ tr('stale') }}</el-tag>
+                  <a-tag v-if="missing(item)" class="observation-state" color="default">{{ tr('missing') }}</a-tag>
+                  <a-tag v-else-if="item.dataState === 'stale'" class="observation-state" color="warning">{{ tr('stale') }}</a-tag>
                 </div>
                 <div v-if="expanded.has(card.cardKey)" class="observation-time">
                   {{ tr('sampledAt') }}: {{ !missing(item) && formatShanghaiDateTime(item.observedAt) || '—' }}
@@ -76,7 +81,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Clock } from '@element-plus/icons-vue'
+import { ClockCircleOutlined as Clock } from '@ant-design/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import ActionButton from '@/components/common/ActionButton.vue'
@@ -237,25 +242,25 @@ onBeforeUnmount(() => {
 .observation-page :deep(.base-card__header) { padding-block: 10px; flex-wrap: wrap; }
 .observation-page :deep(.base-card__actions) { min-width: 0; max-width: 100%; margin-inline-start: auto; }
 .observation-toolbar {
-  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px;
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px var(--space-md);
   margin: 0 calc(-1 * var(--observation-inset)) 16px;
-  padding-inline: var(--observation-inset); border-bottom: 1px solid var(--border-secondary);
+  padding: 0 var(--observation-inset) var(--space-md); border-bottom: 1px solid var(--border-secondary);
 }
-.observation-toolbar :deep(.el-form-item) { flex: 1 1 200px; min-width: 0; }
-.observation-toolbar :deep(.el-select) { width: 100%; }
+.observation-toolbar :deep(.ant-form-item) { flex: 1 1 200px; min-width: 0; }
+.observation-toolbar :deep(.ant-select) { width: 100%; }
 .observation-toolbar .observation-filter-actions { flex: 0 1 auto; margin-inline-start: auto; }
 .observation-message, .observation-notice { color: var(--text-secondary); }
 .observation-message { text-align: center; padding: var(--space-md); }
 .observation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--space-md); }
 .observation-grid--production { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.observation-card { min-width: 0; border: 1px solid var(--border-secondary); border-radius: var(--el-border-radius-base); background: var(--card-bg); }
+.observation-card { min-width: 0; border: 1px solid var(--border-secondary); border-radius: var(--control-radius); background: var(--card-bg); }
 .observation-card__header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--border-secondary); }
 .observation-card h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
 .observation-card__body { padding: 14px; }
 .clock-trigger { display: flex; flex: none; }
 .clock-action {
   display: inline-grid; place-items: center; width: 32px; height: 32px;
-  border: 0; border-radius: var(--el-border-radius-small); background: transparent;
+  border: 0; border-radius: var(--pw-border-radius-small); background: transparent;
   color: var(--text-secondary); font-size: 16px; cursor: pointer;
 }
 .clock-action:hover, .clock-action[aria-expanded="true"] { color: var(--primary); background: var(--primary-subtle); }

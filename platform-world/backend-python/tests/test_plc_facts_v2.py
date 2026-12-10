@@ -860,13 +860,20 @@ def test_normal_app_registers_acquisition_without_authentication():
     try:
         app = create_app(testing=True)
         paths = {getattr(route, 'path', None) for route in app.routes}
-        assert {'/api/v1/integration/plc-facts/batches', '/api/v1/integration/plc-facts/latest',
-                '/api/v1/integration/plc-facts/history'}.isdisjoint(paths)
+        retired = {'/api/v1/integration/plc-facts/batches', '/api/v1/integration/plc-facts/latest',
+                   '/api/v1/integration/plc-facts/history'}
+        assert retired.isdisjoint(paths)
         assert '/api/v1/integration/plc-facts/samples' in paths
         assert '/api/v1/acquisition-data/history/{id}' in paths
         operations = app.openapi()['paths']
+        assert retired.isdisjoint(operations)
         assert not operations['/api/v1/acquisition-data/history/{id}']['get'].get('security')
         assert operations['/api/v1/auth/me']['get']['security'] == [{'HTTPBearer': []}]
+        assert {(path, method) for path, methods in operations.items() for method, operation in methods.items()
+                if isinstance(operation, dict) and any(p['name'] == 'endInclusive' for p in operation.get('parameters', []))} == {
+            ('/api/v1/plans', 'get'), ('/api/v1/performances', 'get'), ('/api/v1/quality/results', 'get'),
+            ('/api/v1/acquisition-data/history', 'get'),
+        }
     finally:
         sys.modules.pop('app.router', None)
         if previous is not None:
@@ -883,7 +890,14 @@ def test_published_contract_matches_runtime_models():
     contract = repository_root(Path(__file__).resolve().parents[1]) / 'contracts/published/http-api/plc-facts-v2'
     app = FastAPI(title='PLC Facts v2', version='2')
     app.include_router(api.router, prefix='/api/v1')
-    assert json.loads((contract / 'openapi-acquisition-dev-r5.json').read_text()) == app.openapi()
+    successor = json.loads((contract / 'openapi-acquisition-dev-r6.json').read_text())
+    assert successor == app.openapi()
+    params = successor['paths']['/api/v1/acquisition-data/history']['get']['parameters']
+    [flag] = [p for p in params if p['name'] == 'endInclusive']
+    assert flag['in'] == 'query' and flag['required'] is False and flag['description']
+    assert flag['schema']['type'] == 'boolean' and flag['schema']['default'] is False
+    params.remove(flag)
+    assert successor == json.loads((contract / 'openapi-acquisition-dev-r5.json').read_text())
     expected = SampleV2In.model_json_schema(by_alias=True)
     published = json.loads((contract / 'schema-acquisition-lreal-r1.json').read_text())
     published.pop('$schema')

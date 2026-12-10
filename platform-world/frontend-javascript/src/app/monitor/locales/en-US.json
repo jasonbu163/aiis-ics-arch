@@ -4,7 +4,7 @@
   "observation": {
     "recentHistoryTask": "Latest task with data",
     "allHistorySources": "All authorized sources",
-    "appliedHistorySource": "Result source · {source}",
+    "appliedHistorySource": "Result source",
     "chooseHistoryTask": "Select or enter a task number",
     "historyTimeRange": "Sampling time range (Shanghai)",
     "invalidHistoryTask": "Use 1–50 letters, digits, periods, underscores or hyphens for the task number",

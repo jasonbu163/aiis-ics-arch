@@ -3,15 +3,14 @@
   <div class="page-layout energy-configuration">
     <BaseCard class="workspace-switch-card">
       <template #title>
-        <el-radio-group v-model="active" class="card-action-segmented card-action-segmented--independent"
-          :aria-label="t('energy.configuration')">
-          <el-radio-button value="groups"><ActionButton tag="span" :variant="active === 'groups' ? 'primary' : 'secondary'">{{ t('energy.samplingGroups.title') }}</ActionButton></el-radio-button>
-          <el-radio-button value="meters"><ActionButton tag="span" :variant="active === 'meters' ? 'primary' : 'secondary'">{{ t('energy.meters.title') }}</ActionButton></el-radio-button>
-          <el-radio-button value="metrics"><ActionButton tag="span" :variant="active === 'metrics' ? 'primary' : 'secondary'">{{ t('energy.observation.energyConfig') }}</ActionButton></el-radio-button>
-          <el-radio-button value="curves"><ActionButton tag="span" :variant="active === 'curves' ? 'primary' : 'secondary'">{{ t('energy.curves.title') }}</ActionButton></el-radio-button>
-          <el-radio-button value="sources"><ActionButton tag="span" :variant="active === 'sources' ? 'primary' : 'secondary'">{{ t('energy.writeSources.title') }}</ActionButton></el-radio-button>
-          <el-radio-button value="prices"><ActionButton tag="span" :variant="active === 'prices' ? 'primary' : 'secondary'">{{ t('energy.pricing.items') }}</ActionButton></el-radio-button>
-        </el-radio-group>
+        <a-radio-group name="energy-config-workspace" class="card-action-segmented card-action-segmented--independent" :aria-label="t('energy.configuration')" v-model:value="active">
+          <a-radio-button value="groups">{{ t('energy.samplingGroups.title') }}</a-radio-button>
+          <a-radio-button value="meters">{{ t('energy.meters.title') }}</a-radio-button>
+          <a-radio-button value="metrics">{{ t('energy.observation.energyConfig') }}</a-radio-button>
+          <a-radio-button value="curves">{{ t('energy.curves.title') }}</a-radio-button>
+          <a-radio-button value="sources">{{ t('energy.writeSources.title') }}</a-radio-button>
+          <a-radio-button value="prices">{{ t('energy.pricing.items') }}</a-radio-button>
+        </a-radio-group>
       </template>
     </BaseCard>
     <EnergySamplingGroups v-if="active === 'groups'" />
@@ -26,7 +25,6 @@
 <script setup>
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import EnergySamplingGroups from '../components/EnergySamplingGroups.vue'
 import EnergyMeters from '../components/EnergyMeters.vue'

@@ -3,113 +3,113 @@
   <BaseCard :title="tr('title')">
     <template #actions>
       <div class="table-actions">
-        <ActionButton variant="primary" :disabled="loading || !!loadError || saving || groupError || !meters.length" @click="open()">
+        <ActionButton variant="primary" :disabled="loading || !!loadError || saving || groupError || !meters.length" @click="open(undefined, $event)">
           {{ obs('add') }}
         </ActionButton>
-        <el-tooltip :content="obs('resetWidths')" placement="top">
-          <ActionButton @click="columns.reset()">{{ obs('resetWidthsButton') }}</ActionButton>
-        </el-tooltip>
       </div>
     </template>
-    <el-form class="curve-filters" label-position="top" @submit.prevent="search">
-      <el-form-item :label="obs('meter')">
-        <el-select v-model="draft.meterId" clearable filterable :placeholder="obs('allConfigs')">
-          <el-option v-for="meter in meters" :key="meter.meterId" :value="meter.meterId" :label="name(meter)" />
-        </el-select>
-      </el-form-item>
-      <el-form-item class="curve-filters__keyword" :label="obs('configKeyword')"><el-input v-model="draft.keyword" clearable /></el-form-item>
-      <el-form-item class="curve-filters__actions">
+    <a-form class="curve-filters pw-card-tools" @submit.prevent="search" layout="vertical">
+      <a-form-item :label="obs('meter')">
+        <a-select :placeholder="obs('allConfigs')" v-model:value="draft.meterId" allow-clear show-search option-filter-prop="label">
+          <a-select-option v-for="meter in meters" :key="meter.meterId" :value="meter.meterId" :label="name(meter)">{{ name(meter) }}</a-select-option>
+        </a-select>
+      </a-form-item>
+      <a-form-item class="curve-filters__keyword" :label="obs('configKeyword')"><a-input v-model:value="draft.keyword" allow-clear /></a-form-item>
+      <a-form-item class="curve-filters__actions">
         <div class="table-actions">
           <ActionButton variant="primary" native-type="submit">{{ obs('search') }}</ActionButton>
           <ActionButton @click="resetFilters">{{ t('common.reset') }}</ActionButton>
         </div>
-      </el-form-item>
-    </el-form>
-    <el-alert v-if="groupError" :title="t('energy.samplingGroups.loadFailed')" type="warning" :closable="false" show-icon>
-      <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
-    </el-alert>
-    <el-alert v-if="loadError" :title="obs('loadFailed')" type="error" :closable="false" show-icon>
-      <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
-    </el-alert>
+      </a-form-item>
+    </a-form>
+    <div class="pw-list-toolbar">
+      <a-tooltip placement="top" :title="obs('resetWidths')">
+        <ActionButton size="small" @click="columns.reset()">{{ obs('resetWidthsButton') }}</ActionButton>
+      </a-tooltip>
+    </div>
+    <a-alert v-if="groupError" type="warning" :closable="false" show-icon :message="t('energy.samplingGroups.loadFailed')">
+      <template #action>
+        <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
+      </template>
+    </a-alert>
+    <a-alert v-if="loadError" type="error" :closable="false" show-icon :message="obs('loadFailed')">
+      <template #action>
+        <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
+      </template>
+    </a-alert>
     <ClientPaginatedTable v-else :rows="visibleRows" :reset-key="JSON.stringify(submitted)" v-slot="{ pageRows }">
-      <el-table :key="columns.version.value" v-loading="loading" :data="pageRows"
-        :empty-text="emptyText" row-key="curveGroupKey" border @header-dragend="resizeColumn">
-        <el-table-column prop="curveGroupKey" :label="tr('key')" :min-width="columns.widths.curveGroupKey" />
-        <el-table-column prop="titleZh" :label="tr('groupTitle')" :min-width="columns.widths.titleZh">
-          <template #default="{ row }">{{ curveTitle(row, locale) }}</template>
-        </el-table-column>
-        <el-table-column prop="meterId" :label="obs('meter')" :min-width="columns.widths.meterId">
-          <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
-        </el-table-column>
-        <el-table-column prop="groupKey" :label="obs('group')" :min-width="columns.widths.groupKey">
-          <template #default="{ row }">{{ groupLabel(row.groupKey) }}</template>
-        </el-table-column>
-        <el-table-column prop="series" :label="tr('series')" :min-width="columns.widths.series">
-          <template #default="{ row }">
+      <a-table ref="tableRef" :key="columns.version.value" row-key="curveGroupKey" :data-source="pageRows" bordered :locale="{ emptyText: emptyText }" :scroll="{ x: tableWidth }" :loading="loading" :pagination="false" @resize-column="(width, column) => resizeColumn(width, column.width, { property: column.dataIndex })">
+        <a-table-column :min-width="columnsDefinitions.curveGroupKey.minWidth" :title="tr('key')" data-index="curveGroupKey" :width="columns.widths.curveGroupKey" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.titleZh.minWidth" :title="tr('groupTitle')" data-index="titleZh" :width="columnWidth('titleZh')" :resizable="true">
+          <template #default="{ record: row }">{{ curveTitle(row, locale) }}</template>
+        </a-table-column>
+        <a-table-column :min-width="columnsDefinitions.meterId.minWidth" :title="obs('meter')" data-index="meterId" :width="columns.widths.meterId" :resizable="true">
+          <template #default="{ record: row }">{{ meterLabel(row.meterId) }}</template>
+        </a-table-column>
+        <a-table-column :min-width="columnsDefinitions.groupKey.minWidth" :title="obs('group')" data-index="groupKey" :width="columns.widths.groupKey" :resizable="true">
+          <template #default="{ record: row }">{{ groupLabel(row.groupKey) }}</template>
+        </a-table-column>
+        <a-table-column :min-width="columnsDefinitions.series.minWidth" :title="tr('series')" data-index="series" :width="columnWidth('series')" :resizable="true">
+          <template #default="{ record: row }">
             <div v-for="item in row.series" :key="item.metricKey">
               {{ metricLabel(row, item.metricKey) }} · {{ tr(item.lineStyle) }}
               <template v-if="!item.enabled"> · {{ tr('inactive') }}</template>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column prop="sortOrder" :label="tr('sortOrder')" :min-width="columns.widths.sortOrder" />
-        <el-table-column prop="enabled" :label="tr('status')" :min-width="columns.widths.enabled">
-          <template #default="{ row }">{{ tr(row.enabled ? 'active' : 'inactive') }}</template>
-        </el-table-column>
-        <TableActionColumn :label="obs('actions')">
-          <template #default="{ row }">
+        </a-table-column>
+        <a-table-column :min-width="columnsDefinitions.sortOrder.minWidth" :title="tr('sortOrder')" data-index="sortOrder" :width="columns.widths.sortOrder" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.enabled.minWidth" :title="tr('status')" data-index="enabled" :width="columns.widths.enabled" :resizable="true">
+          <template #default="{ record: row }">{{ tr(row.enabled ? 'active' : 'inactive') }}</template>
+        </a-table-column>
+        <a-table-column :title="obs('actions')" fixed="right" align="right" class-name="pw-action-column" :width="actionWidth(1)">
+          <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
             <div class="row-actions">
-              <ActionButton variant="row" size="small" :disabled="loading || saving" @click="open(row)">{{ obs('edit') }}</ActionButton>
+              <ActionButton variant="row" size="small" :disabled="loading || saving" @click="open(row, $event)">{{ obs('edit') }}</ActionButton>
             </div>
-          </template>
-        </TableActionColumn>
-      </el-table>
+          </div></template>
+        </a-table-column>
+      </a-table>
     </ClientPaginatedTable>
 
-    <el-dialog v-model="dialog" :title="tr(original ? 'editTitle' : 'addTitle')"
-      class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 32px))" align-center
-      :show-close="false" :close-on-click-modal="true" :before-close="beforeClose">
-      <el-form label-position="top" :disabled="saving" @submit.prevent="save">
-        <el-alert v-if="formIssue" class="curve-form-issue" :title="tr(formIssue)" type="error" :closable="false" show-icon />
+    <a-modal :title="tr(original ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 32px))" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <a-form :disabled="saving" @submit.prevent="save" layout="vertical">
+        <a-alert v-if="formIssue" class="curve-form-issue" type="error" :closable="false" show-icon :message="tr(formIssue)" />
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('basic') }}</h3>
-          <div class="dialog-form-grid">
-            <el-form-item :label="tr('key')"><el-input v-model="form.curveGroupKey" maxlength="64" :disabled="!!original" /></el-form-item>
-            <el-form-item :label="tr('titleZh')"><el-input v-model="form.titleZh" maxlength="128" /></el-form-item>
-            <el-form-item :label="tr('titleEn')"><el-input v-model="form.titleEn" maxlength="128" /></el-form-item>
+          <div class="dialog-form-grid curve-fields">
+            <a-form-item :label="tr('key')"><a-input maxlength="64" :disabled="!!original" v-model:value="form.curveGroupKey" /></a-form-item>
+            <a-form-item :label="tr('titleZh')"><a-input maxlength="128" v-model:value="form.titleZh" /></a-form-item>
+            <a-form-item :label="tr('titleEn')"><a-input maxlength="128" v-model:value="form.titleEn" /></a-form-item>
           </div>
         </section>
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('dataRange') }}</h3>
-          <div class="dialog-form-grid">
-            <el-form-item :label="obs('meter')">
-              <el-select v-model="form.meterId" filterable @change="changeMeter">
-                <el-option v-for="meter in meters" :key="meter.meterId" :value="meter.meterId"
-                  :label="name(meter) === meter.meterId ? meter.meterId : obs('metricOptionLabel', { name: name(meter), key: meter.meterId })" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="obs('group')">
-              <el-select v-model="form.groupKey" filterable @change="form.series = []">
-                <el-option v-for="group in formGroups" :key="group" :value="group" :label="groupLabel(group)" />
-              </el-select>
-            </el-form-item>
+          <div class="dialog-form-grid curve-fields">
+            <a-form-item :label="obs('meter')">
+              <a-select @change="changeMeter" v-model:value="form.meterId" show-search option-filter-prop="label">
+                <a-select-option v-for="meter in meters" :key="meter.meterId" :value="meter.meterId" :label="name(meter) === meter.meterId ? meter.meterId : obs('metricOptionLabel', { name: name(meter), key: meter.meterId })">{{ name(meter) === meter.meterId ? meter.meterId : obs('metricOptionLabel', { name: name(meter), key: meter.meterId }) }}</a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item :label="obs('group')">
+              <a-select @change="form.series = []" v-model:value="form.groupKey" show-search option-filter-prop="label">
+                <a-select-option v-for="group in formGroups" :key="group" :value="group" :label="groupLabel(group)">{{ groupLabel(group) }}</a-select-option>
+              </a-select>
+            </a-form-item>
           </div>
         </section>
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('series') }}</h3>
-          <el-alert v-if="original && originalIssue" :title="tr('repairConfig')"
-            type="warning" show-icon :closable="false" class="curve-form-issue" />
+          <a-alert v-if="original && originalIssue" type="warning" show-icon :closable="false" class="curve-form-issue" :message="tr('repairConfig')" />
           <div class="series-editor">
             <div v-for="(item, index) in form.series" :key="index" class="series-row">
-              <el-select v-model="item.metricKey" filterable :placeholder="obs('selectMetric')" :aria-label="obs('metric')">
-                <el-option v-for="metric in formMetrics" :key="metric.metricKey" :value="metric.metricKey"
-                  :label="obs('metricOptionLabel', { name: name(metric), key: metric.metricKey })" />
-              </el-select>
-              <el-select v-model="item.lineStyle" class="series-style" :aria-label="tr('lineStyle')">
-                <el-option value="solid" :label="tr('solid')" />
-                <el-option value="dashed" :label="tr('dashed')" />
-              </el-select>
-              <el-switch v-model="item.enabled" :aria-label="tr('seriesEnabled')" />
+              <a-select :placeholder="obs('selectMetric')" :aria-label="obs('metric')" v-model:value="item.metricKey" show-search option-filter-prop="label">
+                <a-select-option v-for="metric in formMetrics" :key="metric.metricKey" :value="metric.metricKey" :label="obs('metricOptionLabel', { name: name(metric), key: metric.metricKey })">{{ obs('metricOptionLabel', { name: name(metric), key: metric.metricKey }) }}</a-select-option>
+              </a-select>
+              <a-select class="series-style" :aria-label="tr('lineStyle')" v-model:value="item.lineStyle">
+                <a-select-option value="solid">{{ tr('solid') }}</a-select-option>
+                <a-select-option value="dashed">{{ tr('dashed') }}</a-select-option>
+              </a-select>
+              <a-switch :aria-label="tr('seriesEnabled')" v-model:checked="item.enabled" />
               <div class="table-actions">
                 <ActionButton size="small" :disabled="index === 0" @click="moveSeries(index, -1)">{{ tr('up') }}</ActionButton>
                 <ActionButton size="small" :disabled="index === form.series.length - 1" @click="moveSeries(index, 1)">{{ tr('down') }}</ActionButton>
@@ -124,32 +124,36 @@
         </section>
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('display') }}</h3>
-          <div class="dialog-form-grid">
-            <el-form-item :label="tr('sortOrder')">
-              <el-input-number v-model="form.sortOrder" :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" />
-            </el-form-item>
-            <el-form-item :label="obs('enabled')"><el-switch v-model="form.enabled" /></el-form-item>
+          <div class="dialog-form-grid curve-fields">
+            <a-form-item :label="tr('sortOrder')">
+              <a-input-number :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
+            </a-form-item>
+            <a-form-item :label="obs('enabled')"><a-switch v-model:checked="form.enabled" /></a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-form>
       <template #footer>
         <div class="core-dialog-footer">
           <ActionButton :disabled="saving" @click="dialog = false">{{ obs('cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="saving" @click="save">{{ obs('save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </BaseCard>
 </template>
 
 <script setup>
+import { useDialogReturnFocus } from '@/components/common/pwFeedback'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { createEnergyCurveGroup, energyConfigs, energyCurveGroups, energyMeters, energySamplingGroups, updateEnergyCurveGroup } from '../api/observations'
 import { curveIssue, curveTitle } from './energyCurveGroups'
 
@@ -157,11 +161,15 @@ const { t, locale } = useI18n()
 const tr = key => t(`energy.curves.${key}`)
 const obs = (key, params) => t(`energy.observation.${key}`, params || {})
 const name = item => (locale.value.startsWith('en') ? item.nameEn || item.nameZh : item.nameZh || item.nameEn) || item.meterId
-const columns = useTableColumnWidths('energy.curve-groups', {
+const columnsDefinitions = {
   curveGroupKey: { width: 165, minWidth: 120 }, titleZh: { width: 160, minWidth: 110 },
   meterId: { width: 150, minWidth: 100 }, groupKey: { width: 135, minWidth: 100 },
   series: { width: 230, minWidth: 130 }, sortOrder: { width: 90, minWidth: 72 }, enabled: { width: 100, minWidth: 80 }
-})
+}
+const columns = useTableColumnWidths('energy.curve-groups', columnsDefinitions)
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(
+  () => columns.widths, () => actionWidth(1), ['titleZh', 'series']
+)
 const draft = reactive({ meterId: '', keyword: '' })
 const submitted = ref({ ...draft })
 const rows = ref([]), meters = ref([]), definitions = ref([])
@@ -171,6 +179,7 @@ function groupLabel(key) {
   return item ? obs('metricOptionLabel', { name: name(item), key }) : key
 }
 const loading = ref(true), loadError = ref(false), saving = ref(false), dialog = ref(false)
+const focus = useDialogReturnFocus(() => dialog.value)
 const form = reactive({}), original = ref(null), formIssue = ref('')
 const meterLabel = id => name(meters.value.find(meter => meter.meterId === id) || { meterId: id })
 const availableFor = (meter, group) => definitions.value.filter(item => item.meterId === meter && item.groupKey === group)
@@ -234,7 +243,8 @@ function resetFilters() {
   Object.assign(draft, { meterId: '', keyword: '' })
   return search()
 }
-function open(row) {
+function open(row, event) {
+  focus.capture(event?.currentTarget)
   original.value = row || null
   formIssue.value = ''
   const meter = submitted.value.meterId || meters.value[0]?.meterId || ''
@@ -271,8 +281,8 @@ async function save() {
       await createEnergyCurveGroup({ curveGroupKey, ...payload })
     }
     if (alive) {
-      dialog.value = false
       await load()
+      dialog.value = false
     }
   } catch (error) {
     if (!alive) return
@@ -296,19 +306,20 @@ onBeforeUnmount(() => { alive = false; generation++ })
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 4px var(--space-md);
+  gap: 12px var(--space-md);
   margin: 0 calc(-1 * var(--space-lg)) var(--space-md);
-  padding-inline: var(--space-lg);
+  padding: 0 var(--space-lg) var(--space-md);
   border-bottom: 1px solid var(--border-secondary);
 }
-.curve-filters :deep(.el-form-item) { flex: 0 1 180px; min-width: 0; }
+.curve-filters :deep(.ant-form-item) { flex: 0 1 180px; min-width: 0; }
 .curve-filters :deep(.curve-filters__keyword) { flex: 1 1 180px; }
 .curve-filters :deep(.curve-filters__actions) { flex: 0 1 auto; margin-inline-start: auto; }
-.curve-filters :deep(.el-input), .curve-filters :deep(.el-select) { width: 100%; }
+.curve-filters :deep(.ant-input), .curve-filters :deep(.ant-select) { width: 100%; }
 .curve-form-issue { margin-block-end: var(--space-sm); }
 .series-editor { display: grid; gap: var(--space-sm); }
 .series-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
-.series-row .el-select { flex: 1 1 155px; min-width: 0; }
+.curve-fields { grid-template-columns: minmax(0, 1fr); }
+.series-row .ant-select { flex: 1 1 220px; min-width: min(100%, 160px); }
 .series-row .series-style { flex: 0 1 105px; }
 .series-row .table-actions { flex-wrap: wrap; }
 </style>

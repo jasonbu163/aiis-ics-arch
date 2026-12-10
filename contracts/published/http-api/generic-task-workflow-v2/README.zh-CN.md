@@ -1,8 +1,12 @@
 # 通用计划与实绩 HTTP API v2 候选
 
-[English](README.md) · [OpenAPI](openapi.json) · [合成请求](examples/requests.json)
+[English](README.md) · [含 PW 时间筛选的 OpenAPI](openapi-pw-time-ranges-r1.json) · [原 OpenAPI](openapi.json) · [合成请求](examples/requests.json)
 
 候选属于 ARCH-TASK-001 r3。接入前请核对目标环境实际合同。示例按顺序用于初始配置修订为 `1` 的临时数据夹具；实际采用环境先读取当前修订并登记合适的字段身份。
+
+## 创建时间筛选
+
+`GET /api/v1/plans` 和 `GET /api/v1/performances` 支持单独填写 `createdFrom` 或 `createdTo`，也可同时填写。时间须带明确偏移或 `Z`。起点包含在范围内。传 `endInclusive=true` 时包含 `createdTo` 指定的精确时刻。例如 `2026-12-09T10:00:00+08:00` 包含该秒的 `.000000`，排除 `.000001`。此模式下起止相等查该时刻，倒序返回 HTTP 422。省略该参数或传 `false` 时终点仍排除。`GET /api/v1/integration/plans` 沿用半开区间。相邻半开区间的共同边界只在后一段返回。
 
 ## 集成流程
 

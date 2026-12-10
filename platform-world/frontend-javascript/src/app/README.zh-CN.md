@@ -38,7 +38,7 @@ src/app/<module>/
 
 ```vue
 <template>
-  <div class="page-layout"><el-card>{{ $t('sample.list.title') }}</el-card></div>
+  <div class="page-layout"><a-card>{{ $t('sample.list.title') }}</a-card></div>
 </template>
 ```
 
@@ -95,7 +95,7 @@ loader 或图标注册表。禁用时设置 `enabled: false`；删除时删除�
   默认入口是首个可访问的非参数路由，无候选时为 `/login`。
 - navigation 可选：缺省仍注册 route/locale，但不生成侧栏 group。仅 `meta.navigation.visible: true`
   生成 leaf，参数路由不得可见，没有可访问 leaf 的 group 隐藏。
-- icon 是可选 Element Plus 图标名；未知或缺失时使用 `Menu`，无需修改共享注册。
+- icon 使用[导航图标映射](../components/navigation/navigationIcons.js)中的稳定键，未知或缺失时使用 `Menu`。
 - 新格式 module/route/parent title 必须在模块拥有的双语 namespace 内可解析。`<locale>.json` 使用模块
   namespace，历史 `<namespace>.<locale>.json` 命名继续兼容。namespace 冲突（含全局文案）失败，双语键集合必须一致。
 - 没声明 `enabled`、模块 navigation 或 route `meta.navigation` 的旧格式默认启用、不自动出菜单，

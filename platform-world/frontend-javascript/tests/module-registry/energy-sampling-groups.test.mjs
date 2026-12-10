@@ -7,7 +7,7 @@ const read = relative => readFileSync(new URL(`../../src/app/energy/${relative}`
 
 test('configuration opens on the sampling group catalog with ordered workspaces', () => {
   const page = read('views/admin.vue')
-  const order = [...page.matchAll(/<el-radio-button value="([^"]+)"/g)].map(match => match[1])
+  const order = [...page.matchAll(/<a-radio-button value="([^"]+)"/g)].map(match => match[1])
   assert.deepEqual(order, ['groups', 'meters', 'metrics', 'curves', 'sources', 'prices'])
   assert.match(page, /const active = ref\('groups'\)/)
   assert.match(page, /<EnergySamplingGroups v-if="active === 'groups'"/)
@@ -17,7 +17,7 @@ test('configuration opens on the sampling group catalog with ordered workspaces'
 test('new configuration uses enabled catalog groups and existing references keep their keys', () => {
   const admin = read('components/EnergyAdmin.vue')
   assert.match(admin, /groupCatalog\.value\.filter\(item => item\.enabled\)/)
-  assert.match(admin, /v-if="editing" :model-value="groupLabel\(form\.groupKey\)" disabled/)
+  assert.match(admin, /v-if="editing" disabled :value="groupLabel\(form\.groupKey\)"/)
   const curves = read('components/EnergyCurveGroups.vue')
   assert.match(curves, /original\.value\?\.meterId === form\.meterId/)
   assert.match(curves, /item\.groupKey === originalKey \|\| \(item\.enabled && configured\.has\(item\.groupKey\)\)/)
@@ -29,11 +29,10 @@ test('new configuration uses enabled catalog groups and existing references keep
 test('catalog table preserves widths, fixed actions, compact editor and two locales', () => {
   const page = read('components/EnergySamplingGroups.vue')
   assert.match(page, /useTableColumnWidths\('energy.sampling-groups'/)
-  assert.match(page, /<TableActionColumn[^>]+obs\('actions'\)/)
-  const actionColumn = readFileSync(new URL('../../src/components/common/TableActionColumn.vue', import.meta.url), 'utf8')
-  assert.match(actionColumn, /<el-table-column[^>]+fixed="right"[^>]+align="center"/)
+  assert.match(page, /<a-table-column[^>]+obs\('actions'\)/)
+  assert.match(page, /<a-table-column[^>]+fixed="right"[^>]+align="right"/)
   assert.match(page, /standard-form-dialog compact-form-dialog/)
-  assert.match(page, /:close-on-click-modal="true"/)
+  assert.match(page, /:mask-closable="true"/)
   const zh = JSON.parse(read('locales/zh-CN.json')).samplingGroups
   const en = JSON.parse(read('locales/en-US.json')).samplingGroups
   assert.deepEqual(Object.keys(zh), Object.keys(en))

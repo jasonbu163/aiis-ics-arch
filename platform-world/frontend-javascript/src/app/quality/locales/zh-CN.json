@@ -103,6 +103,7 @@
     }
   },
   "results": {
+    "pageSize": "每页条数",
     "create": "新增质量记录",
     "invalidTaskNo": "请输入有效任务号，限 1–50 个字母、数字、点、下划线或连字符。",
     "invalidTargetKey": "请输入有效目标，限 1–64 个字母、数字、点、下划线或连字符。",
@@ -122,8 +123,6 @@
     "targetKey": "目标",
     "createdAt": "创建时间",
     "updatedAt": "更新时间",
-    "createdFrom": "创建开始时间（含）",
-    "createdTo": "创建结束时间（不含）",
     "timeZone": "时间使用上海时区（UTC+08:00）",
     "empty": "没有符合条件的质量结果",
     "emptyValue": "—",

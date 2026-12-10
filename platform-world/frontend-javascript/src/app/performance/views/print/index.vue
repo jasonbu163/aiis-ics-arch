@@ -29,7 +29,7 @@
               :loading="printing"
               @click="handlePrintPreviewLabels"
             >
-              <el-icon><Printer /></el-icon>
+              <span class="pw-icon"><Printer /></span>
               {{ $t('common.print') }}
             </ActionButton>
           </div>
@@ -40,10 +40,7 @@
               :labels="previewLabels"
               :template="normalizedTemplate"
             />
-            <el-empty
-              v-else
-              :description="$t('performance.printSettings.noPreview')"
-            />
+            <a-empty v-else :description="$t('performance.printSettings.noPreview')" />
           </div>
         </section>
       </div>
@@ -55,8 +52,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
-import { Printer } from '@element-plus/icons-vue'
+import { notify } from '@/components/common/pwFeedback'
+import { PrinterOutlined as Printer } from '@ant-design/icons-vue'
 import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import PrintSettingsPanel from '@/app/performance/components/PrintSettingsPanel.vue'
@@ -85,7 +82,7 @@ const loadPreviewByPerformanceId = async (performanceId) => {
     previewLabels.value = label ? [label] : [createPrintPreviewSampleLabel()]
   } catch (error) {
     console.error('获取预览数据失败:', error)
-    ElMessage.error(t('performance.messages.loadFailed'))
+    notify.error(t('performance.messages.loadFailed'))
     previewLabels.value = [createPrintPreviewSampleLabel()]
   }
 }

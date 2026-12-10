@@ -3,22 +3,27 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ConsoleCard, ConsoleActionButton } from '@aw-ui'
-import {bindResource,commitCatalog,previewCatalog,type CatalogPreview,type Plc,type PlcTarget} from '../../services/caResources'
-const props=defineProps<{plcs:Plc[]}>()
-const emit=defineEmits<{changed:[]}>()
-const {t}=useI18n()
+import type {Kind} from '../../services/caFlow'
+import {bindResource,commitCatalog,pointKind,previewCatalog,type CatalogPreview,type Plc,type PlcTarget} from '../../services/caResources'
+const props=defineProps<{plcs:Plc[]; requiredPoint?:{plc:string; point:string; kind:Kind}}>()
+const emit=defineEmits<{changed:[]; bound:[]}>()
+const {t,te}=useI18n()
 function blockState(db:{source_enabled:boolean|null}|null){
   return t('flow-editor.'+(!db?'catalogDbAbsent':db.source_enabled===null?'catalogDbUnspecified':db.source_enabled?'enabled':'disabled'))
 }
 const preview=ref<CatalogPreview>()
-const selected=ref('')
-const alias=ref('')
-const pointAlias=ref('')
+const selected=ref(props.requiredPoint?.plc??'')
+const alias=ref(props.requiredPoint?.plc??'')
+const pointAlias=ref(props.requiredPoint?.point??'')
 const pointId=ref('')
 const error=ref('')
 const busy=ref(false)
 const binding=ref<PlcTarget>()
 const item=computed(()=>props.plcs.find(p=>p.id===selected.value))
+const points=computed(()=>item.value?.catalog.dbs.flatMap(db=>
+  db.points.map(point=>({point,db:db.number})))??[])
+const compatible=(type:string)=>!props.requiredPoint||pointKind(type)===props.requiredPoint.kind
+const errorText=(key:string)=>te('flow-editor.'+key)?t('flow-editor.'+key):key
 const show=computed(()=>preview.value?.catalog??item.value?.catalog)
 const supported=computed(()=>{
   const c=show.value?.plc.connection
@@ -26,7 +31,7 @@ const supported=computed(()=>{
 })
 async function choose(){
   error.value='';busy.value=true
-  try{preview.value=await previewCatalog();alias.value=''}
+  try{preview.value=await previewCatalog();alias.value=props.requiredPoint?.plc??''}
   catch(e){if(String(e)!=='user_cancelled')error.value=String(e)}finally{busy.value=false}
 }
 async function commit(){
@@ -34,7 +39,8 @@ async function commit(){
   error.value='';busy.value=true
   try{
     const result=await commitCatalog(preview.value.token,alias.value)
-    selected.value=result.id;preview.value=undefined;binding.value=undefined
+    selected.value=props.requiredPoint?.plc??result.id;preview.value=undefined;binding.value=undefined
+    if(props.requiredPoint&&selected.value!==result.id)error.value='catalogOtherIdentity'
     emit('changed')
   }catch(e){error.value=String(e)}finally{busy.value=false}
 }
@@ -44,10 +50,14 @@ function editBinding(){
   if(base)binding.value={host:base.host,port:base.port,rack:base.rack,slot:base.slot}
 }
 async function saveAlias(){
+  const source=points.value.find(({point})=>point.id===pointId.value)
+  if(!source||!compatible(source.point.data_type))return
   error.value='';busy.value=true
   try{
     await bindResource({kind:'point',id:selected.value,point_id:pointId.value,alias:pointAlias.value})
-    pointId.value='';pointAlias.value='';emit('changed')
+    pointId.value=''
+    if(props.requiredPoint)emit('bound')
+    else {pointAlias.value='';emit('changed')}
   }catch(e){error.value=String(e)}finally{busy.value=false}
 }
 async function save(){
@@ -61,11 +71,11 @@ async function save(){
   <ConsoleCard :title="t('flow-editor.plcs')" compact>
     <template #actions><ConsoleActionButton size="small" tone="primary" :disabled="busy" :label="t('flow-editor.importCatalog')" @click="choose" /></template>
     <div class="ca-fields">
-    <p v-if="error" class="ca-error" role="alert">{{error}}</p>
-    <div v-if="plcs.length" class="ca-actions">
+    <p v-if="error" class="ca-error" role="alert">{{errorText(error)}}</p>
+    <div v-if="plcs.length&&!requiredPoint" class="ca-actions">
       <button v-for="plc in plcs" :key="plc.id" :aria-pressed="!preview&&selected===plc.id" @click="open(plc)">{{plc.id}} · {{plc.catalog.plc.name}}</button>
     </div>
-    <p v-else>{{t('flow-editor.noPlcs')}}</p>
+    <p v-if="!plcs.length||requiredPoint&&!item">{{t('flow-editor.noPlcs')}}</p>
     <template v-if="show">
       <div class="ca-bar">
         <h3>{{ show.plc.name }} · {{ show.export.producer }}</h3>
@@ -89,13 +99,13 @@ async function save(){
           </div>
           <pre>{{JSON.stringify(preview.diff,null,2)}}</pre>
         </template>
-        <label v-if="preview.status!=='identical'">{{t('flow-editor.logicalId')}}<input v-model.trim="alias" placeholder="plc_line_a"></label>
+        <label v-if="preview.status!=='identical'">{{t('flow-editor.logicalId')}}<input v-model.trim="alias" :readonly="!!requiredPoint" placeholder="plc_line_a"></label>
         <div class="ca-actions">
           <button class="ca-primary" :disabled="busy||(!alias&&preview.status!=='identical')" @click="commit">{{t(preview.status==='identical'?'flow-editor.open':'flow-editor.importCatalog')}}</button>
           <button @click="preview=undefined">{{t('flow-editor.cancel')}}</button>
         </div>
       </template>
-      <template v-else-if="item">
+      <template v-else-if="item&&!requiredPoint">
         <div class="ca-bar"><p>{{item.binding?`${item.binding.host}:${item.binding.port} · ${item.binding.rack}/${item.binding.slot}`:t('flow-editor.unbound')}}</p>
           <button :disabled="!supported" @click="editBinding">{{t('flow-editor.bindPlc')}}</button></div>
         <form v-if="binding" class="ca-fields" @submit.prevent="save">
@@ -111,14 +121,16 @@ async function save(){
           <label>{{t('flow-editor.point')}}
             <select v-model="pointId" required>
               <option value="">{{t('flow-editor.select')}}</option>
-              <option v-for="p in item.catalog.dbs.flatMap(db=>db.points)" :key="p.id" :value="p.id">{{p.name}}</option>
+              <option v-for="{point,db} in points" :key="point.id" :value="point.id" :disabled="!compatible(point.data_type)">
+                {{requiredPoint?`DB${db} · ${point.name} · ${point.data_type}`:point.name}}{{compatible(point.data_type)?'':' · '+t('flow-editor.point_type_mismatch')}}
+              </option>
             </select>
           </label>
-          <label>{{t('flow-editor.pointAlias')}}<input v-model.trim="pointAlias" placeholder="task_status" required></label>
-          <button :disabled="busy">{{t('flow-editor.confirmBinding')}}</button>
+          <label>{{t('flow-editor.pointAlias')}}<input v-model.trim="pointAlias" :readonly="!!requiredPoint" placeholder="task_status" required></label>
+          <button :disabled="busy||!pointId">{{t('flow-editor.confirmBinding')}}</button>
         </div>
       </form>
-      <details v-for="db in show.dbs" :key="db.id" open>
+      <details v-for="db in show.dbs" :key="db.id" :open="!requiredPoint">
         <summary>DB{{db.number}} · {{db.name}} · {{db.size_bytes}} B · {{db.points.length}} {{t('flow-editor.points')}} · {{db.source_enabled===undefined?'—':t(db.source_enabled?'flow-editor.enabled':'flow-editor.disabled')}}</summary>
         <div class="ca-table-wrap">
           <table><thead><tr><th>{{t('flow-editor.point')}}</th><th>{{t('flow-editor.address')}}</th><th>{{t('flow-editor.dataType')}}</th><th>{{t('flow-editor.sourceState')}}</th><th>{{t('flow-editor.sourceMetadata')}}</th></tr></thead>

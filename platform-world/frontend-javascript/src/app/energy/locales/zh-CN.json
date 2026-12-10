@@ -175,7 +175,6 @@
     "remark": "备注",
     "resetWidths": "恢复默认列宽",
     "resetWidthsButton": "重置列宽",
-    "restoreDefault": "恢复默认",
     "result": {
       "complete": "完整",
       "incomplete": "不完整",
@@ -224,7 +223,7 @@
     "updateTime": "更新时间",
     "operator": "操作人",
     "historyDate": "历史日期",
-    "historyLatest": "最近一条记录",
+    "historyDateFilter": "历史日期（留空查最近一条）",
     "add": "新增单价",
     "observedAt": "记录时间（上海时区）",
     "hourStart": "小时归属",

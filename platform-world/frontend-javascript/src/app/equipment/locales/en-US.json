@@ -5,7 +5,6 @@
   "temperature": "Temp Process",
   "observation": {
     "autoRefresh": "Auto refresh",
-    "restoreDefault": "Restore defaults",
     "showCardTimes": "Show sampling times for {card}",
     "hideCardTimes": "Hide sampling times for {card}",
     "noSources": "No accessible device or source",
@@ -56,6 +55,8 @@
     "retry": "Retry",
     "metricConfig": "Metrics",
     "slotConfig": "Slots",
+    "addCard": "Add card",
+    "editCard": "Edit card",
     "cardConfig": "Cards",
     "curveConfig": "Curves",
     "snapshots": "Latest snapshots",

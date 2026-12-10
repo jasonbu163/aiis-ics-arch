@@ -9,26 +9,26 @@
         </div>
       </dl>
       <div v-else class="dialog-form-grid">
-        <el-form-item :label="label('name')">
-          <el-input v-model="field.name" :disabled="disabled || !isNew" maxlength="64" />
-        </el-form-item>
-        <el-form-item :label="label('type')">
-          <el-select v-model="field.type" :disabled="disabled || !isNew">
-            <el-option v-for="type in types" :key="type" :value="type" :label="label(type)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="label('labelZh')">
-          <el-input v-model="field.labels['zh-CN']" :disabled="disabled" maxlength="128" />
-        </el-form-item>
-        <el-form-item :label="label('labelEn')">
-          <el-input v-model="field.labels['en-US']" :disabled="disabled" maxlength="128" />
-        </el-form-item>
-        <el-form-item v-if="field.type === 'link'" :label="label('linkText')">
-          <el-input v-model="field.linkText" :disabled="disabled" :placeholder="label('linkPlaceholder')" maxlength="128" />
-        </el-form-item>
-        <el-form-item :label="label('unit')">
-          <el-input v-model="field.unit" :disabled="disabled || !isNew" maxlength="64" />
-        </el-form-item>
+        <a-form-item :label="label('name')">
+          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.name" />
+        </a-form-item>
+        <a-form-item :label="label('type')">
+          <a-select :disabled="disabled || !isNew" v-model:value="field.type">
+            <a-select-option v-for="type in types" :key="type" :value="type">{{ label(type) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="label('labelZh')">
+          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['zh-CN']" />
+        </a-form-item>
+        <a-form-item :label="label('labelEn')">
+          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['en-US']" />
+        </a-form-item>
+        <a-form-item v-if="field.type === 'link'" :label="label('linkText')">
+          <a-input :disabled="disabled" :placeholder="label('linkPlaceholder')" maxlength="128" v-model:value="field.linkText" />
+        </a-form-item>
+        <a-form-item :label="label('unit')">
+          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.unit" />
+        </a-form-item>
       </div>
     </section>
     <section class="dialog-section">
@@ -40,12 +40,12 @@
         <div><dt>{{ label('order') }}</dt><dd>{{ field.order }}</dd></div>
       </dl>
       <div v-else class="dialog-form-grid">
-        <el-form-item v-for="key in toggles" :key="key">
-          <el-checkbox v-model="field[key]" :disabled="disabled">{{ label(key) }}</el-checkbox>
-        </el-form-item>
-        <el-form-item :label="label('order')">
-          <el-input-number v-model="field.order" :disabled="disabled" :min="0" :max="65535" :precision="0" />
-        </el-form-item>
+        <a-form-item v-for="key in toggles" :key="key">
+          <a-checkbox :disabled="disabled" v-model:checked="field[key]">{{ label(key) }}</a-checkbox>
+        </a-form-item>
+        <a-form-item :label="label('order')">
+          <a-input-number :disabled="disabled" :min="0" :max="65535" :precision="0" v-model:value="field.order" />
+        </a-form-item>
       </div>
     </section>
   </div>

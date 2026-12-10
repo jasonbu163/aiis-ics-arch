@@ -23,7 +23,7 @@ async def result_row(db, task_no, *, lock=False):
     return (await db.execute(query)).scalar_one_or_none()
 
 
-async def page_rows(db, filters):
+async def page_rows(db, filters, *, end_inclusive=False):
     conditions = []
     for column, value in ((QualityResult.task_no, filters.taskNo),
                           (QualityResult.target_key, filters.targetKey)):
@@ -32,7 +32,8 @@ async def page_rows(db, filters):
     if filters.createdFrom is not None:
         conditions.append(QualityResult.created_at >= filters.createdFrom)
     if filters.createdTo is not None:
-        conditions.append(QualityResult.created_at < filters.createdTo)
+        column = QualityResult.created_at
+        conditions.append(column <= filters.createdTo if end_inclusive else column < filters.createdTo)
     total = (await db.execute(select(func.count()).select_from(QualityResult)
                               .where(*conditions))).scalar_one()
     if (filters.page - 1) * filters.pageSize >= total:

@@ -24,10 +24,11 @@ async def find_performance(db, identity, *, by_task=False):
     return performance_wire(row, fields, has_plan)
 
 
-async def list_performances(db, filters):
+async def list_performances(db, filters, *, end_inclusive=False):
     _, fields = await current_config(db)
     has_plan = select(Plan.id).where(Plan.task_no == Performance.task_no).exists()
-    result, page = await task_page(db, Performance, filters, select(Performance, has_plan))
+    result, page = await task_page(db, Performance, filters, select(Performance, has_plan),
+                                   end_inclusive=end_inclusive)
     return {**page, 'items': [performance_wire(row, fields, match) for row, match in result.all()]}
 
 

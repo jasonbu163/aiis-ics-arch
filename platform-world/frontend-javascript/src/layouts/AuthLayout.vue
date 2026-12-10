@@ -4,7 +4,7 @@
   主要功能:
     - 承载登录前页面内容
     - 显示未登录顶部工具胶囊
-    - 保持登录页背景与装饰布局
+    - 使用共享背景并支持登录页纵向滚动
 -->
 <template>
   <div class="auth-layout">
@@ -17,10 +17,6 @@
         </transition>
       </router-view>
     </main>
-
-    <div class="decoration decoration-1"></div>
-    <div class="decoration decoration-2"></div>
-    <div class="decoration decoration-3"></div>
   </div>
 </template>
 
@@ -30,56 +26,19 @@ import HeaderUtilityCapsule from '@/components/shell/HeaderUtilityCapsule.vue'
 
 <style scoped>
 .auth-layout {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px;
-  background:
-    radial-gradient(circle at top left, rgba(113, 112, 255, 0.14), transparent 34%),
-    radial-gradient(circle at bottom right, rgba(94, 106, 210, 0.12), transparent 32%),
-    var(--bg-primary);
   position: relative;
-  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 88px 32px 32px;
+  background: var(--bg-primary);
 }
 
 .auth-content {
-  position: relative;
-  z-index: 1;
+  align-self: center;
   width: 100%;
   display: flex;
   justify-content: center;
-}
-
-.decoration {
-  position: absolute;
-  border-radius: 50%;
-  pointer-events: none;
-  filter: blur(90px);
-}
-
-.decoration-1 {
-  width: 320px;
-  height: 320px;
-  top: -80px;
-  left: -60px;
-  background: rgba(94, 106, 210, 0.16);
-}
-
-.decoration-2 {
-  width: 220px;
-  height: 220px;
-  bottom: -70px;
-  right: 8%;
-  background: rgba(113, 112, 255, 0.1);
-}
-
-.decoration-3 {
-  width: 180px;
-  height: 180px;
-  top: 30%;
-  right: -40px;
-  background: rgba(39, 166, 68, 0.08);
 }
 
 .fade-enter-active,
@@ -93,16 +52,10 @@ import HeaderUtilityCapsule from '@/components/shell/HeaderUtilityCapsule.vue'
   transform: translateY(8px);
 }
 
-@media (max-width: 980px) {
-  .auth-layout {
-    flex-direction: column;
-    padding: 20px;
-  }
-}
-
 @media (max-width: 768px) {
   .auth-layout {
     align-items: stretch;
+    flex-direction: column;
     justify-content: flex-start;
     padding: 16px;
   }
@@ -110,11 +63,12 @@ import HeaderUtilityCapsule from '@/components/shell/HeaderUtilityCapsule.vue'
   .auth-content {
     display: block;
   }
+}
 
-  .decoration-1,
-  .decoration-2,
-  .decoration-3 {
-    display: none;
+@media (prefers-reduced-motion: reduce) {
+  .fade-enter-active,
+  .fade-leave-active {
+    transition: none;
   }
 }
 </style>

@@ -103,6 +103,7 @@
     }
   },
   "results": {
+    "pageSize": "Rows per page",
     "create": "New Quality Result",
     "invalidTaskNo": "Enter a task number of 1–50 letters, digits, dots, underscores or hyphens.",
     "invalidTargetKey": "Enter a target of 1–64 letters, digits, dots, underscores or hyphens.",
@@ -122,8 +123,6 @@
     "targetKey": "Target",
     "createdAt": "Created At",
     "updatedAt": "Updated At",
-    "createdFrom": "Created From (inclusive)",
-    "createdTo": "Created To (exclusive)",
     "timeZone": "Times use the Shanghai time zone (UTC+08:00)",
     "empty": "No matching quality results",
     "emptyValue": "—",

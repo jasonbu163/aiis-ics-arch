@@ -7,4 +7,5 @@ import { parseRolePageAccess } from './pageAccess.js'
 
 const viteEnv = import.meta.env || {}
 export const ROLE_PAGE_ACCESS = parseRolePageAccess(viteEnv, moduleRegistry)
-export const isLoginDemoAccountsEnabled = viteEnv.VITE_LOGIN_DEMO_ACCOUNTS_ENABLED === 'true'
+export const isLoginDemoAccountsEnabled = typeof __PW_LOGIN_DEMO_ACCOUNTS__ !== 'undefined'
+  && __PW_LOGIN_DEMO_ACCOUNTS__

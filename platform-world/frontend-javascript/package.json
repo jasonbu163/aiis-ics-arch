@@ -15,10 +15,11 @@
     "check:access": "node scripts/check-page-access.mjs --check"
   },
   "dependencies": {
-    "@element-plus/icons-vue": "^2.3.1",
+    "@ant-design/icons-vue": "7.0.1",
+    "ant-design-vue": "4.2.6",
     "axios": "^1.6.5",
+    "dayjs": "1.11.19",
     "echarts": "^6.0.0",
-    "element-plus": "^2.6.1",
     "pinia": "^2.1.7",
     "vue": "^3.4.21",
     "vue-i18n": "^9.14.5",

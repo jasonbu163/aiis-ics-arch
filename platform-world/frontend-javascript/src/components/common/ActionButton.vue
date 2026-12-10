@@ -7,15 +7,18 @@
     - 避免页面重复定义按钮高度、圆角、间距与字号
 -->
 <template>
-  <el-button v-bind="$attrs" :type="elementType" :class="buttonClass">
+  <span v-if="$attrs.tag === 'span'" :class="buttonClass"><slot /></span>
+  <a-button v-else v-bind="$attrs" :type="antType" :html-type="htmlType || nativeType || 'button'" :danger="variant === 'danger'" :class="buttonClass">
     <slot />
-  </el-button>
+  </a-button>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 
 const props = defineProps({
+  htmlType: { type: String, validator: value => ['button', 'submit', 'reset'].includes(value) },
+  nativeType: { type: String, validator: value => ['button', 'submit', 'reset'].includes(value) },
   variant: {
     type: String,
     default: 'secondary',
@@ -28,9 +31,9 @@ const props = defineProps({
   }
 })
 
-const elementType = computed(() => {
-  if (props.variant === 'primary' || props.variant === 'row') return 'primary'
-  if (['danger', 'success', 'warning'].includes(props.variant)) return props.variant
+const antType = computed(() => {
+  if (props.variant === 'primary') return 'primary'
+  if (props.variant === 'danger' && props.size === 'small') return 'text'
   return undefined
 })
 

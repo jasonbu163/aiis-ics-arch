@@ -1,16 +1,9 @@
 <!-- 文件路径: /frontend-js/src/app/acquisition-data/views/history/HistoryDetailDialog.vue
      功能描述: 展示当前历史样本的完整只读点值与采集时间。 -->
 <template>
-  <el-dialog :model-value="visible" :title="$t('acquisition-data.detail')" width="min(1100px, calc(100vw - 24px))"
-    class="standard-form-dialog compact-form-dialog" :show-close="false" align-center destroy-on-close
-    @update:model-value="$emit('update:visible', $event)">
-    <template #header="{ titleId, titleClass }">
-      <h2 :id="titleId" :class="titleClass">{{ $t('acquisition-data.detail') }}</h2>
-      <div v-if="state === 'ready' && detail" class="table-actions">
-        <el-tooltip :content="$t('acquisition-data.resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
-          <ActionButton @click="columns.reset">{{ $t('acquisition-data.resetWidths') }}</ActionButton>
-        </el-tooltip>
-      </div>
+  <a-modal width="min(1100px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog" destroy-on-close :open="visible" mask-closable :closable="false" centered @cancel="$emit('update:visible', false)">
+    <template #title>
+      <h2 class="pw-dialog-heading">{{ $t('acquisition-data.detail') }}</h2>
     </template>
     <div v-if="state === 'loading'" class="message" role="status">{{ $t('acquisition-data.loading') }}</div>
     <div v-else-if="state === 'unavailable'" class="message" role="alert">{{ $t('acquisition-data.unavailable') }}</div>
@@ -29,26 +22,31 @@
         <div><strong>{{ $t('acquisition-data.columns.configRevision') }}:</strong> {{ detail.configRevision ?? '—' }}</div>
         <div><strong>{{ $t('acquisition-data.columns.sampledAt') }}:</strong> <span :title="detail.sampledAt || ''">{{ formatShanghaiDateTime(detail.sampledAt) || $t('acquisition-data.missingTime') }}</span></div>
       </div>
+      <div class="pw-list-toolbar">
+        <a-tooltip placement="top" :trigger="['hover', 'focus']" :title="$t('acquisition-data.resetWidthsHint')">
+          <ActionButton size="small" @click="columns.reset">{{ $t('acquisition-data.resetWidths') }}</ActionButton>
+        </a-tooltip>
+      </div>
       <div class="table-scroll">
-        <el-table :key="columns.version.value" :data="detail.points" border stripe class="vibe-table" @header-dragend="columns.onHeaderDragEnd">
-          <el-table-column prop="name" :label="$t('acquisition-data.columns.pointName')" :min-width="columns.widths.name">
-            <template #default="{ row }">{{ row.name || row.pointId }}</template>
-          </el-table-column>
-          <el-table-column prop="pointId" :label="$t('acquisition-data.columns.pointId')" :min-width="columns.widths.pointId" />
-          <el-table-column prop="dataType" :label="$t('acquisition-data.columns.dataType')" :width="columns.widths.dataType" :min-width="90" />
-          <el-table-column prop="value" :label="$t('acquisition-data.columns.value')" :width="columns.widths.value" :min-width="100">
-            <template #default="{ row }">{{ rawValue(row.value) }}</template>
-          </el-table-column>
-          <el-table-column prop="quality" :label="$t('acquisition-data.columns.quality')" :width="columns.widths.quality" :min-width="100">
-            <template #default="{ row }"><el-tag :type="qualityKey(row) === 'good' ? 'success' : 'danger'">{{ $t(`acquisition-data.quality.${qualityKey(row)}`) }}</el-tag></template>
-          </el-table-column>
-          <el-table-column prop="reason" :label="$t('acquisition-data.columns.reason')" :width="columns.widths.reason" :min-width="100">
-            <template #default="{ row }">{{ row.reason ?? '—' }}</template>
-          </el-table-column>
-          <el-table-column prop="observedAt" :label="$t('acquisition-data.columns.observedAt')" :width="columns.widths.observedAt" :min-width="170">
-            <template #default="{ row }"><span :title="row.observedAt || ''">{{ formatShanghaiDateTime(row.observedAt) || $t('acquisition-data.missingTime') }}</span></template>
-          </el-table-column>
-        </el-table>
+        <a-table :key="columns.version.value" class="vibe-table pw-table-striped" :data-source="detail.points" bordered :scroll="{ x: &quot;max-content&quot; }" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+          <a-table-column :min-width="columnsDefinitions.name.minWidth" :title="$t('acquisition-data.columns.pointName')" data-index="name" :width="columns.widths.name" :resizable="true">
+            <template #default="{ record: row }">{{ row.name || row.pointId }}</template>
+          </a-table-column>
+          <a-table-column :min-width="columnsDefinitions.pointId.minWidth" :title="$t('acquisition-data.columns.pointId')" data-index="pointId" :width="columns.widths.pointId" :resizable="true" />
+          <a-table-column :width="columns.widths.dataType" :min-width="90" :title="$t('acquisition-data.columns.dataType')" data-index="dataType" :resizable="true" />
+          <a-table-column :width="columns.widths.value" :min-width="100" :title="$t('acquisition-data.columns.value')" data-index="value" :resizable="true">
+            <template #default="{ record: row }">{{ rawValue(row.value) }}</template>
+          </a-table-column>
+          <a-table-column :width="columns.widths.quality" :min-width="100" :title="$t('acquisition-data.columns.quality')" data-index="quality" :resizable="true">
+            <template #default="{ record: row }"><a-tag :color="qualityKey(row) === 'good' ? 'success' : 'error'">{{ $t(`acquisition-data.quality.${qualityKey(row)}`) }}</a-tag></template>
+          </a-table-column>
+          <a-table-column :width="columns.widths.reason" :min-width="100" :title="$t('acquisition-data.columns.reason')" data-index="reason" :resizable="true">
+            <template #default="{ record: row }">{{ row.reason ?? '—' }}</template>
+          </a-table-column>
+          <a-table-column :width="columns.widths.observedAt" :min-width="170" :title="$t('acquisition-data.columns.observedAt')" data-index="observedAt" :resizable="true">
+            <template #default="{ record: row }"><span :title="row.observedAt || ''">{{ formatShanghaiDateTime(row.observedAt) || $t('acquisition-data.missingTime') }}</span></template>
+          </a-table-column>
+        </a-table>
       </div>
     </template>
     <template #footer>
@@ -56,7 +54,7 @@
         <ActionButton @click="$emit('update:visible', false)">{{ $t('acquisition-data.close') }}</ActionButton>
       </div>
     </template>
-  </el-dialog>
+  </a-modal>
 </template>
 
 <script setup>
@@ -66,12 +64,13 @@ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { rawValue, qualityKey, sourceKey } from '../../composables/useAcquisitionScope'
 defineProps({ visible: Boolean, state: String, detail: Object })
 defineEmits(['update:visible', 'retry'])
-const columns = useTableColumnWidths('acquisition-data.history.detail', {
+const columnsDefinitions = {
   name: { width: 190, minWidth: 120, flexible: true }, pointId: { width: 190, minWidth: 120, flexible: true },
   dataType: { width: 120, minWidth: 90 }, value: { width: 150, minWidth: 100 },
   quality: { width: 130, minWidth: 100 }, reason: { width: 150, minWidth: 100 },
   observedAt: { width: 200, minWidth: 170 }
-})
+}
+const columns = useTableColumnWidths('acquisition-data.history.detail', columnsDefinitions)
 </script>
 
 <style scoped>

@@ -147,8 +147,17 @@ pub(crate) fn preview(workspace: &Workspace, intent: Intent) -> Result<Value, St
     }
     check_refs(&intent)?;
     let data = workspace.snapshot()?;
+    let version_source = match data.flows.iter().find(|saved| {
+        saved.document.flow.flow_id == intent.flow_id
+            && saved.document.flow.revision == intent.revision
+    }) {
+        Some(saved) if saved.document == intent.document => "saved",
+        Some(_) => "based_on_revision",
+        None => "unsaved",
+    };
     let mut summary = json!({
         "flow_id":intent.flow_id,"revision":intent.revision,"node_id":intent.node.id,"node_version":intent.node.version,
+        "version_source":version_source,
         "mode":if !intent.real {"simulate"} else if workspace.fake {"fake"} else {"real"},
         "confirmation_required":intent.real,"actual_io":false,
         "timeout_ms":intent.timeout_ms,"side_effect":false,"inputs":intent.inputs

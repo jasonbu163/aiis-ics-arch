@@ -178,13 +178,15 @@ async def browse_latest(db, profile, plc, number, search, page, page_size):
     return page_result(items, total, page, page_size)
 
 
-async def history(db, profile, plc, number, start, end, page, page_size):
+async def history(db, profile, plc, number, start, end, page, page_size, *, end_inclusive=False):
     if (start is None) != (end is None):
         raise V2Error('invalid_request', 422)
-    if start is not None and (end <= start or end - start > timedelta(days=7)):
+    if start is not None and (end < start or (end == start and not end_inclusive)
+                              or end - start > timedelta(days=7)):
         raise V2Error('invalid_request', 422)
     now = await crud.target_now(db, profile['target'])
-    total, rows = await crud.history(db, plc, number, start, end, page, page_size, now)
+    total, rows = await crud.history(db, plc, number, start, end, page, page_size, now,
+                                    end_inclusive=end_inclusive)
     return page_result([summary(row, count) for row, count in rows], total, page, page_size)
 
 

@@ -277,6 +277,8 @@ pub(crate) struct Position {
 pub(crate) struct Issue {
     pub code: &'static str,
     pub node_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resource_reason: Option<&'static str>,
 }
 
 impl NodeBody {
@@ -409,6 +411,7 @@ impl Document {
             problems.push(Issue {
                 code,
                 node_id: node.map(str::to_owned),
+                resource_reason: None,
             })
         };
         let f = &self.flow;

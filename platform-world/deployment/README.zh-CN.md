@@ -234,6 +234,8 @@ Get-Item ../frontend-javascript/dist/index.html
 
 确认每一步成功再继续。VITE 配置是公开构建值，检查共用 ../frontend-javascript/.env 中 VITE_SUPERVISOR_PAGE_ACCESS_JSON 与 VITE_OPERATOR_PAGE_ACCESS_JSON 是否符合部署需求（operator 必须是 supervisor 子集），不能放密钥。宿主机 dev/build 共用该文件；已有 mode/local 文件及进程变量按 Vite 优先级覆盖。Docker dev 使用 .env.docker.dev。保留并迁移旧角色数组，旧 VITE_ROLE_PAGE_ACCESS_JSON 原行可注释，不能保持活动。构建前运行 pnpm --dir ../frontend-javascript check:access --mode production；未知、关闭或 admin 专属 pageId 明确失败。Nginx 不负责构建前端；它读取 `dist`，不挂源码或 node_modules。
 
+演示账号开关只在 Vite 开发服务（含 Docker dev）启用仅填表的示例。每次 `pnpm build` 都会剔除演示入口和预填数据，独立前端 Dockerfile 的构建参数填 `true` 时也适用。`pnpm preview` 和 prod Nginx 读取现有静态构建结果。交付时沿用上方显式关闭项。
+
 在 `../backend-python/.env` 设置 MySQL 库名、应用用户及强密码、root 强密码；宿主机 backend 用 `127.0.0.1:3307`。database-only 首次空卷启动由 MySQL 镜像创建该库及应用用户，应用用户使用非 root 用户。已有卷修改 env 不会自动修改数据库账号或密码。
 
 在 `../backend-python/.env.docker.prod` 设置独立 JWT secret、`BACKEND_HOST=0.0.0.0`、`BACKEND_PORT=8000`、`LOG_DIR=logs`，保持 mock/Projection runner 关闭。若复用 database-only，Docker Desktop 使用 `MYSQL_HOST=host.docker.internal`、`MYSQL_PORT=3307`，库名/应用账号与数据库一致；外部 MySQL 则填写部署方可达地址及端口，并由数据库管理员预先创建库、账号和授权。不使用容器内 `localhost` 连接外部数据库。

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import * as vue from 'vue'
+import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import { useTableColumnWidths } from '../../src/utils/tableColumnWidths.js'
 
@@ -12,27 +13,47 @@ const source = file => readFile(new URL(root + file, import.meta.url), 'utf8')
 async function mount(file, api, role = 'admin') {
   const { descriptor } = parse(await source(file))
   const executable = compileScript(descriptor, { id: file }).content
-    .replace(/^import\s+(.+?)\s+from\s+['"](.+?)['"];?$/gm, (_line, binding, key) =>
-      `const ${binding.replace(/\bas\b/g, ':')} = deps[${JSON.stringify(key)}]`)
+    .replace(/^import\s+(.+?)\s+from\s+['"](.+?)['"];?$/gm, (_line, binding, key) => {
+      const dependency = key.startsWith('ant-design-vue/es/') ? '{}' : `deps[${JSON.stringify(key)}]`
+      return binding.split(/,\s*(?=\{)/).map(part =>
+        `const ${part.replace(/\bas\b/g, ':')} = ${dependency}`).join('\n')
+    })
     .replace('export default', 'return')
   const hooks = []
   const deps = {
-    vue: { ...vue, onMounted: hook => hooks.push(hook) },
-    '@element-plus/icons-vue': { QuestionFilled: {} },
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
+    '@/components/common/PwPagination.vue': {},
+
+    vue: { ...vue, onMounted: hook => hooks.push(hook), onBeforeUnmount: () => {} },
+    '@ant-design/icons-vue': { QuestionCircleOutlined: {} },
     'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('en-US') }) },
     '@/store/user': { useUserStore: () => ({ role }) },
     '@/utils/tableColumnWidths': { useTableColumnWidths },
     '@/components/common/ActionButton.vue': {},
     '@/components/common/BaseCard.vue': {},
+    '@/components/common/usePwAntPage': {
+      usePwAntPage: () => ({ popupHost: vue.ref(null) })
+    },
     '../../api': api,
     '../../components/QualityFieldForm.vue': {}
   }
   const effect = vue.effectScope()
-  const state = effect.run(() => new Function('deps', executable)(deps).setup({}, {
-    expose() {},
-    emit() {}
-  }))
-  const start = async () => { for (const hook of hooks) await hook() }
+  const eventTarget = { addEventListener() {} }
+  const frame = { closest: () => ({}), getBoundingClientRect: () => ({ left: 0 }) }
+  class ResizeObserver {
+    observe() {}
+  }
+  const state = effect.run(() => new Function('deps', 'document', 'window', 'ResizeObserver', 'getComputedStyle', executable)(
+    deps, eventTarget, eventTarget, ResizeObserver, () => ({ paddingRight: '0px' })
+  ).setup({}, { expose() {}, emit() {} }))
+  const start = async () => {
+    if (state.routeFrame) {
+      state.routeFrame.value = frame
+      eventTarget.documentElement = { clientWidth: 1024 }
+    }
+    for (const hook of hooks) await hook()
+  }
   return { state, start, close: () => effect.stop(), template: descriptor.template.content }
 }
 
@@ -79,7 +100,8 @@ test('fixed columns preserve date-looking identifiers and format only both times
     assert.equal(state.formatFixed('createdAt', '2026-11-23T09:00:00.123456+08:00'), '2026-11-23 09:00:00')
     assert.equal(state.formatFixed('updatedAt', '2026-11-23T09:30:05+08:00'), '2026-11-23 09:30:05')
     assert.equal(state.formatFixed('targetKey', null), 'quality.results.emptyValue')
-    assert.match(template, /formatFixed\(key, row\[key\]\)/)
+    assert.match(template, /#bodyCell="\{ column, record: row \}"/)
+    assert.match(template, /formatFixed\(column.key, row\[column.key\]\)/)
     assert.match(template, /formatFixed\(key, record\[key\]\)/)
   } finally { component.close() }
 })
@@ -150,10 +172,11 @@ test('manual creation submits only touched writable fields and retains a conflic
     assert.equal(state.canWrite.value, true)
     assert.deepEqual(state.editableFields.value.map(field => field.name),
       ['reportUrl', 'defect_count', 'secretNote', 'approved'])
-    assert.match(template, /:close-on-click-modal="true"/)
+    assert.match(template, /:mask-closable="!saving"/)
+    assert.match(template, /@cancel="closeDialog"/)
     state.filters.targetKey = 'KeepCase'
     state.search()
-    state.openCreate()
+    state.openCreate({ currentTarget: null })
     assert.deepEqual(Object.keys(state.draft.value), [])
     state.identity.taskNo = ' duplicate '
     state.identity.targetKey = 'KeepCase'
@@ -163,9 +186,8 @@ test('manual creation submits only touched writable fields and retains a conflic
     const pending = state.submit()
     assert.equal(state.saving.value, true)
     await state.submit()
-    let closed = false
-    state.beforeClose(() => { closed = true })
-    assert.equal(closed, false)
+    state.closeDialog()
+    assert.equal(state.dialogOpen.value, true)
     assert.deepEqual(calls, [{
       taskNo: 'duplicate', targetKey: 'KeepCase', items: { defect_count: 0, secretNote: '', approved: false },
     }])
@@ -192,10 +214,16 @@ test('manual creation submits only touched writable fields and retains a conflic
     assert.equal(state.dialogOpen.value, false)
     assert.equal(requests.at(-1).targetKey, 'KeepCase')
     state.fields.value = []
-    state.openCreate()
+    state.openCreate({ currentTarget: null })
     state.identity.taskNo = 'EMPTY'
     await state.submit()
     assert.deepEqual(calls.at(-1), { taskNo: 'EMPTY', items: {} })
+    state.openCreate({ currentTarget: null })
+    state.draft.value.approved = false
+    state.closeDialog()
+    assert.equal(state.dialogOpen.value, false)
+    assert.deepEqual(state.draft.value, {})
+    assert.equal(calls.length, 5)
   } finally { component.close() }
 })
 

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { parse, compileScript } from 'vue/compiler-sfc'
 import * as vue from 'vue'
+import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
 import { createI18n } from 'vue-i18n'
 import { useTableColumnWidths } from '../../src/utils/tableColumnWidths.js'
 import * as priceHelpers from '../../src/app/energy/components/energyPricing.js'
@@ -34,9 +35,12 @@ function page(api = {}, locale = 'en-US') {
   const hooks = [], unmounts = []
   const i18n = createI18n({ legacy: false, locale, messages: registry.messages })
   const component = makeComponent({
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
+    '@/components/common/PwPagination.vue': {},
     vue: { ...vue, onMounted: hook => hooks.push(hook), onBeforeUnmount: hook => unmounts.push(hook) },
     'vue-i18n': { useI18n: () => i18n.global },
-    'element-plus': { ElMessage: Object.fromEntries(['error', 'success', 'warning'].map(
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }), notify: Object.fromEntries(['error', 'success', 'warning'].map(
       type => [type, value => messages.push([type, value])]
     )) },
     '@/components/common/ActionButton.vue': {}, '@/components/common/BaseCard.vue': {},
@@ -56,7 +60,7 @@ function page(api = {}, locale = 'en-US') {
   return { state, calls, messages, mount: () => hooks[0](), unmount: () => unmounts[0](), t: i18n.global.t }
 }
 
-test('actual SFC loads latest history by default, filters by day, and restores latest on clear', async () => {
+test('price history queries the selected day on search and restores latest on reset', async () => {
   const latest = { hourStart: '2026-10-13T10:00:00+08:00', values: {} }
   const p = page({ history: async ({ date }) => date ? history : { ...history, items: [latest] } })
   assert.equal(p.state.selectedDate.value, null)
@@ -64,13 +68,15 @@ test('actual SFC loads latest history by default, filters by day, and restores l
   assert.deepEqual(p.state.current.value, current)
   assert.deepEqual(p.state.history.value, [latest])
 
-  p.state.selectedDate.value = '2026-11-25'
-  await p.state.loadHistory()
+  p.state.historyDateDraft.value = '2026-11-25'
+  assert.deepEqual(p.state.history.value, [latest])
+  assert.deepEqual(p.calls.history, [{ page: 1, pageSize: 1 }])
+  await p.state.queryHistory()
   assert.deepEqual(p.state.historyColumns.value, definitions)
   assert.deepEqual(p.state.history.value, [])
 
-  p.state.selectedDate.value = null
-  await p.state.loadHistory()
+  await p.state.resetHistoryFilter()
+  assert.equal(p.state.historyDateDraft.value, null)
   assert.deepEqual(p.state.history.value, [latest])
   assert.deepEqual(p.calls.history, [
     { page: 1, pageSize: 1 },
@@ -81,7 +87,7 @@ test('actual SFC loads latest history by default, filters by day, and restores l
   assert.equal(p.state.displayPrice(0), '0')
   assert.match(descriptor.template.content, /v-for="item in historyColumns"/)
   assert.match(descriptor.template.content, /valueFor\(row, item.itemKey\)/)
-  assert.match(descriptor.template.content, /:close-on-click-modal="true"/)
+  assert.match(descriptor.template.content, /:mask-closable="true"/)
 })
 
 test('history columns and details hide a disabled project with saved prices', async () => {
@@ -220,8 +226,8 @@ test('localized names support blank units and filled units display as saved', ()
   assert.equal(zh.state.label(localized), localized.nameZh)
   assert.equal(en.state.label(localized), localized.nameEn)
   assert.match(descriptor.template.content, /v-if="item.unit"/)
-  assert.equal(zh.t('energy.price.historyLatest'), '最近一条记录')
-  assert.equal(en.t('energy.price.historyLatest'), 'Latest record')
+  assert.equal(zh.t('energy.price.historyDateFilter'), '历史日期（留空查最近一条）')
+  assert.equal(en.t('energy.price.historyDateFilter'), 'History date (blank for latest)')
   const keys = (locale, namespace) => Object.keys(registry.messages[locale].energy[namespace]).sort()
   for (const namespace of ['price', 'pricing']) {
     assert.deepEqual(keys('en-US', namespace), keys('zh-CN', namespace))

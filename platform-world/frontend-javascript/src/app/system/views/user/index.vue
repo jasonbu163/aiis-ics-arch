@@ -9,217 +9,205 @@
 -->
 <template>
   <div class="system-user-page page-layout">
-    <BaseCard class="system-user-main-card" :title="$t('system.user')">
+    <PwListCard :title="$t('system.user')">
       <template #actions>
         <ActionButton variant="primary" @click="handleAdd">
-          <el-icon><Plus /></el-icon>
+          <span class="pw-icon"><Plus /></span>
           {{ $t('system.userManage.addUser') }}
         </ActionButton>
       </template>
 
-      <section class="filter-section">
-        <el-form :model="searchForm" label-position="top" class="system-user-filter-form">
-          <el-form-item :label="$t('system.username')">
-            <el-input v-model="searchForm.username" :placeholder="$t('system.userManage.pleaseInputUsername')" clearable />
-          </el-form-item>
-          <el-form-item :label="$t('system.role')">
-            <el-select v-model="searchForm.role" :placeholder="$t('system.userManage.pleaseSelectRole')" clearable>
-              <el-option
-                v-for="option in roleFilterOptions"
-                :key="option.value"
-                :label="$t(option.labelKey)"
-                :value="option.value"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item class="filter-actions">
+      <template #filters>
+        <a-form :model="searchForm" class="system-user-filter-form" layout="vertical">
+          <a-form-item :label="$t('system.username')">
+            <a-input :placeholder="$t('system.userManage.pleaseInputUsername')" v-model:value="searchForm.username" allow-clear />
+          </a-form-item>
+          <a-form-item :label="$t('system.role')">
+            <a-select :placeholder="$t('system.userManage.pleaseSelectRole')" v-model:value="searchForm.role" allow-clear>
+              <a-select-option v-for="option in roleFilterOptions" :key="option.value" :value="option.value">{{ $t(option.labelKey) }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item class="filter-actions">
             <ActionButton variant="primary" @click="handleSearch">
-              <el-icon><Search /></el-icon>
               {{ $t('common.search') }}
             </ActionButton>
             <ActionButton variant="secondary" @click="handleReset">
-              <el-icon><Refresh /></el-icon>
               {{ $t('common.reset') }}
             </ActionButton>
-          </el-form-item>
-        </el-form>
-      </section>
+          </a-form-item>
+        </a-form>
+      </template>
+      <template #tools>
+          <a-tooltip :title="$t('common.restoreColumnWidths')" placement="top">
+            <ActionButton size="small" @click="columns.reset()">{{ $t('common.resetColumnWidths') }}</ActionButton>
+          </a-tooltip>
+      </template>
+      <a-alert v-if="loadError" :message="loadError" type="error" show-icon />
+      <a-table ref="tableRef" :key="columns.version.value" class="core-table" row-key="id" :data-source="filteredTableData" bordered :scroll="{ x: tableWidth }" :loading="loading" :pagination="false"
+        @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+        <template #emptyText>
+          <a-empty v-if="!loading && !loadError" class="system-user-empty" :image="Empty.PRESENTED_IMAGE_SIMPLE" :description="$t('common.noData')" />
+        </template>
+        <a-table-column :title="$t('system.username')" data-index="username" :ellipsis="true" :width="columnWidth('username')" :min-width="columnDefinitions.username.minWidth" :resizable="true" />
+        <a-table-column :title="$t('system.name')" data-index="name" :ellipsis="true" :width="columnWidth('name')" :min-width="columnDefinitions.name.minWidth" :resizable="true" />
+        <a-table-column :title="$t('system.role')" data-index="role" :width="columnWidth('role')" :min-width="columnDefinitions.role.minWidth" :resizable="true">
+          <template #default="{ record: row }">
+            <a-tag :color="row.role === 'admin' ? 'error' : row.role === 'supervisor' ? 'warning' : 'success'">
+              {{
+                row.role === 'admin' ? $t('system.roles.admin') :
+                row.role === 'supervisor' ? $t('system.roles.supervisor') :
+                row.role === 'operator' ? $t('system.roles.operator') :
+                $t('system.userManage.unknownRole')
+              }}
+            </a-tag>
+          </template>
+        </a-table-column>
+        <a-table-column :title="$t('system.phone')" data-index="phone" :width="columnWidth('phone')" :min-width="columnDefinitions.phone.minWidth" :resizable="true" />
+        <a-table-column :title="$t('system.email')" data-index="email" :ellipsis="true" :width="columnWidth('email')" :min-width="columnDefinitions.email.minWidth" :resizable="true" />
+        <a-table-column :title="$t('common.status')" data-index="status" :width="columnWidth('status')" :min-width="columnDefinitions.status.minWidth" :resizable="true">
+          <template #default="{ record: row }">
+            <a-tag :color="row.status === 'active' ? 'success' : 'error'">
+              {{ row.status === 'active' ? $t('common.enable') : $t('common.disable') }}
+            </a-tag>
+          </template>
+        </a-table-column>
+        <a-table-column :title="$t('system.createdAt')" data-index="createdAt" :width="columnWidth('createdAt')" :min-width="columnDefinitions.createdAt.minWidth" :resizable="true">
+          <template #default="{ record: row }">
+            {{ formatDateTime(row.createdAt) }}
+          </template>
+        </a-table-column>
+        <a-table-column :title="$t('common.operation')" fixed="right" align="right" class-name="pw-action-column" :width="actionWidth(1)">
+          <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
+            <div class="row-actions">
+              <ActionButton variant="row" size="small" :disabled="!canEditTarget(row)" @click="handleEdit(row, $event)">{{ $t('common.edit') }}</ActionButton>
+              <ActionButton
+                :variant="row.status === 'active' ? 'warning' : 'success'"
+                size="small"
+                :disabled="!canToggleStatus(row)"
+                @click="handleToggleStatus(row)"
+              >
+                {{ row.status === 'active' ? $t('common.disable') : $t('common.enable') }}
+              </ActionButton>
+              <ActionButton variant="warning" size="small" :disabled="!canResetTarget(row)" @click="handleResetPassword(row, $event)">
+                {{ $t('system.userManage.resetPassword') }}
+              </ActionButton>
+              <ActionButton variant="danger" size="small" :disabled="!canDeleteTarget(row)" @click="handleDelete(row)">{{ $t('common.delete') }}</ActionButton>
+            </div>
+          </div></template>
+        </a-table-column>
+      </a-table>
+      <template #footer>
+        <PwPagination v-model:current-page="pagination.currentPage" v-model:page-size="pagination.pageSize" :page-sizes="[10, 20, 50, 100]" :total="pagination.total" @size-change="handleSizeChange" @current-change="handleCurrentChange" :show-size-changer="true" :show-quick-jumper="true" />
+      </template>
+    </PwListCard>
 
-      <section class="system-user-table-section">
-        <div class="table-scroll">
-          <el-table :data="filteredTableData" v-loading="loading" border class="core-table">
-            <el-table-column prop="username" :label="$t('system.username')" width="150" />
-            <el-table-column prop="name" :label="$t('system.name')" width="120" />
-            <el-table-column prop="role" :label="$t('system.role')" width="130">
-              <template #default="{ row }">
-                <el-tag :type="row.role === 'admin' ? 'danger' : row.role === 'supervisor' ? 'warning' : 'success'">
-                  {{
-                    row.role === 'admin' ? $t('system.roles.admin') :
-                    row.role === 'supervisor' ? $t('system.roles.supervisor') :
-                    row.role === 'operator' ? $t('system.roles.operator') :
-                    $t('system.userManage.unknownRole')
-                  }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="phone" :label="$t('system.phone')" width="150" />
-            <el-table-column prop="email" :label="$t('system.email')" min-width="200" />
-            <el-table-column prop="status" :label="$t('common.status')" width="110">
-              <template #default="{ row }">
-                <el-tag :type="row.status === 'active' ? 'success' : 'danger'">
-                  {{ row.status === 'active' ? $t('common.enable') : $t('common.disable') }}
-                </el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column prop="createdAt" :label="$t('system.createdAt')" width="180">
-              <template #default="{ row }">
-                {{ formatDateTime(row.createdAt) }}
-              </template>
-            </el-table-column>
-            <TableActionColumn :label="$t('common.operation')">
-              <template #default="{ row }">
-                <div class="row-actions">
-                  <ActionButton variant="row" size="small" :disabled="!canEditTarget(row)" @click="handleEdit(row)">{{ $t('common.edit') }}</ActionButton>
-                  <ActionButton
-                    :variant="row.status === 'active' ? 'warning' : 'success'"
-                    size="small"
-                    :disabled="!canToggleStatus(row)"
-                    @click="handleToggleStatus(row)"
-                  >
-                    {{ row.status === 'active' ? $t('common.disable') : $t('common.enable') }}
-                  </ActionButton>
-                  <ActionButton variant="warning" size="small" :disabled="!canResetTarget(row)" @click="handleResetPassword(row)">
-                    {{ $t('system.userManage.resetPassword') }}
-                  </ActionButton>
-                  <ActionButton variant="danger" size="small" :disabled="!canDeleteTarget(row)" @click="handleDelete(row)">{{ $t('common.delete') }}</ActionButton>
-                </div>
-              </template>
-            </TableActionColumn>
-          </el-table>
-        </div>
-
-        <div class="pagination">
-          <el-pagination
-            v-model:current-page="pagination.currentPage"
-            v-model:page-size="pagination.pageSize"
-            :page-sizes="[10, 20, 50, 100]"
-            :total="pagination.total"
-            layout="total, sizes, prev, pager, next, jumper"
-            @size-change="handleSizeChange"
-            @current-change="handleCurrentChange"
-          />
-        </div>
-      </section>
-    </BaseCard>
-
-    <el-dialog
-      v-model="dialogVisible"
-      :title="dialogTitle"
-      width="920px"
-      class="standard-form-dialog"
-      destroy-on-close
-      @close="handleDialogClose"
-    >
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top" class="standard-dialog-form">
+    <a-modal :title="dialogTitle" width="min(680px, calc(100vw - 24px))" centered class="standard-form-dialog compact-form-dialog" destroy-on-close :open="dialogVisible" :mask-closable="!submitLoading" :keyboard="!submitLoading" :closable="false" @cancel="!submitLoading && closeUserDialog()" :focus-trigger-after-close="false" :after-close="handleDialogClose">
+      <a-form :key="userDialogGeneration" ref="formRef" :model="form" :rules="rules" class="standard-dialog-form" layout="vertical">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ $t('common.basicInfo') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item :label="$t('system.username')" prop="username">
-              <el-input v-model="form.username" :placeholder="$t('system.userManage.pleaseInputUsername')" :disabled="isEdit" />
-            </el-form-item>
-            <el-form-item :label="$t('system.name')" prop="name">
-              <el-input v-model="form.name" :placeholder="$t('system.userManage.pleaseInputName')" />
-            </el-form-item>
-            <el-form-item v-if="!isEdit" :label="$t('system.password')" prop="password">
-              <el-input v-model="form.password" type="password" :placeholder="$t('system.userManage.pleaseInputPassword')" show-password />
-            </el-form-item>
-            <el-form-item v-if="showRoleField" :label="$t('system.role')" prop="role">
-              <el-select v-model="form.role" :placeholder="$t('system.userManage.pleaseSelectRole')">
-                <el-option :label="$t('system.roles.supervisor')" value="supervisor" />
-                <el-option :label="$t('system.roles.operator')" value="operator" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="$t('system.phone')" prop="phone">
-              <el-input v-model="form.phone" :placeholder="$t('system.userManage.pleaseInputPhone')" />
-            </el-form-item>
-            <el-form-item :label="$t('system.email')" prop="email">
-              <el-input v-model="form.email" :placeholder="$t('system.userManage.pleaseInputEmail')" />
-            </el-form-item>
+            <a-form-item :label="$t('system.username')" name="username">
+              <a-input :placeholder="$t('system.userManage.pleaseInputUsername')" :disabled="isEdit" v-model:value="form.username" />
+            </a-form-item>
+            <a-form-item :label="$t('system.name')" name="name">
+              <a-input :placeholder="$t('system.userManage.pleaseInputName')" v-model:value="form.name" />
+            </a-form-item>
+            <a-form-item v-if="!isEdit" :label="$t('system.password')" name="password">
+              <a-input-password :placeholder="$t('system.userManage.pleaseInputPassword')" v-model:value="form.password" />
+            </a-form-item>
+            <a-form-item v-if="showRoleField" :label="$t('system.role')" name="role">
+              <a-select :placeholder="$t('system.userManage.pleaseSelectRole')" v-model:value="form.role">
+                <a-select-option value="supervisor">{{ $t('system.roles.supervisor') }}</a-select-option>
+                <a-select-option value="operator">{{ $t('system.roles.operator') }}</a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item :label="$t('system.phone')" name="phone">
+              <a-input :placeholder="$t('system.userManage.pleaseInputPhone')" v-model:value="form.phone" />
+            </a-form-item>
+            <a-form-item :label="$t('system.email')" name="email">
+              <a-input :placeholder="$t('system.userManage.pleaseInputEmail')" v-model:value="form.email" />
+            </a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-form>
 
       <template #footer>
         <div class="core-dialog-footer">
-          <ActionButton variant="secondary" @click="dialogVisible = false">{{ $t('common.cancel') }}</ActionButton>
+          <ActionButton variant="secondary" @click="closeUserDialog">{{ $t('common.cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="submitLoading" @click="handleSubmit">{{ $t('common.confirm') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
 
-    <el-dialog
-      v-model="resetPasswordDialogVisible"
-      :title="$t('system.userManage.resetPassword')"
-      width="560px"
-      class="standard-form-dialog"
-      destroy-on-close
-      @close="handleResetPasswordDialogClose"
-    >
-      <el-form
-        ref="resetPasswordFormRef"
-        :model="resetPasswordForm"
-        :rules="resetPasswordRules"
-        label-position="top"
-        class="standard-dialog-form"
-      >
+    <a-modal :title="$t('system.userManage.resetPassword')" width="min(520px, calc(100vw - 24px))" centered class="standard-form-dialog compact-form-dialog" destroy-on-close :open="resetPasswordDialogVisible" :mask-closable="!resetPasswordSubmitLoading" :keyboard="!resetPasswordSubmitLoading" :closable="false" @cancel="!resetPasswordSubmitLoading && closeResetPasswordDialog()" :focus-trigger-after-close="false" :after-close="handleResetPasswordDialogClose">
+      <a-form :key="resetPasswordDialogGeneration" ref="resetPasswordFormRef" :model="resetPasswordForm" :rules="resetPasswordRules" class="standard-dialog-form" layout="vertical">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ $t('system.userManage.targetAccount') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item :label="$t('system.username')">
-              <el-input :model-value="resetPasswordForm.username" disabled />
-            </el-form-item>
-            <el-form-item :label="$t('system.name')">
-              <el-input :model-value="resetPasswordForm.name" disabled />
-            </el-form-item>
+            <a-form-item :label="$t('system.username')">
+              <a-input disabled :value="resetPasswordForm.username" />
+            </a-form-item>
+            <a-form-item :label="$t('system.name')">
+              <a-input disabled :value="resetPasswordForm.name" />
+            </a-form-item>
           </div>
         </section>
 
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ $t('system.userManage.passwordSecurity') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item :label="$t('system.userManage.newPassword')" prop="newPassword">
-              <el-input v-model="resetPasswordForm.newPassword" type="password" :placeholder="$t('system.userManage.pleaseInputNewPassword')" show-password />
-            </el-form-item>
-            <el-form-item :label="$t('system.userManage.confirmPassword')" prop="confirmPassword">
-              <el-input v-model="resetPasswordForm.confirmPassword" type="password" :placeholder="$t('system.userManage.pleaseConfirmPassword')" show-password />
-            </el-form-item>
+            <a-form-item :label="$t('system.userManage.newPassword')" name="newPassword">
+              <a-input-password :placeholder="$t('system.userManage.pleaseInputNewPassword')" v-model:value="resetPasswordForm.newPassword" />
+            </a-form-item>
+            <a-form-item :label="$t('system.userManage.confirmPassword')" name="confirmPassword">
+              <a-input-password :placeholder="$t('system.userManage.pleaseConfirmPassword')" v-model:value="resetPasswordForm.confirmPassword" />
+            </a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-form>
 
       <template #footer>
         <div class="core-dialog-footer">
-          <ActionButton variant="secondary" @click="resetPasswordDialogVisible = false">{{ $t('common.cancel') }}</ActionButton>
+          <ActionButton variant="secondary" @click="closeResetPasswordDialog">{{ $t('common.cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="resetPasswordSubmitLoading" @click="handleResetPasswordSubmit">{{ $t('common.confirm') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </div>
 </template>
 
 <script setup>
+import PwPagination from '@/components/common/PwPagination.vue'
 import { ref, reactive, onMounted, computed } from 'vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import Empty from 'ant-design-vue/es/empty'
+import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import { useI18n } from 'vue-i18n'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { captureDialogFocus, notify, confirmAction } from '@/components/common/pwFeedback'
 import ActionButton from '@/components/common/ActionButton.vue'
-import BaseCard from '@/components/common/BaseCard.vue'
+import PwListCard from '@/components/common/PwListCard.vue'
 import { getUserList, createUser, updateUser, deleteUser, resetUserPassword } from '@/app/system/api'
 import { formatDateTime } from '@/utils/date'
 import { useUserStore } from '@/store/user'
 
 const { t, te } = useI18n()
 const userStore = useUserStore()
+const columnDefinitions = {
+  username: { width: 128, minWidth: 105 },
+  name: { width: 96, minWidth: 88, flexible: true },
+  role: { width: 104, minWidth: 96 },
+  phone: { width: 120, minWidth: 116 },
+  email: { width: 184, minWidth: 150, flexible: true },
+  status: { width: 80, minWidth: 76 },
+  createdAt: { width: 164, minWidth: 150 }
+}
+const columns = useTableColumnWidths('system.users', columnDefinitions)
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(
+  () => columns.widths, () => actionWidth(1), ['name', 'email']
+)
 
 const normalizeRole = (role) => {
   const roleMap = {
@@ -267,6 +255,8 @@ const pagination = reactive({
 
 const tableData = ref([])
 const loading = ref(false)
+const loadError = ref('')
+let loadSequence = 0
 
 const isSelfTarget = (row) => Number(row.id) === currentUserId.value
 
@@ -313,9 +303,13 @@ const dialogTitle = ref('')
 const isEdit = ref(false)
 const formRef = ref()
 const submitLoading = ref(false)
+const userDialogGeneration = ref(0)
+let restoreUserFocus
 const resetPasswordDialogVisible = ref(false)
 const resetPasswordFormRef = ref()
 const resetPasswordSubmitLoading = ref(false)
+const resetPasswordDialogGeneration = ref(0)
+let restoreResetPasswordFocus
 
 const form = reactive({
   id: null,
@@ -386,10 +380,12 @@ const getAccountErrorMessage = (error, fallback) => {
 }
 
 const showActionDenied = () => {
-  ElMessage.warning(t('system.userManage.actionNotAllowed'))
+  notify.warning(t('system.userManage.actionNotAllowed'))
 }
 
 const loadData = async () => {
+  const sequence = ++loadSequence
+  loadError.value = ''
   loading.value = true
   try {
     const params = {
@@ -401,14 +397,14 @@ const loadData = async () => {
 
     const res = await getUserList(params)
 
-    if (res && res.items) {
+    if (sequence === loadSequence && res && res.items) {
       tableData.value = res.items
       pagination.total = res.total || 0
     }
   } catch (error) {
-    ElMessage.error(getAccountErrorMessage(error, t('system.userManage.loadFailed')))
+    if (sequence === loadSequence) loadError.value = t('system.userManage.loadFailed')
   } finally {
-    loading.value = false
+    if (sequence === loadSequence) loading.value = false
   }
 }
 
@@ -424,12 +420,13 @@ const handleReset = () => {
   handleSearch()
 }
 
-const handleAdd = () => {
+const handleAdd = (event) => {
   if (!userStore.isAdmin && currentActorRole.value !== 'supervisor') {
     showActionDenied()
     return
   }
 
+  restoreUserFocus = captureDialogFocus(event?.currentTarget)
   dialogTitle.value = t('system.userManage.addUser')
   isEdit.value = false
   Object.keys(form).forEach(key => {
@@ -438,12 +435,13 @@ const handleAdd = () => {
   dialogVisible.value = true
 }
 
-const handleEdit = (row) => {
+const handleEdit = (row, event) => {
   if (!canEditTarget(row)) {
     showActionDenied()
     return
   }
 
+  restoreUserFocus = captureDialogFocus(event?.currentTarget)
   dialogTitle.value = t('system.userManage.editUser')
   isEdit.value = true
   Object.keys(form).forEach(key => {
@@ -459,13 +457,14 @@ const handleDelete = async (row) => {
   }
 
   try {
-    await ElMessageBox.confirm(t('system.messages.deleteConfirm'), t('common.tip'), { type: 'warning' })
+    await confirmAction(t('system.messages.deleteConfirm'), `${t('common.delete')} · ${row.username}`,
+      { type: 'warning', confirmButtonType: 'danger', confirmButtonText: t('common.delete') })
     await deleteUser(row.id)
-    ElMessage.success(t('system.messages.deleteSuccess'))
+    notify.success(t('system.messages.deleteSuccess'))
     loadData()
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error(getAccountErrorMessage(error, t('common.error')))
+      notify.error(getAccountErrorMessage(error, t('common.error')))
     }
   }
 }
@@ -480,23 +479,25 @@ const handleToggleStatus = async (row) => {
   const newStatus = row.status === 'active' ? 'inactive' : 'active'
 
   try {
-    await ElMessageBox.confirm(t('system.messages.toggleStatusConfirm', { action }), t('common.tip'), { type: 'warning' })
+    await confirmAction(t('system.messages.toggleStatusConfirm', { action }), `${action} · ${row.username}`,
+      { type: 'warning', confirmButtonText: action, confirmButtonType: newStatus === 'inactive' ? 'danger' : undefined })
     await updateUser(row.id, { status: newStatus })
-    ElMessage.success(t('common.success'))
+    notify.success(t('common.success'))
     loadData()
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error(getAccountErrorMessage(error, t('common.error')))
+      notify.error(getAccountErrorMessage(error, t('common.error')))
     }
   }
 }
 
-const handleResetPassword = (row) => {
+const handleResetPassword = (row, event) => {
   if (!canResetTarget(row)) {
     showActionDenied()
     return
   }
 
+  restoreResetPasswordFocus = captureDialogFocus(event?.currentTarget)
   resetPasswordForm.id = row.id
   resetPasswordForm.username = row.username || ''
   resetPasswordForm.name = row.name || ''
@@ -505,71 +506,86 @@ const handleResetPassword = (row) => {
   resetPasswordDialogVisible.value = true
 }
 
+const closeUserDialog = () => {
+  userDialogGeneration.value++
+  dialogVisible.value = false
+}
+
+const closeResetPasswordDialog = () => {
+  resetPasswordDialogGeneration.value++
+  resetPasswordDialogVisible.value = false
+}
+
 const handleResetPasswordSubmit = async () => {
-  if (!resetPasswordFormRef.value) return
-
-  const valid = await resetPasswordFormRef.value.validate().catch(() => false)
-  if (!valid) return
-
+  if (!resetPasswordDialogVisible.value || !resetPasswordFormRef.value || resetPasswordSubmitLoading.value) return
+  const current = resetPasswordDialogGeneration.value
   resetPasswordSubmitLoading.value = true
   try {
+    const valid = await resetPasswordFormRef.value.validate().then(() => true, () => false)
+    if (!valid || current !== resetPasswordDialogGeneration.value) return
     await resetUserPassword(resetPasswordForm.id, {
       newPassword: resetPasswordForm.newPassword
     })
-    resetPasswordDialogVisible.value = false
-    ElMessage.success(t('system.userManage.resetPasswordSuccess'))
+    if (current === resetPasswordDialogGeneration.value) closeResetPasswordDialog()
+    notify.success(t('system.userManage.resetPasswordSuccess'))
   } catch (error) {
-    ElMessage.error(getAccountErrorMessage(error, t('system.userManage.resetPasswordFailed')))
+    if (current === resetPasswordDialogGeneration.value) {
+      notify.error(getAccountErrorMessage(error, t('system.userManage.resetPasswordFailed')))
+    }
   } finally {
     resetPasswordSubmitLoading.value = false
   }
 }
 
 const handleSubmit = async () => {
-  if (!formRef.value) return
-
-  await formRef.value.validate(async (valid) => {
-    if (valid) {
-      submitLoading.value = true
-      try {
-        const submitData = {
-          name: form.name,
-          phone: form.phone,
-          email: form.email
-        }
-
-        if (userStore.isAdmin) {
-          submitData.role = form.role
-        }
-
-        if (!isEdit.value) {
-          submitData.username = form.username
-          submitData.password = form.password
-        }
-
-        if (form.id) {
-          await updateUser(form.id, submitData)
-        } else {
-          await createUser(submitData)
-        }
-
-        ElMessage.success(t('system.messages.saveSuccess'))
-        dialogVisible.value = false
-        loadData()
-      } catch (error) {
-        ElMessage.error(getAccountErrorMessage(error, t('common.error')))
-      } finally {
-        submitLoading.value = false
-      }
+  if (!dialogVisible.value || !formRef.value || submitLoading.value) return
+  const current = userDialogGeneration.value
+  submitLoading.value = true
+  try {
+    const valid = await formRef.value.validate().then(() => true, () => false)
+    if (!valid || current !== userDialogGeneration.value) return
+    const submitData = {
+      name: form.name,
+      phone: form.phone,
+      email: form.email
     }
-  })
+
+    if (userStore.isAdmin) {
+      submitData.role = form.role
+    }
+
+    if (!isEdit.value) {
+      submitData.username = form.username
+      submitData.password = form.password
+    }
+
+    if (form.id) {
+      await updateUser(form.id, submitData)
+    } else {
+      await createUser(submitData)
+    }
+
+    notify.success(t('system.messages.saveSuccess'))
+    await loadData()
+    if (current === userDialogGeneration.value) closeUserDialog()
+  } catch (error) {
+    if (current === userDialogGeneration.value) notify.error(getAccountErrorMessage(error, t('common.error')))
+  } finally {
+    submitLoading.value = false
+  }
 }
 
 const handleDialogClose = () => {
+  if (dialogVisible.value) return
   formRef.value?.resetFields()
+  restoreUserFocus?.()
+  restoreUserFocus = undefined
 }
 
 const handleResetPasswordDialogClose = () => {
+  if (resetPasswordDialogVisible.value) return
+  restoreResetPasswordFocus?.()
+  restoreResetPasswordFocus = undefined
   resetPasswordFormRef.value?.resetFields()
   resetPasswordForm.id = null
   resetPasswordForm.username = ''
@@ -598,50 +614,39 @@ onMounted(() => {
   animation: fadeIn var(--transition-normal);
 }
 
-.system-user-main-card :deep(.base-card__body) {
-  padding: 0;
-}
-
 .system-user-filter-form {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(220px, 0.8fr) auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
   gap: 16px;
   align-items: end;
 }
 
-.system-user-filter-form :deep(.el-form-item) {
+.system-user-filter-form :deep(.ant-form-item) {
   margin-bottom: 0;
 }
 
-.system-user-filter-form :deep(.el-select) {
+.system-user-filter-form :deep(.ant-select) {
   width: 100%;
 }
 
-.filter-section {
-  padding: 24px;
-  border-bottom: 1px solid var(--border-secondary);
-}
-
-.filter-actions :deep(.el-form-item__content) {
+.filter-actions :deep(.ant-form-item-control-input-content) {
   display: flex;
   gap: 12px;
-  flex-wrap: nowrap;
-}
-
-.system-user-table-section {
-  padding: 28px 32px 32px;
-  border-top: 1px solid var(--border-secondary);
-}
-
-.pagination {
-  margin-top: 20px;
-  display: flex;
-  justify-content: flex-start;
   flex-wrap: wrap;
-  row-gap: 8px;
+  justify-content: flex-end;
 }
 
-@media (max-width: 1200px) {
+.system-user-empty {
+  margin: 0;
+  padding: 14px 0;
+  color: var(--text-secondary);
+}
+.system-user-empty :deep(.ant-empty-image) {
+  height: 32px;
+  margin-bottom: 6px;
+}
+
+@container (max-width: 520px) {
   .system-user-filter-form {
     grid-template-columns: 1fr;
   }

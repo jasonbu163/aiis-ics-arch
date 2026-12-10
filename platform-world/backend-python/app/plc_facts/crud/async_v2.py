@@ -136,10 +136,11 @@ async def browse_latest(db, scope, sources, search, page, page_size, now):
     return total, list((await db.execute(statement)).scalars())
 
 
-async def history(db, plc, number, start, end, page, page_size, now):
+async def history(db, plc, number, start, end, page, page_size, now, *, end_inclusive=False):
     predicates = [SampleV2.expires_at > now]
     if start is not None:
-        predicates.extend((SampleV2.sampled_at >= start, SampleV2.sampled_at < end))
+        column = SampleV2.sampled_at
+        predicates.extend((column >= start, column <= end if end_inclusive else column < end))
     if plc is not None:
         predicates.append(SampleV2.plc_id == key(plc))
     if number is not None:

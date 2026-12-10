@@ -22,9 +22,9 @@ async def find_plan(db, identity, *, by_task=False):
     return plan_wire(await require_row(db, Plan, identity, by_task=by_task), fields)
 
 
-async def list_plans(db, filters):
+async def list_plans(db, filters, *, end_inclusive=False):
     _, fields = await current_config(db)
-    result, page = await task_page(db, Plan, filters, select(Plan))
+    result, page = await task_page(db, Plan, filters, select(Plan), end_inclusive=end_inclusive)
     return {**page, 'items': [plan_wire(row, fields) for row in result.scalars()]}
 
 

@@ -1,6 +1,6 @@
 # 质量结果 API v1
 
-[English](README.md) · [OpenAPI](openapi.json) · [合成请求示例](examples/requests.json)
+[English](README.md) · [含 PW 时间筛选的 OpenAPI](openapi-pw-time-ranges-r1.json) · [原 OpenAPI](openapi.json) · [合成请求示例](examples/requests.json)
 
 每个归一化任务号对应一条质量结果。现场程序解析报告，把选取的值放入 `items` 提交，平台在质量管理中保存和读取。质量结果可以独立于计划和实绩存在。以下路径使用 `/api/v1` 前缀，写入使用 JSON。
 
@@ -25,7 +25,8 @@
 - `items` 的键与启用的定义精确匹配。支持最长 255 字符的字符串、整数部分最多十位及小数部分最多四位的有限 JSON 数、JSON 布尔值，以及最长 2048 字符且无凭据的绝对 HTTP(S) 链接。链接可自定义显示文本，留空时界面显示 URL。
 - 省略 `items` 或提交空对象均不改字段。省略某个键保留原值，显式 null 清空可空字段。已启用但未赋值的字段读出 null。停用字段保留原值并从读取结果隐藏。`visible` 控制列表列，`editable` 控制人工输入。
 - 定义包含稳定键、中英文标签、类型、可选单位、开关、顺序及可选的 `linkText`。同一部署最多 100 项，包含停用项。保存后的键、类型和单位不可改，每次提交完整定义均须保留已有键。只有内容发生变化时版本才递增。
-- 两个列表入口均接受 `taskNo`、`targetKey`、`createdFrom`、`createdTo`、`page` 和 `pageSize`。按创建时间含下界、不含上界筛选，客户端须指定偏移或 `Z`。默认第 1 页，每页 20 条，最多 100 条。按创建时间和 ID 倒序，结果时间携带 `+08:00`。相同值的重试保留 `updatedAt`。
+- 两个列表入口均接受 `taskNo`、`targetKey`、`createdFrom`、`createdTo`、`page` 和 `pageSize`。时间可单端或双端填写，须带明确偏移或 `Z`。默认含起点、不含终点。默认第 1 页，每页 20 条，最多 100 条。按创建时间和 ID 倒序，结果时间携带 `+08:00`。相同值的重试保留 `updatedAt`。
+- 登录入口 `GET /api/v1/quality/results` 传 `endInclusive=true` 时包含 `createdTo` 指定的精确时刻。例如 `2026-12-09T10:00:00+08:00` 包含 `.000000`，排除 `.000001`。此模式下起止相等查该时刻，倒序返回 HTTP 422。`GET /api/v1/integration/quality` 沿用半开区间，传未声明的 `endInclusive` 返回 HTTP 422。
 
 ## 响应
 

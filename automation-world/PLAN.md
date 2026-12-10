@@ -4,6 +4,7 @@
 
 | Task ID | Status | Spec | Latest fact / next gate |
 | --- | --- | --- | --- |
+| ARCH-AW-012 | `qa_blocked` (r1, QA3) | [FFS version, import and node-test UI](plans/ARCH-AW-012-ffs-cu-workflow-review/spec.md) | [QA3](plans/ARCH-AW-012-ffs-cu-workflow-review/checklist.md#qa3--最新候选定向复验) passed the targeted ID-conflict checks on the integrated candidate. Independent native interaction evidence is pending. |
 | ARCH-AW-011 | `developer_handoff` | [r1 retirement spec](plans/ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) | Development handed off the candidate. Independent verification is pending due to a role-routing issue. |
 | ARCH-AW-010 | r3 `owner_accepted` · r2 `qa_blocked` (history) | [r3 validation revision](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) | Human Owner accepted the integrated candidate on 2026-12-03 after the independent locked offline build, test listing and AC01–AC04 passed. [Final acceptance](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |
 | ARCH-PLC-002 | owner_accepted | [r1 export filenames and feedback](plans/ARCH-PLC-002-plc-json-export-feedback/spec.md) | Human Owner accepted r1 after QA2 passed the receipt rework; [checklist](plans/ARCH-PLC-002-plc-json-export-feedback/checklist.md). |

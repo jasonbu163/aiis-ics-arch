@@ -8,10 +8,11 @@ import { useI18n } from 'vue-i18n'
 import type { Document, Edge, FlowNode, Position as FlowPosition } from '../../services/caFlow'
 import {canConnect,edgeKey, layoutPosition, paletteKey, ports} from './model'
 
-const props=defineProps<{document:Document; selected:string; edge:string; invalid:string[]}>()
+const props=defineProps<{document:Document; selected:string; edge:string; invalid:string[]; canUndo:boolean}>()
 const emit=defineEmits<{
   select:[id:string]; selectEdge:[id:string];
   connect:[edge:Edge]; invalid:[]; move:[id:string,position:FlowPosition]
+  undo:[]
 }>()
 const {t}=useI18n()
 const {screenToFlowCoordinate,fitView,zoomIn,zoomOut}=useVueFlow('ca-flow-canvas')
@@ -64,6 +65,7 @@ const caption=(node:FlowNode)=>{
       </template>
     </VueFlow>
     <div class="ca-canvas-tools">
+      <button type="button" :disabled="!canUndo" @click="emit('undo')">{{t('flow-editor.undo')}}</button>
       <button type="button" :aria-label="t('flow-editor.zoomIn')" @click="zoomIn()">+</button>
       <button type="button" :aria-label="t('flow-editor.zoomOut')" @click="zoomOut()">−</button>
       <button type="button" @click="fitView({padding:.2,maxZoom:1})">{{t('flow-editor.fit')}}</button>

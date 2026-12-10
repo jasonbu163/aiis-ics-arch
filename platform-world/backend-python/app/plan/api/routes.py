@@ -2,6 +2,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
+from pydantic import Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -15,10 +16,14 @@ router = APIRouter(route_class=TaskRoute, tags=['Plan'],
                    responses={code: {'model': ErrorEnvelope} for code in (401, 403, 404, 409, 422, 503)})
 
 
+class PWQueryFilters(QueryFilters):
+    endInclusive: bool = Field(False, description='Include the exact createdTo instant in the time filter.')
+
+
 @router.get('/plans', response_model=Envelope[Page[PlanRecord]])
-async def plans(request: Request, filters: Annotated[QueryFilters, Query()], db: AsyncSession = Depends(get_db), user=Depends(actor)):
+async def plans(request: Request, filters: Annotated[PWQueryFilters, Query()], db: AsyncSession = Depends(get_db), user=Depends(actor)):
     authorize(request, user, 'plan')
-    return response(await list_plans(db, filters))
+    return response(await list_plans(db, filters, end_inclusive=filters.endInclusive))
 
 
 @router.post('/plans/upsert', response_model=Envelope[PlanResult])

@@ -21,41 +21,19 @@
       </template>
 
       <section class="split-management-section split-management-section--filters">
-        <el-form class="split-management-form" :model="filters" label-position="top">
-          <el-form-item :label="$t('performance.splitManagement.filters.keyword')">
-            <el-input
-              v-model="filters.keyword"
-              clearable
-              :placeholder="$t('performance.splitManagement.filters.keywordPlaceholder')"
-              @keyup.enter="applyFilters"
-            />
-          </el-form-item>
-          <el-form-item :label="$t('performance.common.status')">
-            <el-select
-              v-model="filters.status"
-              clearable
-              :placeholder="$t('performance.splitManagement.filters.statusPlaceholder')"
-            >
-              <el-option
-                v-for="item in statusOptions"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="$t('performance.common.dateRange')">
-            <el-date-picker
-              v-model="filters.dateRange"
-              class="split-management-date"
-              type="daterange"
-              unlink-panels
-              value-format="YYYY-MM-DD"
-              :start-placeholder="$t('performance.common.startDate')"
-              :end-placeholder="$t('performance.common.endDate')"
-            />
-          </el-form-item>
-          <el-form-item class="split-management-actions-item">
+        <a-form class="split-management-form" :model="filters" layout="vertical">
+          <a-form-item :label="$t('performance.splitManagement.filters.keyword')">
+            <a-input :placeholder="$t('performance.splitManagement.filters.keywordPlaceholder')" @keyup.enter="applyFilters" v-model:value="filters.keyword" allow-clear />
+          </a-form-item>
+          <a-form-item :label="$t('performance.common.status')">
+            <a-select :placeholder="$t('performance.splitManagement.filters.statusPlaceholder')" v-model:value="filters.status" allow-clear>
+              <a-select-option v-for="item in statusOptions" :key="item.value" :value="item.value">{{ item.label }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('performance.common.dateRange')">
+            <a-range-picker class="split-management-date" value-format="YYYY-MM-DD" v-model:value="filters.dateRange" :placeholder="[$t('performance.common.startDate'), $t('performance.common.endDate')]" />
+          </a-form-item>
+          <a-form-item class="split-management-actions-item">
             <div class="table-actions split-management-actions">
               <ActionButton variant="primary" @click="applyFilters">
                 {{ $t('common.search') }}
@@ -64,75 +42,55 @@
                 {{ $t('common.reset') }}
               </ActionButton>
             </div>
-          </el-form-item>
-        </el-form>
+          </a-form-item>
+        </a-form>
       </section>
 
       <section class="split-management-section split-management-section--table">
-        <el-alert
-          v-if="tableErrorCode"
-          class="split-management-table__alert"
-          :title="formatError(tableErrorCode)"
-          type="warning"
-          :closable="false"
-        />
+        <a-alert v-if="tableErrorCode" class="split-management-table__alert" type="warning" :closable="false" :message="formatError(tableErrorCode)" />
 
         <div class="table-scroll">
-          <el-table
-            v-loading="loading"
-            :data="pagedRows"
-            border
-            :empty-text="$t('performance.splitManagement.table.empty')"
-          >
-            <el-table-column prop="coilNo" :label="$t('performance.coilNo')" min-width="150" />
-            <el-table-column prop="parentCoilNo" :label="$t('performance.parentCoilNo')" min-width="150" />
-            <el-table-column prop="grade" :label="$t('performance.grade')" min-width="110" />
-            <el-table-column prop="spec" :label="$t('performance.spec')" min-width="130" />
-            <el-table-column :label="$t('performance.weight')" min-width="110">
-              <template #default="{ row }">
+          <a-table :data-source="pagedRows" bordered :locale="{ emptyText: $t('performance.splitManagement.table.empty') }" :scroll="{ x: &quot;max-content&quot; }" :loading="loading" :pagination="false">
+            <a-table-column :title="$t('performance.coilNo')" data-index="coilNo" :width="150" :min-width="150" />
+            <a-table-column :title="$t('performance.parentCoilNo')" data-index="parentCoilNo" :width="150" :min-width="150" />
+            <a-table-column :title="$t('performance.grade')" data-index="grade" :width="110" :min-width="110" />
+            <a-table-column :title="$t('performance.spec')" data-index="spec" :width="130" :min-width="130" />
+            <a-table-column :title="$t('performance.weight')" :width="110" :min-width="110">
+              <template #default="{ record: row }">
                 {{ formatWeight(row.weight) }}
               </template>
-            </el-table-column>
-            <el-table-column :label="$t('performance.splitWorkbench.source.effectiveWeight')" min-width="140">
-              <template #default="{ row }">
+            </a-table-column>
+            <a-table-column :title="$t('performance.splitWorkbench.source.effectiveWeight')" :width="140" :min-width="140">
+              <template #default="{ record: row }">
                 {{ formatWeight(getSummary(row.id).effectiveWeight) }}
               </template>
-            </el-table-column>
-            <el-table-column :label="$t('performance.splitWorkbench.source.availableWeight')" min-width="140">
-              <template #default="{ row }">
+            </a-table-column>
+            <a-table-column :title="$t('performance.splitWorkbench.source.availableWeight')" :width="140" :min-width="140">
+              <template #default="{ record: row }">
                 {{ formatWeight(getSummary(row.id).availableWeight) }}
               </template>
-            </el-table-column>
-            <el-table-column :label="$t('performance.splitWorkbench.source.recordSource')" min-width="150">
-              <template #default="{ row }">
+            </a-table-column>
+            <a-table-column :title="$t('performance.splitWorkbench.source.recordSource')" :width="150" :min-width="150">
+              <template #default="{ record: row }">
                 {{ formatDict('recordSources', row.recordSource) }}
               </template>
-            </el-table-column>
-            <el-table-column :label="$t('performance.splitManagement.table.lineageStatus')" min-width="170">
-              <template #default="{ row }">
-                <el-tag :type="statusTagType(resolveRowStatus(row))">
+            </a-table-column>
+            <a-table-column :title="$t('performance.splitManagement.table.lineageStatus')" :width="170" :min-width="170">
+              <template #default="{ record: row }">
+                <a-tag :color="statusTagType(resolveRowStatus(row))">
                   {{ formatRowStatus(resolveRowStatus(row)) }}
-                </el-tag>
+                </a-tag>
               </template>
-            </el-table-column>
-            <el-table-column :label="$t('performance.splitManagement.table.lineageSummary')" min-width="220">
-              <template #default="{ row }">
+            </a-table-column>
+            <a-table-column :title="$t('performance.splitManagement.table.lineageSummary')" :width="220" :min-width="220">
+              <template #default="{ record: row }">
                 {{ formatLineageSummary(row) }}
               </template>
-            </el-table-column>
-          </el-table>
+            </a-table-column>
+          </a-table>
         </div>
 
-        <el-pagination
-          v-model:current-page="pagination.page"
-          v-model:page-size="pagination.pageSize"
-          class="pagination"
-          layout="total, sizes, prev, pager, next, jumper"
-          :page-sizes="[10, 20, 50, 100]"
-          :total="filteredRows.length"
-          @size-change="handleSizeChange"
-          @current-change="handleCurrentChange"
-        />
+        <PwPagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize" class="pagination" :page-sizes="[10, 20, 50, 100]" :total="filteredRows.length" @size-change="handleSizeChange" @current-change="handleCurrentChange" :show-size-changer="true" :show-quick-jumper="true" />
       </section>
     </BaseCard>
 
@@ -148,8 +106,9 @@
 </template>
 
 <script setup>
+import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/components/common/pwFeedback'
 import { useI18n } from 'vue-i18n'
 import BaseCard from '@/components/common/BaseCard.vue'
 import ActionButton from '@/components/common/ActionButton.vue'
@@ -256,7 +215,7 @@ const loadRows = async () => {
   } catch (error) {
     rows.value = []
     tableErrorCode.value = error?.errorCode || 'source_load_failed'
-    ElMessage.error(formatError(tableErrorCode.value))
+    notify.error(formatError(tableErrorCode.value))
   } finally {
     loading.value = false
     resetPagination()
@@ -378,7 +337,7 @@ onMounted(() => {
   align-items: end;
 }
 
-.split-management-form :deep(.el-form-item) {
+.split-management-form :deep(.ant-form-item) {
   margin-bottom: 0;
 }
 
@@ -390,7 +349,7 @@ onMounted(() => {
   justify-self: end;
 }
 
-.split-management-actions-item :deep(.el-form-item__content) {
+.split-management-actions-item :deep(.ant-form-item-control-input-content) {
   justify-content: flex-end;
 }
 

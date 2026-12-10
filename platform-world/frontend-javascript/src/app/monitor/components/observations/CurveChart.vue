@@ -8,9 +8,9 @@
       </div>
       <div class="area-controls">
         <slot name="leading-actions" />
-        <el-select v-model="selected" multiple collapse-tags :placeholder="tr('selectAreas')" :aria-label="tr('selectAreas')">
-          <el-option v-for="key in available" :key="key" :value="key" :label="areaLabels.get(key)" />
-        </el-select>
+        <a-select :placeholder="tr('selectAreas')" :aria-label="tr('selectAreas')" v-model:value="selected" mode="multiple" :max-tag-count="1">
+          <a-select-option v-for="key in available" :key="key" :value="key">{{ areaLabels.get(key) }}</a-select-option>
+        </a-select>
         <ActionButton size="small" @click="selected = [...available]">{{ tr('selectAll') }}</ActionButton>
       </div>
     </header>
@@ -163,7 +163,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .curve-group {
   min-width: 0; border: 1px solid var(--border-secondary);
-  border-radius: var(--el-border-radius-base); background: var(--card-bg);
+  border-radius: var(--control-radius); background: var(--card-bg);
 }
 .curve-heading {
   display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center;
@@ -171,13 +171,13 @@ onBeforeUnmount(() => {
 }
 .curve-heading h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
 .area-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; max-width: 100%; }
-.area-controls .el-select { width: 180px; max-width: 100%; }
+.area-controls .ant-select { width: 180px; max-width: 100%; }
 .curve-content { padding: 8px 14px 12px; }
 .curve-plot { width: 100%; height: 270px; }
 .curve-legend { display: flex; gap: 4px 10px; justify-content: center; flex-wrap: wrap; }
 .curve-legend-item {
   display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 7px;
-  border: 0; border-radius: var(--el-border-radius-small); background: transparent;
+  border: 0; border-radius: var(--pw-border-radius-small); background: transparent;
   color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; overflow-wrap: anywhere;
 }
 .curve-legend-item:hover { background: var(--primary-subtle); }

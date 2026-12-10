@@ -11,103 +11,55 @@
     <section class="settings-section">
       <h3>{{ $t('performance.printSettings.layout') }}</h3>
       <div class="settings-grid">
-        <el-form-item class="setting-field-wide" :label="$t('performance.printSettings.labelTitle')">
-          <el-input
-            :model-value="template.title"
-            :maxlength="40"
-            clearable
-            :placeholder="$t('performance.common.productionLabel')"
-            @update:model-value="updateField('title', $event)"
-          />
-        </el-form-item>
+        <a-form-item class="setting-field-wide" :label="$t('performance.printSettings.labelTitle')">
+          <a-input :maxlength="40" :placeholder="$t('performance.common.productionLabel')" :value="template.title" @update:value="updateField('title', $event)" allow-clear />
+        </a-form-item>
 
-        <el-form-item :label="$t('performance.printSettings.paper')">
-          <el-select
-            :model-value="template.paper"
-            @update:model-value="updateField('paper', $event)"
-          >
-            <el-option
-              v-for="option in paperOptions"
-              :key="option.value"
-              :label="option.label"
-              :value="option.value"
-            />
-          </el-select>
-        </el-form-item>
+        <a-form-item :label="$t('performance.printSettings.paper')">
+          <a-select :value="template.paper" @update:value="updateField('paper', $event)">
+            <a-select-option v-for="option in paperOptions" :key="option.value" :value="option.value">{{ option.label }}</a-select-option>
+          </a-select>
+        </a-form-item>
 
-        <el-form-item :label="$t('performance.printSettings.orientation')">
-          <el-radio-group
-            :model-value="template.orientation"
-            @update:model-value="updateField('orientation', $event)"
-          >
-            <el-radio-button label="portrait">{{ $t('performance.printSettings.portrait') }}</el-radio-button>
-            <el-radio-button label="landscape">{{ $t('performance.printSettings.landscape') }}</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
+        <a-form-item :label="$t('performance.printSettings.orientation')">
+          <a-radio-group :value="template.orientation" @update:value="updateField('orientation', $event)">
+            <a-radio-button value="portrait">{{ $t('performance.printSettings.portrait') }}</a-radio-button>
+            <a-radio-button value="landscape">{{ $t('performance.printSettings.landscape') }}</a-radio-button>
+          </a-radio-group>
+        </a-form-item>
 
-        <el-form-item :label="$t('performance.printSettings.fontSize')">
-          <el-input-number
-            :model-value="template.fontSize"
-            :min="9"
-            :max="18"
-            :step="1"
-            @update:model-value="updateField('fontSize', $event)"
-          />
-        </el-form-item>
+        <a-form-item :label="$t('performance.printSettings.fontSize')">
+          <a-input-number :min="9" :max="18" :step="1" :value="template.fontSize" @update:value="updateField('fontSize', $event)" />
+        </a-form-item>
 
-        <el-form-item :label="$t('performance.printSettings.scale')">
-          <el-slider
-            :model-value="template.scale"
-            :min="70"
-            :max="130"
-            :step="5"
-            show-input
-            @update:model-value="updateField('scale', $event)"
-          />
-        </el-form-item>
+        <a-form-item :label="$t('performance.printSettings.scale')">
+          <a-slider :min="70" :max="130" :step="5" :value="template.scale" @update:value="updateField('scale', $event)" />
+        </a-form-item>
       </div>
     </section>
 
     <section class="settings-section">
       <h3>{{ $t('performance.printSettings.margin') }}</h3>
       <div class="margin-grid">
-        <el-form-item
-          v-for="item in marginItems"
-          :key="item.key"
-          :label="item.label"
-        >
-          <el-input-number
-            :model-value="template.margin[item.key]"
-            :min="0"
-            :max="50"
-            :step="1"
-            @update:model-value="updateMargin(item.key, $event)"
-          />
-        </el-form-item>
+        <a-form-item v-for="item in marginItems" :key="item.key" :label="item.label">
+          <a-input-number :min="0" :max="50" :step="1" :value="template.margin[item.key]" @update:value="updateMargin(item.key, $event)" />
+        </a-form-item>
       </div>
     </section>
 
     <section class="settings-section">
       <h3>{{ $t('performance.printSettings.appearance') }}</h3>
-      <el-form-item class="appearance-switch" :label="$t('performance.printSettings.enhancedStyle')">
-        <el-switch
-          :model-value="template.appearance.enhanced"
-          @update:model-value="updateAppearance('enhanced', $event)"
-        />
-      </el-form-item>
+      <a-form-item class="appearance-switch" :label="$t('performance.printSettings.enhancedStyle')">
+        <a-switch :checked="template.appearance.enhanced" @update:checked="updateAppearance('enhanced', $event)" />
+      </a-form-item>
     </section>
 
     <section class="settings-section">
       <h3>{{ $t('performance.printSettings.sections') }}</h3>
       <div class="section-switches">
-        <el-checkbox
-          v-for="section in sectionOptions"
-          :key="section.key"
-          :model-value="template.sections[section.key]"
-          @update:model-value="updateSection(section.key, $event)"
-        >
+        <a-checkbox v-for="section in sectionOptions" :key="section.key" :checked="template.sections[section.key]" @update:checked="updateSection(section.key, $event)">
           {{ section.label }}
-        </el-checkbox>
+        </a-checkbox>
       </div>
     </section>
   </div>
@@ -222,12 +174,12 @@ const updateSection = (key, value) => {
   gap: 16px;
 }
 
-.settings-grid :deep(.el-form-item),
-.margin-grid :deep(.el-form-item) {
+.settings-grid :deep(.ant-form-item),
+.margin-grid :deep(.ant-form-item) {
   margin-bottom: 0;
 }
 
-.settings-grid :deep(.el-slider) {
+.settings-grid :deep(.ant-slider) {
   width: 100%;
 }
 
@@ -241,7 +193,7 @@ const updateSection = (key, value) => {
   gap: 10px 14px;
 }
 
-.section-switches :deep(.el-checkbox) {
+.section-switches :deep(.ant-checkbox-wrapper) {
   margin-right: 0;
 }
 

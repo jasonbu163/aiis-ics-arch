@@ -7,10 +7,10 @@
 -->
 <template>
   <div class="transform-mode-tabs">
-    <el-radio-group :model-value="modelValue" @update:model-value="emit('update:modelValue', $event)">
-      <el-radio-button value="split">{{ $t('performance.splitWorkbench.modes.split') }}</el-radio-button>
-      <el-radio-button value="merge">{{ $t('performance.splitWorkbench.modes.merge') }}</el-radio-button>
-    </el-radio-group>
+    <a-radio-group :value="modelValue" @update:value="emit('update:modelValue', $event)">
+      <a-radio-button value="split">{{ $t('performance.splitWorkbench.modes.split') }}</a-radio-button>
+      <a-radio-button value="merge">{{ $t('performance.splitWorkbench.modes.merge') }}</a-radio-button>
+    </a-radio-group>
   </div>
 </template>
 

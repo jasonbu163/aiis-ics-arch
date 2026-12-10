@@ -5,41 +5,49 @@
     <BaseCard class="data-card">
       <template #title>
         <h3 class="card-title">{{ $t('acquisition-data.realtime') }}</h3>
-        <el-tooltip placement="bottom-start" :trigger="['hover', 'focus']" :trigger-keys="[]">
-          <template #content><div class="help-content">{{ $t('acquisition-data.timeZone') }}</div></template>
-          <button class="help-trigger" type="button" :aria-label="$t('acquisition-data.help')" @click="$event.currentTarget.focus()" @keydown.esc.stop="$event.currentTarget.blur()">
-            <el-icon><QuestionFilled /></el-icon>
+        <a-tooltip placement="bottomLeft" :open="activeHelp === 'hint-1'" @open-change="activeHelp = $event ? 'hint-1' : ''" :trigger="['hover', 'focus']">
+          <template #title><div class="help-content">{{ $t('acquisition-data.timeZone') }}</div></template>
+          <button class="help-trigger" type="button" :aria-label="$t('acquisition-data.help')" @click="activeHelp = 'hint-1'" @keydown.esc.stop="activeHelp = ''">
+            <span class="pw-icon"><QuestionFilled /></span>
           </button>
-        </el-tooltip>
+        </a-tooltip>
       </template>
       <template #actions>
         <div class="table-actions">
-          <el-tooltip :content="$t('acquisition-data.resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
-            <ActionButton @click="columns.reset">{{ $t('acquisition-data.resetWidths') }}</ActionButton>
-          </el-tooltip>
           <ActionButton variant="refresh" :disabled="optionsState !== 'ready' || !options.length" :loading="state === 'loading'" @click="loadLatest">
             {{ $t('acquisition-data.refresh') }}
           </ActionButton>
         </div>
       </template>
       <div class="filter-section">
-        <el-form class="filter-form" label-position="top">
-          <el-form-item :label="$t('acquisition-data.plc')">
-            <el-select v-model="plcId" :title="plcId || undefined" :aria-label="plcId ? $t('acquisition-data.selectedPlc', { plcId }) : $t('acquisition-data.plc')" :placeholder="$t('acquisition-data.selectPlc')" :disabled="optionsState !== 'ready' || !options.length" clearable>
-              <el-option v-for="item in options" :key="item.plcId" class="plc-option" :label="item.plcId" :value="item.plcId">
+        <a-form class="filter-form pw-card-tools" layout="vertical" @submit.prevent="queryLatest">
+          <a-form-item :label="$t('acquisition-data.plc')">
+            <a-select :title="plcId || undefined" :aria-label="plcId ? $t('acquisition-data.selectedPlc', { plcId }) : $t('acquisition-data.plc')" :placeholder="$t('acquisition-data.selectPlc')" :disabled="optionsState !== 'ready' || !options.length" v-model:value="plcId" allow-clear>
+              <a-select-option v-for="item in options" :key="item.plcId" class="plc-option" :value="item.plcId">
                 <span>{{ item.plcId }}</span>
-              </el-option>
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="$t('acquisition-data.db')">
-            <el-select v-model="dbNumber" :placeholder="$t('acquisition-data.selectDb')" :disabled="optionsState !== 'ready' || !options.length" clearable>
-              <el-option v-for="db in dbNumbers" :key="db" :label="`DB${db}`" :value="db" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="$t('acquisition-data.searchPoint')">
-            <el-input v-model="search" :placeholder="$t('acquisition-data.searchPoint')" :disabled="optionsState !== 'ready' || !options.length" maxlength="128" clearable />
-          </el-form-item>
-        </el-form>
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item :label="$t('acquisition-data.db')">
+            <a-select :placeholder="$t('acquisition-data.selectDb')" :disabled="optionsState !== 'ready' || !options.length" v-model:value="dbNumber" allow-clear>
+              <a-select-option v-for="db in dbNumbers" :key="db" :value="db">{{ `DB${db}` }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <div class="filter-tail">
+            <a-form-item :label="$t('acquisition-data.searchPoint')">
+              <a-input :placeholder="$t('acquisition-data.searchPoint')" :disabled="optionsState !== 'ready' || !options.length" maxlength="128" v-model:value="search" allow-clear />
+            </a-form-item>
+            <div class="filter-actions table-actions">
+              <ActionButton variant="primary" html-type="submit" :disabled="optionsState !== 'ready' || !options.length" :loading="state === 'loading'">{{ $t('common.search') }}</ActionButton>
+              <ActionButton :disabled="optionsState !== 'ready' || !options.length" @click="resetFilters">{{ $t('common.reset') }}</ActionButton>
+            </div>
+          </div>
+        </a-form>
+      </div>
+      <div class="pw-list-toolbar acquisition-table-toolbar">
+        <a-tooltip placement="top" :trigger="['hover', 'focus']" :title="$t('acquisition-data.resetWidthsHint')">
+          <ActionButton size="small" @click="columns.reset">{{ $t('acquisition-data.resetWidths') }}</ActionButton>
+        </a-tooltip>
       </div>
       <div v-if="optionsState !== 'ready'" class="message" role="status">
         {{ $t(`acquisition-data.${optionsState === 'empty' ? 'emptyOptions' : optionsState}`) }}
@@ -52,35 +60,32 @@
       <div v-else-if="!options.length && state === 'ready'" class="message" role="status">{{ $t('acquisition-data.emptyOptions') }}</div>
       <template v-else>
       <div class="table-scroll">
-        <el-table :key="columns.version.value" v-loading="state === 'loading'" :data="rows" border stripe class="vibe-table"
-          :empty-text="$t(state === 'loading' ? 'acquisition-data.loading' : (search.trim() ? 'acquisition-data.noMatches' : 'acquisition-data.emptyLatest'))"
-          @header-dragend="columns.onHeaderDragEnd">
-          <el-table-column prop="plcId" :label="$t('acquisition-data.plc')" :width="columns.widths.plcId" :min-width="120" show-overflow-tooltip />
-          <el-table-column prop="dbNumber" :label="$t('acquisition-data.db')" :width="columns.widths.dbNumber" :min-width="80">
-            <template #default="{ row }">DB{{ row.dbNumber }}</template>
-          </el-table-column>
-          <el-table-column prop="sourceType" :label="$t('acquisition-data.columns.sourceType')" :width="columns.widths.sourceType" :min-width="120">
-            <template #default="{ row }">{{ $t(`acquisition-data.source.${sourceKey(row.sourceType)}`) }}</template>
-          </el-table-column>
-          <el-table-column prop="name" :label="$t('acquisition-data.columns.pointName')" :min-width="columns.widths.name">
-            <template #default="{ row }">{{ row.name || row.pointId }}</template>
-          </el-table-column>
-          <el-table-column prop="pointId" :label="$t('acquisition-data.columns.pointId')" :min-width="columns.widths.pointId" />
-          <el-table-column prop="dataType" :label="$t('acquisition-data.columns.dataType')" :width="columns.widths.dataType" :min-width="90" />
-          <el-table-column prop="value" :label="$t('acquisition-data.columns.value')" :width="columns.widths.value" :min-width="100">
-            <template #default="{ row }">{{ rawValue(row.value) }}</template>
-          </el-table-column>
-          <el-table-column prop="quality" :label="$t('acquisition-data.columns.quality')" :width="columns.widths.quality" :min-width="100">
-            <template #default="{ row }"><el-tag :type="qualityKey(row) === 'good' ? 'success' : 'danger'" :title="row.reason || ''">{{ $t(`acquisition-data.quality.${qualityKey(row)}`) }}</el-tag></template>
-          </el-table-column>
-          <el-table-column prop="observedAt" :label="$t('acquisition-data.columns.observedAt')" :width="columns.widths.observedAt" :min-width="170">
-            <template #default="{ row }"><span :title="row.observedAt || ''">{{ formatShanghaiDateTime(row.observedAt) || $t('acquisition-data.missingTime') }}</span></template>
-          </el-table-column>
-        </el-table>
+        <a-table :key="columns.version.value" class="vibe-table pw-table-striped" :data-source="rows" bordered :locale="{ emptyText: $t(state === 'loading' ? 'acquisition-data.loading' : (appliedFilters.pointSearch ? 'acquisition-data.noMatches' : 'acquisition-data.emptyLatest')) }" :scroll="{ x: &quot;max-content&quot; }" :loading="state === 'loading'" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+          <a-table-column :width="columns.widths.plcId" :min-width="120" :title="$t('acquisition-data.plc')" data-index="plcId" :ellipsis="true" :resizable="true" />
+          <a-table-column :width="columns.widths.dbNumber" :min-width="80" :title="$t('acquisition-data.db')" data-index="dbNumber" :resizable="true">
+            <template #default="{ record: row }">DB{{ row.dbNumber }}</template>
+          </a-table-column>
+          <a-table-column :width="columns.widths.sourceType" :min-width="120" :title="$t('acquisition-data.columns.sourceType')" data-index="sourceType" :resizable="true">
+            <template #default="{ record: row }">{{ $t(`acquisition-data.source.${sourceKey(row.sourceType)}`) }}</template>
+          </a-table-column>
+          <a-table-column :min-width="columnsDefinitions.name.minWidth" :title="$t('acquisition-data.columns.pointName')" data-index="name" :width="columns.widths.name" :resizable="true">
+            <template #default="{ record: row }">{{ row.name || row.pointId }}</template>
+          </a-table-column>
+          <a-table-column :min-width="columnsDefinitions.pointId.minWidth" :title="$t('acquisition-data.columns.pointId')" data-index="pointId" :width="columns.widths.pointId" :resizable="true" />
+          <a-table-column :width="columns.widths.dataType" :min-width="90" :title="$t('acquisition-data.columns.dataType')" data-index="dataType" :resizable="true" />
+          <a-table-column :width="columns.widths.value" :min-width="100" :title="$t('acquisition-data.columns.value')" data-index="value" :resizable="true">
+            <template #default="{ record: row }">{{ rawValue(row.value) }}</template>
+          </a-table-column>
+          <a-table-column :width="columns.widths.quality" :min-width="100" :title="$t('acquisition-data.columns.quality')" data-index="quality" :resizable="true">
+            <template #default="{ record: row }"><a-tag :title="row.reason || ''" :color="qualityKey(row) === 'good' ? 'success' : 'error'">{{ $t(`acquisition-data.quality.${qualityKey(row)}`) }}</a-tag></template>
+          </a-table-column>
+          <a-table-column :width="columns.widths.observedAt" :min-width="170" :title="$t('acquisition-data.columns.observedAt')" data-index="observedAt" :resizable="true">
+            <template #default="{ record: row }"><span :title="row.observedAt || ''">{{ formatShanghaiDateTime(row.observedAt) || $t('acquisition-data.missingTime') }}</span></template>
+          </a-table-column>
+        </a-table>
       </div>
       <div v-if="state === 'ready'" class="pagination-scroll">
-        <el-pagination :current-page="page" :page-size="pageSize" :page-sizes="[20, 50, 100]" :total="total"
-          layout="total, sizes, prev, pager, next" class="pagination" @current-change="changePage" @size-change="changeSize" />
+        <PwPagination :current-page="page" :page-size="pageSize" :page-sizes="[20, 50, 100]" :total="total" class="pagination" @current-change="changePage" @size-change="changeSize" :show-size-changer="true" :show-quick-jumper="false" />
       </div>
       </template>
     </BaseCard>
@@ -88,8 +93,9 @@
 </template>
 
 <script setup>
+import PwPagination from '@/components/common/PwPagination.vue'
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { QuestionFilled } from '@element-plus/icons-vue'
+import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
 import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import { formatShanghaiDateTime } from '@/utils/date'
@@ -98,36 +104,42 @@ import { browseLatest } from '../../api/index'
 import { useAcquisitionScope, requestStatus, rawValue, qualityKey, sourceKey } from '../../composables/useAcquisitionScope'
 
 const { pageRoot, pagePadding, options, optionsState, plcId, dbNumber, dbNumbers, selection, loadOptions } = useAcquisitionScope()
-const columns = useTableColumnWidths('acquisition-data.realtime', {
+const columnsDefinitions = {
   plcId: { width: 190, minWidth: 120 }, dbNumber: { width: 100, minWidth: 80 }, sourceType: { width: 140, minWidth: 120 },
   name: { width: 190, minWidth: 120, flexible: true }, pointId: { width: 190, minWidth: 120, flexible: true },
   dataType: { width: 120, minWidth: 90 }, value: { width: 150, minWidth: 100 },
   quality: { width: 130, minWidth: 100 }, observedAt: { width: 200, minWidth: 170 }
-})
+}
+const columns = useTableColumnWidths('acquisition-data.realtime', columnsDefinitions)
 const rows = ref([])
 const search = ref('')
+const appliedFilters = ref({})
 const state = ref('idle')
 const page = ref(1)
 const pageSize = ref(50)
 const total = ref(0)
 let sequence = 0
-let searchTimer
-function invalidate() {
-  sequence++
-  rows.value = []
-  total.value = 0
-  state.value = 'idle'
+
+function queryLatest() {
+  const pointSearch = search.value.trim()
+  appliedFilters.value = { ...selection(), ...(pointSearch ? { pointSearch } : {}) }
+  page.value = 1
+  return loadLatest()
+}
+function resetFilters() {
+  plcId.value = ''
+  dbNumber.value = null
+  search.value = ''
+  return queryLatest()
 }
 async function loadLatest() {
-  clearTimeout(searchTimer)
   const current = ++sequence
   rows.value = []
   total.value = 0
   if (optionsState.value !== 'ready') { state.value = 'idle'; return }
   state.value = 'loading'
   try {
-    const pointSearch = search.value.trim()
-    const data = await browseLatest({ ...selection(), ...(pointSearch ? { pointSearch } : {}), page: page.value, pageSize: pageSize.value })
+    const data = await browseLatest({ ...appliedFilters.value, page: page.value, pageSize: pageSize.value })
     if (current !== sequence) return
     rows.value = data.items
     total.value = data.total
@@ -137,20 +149,14 @@ async function loadLatest() {
     state.value = requestStatus(error)
   }
 }
-watch([plcId, dbNumber, optionsState], () => { clearTimeout(searchTimer); invalidate() }, { flush: 'sync' })
-watch([plcId, dbNumber, optionsState], () => {
-  page.value = 1
-  if (optionsState.value === 'ready') loadLatest()
-})
-watch(search, () => {
-  clearTimeout(searchTimer)
-  invalidate()
-  page.value = 1
-  if (optionsState.value === 'ready') searchTimer = setTimeout(loadLatest, 300)
+watch(optionsState, status => {
+  if (status === 'ready') queryLatest()
+  else loadLatest()
 }, { flush: 'sync' })
 function changePage(value) { if (page.value !== value) { page.value = value; loadLatest() } }
 function changeSize(value) { if (pageSize.value !== value) { pageSize.value = value; page.value = 1; loadLatest() } }
-onBeforeUnmount(() => { sequence++; clearTimeout(searchTimer) })
+onBeforeUnmount(() => { sequence++ })
+const activeHelp = ref('')
 </script>
 
 <style scoped>
@@ -169,11 +175,14 @@ onBeforeUnmount(() => { sequence++; clearTimeout(searchTimer) })
 .data-card :deep(.table-actions) { min-width: 0; max-width: 100%; flex-wrap: wrap; }
 .plc-option { height: auto; min-height: 34px; padding-block: 6px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
 .filter-section { padding: 16px var(--data-inset); border-bottom: 1px solid var(--border-secondary); }
-.filter-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
-.filter-form :deep(.el-form-item) { margin: 0; }
-.filter-form :deep(.el-select), .filter-form :deep(.el-input) { width: 100%; }
-.table-scroll { width: 100%; padding: 20px var(--data-inset) 0; overflow-x: auto; }
-.pagination-scroll { width: 100%; padding: 18px var(--data-inset) 24px; overflow-x: auto; }
+.filter-form, .filter-tail { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+.filter-tail { flex: 2 1 min(100%, 292px); min-width: 0; gap: inherit; }
+.filter-form :deep(.ant-form-item) { flex: 1 1 min(100%, 140px); min-width: 0; margin: 0; }
+.filter-form :deep(.ant-select), .filter-form :deep(.ant-input) { width: 100%; }
+.filter-actions { margin-inline-start: auto; }
+.acquisition-table-toolbar { margin: 12px var(--data-inset) 8px; }
+.table-scroll { width: 100%; padding: 0 var(--data-inset); min-width: 0; }
+.pagination-scroll { width: 100%; padding: 0 var(--data-inset) 24px; }
 .pagination { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 .message { padding: 20px var(--data-inset); color: var(--text-secondary); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 @container (max-width: 640px) {
@@ -188,7 +197,7 @@ onBeforeUnmount(() => { sequence++; clearTimeout(searchTimer) })
   .data-card :deep(.table-actions) { width: 100%; }
   .data-card { --data-inset: 6px; }
   .filter-form { gap: 8px; }
-  .filter-form :deep(.el-form-item__label) { white-space: normal; height: auto; line-height: 1.4; overflow-wrap: anywhere; }
-  .filter-form :deep(.el-input__wrapper) { padding-inline: 4px; }
+  .filter-form :deep(.ant-form-item-label) { white-space: normal; height: auto; line-height: 1.4; overflow-wrap: anywhere; }
+  .filter-form :deep(.ant-input-affix-wrapper) { padding-inline: 4px; }
 }
 </style>

@@ -1,16 +1,20 @@
 """采集数据来源准入、读取范围、字面搜索与分页合同。"""
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
+import json
 from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine, event
 from sqlalchemy.dialects.mysql import dialect
+from sqlalchemy.orm import Session
 
 from app.plc_facts import v2_config, v2_domain
 from app.plc_facts.api import v2 as api
 from app.plc_facts.crud import async_v2 as crud
+from app.plc_facts.models.v2 import SampleV2
 from app.plc_facts.services import async_v2 as service
 from tests.test_plc_facts_v2 import encoded, install_registry_fixture, profile, sample
 
@@ -172,7 +176,8 @@ async def test_http_default_optional_filters_limits_and_nullable_history(monkeyp
     old = SimpleNamespace(id=1, instance_id=b'old', sample_id=b's1', plc_id=b'PLC-A', db_number=21,
                           group_id=None, config_revision=None, source_type=None, source_generation=b'g',
                           source_seq=1, sampled_at=NOW, stored_at=NOW)
-    async def history(_db, plc, number, start, end, *_):
+    async def history(_db, plc, number, start, end, *_, end_inclusive=False):
+        assert not end_inclusive
         calls.append((plc, number, start, end))
         return 1, [(old, 1)]
     monkeypatch.setattr(api, 'get_db_session', session)
@@ -220,6 +225,139 @@ async def test_http_default_optional_filters_limits_and_nullable_history(monkeyp
         assert calls[-1][:2] == ('PLC-Z', None)
         params['from'] = '2026-11-02T10:00:03+08:00'
         assert (await client.get(history_path, params=params)).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_history_time_ranges_use_exact_sample_instant(monkeypatch):
+    start = datetime(2026, 12, 9, 9)
+    end = datetime(2026, 12, 9, 10)
+    limit = start + timedelta(days=7)
+    now = limit + timedelta(days=1)
+    tick = timedelta(microseconds=1)
+    timestamps = [start - tick, start, end - tick, end, end, end + tick,
+                  end + timedelta(microseconds=500_000)]
+
+    def sample_row(row_id, timestamp, plc=b'PLC-PW', db=24, expiry=now + timedelta(days=1)):
+        return {'id': row_id, 'sample_id': f'sample-{row_id}'.encode(), 'plc_id': plc, 'db_number': db,
+                'expires_at': expiry, 'sampled_at': timestamp, 'stored_at': now, 'instance_id': b'i',
+                'source_generation': b'g', 'source_seq': row_id, 'points_json': [{}]}
+
+    engine = create_engine('sqlite://')
+
+    @event.listens_for(engine, 'connect')
+    def register_json_length(connection, _record):
+        connection.create_function('json_length', 1, lambda raw: len(json.loads(raw)))
+
+    rows = [sample_row(row_id, timestamp) for row_id, timestamp in enumerate(timestamps, 1)]
+    rows.extend(sample_row(row_id, end + timedelta(minutes=row_id)) for row_id in range(20, 72))
+    rows.extend([sample_row(100, limit), sample_row(101, limit + tick, expiry=now),
+                 sample_row(102, limit + tick, plc=b'OTHER'), sample_row(103, limit + tick, db=25)])
+    with engine.begin() as connection:
+        connection.exec_driver_sql('''CREATE TABLE acq_plc_facts_history (
+            id INTEGER PRIMARY KEY, instance_id BLOB, sample_id BLOB, plc_id BLOB, db_number INTEGER,
+            group_id BLOB, config_revision BLOB, source_generation BLOB, source_seq INTEGER,
+            points_json JSON, sampled_at DATETIME, stored_at DATETIME, expires_at DATETIME, source_type TEXT
+        )''')
+        connection.execute(SampleV2.__table__.insert(), rows)
+
+    statements = []
+
+    class HistorySession:
+        def __init__(self):
+            self.session = Session(engine)
+
+        async def execute(self, statement):
+            statements.append(statement.compile(dialect=dialect()))
+            return self.session.execute(statement)
+
+        async def close(self):
+            self.session.close()
+
+    async def session():
+        return HistorySession()
+
+    async def db_now(_db, _target):
+        return now
+
+    monkeypatch.setattr(api, 'get_profile', lambda: {'target': {}})
+    monkeypatch.setattr(api, 'get_db_session', session)
+    monkeypatch.setattr(crud, 'target_now', db_now)
+    app = FastAPI()
+    app.include_router(api.router, prefix='/api/v1')
+    path = '/api/v1/acquisition-data/history'
+
+    def wire(timestamp):
+        return timestamp.isoformat() + '+08:00'
+
+    bounds = {'from': wire(start), 'to': wire(end)}
+    point = dict.fromkeys(bounds, wire(end))
+    reverse = {'from': wire(end), 'to': wire(start)}
+    filtered = {'plcId': 'PLC-PW', 'dbNumber': 24}
+
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url='http://fixture', trust_env=False) as client:
+            async def check(expected, total=None, **query):
+                response = await client.get(path, params=filtered | query)
+                assert response.status_code == 200, response.text
+                body = response.json()
+                assert set(body) == {'code', 'message', 'data'} and body['code'] == 200
+                result = body['data']
+                assert [item['id'] for item in result['items']] == list(map(str, expected))
+                assert result['total'] == (len(expected) if total is None else total)
+                return result
+
+            async def reject(query):
+                response = await client.get(path, params=filtered | query)
+                assert response.status_code == 422, response.text
+                assert response.json()['errorCode'] == 'plc_facts_v2.invalid_request'
+
+            await check([3, 2], **bounds, page=1)  # SMA 原查询形状
+            await check([3, 2], **bounds, endInclusive='false')
+            closed = await check([5, 4, 3, 2], **bounds, endInclusive='true')
+            assert closed['items'][0]['sampledAt'] == end.isoformat(timespec='microseconds') + '+08:00'
+            assert closed['items'][0]['storedAt'] == now.isoformat(timespec='microseconds') + '+08:00'
+            assert closed['items'][0]['pointCount'] == 1
+            adjacent = {'from': wire(end), 'to': wire(end + timedelta(seconds=1))}
+            await check([7, 6, 5, 4], **adjacent, page=1)
+            await check([7, 6, 5, 4], **adjacent, endInclusive='true')
+            await check([5, 4], **point, endInclusive='true')
+            await check([], **dict.fromkeys(bounds, wire(end + 2 * tick)), endInclusive='true')
+
+            for flag in ({}, {'endInclusive': 'false'}, {'endInclusive': 'true'}):
+                await reject(reverse | flag)
+                await reject({'from': wire(start), **flag})
+                await reject({'to': wire(end), **flag})
+                await reject({'from': wire(start), 'to': wire(limit + tick), **flag})
+                if flag.get('endInclusive') != 'true':
+                    await reject(point | flag)
+                recent = await check([100, 71], total=50, pageSize=2, **flag)
+                assert (recent['totalPages'], recent['page'], recent['pageSize']) == (25, 1, 2)
+                await check([24, 23], total=50, page=25, pageSize=2, **flag)
+                await check([], total=50, page=26, pageSize=2, **flag)
+            for key, value in [('endInclusive', 'invalid'), ('to', '2026-12-09T02:00:00Z'),
+                               ('to', '2026-12-09T10:00:00'), ('to', '2026-12-09T10:00:00.0000001+08:00'),
+                               ('to', '')]:
+                await reject(bounds | {key: value})
+            duplicate = await client.get(path, params=[('endInclusive', 'true'), ('endInclusive', 'false')])
+            assert duplicate.status_code == 422 and duplicate.json()['errorCode'] == 'plc_facts_v2.invalid_request'
+
+            await check([71], total=58, **{**bounds, 'to': wire(limit)}, pageSize=1)
+            inclusive = await check([100], total=59, **{**bounds, 'to': wire(limit)}, pageSize=1, endInclusive='true')
+            assert inclusive['totalPages'] == 59
+            for page, row_id in enumerate([5, 4, 3, 2], 1):
+                result = await check([row_id], total=4, **bounds, page=page, pageSize=1, endInclusive='true')
+                assert (result['totalPages'], result['page'], result['pageSize']) == (4, page, 1)
+
+            for flag, operator, expected in [('false', '<', [5, 4, 3, 2]), ('true', '<=', [6, 5, 4, 3, 2])]:
+                statements.clear()
+                await check(expected, **{**bounds, 'to': wire(end + tick)}, endInclusive=flag)
+                assert len(statements) == 2 and 'count(' in str(statements[0]) and 'LIMIT' in str(statements[1])
+                for compiled in statements:
+                    sql = str(compiled)
+                    assert 'sampled_at >= %s' in sql and f'sampled_at {operator} %s' in sql
+                    assert 'expires_at > %s' in sql and {start, end + tick, now} <= set(compiled.params.values())
+    finally:
+        engine.dispose()
 
 
 @pytest.mark.asyncio

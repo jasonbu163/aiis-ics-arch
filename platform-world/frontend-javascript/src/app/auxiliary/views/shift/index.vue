@@ -7,7 +7,7 @@
     <BaseCard class="shift-main-card" :title="$t('auxiliary.shift.title')">
       <template #actions>
         <ActionButton variant="refresh" :loading="shiftLoading || loading" @click="handleRefresh">
-          <el-icon><Refresh /></el-icon>
+          <span class="pw-icon"><Refresh /></span>
           {{ $t('common.refresh') }}
         </ActionButton>
       </template>
@@ -15,20 +15,18 @@
       <section class="shift-tools-section">
         <div class="shift-filter-column">
           <BaseCard class="month-filter-card" :title="$t('auxiliary.shift.monthFilter')" compact>
-            <el-form class="month-filter-form" label-position="top">
-              <el-form-item :label="$t('auxiliary.shift.monthSelect')">
-                <el-date-picker
-                  v-model="selectedMonth"
-                  type="month"
-                  :placeholder="$t('auxiliary.shift.monthSelect')"
-                  value-format="YYYY-MM"
-                  @change="handleMonthChange"
-                />
-              </el-form-item>
-            </el-form>
+            <a-form class="month-filter-form pw-card-tools" layout="vertical" @submit.prevent="queryMonth">
+              <a-form-item :label="$t('auxiliary.shift.month')">
+                <a-date-picker picker="month" :allow-clear="false" :placeholder="$t('auxiliary.shift.monthSelect')" value-format="YYYY-MM" v-model:value="monthDraft" />
+              </a-form-item>
+              <div class="month-filter-actions table-actions">
+                <ActionButton variant="primary" html-type="submit" :disabled="!monthDraft" :loading="shiftLoading">{{ $t('common.search') }}</ActionButton>
+                <ActionButton @click="resetMonthFilter">{{ $t('common.reset') }}</ActionButton>
+              </div>
+            </a-form>
           </BaseCard>
 
-          <BaseCard :title="$t('auxiliary.shift.rules')" compact>
+          <BaseCard :title="$t('auxiliary.shift.rules')" body-class="pw-card-tools" compact>
             <template #actions>
               <ActionButton v-if="canManageShift && shiftRule.id" variant="secondary" size="small" @click="handleEditRule">
                 {{ $t('common.edit') }}
@@ -36,21 +34,21 @@
             </template>
             <div v-if="shiftRule.id" class="rule-content">
               <p class="rule-desc">{{ ruleDescription }}</p>
-              <div class="rule-item">
-                <span>{{ $t('auxiliary.shift.dayShift') }}</span>
-                <strong>{{ formatRuleRange(shiftRule.dayShiftStart, shiftRule.dayShiftEnd) }}</strong>
+              <div class="pw-card-tool-field">
+                <span class="pw-card-tool-label">{{ $t('auxiliary.shift.dayShift') }}</span>
+                <span class="pw-card-tool-value">{{ formatRuleRange(shiftRule.dayShiftStart, shiftRule.dayShiftEnd) }}</span>
               </div>
-              <div v-if="shiftRule.shiftMode === 'three_shift'" class="rule-item">
-                <span>{{ $t('auxiliary.shift.middleShift') }}</span>
-                <strong>{{ formatRuleRange(shiftRule.middleShiftStart, shiftRule.middleShiftEnd) }}</strong>
+              <div v-if="shiftRule.shiftMode === 'three_shift'" class="pw-card-tool-field">
+                <span class="pw-card-tool-label">{{ $t('auxiliary.shift.middleShift') }}</span>
+                <span class="pw-card-tool-value">{{ formatRuleRange(shiftRule.middleShiftStart, shiftRule.middleShiftEnd) }}</span>
               </div>
-              <div class="rule-item">
-                <span>{{ $t('auxiliary.shift.nightShift') }}</span>
-                <strong>{{ formatRuleRange(shiftRule.nightShiftStart, shiftRule.nightShiftEnd) }}</strong>
+              <div class="pw-card-tool-field">
+                <span class="pw-card-tool-label">{{ $t('auxiliary.shift.nightShift') }}</span>
+                <span class="pw-card-tool-value">{{ formatRuleRange(shiftRule.nightShiftStart, shiftRule.nightShiftEnd) }}</span>
               </div>
-              <div class="rule-item">
-                <span>{{ $t('auxiliary.shift.cycle') }}</span>
-                <strong>{{ shiftRule.cycleName || $t('auxiliary.shift.fourThree') }}</strong>
+              <div class="pw-card-tool-field">
+                <span class="pw-card-tool-label">{{ $t('auxiliary.shift.cycle') }}</span>
+                <span class="pw-card-tool-value">{{ shiftRule.cycleName || $t('auxiliary.shift.fourThree') }}</span>
               </div>
             </div>
             <p v-else class="rule-desc">{{ $t('auxiliary.shift.ruleNotConfigured') }}</p>
@@ -61,23 +59,22 @@
           <BaseCard :title="$t('auxiliary.shift.teamList')" compact>
             <template #actions>
               <ActionButton v-if="canManageShift" variant="primary" size="small" @click="handleAddTeam">
-                <el-icon><Plus /></el-icon>
                 {{ $t('common.add') }}
               </ActionButton>
             </template>
-            <el-table v-loading="loading" :data="teamInfo" border class="vibe-table team-table">
-              <el-table-column prop="teamName" :label="$t('auxiliary.shift.teamName')" min-width="90" />
-              <el-table-column prop="leader" :label="$t('auxiliary.shift.leader')" min-width="90" />
-              <el-table-column prop="members" :label="$t('auxiliary.shift.members')" width="80" align="right" />
-              <TableActionColumn :label="$t('common.operation')">
-                <template #default="{ row }">
+            <a-table ref="teamTableRef" class="vibe-table team-table" :data-source="teamInfo" bordered :scroll="{ x: teamTableWidth }" :loading="loading" :pagination="false">
+              <a-table-column :title="$t('auxiliary.shift.teamName')" data-index="teamName" :width="teamColumnWidth('teamName')" :min-width="90" />
+              <a-table-column :title="$t('auxiliary.shift.leader')" data-index="leader" :width="teamColumnWidth('leader')" :min-width="90" />
+              <a-table-column align="right" :title="$t('auxiliary.shift.members')" data-index="members" :width="teamColumnWidth('members')" />
+              <a-table-column :title="$t('common.operation')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+                <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
                   <div class="row-actions">
-                    <ActionButton v-if="canManageShift" variant="row" @click="handleEditTeam(row)">{{ $t('common.edit') }}</ActionButton>
+                    <ActionButton v-if="canManageShift" variant="row" @click="handleEditTeam(row, $event)">{{ $t('common.edit') }}</ActionButton>
                     <span v-else>-</span>
                   </div>
-                </template>
-              </TableActionColumn>
-            </el-table>
+                </div></template>
+              </a-table-column>
+            </a-table>
           </BaseCard>
         </div>
       </section>
@@ -90,191 +87,172 @@
               <span class="legend-item"><i class="dot night"></i>{{ $t('auxiliary.shift.nightShift') }}</span>
             </div>
           </template>
-          <el-calendar v-model="calendarDate">
-            <template #date-cell="{ data }">
+          <a-calendar :value="dayjs(calendarDate)" @update:value="calendarDate = $event.toDate()">
+            <template #dateCellRender="{ current }">
               <div class="calendar-cell">
-                <div class="day">{{ data.day.split('-')[2] }}</div>
-                <div v-if="getShiftInfo(data.day)" class="shift-tags">
-                  <el-tag
-                    v-for="(info, index) in getShiftInfo(data.day)"
-                    :key="index"
-                    :type="getShiftType(info.shift)"
-                    size="small"
-                  >
+                <div v-if="getShiftInfo(current.format('YYYY-MM-DD'))" class="shift-tags">
+                  <a-tag v-for="(info, index) in getShiftInfo(current.format('YYYY-MM-DD'))" :key="index" :color="getShiftType(info.shift)">
                     {{ info.shiftName }}
-                  </el-tag>
+                  </a-tag>
                 </div>
               </div>
             </template>
-          </el-calendar>
+          </a-calendar>
         </BaseCard>
 
         <BaseCard class="schedule-card" :title="$t('auxiliary.shift.schedule')" compact>
           <template #actions>
             <ActionButton v-if="canManageShift" variant="primary" size="small" @click="handleAddShift">
-              <el-icon><Plus /></el-icon>
+              <span class="pw-icon"><Plus /></span>
               {{ $t('common.add') }}
             </ActionButton>
           </template>
           <div class="table-scroll">
-            <el-table v-loading="shiftLoading" :data="shiftList" border stripe class="vibe-table">
-              <el-table-column prop="date" :label="$t('auxiliary.shift.date')" width="130" />
-              <el-table-column :label="shiftRule.id ? `${$t('auxiliary.shift.dayShift')} (${$t('auxiliary.shift.dayShiftTime')})` : $t('auxiliary.shift.dayShift')" min-width="180">
-                <template #default="{ row }">
-                  <el-tag type="success">{{ getTeamName(row.dayLeader) }}</el-tag>
+            <a-table ref="shiftTableRef" class="vibe-table pw-table-striped" :data-source="shiftList" bordered :scroll="{ x: shiftTableWidth }" :loading="shiftLoading" :pagination="false">
+              <a-table-column :title="$t('auxiliary.shift.date')" data-index="date" :width="shiftColumnWidth('date')" />
+              <a-table-column :title="shiftRule.id ? `${$t('auxiliary.shift.dayShift')} (${$t('auxiliary.shift.dayShiftTime')})` : $t('auxiliary.shift.dayShift')" :width="shiftColumnWidth('dayShift')" :min-width="180">
+                <template #default="{ record: row }">
+                  <a-tag color="success">{{ getTeamName(row.dayLeader) }}</a-tag>
                 </template>
-              </el-table-column>
-              <el-table-column :label="shiftRule.id ? `${$t('auxiliary.shift.nightShift')} (${$t('auxiliary.shift.nightShiftTime')})` : $t('auxiliary.shift.nightShift')" min-width="180">
-                <template #default="{ row }">
-                  <el-tag type="info">{{ getTeamName(row.nightLeader) }}</el-tag>
+              </a-table-column>
+              <a-table-column :title="shiftRule.id ? `${$t('auxiliary.shift.nightShift')} (${$t('auxiliary.shift.nightShiftTime')})` : $t('auxiliary.shift.nightShift')" :width="shiftColumnWidth('nightShift')" :min-width="180">
+                <template #default="{ record: row }">
+                  <a-tag color="default">{{ getTeamName(row.nightLeader) }}</a-tag>
                 </template>
-              </el-table-column>
-              <el-table-column prop="dayLeader" :label="$t('auxiliary.shift.dayShiftLeader')" width="130" />
-              <el-table-column prop="nightLeader" :label="$t('auxiliary.shift.nightShiftLeader')" width="130" />
-              <TableActionColumn :label="$t('common.operation')">
-                <template #default="{ row }">
+              </a-table-column>
+              <a-table-column :title="$t('auxiliary.shift.dayShiftLeader')" data-index="dayLeader" :width="shiftColumnWidth('dayLeader')" />
+              <a-table-column :title="$t('auxiliary.shift.nightShiftLeader')" data-index="nightLeader" :width="shiftColumnWidth('nightLeader')" />
+              <a-table-column :title="$t('common.operation')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(2)">
+                <template #default="{ record: row }"><div v-measure-action="2" class="pw-action-cell">
                   <div class="row-actions">
-                    <ActionButton v-if="canManageShift" variant="row" @click="handleEditShift(row)">{{ $t('auxiliary.shift.adjust') }}</ActionButton>
+                    <ActionButton v-if="canManageShift" variant="row" @click="handleEditShift(row, $event)">{{ $t('auxiliary.shift.adjust') }}</ActionButton>
                     <span v-else>-</span>
                   </div>
-                </template>
-              </TableActionColumn>
-            </el-table>
+                </div></template>
+              </a-table-column>
+            </a-table>
           </div>
-          <el-pagination
-            v-model:current-page="pagination.page"
-            v-model:page-size="pagination.pageSize"
-            :total="pagination.total"
-            :page-sizes="[7, 14, 31]"
-            layout="total, sizes, prev, pager, next"
-            class="pagination"
-            @size-change="loadShifts"
-            @current-change="loadShifts"
-          />
+          <PwPagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize" :total="pagination.total" :page-sizes="[7, 14, 31]" class="pagination" @size-change="loadShifts" @current-change="loadShifts" :show-size-changer="true" :show-quick-jumper="false" />
         </BaseCard>
       </section>
     </BaseCard>
 
-    <el-dialog v-model="teamDialogVisible" :title="teamDialogTitle" width="920px" class="standard-form-dialog" @close="handleTeamDialogClose">
-      <el-form ref="teamFormRef" :model="teamForm" :rules="teamFormRules" label-position="top" class="standard-dialog-form">
+    <a-modal :title="teamDialogTitle" width="min(680px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog" :open="teamDialogVisible" :closable="false" centered mask-closable @cancel="handleTeamDialogClose" :focus-trigger-after-close="false" :after-close="finishTeamDialogClose">
+      <a-form :key="teamDialogGeneration" ref="teamFormRef" :model="teamForm" :rules="teamFormRules" class="standard-dialog-form" layout="vertical">
         <section class="dialog-section">
           <h3>{{ $t('common.basicInfo') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item :label="$t('auxiliary.shift.teamName')" prop="teamName">
-              <el-input v-model="teamForm.teamName" :placeholder="$t('common.pleaseInput') + $t('auxiliary.shift.teamName')" />
-            </el-form-item>
-            <el-form-item :label="$t('auxiliary.shift.leader')" prop="leader">
-              <el-input v-model="teamForm.leader" :placeholder="$t('common.pleaseInput') + $t('auxiliary.shift.leader')" />
-            </el-form-item>
-            <el-form-item :label="$t('auxiliary.shift.members')" prop="members">
-              <el-input-number v-model="teamForm.members" :min="1" />
-            </el-form-item>
-            <el-form-item :label="$t('auxiliary.shift.phone')" prop="phone">
-              <el-input v-model="teamForm.phone" :placeholder="$t('common.pleaseInput') + $t('auxiliary.shift.phone')" />
-            </el-form-item>
+            <a-form-item :label="$t('auxiliary.shift.teamName')" name="teamName">
+              <a-input :placeholder="$t('common.pleaseInput') + $t('auxiliary.shift.teamName')" v-model:value="teamForm.teamName" />
+            </a-form-item>
+            <a-form-item :label="$t('auxiliary.shift.leader')" name="leader">
+              <a-input :placeholder="$t('common.pleaseInput') + $t('auxiliary.shift.leader')" v-model:value="teamForm.leader" />
+            </a-form-item>
+            <a-form-item :label="$t('auxiliary.shift.members')" name="members">
+              <a-input-number :min="1" v-model:value="teamForm.members" />
+            </a-form-item>
+            <a-form-item :label="$t('auxiliary.shift.phone')" name="phone">
+              <a-input :placeholder="$t('common.pleaseInput') + $t('auxiliary.shift.phone')" v-model:value="teamForm.phone" />
+            </a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-form>
       <template #footer>
         <div class="vibe-dialog-footer">
-          <ActionButton variant="secondary" @click="teamDialogVisible = false">{{ $t('common.cancel') }}</ActionButton>
-          <ActionButton variant="primary" @click="handleTeamSubmit">{{ $t('common.confirm') }}</ActionButton>
+          <ActionButton variant="secondary" @click="handleTeamDialogClose">{{ $t('common.cancel') }}</ActionButton>
+          <ActionButton variant="primary" :loading="teamSaving" @click="handleTeamSubmit">{{ $t('common.save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
 
-    <el-dialog v-model="shiftDialogVisible" :title="shiftDialogTitle" width="920px" class="standard-form-dialog">
-      <el-form :model="shiftForm" label-position="top" class="standard-dialog-form">
+    <a-modal :title="shiftDialogTitle" width="min(680px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog" :open="shiftDialogVisible" :closable="false" centered mask-closable @cancel="handleShiftDialogClose" :focus-trigger-after-close="false" :after-close="finishShiftDialogClose">
+      <a-form :model="shiftForm" class="standard-dialog-form" layout="vertical">
         <section class="dialog-section">
           <h3>{{ $t('auxiliary.shift.schedule') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item :label="$t('auxiliary.shift.date')">
-              <el-date-picker
-                v-model="shiftForm.date"
-                type="date"
-                value-format="YYYY-MM-DD"
-                :placeholder="$t('common.pleaseSelect')"
-                :disabled="Boolean(shiftForm.id)"
-              />
-            </el-form-item>
-            <el-form-item :label="$t('auxiliary.shift.dayShiftGroup')">
-              <el-select v-model="shiftForm.dayLeader" :placeholder="$t('common.pleaseSelect')">
-                <el-option v-for="team in teamInfo" :key="team.id" :label="team.teamName" :value="team.leader" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="$t('auxiliary.shift.nightShiftGroup')">
-              <el-select v-model="shiftForm.nightLeader" :placeholder="$t('common.pleaseSelect')">
-                <el-option v-for="team in teamInfo" :key="team.id" :label="team.teamName" :value="team.leader" />
-              </el-select>
-            </el-form-item>
+            <a-form-item :label="$t('auxiliary.shift.date')">
+              <a-date-picker value-format="YYYY-MM-DD" :placeholder="$t('common.selectDate')" :disabled="Boolean(shiftForm.id)" v-model:value="shiftForm.date" />
+            </a-form-item>
+            <a-form-item :label="$t('auxiliary.shift.dayShiftGroup')">
+              <a-select :placeholder="$t('common.pleaseSelect')" v-model:value="shiftForm.dayLeader">
+                <a-select-option v-for="team in teamInfo" :key="team.id" :value="team.leader">{{ team.teamName }}</a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item :label="$t('auxiliary.shift.nightShiftGroup')">
+              <a-select :placeholder="$t('common.pleaseSelect')" v-model:value="shiftForm.nightLeader">
+                <a-select-option v-for="team in teamInfo" :key="team.id" :value="team.leader">{{ team.teamName }}</a-select-option>
+              </a-select>
+            </a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-form>
       <template #footer>
         <div class="vibe-dialog-footer">
-          <ActionButton variant="secondary" @click="shiftDialogVisible = false">{{ $t('common.cancel') }}</ActionButton>
-          <ActionButton variant="primary" @click="handleShiftSubmit">{{ $t('common.confirm') }}</ActionButton>
+          <ActionButton variant="secondary" @click="handleShiftDialogClose">{{ $t('common.cancel') }}</ActionButton>
+          <ActionButton variant="primary" :loading="shiftSaving" @click="handleShiftSubmit">{{ $t('common.save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
 
-    <el-dialog v-model="ruleDialogVisible" :title="$t('auxiliary.shift.ruleEdit')" width="920px" class="standard-form-dialog">
-      <el-form :model="ruleForm" label-position="top" class="standard-dialog-form">
+    <a-modal :title="$t('auxiliary.shift.ruleEdit')" width="min(920px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog" :open="ruleDialogVisible" :closable="false" centered mask-closable @cancel="handleRuleDialogClose" :focus-trigger-after-close="false" :after-close="finishRuleDialogClose">
+      <a-form :model="ruleForm" class="standard-dialog-form" layout="vertical">
         <section class="dialog-section">
           <h3>{{ $t('auxiliary.shift.ruleConfig') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item :label="$t('auxiliary.shift.ruleMode')">
-              <el-select v-model="ruleForm.shiftMode">
-                <el-option :label="$t('auxiliary.shift.twoShift')" value="two_shift" />
-                <el-option :label="$t('auxiliary.shift.threeShift')" value="three_shift" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="$t('auxiliary.shift.cycle')">
-              <el-input v-model="ruleForm.cycleName" :placeholder="$t('common.pleaseInput') + $t('auxiliary.shift.cycle')" />
-            </el-form-item>
+            <a-form-item :label="$t('auxiliary.shift.ruleMode')">
+              <a-select v-model:value="ruleForm.shiftMode">
+                <a-select-option value="two_shift">{{ $t('auxiliary.shift.twoShift') }}</a-select-option>
+                <a-select-option value="three_shift">{{ $t('auxiliary.shift.threeShift') }}</a-select-option>
+              </a-select>
+            </a-form-item>
+            <a-form-item :label="$t('auxiliary.shift.cycle')">
+              <a-input :placeholder="$t('common.pleaseInput') + $t('auxiliary.shift.cycle')" v-model:value="ruleForm.cycleName" />
+            </a-form-item>
           </div>
         </section>
         <section class="dialog-section">
           <h3>{{ $t('auxiliary.shift.shiftTime') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item :label="$t('auxiliary.shift.dayShift')">
+            <a-form-item :label="$t('auxiliary.shift.dayShift')">
               <div class="time-range">
-                <el-time-picker v-model="ruleForm.dayShiftStart" format="HH:mm" value-format="HH:mm" />
-                <span class="time-separator">-</span>
-                <el-time-picker v-model="ruleForm.dayShiftEnd" format="HH:mm" value-format="HH:mm" />
+                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.dayShiftStart" :placeholder="$t('common.rangeStart')" />
+                <span class="time-separator">–</span>
+                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.dayShiftEnd" :placeholder="$t('common.rangeEnd')" />
               </div>
-            </el-form-item>
-            <el-form-item v-if="ruleForm.shiftMode === 'three_shift'" :label="$t('auxiliary.shift.middleShift')">
+            </a-form-item>
+            <a-form-item v-if="ruleForm.shiftMode === 'three_shift'" :label="$t('auxiliary.shift.middleShift')">
               <div class="time-range">
-                <el-time-picker v-model="ruleForm.middleShiftStart" format="HH:mm" value-format="HH:mm" />
-                <span class="time-separator">-</span>
-                <el-time-picker v-model="ruleForm.middleShiftEnd" format="HH:mm" value-format="HH:mm" />
+                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.middleShiftStart" :placeholder="$t('common.rangeStart')" />
+                <span class="time-separator">–</span>
+                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.middleShiftEnd" :placeholder="$t('common.rangeEnd')" />
               </div>
-            </el-form-item>
-            <el-form-item :label="$t('auxiliary.shift.nightShift')">
+            </a-form-item>
+            <a-form-item :label="$t('auxiliary.shift.nightShift')">
               <div class="time-range">
-                <el-time-picker v-model="ruleForm.nightShiftStart" format="HH:mm" value-format="HH:mm" />
-                <span class="time-separator">-</span>
-                <el-time-picker v-model="ruleForm.nightShiftEnd" format="HH:mm" value-format="HH:mm" />
+                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.nightShiftStart" :placeholder="$t('common.rangeStart')" />
+                <span class="time-separator">–</span>
+                <a-time-picker format="HH:mm" value-format="HH:mm" v-model:value="ruleForm.nightShiftEnd" :placeholder="$t('common.rangeEnd')" />
               </div>
-            </el-form-item>
+            </a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-form>
       <template #footer>
         <div class="vibe-dialog-footer">
-          <ActionButton variant="secondary" @click="ruleDialogVisible = false">{{ $t('common.cancel') }}</ActionButton>
-          <ActionButton variant="primary" :disabled="!shiftRule.id || !ruleForm.id" @click="handleRuleSubmit">{{ $t('common.confirm') }}</ActionButton>
+          <ActionButton variant="secondary" @click="handleRuleDialogClose">{{ $t('common.cancel') }}</ActionButton>
+          <ActionButton variant="primary" :disabled="!shiftRule.id || !ruleForm.id" :loading="ruleSaving" @click="handleRuleSubmit">{{ $t('common.save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </div>
 </template>
 
 <script setup>
+import dayjs from 'dayjs'
+import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { captureDialogFocus, notify } from '@/components/common/pwFeedback'
 import {
   createShift,
   createShiftTeam,
@@ -286,18 +264,31 @@ import {
   updateShiftTeam
 } from '@/app/auxiliary/api'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import { useUserStore } from '@/store/user'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 
 const { t } = useI18n()
 const userStore = useUserStore()
+const teamColumnWidths = { teamName: 90, leader: 90, members: 80 }
+const { tableRef: teamTableRef, tableWidth: teamTableWidth, columnWidth: teamColumnWidth } = useFittedTableColumns(
+  () => teamColumnWidths, () => actionWidth(1), ['teamName', 'leader']
+)
+const shiftColumnWidths = { date: 130, dayShift: 180, nightShift: 180, dayLeader: 130, nightLeader: 130 }
+const { tableRef: shiftTableRef, tableWidth: shiftTableWidth, columnWidth: shiftColumnWidth } = useFittedTableColumns(
+  () => shiftColumnWidths, () => actionWidth(2), ['dayShift', 'nightShift']
+)
 
 const currentDate = new Date()
-const selectedMonth = ref(`${currentDate.getFullYear()}-${`${currentDate.getMonth() + 1}`.padStart(2, '0')}`)
+const selectedMonth = ref(formatLocalDate(currentDate).slice(0, 7))
+const monthDraft = ref(selectedMonth.value)
 const calendarDate = ref(currentDate)
 const loading = ref(false)
 const shiftLoading = ref(false)
+let shiftRequest = 0
 const teamInfo = ref([])
 const shiftList = ref([])
 const canManageShift = computed(() => ['admin', 'supervisor'].includes(userStore.role))
@@ -310,15 +301,22 @@ const pagination = reactive({
 
 const teamDialogVisible = ref(false)
 const teamFormRef = ref()
-const teamForm = reactive({
+const teamDialogGeneration = ref(0)
+const teamSaving = ref(false)
+let restoreTeamFocus
+const teamFormDefaults = {
   id: null,
   teamName: '',
   leader: '',
   members: 1,
   phone: ''
-})
+}
+const teamForm = reactive({ ...teamFormDefaults })
 
 const shiftDialogVisible = ref(false)
+const shiftSaving = ref(false)
+let restoreShiftFocus
+let shiftDialogGeneration = 0
 const shiftForm = reactive({
   id: null,
   date: '',
@@ -335,6 +333,9 @@ const emptyShiftRule = {
 const shiftRule = reactive({ ...emptyShiftRule })
 
 const ruleDialogVisible = ref(false)
+const ruleSaving = ref(false)
+let restoreRuleFocus
+let ruleDialogGeneration = 0
 const ruleForm = reactive({ ...shiftRule })
 
 const teamDialogTitle = computed(() => {
@@ -359,7 +360,7 @@ const teamFormRules = computed(() => ({
   leader: [{ required: true, message: t('common.pleaseInput') + t('auxiliary.shift.leader'), trigger: 'blur' }]
 }))
 
-const formatLocalDate = (date) => {
+function formatLocalDate(date) {
   const year = date.getFullYear()
   const month = `${date.getMonth() + 1}`.padStart(2, '0')
   const day = `${date.getDate()}`.padStart(2, '0')
@@ -382,13 +383,14 @@ const loadTeams = async () => {
     const res = await getShiftTeamList({ page: 1, pageSize: 100 })
     teamInfo.value = res.items || []
   } catch (error) {
-    ElMessage.error(t('common.error'))
+    notify.error(t('common.error'))
   } finally {
     loading.value = false
   }
 }
 
 const loadShifts = async () => {
+  const request = ++shiftRequest
   shiftLoading.value = true
   try {
     const res = await getShiftList({
@@ -397,12 +399,13 @@ const loadShifts = async () => {
       startDate: monthRange.value.startDate,
       endDate: monthRange.value.endDate
     })
+    if (request !== shiftRequest) return
     shiftList.value = res.items || []
     pagination.total = res.total || 0
   } catch (error) {
-    ElMessage.error(t('common.error'))
+    if (request === shiftRequest) notify.error(t('common.error'))
   } finally {
-    shiftLoading.value = false
+    if (request === shiftRequest) shiftLoading.value = false
   }
 }
 
@@ -411,7 +414,7 @@ const loadShiftRule = async () => {
     const res = await getShiftRule()
     if (res === null) {
       Object.assign(shiftRule, emptyShiftRule)
-      ruleDialogVisible.value = false
+      handleRuleDialogClose()
       return
     }
     Object.assign(shiftRule, {
@@ -427,7 +430,7 @@ const loadShiftRule = async () => {
       nightShiftEnd: res.nightShiftEnd || '08:00'
     })
   } catch (error) {
-    ElMessage.error(t('common.error'))
+    notify.error(t('common.error'))
   }
 }
 
@@ -451,17 +454,24 @@ const getShiftInfo = (dateStr) => {
 }
 
 const getShiftType = (shift) => {
-  return shift === 'day' ? 'success' : 'info'
+  return shift === 'day' ? 'success' : 'default'
 }
 
 const formatRuleRange = (start, end) => {
   return `${start || '--:--'}-${end || '--:--'}`
 }
 
-const handleMonthChange = () => {
+const queryMonth = () => {
+  if (!monthDraft.value) return
+  selectedMonth.value = monthDraft.value
   calendarDate.value = new Date(`${selectedMonth.value}-01T00:00:00`)
   pagination.page = 1
-  loadShifts()
+  return loadShifts()
+}
+
+const resetMonthFilter = () => {
+  monthDraft.value = formatLocalDate(new Date()).slice(0, 7)
+  return queryMonth()
 }
 
 const handleRefresh = () => {
@@ -470,43 +480,60 @@ const handleRefresh = () => {
   loadShiftRule()
 }
 
-const handleAddTeam = () => {
+const handleAddTeam = (event) => {
   if (!canManageShift.value) return
-  Object.assign(teamForm, { id: null, teamName: '', leader: '', members: 1, phone: '' })
+  restoreTeamFocus = captureDialogFocus(event?.currentTarget)
+  Object.assign(teamForm, teamFormDefaults)
   teamDialogVisible.value = true
 }
 
-const handleEditTeam = (row) => {
+const handleEditTeam = (row, event) => {
   if (!canManageShift.value) return
+  restoreTeamFocus = captureDialogFocus(event?.currentTarget)
   Object.assign(teamForm, { ...row })
   teamDialogVisible.value = true
 }
 
 const handleTeamSubmit = async () => {
-  if (!canManageShift.value) return
-  const valid = await teamFormRef.value.validate().catch(() => false)
-  if (!valid) return
-
+  if (!canManageShift.value || !teamDialogVisible.value || !teamFormRef.value || teamSaving.value) return
+  const current = teamDialogGeneration.value
+  teamSaving.value = true
   try {
-    if (teamForm.id) {
-      await updateShiftTeam(teamForm.id, teamForm)
+    const valid = await teamFormRef.value.validate().catch(() => false)
+    if (!valid || current !== teamDialogGeneration.value) return
+
+    const data = { ...teamForm }
+    if (data.id) {
+      await updateShiftTeam(data.id, data)
     } else {
-      await createShiftTeam(teamForm)
+      await createShiftTeam(data)
     }
-    ElMessage.success(t('common.success'))
-    teamDialogVisible.value = false
-    loadTeams()
+    notify.success(t('common.success'))
+    await loadTeams()
+    if (current === teamDialogGeneration.value) handleTeamDialogClose()
   } catch (error) {
-    ElMessage.error(t('common.error'))
+    if (current === teamDialogGeneration.value) notify.error(t('common.error'))
+  } finally {
+    teamSaving.value = false
   }
 }
 
-const handleTeamDialogClose = () => {
-  teamFormRef.value?.resetFields()
+function finishTeamDialogClose() {
+  if (teamDialogVisible.value) return
+  restoreTeamFocus?.()
+  restoreTeamFocus = undefined
 }
 
-const handleEditShift = (row) => {
+const handleTeamDialogClose = () => {
+  teamDialogGeneration.value++
+  teamDialogVisible.value = false
+  teamFormRef.value?.clearValidate()
+  Object.assign(teamForm, teamFormDefaults)
+}
+
+const handleEditShift = (row, event) => {
   if (!canManageShift.value) return
+  restoreShiftFocus = captureDialogFocus(event?.currentTarget)
   Object.assign(shiftForm, {
     id: row.id,
     date: row.date,
@@ -517,8 +544,9 @@ const handleEditShift = (row) => {
   shiftDialogVisible.value = true
 }
 
-const handleAddShift = () => {
+const handleAddShift = (event) => {
   if (!canManageShift.value) return
+  restoreShiftFocus = captureDialogFocus(event?.currentTarget)
   Object.assign(shiftForm, {
     id: null,
     date: '',
@@ -529,18 +557,31 @@ const handleAddShift = () => {
   shiftDialogVisible.value = true
 }
 
+function finishShiftDialogClose() {
+  if (shiftDialogVisible.value) return
+  restoreShiftFocus?.()
+  restoreShiftFocus = undefined
+}
+
+const handleShiftDialogClose = () => {
+  shiftDialogGeneration++
+  shiftDialogVisible.value = false
+}
+
 const handleShiftSubmit = async () => {
-  if (!canManageShift.value) return
+  if (!canManageShift.value || !shiftDialogVisible.value || shiftSaving.value) return
   if (!shiftForm.date) {
-    ElMessage.error(t('auxiliary.shift.dateRequired'))
+    notify.error(t('auxiliary.shift.dateRequired'))
     return
   }
   const fallbackTeamId = shiftForm.teamId || teamInfo.value[0]?.id
   if (!fallbackTeamId) {
-    ElMessage.error(t('auxiliary.shift.teamRequired'))
+    notify.error(t('auxiliary.shift.teamRequired'))
     return
   }
 
+  const current = shiftDialogGeneration
+  shiftSaving.value = true
   try {
     if (shiftForm.id) {
       await updateShift(shiftForm.id, {
@@ -549,7 +590,7 @@ const handleShiftSubmit = async () => {
       })
     } else {
       if (shiftList.value.some(item => item.date === shiftForm.date)) {
-        ElMessage.error(t('auxiliary.shift.duplicateDate'))
+        notify.error(t('auxiliary.shift.duplicateDate'))
         return
       }
       await createShift({
@@ -559,22 +600,38 @@ const handleShiftSubmit = async () => {
         nightLeader: shiftForm.nightLeader
       })
     }
-    ElMessage.success(t('common.success'))
-    shiftDialogVisible.value = false
-    loadShifts()
+    notify.success(t('common.success'))
+    await loadShifts()
+    if (current === shiftDialogGeneration) handleShiftDialogClose()
   } catch (error) {
-    ElMessage.error(t('common.error'))
+    if (current === shiftDialogGeneration) notify.error(t('common.error'))
+  } finally {
+    shiftSaving.value = false
   }
 }
 
-const handleEditRule = () => {
+const handleEditRule = (event) => {
   if (!canManageShift.value || !shiftRule.id) return
+  restoreRuleFocus = captureDialogFocus(event?.currentTarget)
   Object.assign(ruleForm, { ...shiftRule })
   ruleDialogVisible.value = true
 }
 
+function finishRuleDialogClose() {
+  if (ruleDialogVisible.value) return
+  restoreRuleFocus?.()
+  restoreRuleFocus = undefined
+}
+
+const handleRuleDialogClose = () => {
+  ruleDialogGeneration++
+  ruleDialogVisible.value = false
+}
+
 const handleRuleSubmit = async () => {
-  if (!canManageShift.value || !shiftRule.id) return
+  if (!canManageShift.value || !ruleDialogVisible.value || !shiftRule.id || !ruleForm.id || ruleSaving.value) return
+  const current = ruleDialogGeneration
+  ruleSaving.value = true
   try {
     const payload = {
       name: ruleForm.name || 'default',
@@ -601,10 +658,12 @@ const handleRuleSubmit = async () => {
       nightShiftStart: res.nightShiftStart,
       nightShiftEnd: res.nightShiftEnd
     })
-    ElMessage.success(t('common.success'))
-    ruleDialogVisible.value = false
+    notify.success(t('common.success'))
+    if (current === ruleDialogGeneration) handleRuleDialogClose()
   } catch (error) {
-    ElMessage.error(t('common.error'))
+    if (current === ruleDialogGeneration) notify.error(t('common.error'))
+  } finally {
+    ruleSaving.value = false
   }
 }
 
@@ -648,11 +707,22 @@ onMounted(() => {
   height: auto;
 }
 
-.month-filter-form :deep(.el-form-item) {
+.month-filter-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-sm);
+}
+
+.month-filter-form :deep(.ant-form-item) {
+  flex: 1 1 min(100%, 112px);
+  min-width: 0;
   margin: 0;
 }
 
-.month-filter-form :deep(.el-date-editor) {
+.month-filter-actions { margin-inline-start: auto; }
+
+.month-filter-form :deep(.ant-picker) {
   width: 100%;
 }
 
@@ -718,30 +788,16 @@ onMounted(() => {
 
 .rule-content {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr));
   gap: 10px;
 }
 
 .rule-desc {
+  grid-column: 1 / -1;
   margin: 0 0 4px;
   color: var(--text-tertiary);
   font-size: 13px;
   line-height: 1.6;
-}
-
-.rule-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border-secondary);
-  color: var(--text-secondary);
-  font-size: 13px;
-}
-
-.rule-item strong {
-  color: var(--text-primary);
-  font-weight: 590;
 }
 
 .team-table {
@@ -753,11 +809,7 @@ onMounted(() => {
 }
 
 .pagination {
-  display: flex;
-  justify-content: flex-start;
-  flex-wrap: wrap;
-  row-gap: 8px;
-  padding: 18px 24px 24px;
+  margin: 0 24px 24px;
 }
 
 .standard-dialog-form {
@@ -785,13 +837,13 @@ onMounted(() => {
   gap: 16px;
 }
 
-.dialog-form-grid :deep(.el-form-item) {
+.dialog-form-grid :deep(.ant-form-item) {
   margin: 0;
 }
 
-.dialog-form-grid :deep(.el-input-number),
-.dialog-form-grid :deep(.el-select),
-.dialog-form-grid :deep(.el-date-editor) {
+.dialog-form-grid :deep(.ant-input-number),
+.dialog-form-grid :deep(.ant-select),
+.dialog-form-grid :deep(.ant-picker) {
   width: 100%;
 }
 
@@ -807,34 +859,34 @@ onMounted(() => {
   width: 100%;
 }
 
-.time-range :deep(.el-date-editor) {
+.time-range :deep(.ant-picker) {
   width: 100%;
 }
 
-:deep(.el-calendar) {
-  --el-calendar-border-color: var(--border-secondary);
+:deep(.ant-calendar) {
+  --pw-calendar-border-color: var(--border-secondary);
   background: transparent;
 }
 
-:deep(.el-calendar__header) {
+:deep(.ant-calendar-header) {
   padding: 18px 24px;
   border-bottom-color: var(--border-secondary);
 }
 
-:deep(.el-calendar__body) {
+:deep(.ant-calendar-body) {
   padding: 0 24px 24px;
 }
 
-:deep(.el-calendar-table .el-calendar-day) {
+:deep(.ant-calendar-table .ant-calendar-day) {
   height: 96px;
   padding: 0;
 }
 
-:deep(.el-calendar-table .el-calendar-day:hover) {
+:deep(.ant-calendar-table .ant-calendar-day:hover) {
   background: var(--sidebar-active-bg);
 }
 
-:deep(.el-calendar-table td.is-selected) {
+:deep(.ant-calendar-table td.is-selected) {
   background: var(--primary-subtle);
 }
 

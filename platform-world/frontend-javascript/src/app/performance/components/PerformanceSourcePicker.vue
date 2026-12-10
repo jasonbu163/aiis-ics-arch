@@ -15,63 +15,37 @@
     </template>
 
     <div class="source-picker">
-      <el-alert
-        class="source-picker__notice"
-        :title="$t(`performance.splitWorkbench.source.${mode}Hint`)"
-        type="info"
-        :closable="false"
-      />
+      <a-alert class="source-picker__notice" type="info" :closable="false" :message="$t(`performance.splitWorkbench.source.${mode}Hint`)" />
 
-      <el-select
-        :model-value="selectValue"
-        class="source-picker__select"
-        :multiple="mode === 'merge'"
-        filterable
-        clearable
-        :collapse-tags="mode === 'merge'"
-        :max-collapse-tags="2"
-        :placeholder="$t('performance.splitWorkbench.source.placeholder')"
-        @update:model-value="handleSelectChange"
-      >
-        <el-option
-          v-for="item in candidates"
-          :key="item.id"
-          :label="formatOptionLabel(item)"
-          :value="item.id"
-        />
-      </el-select>
+      <a-select class="source-picker__select" :placeholder="$t('performance.splitWorkbench.source.placeholder')" :value="selectValue" @update:value="handleSelectChange" allow-clear show-search option-filter-prop="label" :mode="(mode === 'merge') ? &quot;multiple&quot; : undefined" :max-tag-count="2">
+        <a-select-option v-for="item in candidates" :key="item.id" :value="item.id" :label="formatOptionLabel(item)">{{ formatOptionLabel(item) }}</a-select-option>
+      </a-select>
 
-      <el-table
-        v-loading="loading"
-        :data="selectedRows"
-        class="source-picker__table"
-        border
-        :empty-text="$t('performance.splitWorkbench.source.empty')"
-      >
-        <el-table-column prop="coilNo" :label="$t('performance.coilNo')" min-width="150" />
-        <el-table-column prop="grade" :label="$t('performance.grade')" min-width="110" />
-        <el-table-column prop="spec" :label="$t('performance.spec')" min-width="130" />
-        <el-table-column :label="$t('performance.splitWorkbench.source.effectiveWeight')" min-width="140">
-          <template #default="{ row }">
+      <a-table class="source-picker__table" :data-source="selectedRows" bordered :locale="{ emptyText: $t('performance.splitWorkbench.source.empty') }" :scroll="{ x: &quot;max-content&quot; }" :loading="loading" :pagination="false">
+        <a-table-column :title="$t('performance.coilNo')" data-index="coilNo" :width="150" :min-width="150" />
+        <a-table-column :title="$t('performance.grade')" data-index="grade" :width="110" :min-width="110" />
+        <a-table-column :title="$t('performance.spec')" data-index="spec" :width="130" :min-width="130" />
+        <a-table-column :title="$t('performance.splitWorkbench.source.effectiveWeight')" :width="140" :min-width="140">
+          <template #default="{ record: row }">
             {{ formatWeight(getSummary(row.id)?.effectiveWeight) }}
           </template>
-        </el-table-column>
-        <el-table-column :label="$t('performance.splitWorkbench.source.effectiveWeightSource')" min-width="170">
-          <template #default="{ row }">
+        </a-table-column>
+        <a-table-column :title="$t('performance.splitWorkbench.source.effectiveWeightSource')" :width="170" :min-width="170">
+          <template #default="{ record: row }">
             {{ formatDict('effectiveWeightSources', getSummary(row.id)?.effectiveWeightSource) }}
           </template>
-        </el-table-column>
-        <el-table-column :label="$t('performance.splitWorkbench.source.availableWeight')" min-width="140">
-          <template #default="{ row }">
+        </a-table-column>
+        <a-table-column :title="$t('performance.splitWorkbench.source.availableWeight')" :width="140" :min-width="140">
+          <template #default="{ record: row }">
             {{ formatWeight(getSummary(row.id)?.availableWeight) }}
           </template>
-        </el-table-column>
-        <el-table-column :label="$t('performance.splitWorkbench.source.recordSource')" min-width="150">
-          <template #default="{ row }">
+        </a-table-column>
+        <a-table-column :title="$t('performance.splitWorkbench.source.recordSource')" :width="150" :min-width="150">
+          <template #default="{ record: row }">
             {{ formatDict('recordSources', row.recordSource) }}
           </template>
-        </el-table-column>
-      </el-table>
+        </a-table-column>
+      </a-table>
     </div>
   </BaseCard>
 </template>

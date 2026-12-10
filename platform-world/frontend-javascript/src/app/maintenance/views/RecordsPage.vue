@@ -4,97 +4,94 @@
     <BaseCard class="record-card">
       <template #title>
         <h3 class="card-title">{{ title }}</h3>
-        <el-tooltip :content="label('timeHelp.' + config.title)" placement="bottom-start"
-          :trigger="['hover', 'focus']" :trigger-keys="[]">
+        <a-tooltip placement="bottomLeft" color="#252a32" :open="timeHelpOpen" @open-change="timeHelpOpen = $event"
+          :trigger="['hover', 'focus']" :title="label('timeHelp.' + config.title)">
           <button type="button" class="title-help" :aria-label="label('timeHelpLabel')"
-            @click="$event.currentTarget.focus()" @keydown.esc.stop="$event.currentTarget.blur()">
-            <el-icon><QuestionFilled /></el-icon>
+            @click="timeHelpOpen = true" @keydown.esc.stop="timeHelpOpen = false">
+            <span class="pw-icon"><QuestionFilled /></span>
           </button>
-        </el-tooltip>
+        </a-tooltip>
       </template>
       <template #actions>
         <div class="table-actions">
-          <ActionButton variant="primary" :disabled="loading || !!loadError" @click="open('new')">{{ t('common.add') }}</ActionButton>
+          <ActionButton variant="primary" :disabled="loading || !!loadError" @click="open('new', undefined, $event)">{{ t('common.add') }}</ActionButton>
           <ActionButton v-if="isLog" :loading="loading" @click="load">{{ t('maintenance.log.actions.updateCycle') }}</ActionButton>
-          <el-tooltip :content="label('resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
-            <ActionButton @click="columns.reset">{{ label('resetWidths') }}</ActionButton>
-          </el-tooltip>
           <ActionButton :loading="loading" @click="load">{{ label('refresh') }}</ActionButton>
         </div>
       </template>
-      <el-form class="filter-section" label-position="top" size="large" @submit.prevent="search">
-        <el-form-item class="filter-object" :label="label(config.objectFilter)">
-          <el-input v-model="draftFilter[config.objectFilter]" clearable />
-        </el-form-item>
-        <el-form-item :label="label('status')">
-          <el-select v-model="draftFilter.status" clearable>
-            <el-option v-for="value in config.status" :key="value" :label="statusLabel(value)" :value="value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="label('source')"><el-input v-model="draftFilter.source" clearable /></el-form-item>
-        <el-form-item v-if="kind === 'stop-records'" :label="label('shift')">
-          <el-input v-model="draftFilter.shift" clearable />
-        </el-form-item>
+      <a-form class="filter-section pw-card-tools" @submit.prevent="search" layout="vertical">
+        <a-form-item class="filter-object" :label="label(config.objectFilter)">
+          <a-input v-model:value="draftFilter[config.objectFilter]" allow-clear />
+        </a-form-item>
+        <a-form-item :label="label('status')">
+          <a-select v-model:value="draftFilter.status" allow-clear>
+            <a-select-option v-for="value in config.status" :key="value" :value="value">{{ statusLabel(value) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="label('source')"><a-input v-model:value="draftFilter.source" allow-clear /></a-form-item>
+        <a-form-item v-if="kind === 'stop-records'" :label="label('shift')">
+          <a-input v-model:value="draftFilter.shift" allow-clear />
+        </a-form-item>
         <div class="filter-tail">
-          <el-form-item v-if="kind !== 'fault-logs'" class="filter-type" :label="label(isLog ? 'maintenanceType' : 'stopType')">
-            <el-select v-model="draftFilter[isLog ? 'maintenanceType' : 'stopType']" clearable>
-              <el-option v-for="[value, text] in choices(isLog ? 'maintenanceType' : 'stopType')"
-                :key="value" :label="text" :value="value" />
-            </el-select>
-          </el-form-item>
+          <a-form-item v-if="kind !== 'fault-logs'" class="filter-type" :label="label(isLog ? 'maintenanceType' : 'stopType')">
+            <a-select v-model:value="draftFilter[isLog ? 'maintenanceType' : 'stopType']" allow-clear>
+              <a-select-option v-for="[value, text] in choices(isLog ? 'maintenanceType' : 'stopType')" :key="value" :value="value">{{ text }}</a-select-option>
+            </a-select>
+          </a-form-item>
           <div class="filter-time-actions">
-            <el-form-item class="filter-time" :label="label('timeRange')">
-              <el-date-picker v-model="draftRange" :type="config.time === 'date' ? 'daterange' : 'datetimerange'"
-                :value-format="config.time === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'"
-                :start-placeholder="label('rangeStart')" :end-placeholder="label('rangeEnd')" />
-            </el-form-item>
-            <div class="table-actions filter-actions">
-              <ActionButton native-type="submit" variant="primary">{{ t('common.search') }}</ActionButton>
-              <ActionButton @click="resetFilters">{{ t('common.reset') }}</ActionButton>
+            <a-form-item class="filter-time" :label="label(isLog ? 'maintenanceDateRange' : 'timeRange')">
+              <a-range-picker :value-format="config.time === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" v-model:value="draftRange"
+                :show-time="config.time === 'datetime'" :separator="'–'"
+                :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]" />
+            </a-form-item>
+            <div class="pw-card-tool-field filter-actions">
+              <div class="table-actions">
+                <ActionButton native-type="submit" variant="primary">{{ t('common.search') }}</ActionButton>
+                <ActionButton @click="resetFilters">{{ t('common.reset') }}</ActionButton>
+              </div>
             </div>
           </div>
         </div>
-      </el-form>
-      <div class="table-scroll">
-        <el-alert v-if="loadError" role="alert" type="error" :closable="false" :title="loadError" />
-        <el-table v-else :key="kind + columns.version.value" v-loading="loading" :data="rows" row-key="id"
-          stripe border class="vibe-table" :empty-text="label('empty')" @header-dragend="columns.onHeaderDragEnd">
-          <el-table-column v-for="[key, type] in tableFields" :key="key" :prop="key" :label="label(key)"
-            :width="flexibleColumns.has(key) ? undefined : columns.widths[key]"
-            :min-width="flexibleColumns.has(key) ? columns.widths[key] : 90" show-overflow-tooltip>
-            <template #default="{ row }">
-              <el-tag v-if="key === 'status'" :type="statusTone(row.status)">{{ statusLabel(row.status) }}</el-tag>
+      </a-form>
+      <div class="pw-list-panel" style="--pw-list-inset: var(--space-lg)">
+        <div class="pw-list-toolbar">
+          <a-tooltip placement="top" :trigger="['hover', 'focus']" :title="label('resetWidthsHint')">
+            <ActionButton size="small" @click="columns.reset">{{ label('resetWidths') }}</ActionButton>
+          </a-tooltip>
+        </div>
+        <a-alert v-if="loadError" role="alert" type="error" :closable="false" :message="loadError" />
+        <a-table v-else :key="kind + columns.version.value" row-key="id" class="vibe-table pw-table-striped pw-list-table" :data-source="rows" bordered :locale="{ emptyText: label('empty') }" :scroll="{ x: &quot;max-content&quot; }" :loading="loading" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+          <a-table-column v-for="[key, type] in tableFields" :key="key" :width="columns.widths[key]" :min-width="90" :title="label(key)" :data-index="key" :ellipsis="true" :resizable="true">
+            <template #default="{ record: row }">
+              <a-tag v-if="key === 'status'" :color="statusTone(row.status)">{{ statusLabel(row.status) }}</a-tag>
               <span v-else>{{ cell(row, key, type) }}</span>
             </template>
-          </el-table-column>
-          <el-table-column v-for="field in visibleFields" :key="field.fieldKey" :prop="dynamicKey(field)"
-            :label="fieldLabel(field)" :width="columns.widths[dynamicKey(field)]" :min-width="90" show-overflow-tooltip>
-            <template #default="{ row }">{{ display(row.items?.[field.fieldKey]) }}</template>
-          </el-table-column>
-          <TableActionColumn :label="label('actions')">
-            <template #default="{ row }">
+          </a-table-column>
+          <a-table-column v-for="field in visibleFields" :key="field.fieldKey" :width="columns.widths[dynamicKey(field)]" :min-width="90" :title="fieldLabel(field)" :data-index="dynamicKey(field)" :ellipsis="true" :resizable="true">
+            <template #default="{ record: row }">{{ display(row.items?.[field.fieldKey]) }}</template>
+          </a-table-column>
+          <a-table-column :title="label('actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+            <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
               <div class="row-actions">
-                <ActionButton variant="row" @click="open('view', row)">{{ label('view') }}</ActionButton>
-                <ActionButton variant="row" @click="open('edit', row)">{{ label('edit') }}</ActionButton>
-                <ActionButton v-if="isLog" variant="success" @click="open('complete', row)">{{ t('maintenance.log.actions.complete') }}</ActionButton>
-                <ActionButton variant="danger" @click="open('delete', row)">{{ label('delete') }}</ActionButton>
+                <ActionButton variant="secondary" size="small" @click="open('view', row, $event)">{{ label('view') }}</ActionButton>
+                <ActionButton variant="row" @click="open('edit', row, $event)">{{ label('edit') }}</ActionButton>
+                <ActionButton v-if="isLog" variant="success" @click="open('complete', row, $event)">{{ t('maintenance.log.actions.complete') }}</ActionButton>
+                <ActionButton variant="danger" size="small" @click="open('delete', row, $event)">{{ label('delete') }}</ActionButton>
               </div>
-            </template>
-          </TableActionColumn>
-        </el-table>
-      </div>
-      <div class="pagination-row">
-        <el-pagination v-model:current-page="page" v-model:page-size="pageSize"
-          :page-sizes="[10, 20, 50, 100]" :total="total" layout="total, sizes, prev, pager, next" @change="load" />
+            </div></template>
+          </a-table-column>
+        </a-table>
+        <PwPagination v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="total" @change="load" :show-size-changer="true" :show-quick-jumper="false" />
       </div>
     </BaseCard>
 
-    <el-dialog v-model="dialog" :title="dialogTitle" :show-close="false" align-center destroy-on-close
-      width="min(760px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog"
-      :close-on-click-modal="true" @closed="clearDialog">
-      <el-alert v-if="dialogError" type="error" :closable="false" :title="dialogError" role="alert" />
-      <p v-if="mode === 'delete'">{{ label('deleteConfirm') }}</p>
-      <div v-else-if="mode === 'view'" v-loading="detailLoading">
+    <a-modal :title="dialogTitle" destroy-on-close :width="mode === 'delete' ? 'min(416px, calc(100vw - 24px))' : 'min(760px, calc(100vw - 24px))'" class="standard-form-dialog compact-form-dialog" :class="{ 'pw-compact-confirm': mode === 'delete' }" :keyboard="!saving" :open="dialog" :mask-closable="!saving" :closable="false" centered @cancel="!saving && (dialog = false)" :focus-trigger-after-close="false" :after-close="finishDialogClose">
+      <a-alert v-if="dialogError" type="error" :closable="false" role="alert" :message="dialogError" />
+      <div v-if="mode === 'delete'">
+        <p>{{ label('deleteConfirm') }}</p>
+        <p class="pw-confirm-target">#{{ form.id }}<template v-if="form.faultName || form.maintenanceName || form.equipmentCode"> · {{ form.faultName || form.maintenanceName || form.equipmentCode }}</template></p>
+      </div>
+      <div v-else-if="mode === 'view'"  :aria-busy="detailLoading">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ label('fixed') }}</h3>
           <dl class="dialog-form-grid">
@@ -108,60 +105,65 @@
           </dl>
         </section>
       </div>
-      <el-form v-else v-loading="detailLoading" label-position="top" @submit.prevent="submit">
+      <a-form v-else @submit.prevent="submit" layout="vertical"><a-spin :spinning="detailLoading">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ label('fixed') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item v-for="[key, type, required] in editFields" :key="key" :label="label(key)" :required="!!required">
-              <el-select v-if="type === 'maintenance'" v-model="form[key]" filterable :disabled="mode !== 'new'" :loading="itemsLoading">
-                <el-option v-for="item in maintenanceItems" :key="item.id" :label="item.name" :value="item.id" />
-              </el-select>
-              <el-select v-else-if="choices(type).length" v-model="form[key]" :clearable="!required">
-                <el-option v-for="[value, text] in choices(type)" :key="value" :label="text" :value="value" />
-              </el-select>
-              <el-date-picker v-else-if="type === 'datetime' || type === 'date'" v-model="form[key]" :type="type"
-                :value-format="type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" />
-              <el-input-number v-else-if="type === 'integer'" v-model="form[key]" :precision="0" :min="1" />
-              <el-input v-else v-model="form[key]" :maxlength="limits[key]" />
-            </el-form-item>
+            <a-form-item v-for="[key, type, required] in editFields" :key="key" :label="label(key)" :required="!!required">
+              <a-select v-if="type === 'maintenance'" :disabled="mode !== 'new'" :loading="itemsLoading" v-model:value="form[key]" show-search option-filter-prop="label">
+                <a-select-option v-for="item in maintenanceItems" :key="item.id" :value="item.id" :label="item.name">{{ item.name }}</a-select-option>
+              </a-select>
+              <a-select v-else-if="choices(type).length" v-model:value="form[key]" :allow-clear="!required">
+                <a-select-option v-for="[value, text] in choices(type)" :key="value" :value="value">{{ text }}</a-select-option>
+              </a-select>
+              <a-date-picker v-else-if="type === 'datetime' || type === 'date'" :value-format="type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" v-model:value="form[key]"
+                :show-time="type === 'datetime'" :placeholder="t(type === 'date' ? 'common.selectDate' : 'common.selectDateTime')" />
+              <a-input-number v-else-if="type === 'integer'" :precision="0" :min="1" v-model:value="form[key]" />
+              <a-input v-else :maxlength="limits[key]" v-model:value="form[key]" />
+            </a-form-item>
           </div>
         </section>
         <section v-if="editableFields.length && mode !== 'complete'" class="dialog-section">
           <h3 class="dialog-section__title">{{ label('custom') }}</h3>
           <div class="dialog-form-grid">
-            <el-form-item v-for="field in editableFields" :key="field.fieldKey" :label="fieldLabel(field)" :required="field.required && mode === 'new'">
-              <el-input-number v-if="field.valueType === 'number'" v-model="customDraft[field.fieldKey]" />
-              <el-select v-else-if="field.valueType === 'boolean'" v-model="customDraft[field.fieldKey]" clearable
-                :value-on-clear="null">
-                <el-option :label="label('yes')" :value="true" />
-                <el-option :label="label('no')" :value="false" />
-              </el-select>
-              <el-input v-else v-model="customDraft[field.fieldKey]" />
-              <ActionButton v-if="!field.required && Object.hasOwn(customDraft, field.fieldKey)" size="small"
-                @click="customDraft[field.fieldKey] = null">{{ label('clearValue') }}</ActionButton>
-            </el-form-item>
+            <a-form-item v-for="field in editableFields" :key="field.fieldKey" :label="fieldLabel(field)" :required="field.required && mode === 'new'">
+              <div class="pw-field-with-action">
+                <a-input-number v-if="field.valueType === 'number'" v-model:value="customDraft[field.fieldKey]" />
+                <a-select v-else-if="field.valueType === 'boolean'" v-model:value="customDraft[field.fieldKey]" allow-clear>
+                  <a-select-option :value="true">{{ label('yes') }}</a-select-option>
+                  <a-select-option :value="false">{{ label('no') }}</a-select-option>
+                </a-select>
+                <a-input v-else v-model:value="customDraft[field.fieldKey]" />
+                <ActionButton v-if="!field.required && Object.hasOwn(customDraft, field.fieldKey)" size="small"
+                  :aria-label="`${label('clearValue')} · ${fieldLabel(field)}`" @click="customDraft[field.fieldKey] = null">{{ label('clearValue') }}</ActionButton>
+              </div>
+            </a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-spin></a-form>
       <template #footer>
-        <div class="core-dialog-footer">
-          <ActionButton @click="dialog = false">{{ mode === 'view' ? label('close') : t('common.cancel') }}</ActionButton>
+        <div class="core-dialog-footer" v-focus-confirm-cancel="dialog && mode === 'delete'">
+          <ActionButton :disabled="saving" @click="dialog = false">{{ mode === 'view' ? label('close') : t('common.cancel') }}</ActionButton>
           <ActionButton v-if="mode !== 'view'" :variant="mode === 'delete' ? 'danger' : 'primary'" :loading="saving"
             :disabled="detailLoading || !detailReady" @click="submit">
             {{ mode === 'delete' ? label('delete') : t('common.save') }}
           </ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </div>
 </template>
 
 <script setup>
-import { QuestionFilled } from '@element-plus/icons-vue'
+import { useDialogReturnFocus, vFocusConfirmCancel } from '@/components/common/pwFeedback'
+import PwPagination from '@/components/common/PwPagination.vue'
+import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import { formatShanghaiDateTime, shanghaiInputToRfc3339 } from '@/utils/date'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
@@ -185,6 +187,7 @@ const tableFields = computed(() => {
   return [first, sourceField, ...rest]
 })
 const detailFields = computed(() => [...config.value.fields, sourceField, ['createdAt', 'datetime'], ['updatedAt', 'datetime']])
+const timeHelpOpen = ref(false)
 const rows = ref([])
 const definitions = ref([])
 const visibleFields = computed(() => definitions.value.filter(field => field.showInList))
@@ -237,6 +240,7 @@ function resetFilters() {
 }
 
 const dialog = ref(false)
+const focus = useDialogReturnFocus(() => dialog.value)
 const mode = ref('view')
 const form = ref({})
 const customDraft = ref({})
@@ -271,13 +275,19 @@ async function loadItems() {
     if (generation === itemsGeneration) itemsLoading.value = false
   }
 }
+function finishDialogClose() {
+  if (dialog.value) return
+  clearDialog()
+  focus.restore()
+}
 function clearDialog() {
   dialogGeneration++
   itemsGeneration++
   detailLoading.value = false
   detailReady.value = false
 }
-async function open(nextMode, row = {}) {
+async function open(nextMode, row = {}, event) {
+  focus.capture(event?.currentTarget)
   const generation = ++dialogGeneration
   const kind = props.kind
   mode.value = nextMode
@@ -375,12 +385,12 @@ async function submit() {
     if (action === 'delete') await deleteRecord(kind, id)
     else if (action === 'new') await createRecord(kind, values)
     else await updateRecord(kind, id, values)
-    if (generation === dialogGeneration) dialog.value = false
     if (kind === props.kind) {
       if (action === 'new') page.value = 1
       if (action === 'delete' && rows.value.length === 1 && page.value > 1) page.value--
       await load()
     }
+    if (generation === dialogGeneration) dialog.value = false
   } catch {
     if (generation === dialogGeneration) dialogError.value = label('saveFailed')
   } finally {
@@ -393,7 +403,7 @@ function statusLabel(value) {
   const text = t(key)
   return text === key ? value : text
 }
-const statusTone = status => ['active', 'overdue'].includes(status) ? 'danger'
+const statusTone = status => ['active', 'overdue'].includes(status) ? 'error'
   : ['open', 'warning', 'pending'].includes(status) ? 'warning' : 'success'
 const display = value => value == null || value === '' ? '—' : typeof value === 'boolean' ? label(value ? 'yes' : 'no') : value
 const definitionLabel = key => {
@@ -449,7 +459,7 @@ watch(() => props.kind, () => {
 }
 .title-help:hover { color: var(--primary); }
 .title-help:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.filter-section, .table-scroll, .pagination-row { padding-inline: var(--space-lg); }
+.filter-section { padding-inline: var(--space-lg); }
 .filter-section { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; padding-block: 16px; border-bottom: 1px solid var(--border-secondary); }
 .filter-tail, .filter-time-actions {
   display: flex;
@@ -461,19 +471,23 @@ watch(() => props.kind, () => {
 }
 /* 类型筛选为 116px，和时间操作组之间保留 12px 的列间距。 */
 .filter-tail:has(.filter-type) { flex-basis: 578px; }
-.filter-section :deep(.el-form-item) { flex: 1 1 116px; min-width: min(116px, 100%); margin: 0; }
+.filter-section :deep(.ant-form-item) { flex: 1 1 116px; min-width: min(116px, 100%); margin: 0; }
 .filter-section :deep(.filter-object) { flex-basis: 178px; min-width: min(156px, 100%); }
 .filter-section :deep(.filter-time) { flex: 2 1 286px; min-width: min(260px, 100%); }
-.filter-section :deep(.el-form-item__label) { height: auto; line-height: 1.4; white-space: normal; }
-.filter-section :deep(.el-input), .filter-section :deep(.el-select), .filter-section :deep(.el-date-editor) { width: 100%; min-width: 0; }
+.filter-section :deep(.ant-input), .filter-section :deep(.ant-select), .filter-section :deep(.ant-picker) { width: 100%; min-width: 0; }
 .filter-actions { margin-inline-start: auto; }
-.table-scroll { overflow-x: auto; padding-block-start: 20px; }
-.pagination-row { display: flex; padding-block: 18px 24px; overflow-x: auto; }
 dt { color: var(--text-secondary); }
 dd { margin: 4px 0 0; overflow-wrap: anywhere; }
 
-/* 共享外壳的桌面最小宽度为 1280px，台账在平板上仍按可视区排版。 */
 @media (768px < width < 1280px) {
-  .page-layout { max-width: calc(100% - (1280px - 100vw)); }
+  .record-card :deep(.base-card__header) {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    padding-block: 12px;
+  }
+  .record-card :deep(.base-card__actions) {
+    max-width: 100%;
+    margin-inline-start: auto;
+  }
 }
 </style>

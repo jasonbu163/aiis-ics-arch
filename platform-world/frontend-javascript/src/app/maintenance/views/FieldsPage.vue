@@ -1,134 +1,319 @@
-<!-- 管理员独立维护停机、故障与保养的自定义字段。 -->
+<!-- 管理员独立维护停机、故障与保养的自定义字段。Ant Design Vue 局部试点。 -->
 <template>
-  <div class="page-layout field-page">
-    <BaseCard class="field-switch-card">
-      <template #title>
-        <el-radio-group v-model="kind" class="card-action-segmented card-action-segmented--independent"
-          :aria-label="label('fields')">
-          <el-radio-button v-for="(config, value) in recordKinds" :key="value" :value="value">
-            <ActionButton tag="span" :variant="value === kind ? 'primary' : 'secondary'">
-              {{ t('maintenance.' + (config.title === 'log' ? 'log.title' : config.title)) }}
-            </ActionButton>
-          </el-radio-button>
-        </el-radio-group>
-      </template>
-    </BaseCard>
-    <BaseCard :title="sectionTitle">
-      <template #actions>
-        <div class="table-actions">
-          <ActionButton variant="primary" :disabled="!loaded || loading" @click="open()">{{ label('addField') }}</ActionButton>
-          <el-tooltip :content="label('resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
-            <ActionButton @click="columns.reset">{{ label('resetWidths') }}</ActionButton>
-          </el-tooltip>
-          <ActionButton :loading="loading" @click="load">{{ label('refresh') }}</ActionButton>
-        </div>
-      </template>
-      <el-alert v-if="loadError" type="error" role="alert" :title="loadError" :closable="false" />
-      <ClientPaginatedTable v-else :rows="fields" :reset-key="kind" v-slot="{ pageRows }">
-        <el-table :key="kind + columns.version.value" v-loading="loading" :data="pageRows" border stripe
-          class="vibe-table" row-key="fieldKey" :empty-text="label('empty')" @header-dragend="columns.onHeaderDragEnd">
-          <el-table-column v-for="key in fieldColumns" :key="key" :prop="key" :label="label(key)"
-            :width="flexibleColumns.has(key) ? undefined : columns.widths[key]"
-            :min-width="flexibleColumns.has(key) ? columns.widths[key] : 100" show-overflow-tooltip>
-            <template #default="{ row }">
-              {{ key === 'valueType' ? label(row[key]) : typeof row[key] === 'boolean' ? label(row[key] ? 'yes' : 'no') : row[key] }}
-            </template>
-          </el-table-column>
-          <TableActionColumn :label="label('actions')">
-            <template #default="{ row }"><div class="row-actions">
-              <ActionButton variant="row" @click="open(row)">{{ label('edit') }}</ActionButton>
-            </div></template>
-          </TableActionColumn>
-        </el-table>
-      </ClientPaginatedTable>
-    </BaseCard>
+  <div class="field-route">
+    <ConfigProvider :prefix-cls="antPrefix" icon-prefix-cls="pw-fields-anticon" :auto-insert-space-in-button="false"
+      :theme="antTheme" :locale="antLocale" :get-popup-container="getPagePopup">
+      <div class="page-layout field-page" @pointerdown.capture="captureResize">
+        <BaseCard class="field-switch-card">
+          <template #title>
+            <RadioGroup v-model:value="kind" name="maintenance-field-kind" class="field-kind-group" role="radiogroup"
+              :aria-label="label('fields')">
+              <RadioButton v-for="value in Object.keys(recordKinds)" :key="value" :value="value">
+                {{ kindTitle(value) }}
+              </RadioButton>
+            </RadioGroup>
+          </template>
+        </BaseCard>
 
-    <el-dialog v-model="dialog" :title="label(editing ? 'editField' : 'addField')" :show-close="false" align-center
-      width="min(700px, calc(100vw - 24px))" destroy-on-close class="standard-form-dialog compact-form-dialog"
-      :close-on-click-modal="true" @closed="clearDialog">
-      <el-alert v-if="error" role="alert" type="error" :title="error" :closable="false" />
-      <el-form label-position="top" @submit.prevent="submit">
-        <section class="dialog-section">
-          <div class="dialog-form-grid">
-            <el-form-item :label="label('fieldKey')" required><el-input v-model="draft.fieldKey" :disabled="editing" maxlength="64" /></el-form-item>
-            <el-form-item :label="label('valueType')" required>
-              <el-select v-model="draft.valueType" :disabled="editing">
-                <el-option v-for="type in fieldTypes" :key="type" :value="type" :label="label(type)" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="label('labelZh')" required><el-input v-model="draft.labelZh" maxlength="120" /></el-form-item>
-            <el-form-item :label="label('labelEn')" required><el-input v-model="draft.labelEn" maxlength="120" /></el-form-item>
-            <el-form-item :label="label('sortOrder')"><el-input-number v-model="draft.sortOrder" :min="0" :max="65535" :precision="0" /></el-form-item>
+        <PwListCard>
+          <template #title>
+            <h3 ref="listTitle" class="base-card__title field-list-title" tabindex="-1">{{ kindTitle(kind) }}</h3>
+          </template>
+          <template #actions>
+            <div class="table-actions field-card-actions">
+              <Button type="primary" :disabled="!loaded || loading" @click="open($event)">
+                {{ label('addField') }}
+              </Button>
+              <Button :loading="loading" @click="load">{{ label('refresh') }}</Button>
+            </div>
+          </template>
+          <Alert v-if="loadError" type="error" show-icon :message="label('loadFailed')" />
+          <template v-if="!loadError" #tools>
+              <Tooltip v-if="popupHost" v-model:open="resetHintOpen" :title="label('resetWidthsHint')"
+                :color="antTheme.token.colorBgElevated" :trigger="['hover', 'focus', 'click']"
+                :get-popup-container="getPagePopup" :z-index="2300" overlay-class-name="pw-fields-reset-hint">
+                <Button size="small" :aria-description="label('resetWidthsHint')" @click="resetWidths">
+                  {{ label('resetWidths') }}
+                </Button>
+              </Tooltip>
+          </template>
+          <div v-if="!loadError" class="field-table-frame" :aria-busy="loading">
+            <div ref="tableFrame" class="field-table-shell">
+              <div ref="actionMeasure" class="field-action-measure" aria-hidden="true" inert>
+                <span>{{ label('actions') }}</span>
+                <Button v-if="pageRows.length" class="field-row-action" size="small" type="text">{{ label('edit') }}</Button>
+              </div>
+              <Table :key="kind + columns.version.value" :columns="tableColumns" :data-source="pageRows"
+                row-key="fieldKey" size="small" bordered :pagination="false" :loading="loading"
+                :scroll="{ x: tableWidth }" @resize-column="resizeColumn">
+                <template #headerCell="{ column }">
+                  <span class="field-column-title">{{ column.title }}</span>
+                </template>
+                <template #bodyCell="{ column, record }">
+                  <div v-if="column.key === 'actions'" class="field-row-actions">
+                    <Button class="field-row-action" size="small" type="text" :disabled="!loaded || loading"
+                      @click="open($event, record)">{{ label('edit') }}</Button>
+                  </div>
+                  <span v-else class="field-cell-value" :title="String(fieldValue(record, column.key))">
+                    {{ fieldValue(record, column.key) }}
+                  </span>
+                </template>
+                <template #emptyText><span class="field-empty-text">{{ loading ? t('common.loading') : label('empty') }}</span></template>
+              </Table>
+
+              <div class="field-pagination">
+                <span>{{ t('common.total', { total: fields.length }) }}</span>
+                <Pagination :current="page" :page-size="pageSize" :total="fields.length" size="small"
+                  :show-size-changer="false" :show-less-items="true" @change="page = $event" />
+                <label class="field-page-size-label" for="maintenance-field-page-size">{{ t('maintenance.fieldSettings.pageSize') }}</label>
+                <Select v-if="popupHost" id="maintenance-field-page-size" :value="pageSize" :options="pageSizeOptions"
+                  size="small" :virtual="false" :get-popup-container="getPagePopup" :open="pageSizeOpen"
+                  popup-class-name="pw-fields-page-options" @dropdown-visible-change="pageSizeOpen = $event"
+                  @change="changePageSize" />
+              </div>
+            </div>
           </div>
-        </section>
-        <section class="dialog-section">
-          <div class="dialog-form-grid">
-            <el-checkbox v-for="key in switches" :key="key" v-model="draft[key]">{{ label(key) }}</el-checkbox>
-          </div>
-        </section>
-      </el-form>
-      <template #footer>
-        <div class="core-dialog-footer">
-          <ActionButton @click="dialog = false">{{ t('common.cancel') }}</ActionButton>
-          <ActionButton variant="primary" :loading="saving" @click="submit">{{ t('common.save') }}</ActionButton>
+        </PwListCard>
+      </div>
+
+      <Modal v-if="popupHost" :open="dialog" :title="label(editing ? 'editField' : 'addField')" :closable="false"
+        :get-container="getPagePopup" :width="700" :z-index="2400" centered destroy-on-close
+        :mask-closable="true" :keyboard="false" :focus-trigger-after-close="false"
+        class="pw-fields-dialog" :after-close="restoreFocus" @cancel="closeDialog">
+        <div ref="formBody" class="field-form-body" @scroll="positionTypeOptions">
+          <Alert v-if="error" class="field-form-alert" type="error" show-icon :message="label(error)" />
+          <Form id="maintenance-field-form" layout="vertical" novalidate @submit.prevent="submit">
+            <div class="field-form-grid">
+              <FormItem :label="label('fieldKey')" html-for="maintenance-field-key" required>
+                <Input id="maintenance-field-key" v-model:value="draft.fieldKey" :disabled="editing" :maxlength="64" />
+              </FormItem>
+              <FormItem :label="label('valueType')" html-for="maintenance-field-type" required>
+                <Select id="maintenance-field-type" v-model:value="draft.valueType" :options="typeOptions"
+                  :disabled="editing" :virtual="false" :get-popup-container="getDialogPopup" popup-class-name="pw-fields-type-options"
+                  :open="typePickerOpen" @dropdown-visible-change="setTypePickerOpen" />
+              </FormItem>
+              <FormItem :label="label('labelZh')" html-for="maintenance-field-label-zh" required>
+                <Input id="maintenance-field-label-zh" v-model:value="draft.labelZh" :maxlength="120" />
+              </FormItem>
+              <FormItem :label="label('labelEn')" html-for="maintenance-field-label-en" required>
+                <Input id="maintenance-field-label-en" v-model:value="draft.labelEn" :maxlength="120" />
+              </FormItem>
+              <FormItem :label="label('sortOrder')" html-for="maintenance-field-order">
+                <Input id="maintenance-field-order" v-model:value="draft.sortOrder" type="number" min="0" max="65535" step="1" />
+              </FormItem>
+            </div>
+            <div class="field-form-grid field-checkboxes">
+              <Checkbox v-for="key in switches" :key="key" v-model:checked="draft[key]">{{ label(key) }}</Checkbox>
+            </div>
+          </Form>
         </div>
-      </template>
-    </el-dialog>
+        <template #footer>
+          <Button @click="closeDialog">{{ t('common.cancel') }}</Button>
+          <Button type="primary" html-type="submit" form="maintenance-field-form"
+            :loading="saving" :disabled="!loaded || loading">{{ t('common.save') }}</Button>
+        </template>
+      </Modal>
+    </ConfigProvider>
   </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import Alert from 'ant-design-vue/es/alert'
+import Button from 'ant-design-vue/es/button'
+import Checkbox from 'ant-design-vue/es/checkbox'
+import ConfigProvider from 'ant-design-vue/es/config-provider'
+import Form, { FormItem } from 'ant-design-vue/es/form'
+import Input from 'ant-design-vue/es/input'
+import Modal from 'ant-design-vue/es/modal'
+import Pagination from 'ant-design-vue/es/pagination'
+import { RadioButton, RadioGroup } from 'ant-design-vue/es/radio'
+import Select from 'ant-design-vue/es/select'
+import Table from 'ant-design-vue/es/table'
+import Tooltip from 'ant-design-vue/es/tooltip'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
-import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
+import PwListCard from '@/components/common/PwListCard.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { readFieldDefinitions, saveFieldDefinitions } from '../api/records'
 import { recordKinds } from '../records'
+import { useFieldsAntTheme } from './fieldsAntTheme'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+const { antPrefix, antTheme, antLocale, popupHost, getPagePopup } = useFieldsAntTheme(locale)
 const label = key => t('maintenance.record.' + (key === 'required' ? 'requiredFlag' : key))
+const kindTitle = value => {
+  const title = recordKinds[value].title
+  return t('maintenance.' + (title === 'log' ? 'log.title' : title))
+}
+
 const kind = ref('stop-records')
-const sectionTitle = computed(() => t('maintenance.' + (kind.value === 'maintenance-logs' ? 'log.title' : recordKinds[kind.value].title)))
-const fieldTypes = ['string', 'number', 'boolean']
-const switches = ['enabled', 'required', 'showInList', 'editableOnWeb', 'writableViaApi']
-const fieldColumns = ['fieldKey', 'labelZh', 'labelEn', 'valueType', 'sortOrder', ...switches]
-const flexibleColumns = new Set(['labelZh', 'labelEn'])
-const columns = computed(() => useTableColumnWidths('maintenance.fields.' + kind.value,
-  Object.fromEntries(fieldColumns.map(key => [key, { width: 135, minWidth: 100, flexible: flexibleColumns.has(key) }]))))
 const fields = ref([])
 const loading = ref(false)
 const loaded = ref(false)
-const loadError = ref('')
+const loadError = ref(false)
 let loadGeneration = 0
 async function load() {
   const generation = ++loadGeneration
   loaded.value = false
   loading.value = true
-  loadError.value = ''
+  loadError.value = false
   try {
     const response = await readFieldDefinitions(kind.value)
     if (generation !== loadGeneration) return
     fields.value = response.fields
     loaded.value = true
   } catch {
-    if (generation === loadGeneration) loadError.value = label('loadFailed')
+    if (generation === loadGeneration) loadError.value = true
   } finally {
     if (generation === loadGeneration) loading.value = false
   }
 }
 
+const page = ref(1)
+const pageSize = ref(20)
+const pageSizeOptions = computed(() => [10, 20, 50, 100].map(value => ({
+  value, label: t('maintenance.fieldSettings.rowsPerPage', { count: value })
+})))
+const pageRows = computed(() => fields.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
+function changePageSize(size) {
+  pageSize.value = size
+  page.value = 1
+}
+watch(() => fields.value.length, total => {
+  page.value = Math.min(page.value, Math.max(1, Math.ceil(total / pageSize.value)))
+})
+
+const fieldTypes = ['string', 'number', 'boolean']
+const typeOptions = computed(() => fieldTypes.map(value => ({ value, label: label(value) })))
+const switches = ['enabled', 'required', 'showInList', 'editableOnWeb', 'writableViaApi']
+const fieldColumns = ['fieldKey', 'labelZh', 'labelEn', 'valueType', 'sortOrder', ...switches]
+const flexibleColumns = new Set(['labelZh', 'labelEn'])
+const minWidth = 100
+const columns = computed(() => useTableColumnWidths('maintenance.fields.' + kind.value,
+  Object.fromEntries(fieldColumns.map(key => [key, { width: 135, minWidth, flexible: flexibleColumns.has(key) }]))))
+const tableFrame = ref(null)
+const actionMeasure = ref(null)
+const frameWidth = ref(0)
+const actionWidth = ref(72)
+const preferredTableWidth = computed(() =>
+  fieldColumns.reduce((total, key) => total + columns.value.widths[key], actionWidth.value))
+const tableWidth = computed(() => Math.max(preferredTableWidth.value, frameWidth.value))
+const tableColumns = computed(() => {
+  const extra = tableWidth.value - preferredTableWidth.value
+  const extraZh = Math.floor(extra / 2)
+  return [
+    ...fieldColumns.map(key => ({
+      key,
+      dataIndex: key,
+      title: label(key),
+      width: columns.value.widths[key] + (key === 'labelZh' ? extraZh : key === 'labelEn' ? extra - extraZh : 0),
+      resizable: true,
+      minWidth,
+      customHeaderCell: () => ({ 'data-field-column': key })
+    })),
+    { key: 'actions', title: label('actions'), width: actionWidth.value, fixed: 'right', className: 'field-actions-column' }
+  ]
+})
+function fieldValue(row, key) {
+  const value = row[key]
+  if (key === 'valueType') return label(value)
+  return typeof value === 'boolean' ? label(value ? 'yes' : 'no') : value
+}
+watch([tableFrame, actionMeasure], ([frame, measure], _, cleanup) => {
+  if (!frame || !measure) return
+  const observer = new ResizeObserver(() => {
+    frameWidth.value = frame.clientWidth
+    actionWidth.value = Math.max(72, Math.ceil(measure.getBoundingClientRect().width) + 34)
+  })
+  observer.observe(frame)
+  observer.observe(measure)
+  cleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
+let resizeStart
+function captureResize(event) {
+  const handle = event.target.closest('.pw-fields-ant-table-resize-handle')
+  const header = handle?.closest('[data-field-column]')
+  if (header) {
+    const key = header.dataset.fieldColumn
+    resizeStart = { key, kind: kind.value, actual: header.getBoundingClientRect().width, preferred: columns.value.widths[key] }
+  }
+}
+function resizeColumn(width, { key }) {
+  if (resizeStart?.key !== key || resizeStart.kind !== kind.value) return
+  const { actual, preferred } = resizeStart
+  // Ant 连续上报相对于拖动起点的实宽。共享工具按前一偏好保存弹性列增量。
+  const previous = columns.value.widths[key]
+  columns.value.onHeaderDragEnd(Math.max(minWidth, width), actual + previous - preferred, { property: key })
+}
+function resetWidths() {
+  resizeStart = undefined
+  columns.value.reset()
+}
+
+const resetHintOpen = ref(false)
+const pageSizeOpen = ref(false)
+const getDialogPopup = trigger => trigger.closest('.pw-fields-ant-modal-content')
+function onEscape(event) {
+  if (event.key !== 'Escape') return
+  if (typePickerOpen.value) typePickerOpen.value = false
+  else if (dialog.value) closeDialog()
+  else if (pageSizeOpen.value) pageSizeOpen.value = false
+  else if (resetHintOpen.value) resetHintOpen.value = false
+  else return
+  event.preventDefault()
+  event.stopPropagation()
+}
+onMounted(() => document.addEventListener('keydown', onEscape, true))
+onBeforeUnmount(() => {
+  loadGeneration++
+  dialogGeneration++
+  document.removeEventListener('keydown', onEscape, true)
+})
+
+const listTitle = ref(null)
 const dialog = ref(false)
 const editing = ref(false)
 const draft = ref({})
 const error = ref('')
 const saving = ref(false)
+const formBody = ref(null)
+const typePickerOpen = ref(false)
+let popupScrollStart = 0
 let dialogGeneration = 0
-function clearDialog() { dialogGeneration++ }
-function open(row) {
+let returnFocus
+function setTypePickerOpen(open) {
+  typePickerOpen.value = open
+  if (open) {
+    popupScrollStart = formBody.value.scrollTop
+    positionTypeOptions()
+  }
+}
+function positionTypeOptions() {
+  if (!typePickerOpen.value) return
+  const body = formBody.value
+  body.closest('.pw-fields-ant-modal-content').style.setProperty('--pw-fields-type-offset',
+    `${popupScrollStart - body.scrollTop}px`)
+}
+function closeDialog() {
+  if (!dialog.value) return
   dialogGeneration++
+  typePickerOpen.value = false
+  dialog.value = false
+}
+function restoreFocus() {
+  if (dialog.value) return
+  if (returnFocus?.isConnected && !returnFocus.disabled) returnFocus.focus({ preventScroll: true })
+  else if (document.activeElement === document.body) listTitle.value?.focus({ preventScroll: true })
+  returnFocus = null
+}
+function open(event, row) {
+  if (!popupHost.value || !loaded.value || loading.value) return
+  dialogGeneration++
+  returnFocus = event.currentTarget
+  resetHintOpen.value = false
+  pageSizeOpen.value = false
   editing.value = !!row
   error.value = ''
   draft.value = row ? { ...row } : { fieldKey: '', labelZh: '', labelEn: '', valueType: 'string',
@@ -136,12 +321,26 @@ function open(row) {
   dialog.value = true
 }
 async function submit() {
-  if (saving.value || !loaded.value) return
+  if (!dialog.value || saving.value || !loaded.value || loading.value) return
   const generation = dialogGeneration
+  const loadAtSubmit = loadGeneration
   const recordType = kind.value
-  const input = { ...draft.value, labelZh: draft.value.labelZh.trim(), labelEn: draft.value.labelEn.trim() }
-  if (!/^[a-z][A-Za-z0-9_]{0,63}$/.test(input.fieldKey) || !input.labelZh || !input.labelEn || input.sortOrder == null) {
-    error.value = label('invalidField')
+  const { fieldKey, valueType, sortOrder } = draft.value
+  const input = { ...draft.value, labelZh: draft.value.labelZh.trim(), labelEn: draft.value.labelEn.trim(),
+    sortOrder: sortOrder === '' || sortOrder == null ? NaN : Number(sortOrder) }
+  const validLabel = value => value.length >= 1 && value.length <= 120
+  const valid = {
+    key: /^[a-z][A-Za-z0-9_]{0,63}$/.test(fieldKey),
+    type: fieldTypes.includes(valueType),
+    'label-zh': validLabel(input.labelZh),
+    'label-en': validLabel(input.labelEn),
+    order: Number.isInteger(input.sortOrder) && input.sortOrder >= 0 && input.sortOrder <= 65535
+  }
+  const invalidControl = Object.keys(valid).find(key => !valid[key])
+  if (invalidControl) {
+    error.value = 'invalidField'
+    await nextTick()
+    formBody.value?.querySelector('#maintenance-field-' + invalidControl)?.focus()
     return
   }
   const all = fields.value.map(field => field.fieldKey === input.fieldKey && editing.value ? input : field)
@@ -150,33 +349,178 @@ async function submit() {
   error.value = ''
   try {
     const response = await saveFieldDefinitions(recordType, all)
-    if (kind.value === recordType) fields.value = response.fields
-    if (generation === dialogGeneration) dialog.value = false
+    if (kind.value === recordType && loadAtSubmit === loadGeneration) fields.value = response.fields
+    if (generation === dialogGeneration && loadAtSubmit === loadGeneration) closeDialog()
   } catch {
-    if (generation === dialogGeneration) error.value = label('saveFailed')
+    if (generation === dialogGeneration) error.value = 'saveFailed'
   } finally {
     saving.value = false
   }
 }
 watch(kind, () => {
-  clearDialog()
-  dialog.value = false
+  returnFocus = null
+  closeDialog()
+  resetHintOpen.value = false
+  pageSizeOpen.value = false
+  resizeStart = undefined
+  page.value = 1
   fields.value = []
   load()
 }, { immediate: true })
 </script>
 
 <style scoped>
-.field-page { display: flex; flex-direction: column; gap: var(--space-md); }
-.field-page > .base-card { height: auto; }
-.field-switch-card :deep(.base-card__header) {
-  padding-block: 12px;
-  border-bottom: 0;
+.field-page { display: flex; flex-direction: column; gap: var(--space-md); min-width: 0; }
+.field-page > .base-card { height: auto; min-width: 0; }
+.field-page :deep(.base-card__header) { flex-wrap: wrap; }
+.field-list-title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 590;
+  line-height: 1.35;
+}
+.field-switch-card :deep(.base-card__header) { min-height: auto; padding: 12px var(--space-lg); border-bottom: 0; }
+@media (max-width: 600px) {
+  .field-switch-card :deep(.base-card__header) { padding-inline: var(--space-md); }
 }
 .field-switch-card :deep(.base-card__body) { display: none; }
+.field-kind-group { display: flex; flex-wrap: wrap; gap: 8px; }
+.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper) {
+  height: auto;
+  min-height: 40px;
+  line-height: 22px;
+  padding: 8px 15px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  white-space: normal;
+}
+.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked) {
+  color: var(--primary-on-solid);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked:hover) {
+  color: var(--primary-on-solid);
+  background: var(--primary-light);
+  border-color: var(--primary-light);
+}
+.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper-checked:active) {
+  color: var(--primary-on-solid);
+  background: var(--primary-dark);
+  border-color: var(--primary-dark);
+}
+.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper::before) { display: none; }
+.field-kind-group :deep(.pw-fields-ant-radio-button-wrapper:focus-within) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.field-card-actions :deep(button) { min-height: 40px; }
+.field-table-shell {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+}
+.field-table-shell :deep(.pw-fields-ant-table-container) {
+  border: 0 !important;
+}
+.field-table-shell :deep(.pw-fields-ant-table-content) { border-radius: 13px 13px 0 0; }
+.field-table-shell :deep(.pw-fields-ant-table-cell) { padding: 8px 12px !important; }
+.field-table-shell :deep(.field-actions-column) {
+  padding-inline: 16px !important;
+  box-shadow: -1px 0 var(--border-strong);
+}
+.field-table-shell :deep(.pw-fields-ant-table-thead > tr > th) { background: var(--bg-secondary); }
+.field-table-shell :deep(th.field-actions-column) { text-align: center; }
+.field-table-shell :deep(.field-actions-column .field-column-title) { padding: 0; white-space: nowrap; }
+.field-column-title { display: block; padding-inline-end: 3px; overflow-wrap: anywhere; }
+.field-cell-value { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field-empty-text { color: var(--text-secondary); }
+.field-row-actions { display: flex; justify-content: flex-end; }
+.field-row-action {
+  border-color: var(--primary);
+  color: color-mix(in srgb, var(--primary) 72%, var(--text-primary));
+  background: var(--primary-subtle);
+}
+.field-action-measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  width: max-content;
+  font: 600 13px var(--font-sans);
+}
+.field-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border-radius: 0 0 13px 13px;
+  font-size: 13px;
+}
+.field-page-size-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.field-pagination :deep(.pw-fields-ant-pagination) { display: flex; flex-wrap: wrap; }
+.field-pagination :deep(.pw-fields-ant-select) { min-width: 102px; }
 
-/* 与台账页采用同一平板尺寸，保留共享外壳的小屏布局。 */
-@media (768px < width < 1280px) {
-  .field-page { max-width: calc(100% - (1280px - 100vw)); }
+.field-form-body { min-height: 0; overflow: auto; padding: 16px 24px; }
+.field-form-alert { margin-bottom: 16px; }
+.field-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.field-form-grid :deep(.pw-fields-ant-form-item) { margin-bottom: 14px; }
+.field-checkboxes { padding-top: 12px; border-top: 1px solid var(--border-primary); gap: 12px 16px; }
+.field-checkboxes :deep(.pw-fields-ant-checkbox-wrapper) { margin: 0; }
+@media (max-width: 520px) {
+  .field-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .field-form-body { padding-inline: 16px; }
+}
+:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-content) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--border-strong);
+}
+:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-header) {
+  flex: none;
+  margin: 0;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--border-primary);
+  border-radius: 14px 14px 0 0;
+}
+:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-title) {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 590;
+  line-height: 1.35;
+}
+:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-body) { display: flex; min-height: 0; }
+:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-body > *) { flex: 1; }
+:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-footer) {
+  flex: none;
+  margin: 0;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border-primary);
+}
+:global(.pw-fields-popups .pw-fields-dialog .pw-fields-ant-modal-footer .pw-fields-ant-btn) { height: 40px; }
+:global(.pw-fields-popups .pw-fields-type-options) {
+  translate: 0 var(--pw-fields-type-offset, 0px);
+}
+:global(.pw-fields-popups .pw-fields-page-options) { z-index: 2300; }
+:global(.pw-fields-popups .pw-fields-reset-hint .pw-fields-ant-tooltip-inner) {
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
 }
 </style>

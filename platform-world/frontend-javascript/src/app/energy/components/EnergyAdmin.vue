@@ -3,161 +3,166 @@
   <BaseCard v-bind="cardProps">
     <template v-if="kind === 'config'" #actions>
       <div class="table-actions">
-        <ActionButton variant="primary" :disabled="!meters.length || !enabledGroups.length || saving || loading || failed" @click="openConfig()">{{ tr('add') }}</ActionButton>
-        <el-tooltip :content="tr('resetWidths')" placement="top">
-          <ActionButton @click="widths.reset">{{ tr('resetWidthsButton') }}</ActionButton>
-        </el-tooltip>
+        <ActionButton variant="primary" :disabled="!meters.length || !enabledGroups.length || saving || loading || failed" @click="openConfig(undefined, $event)">{{ tr('add') }}</ActionButton>
       </div>
     </template>
-    <template v-else #actions>
-      <el-tooltip :content="tr('resetWidths')" placement="top">
-        <ActionButton @click="widths.reset">{{ tr('resetWidthsButton') }}</ActionButton>
-      </el-tooltip>
-    </template>
-    <el-form v-if="kind === 'config'" class="config-toolbar" label-position="top" @submit.prevent="searchConfig">
-      <el-form-item :label="t('energy.observation.meter')">
-        <el-select v-model="draft.meter" clearable :placeholder="tr('allConfigs')">
-          <el-option v-for="item in meters" :key="item.meterId" :value="item.meterId" :label="meterLabel(item.meterId)" />
-        </el-select>
-      </el-form-item>
-      <el-form-item :label="tr('group')"><el-input v-model="draft.group" clearable /></el-form-item>
-      <el-form-item class="config-toolbar__keyword" :label="tr('configKeyword')"><el-input v-model="draft.keyword" clearable /></el-form-item>
-      <el-form-item class="config-toolbar__actions">
-        <div class="table-actions">
-          <ActionButton variant="primary" @click="searchConfig">{{ tr('search') }}</ActionButton>
-          <ActionButton @click="resetConfigFilters">{{ t('common.reset') }}</ActionButton>
-        </div>
-      </el-form-item>
-    </el-form>
-    <form v-else class="config-toolbar sample-toolbar" @submit.prevent="searchSamples">
-      <label>{{ t('energy.observation.meter') }}
-        <el-select v-model="sampleFilters.meter" :disabled="saving || !meters.length" clearable
-          :value-on-clear="''" :placeholder="tr('allConfigs')">
-          <el-option v-for="item in meters" :key="item.meterId" :value="item.meterId" :label="meterLabel(item.meterId)" />
-        </el-select>
+    <a-form v-if="kind === 'config'" class="config-toolbar pw-card-tools" @submit.prevent="searchConfig" layout="vertical">
+      <a-form-item :label="t('energy.observation.meter')">
+        <a-select :placeholder="tr('allConfigs')" v-model:value="draft.meter" allow-clear>
+          <a-select-option v-for="item in meters" :key="item.meterId" :value="item.meterId">{{ meterLabel(item.meterId) }}</a-select-option>
+        </a-select>
+      </a-form-item>
+      <a-form-item :label="tr('group')"><a-input v-model:value="draft.group" allow-clear /></a-form-item>
+      <div class="config-toolbar__tail">
+        <a-form-item :label="tr('configKeyword')"><a-input v-model:value="draft.keyword" allow-clear /></a-form-item>
+        <a-form-item class="config-toolbar__actions">
+          <div class="table-actions">
+            <ActionButton variant="primary" html-type="submit">{{ tr('search') }}</ActionButton>
+            <ActionButton @click="resetConfigFilters">{{ t('common.reset') }}</ActionButton>
+          </div>
+        </a-form-item>
+      </div>
+    </a-form>
+    <form v-else class="config-toolbar sample-toolbar pw-card-tools" @submit.prevent="searchSamples">
+      <label class="pw-card-tool-field">
+        <span class="pw-card-tool-label">{{ t('energy.observation.meter') }}</span>
+        <a-select :disabled="saving || !meters.length" :placeholder="tr('allConfigs')" v-model:value="sampleFilters.meter" allow-clear>
+          <a-select-option v-for="item in meters" :key="item.meterId" :value="item.meterId">{{ meterLabel(item.meterId) }}</a-select-option>
+        </a-select>
       </label>
-      <label>{{ tr('group') }} <el-input v-model="sampleFilters.group" :disabled="saving || !meters.length" clearable /></label>
-      <div class="table-actions">
-        <ActionButton variant="primary" native-type="submit" :disabled="saving || !meters.length">{{ tr('search') }}</ActionButton>
-        <ActionButton :disabled="saving || !meters.length" @click="resetSamples">{{ t('common.reset') }}</ActionButton>
+      <label class="pw-card-tool-field">
+        <span class="pw-card-tool-label">{{ tr('group') }}</span>
+        <a-input :disabled="saving || !meters.length" v-model:value="sampleFilters.group" allow-clear />
+      </label>
+      <div class="sample-filter-actions pw-card-tool-field">
+        <div class="table-actions">
+          <ActionButton variant="primary" native-type="submit" :disabled="saving || !meters.length">{{ tr('search') }}</ActionButton>
+          <ActionButton :disabled="saving || !meters.length" @click="resetSamples">{{ t('common.reset') }}</ActionButton>
+        </div>
       </div>
     </form>
-    <el-alert v-if="failed" type="error" show-icon :closable="false" :title="t('energy.observation.loadFailed')">
-      <ActionButton v-if="loadedSelection !== selection()" @click="isConfig ? loadConfig() : load()">{{ tr('retry') }}</ActionButton>
-    </el-alert>
-    <el-alert v-if="isConfig && groupError" :title="t('energy.samplingGroups.loadFailed')" type="warning" :closable="false" show-icon>
-      <ActionButton size="small" @click="loadConfig">{{ tr('retry') }}</ActionButton>
-    </el-alert>
-    <el-alert v-if="kind === 'config' && !failed && !loading && !meters.length" type="info" :closable="false" :title="t('energy.observation.noMeters')" />
+    <div class="pw-list-toolbar">
+      <a-tooltip placement="top" :title="tr('resetWidths')">
+        <ActionButton size="small" @click="widths.reset">{{ tr('resetWidthsButton') }}</ActionButton>
+      </a-tooltip>
+    </div>
+    <a-alert v-if="failed" type="error" show-icon :closable="false" :message="t('energy.observation.loadFailed')">
+      <template #action>
+        <ActionButton v-if="loadedSelection !== selection()" @click="isConfig ? loadConfig() : load()">{{ tr('retry') }}</ActionButton>
+      </template>
+    </a-alert>
+    <a-alert v-if="isConfig && groupError" type="warning" :closable="false" show-icon :message="t('energy.samplingGroups.loadFailed')">
+      <template #action>
+        <ActionButton size="small" @click="loadConfig">{{ tr('retry') }}</ActionButton>
+      </template>
+    </a-alert>
+    <a-alert v-if="kind === 'config' && !failed && !loading && !meters.length" type="info" :closable="false" :message="t('energy.observation.noMeters')" />
     <template v-if="kind === 'config'">
       <ClientPaginatedTable v-if="!failed" :rows="filteredConfigs" :reset-key="JSON.stringify(submitted)" v-slot="{ pageRows }">
-        <el-table :key="widths.version.value" v-loading="loading" :data="pageRows" :empty-text="emptyText"
-          border @header-dragend="resizeColumn">
-          <el-table-column prop="meterId" :label="t('energy.observation.meter')" :min-width="widths.widths.meterId">
-            <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
-          </el-table-column>
-          <el-table-column prop="groupKey" :label="t('energy.observation.group')" :min-width="widths.widths.groupKey" >
-            <template #default="{ row }">{{ groupLabel(row.groupKey) }}</template>
-          </el-table-column>
-          <el-table-column prop="metricKey" :label="t('energy.observation.key')" :min-width="widths.widths.metricKey" />
-          <el-table-column prop="nameZh" :label="tr(locale.startsWith('en') ? 'nameEn' : 'nameZh')" :min-width="widths.widths.nameZh">
-            <template #default="{ row }">{{ locale.startsWith('en') ? row.nameEn : row.nameZh }}</template>
-          </el-table-column>
-          <el-table-column prop="measurementMode" :label="t('energy.observation.measurementMode')" :min-width="widths.widths.measurementMode"><template #default="{ row }">{{ t(`energy.observation.mode.${row.measurementMode}`) }}</template></el-table-column>
-          <el-table-column prop="unit" :label="t('energy.observation.unit')" :min-width="widths.widths.unit" />
-          <el-table-column prop="enabled" :label="tr('enabled')" :min-width="widths.widths.enabled">
-            <template #default="{ row }">{{ tr(row.enabled ? 'yes' : 'no') }}</template>
-          </el-table-column>
-          <TableActionColumn :label="t('energy.observation.actions')"><template #default="{ row }"><div class="row-actions">
-            <ActionButton size="small" variant="row" :disabled="saving" @click="openConfig(row)">{{ t('energy.observation.edit') }}</ActionButton>
-          </div></template></TableActionColumn>
-        </el-table>
+        <a-table ref="tableRef" :key="widths.version.value" :data-source="pageRows" bordered :locale="{ emptyText: emptyText }" :scroll="{ x: tableWidth }" :loading="loading" :pagination="false" @resize-column="(width, column) => resizeColumn(width, column.width, { property: column.dataIndex })">
+          <a-table-column :min-width="configColumns.meterId.minWidth" :title="t('energy.observation.meter')" data-index="meterId" :width="widths.widths.meterId" :resizable="true">
+            <template #default="{ record: row }">{{ meterLabel(row.meterId) }}</template>
+          </a-table-column>
+          <a-table-column :min-width="configColumns.groupKey.minWidth" :title="t('energy.observation.group')" data-index="groupKey" :width="widths.widths.groupKey" :resizable="true">
+            <template #default="{ record: row }">{{ groupLabel(row.groupKey) }}</template>
+          </a-table-column>
+          <a-table-column :min-width="configColumns.metricKey.minWidth" :title="t('energy.observation.key')" data-index="metricKey" :width="columnWidth('metricKey')" :resizable="true" />
+          <a-table-column :min-width="configColumns.nameZh.minWidth" :title="tr(locale.startsWith('en') ? 'nameEn' : 'nameZh')" data-index="nameZh" :width="columnWidth('nameZh')" :resizable="true">
+            <template #default="{ record: row }">{{ locale.startsWith('en') ? row.nameEn : row.nameZh }}</template>
+          </a-table-column>
+          <a-table-column :min-width="configColumns.measurementMode.minWidth" :title="t('energy.observation.measurementMode')" data-index="measurementMode" :width="widths.widths.measurementMode" :resizable="true"><template #default="{ record: row }">{{ t(`energy.observation.mode.${row.measurementMode}`) }}</template></a-table-column>
+          <a-table-column :min-width="configColumns.unit.minWidth" :title="t('energy.observation.unit')" data-index="unit" :width="widths.widths.unit" :resizable="true" />
+          <a-table-column :min-width="configColumns.enabled.minWidth" :title="tr('enabled')" data-index="enabled" :width="widths.widths.enabled" :resizable="true">
+            <template #default="{ record: row }">{{ tr(row.enabled ? 'yes' : 'no') }}</template>
+          </a-table-column>
+          <a-table-column :title="t('energy.observation.actions')" fixed="right" align="right" class-name="pw-action-column" :width="actionWidth(1)"><template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell"><div class="row-actions">
+            <ActionButton size="small" variant="row" :disabled="saving" @click="openConfig(row, $event)">{{ t('energy.observation.edit') }}</ActionButton>
+          </div></div></template></a-table-column>
+        </a-table>
       </ClientPaginatedTable>
     </template>
-    <p v-else-if="loading" class="sample-message" role="status">{{ t('common.loading') }}</p>
-    <p v-else-if="!failed && !meters.length" class="sample-message" role="status">{{ tr('noMeters') }}</p>
-    <el-table v-else-if="!failed || loadedSelection === selection()" :key="widths.version.value" :data="samples"
-      :empty-text="tr('noMatchingSamples')" border @header-dragend="resizeColumn">
-      <el-table-column prop="id" :label="t('energy.observation.recordId')" :min-width="widths.widths.id" />
-      <el-table-column prop="meterId" :label="t('energy.observation.meter')" :min-width="widths.widths.meterId">
-        <template #default="{ row }">{{ meterLabel(row.meterId) }}</template>
-      </el-table-column>
-      <el-table-column prop="groupKey" :label="t('energy.observation.group')" :min-width="widths.widths.groupKey" />
-      <el-table-column prop="observedAt" :label="t('energy.observation.sampledAt')" :min-width="widths.widths.observedAt"><template #default="{ row }">{{ formatShanghaiDateTime(row.observedAt) }}</template></el-table-column>
-      <el-table-column prop="quality" :label="t('energy.observation.quality')" :min-width="widths.widths.quality"><template #default="{ row }">{{ qualityLabel(row.quality) }}</template></el-table-column>
-      <el-table-column prop="reviewMark" :label="tr('reviewMark')" :min-width="widths.widths.reviewMark">
-        <template #default="{ row }">{{ row.reviewMark ? tr(row.reviewMark) : '—' }}</template>
-      </el-table-column>
-      <el-table-column v-for="field in visibleColumns" :key="fieldKey(field)" :prop="fieldKey(field)"
-        :label="metricTitle(field)" :min-width="widths.widths[fieldKey(field)]">
-        <template #default="{ row }">{{ metricValue(row, field) }}</template>
-      </el-table-column>
-      <TableActionColumn :label="t('energy.observation.actions')"><template #default="{ row }"><div class="row-actions">
-        <ActionButton size="small" variant="row" :disabled="saving" @click="openSample(row)">{{ tr('detail') }}</ActionButton>
-      </div></template></TableActionColumn>
-    </el-table>
-    <el-pagination v-if="!isConfig && !failed" class="sample-pagination" :current-page="page" :page-size="pageSize"
-      :disabled="saving || loading" :page-sizes="[10, 20, 50, 100]" :total="total"
-      layout="total, sizes, prev, pager, next" @update:current-page="changePage" @update:page-size="changePageSize" />
-    <el-dialog v-model="dialog" :title="tr(isConfig ? (editing ? 'edit' : 'add') : 'detail')" class="standard-form-dialog compact-form-dialog" width="min(680px, 94vw)" align-center
-      :show-close="false" :close-on-click-modal="true" :before-close="beforeClose">
-      <el-form v-if="kind === 'config'" label-position="top" class="dialog-form-grid">
-        <el-form-item :label="t('energy.observation.meter')">
-          <el-select v-model="form.meterId" :disabled="editing" :placeholder="t('energy.observation.selectMeter')">
-            <el-option v-for="item in meters" :key="item.meterId" :value="item.meterId" :label="meterLabel(item.meterId)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="tr('group')">
-          <el-input v-if="editing" :model-value="groupLabel(form.groupKey)" disabled />
-          <el-select v-else v-model="form.groupKey" filterable>
-            <el-option v-for="item in enabledGroups" :key="item.groupKey" :value="item.groupKey" :label="groupLabel(item.groupKey)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="t('energy.observation.key')"><el-input v-model="form.metricKey" :disabled="editing" /></el-form-item>
-        <el-form-item :label="t('energy.observation.slot')"><el-input-number v-model="form.slotNo" :min="1" :max="100" :disabled="editing && !!form.firstUsedAt" /></el-form-item>
-        <el-form-item :label="t('energy.observation.nameZh')"><el-input v-model="form.nameZh" /></el-form-item>
-        <el-form-item :label="t('energy.observation.nameEn')"><el-input v-model="form.nameEn" /></el-form-item>
-        <el-form-item :label="t('energy.observation.quantityKey')"><el-input v-model="form.quantityKey" /></el-form-item>
-        <el-form-item :label="t('energy.observation.measurementMode')"><el-select v-model="form.measurementMode">
-          <el-option v-for="mode in modes" :key="mode" :value="mode" :label="t(`energy.observation.mode.${mode}`)" />
-        </el-select></el-form-item>
-        <el-form-item :label="t('energy.observation.unit')"><el-input v-model="form.unit" clearable /></el-form-item>
-        <el-form-item :label="t('energy.observation.decimals')"><el-input-number v-model="form.decimals" :min="0" :max="12" /></el-form-item>
-        <el-form-item :label="t('energy.observation.enabled')"><el-switch v-model="form.enabled" /></el-form-item>
-        <el-form-item :label="t('energy.observation.columnVisible')"><el-switch v-model="form.listVisible" /></el-form-item>
-        <el-form-item :label="t('energy.observation.columnOrder')"><el-input-number v-model="form.listOrder" :min="0" :max="2147483647" /></el-form-item>
-        <el-form-item :label="t('energy.observation.continuityConfirmed')"><el-switch v-model="form.rules.continuityConfirmed" /></el-form-item>
-        <el-form-item :label="t('energy.observation.maxGapSeconds')"><el-input-number v-model="form.rules.maxGapSeconds" :min="1" /></el-form-item>
-      </el-form>
+    <a-table ref="tableRef" v-else-if="!failed || loadedSelection === selection()" :key="widths.version.value" :data-source="samples" row-key="id" bordered
+      :loading="{ spinning: loading, tip: t('common.loading') }" :scroll="{ x: tableWidth }" :pagination="false"
+      @resize-column="(width, column) => resizeColumn(width, column.width, { property: column.dataIndex })">
+      <template #emptyText>
+        <span v-if="!loading" class="sample-result-status" role="status">{{ tr(meters.length ? 'noMatchingSamples' : 'noMeters') }}</span>
+      </template>
+      <a-table-column :min-width="dataColumns.id.minWidth" :title="t('energy.observation.recordId')" data-index="id" :width="widths.widths.id" :resizable="true" />
+      <a-table-column :min-width="dataColumns.meterId.minWidth" :title="t('energy.observation.meter')" data-index="meterId" :width="columnWidth('meterId')" :resizable="true">
+        <template #default="{ record: row }">{{ meterLabel(row.meterId) }}</template>
+      </a-table-column>
+      <a-table-column :min-width="dataColumns.groupKey.minWidth" :title="t('energy.observation.group')" data-index="groupKey" :width="columnWidth('groupKey')" :resizable="true" />
+      <a-table-column :min-width="dataColumns.observedAt.minWidth" :title="t('energy.observation.sampledAt')" data-index="observedAt" :width="widths.widths.observedAt" :resizable="true"><template #default="{ record: row }">{{ formatShanghaiDateTime(row.observedAt) }}</template></a-table-column>
+      <a-table-column :min-width="dataColumns.quality.minWidth" :title="t('energy.observation.quality')" data-index="quality" :width="widths.widths.quality" :resizable="true"><template #default="{ record: row }">{{ qualityLabel(row.quality) }}</template></a-table-column>
+      <a-table-column :min-width="dataColumns.reviewMark.minWidth" :title="tr('reviewMark')" data-index="reviewMark" :width="widths.widths.reviewMark" :resizable="true">
+        <template #default="{ record: row }">{{ row.reviewMark ? tr(row.reviewMark) : '—' }}</template>
+      </a-table-column>
+      <a-table-column v-for="field in visibleColumns" :key="fieldKey(field)" :min-width="metricColumnDefaults.minWidth" :title="metricTitle(field)" :data-index="fieldKey(field)" :width="widths.widths[fieldKey(field)]" :resizable="true">
+        <template #default="{ record: row }">{{ metricValue(row, field) }}</template>
+      </a-table-column>
+      <a-table-column :title="t('energy.observation.actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(2)"><template #default="{ record: row }"><div v-measure-action="2" class="pw-action-cell"><div class="row-actions">
+        <ActionButton size="small" variant="secondary" :disabled="saving" @click="openSample(row, $event)">{{ tr('detail') }}</ActionButton>
+      </div></div></template></a-table-column>
+    </a-table>
+    <PwPagination v-if="!isConfig && !failed" :current-page="page" :page-size="pageSize" :disabled="saving || loading" :page-sizes="[10, 20, 50, 100]" :total="total" @update:current-page="changePage" @update:page-size="changePageSize" :show-size-changer="true" :show-quick-jumper="false" />
+    <a-modal :title="tr(isConfig ? (editing ? 'edit' : 'add') : 'detail')" class="standard-form-dialog compact-form-dialog" width="min(680px, 94vw)" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <a-form v-if="kind === 'config'" class="dialog-form-grid" layout="vertical">
+        <a-form-item :label="t('energy.observation.meter')">
+          <a-select :disabled="editing" :placeholder="t('energy.observation.selectMeter')" v-model:value="form.meterId">
+            <a-select-option v-for="item in meters" :key="item.meterId" :value="item.meterId">{{ meterLabel(item.meterId) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="tr('group')">
+          <a-input v-if="editing" disabled :value="groupLabel(form.groupKey)" />
+          <a-select v-else v-model:value="form.groupKey" show-search option-filter-prop="label">
+            <a-select-option v-for="item in enabledGroups" :key="item.groupKey" :value="item.groupKey" :label="groupLabel(item.groupKey)">{{ groupLabel(item.groupKey) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.key')"><a-input :disabled="editing" v-model:value="form.metricKey" /></a-form-item>
+        <a-form-item :label="t('energy.observation.slot')"><a-input-number :min="1" :max="100" :disabled="editing && !!form.firstUsedAt" v-model:value="form.slotNo" /></a-form-item>
+        <a-form-item :label="t('energy.observation.nameZh')"><a-input v-model:value="form.nameZh" /></a-form-item>
+        <a-form-item :label="t('energy.observation.nameEn')"><a-input v-model:value="form.nameEn" /></a-form-item>
+        <a-form-item :label="t('energy.observation.quantityKey')"><a-input v-model:value="form.quantityKey" /></a-form-item>
+        <a-form-item :label="t('energy.observation.measurementMode')"><a-select v-model:value="form.measurementMode">
+          <a-select-option v-for="mode in modes" :key="mode" :value="mode">{{ t(`energy.observation.mode.${mode}`) }}</a-select-option>
+        </a-select></a-form-item>
+        <a-form-item :label="t('energy.observation.unit')"><a-input v-model:value="form.unit" allow-clear /></a-form-item>
+        <a-form-item :label="t('energy.observation.decimals')"><a-input-number :min="0" :max="12" v-model:value="form.decimals" /></a-form-item>
+        <a-form-item :label="t('energy.observation.enabled')"><a-switch v-model:checked="form.enabled" /></a-form-item>
+        <a-form-item :label="t('energy.observation.columnVisible')"><a-switch v-model:checked="form.listVisible" /></a-form-item>
+        <a-form-item :label="t('energy.observation.columnOrder')"><a-input-number :min="0" :max="2147483647" v-model:value="form.listOrder" /></a-form-item>
+        <a-form-item :label="t('energy.observation.continuityConfirmed')"><a-switch v-model:checked="form.rules.continuityConfirmed" /></a-form-item>
+        <a-form-item :label="t('energy.observation.maxGapSeconds')"><a-input-number :min="1" v-model:value="form.rules.maxGapSeconds" /></a-form-item>
+      </a-form>
       <section v-else-if="sampleDetail" class="dialog-section">
-        <el-descriptions :title="tr('recordOverview')" :column="2" border>
-          <el-descriptions-item :label="tr('recordId')">{{ sampleDetail.id }}</el-descriptions-item>
-          <el-descriptions-item :label="t('energy.observation.meter')">{{ meterLabel(sampleDetail.meterId) }}</el-descriptions-item>
-          <el-descriptions-item :label="tr('group')">{{ sampleDetail.groupKey }}</el-descriptions-item>
-          <el-descriptions-item :label="tr('sampledAt')">{{ formatShanghaiDateTime(sampleDetail.observedAt) }}</el-descriptions-item>
-          <el-descriptions-item :label="tr('quality')">{{ qualityLabel(sampleDetail.quality) }}</el-descriptions-item>
-        </el-descriptions>
-        <div class="sample-values-heading">
-          <h3 class="dialog-section__title">{{ tr('sampleValues') }}</h3>
-          <el-tooltip :content="tr('resetWidths')" placement="top">
+        <a-descriptions :title="tr('recordOverview')" :column="2" bordered>
+          <a-descriptions-item :label="tr('recordId')">{{ sampleDetail.id }}</a-descriptions-item>
+          <a-descriptions-item :label="t('energy.observation.meter')">{{ meterLabel(sampleDetail.meterId) }}</a-descriptions-item>
+          <a-descriptions-item :label="tr('group')">{{ sampleDetail.groupKey }}</a-descriptions-item>
+          <a-descriptions-item :label="tr('sampledAt')">{{ formatShanghaiDateTime(sampleDetail.observedAt) }}</a-descriptions-item>
+          <a-descriptions-item :label="tr('quality')">{{ qualityLabel(sampleDetail.quality) }}</a-descriptions-item>
+        </a-descriptions>
+        <div class="sample-values-heading pw-list-toolbar">
+          <h3 class="dialog-section__title pw-list-toolbar__start">{{ tr('sampleValues') }}</h3>
+          <a-tooltip placement="top" :title="tr('resetWidths')">
             <ActionButton size="small" @click="detailWidths.reset">{{ tr('resetWidthsButton') }}</ActionButton>
-          </el-tooltip>
+          </a-tooltip>
         </div>
-        <el-table :key="detailWidths.version.value" :data="sampleDetail.values" border @header-dragend="detailWidths.onHeaderDragEnd">
-          <el-table-column prop="metricKey" :label="tr('key')" :width="detailWidths.widths.metricKey" :min-width="130" />
-          <el-table-column prop="value" :label="tr('value')" :min-width="detailWidths.widths.value">
-            <template #default="{ row }">{{ String(row.value) }}</template>
-          </el-table-column>
-        </el-table>
+        <a-table :key="detailWidths.version.value" :data-source="sampleDetail.values" bordered :scroll="{ x: &quot;max-content&quot; }" :pagination="false" @resize-column="(width, column) => detailWidths.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+          <a-table-column :width="detailWidths.widths.metricKey" :min-width="130" :title="tr('key')" data-index="metricKey" :resizable="true" />
+          <a-table-column :min-width="detailWidthsDefinitions.value.minWidth" :title="tr('value')" data-index="value" :width="detailWidths.widths.value" :resizable="true">
+            <template #default="{ record: row }">{{ String(row.value) }}</template>
+          </a-table-column>
+        </a-table>
       </section>
       <section v-if="!isConfig" class="dialog-section">
         <h3 class="dialog-section__title">{{ tr('managementRecord') }}</h3>
-        <el-form label-position="top" class="dialog-form-grid">
-          <el-form-item :label="t('energy.observation.remark')"><el-input v-model="form.remark" type="textarea" /></el-form-item>
-          <el-form-item :label="t('energy.observation.reviewMark')"><el-select v-model="form.reviewMark" clearable>
-            <el-option value="abnormal" :label="t('energy.observation.abnormal')" /><el-option value="reviewed" :label="t('energy.observation.reviewed')" />
-          </el-select></el-form-item>
-        </el-form>
+        <a-form class="dialog-form-grid" layout="vertical">
+          <a-form-item :label="t('energy.observation.remark')"><a-textarea v-model:value="form.remark" /></a-form-item>
+          <a-form-item :label="t('energy.observation.reviewMark')"><a-select v-model:value="form.reviewMark" allow-clear>
+            <a-select-option value="abnormal">{{ t('energy.observation.abnormal') }}</a-select-option><a-select-option value="reviewed">{{ t('energy.observation.reviewed') }}</a-select-option>
+          </a-select></a-form-item>
+        </a-form>
       </section>
       <template #footer>
         <div class="core-dialog-footer">
@@ -165,17 +170,22 @@
           <ActionButton variant="primary" :loading="saving" :disabled="isConfig && (!form.meterId || !form.groupKey)" @click="save">{{ t('energy.observation.save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </BaseCard>
 </template>
 <script setup>
+import { useDialogReturnFocus } from '@/components/common/pwFeedback'
+import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { formatShanghaiDateTime } from '@/utils/date'
 import { energyOptions, energyConfigs, energySamplingGroups, createEnergyConfig, updateEnergyConfig, energyAdminSamples, updateEnergySample } from '../api/observations'
 const props = defineProps({ kind: { type: String, required: true } })
@@ -192,20 +202,28 @@ const baseColumns = {
 }
 const sampleColumns = { meterId: { width: 172, minWidth: 140 }, reviewMark: { width: 115, minWidth: 105 } }
 const tableId = `observation.energy.${props.kind}`
-const widths = shallowRef(useTableColumnWidths(isConfig ? tableId : `${tableId}.all`, isConfig ? {
-  ...baseColumns, meterId: { width: 210, minWidth: 160 }, enabled: { width: 100, minWidth: 100 }
-} : { ...baseColumns, ...sampleColumns }))
+const configColumns = {
+  meterId: { width: 210, minWidth: 160 }, groupKey: baseColumns.groupKey,
+  metricKey: baseColumns.metricKey, nameZh: baseColumns.nameZh,
+  measurementMode: baseColumns.measurementMode, unit: baseColumns.unit,
+  enabled: { width: 100, minWidth: 100 }
+}
+const dataColumns = { ...baseColumns, ...sampleColumns }
+const metricColumnDefaults = { width: 160, minWidth: 120 }
+const widths = shallowRef(useTableColumnWidths(isConfig ? tableId : `${tableId}.all`, isConfig ? configColumns : dataColumns))
 function resizeColumn(newWidth, oldWidth, column) {
   const tableWidths = widths.value
   // 保存拖动偏移，表格继续按可用宽度分配剩余空间。
   tableWidths.onHeaderDragEnd(tableWidths.widths[column.property] + newWidth - oldWidth, oldWidth, column)
   column.width = undefined
 }
-const detailWidths = useTableColumnWidths('observation.energy.detail', {
+const detailWidthsDefinitions = {
   metricKey: { width: 180, minWidth: 130 }, value: { width: 120, minWidth: 100, flexible: true }
-})
+}
+const detailWidths = useTableColumnWidths('observation.energy.detail', detailWidthsDefinitions)
 const meter = ref(''), group = ref(''), meters = ref([]), configs = ref([]), samples = ref([])
 const page = ref(1), total = ref(0), failed = ref(false), dialog = ref(false), saving = ref(false), editing = ref(false), loading = ref(!isConfig)
+const focus = useDialogReturnFocus(() => dialog.value)
 const pageSize = ref(20)
 const groupCatalog = ref([]), groupError = ref(false)
 const enabledGroups = computed(() => groupCatalog.value.filter(item => item.enabled))
@@ -250,6 +268,11 @@ function invalidate(current, previous) {
 const visibleColumns = computed(() => configs.value.filter(field => field.listVisible).sort((a, b) =>
   (a.listOrder ?? Infinity) - (b.listOrder ?? Infinity) || a.groupKey.localeCompare(b.groupKey) ||
   a.slotNo - b.slotNo || a.metricKey.localeCompare(b.metricKey)))
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(() => {
+  if (isConfig) return widths.value.widths
+  const keys = ['id', 'meterId', 'groupKey', 'observedAt', 'quality', 'reviewMark', ...visibleColumns.value.map(fieldKey)]
+  return Object.fromEntries(keys.map(key => [key, widths.value.widths[key]]))
+}, () => actionWidth(isConfig ? 1 : 2), isConfig ? ['nameZh', 'metricKey'] : ['meterId', 'groupKey'])
 function fieldKey(field) {
   const { meterId, groupKey, metricKey } = field
   return meter.value ? `metric:${groupKey}:${metricKey}` : `metric:${JSON.stringify([meterId, groupKey, metricKey])}`
@@ -266,13 +289,14 @@ function metricValue(row, field) {
 }
 function qualityLabel(value) { return t({ good: 'energy.observation.qualityGood', bad: 'energy.observation.qualityBad', unknown: 'energy.observation.qualityUnknown' }[value] || 'energy.observation.qualityUnknown') }
 function assign(value) { for (const key of Object.keys(form)) delete form[key]; Object.assign(form, value) }
-function openConfig(row) {
+function openConfig(row, event) {
   if (!meters.value.length || failed.value || loadedSelection !== selection() || saving.value ||
       (row && (!filteredConfigs.value.includes(row) || !metersById.value.has(row.meterId)))) return
+  focus.capture(event?.currentTarget)
   editing.value = !!row
   editSelection = selection()
   editTarget = row ? { meterId: row.meterId, groupKey: row.groupKey, metricKey: row.metricKey } : null
-  assign(row ? JSON.parse(JSON.stringify(row)) : { meterId: submitted.value.meter || '', groupKey: enabledGroups.value.find(item => item.groupKey === submitted.value.group)?.groupKey || '', metricKey: '', slotNo: 1,
+  assign(row ? { ...JSON.parse(JSON.stringify(row)), rules: { ...row.rules } } : { meterId: submitted.value.meter || '', groupKey: enabledGroups.value.find(item => item.groupKey === submitted.value.group)?.groupKey || '', metricKey: '', slotNo: 1,
     nameZh: '', nameEn: '', valueType: 'number', quantityKey: '', measurementMode: 'cumulative', unit: null, decimals: null,
     enabled: true, listVisible: false, listOrder: null, rules: {} })
   dialog.value = true
@@ -298,15 +322,17 @@ function changePageSize(size) {
   page.value = 1
   return load()
 }
-function openSample(row) {
+function openSample(row, event) {
   if (loadedSelection !== selection() || saving.value || !samples.value.includes(row)) return
+  focus.capture(event?.currentTarget)
   sampleDetail.value = row
   editSelection = selection(); editTarget = { id: row.id }
   assign({ id: row.id, remark: row.remark || '', reviewMark: row.reviewMark || '' }); dialog.value = true
 }
-async function loadConfig() {
+async function loadConfig(closeEditor = true) {
   const request = ++generation, selected = selection()
-  loadedSelection = null; editSelection = null; editTarget = null; dialog.value = false
+  loadedSelection = null; editSelection = null; editTarget = null
+  if (closeEditor) dialog.value = false
   configs.value = []; failed.value = false; loading.value = true
   const current = () => request === generation && selected === selection()
   try {
@@ -328,10 +354,15 @@ async function loadConfig() {
     if (current()) loading.value = false
   }
 }
-async function load() {
+async function load(closeEditor = true) {
   const request = ++generation, selected = selection()
-  loadedSelection = null; editSelection = null; editTarget = null; dialog.value = false
-  configs.value = []; samples.value = []; failed.value = false; loading.value = true
+  loadedSelection = null; editSelection = null; editTarget = null
+  if (closeEditor) {
+    dialog.value = false
+    configs.value = []
+    samples.value = []
+  }
+  failed.value = false; loading.value = true
   const current = () => request === generation && selected === selection()
   try {
     if (!meters.value.length) {
@@ -346,8 +377,8 @@ async function load() {
     const data = await energyAdminSamples({ ...params, page: page.value, pageSize: pageSize.value })
     if (!current()) return
     samples.value = data.items; total.value = data.total
-    const columnWidths = Object.fromEntries(fields.map(field => [fieldKey(field), { width: 160, minWidth: 120 }]))
-    widths.value = useTableColumnWidths(meter.value ? tableId : `${tableId}.all`, { ...baseColumns, ...sampleColumns, ...columnWidths })
+    const columnWidths = Object.fromEntries(fields.map(field => [fieldKey(field), metricColumnDefaults]))
+    widths.value = useTableColumnWidths(meter.value ? tableId : `${tableId}.all`, { ...dataColumns, ...columnWidths })
     configs.value = fields; loadedSelection = selected
   } catch { if (current()) failed.value = true }
   finally { if (current()) loading.value = false }
@@ -361,17 +392,15 @@ async function save() {
   try {
     if (props.kind === 'config') {
       const payload = JSON.parse(JSON.stringify(form)); payload.unit = payload.unit || null
-      if (payload.rules?.maxGapSeconds == null) delete payload.rules.maxGapSeconds
+      if (payload.rules && payload.rules.maxGapSeconds == null) delete payload.rules.maxGapSeconds
       if (isEditing) {
         delete payload.meterId; delete payload.groupKey; delete payload.metricKey; delete payload.firstUsedAt
         await updateEnergyConfig(target.meterId, target.groupKey, target.metricKey, payload)
       } else await createEnergyConfig(payload)
     } else await updateEnergySample(target.id, { remark: form.remark || null, reviewMark: form.reviewMark || null })
-    if (isConfig) {
-      if (alive) await loadConfig()
-    } else if (editSelection === selected && selection() === selected && dialog.value) {
-      dialog.value = false
-      await load()
+    if (alive && editSelection === selected && selection() === selected && dialog.value) {
+      await (isConfig ? loadConfig(false) : load(false))
+      if (alive && selection() === selected) dialog.value = false
     }
   } catch {
     if (editSelection === selected && selection() === selected && (!isConfig || request === generation)) failed.value = true
@@ -392,13 +421,13 @@ onBeforeUnmount(() => { alive = false; generation++; dialog.value = false })
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 4px 16px;
+  gap: 12px var(--space-md);
   margin: 0 calc(-1 * var(--config-card-inset)) 16px;
-  padding-inline: var(--config-card-inset);
+  padding: 0 var(--config-card-inset) var(--space-md);
   border-bottom: 1px solid var(--border-secondary);
 }
-.config-toolbar :deep(.el-form-item) { flex: 0 1 180px; min-width: 0; }
-.config-toolbar :deep(.config-toolbar__keyword) { flex: 1 1 180px; }
+.config-toolbar :deep(.ant-form-item) { flex: 1 1 156px; min-width: 0; }
+.config-toolbar__tail { display: flex; flex: 2 1 310px; flex-wrap: wrap; align-items: end; gap: inherit; min-width: 0; }
 .config-toolbar :deep(.config-toolbar__actions) { flex: 0 1 auto; margin-inline-start: auto; max-width: 100%; }
 @media (max-width: 768px) {
   .config-toolbar { --config-card-inset: 18px; }
@@ -406,21 +435,12 @@ onBeforeUnmount(() => { alive = false; generation++; dialog.value = false })
 @container observation-config (max-width: 300px) {
   .config-toolbar { --config-card-inset: 8px; }
 }
-.config-toolbar :deep(.el-input), .config-toolbar :deep(.el-select) { width: 100%; }
+.config-toolbar :deep(.ant-input), .config-toolbar :deep(.ant-select) { width: 100%; }
 .energy-sample-card { min-width: 0; height: auto; }
-.sample-toolbar { padding-block-end: var(--space-md); }
-.sample-toolbar label {
-  flex: 1 1 144px;
-  min-width: 0;
-  display: grid;
-  gap: 6px;
-  color: var(--text-secondary);
-  font-size: var(--el-font-size-base);
-}
-.sample-toolbar .table-actions { flex: 0 0 auto; margin-inline-start: auto; max-width: 100%; }
-.sample-message { color: var(--text-secondary); text-align: center; padding: var(--space-md); }
-.sample-pagination { justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; margin-top: 14px; }
-.sample-values-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); flex-wrap: wrap; }
+.sample-result-status { color: var(--text-secondary); }
+.sample-toolbar label { flex: 1 1 144px; }
+.sample-filter-actions { flex: 0 0 auto; margin-inline-start: auto; max-width: 100%; }
+.sample-values-heading .dialog-section__title { margin-bottom: 0; }
 @media (max-width: 1279px) {
   :global(body:has(.energy-sample-card)) { min-width: 0; }
 }

@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import path from 'path'
 import { checkPageAccess } from './scripts/check-page-access.mjs'
 
-export default defineConfig(async ({ mode }) => {
+export default defineConfig(async ({ mode, command, isPreview }) => {
   // 加载环境变量
   await checkPageAccess(process.cwd(), mode)
   const env = loadEnv(mode, process.cwd(), '')
@@ -11,6 +11,10 @@ export default defineConfig(async ({ mode }) => {
   
   return {
     plugins: [vue()],
+    define: {
+      __PW_LOGIN_DEMO_ACCOUNTS__: command === 'serve' && !isPreview
+        && env.VITE_LOGIN_DEMO_ACCOUNTS_ENABLED === 'true'
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, 'src')
@@ -28,12 +32,9 @@ export default defineConfig(async ({ mode }) => {
               return 'vendor-echarts'
             }
 
-            if (id.includes('element-plus')) {
-              return 'vendor-element-plus'
-            }
-
-            if (id.includes('@element-plus/icons-vue')) {
-              return 'vendor-element-icons'
+            // Keep Ant components and their Vue-specific dependencies in the lazy page graph.
+            if (/\/node_modules\/(?:ant-design-vue|@ant-design\/icons-vue|vue-types)\//.test(id)) {
+              return
             }
 
             if (id.includes('vue') || id.includes('pinia') || id.includes('vue-router')) {

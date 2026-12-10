@@ -150,6 +150,18 @@ class QueryFilters(Contract):
 
     @model_validator(mode='after')
     def check_range(self):
-        if self.createdFrom and self.createdTo and self.createdFrom >= self.createdTo:
-            raise ValueError('createdFrom must precede createdTo')
+        return self._check_range(end_inclusive=False)
+
+    def _check_range(self, *, end_inclusive):
+        if self.createdFrom is not None and self.createdTo is not None:
+            if self.createdFrom > self.createdTo or (not end_inclusive and self.createdFrom == self.createdTo):
+                raise ValueError('createdFrom must precede createdTo')
         return self
+
+
+class PWQueryFilters(QueryFilters):
+    endInclusive: bool = Field(False, description='Include the exact createdTo instant in the time filter.')
+
+    @model_validator(mode='after')
+    def check_range(self):
+        return self._check_range(end_inclusive=self.endInclusive)

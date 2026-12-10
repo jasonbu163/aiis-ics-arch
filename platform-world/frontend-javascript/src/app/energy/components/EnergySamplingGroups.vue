@@ -3,94 +3,103 @@
   <BaseCard :title="tr('title')">
     <template #actions>
       <div class="table-actions">
-        <ActionButton variant="primary" :disabled="loading || saving || failed" @click="openEditor()">{{ obs('add') }}</ActionButton>
-        <el-tooltip :content="obs('resetWidths')" placement="top">
-          <ActionButton @click="columns.reset()">{{ obs('resetWidthsButton') }}</ActionButton>
-        </el-tooltip>
+        <ActionButton variant="primary" :disabled="loading || saving || failed" @click="openEditor(undefined, $event)">{{ obs('add') }}</ActionButton>
       </div>
     </template>
-    <el-form class="sampling-group-toolbar" label-position="top" @submit.prevent="keyword = draft.trim().toLowerCase()">
-      <el-form-item class="sampling-group-toolbar__keyword" :label="obs('configKeyword')">
-        <el-input v-model="draft" clearable />
-      </el-form-item>
-      <el-form-item>
+    <a-form class="sampling-group-toolbar pw-card-tools" @submit.prevent="keyword = draft.trim().toLowerCase()" layout="vertical">
+      <a-form-item class="sampling-group-toolbar__keyword" :label="obs('configKeyword')">
+        <a-input v-model:value="draft" allow-clear />
+      </a-form-item>
+      <a-form-item class="sampling-group-toolbar__actions">
         <div class="table-actions">
           <ActionButton variant="primary" native-type="submit">{{ obs('search') }}</ActionButton>
           <ActionButton @click="resetFilters">{{ t('common.reset') }}</ActionButton>
         </div>
-      </el-form-item>
-    </el-form>
-    <el-alert v-if="failed" :title="tr('loadFailed')" type="error" :closable="false" show-icon>
-      <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
-    </el-alert>
+      </a-form-item>
+    </a-form>
+    <div class="pw-list-toolbar">
+      <a-tooltip placement="top" :title="obs('resetWidths')">
+        <ActionButton size="small" @click="columns.reset()">{{ obs('resetWidthsButton') }}</ActionButton>
+      </a-tooltip>
+    </div>
+    <a-alert v-if="failed" type="error" :closable="false" show-icon :message="tr('loadFailed')">
+      <template #action>
+        <ActionButton size="small" @click="load">{{ obs('retry') }}</ActionButton>
+      </template>
+    </a-alert>
     <ClientPaginatedTable v-else :rows="visibleRows" :reset-key="keyword" v-slot="{ pageRows }">
-      <el-table :key="columns.version.value" v-loading="loading" :data="pageRows" row-key="groupKey" border
-        :empty-text="loading ? t('common.loading') : tr(rows.length ? 'noMatching' : 'empty')" @header-dragend="resizeColumn">
-        <el-table-column prop="groupKey" :label="tr('key')" :min-width="columns.widths.groupKey" />
-        <el-table-column prop="nameZh" :label="obs('nameZh')" :min-width="columns.widths.nameZh" />
-        <el-table-column prop="nameEn" :label="obs('nameEn')" :min-width="columns.widths.nameEn" />
-        <el-table-column prop="sortOrder" :label="t('energy.curves.sortOrder')" :min-width="columns.widths.sortOrder" />
-        <el-table-column prop="enabled" :label="t('energy.curves.status')" :min-width="columns.widths.enabled">
-          <template #default="{ row }">{{ t(row.enabled ? 'energy.curves.active' : 'energy.curves.inactive') }}</template>
-        </el-table-column>
-        <TableActionColumn :label="obs('actions')">
-          <template #default="{ row }">
+      <a-table ref="tableRef" :key="columns.version.value" row-key="groupKey" :data-source="pageRows" bordered :locale="{ emptyText: loading ? t('common.loading') : tr(rows.length ? 'noMatching' : 'empty') }" :scroll="{ x: tableWidth }" :loading="loading" :pagination="false" @resize-column="(width, column) => resizeColumn(width, column.width, { property: column.dataIndex })">
+        <a-table-column :min-width="columnsDefinitions.groupKey.minWidth" :title="tr('key')" data-index="groupKey" :width="columns.widths.groupKey" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.nameZh.minWidth" :title="obs('nameZh')" data-index="nameZh" :width="columnWidth('nameZh')" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.nameEn.minWidth" :title="obs('nameEn')" data-index="nameEn" :width="columnWidth('nameEn')" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.sortOrder.minWidth" :title="t('energy.curves.sortOrder')" data-index="sortOrder" :width="columns.widths.sortOrder" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.enabled.minWidth" :title="t('energy.curves.status')" data-index="enabled" :width="columns.widths.enabled" :resizable="true">
+          <template #default="{ record: row }">{{ t(row.enabled ? 'energy.curves.active' : 'energy.curves.inactive') }}</template>
+        </a-table-column>
+        <a-table-column :title="obs('actions')" fixed="right" align="right" class-name="pw-action-column" :width="actionWidth(1)">
+          <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
             <div class="row-actions">
-              <ActionButton variant="row" size="small" :disabled="loading || saving" @click="openEditor(row)">{{ obs('edit') }}</ActionButton>
+              <ActionButton variant="row" size="small" :disabled="loading || saving" @click="openEditor(row, $event)">{{ obs('edit') }}</ActionButton>
             </div>
-          </template>
-        </TableActionColumn>
-      </el-table>
+          </div></template>
+        </a-table-column>
+      </a-table>
     </ClientPaginatedTable>
-    <el-dialog v-model="dialog" :title="tr(editing ? 'editTitle' : 'addTitle')" align-center
-      class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))"
-      :show-close="false" :close-on-click-modal="true" :before-close="beforeClose">
-      <el-form label-position="top" :disabled="saving" @submit.prevent="save">
-        <el-alert v-if="lengthInvalid || issue" :title="tr(lengthInvalid ? 'lengthError' : issue)"
-          type="error" :closable="false" show-icon />
+    <a-modal :title="tr(editing ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <a-form :disabled="saving" @submit.prevent="save" layout="vertical">
+        <a-alert v-if="lengthInvalid || issue" type="error" :closable="false" show-icon :message="tr(lengthInvalid ? 'lengthError' : issue)" />
         <section class="dialog-section">
           <div class="dialog-form-grid">
-            <el-form-item :label="tr('key')"><el-input v-model="form.groupKey" :disabled="!!editing" /></el-form-item>
-            <el-form-item :label="obs('nameZh')"><el-input v-model="form.nameZh" /></el-form-item>
-            <el-form-item :label="obs('nameEn')"><el-input v-model="form.nameEn" /></el-form-item>
-            <el-form-item :label="t('energy.curves.sortOrder')">
-              <el-input-number v-model="form.sortOrder" :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" />
-            </el-form-item>
-            <el-form-item :label="obs('enabled')"><el-switch v-model="form.enabled" :aria-label="obs('enabled')" /></el-form-item>
+            <a-form-item :label="tr('key')"><a-input :disabled="!!editing" v-model:value="form.groupKey" /></a-form-item>
+            <a-form-item :label="obs('nameZh')"><a-input v-model:value="form.nameZh" /></a-form-item>
+            <a-form-item :label="obs('nameEn')"><a-input v-model:value="form.nameEn" /></a-form-item>
+            <a-form-item :label="t('energy.curves.sortOrder')">
+              <a-input-number :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
+            </a-form-item>
+            <a-form-item :label="obs('enabled')"><a-switch :aria-label="obs('enabled')" v-model:checked="form.enabled" /></a-form-item>
           </div>
         </section>
-      </el-form>
+      </a-form>
       <template #footer>
         <div class="core-dialog-footer">
           <ActionButton :disabled="saving" @click="dialog = false">{{ obs('cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="saving" :disabled="!valid" @click="save">{{ obs('save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </BaseCard>
 </template>
 
 <script setup>
+import { useDialogReturnFocus } from '@/components/common/pwFeedback'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { createEnergySamplingGroup, energySamplingGroups, updateEnergySamplingGroup } from '../api/observations'
 
 const { t } = useI18n()
 const tr = key => t(`energy.samplingGroups.${key}`)
 const obs = key => t(`energy.observation.${key}`)
-const columns = useTableColumnWidths('energy.sampling-groups', {
+const columnsDefinitions = {
   groupKey: { width: 150, minWidth: 120 }, nameZh: { width: 140, minWidth: 110 },
   nameEn: { width: 140, minWidth: 110 }, sortOrder: { width: 96, minWidth: 80 },
   enabled: { width: 106, minWidth: 96 }
-})
+}
+const columns = useTableColumnWidths('energy.sampling-groups', columnsDefinitions)
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(
+  () => columns.widths, () => actionWidth(1), ['nameZh', 'nameEn']
+)
 const rows = ref([]), draft = ref(''), keyword = ref('')
 const loading = ref(false), saving = ref(false), failed = ref(false), issue = ref('')
 const dialog = ref(false), editing = ref(null)
+const focus = useDialogReturnFocus(() => dialog.value)
 const blank = () => ({ groupKey: '', nameZh: '', nameEn: '', sortOrder: 0, enabled: true })
 const form = reactive(blank())
 // 保留键及输入文本，按后端字符串规范化后的码点计数。
@@ -112,7 +121,8 @@ function resetFilters() {
   draft.value = ''
   keyword.value = ''
 }
-function openEditor(row) {
+function openEditor(row, event) {
+  focus.capture(event?.currentTarget)
   editing.value = row || null
   issue.value = ''
   Object.assign(form, row || blank())
@@ -146,8 +156,8 @@ async function save() {
     } else {
       await createEnergySamplingGroup({ groupKey, ...fields })
     }
-    dialog.value = false
     await load()
+    dialog.value = false
   } catch (error) {
     issue.value = error.response?.data?.errorCode === 'equipment_observation.configuration_conflict'
       ? 'conflict' : 'saveFailed'
@@ -163,10 +173,11 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--space-xs) var(--space-md);
+  gap: 12px var(--space-md);
   margin: 0 calc(-1 * var(--space-lg)) var(--space-md);
-  padding-inline: var(--space-lg);
+  padding: 0 var(--space-lg) var(--space-md);
   border-bottom: 1px solid var(--border-secondary);
 }
 .sampling-group-toolbar__keyword { flex: 1 1 180px; min-width: 0; }
+.sampling-group-toolbar__actions { margin-inline-start: auto; max-width: 100%; }
 </style>

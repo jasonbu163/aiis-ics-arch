@@ -109,12 +109,18 @@ source topology or important entrypoints change.
 - `platform-world/frontend-javascript/src/components/navigation/ModuleNavigation.vue` — generic group/leaf menu and icon fallback.
 - `platform-world/frontend-javascript/src/app/plan/` / `platform-world/frontend-javascript/src/app/performance/` — generic task list, detail, field settings and actions; old dashboard is disabled.
 - `platform-world/frontend-javascript/src/app/acquisition-data/` — paginated realtime PLC points and DB sample history with optional filters, source labels and sample details.
-- `platform-world/frontend-javascript/src/app/{equipment,monitor}/views/observations/` — configurable cards, curves and administrator pages; `equipment/components/observations/RecordList.vue` provides configurable metric columns.
+- `platform-world/frontend-javascript/src/app/{equipment,monitor}/views/observations/` — configurable cards, curves and administrator pages; `equipment/components/observations/RecordList.vue` provides configurable metric columns and separate snapshot and history editors.
 - `platform-world/frontend-javascript/src/app/energy/` — energy menu, statistics and configurable hourly prices, meter definitions and sample review; statistics reuse the process time-series chart.
 - `platform-world/frontend-javascript/src/app/acquisition-data/views/sources/index.vue` — administrator source list, copyable parameters, confirmed takeover and deletion.
 - `platform-world/frontend-javascript/src/utils/tableColumnWidths.js` — shared local column-width preferences keyed by table and field.
+- `platform-world/frontend-javascript/src/utils/useFittedTableColumns.js` — fits configured column widths and shares surplus space among flexible data columns.
+- `platform-world/frontend-javascript/src/components/common/PwListCard.vue` — shared two- and three-section list layout for headers, filters, table tools, content and pagination.
 - `platform-world/frontend-javascript/src/components/common/ClientPaginatedTable.vue` — shared client-side pagination for already-loaded table rows, including empty results and scope changes.
-- `platform-world/frontend-javascript/src/components/common/TableActionColumn.vue` — shared right-pinned action column sized to the widest visible button group or header.
+- `platform-world/frontend-javascript/src/components/common/useTableActionColumn.js` — measures header text and visible action groups for the right-pinned Ant table column.
+- `platform-world/frontend-javascript/src/components/common/PwPagination.vue` — Ant page controls with the established PW list order.
+- `platform-world/frontend-javascript/src/components/common/pwFeedback.js` — app-context Ant messages and confirmations, popup Escape routing, and focus restoration after modal close.
+- `platform-world/frontend-javascript/src/components/navigation/navigationIcons.js` — stable Registry icon mapping.
+- `platform-world/frontend-javascript/src/components/common/usePwAntPage.js` — PW theme tokens, locale, and page-owned popup host shared by QualityList and the maintenance field pilot.
 - `platform-world/frontend-javascript/src/config/systemName.js` — independent bilingual build-time system names and optional login descriptions consumed through global i18n.
 - `platform-world/frontend-javascript/src/App.vue` — root view and reactive system-name browser title.
 - `platform-world/frontend-javascript/tests/module-registry/system-name.test.mjs` — independent name fallback, optional description and literal-text i18n contracts.
@@ -396,7 +402,8 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
 - `platform-world/backend-python/app/quality/{domain.py,models/results.py,schemas/results.py}` — independent result tables, typed fields, and validation.
 - `platform-world/backend-python/app/quality/{api,services,crud}/results.py` — quality read/write routes, permissions, configuration revisions, manual creation, and transactional partial writes.
 - `platform-world/backend-python/alembic/versions/20261123_1500_f0a2b4c6d8e1_quality_results.py` — guarded two-table forward migration and initial field configuration.
-- `platform-world/frontend-javascript/src/app/quality/views/results/` and `views/local-fields/index.vue` — task results, manual creation, and administrator field management.
+- `platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue` — lazy Ant task quality results, manual creation, and editing via the shared PW Ant theme and popup bridge.
+- `platform-world/frontend-javascript/src/app/quality/views/local-fields/index.vue` — administrator field management.
 - `platform-world/frontend-javascript/src/app/quality/views/control/index.vue` — hidden legacy link compatibility through the quality list route guard.
 - `platform-world/backend-python/app/quality/api/routes.py` — SPC endpoints retained after retiring legacy inspection and defect APIs.
 - `platform-world/frontend-javascript/src/app/quality/components/QualityFieldForm.vue` — editor for local field definitions and link text.
@@ -416,4 +423,7 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
 
 - `platform-world/backend-python/app/maintenance/api/records.py` and `api/machine_auth.py` own the user and machine APIs.
 - `platform-world/backend-python/app/maintenance/models/records.py` owns stop, fault and field definitions. `services/records.py` applies per-type validation and storage.
-- `platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue` implements the three lists and dialogs. `FieldsPage.vue` manages per-type field definitions.
+- `platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue` implements the three lists and dialogs.
+- `platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue` manages per-type field definitions in the lazy-loaded Ant pilot and obtains its popup host from the shared PW bridge.
+- `platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js` adapts the shared PW Ant bridge with the maintenance pilot’s existing prefix and popup namespace.
+- `platform-world/frontend-javascript/src/components/shell/loginTopbarTransition.js` transfers the measured login capsule bounds once to the authenticated top bar.

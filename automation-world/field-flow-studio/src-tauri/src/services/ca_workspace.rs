@@ -486,25 +486,34 @@ pub(crate) fn point_kind(t: &str) -> Option<Kind> {
 fn validate_with(data: &Data, doc: &Document) -> Vec<Issue> {
     let mut issues = doc.validate();
     for n in &doc.flow.nodes {
-        let point_check = |plc: &str, point: &str, kind: Kind| {
-            data.catalogs
-                .iter()
-                .find(|p| p.id == plc)
-                .and_then(|p| p.point(point))
-                .is_some_and(|(_, p)| point_kind(&p.data_type) == Some(kind))
+        let point_reason = |plc: &str, point: &str, kind: Kind| {
+            let Some(catalog) = data.catalogs.iter().find(|record| record.id == plc) else {
+                return Some("missing_plc");
+            };
+            let Some((_, point)) = catalog.point(point) else {
+                return Some("missing_point");
+            };
+            (point_kind(&point.data_type) != Some(kind)).then_some("point_type_mismatch")
         };
-        let ok = match &n.body {
-            NodeBody::Read(p) => point_check(&p.plc_ref, &p.point_ref, p.value_type),
-            NodeBody::Write(p) => point_check(&p.plc_ref, &p.point_ref, p.value_type),
-            NodeBody::Http(h) => data.http.contains_key(&h.endpoint_ref),
-            _ => true,
+        let reason = match &n.body {
+            NodeBody::Read(p) => point_reason(&p.plc_ref, &p.point_ref, p.value_type),
+            NodeBody::Write(p) => point_reason(&p.plc_ref, &p.point_ref, p.value_type),
+            NodeBody::Http(h) => {
+                (!data.http.contains_key(&h.endpoint_ref)).then_some("missing_http")
+            }
+            _ => None,
         };
-        if !ok {
+        if let Some(reason) = reason {
             issues.push(Issue {
                 code: "resource_reference_invalid",
                 node_id: Some(n.id.clone()),
+                resource_reason: Some(reason),
             })
         }
     }
     issues
 }
+
+#[cfg(test)]
+#[path = "../../../tests/arch-aw-012/workspace.rs"]
+mod ui_regression_tests;

@@ -92,13 +92,16 @@
   "stop": "Stop records",
   "fault": "Fault logs",
   "fields": "Field management",
+  "fieldSettings": {
+    "pageSize": "Rows per page",
+    "rowsPerPage": "{count} / page"
+  },
   "record": {
     "status": "Status",
     "sourceWeb": "Web",
     "source": "Source",
     "timeRange": "Business time",
-    "rangeStart": "Start",
-    "rangeEnd": "End",
+    "maintenanceDateRange": "Maintenance date range",
     "timeHelpLabel": "Business time help",
     "timeHelp": {
       "stop": "Times use Shanghai time (UTC+08:00). The filter uses the stop start time.",

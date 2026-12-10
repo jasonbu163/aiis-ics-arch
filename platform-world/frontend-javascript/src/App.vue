@@ -7,31 +7,26 @@
     - 浏览器标题跟随全局 i18n 系统名称
 -->
 <template>
-  <el-config-provider :locale="locale" :message="messageConfig">
-    <router-view />
-  </el-config-provider>
+  <a-config-provider :locale="antLocale" :theme="antTheme" :auto-insert-space-in-button="false">
+    <a-app :message="{ top: 'auto' }">
+      <PwFeedbackHost><router-view /></PwFeedbackHost>
+    </a-app>
+  </a-config-provider>
 </template>
 
 <script setup>
-import { computed, watchEffect } from 'vue'
+import { watchEffect } from 'vue'
 import { useI18n } from 'vue-i18n'
-import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
-import en from 'element-plus/dist/locale/en.mjs'
+import { PwFeedbackHost } from '@/components/common/pwFeedback'
+import { usePwAntPage } from '@/components/common/usePwAntPage'
 
-const { locale: i18nLocale, t } = useI18n()
+const { locale, t } = useI18n()
+const { antTheme, antLocale } = usePwAntPage(locale)
 
 watchEffect(() => {
   document.title = t('common.systemTitle')
 })
 
-const locale = computed(() => {
-  return i18nLocale.value === 'zh-CN' ? zhCn : en
-})
-
-const messageConfig = {
-  placement: 'bottom',
-  offset: 24
-}
 </script>
 
 <style>
@@ -51,4 +46,6 @@ body {
 #app {
   position: relative;
 }
+.ant-app { height: 100%; }
+.ant-message { top: auto; bottom: 24px; }
 </style>

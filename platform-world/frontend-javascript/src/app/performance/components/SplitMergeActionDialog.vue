@@ -7,14 +7,7 @@
     - 通过模块 API facade 提交 B17 transform 请求
 -->
 <template>
-  <el-dialog
-    v-model="visible"
-    class="standard-form-dialog split-merge-action-dialog"
-    :title="$t('performance.splitManagement.dialog.title')"
-    width="min(1040px, 94vw)"
-    destroy-on-close
-    :before-close="handleBeforeClose"
-  >
+  <a-modal class="standard-form-dialog split-merge-action-dialog" :title="$t('performance.splitManagement.dialog.title')" width="min(1040px, 94vw)" destroy-on-close :open="visible" mask-closable @cancel="handleBeforeClose(() => { visible = false })">
     <div class="split-merge-action-dialog__content">
       <div class="split-merge-action-dialog__toolbar">
         <TransformModeTabs :model-value="mode" @update:model-value="handleModeChange" />
@@ -47,16 +40,11 @@
         @update-merge-allocation="updateMergeAllocation"
       />
 
-      <el-form label-position="top">
-        <el-form-item :label="$t('performance.splitWorkbench.submit.reason')">
-          <el-input
-            v-model="reason"
-            type="textarea"
-            :autosize="{ minRows: 2, maxRows: 4 }"
-            :placeholder="$t('performance.splitWorkbench.submit.reasonPlaceholder')"
-          />
-        </el-form-item>
-      </el-form>
+      <a-form layout="vertical">
+        <a-form-item :label="$t('performance.splitWorkbench.submit.reason')">
+          <a-textarea :placeholder="$t('performance.splitWorkbench.submit.reasonPlaceholder')" v-model:value="reason" :auto-size="{ minRows: 2, maxRows: 4 }" />
+        </a-form-item>
+      </a-form>
 
       <LineageAuditSummary
         :transform="latestTransform"
@@ -74,12 +62,12 @@
         </ActionButton>
       </div>
     </template>
-  </el-dialog>
+  </a-modal>
 </template>
 
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { notify, confirmAction } from '@/components/common/pwFeedback'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
 import TransformModeTabs from './TransformModeTabs.vue'
@@ -295,7 +283,7 @@ const handleModeChange = async (nextMode) => {
   }
 }
 
-const confirmDraftLoss = () => ElMessageBox.confirm(
+const confirmDraftLoss = () => confirmAction(
   t('performance.splitWorkbench.confirmModeSwitch.message'),
   t('performance.splitWorkbench.confirmModeSwitch.title'),
   {
@@ -398,7 +386,7 @@ const refreshAfterTransform = async (transform) => {
 const handleSubmit = async () => {
   const validationKey = mode.value === 'split' ? validateSplit() : validateMerge()
   if (validationKey) {
-    ElMessage.warning(t(`performance.splitWorkbench.validation.${validationKey}`))
+    notify.warning(t(`performance.splitWorkbench.validation.${validationKey}`))
     return
   }
 
@@ -415,10 +403,10 @@ const handleSubmit = async () => {
     await refreshAfterTransform(transform)
     resetDraft()
     emit('submitted', transform)
-    ElMessage.success(t('performance.splitWorkbench.messages.submitSuccess'))
+    notify.success(t('performance.splitWorkbench.messages.submitSuccess'))
   } catch (error) {
     businessErrorCode.value = error?.errorCode || 'transform_submit_failed'
-    ElMessage.error(formatError(businessErrorCode.value))
+    notify.error(formatError(businessErrorCode.value))
   } finally {
     submitting.value = false
   }

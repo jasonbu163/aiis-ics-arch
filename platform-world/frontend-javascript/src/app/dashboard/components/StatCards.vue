@@ -7,39 +7,39 @@
     - 响应式布局
 -->
 <template>
-  <el-row :gutter="20" class="stats-row">
-    <el-col :xs="24" :sm="12" :md="6">
+  <a-row :gutter="20" class="stats-row">
+    <a-col :xs="24" :sm="12" :md="6">
       <MetricCard
         :title="`${$t('dashboard.stats.todayProduction')}(${$t('common.unit.ton')})`"
         :value="stats.todayProduction"
       >
         <template #icon>
-          <el-icon :size="32"><Box /></el-icon>
+          <span class="pw-icon" :style="{ fontSize: (32) + 'px' }"><Box /></span>
         </template>
       </MetricCard>
-    </el-col>
-    <el-col :xs="24" :sm="12" :md="6">
+    </a-col>
+    <a-col :xs="24" :sm="12" :md="6">
       <MetricCard :title="$t('dashboard.stats.pendingPlans')" :value="stats.pendingPlans">
         <template #icon>
-          <el-icon :size="32"><Document /></el-icon>
+          <span class="pw-icon" :style="{ fontSize: (32) + 'px' }"><Document /></span>
         </template>
       </MetricCard>
-    </el-col>
-    <el-col :xs="24" :sm="12" :md="6">
+    </a-col>
+    <a-col :xs="24" :sm="12" :md="6">
       <MetricCard :title="$t('dashboard.stats.completedCoils')" :value="stats.completedCoils">
         <template #icon>
-          <el-icon :size="32"><Checked /></el-icon>
+          <span class="pw-icon" :style="{ fontSize: (32) + 'px' }"><Checked /></span>
         </template>
       </MetricCard>
-    </el-col>
-    <el-col :xs="24" :sm="12" :md="6">
+    </a-col>
+    <a-col :xs="24" :sm="12" :md="6">
       <MetricCard :title="$t('dashboard.stats.oee')" :value="stats.oee" unit="%">
         <template #icon>
-          <el-icon :size="32"><Cpu /></el-icon>
+          <span class="pw-icon" :style="{ fontSize: (32) + 'px' }"><Cpu /></span>
         </template>
       </MetricCard>
-    </el-col>
-  </el-row>
+    </a-col>
+  </a-row>
 </template>
 
 <script setup>
@@ -60,17 +60,17 @@ defineProps({
 </script>
 
 <style scoped>
-/* 间距由父组件 index.vue 统一控制，但内部 el-col 需要设置 margin-bottom 防止贴在一起 */
+/* 间距由父组件 index.vue 统一控制，但内部栅格列 需要设置 margin-bottom 防止贴在一起 */
 .stats-row { margin-bottom: 0; }
-.stats-row .el-col { margin-bottom: 20px; }
+.stats-row .ant-col { margin-bottom: 20px; }
 
 /* 在大屏幕上，如果一行显示4个，最后一个不需要 margin-bottom */
 @media (min-width: 992px) {
-  .stats-row .el-col:nth-last-child(-n+4) { margin-bottom: 0; }
+  .stats-row .ant-col:nth-last-child(-n+4) { margin-bottom: 0; }
 }
 
 /* 在中等屏幕上，如果一行显示2个，最后两个不需要 margin-bottom */
 @media (min-width: 768px) and (max-width: 991px) {
-  .stats-row .el-col:nth-last-child(-n+2) { margin-bottom: 0; }
+  .stats-row .ant-col:nth-last-child(-n+2) { margin-bottom: 0; }
 }
 </style>

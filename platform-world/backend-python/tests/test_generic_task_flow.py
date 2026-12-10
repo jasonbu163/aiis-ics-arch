@@ -1,7 +1,7 @@
 """ARCH-TASK-001 部分写入、配置和 HTTP 数据事务，在进程内 SQLite 验证。"""
 
 from common.project_paths import repository_root
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 import json
 from pathlib import Path
@@ -11,7 +11,8 @@ from types import SimpleNamespace
 from fastapi import FastAPI, HTTPException
 import httpx
 import pytest
-from sqlalchemy import create_engine, func, select, text
+from sqlalchemy import create_engine, event, func, select, text
+from sqlalchemy.dialects.mysql import dialect as mysql_dialect
 from sqlalchemy.orm import Session
 
 from app.performance.api.routes import router as performance_router
@@ -375,6 +376,102 @@ async def test_business_date_filters_use_the_same_fixed_offset(client, monkeypat
         assert data(await http.get(listing, params={'createdTo': '1990-07-01T00:00:00.123457Z'}))['total'] == 1
         rejection(await http.get(listing, params={'createdFrom': '0999-12-31T15:59:59.999999Z'}),
                   422, 'invalid_request', 'createdFrom', 'time_out_of_range')
+
+
+@pytest.mark.parametrize('listing,writer,model,service', [
+    ('/plans', PLAN, Plan, plan_service),
+    ('/performances', PERF, Performance, performance_service),
+])
+async def test_pw_created_time_ranges(client, monkeypatch, listing, writer, model, service):
+    http, session, identity, app = client
+    start = datetime(2026, 12, 9, 9)
+    end = datetime(2026, 12, 9, 10)
+    tick = timedelta(microseconds=1)
+    timestamps = [start - tick, start, end - tick, end, end, end + tick,
+                  end + timedelta(microseconds=500_000)]
+    for row_id, timestamp in enumerate(timestamps, 1):
+        monkeypatch.setattr(service, 'business_now', lambda: timestamp)
+        await put(http, writer, f'PW-TIME-{row_id}', targetKey='PW')
+    await put(http, writer, 'PW-TIME-8', targetKey='OTHER')
+
+    def wire(timestamp):
+        return timestamp.isoformat() + '+08:00'
+
+    async def page_ids(expected, path=listing, **query):
+        result = data(await http.get(path, params={'targetKey': 'PW', **query}))
+        assert [item['id'] for item in result['items']] == list(map(str, expected))
+        assert result['total'] == len(expected)
+        return result
+
+    bounds = {'createdFrom': wire(start), 'createdTo': wire(end)}
+    point = dict.fromkeys(bounds, wire(end))
+    reverse = {'createdFrom': '2026-12-09T02:00:00Z', 'createdTo': wire(start)}
+    await page_ids([3, 2], **bounds)
+    await page_ids([3, 2], **bounds, endInclusive='false')
+    closed = await page_ids([5, 4, 3, 2], **bounds, endInclusive='true')
+    assert closed['items'][0]['createdAt'] == wire(end)
+    await page_ids([7, 6, 5, 4], createdFrom=wire(end), createdTo=wire(end + timedelta(seconds=1)))
+    await page_ids([7, 6, 5, 4], createdFrom=wire(end), createdTo=wire(end + timedelta(seconds=1)),
+                   endInclusive='true')
+    await page_ids([5, 4], **point, endInclusive='true')
+    await page_ids([5, 4], **{**point, 'createdFrom': '2026-12-09T02:00:00Z'}, endInclusive='true')
+    await page_ids([], **dict.fromkeys(bounds, wire(end + 2 * tick)), endInclusive='true')
+    for flag in ({}, {'endInclusive': 'false'}):
+        await page_ids([], **point, **flag)
+        assert (await page_ids([], **reverse, **flag))['totalPages'] == 0
+    rejection(await http.get(listing, params={**reverse, 'endInclusive': 'true'}),
+              422, 'invalid_request', 'createdTo', 'invalid_time_range')
+    for flag in ({}, {'endInclusive': 'false'}, {'endInclusive': 'true'}):
+        await page_ids([7, 6, 5, 4], createdFrom=wire(end), **flag)
+        await page_ids([7, 6, 5, 4, 3, 2, 1], **flag)
+    await page_ids([3, 2, 1], createdTo=wire(end))
+    await page_ids([3, 2, 1], createdTo=wire(end), endInclusive='false')
+    await page_ids([5, 4, 3, 2, 1], createdTo='2026-12-09T02:00:00Z', endInclusive='true')
+    await page_ids([6, 5, 4, 3, 2], createdFrom=wire(start), createdTo=wire(end + tick), endInclusive='true')
+
+    for key, value in [('endInclusive', 'invalid'), ('createdTo', '2026-12-09T10:00:00'),
+                       ('createdTo', '2026-12-09T10:00:00.0000001+08:00'), ('createdTo', '')]:
+        rejection(await http.get(listing, params={key: value}), 422, 'invalid_request', key)
+    for order, expected in [('asc', [2, 3, 4, 5]), ('desc', [5, 4, 3, 2])]:
+        for page, row_id in enumerate(expected, 1):
+            result = data(await http.get(listing, params={**bounds, 'endInclusive': 'true',
+                                                        'targetKey': 'PW', 'sortOrder': order,
+                                                        'page': page, 'pageSize': 1}))
+            assert [item['id'] for item in result['items']] == [str(row_id)]
+            assert (result['total'], result['totalPages'], result['page'], result['pageSize']) == (4, 4, page, 1)
+
+    if model is Plan:
+        for flag in ({}, {'endInclusive': 'true'}):
+            await page_ids([3, 2], path=PLAN, **bounds, **flag)
+            await page_ids([], path=PLAN, **point, **flag)
+
+    def capture(execution):
+        compiled = execution.statement.compile(dialect=mysql_dialect())
+        if f'{model.__tablename__}.created_at >=' in str(compiled):
+            statements.append(compiled)
+
+    statements = []
+    event.listen(session, 'do_orm_execute', capture)
+    try:
+        for flag, operator, expected in [('false', '<', [5, 4, 3, 2]), ('true', '<=', [6, 5, 4, 3, 2])]:
+            statements.clear()
+            await page_ids(expected, createdFrom=wire(start), createdTo=wire(end + tick), endInclusive=flag)
+            assert len(statements) == 2 and 'count(' in str(statements[0]) and 'LIMIT' in str(statements[1])
+            for compiled in statements:
+                assert f'{model.__tablename__}.created_at {operator} %s' in str(compiled)
+                assert {start, end + tick} <= set(compiled.params.values())
+    finally:
+        event.remove(session, 'do_orm_execute', capture)
+
+    identity.role = 'operator'
+    app.state.role_api_permissions['operator'] = ()
+    rejection(await http.get(listing, params=point | {'endInclusive': 'true'}), 403, 'forbidden')
+
+    def unauthenticated():
+        raise HTTPException(status_code=401)
+
+    app.dependency_overrides[get_current_user] = unauthenticated
+    rejection(await http.get(listing, params=point | {'endInclusive': 'true'}), 401, 'unauthenticated')
 
 
 async def test_partial_writes_current_configuration_and_independent_times(client):
@@ -807,7 +904,16 @@ async def test_candidate_examples_match_registered_openapi_and_actual_responses(
     http, _, _, app = client
     candidate = repository_root(Path(__file__).resolve().parents[1]) / 'contracts/published/http-api/generic-task-workflow-v2'
     requests = json.loads((candidate / 'examples/requests.json').read_text())
-    schema = json.loads((candidate / 'openapi.json').read_text())
+    schema = json.loads((candidate / 'openapi-pw-time-ranges-r1.json').read_text())
+    for path in ('/api/v1/plans', '/api/v1/performances'):
+        [flag] = [p for p in schema['paths'][path]['get']['parameters'] if p['name'] == 'endInclusive']
+        assert flag['in'] == 'query' and flag['required'] is False and flag['description']
+        assert flag['schema']['type'] == 'boolean' and flag['schema']['default'] is False
+    prior_projection = json.loads(json.dumps(schema))
+    for path in ('/api/v1/plans', '/api/v1/performances'):
+        params = prior_projection['paths'][path]['get']['parameters']
+        params[:] = [p for p in params if p['name'] != 'endInclusive']
+    assert prior_projection == json.loads((candidate / 'openapi.json').read_text())
     assert len(schema['paths']) == 16
     runtime = app.openapi()
     for path, methods in schema['paths'].items():
@@ -817,6 +923,7 @@ async def test_candidate_examples_match_registered_openapi_and_actual_responses(
             assert operation['responses'] == current['responses']
             assert operation.get('requestBody') == current.get('requestBody')
             assert operation.get('security') == current.get('security')
+            assert operation.get('parameters') == current.get('parameters')
     for name, shape in schema['components']['schemas'].items():
         assert runtime['components']['schemas'][name] == shape
     results = {}

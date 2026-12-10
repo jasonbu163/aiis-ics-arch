@@ -32,7 +32,7 @@ Sign in with access to the relevant pages. Administrators can manage field defin
 | Configure Performance local fields | Performance Management sidebar → Local Field Management | Performance only |
 | Configure shared fields | Shared Field Management under either module | The same standalone page and configuration |
 
-Each list has a title and actions, a filter area, and a table with pagination. Filter by task number, target, production status, or creation time. The starting creation time is inclusive; the ending time is exclusive. Scroll horizontally for wide tables and drag header boundaries to resize columns. Each table's reset action changes a local display preference only. The title help explains the business time zone and time meanings.
+Each list has a title and actions, a filter area, and a table with pagination. Filter by task number, target, production status, or creation time. The creation time filter accepts either bound on its own. Results include the selected start and end times. Scroll horizontally for wide tables and drag header boundaries to resize columns. Each table's reset action changes a local display preference only. The title help explains the business time zone and time meanings.
 
 To create a Plan manually, select “New plan” on the Plan List, enter a task number and any editable values, and save. Open a row or select “Details” to inspect one record. Editing depends on the account, field scope, and edit switches. The Performance list has no manual creation button: the integration API creates or updates Performance. An authorized user may edit existing manual Performance fields and remarks.
 

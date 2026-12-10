@@ -22,7 +22,6 @@ export const useThemeStore = defineStore('theme', () => {
     '--bg-elevated': 'rgba(255, 255, 255, 0.9)',
     '--bg-overlay': 'rgba(255, 255, 255, 0.72)',
     '--bg-panel': 'rgba(255, 255, 255, 0.84)',
-    '--bg-glow': 'radial-gradient(circle at top left, rgba(94, 106, 210, 0.18), transparent 40%)',
     '--text-primary': '#14171f',
     '--text-secondary': '#4e5562',
     '--text-tertiary': '#707887',
@@ -31,16 +30,10 @@ export const useThemeStore = defineStore('theme', () => {
     '--border-primary': 'rgba(17, 24, 39, 0.08)',
     '--border-secondary': 'rgba(17, 24, 39, 0.05)',
     '--border-strong': 'rgba(17, 24, 39, 0.12)',
-    '--primary': '#5e6ad2',
-    '--primary-light': '#717dff',
-    '--primary-dark': '#4956bd',
-    '--primary-subtle': 'rgba(94, 106, 210, 0.12)',
     '--success': '#27a644',
     '--warning': '#d97706',
     '--danger': '#dc2626',
     '--info': '#4f46e5',
-    '--chart-area-strong': 'rgba(94, 106, 210, 0.28)',
-    '--chart-area-weak': 'rgba(94, 106, 210, 0.08)',
     '--shadow-sm': '0 1px 2px rgba(15, 23, 42, 0.05)',
     '--shadow-md': '0 18px 40px rgba(15, 23, 42, 0.06)',
     '--shadow-lg': '0 24px 60px rgba(15, 23, 42, 0.12)',
@@ -52,12 +45,10 @@ export const useThemeStore = defineStore('theme', () => {
     '--sidebar-bg': 'rgba(255, 255, 255, 0.76)',
     '--sidebar-text': '#5b6270',
     '--sidebar-active': '#202430',
-    '--sidebar-active-bg': 'rgba(17, 24, 39, 0.06)',
     '--header-bg': 'rgba(255, 255, 255, 0.68)',
     '--header-border': 'rgba(17, 24, 39, 0.07)',
     '--brand-logo-glow-light': 'rgba(255, 255, 255, 0.72)',
     '--brand-logo-glow-high-light': 'rgba(255, 255, 255, 0.92)',
-    '--brand-logo-glow-accent': 'rgba(94, 106, 210, 0.18)',
     '--brand-logo-glow-none': 'transparent',
     '--brand-logo-glow-display': 'none',
   }
@@ -69,7 +60,6 @@ export const useThemeStore = defineStore('theme', () => {
     '--bg-elevated': 'rgba(25, 26, 27, 0.88)',
     '--bg-overlay': 'rgba(15, 16, 17, 0.7)',
     '--bg-panel': 'rgba(15, 16, 17, 0.88)',
-    '--bg-glow': 'radial-gradient(circle at top left, rgba(113, 112, 255, 0.16), transparent 38%)',
     '--text-primary': '#f7f8f8',
     '--text-secondary': '#cfd4dc',
     '--text-tertiary': '#8a8f98',
@@ -78,16 +68,10 @@ export const useThemeStore = defineStore('theme', () => {
     '--border-primary': 'rgba(255, 255, 255, 0.08)',
     '--border-secondary': 'rgba(255, 255, 255, 0.05)',
     '--border-strong': 'rgba(255, 255, 255, 0.14)',
-    '--primary': '#7170ff',
-    '--primary-light': '#828fff',
-    '--primary-dark': '#5e6ad2',
-    '--primary-subtle': 'rgba(113, 112, 255, 0.14)',
     '--success': '#27a644',
     '--warning': '#d1a14a',
     '--danger': '#ef4444',
     '--info': '#7170ff',
-    '--chart-area-strong': 'rgba(113, 112, 255, 0.32)',
-    '--chart-area-weak': 'rgba(113, 112, 255, 0.1)',
     '--shadow-sm': '0 1px 2px rgba(0, 0, 0, 0.3)',
     '--shadow-md': '0 18px 48px rgba(0, 0, 0, 0.32)',
     '--shadow-lg': '0 32px 80px rgba(0, 0, 0, 0.42)',
@@ -99,12 +83,10 @@ export const useThemeStore = defineStore('theme', () => {
     '--sidebar-bg': 'rgba(15, 16, 17, 0.82)',
     '--sidebar-text': '#8a8f98',
     '--sidebar-active': '#f7f8f8',
-    '--sidebar-active-bg': 'rgba(255, 255, 255, 0.05)',
     '--header-bg': 'rgba(15, 16, 17, 0.68)',
     '--header-border': 'rgba(255, 255, 255, 0.06)',
     '--brand-logo-glow-light': 'rgba(255, 255, 255, 0.64)',
     '--brand-logo-glow-high-light': 'rgba(255, 255, 255, 0.92)',
-    '--brand-logo-glow-accent': 'rgba(113, 112, 255, 0.16)',
     '--brand-logo-glow-none': 'transparent',
     '--brand-logo-glow-display': 'grid',
   }
@@ -144,7 +126,8 @@ export const useThemeStore = defineStore('theme', () => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
     mediaQuery.addEventListener('change', (e) => {
       if (!localStorage.getItem('theme')) {
-        setTheme(e.matches)
+        isDark.value = e.matches
+        applyTheme(e.matches)
       }
     })
   }

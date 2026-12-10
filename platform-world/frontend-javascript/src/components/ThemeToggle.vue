@@ -7,22 +7,24 @@
     - 平滑过渡动画
 -->
 <template>
-  <div
+  <button
+    type="button"
     class="theme-toggle"
     :class="{ 'is-dark': isDark }"
+    :aria-label="$t('common.darkTheme')"
+    :aria-pressed="isDark"
     @click="toggleTheme"
     :title="isDark ? $t('common.switchToLight') : $t('common.switchToDark')"
   >
-    <el-icon :size="20">
-      <Moon />
-    </el-icon>
-  </div>
+    <span aria-hidden="true" class="pw-icon" :style="{ fontSize: (20) + 'px' }">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20.4 15.4A8.5 8.5 0 0 1 8.6 3.6a8.6 8.6 0 1 0 11.8 11.8Z" /></svg>
+    </span>
+  </button>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 import { useThemeStore } from '@/store/theme'
-import { Moon } from '@element-plus/icons-vue'
 
 const themeStore = useThemeStore()
 const isDark = computed(() => themeStore.isDark)
@@ -37,7 +39,9 @@ const toggleTheme = () => {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   width: 44px;
+  padding: 0;
   height: 44px;
   border: 1px solid var(--border-primary);
   border-radius: 999px;
@@ -58,12 +62,21 @@ const toggleTheme = () => {
 .theme-toggle.is-dark {
   background: var(--primary);
   border-color: var(--primary);
-  color: var(--text-primary);
+  color: var(--primary-on-solid);
 }
 
 .theme-toggle.is-dark:hover {
   background: var(--primary-light);
   border-color: var(--primary-light);
-  color: var(--text-primary);
+  color: var(--primary-on-solid);
+}
+.theme-toggle.is-dark:active {
+  background: var(--primary-dark);
+  border-color: var(--primary-dark);
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
 }
 </style>

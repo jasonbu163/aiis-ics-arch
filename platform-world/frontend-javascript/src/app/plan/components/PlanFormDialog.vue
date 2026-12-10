@@ -7,188 +7,165 @@
     - 计划状态下的只读控制
 -->
 <template>
-  <el-dialog
-    v-model="visible"
-    :title="title"
-    width="900px"
-    @close="handleClose"
-    destroy-on-close
-    class="standard-form-dialog plan-dialog"
-    modal-class="plan-dialog-mask"
-  >
-    <el-form
-      ref="formRef"
-      :model="form"
-      :rules="computedRules"
-      label-position="top"
-      class="standard-dialog-form plan-form"
-      :disabled="isReadOnly"
-      :hide-required-asterisk="isReadOnly"
-    >
+  <a-modal :title="title" width="900px" destroy-on-close class="standard-form-dialog plan-dialog" :open="visible" mask-closable wrap-class-name="plan-dialog-mask" @cancel="visible = false; handleClose()">
+    <a-form ref="formRef" :model="form" :rules="computedRules" class="standard-dialog-form plan-form" :disabled="isReadOnly" layout="vertical" :hide-required-mark="isReadOnly">
       <section class="dialog-section">
         <h3 class="dialog-section__title">{{ $t('plan.basicInfo') }}</h3>
-        <el-row :gutter="24">
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.coilNo')" prop="coilNo">
-              <el-input v-model="form.coilNo" :placeholder="$t('plan.rules.coilNoRequired')">
-                <template #prefix><el-icon><Tickets /></el-icon></template>
-              </el-input>
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.steelGrade')" prop="grade">
-              <el-input v-model="form.grade" :placeholder="$t('plan.rules.gradeRequired')">
-                <template #prefix><el-icon><PriceTag /></el-icon></template>
-              </el-input>
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.materialStatus')" prop="materialStatus">
-              <el-select v-model="form.materialStatus" :placeholder="$t('plan.rules.materialStatusRequired')" style="width: 100%">
-                <el-option :label="$t('plan.materialStatusMap.degreasing')" value="degreasing" />
-                <el-option :label="$t('plan.materialStatusMap.annealing')" value="annealing" />
-                <el-option :label="$t('plan.materialStatusMap.tension')" value="tension" />
-                <el-option :label="$t('plan.materialStatusMap.special')" value="special" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="24">
-          <el-col :span="12">
-            <el-form-item :label="$t('plan.spec')" prop="spec">
-              <el-input v-model="form.spec" :placeholder="$t('plan.specPlaceholder')">
+        <a-row :gutter="24">
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.coilNo')" name="coilNo">
+              <a-input :placeholder="$t('plan.rules.coilNoRequired')" v-model:value="form.coilNo">
+                <template #prefix><span class="pw-icon"><Tickets /></span></template>
+              </a-input>
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.steelGrade')" name="grade">
+              <a-input :placeholder="$t('plan.rules.gradeRequired')" v-model:value="form.grade">
+                <template #prefix><span class="pw-icon"><PriceTag /></span></template>
+              </a-input>
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.materialStatus')" name="materialStatus">
+              <a-select :placeholder="$t('plan.rules.materialStatusRequired')" style="width: 100%" v-model:value="form.materialStatus">
+                <a-select-option value="degreasing">{{ $t('plan.materialStatusMap.degreasing') }}</a-select-option>
+                <a-select-option value="annealing">{{ $t('plan.materialStatusMap.annealing') }}</a-select-option>
+                <a-select-option value="tension">{{ $t('plan.materialStatusMap.tension') }}</a-select-option>
+                <a-select-option value="special">{{ $t('plan.materialStatusMap.special') }}</a-select-option>
+              </a-select>
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-row :gutter="24">
+          <a-col :span="12">
+            <a-form-item :label="$t('plan.spec')" name="spec">
+              <a-input :placeholder="$t('plan.specPlaceholder')" v-model:value="form.spec">
                 <template #prefix>
-                  <el-icon><Grid /></el-icon>
+                  <span class="pw-icon"><Grid /></span>
                 </template>
-              </el-input>
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="$t('plan.weight') + ' (' + $t('common.unit.ton') + ')'" prop="weight">
-              <el-input-number v-model="form.weight" :min="0" :precision="3" :step="0.1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
+              </a-input>
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item :label="$t('plan.weight') + ' (' + $t('common.unit.ton') + ')'" name="weight">
+              <a-input-number :min="0" :precision="3" :step="0.1" style="width: 100%" v-model:value="form.weight" />
+            </a-form-item>
+          </a-col>
+        </a-row>
       </section>
 
       <section class="dialog-section">
         <h3 class="dialog-section__title">{{ $t('plan.sizeParams') }}</h3>
-        <el-row :gutter="24">
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.width') + ' (' + $t('common.unit.mm') + ')'" prop="width">
-              <el-input-number v-model="form.width" :min="0" :precision="2" :step="1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.thickness') + ' (' + $t('common.unit.mm') + ')'" prop="thickness">
-              <el-input-number v-model="form.thickness" :min="0" :precision="2" :step="0.1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.planForm.density')" prop="density">
-              <el-input-number v-model="form.density" :min="0" :precision="2" :step="0.1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="24">
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.planForm.entryLength')" prop="entryLength">
-              <el-input-number v-model="form.entryLength" :min="0" :precision="2" :step="1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
+        <a-row :gutter="24">
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.width') + ' (' + $t('common.unit.mm') + ')'" name="width">
+              <a-input-number :min="0" :precision="2" :step="1" style="width: 100%" v-model:value="form.width" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.thickness') + ' (' + $t('common.unit.mm') + ')'" name="thickness">
+              <a-input-number :min="0" :precision="2" :step="0.1" style="width: 100%" v-model:value="form.thickness" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.planForm.density')" name="density">
+              <a-input-number :min="0" :precision="2" :step="0.1" style="width: 100%" v-model:value="form.density" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-row :gutter="24">
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.planForm.entryLength')" name="entryLength">
+              <a-input-number :min="0" :precision="2" :step="1" style="width: 100%" v-model:value="form.entryLength" />
+            </a-form-item>
+          </a-col>
+        </a-row>
       </section>
 
       <section class="dialog-section">
         <h3 class="dialog-section__title">{{ $t('plan.planForm.tensionGiven') }}</h3>
-        <el-row :gutter="24">
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.planForm.uncoiler1Tension')" prop="uncoiler1Tension">
-              <el-input-number v-model="form.uncoiler1Tension" :min="0" :precision="2" :step="1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.planForm.exitTension')" prop="exitTension">
-              <el-input-number v-model="form.exitTension" :min="0" :precision="2" :step="1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.planForm.process1Tension')" prop="process1Tension">
-              <el-input-number v-model="form.process1Tension" :min="0" :precision="2" :step="1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="24">
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.planForm.entryLoopTension')" prop="entryLoopTension">
-              <el-input-number v-model="form.entryLoopTension" :min="0" :precision="2" :step="1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="8">
-            <el-form-item :label="$t('plan.planForm.exitLoopTension')" prop="exitLoopTension">
-              <el-input-number v-model="form.exitLoopTension" :min="0" :precision="2" :step="1" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
+        <a-row :gutter="24">
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.planForm.uncoiler1Tension')" name="uncoiler1Tension">
+              <a-input-number :min="0" :precision="2" :step="1" style="width: 100%" v-model:value="form.uncoiler1Tension" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.planForm.exitTension')" name="exitTension">
+              <a-input-number :min="0" :precision="2" :step="1" style="width: 100%" v-model:value="form.exitTension" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.planForm.process1Tension')" name="process1Tension">
+              <a-input-number :min="0" :precision="2" :step="1" style="width: 100%" v-model:value="form.process1Tension" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-row :gutter="24">
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.planForm.entryLoopTension')" name="entryLoopTension">
+              <a-input-number :min="0" :precision="2" :step="1" style="width: 100%" v-model:value="form.entryLoopTension" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="8">
+            <a-form-item :label="$t('plan.planForm.exitLoopTension')" name="exitLoopTension">
+              <a-input-number :min="0" :precision="2" :step="1" style="width: 100%" v-model:value="form.exitLoopTension" />
+            </a-form-item>
+          </a-col>
+        </a-row>
       </section>
 
       <section class="dialog-section">
         <h3 class="dialog-section__title">{{ $t('plan.planForm.unitTension') }}</h3>
-        <el-row :gutter="24">
-          <el-col :span="12">
-            <el-form-item :label="$t('plan.planForm.entryUnitTension')" prop="entryUnitTension">
-              <el-input-number v-model="form.entryUnitTension" :min="0" :precision="4" :step="0.01" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="$t('plan.planForm.entryLoopUnitTension')" prop="entryLoopUnitTension">
-              <el-input-number v-model="form.entryLoopUnitTension" :min="0" :precision="4" :step="0.01" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="24">
-          <el-col :span="12">
-            <el-form-item :label="$t('plan.planForm.processUnitTension')" prop="processUnitTension">
-              <el-input-number v-model="form.processUnitTension" :min="0" :precision="4" :step="0.01" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="$t('plan.planForm.exitLoopUnitTension')" prop="exitLoopUnitTension">
-              <el-input-number v-model="form.exitLoopUnitTension" :min="0" :precision="4" :step="0.01" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="24">
-          <el-col :span="12">
-            <el-form-item :label="$t('plan.planForm.exitUnitTension')" prop="exitUnitTension">
-              <el-input-number v-model="form.exitUnitTension" :min="0" :precision="4" :step="0.01" style="width: 100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
+        <a-row :gutter="24">
+          <a-col :span="12">
+            <a-form-item :label="$t('plan.planForm.entryUnitTension')" name="entryUnitTension">
+              <a-input-number :min="0" :precision="4" :step="0.01" style="width: 100%" v-model:value="form.entryUnitTension" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item :label="$t('plan.planForm.entryLoopUnitTension')" name="entryLoopUnitTension">
+              <a-input-number :min="0" :precision="4" :step="0.01" style="width: 100%" v-model:value="form.entryLoopUnitTension" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-row :gutter="24">
+          <a-col :span="12">
+            <a-form-item :label="$t('plan.planForm.processUnitTension')" name="processUnitTension">
+              <a-input-number :min="0" :precision="4" :step="0.01" style="width: 100%" v-model:value="form.processUnitTension" />
+            </a-form-item>
+          </a-col>
+          <a-col :span="12">
+            <a-form-item :label="$t('plan.planForm.exitLoopUnitTension')" name="exitLoopUnitTension">
+              <a-input-number :min="0" :precision="4" :step="0.01" style="width: 100%" v-model:value="form.exitLoopUnitTension" />
+            </a-form-item>
+          </a-col>
+        </a-row>
+        <a-row :gutter="24">
+          <a-col :span="12">
+            <a-form-item :label="$t('plan.planForm.exitUnitTension')" name="exitUnitTension">
+              <a-input-number :min="0" :precision="4" :step="0.01" style="width: 100%" v-model:value="form.exitUnitTension" />
+            </a-form-item>
+          </a-col>
+        </a-row>
       </section>
 
       <section class="dialog-section">
         <h3 class="dialog-section__title">{{ $t('plan.otherInfo') }}</h3>
-        <el-row>
-          <el-col :span="24">
-            <el-form-item :label="$t('plan.remark')" prop="remark">
-              <el-input
-                v-model="form.remark"
-                type="textarea"
-                :rows="3"
-                :placeholder="$t('plan.remark')"
-                show-word-limit
-                maxlength="500"
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
+        <a-row>
+          <a-col :span="24">
+            <a-form-item :label="$t('plan.remark')" name="remark">
+              <a-textarea :rows="3" :placeholder="$t('plan.remark')" maxlength="500" v-model:value="form.remark" show-count />
+            </a-form-item>
+          </a-col>
+        </a-row>
       </section>
-    </el-form>
+    </a-form>
     <template #footer>
       <div class="vibe-dialog-footer">
         <ActionButton @click="visible = false">
-          <el-icon><Close /></el-icon>
+          <span class="pw-icon"><Close /></span>
           {{ $t('common.cancel') }}
         </ActionButton>
         <ActionButton
@@ -197,25 +174,19 @@
           @click="handleSubmit"
           :loading="submitLoading"
         >
-          <el-icon><Check /></el-icon>
+          <span class="pw-icon"><Check /></span>
           {{ $t('common.save') }}
         </ActionButton>
       </div>
     </template>
-  </el-dialog>
+  </a-modal>
 </template>
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
-import {
-  Tickets,
-  PriceTag,
-  Grid,
-  Close,
-  Check
-} from '@element-plus/icons-vue'
+import { notify } from '@/components/common/pwFeedback'
+import { ProfileOutlined as Tickets, TagOutlined as PriceTag, AppstoreOutlined as Grid, CloseOutlined as Close, CheckOutlined as Check } from '@ant-design/icons-vue'
 import { createPlan, updatePlan } from '@/app/plan/api'
 import ActionButton from '@/components/common/ActionButton.vue'
 
@@ -367,51 +338,48 @@ const handleClose = () => {
 }
 
 const handleSubmit = async () => {
-  if (!formRef.value) return
-
-  await formRef.value.validate(async (valid) => {
-    if (valid) {
-      submitLoading.value = true
-      try {
-        const submitData = {
-          coilNo: form.coilNo.trim(),
-          grade: form.grade.trim(),
-          spec: form.spec.trim(),
-          weight: stringifyPlanNumber(form.weight),
-          thickness: stringifyPlanNumber(form.thickness),
-          width: stringifyPlanNumber(form.width),
-          materialStatus: form.materialStatus,
-          density: stringifyPlanNumber(form.density),
-          entryLength: stringifyPlanNumber(form.entryLength),
-          uncoiler1Tension: stringifyPlanNumber(form.uncoiler1Tension),
-          exitTension: stringifyPlanNumber(form.exitTension),
-          process1Tension: stringifyPlanNumber(form.process1Tension),
-          entryLoopTension: stringifyPlanNumber(form.entryLoopTension),
-          exitLoopTension: stringifyPlanNumber(form.exitLoopTension),
-          entryUnitTension: stringifyPlanNumber(form.entryUnitTension),
-          entryLoopUnitTension: stringifyPlanNumber(form.entryLoopUnitTension),
-          processUnitTension: stringifyPlanNumber(form.processUnitTension),
-          exitLoopUnitTension: stringifyPlanNumber(form.exitLoopUnitTension),
-          exitUnitTension: stringifyPlanNumber(form.exitUnitTension),
-          remark: form.remark?.trim() || undefined
-        }
-
-        if (form.id) {
-          await updatePlan(form.id, submitData)
-        } else {
-          await createPlan(submitData)
-        }
-
-        ElMessage.success(t('plan.messages.saveSuccess'))
-        visible.value = false
-        emit('success')
-      } catch (error) {
-        ElMessage.error(getErrorMessage(error, t('plan.messages.saveError')))
-      } finally {
-        submitLoading.value = false
-      }
+  if (!visible.value || !formRef.value || submitLoading.value) return
+  submitLoading.value = true
+  try {
+    const valid = await formRef.value.validate().then(() => true, () => false)
+    if (!valid) return
+    const submitData = {
+      coilNo: form.coilNo.trim(),
+      grade: form.grade.trim(),
+      spec: form.spec.trim(),
+      weight: stringifyPlanNumber(form.weight),
+      thickness: stringifyPlanNumber(form.thickness),
+      width: stringifyPlanNumber(form.width),
+      materialStatus: form.materialStatus,
+      density: stringifyPlanNumber(form.density),
+      entryLength: stringifyPlanNumber(form.entryLength),
+      uncoiler1Tension: stringifyPlanNumber(form.uncoiler1Tension),
+      exitTension: stringifyPlanNumber(form.exitTension),
+      process1Tension: stringifyPlanNumber(form.process1Tension),
+      entryLoopTension: stringifyPlanNumber(form.entryLoopTension),
+      exitLoopTension: stringifyPlanNumber(form.exitLoopTension),
+      entryUnitTension: stringifyPlanNumber(form.entryUnitTension),
+      entryLoopUnitTension: stringifyPlanNumber(form.entryLoopUnitTension),
+      processUnitTension: stringifyPlanNumber(form.processUnitTension),
+      exitLoopUnitTension: stringifyPlanNumber(form.exitLoopUnitTension),
+      exitUnitTension: stringifyPlanNumber(form.exitUnitTension),
+      remark: form.remark?.trim() || undefined
     }
-  })
+
+    if (form.id) {
+      await updatePlan(form.id, submitData)
+    } else {
+      await createPlan(submitData)
+    }
+
+    notify.success(t('plan.messages.saveSuccess'))
+    visible.value = false
+    emit('success')
+  } catch (error) {
+    notify.error(getErrorMessage(error, t('plan.messages.saveError')))
+  } finally {
+    submitLoading.value = false
+  }
 }
 
 defineExpose({
@@ -424,19 +392,19 @@ defineExpose({
   gap: 28px;
 }
 
-.plan-form :deep(.el-row) {
+.plan-form :deep(.ant-row) {
   row-gap: 18px;
 }
 
-.plan-form :deep(.el-row + .el-row) {
+.plan-form :deep(.ant-row + .ant-row) {
   margin-top: 18px;
 }
 
-.plan-form :deep(.el-form-item) {
+.plan-form :deep(.ant-form-item) {
   margin-bottom: 0;
 }
 
-.plan-form :deep(.el-form-item__label) {
+.plan-form :deep(.ant-form-item-label) {
   height: auto;
   margin-bottom: 8px;
   padding: 0;
@@ -446,63 +414,63 @@ defineExpose({
   line-height: 1.35;
 }
 
-.plan-form :deep(.el-input__prefix) {
+.plan-form :deep(.ant-input-prefix) {
   color: var(--text-secondary);
 }
 
-.plan-form :deep(.el-input__wrapper),
-.plan-form :deep(.el-select__wrapper),
-.plan-form :deep(.el-input-number .el-input__wrapper),
-.plan-form :deep(.el-textarea__inner) {
+.plan-form :deep(.ant-input-affix-wrapper),
+.plan-form :deep(.ant-select-selector),
+.plan-form :deep(.ant-input-number .ant-input-affix-wrapper),
+.plan-form :deep(.ant-input) {
   min-height: 42px;
   background: var(--table-fixed-bg);
   border-radius: 10px;
   box-shadow: 0 0 0 1px var(--border-secondary) inset;
 }
 
-.plan-form :deep(.el-input-number) {
+.plan-form :deep(.ant-input-number) {
   width: 100%;
 }
 
-.plan-form :deep(.el-input-number .el-input__inner) {
+.plan-form :deep(.ant-input-number .ant-input) {
   text-align: left;
 }
 
-.plan-form :deep(.el-input__wrapper:hover),
-.plan-form :deep(.el-select__wrapper:hover),
-.plan-form :deep(.el-input-number .el-input__wrapper:hover),
-.plan-form :deep(.el-textarea__inner:hover) {
+.plan-form :deep(.ant-input-affix-wrapper:hover),
+.plan-form :deep(.ant-select-selector:hover),
+.plan-form :deep(.ant-input-number .ant-input-affix-wrapper:hover),
+.plan-form :deep(.ant-input:hover) {
   box-shadow: 0 0 0 1px var(--border-primary) inset;
 }
 
-.plan-form :deep(.el-input.is-disabled .el-input__wrapper),
-.plan-form :deep(.el-input-number.is-disabled .el-input__wrapper),
-.plan-form :deep(.el-select__wrapper.is-disabled),
-.plan-form :deep(.el-textarea.is-disabled .el-textarea__inner) {
+.plan-form :deep(.ant-input.is-disabled .ant-input-affix-wrapper),
+.plan-form :deep(.ant-input-number.is-disabled .ant-input-affix-wrapper),
+.plan-form :deep(.ant-select-selector.is-disabled),
+.plan-form :deep(.ant-textarea.is-disabled .ant-input) {
   background: var(--bg-primary);
   box-shadow: 0 0 0 1px var(--border-secondary) inset;
 }
 
-.plan-form :deep(.el-input.is-disabled .el-input__inner),
-.plan-form :deep(.el-input-number.is-disabled .el-input__inner),
-.plan-form :deep(.el-select__wrapper.is-disabled .el-select__placeholder),
-.plan-form :deep(.el-textarea.is-disabled .el-textarea__inner) {
+.plan-form :deep(.ant-input.is-disabled .ant-input),
+.plan-form :deep(.ant-input-number.is-disabled .ant-input),
+.plan-form :deep(.ant-select-selector.is-disabled .ant-select-placeholder),
+.plan-form :deep(.ant-textarea.is-disabled .ant-input) {
   color: var(--text-secondary);
   -webkit-text-fill-color: var(--text-secondary);
 }
 
-.plan-form :deep(.el-input-number.is-disabled .el-input-number__decrease),
-.plan-form :deep(.el-input-number.is-disabled .el-input-number__increase) {
+.plan-form :deep(.ant-input-number.is-disabled .ant-input-number-decrease),
+.plan-form :deep(.ant-input-number.is-disabled .ant-input-number-increase) {
   display: none;
 }
 
-:global(.plan-dialog .el-dialog__body) {
+:global(.plan-dialog .ant-modal-body) {
   max-height: 66vh;
   overflow-y: auto;
 }
 
 :global(.plan-dialog-mask) {
-  background-color: var(--el-mask-color);
+  background-color: var(--pw-mask-color);
 }
 
 @media (max-width: 960px) {

@@ -154,7 +154,9 @@ async def latest_browse(plc_id: str | None = Query(None, alias='plcId'),
 async def history(start: str | None = Query(None, alias='from'), end: str | None = Query(None, alias='to'),
                   plc_id: str | None = Query(None, alias='plcId'),
                   db_number: int | None = Query(None, alias='dbNumber', ge=1, le=65535), page: int = Query(1, ge=1),
-                  page_size: int = Query(50, alias='pageSize', ge=1, le=100)):
+                  page_size: int = Query(50, alias='pageSize', ge=1, le=100),
+                  end_inclusive: bool = Query(False, alias='endInclusive',
+                                              description='Include the exact to instant in the time filter.')):
     profile = get_profile()
     if plc_id is not None:
         identifier(plc_id)
@@ -162,7 +164,8 @@ async def history(start: str | None = Query(None, alias='from'), end: str | None
     end_time = parse_time(end) if end is not None else None
     db = await get_db_session()
     try:
-        return success(await service.history(db, profile, plc_id, db_number, start_time, end_time, page, page_size))
+        return success(await service.history(db, profile, plc_id, db_number, start_time, end_time,
+                                             page, page_size, end_inclusive=end_inclusive))
     finally:
         await db.close()
 

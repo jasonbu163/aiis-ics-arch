@@ -10,25 +10,25 @@
     <div class="production-status">
       <div class="status-item">
         <div class="status-icon-wrapper active">
-          <el-icon :size="28"><VideoPlay /></el-icon>
+          <span class="pw-icon" :style="{ fontSize: (28) + 'px' }"><VideoPlay /></span>
         </div>
         <div class="status-content">
           <div class="status-label">{{ $t('dashboard.productionStatus.onlineCoil') }}</div>
           <div class="status-value">{{ productionStatus.onlineCoil?.id || '-' }}</div>
-          <el-tag type="success" size="small">{{ $t('dashboard.productionStatus.producing') }}</el-tag>
+          <a-tag color="success">{{ $t('dashboard.productionStatus.producing') }}</a-tag>
         </div>
         <div class="status-progress">
-          <el-progress type="circle" :percentage="productionStatus.onlineCoil?.progress || 0" :width="56" />
+          <a-progress type="circle" :width="56" :percent="productionStatus.onlineCoil?.progress || 0" />
         </div>
       </div>
       <div class="status-item">
         <div class="status-icon-wrapper pending">
-          <el-icon :size="28"><Clock /></el-icon>
+          <span class="pw-icon" :style="{ fontSize: (28) + 'px' }"><Clock /></span>
         </div>
         <div class="status-content">
           <div class="status-label">{{ $t('dashboard.productionStatus.readyCoil') }}</div>
           <div class="status-value">{{ productionStatus.readyCoil?.id || '-' }}</div>
-          <el-tag type="warning" size="small">{{ $t('dashboard.productionStatus.waiting') }}</el-tag>
+          <a-tag color="warning">{{ $t('dashboard.productionStatus.waiting') }}</a-tag>
         </div>
         <div class="status-info">
           <div class="info-item">
@@ -43,24 +43,24 @@
       </div>
       <div class="status-item">
         <div class="status-icon-wrapper info">
-          <el-icon :size="28"><Connection /></el-icon>
+          <span class="pw-icon" :style="{ fontSize: (28) + 'px' }"><Connection /></span>
         </div>
         <div class="status-content">
           <div class="status-label">{{ $t('dashboard.productionStatus.currentSpeed') }}</div>
           <div class="status-value">{{ productionStatus.currentSpeed || 0 }} m/{{ $t('common.unit.min') }}</div>
-          <el-progress :percentage="Math.min((productionStatus.currentSpeed || 0) / 20 * 100, 100)" :show-text="false" />
+          <a-progress :percent="Math.min((productionStatus.currentSpeed || 0) / 20 * 100, 100)" :show-info="false" />
         </div>
       </div>
       <div class="status-item">
         <div class="status-icon-wrapper info">
-          <el-icon :size="28"><Odometer /></el-icon>
+          <span class="pw-icon" :style="{ fontSize: (28) + 'px' }"><Odometer /></span>
         </div>
         <div class="status-content">
           <div class="status-label">{{ $t('dashboard.productionStatus.furnaceTemp') }}</div>
           <div class="status-value">{{ productionStatus.furnaceTemp || 0 }} ℃</div>
-          <el-tag :type="productionStatus.furnaceTemp > 950 ? 'danger' : 'success'" size="small">
+          <a-tag :color="productionStatus.furnaceTemp > 950 ? 'error' : 'success'">
             {{ productionStatus.furnaceTemp > 950 ? $t('dashboard.productionStatus.high') : $t('dashboard.productionStatus.normal') }}
-          </el-tag>
+          </a-tag>
         </div>
       </div>
     </div>

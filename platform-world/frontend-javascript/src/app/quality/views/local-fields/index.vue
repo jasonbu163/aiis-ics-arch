@@ -4,59 +4,55 @@
     <BaseCard :title="label('title')" class="quality-field-card">
       <template #actions>
         <div class="table-actions">
-          <ActionButton variant="primary" :disabled="!config || loading || config.definitions.length >= 100" @click="open('new')">
+          <ActionButton variant="primary" :disabled="!config || loading || config.definitions.length >= 100" @click="open('new', undefined, $event)">
             {{ label('add') }}
           </ActionButton>
-          <el-tooltip :content="label('resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
-            <ActionButton @click="columns.reset">{{ label('resetWidths') }}</ActionButton>
-          </el-tooltip>
           <ActionButton :loading="loading" @click="load">{{ label('refresh') }}</ActionButton>
         </div>
       </template>
       <div class="filter-section">
-        <el-form label-position="top" class="filter-form" @submit.prevent="search">
-          <el-form-item :label="label('keyword')"><el-input v-model="keywords" clearable /></el-form-item>
-          <el-form-item :label="label('enabled')">
-            <el-select v-model="enabled" clearable>
-              <el-option value="yes" :label="label('on')" />
-              <el-option value="no" :label="label('off')" />
-            </el-select>
-          </el-form-item>
-          <div class="filter-actions">
-            <ActionButton variant="primary" native-type="submit">{{ $t('common.search') }}</ActionButton>
-            <ActionButton @click="resetFilters">{{ $t('common.reset') }}</ActionButton>
+        <a-form class="filter-form pw-card-tools" @submit.prevent="search" layout="vertical">
+          <a-form-item :label="label('keyword')"><a-input v-model:value="keywords" allow-clear /></a-form-item>
+          <a-form-item :label="label('enabled')">
+            <a-select v-model:value="enabled" allow-clear>
+              <a-select-option value="yes">{{ label('on') }}</a-select-option>
+              <a-select-option value="no">{{ label('off') }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <div class="filter-actions pw-card-tool-field">
+            <div class="table-actions">
+              <ActionButton variant="primary" native-type="submit">{{ $t('common.search') }}</ActionButton>
+              <ActionButton @click="resetFilters">{{ $t('common.reset') }}</ActionButton>
+            </div>
           </div>
-        </el-form>
+        </a-form>
       </div>
-      <div class="table-scroll">
-        <el-alert v-if="loadError" type="error" :title="loadError" :closable="false" role="alert" />
-        <el-table v-else :key="columns.version.value" v-loading="loading" :data="visibleRows" row-key="name"
-          stripe border class="vibe-table" :empty-text="label('empty')" @header-dragend="columns.onHeaderDragEnd">
-          <el-table-column v-for="key in fieldColumns" :key="key" :prop="key" :label="label(key)"
-            :width="flexibleColumns.has(key) ? undefined : columns.widths[key]"
-            :min-width="flexibleColumns.has(key) ? columns.widths[key] : 90" show-overflow-tooltip>
-            <template #default="{ row }">{{ columnValue(row, key) }}</template>
-          </el-table-column>
-          <TableActionColumn :label="label('actions')">
-            <template #default="{ row }">
+      <div class="pw-list-panel" style="--pw-list-inset: var(--quality-inset)">
+        <div class="pw-list-toolbar">
+          <a-tooltip placement="top" :trigger="['hover', 'focus']" :title="label('resetWidthsHint')">
+            <ActionButton size="small" @click="columns.reset">{{ label('resetWidths') }}</ActionButton>
+          </a-tooltip>
+        </div>
+        <a-alert v-if="loadError" type="error" :closable="false" role="alert" :message="loadError" />
+        <a-table ref="tableRef" v-else :key="columns.version.value" row-key="name" class="vibe-table pw-table-striped pw-list-table" :data-source="visibleRows" bordered :locale="{ emptyText: label('empty') }" :scroll="{ x: tableWidth }" :loading="loading" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+          <a-table-column v-for="key in fieldColumns" :key="key" :width="columnWidth(key)" :min-width="90" :title="label(key)" :data-index="key" :ellipsis="true" :resizable="true">
+            <template #default="{ record: row }">{{ columnValue(row, key) }}</template>
+          </a-table-column>
+          <a-table-column :title="label('actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+            <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
               <div class="row-actions">
-                <ActionButton variant="row" @click="open('view', row)">{{ label('view') }}</ActionButton>
-                <ActionButton variant="row" @click="open('edit', row)">{{ label('edit') }}</ActionButton>
+                <ActionButton variant="secondary" size="small" @click="open('view', row, $event)">{{ label('view') }}</ActionButton>
+                <ActionButton variant="row" @click="open('edit', row, $event)">{{ label('edit') }}</ActionButton>
               </div>
-            </template>
-          </TableActionColumn>
-        </el-table>
-      </div>
-      <div class="pagination-scroll">
-        <el-pagination v-model:current-page="page" :page-size="pageSize" :page-sizes="[10, 20, 50, 100]"
-          layout="total, sizes, prev, pager, next" :total="filtered.length" @update:page-size="changePageSize" />
+            </div></template>
+          </a-table-column>
+        </a-table>
+        <PwPagination v-model:current-page="page" :page-size="pageSize" :page-sizes="[10, 20, 50, 100]" :total="filtered.length" @update:page-size="changePageSize" :show-size-changer="true" :show-quick-jumper="false" />
       </div>
     </BaseCard>
 
-    <el-dialog v-model="dialog" class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 24px))" align-center
-      :title="label(mode === 'new' ? 'add' : mode)" :show-close="false"
-      :close-on-press-escape="!saving" :close-on-click-modal="false">
-      <el-alert v-if="saveError" class="field-feedback" type="error" :title="saveError" :closable="false" role="alert" />
+    <a-modal class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 24px))" :title="label(mode === 'new' ? 'add' : mode)" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="!saving && (dialog = false)" :after-close="restoreDialogFocus">
+      <a-alert v-if="saveError" class="field-feedback" type="error" :closable="false" role="alert" :message="saveError" />
       <div v-if="conflicted" class="field-feedback">
         <ActionButton :loading="loading" @click="reloadForConflict">{{ label('reloadConflict') }}</ActionButton>
       </div>
@@ -64,9 +60,9 @@
         <p>{{ label('reviewConflict') }}</p>
         <pre>{{ review }}</pre>
       </div>
-      <el-form v-if="draft" id="quality-local-field-form" label-position="top" @submit.prevent="submit">
+      <a-form v-if="draft" id="quality-local-field-form" @submit.prevent="submit" layout="vertical">
         <QualityFieldForm v-model="draft" :is-new="mode === 'new'" :readonly="mode === 'view'" :disabled="saving" />
-      </el-form>
+      </a-form>
       <template #footer>
         <div class="core-dialog-footer">
           <ActionButton :disabled="saving" @click="dialog = false">{{ label(mode === 'view' ? 'close' : 'cancel') }}</ActionButton>
@@ -74,17 +70,21 @@
             :disabled="conflicted || loading" :loading="saving">{{ label('save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </div>
 </template>
 
 <script setup>
+import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, onMounted, ref, watch } from 'vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
 import BaseCard from '@/components/common/BaseCard.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { getQualityFieldConfig, saveQualityFieldConfig } from '../../api'
 import QualityFieldForm from '../../components/QualityFieldForm.vue'
 
@@ -107,11 +107,14 @@ const activeEnabled = ref('')
 const page = ref(1)
 const pageSize = ref(20)
 const fieldColumns = ['name', 'labelZh', 'labelEn', 'type', 'unit', 'linkText', 'enabled', 'visible', 'editable', 'order']
-const flexibleColumns = new Set(['labelZh', 'labelEn'])
+const flexibleColumns = ['labelZh', 'labelEn']
 const columns = useTableColumnWidths('quality.local-fields', Object.fromEntries(fieldColumns.map(key => [key, {
   width: ['name', 'labelZh', 'labelEn', 'linkText'].includes(key) ? 155 : 104, minWidth: 90,
-  flexible: flexibleColumns.has(key)
+  flexible: flexibleColumns.includes(key)
 }])))
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(
+  () => columns.widths, () => actionWidth(1), flexibleColumns
+)
 const filtered = computed(() => (config.value?.definitions ?? []).filter(field =>
   (!activeKeywords.value || [field.name, ...Object.values(field.labels)].some(value => value.toLowerCase().includes(activeKeywords.value))) &&
   (!activeEnabled.value || field.enabled === (activeEnabled.value === 'yes'))
@@ -158,7 +161,15 @@ async function load() {
   }
 }
 
-function open(action, field) {
+let dialogTrigger = null
+function restoreDialogFocus() {
+  const target = dialogTrigger
+  dialogTrigger = null
+  if (target?.isConnected) target.focus({ preventScroll: true })
+}
+
+function open(action, field, event) {
+  dialogTrigger = event?.currentTarget ?? null
   mode.value = action
   draft.value = field ? { ...field, labels: { ...field.labels } } : {
     name: '', labels: { 'zh-CN': '', 'en-US': '' }, type: 'string', unit: null,
@@ -219,17 +230,14 @@ onMounted(load)
 .quality-field-card :deep(.base-card__header) { padding-inline: var(--quality-inset); }
 .filter-section { padding: 16px var(--quality-inset); border-bottom: 1px solid var(--border-secondary); }
 .filter-form { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; }
-.filter-form :deep(.el-select) { width: 100%; min-width: 0; }
-.filter-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.filter-form :deep(.el-form-item) { min-width: 0; margin: 0; }
-.table-scroll { padding: 20px var(--quality-inset) 0; overflow-x: auto; }
-.pagination-scroll { padding: 18px var(--quality-inset) 24px; overflow-x: auto; }
-.pagination-scroll :deep(.el-pagination) { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
+.filter-form :deep(.ant-select) { width: 100%; min-width: 0; }
+.filter-form :deep(.ant-form-item) { min-width: 0; margin: 0; }
 .field-feedback { margin-bottom: 12px; }
 .field-feedback pre { max-height: 180px; overflow: auto; white-space: pre-wrap; }
 @container (max-width: 680px) {
   .filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-form > :first-child, .filter-actions { grid-column: 1 / -1; }
+  .filter-actions { justify-self: end; }
 }
 @container (max-width: 550px) {
   .quality-field-card :deep(.base-card__header) { flex-wrap: wrap; padding-block: 10px; }

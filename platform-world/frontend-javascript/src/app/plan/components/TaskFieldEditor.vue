@@ -1,66 +1,70 @@
 <!-- 计划、实绩与共享字段共用的管理表格、草稿和保存流程。 -->
 <template>
-  <div v-loading="loading" class="task-field-editor">
-    <div v-if="draftRows" class="config-toolbar">
-      <el-tooltip :content="tr('resetWidthsHint')" :trigger="['hover','focus']">
-        <el-button @click="columns.reset">{{ tr('resetWidths') }}</el-button>
-      </el-tooltip>
+  <div  :aria-busy="loading" class="task-field-editor">
+    <div v-if="draftRows" class="pw-list-toolbar">
+      <slot name="tools" />
+      <a-tooltip :trigger="['hover','focus']" :title="tr('resetWidthsHint')">
+        <ActionButton size="small" @click="columns.reset">{{ tr('resetWidths') }}</ActionButton>
+      </a-tooltip>
     </div>
     <div v-else class="config-toolbar">
       <span v-if="config">{{ tr('configVersion') }}: {{ config?.configVersion }} / {{ tr('revision') }}: {{ config?.configRevision }}</span>
-      <el-button @click="columns.reset">{{ tr('resetConfigWidths') }}</el-button>
+      <a-button @click="columns.reset">{{ tr('resetConfigWidths') }}</a-button>
     </div>
     <p v-if="!draftRows" class="config-hint">{{ tr('configHint') }}</p>
-    <el-alert v-if="conflict" :title="tr('errors.config_revision_conflict')" type="warning" :closable="false" show-icon />
+    <a-alert v-if="conflict" type="warning" :closable="false" show-icon :message="tr('errors.config_revision_conflict')" />
     <div class="config-table-wrap">
-      <el-table :key="columns.version.value" :data="draftRows ?? rows" border stripe scrollbar-always-on max-height="min(52vh, 560px)" class="vibe-table config-table" @header-dragend="columns.onHeaderDragEnd">
-        <el-table-column prop="name" :label="tr('fieldName')" :width="columns.widths.name" :min-width="columnDefinitions.name.minWidth" :fixed="isNarrow ? false : 'left'">
-          <template #default="{ row }">
+      <a-table :key="columns.version.value" class="vibe-table config-table pw-table-striped" :data-source="draftRows ?? rows" bordered :scroll="{ x: &quot;max-content&quot;, y: &quot;min(52vh, 560px)&quot; }" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+        <a-table-column :width="columns.widths.name" :min-width="columnDefinitions.name.minWidth" :fixed="isNarrow ? false : 'left'" :title="tr('fieldName')" data-index="name" :resizable="true">
+          <template #default="{ record: row }">
             <div class="field-key-cell">
-              <el-input v-model="row.name" :disabled="!row._new" :title="row.name || undefined" />
-              <el-button v-if="row._new" link type="danger" @click="removeDraft(row)">{{ tr('removeDraft') }}</el-button>
+              <a-input :disabled="!row._new" :title="row.name || undefined" v-model:value="row.name" />
+              <a-button v-if="row._new" type="link" @click="removeDraft(row)">{{ tr('removeDraft') }}</a-button>
             </div>
           </template>
-        </el-table-column>
-        <el-table-column prop="slotNo" :label="tr('slot')" :width="columns.widths.slotNo" :min-width="columnDefinitions.slotNo.minWidth"><template #default="{ row }"><el-input-number v-model="row.slotNo" :min="1" :max="100" :disabled="!row._new" controls-position="right" /></template></el-table-column>
-        <el-table-column prop="type" :label="tr('type')" :width="columns.widths.type" :min-width="columnDefinitions.type.minWidth"><template #default="{ row }"><el-select v-model="row.type" :disabled="!row._new"><el-option v-for="type in types" :key="type" :value="type" :label="tr(`types.${type}`)" /></el-select></template></el-table-column>
-        <el-table-column prop="labelZh" :label="tr('labelZh')" :min-width="columns.widths.labelZh"><template #default="{ row }"><el-input v-model="row.labels['zh-CN']" /></template></el-table-column>
-        <el-table-column prop="labelEn" :label="tr('labelEn')" :min-width="columns.widths.labelEn"><template #default="{ row }"><el-input v-model="row.labels['en-US']" /></template></el-table-column>
-        <el-table-column prop="unit" :label="tr('unit')" :width="columns.widths.unit" :min-width="columnDefinitions.unit.minWidth"><template #default="{ row }"><el-input v-model="row.unit" :disabled="!row._new" /></template></el-table-column>
-        <el-table-column v-if="kind !== 'plan'" prop="performanceOwner" :label="tr('owner')" :width="columns.widths.performanceOwner" :min-width="definition('performanceOwner').minWidth">
-          <template #default="{ row }">
-            <el-select v-model="row.performanceOwner" @change="changeOwner(row)">
-              <el-option v-for="owner in owners" :key="owner" :value="owner" :label="tr(`owners.${owner}`)" />
-            </el-select>
+        </a-table-column>
+        <a-table-column :width="columns.widths.slotNo" :min-width="columnDefinitions.slotNo.minWidth" :title="tr('slot')" data-index="slotNo" :resizable="true"><template #default="{ record: row }"><a-input-number :min="1" :max="100" :disabled="!row._new" v-model:value="row.slotNo" /></template></a-table-column>
+        <a-table-column :width="columns.widths.type" :min-width="columnDefinitions.type.minWidth" :title="tr('type')" data-index="type" :resizable="true"><template #default="{ record: row }"><a-select :disabled="!row._new" v-model:value="row.type"><a-select-option v-for="type in types" :key="type" :value="type">{{ tr(`types.${type}`) }}</a-select-option></a-select></template></a-table-column>
+        <a-table-column :min-width="columnDefinitions.labelZh.minWidth" :title="tr('labelZh')" data-index="labelZh" :width="columns.widths.labelZh" :resizable="true"><template #default="{ record: row }"><a-input v-model:value="row.labels['zh-CN']" /></template></a-table-column>
+        <a-table-column :min-width="columnDefinitions.labelEn.minWidth" :title="tr('labelEn')" data-index="labelEn" :width="columns.widths.labelEn" :resizable="true"><template #default="{ record: row }"><a-input v-model:value="row.labels['en-US']" /></template></a-table-column>
+        <a-table-column :width="columns.widths.unit" :min-width="columnDefinitions.unit.minWidth" :title="tr('unit')" data-index="unit" :resizable="true"><template #default="{ record: row }"><a-input :disabled="!row._new" v-model:value="row.unit" /></template></a-table-column>
+        <a-table-column v-if="kind !== 'plan'" :width="columns.widths.performanceOwner" :min-width="definition('performanceOwner').minWidth" :title="tr('owner')" data-index="performanceOwner" :resizable="true">
+          <template #default="{ record: row }">
+            <a-select @change="changeOwner(row)" v-model:value="row.performanceOwner">
+              <a-select-option v-for="owner in owners" :key="owner" :value="owner">{{ tr(`owners.${owner}`) }}</a-select-option>
+            </a-select>
           </template>
-        </el-table-column>
-        <el-table-column v-for="name in boolNames" :key="name" :prop="name" :label="tr(name)" :width="columns.widths[name]" :min-width="definition(name).minWidth" align="center">
-          <template #default="{ row }"><el-checkbox v-model="row[name]" class="table-cell-checkbox" :disabled="optionDisabled(row, name)" /></template>
-        </el-table-column>
-        <el-table-column v-for="name in orderNames" :key="name" :prop="name" :label="tr(name)" :width="columns.widths[name]" :min-width="definition(name).minWidth">
-          <template #default="{ row }"><el-input-number v-model="row[name]" :min="0" :max="65535" :precision="0" :value-on-clear="null" :placeholder="tr('slotDefault')" controls-position="right" /></template>
-        </el-table-column>
-        <TableActionColumn v-if="!draftRows" :label="tr('actions')">
-          <template #default="{ row }">
-            <el-popconfirm v-if="!row._new" :title="tr('confirmFieldDelete')" :confirm-button-text="tr('deleteField')" :cancel-button-text="$t('common.cancel')" @confirm="deleteSaved(row)">
-              <template #reference><el-button link type="danger" :disabled="saving">{{ tr('deleteField') }}</el-button></template>
-            </el-popconfirm>
-          </template>
-        </TableActionColumn>
-      </el-table>
+        </a-table-column>
+        <a-table-column v-for="name in boolNames" :key="name" :width="columns.widths[name]" :min-width="definition(name).minWidth" align="center" :title="tr(name)" :data-index="name" :resizable="true">
+          <template #default="{ record: row }"><a-checkbox class="table-cell-checkbox" :disabled="optionDisabled(row, name)" v-model:checked="row[name]" /></template>
+        </a-table-column>
+        <a-table-column v-for="name in orderNames" :key="name" :width="columns.widths[name]" :min-width="definition(name).minWidth" :title="tr(name)" :data-index="name" :resizable="true">
+          <template #default="{ record: row }"><a-input-number :min="0" :max="65535" :precision="0" :placeholder="tr('slotDefault')" v-model:value="row[name]" /></template>
+        </a-table-column>
+        <a-table-column v-if="!draftRows" :title="tr('actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+          <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
+            <a-popconfirm v-if="!row._new" :title="tr('confirmFieldDelete')" @confirm="deleteSaved(row)" :ok-text="tr('deleteField')" :cancel-text="$t('common.cancel')">
+              <a-button type="link" :disabled="saving">{{ tr('deleteField') }}</a-button>
+            </a-popconfirm>
+          </div></template>
+        </a-table-column>
+      </a-table>
     </div>
     <div v-if="!draftRows" class="config-footer">
-      <el-button :disabled="!config || loading || saving" @click="addRow">{{ tr('addField') }}</el-button>
-      <el-button @click="cancel">{{ $t('common.cancel') }}</el-button>
-      <el-button type="primary" :disabled="!config || loading" :loading="saving" @click="save">{{ $t('common.save') }}</el-button>
+      <a-button :disabled="!config || loading || saving" @click="addRow">{{ tr('addField') }}</a-button>
+      <a-button @click="cancel">{{ $t('common.cancel') }}</a-button>
+      <a-button type="primary" :disabled="!config || loading" :loading="saving" @click="save">{{ $t('common.save') }}</a-button>
     </div>
   </div>
 </template>
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import ActionButton from '@/components/common/ActionButton.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/components/common/pwFeedback'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { fieldSettings, settingDisabled as optionDisabled, updateFieldOwner as changeOwner } from './fieldSettings'
 
@@ -99,10 +103,10 @@ function showError(error) {
   if (key === 'config_revision_conflict') conflict.value = true
   const detail = error.response?.data?.details?.reason
   if (key === 'field_in_use' && detail === 'active_mapping_reference') {
-    ElMessage.error(tr('errors.active_mapping_reference'))
+    notify.error(tr('errors.active_mapping_reference'))
     return
   }
-  ElMessage.error(key && te(`${props.module}.workflow.errors.${key}`) ? tr(`errors.${key}`) : tr('requestFailed'))
+  notify.error(key && te(`${props.module}.workflow.errors.${key}`) ? tr(`errors.${key}`) : tr('requestFailed'))
 }
 function adopt(result) {
   config.value = result
@@ -134,7 +138,7 @@ function addRow() {
   let slot = 1
   while (used.has(slot)) slot++
   if (slot > 100) {
-    ElMessage.error(tr('noSlots'))
+    notify.error(tr('noSlots'))
     return
   }
   rows.value.push({ _new: true, scope: scope.value, slotNo: slot, name: '', type: 'string',
@@ -161,7 +165,7 @@ async function save() {
   try {
     const result = await props.api.saveConfig({ module: props.kind, configRevision: config.value.configRevision, changes: changes() })
     adopt(result)
-    ElMessage.success(tr('saved'))
+    notify.success(tr('saved'))
     emit('saved')
   } catch (error) { showError(error) } finally { saving.value = false }
 }
@@ -173,7 +177,7 @@ async function deleteSaved(row) {
     config.value = { ...config.value, configVersion: result.configVersion, configRevision: result.configRevision }
     rows.value = rows.value.filter(field => field !== row)
     original.value = original.value.filter(field => field.slotNo !== row.slotNo)
-    ElMessage.success(tr('deletedField'))
+    notify.success(tr('deletedField'))
     emit('deleted')
   } catch (error) { showError(error) } finally { saving.value = false }
 }
@@ -195,9 +199,9 @@ onBeforeUnmount(() => {
 .config-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 .config-hint { margin: 12px 0; color: var(--text-secondary); line-height: 1.5; }
 .config-table-wrap { width: 100%; min-width: 0; overflow-x: auto; }
-.config-table :deep(.el-input-number), .config-table :deep(.el-select), .config-table :deep(.el-input) { width: 100%; max-width: 100%; }
+.config-table :deep(.ant-input-number), .config-table :deep(.ant-select), .config-table :deep(.ant-input) { width: 100%; max-width: 100%; }
 .field-key-cell { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
-.field-key-cell :deep(.el-button) { align-self: flex-start; }
+.field-key-cell :deep(.ant-btn) { align-self: flex-start; }
 .config-footer { margin-top: 16px; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.config-footer :deep(.el-button + .el-button) { margin-left: 0; }
+.config-footer :deep(.ant-btn + .ant-btn) { margin-left: 0; }
 </style>

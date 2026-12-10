@@ -9,7 +9,7 @@
  */
 import axios from 'axios'
 import API_CONFIG from '../config/api'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/components/common/pwFeedback'
 
 const request = axios.create({
   baseURL: API_CONFIG.BASE_URL,
@@ -48,7 +48,7 @@ request.interceptors.response.use(
       const handledByLoginPage = isLoginRequest(response.config)
 
       if (!handledByLoginPage && !response.config?.suppressErrorMessage) {
-        ElMessage.error(res.message || '请求失败')
+        notify.error(res.message || '请求失败')
       }
       
       if (res.code === 401 && !handledByLoginPage) {
@@ -95,7 +95,7 @@ request.interceptors.response.use(
       message = '无法连接到服务器，请检查后端服务是否启动'
     }
     
-    if (!error.config?.suppressErrorMessage) ElMessage.error(message)
+    if (!error.config?.suppressErrorMessage) notify.error(message)
     return Promise.reject(error)
   }
 )

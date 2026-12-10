@@ -4,9 +4,11 @@
 
 `POST /api/v1/integration/plc-facts/samples` 是采集原值的通用写入入口。DAA、第三方和备用采集程序可以通过它提交已经采到的 PLC 数据。手工构造合成样本也能独立验证后端的上报、去重、实时值和历史查询。
 
-当前开发阶段，样本 POST 和五个 GET 都无需 Bearer。每次 POST 提交一个实例、一个 PLC、一个 DB 的一次完整采集样本，点数为 1–512。正文使用 UTF-8 `application/json`，最多 524288 字节。同一次采集包含多个 DB 时，各 DB 分别 POST、分别确认。 [开发 OpenAPI](openapi-acquisition-dev-r5.json) · [请求 Schema](schema-acquisition-lreal-r1.json) · [LREAL 请求与回执向量](vectors-acquisition-lreal-r1.json)
+当前开发阶段，样本 POST 和五个 GET 都无需 Bearer。每次 POST 提交一个实例、一个 PLC、一个 DB 的一次完整采集样本，点数为 1–512。正文使用 UTF-8 `application/json`，最多 524288 字节。同一次采集包含多个 DB 时，各 DB 分别 POST、分别确认。 [开发 OpenAPI](openapi-acquisition-dev-r6.json) · [请求 Schema](schema-acquisition-lreal-r1.json) · [LREAL 请求与回执向量](vectors-acquisition-lreal-r1.json)
 
 r5 OpenAPI 在 r4 的样本类型中新增 LREAL。质量为 `good` 时，LREAL 值是按 IEEE 754 binary64 舍入后仍有限的 JSON 数字。读取保留原数字词法，包括负零和科学计数法。质量为 `bad` 时，值为空并提供原因。URL 和 `plc-facts/v2` 版本沿用现有合同。使用旧类型列表校验的接收端需先更新合同。 [上一版 OpenAPI](openapi-acquisition-dev-r4.json) · [上一版请求 Schema](schema-acquisition-r2.json)
+
+r6 OpenAPI 为共用的历史查询路由增加可选参数 `endInclusive`。省略时沿用半开区间。 [r5 OpenAPI](openapi-acquisition-dev-r5.json)
 
 ## 来源登记
 
@@ -76,7 +78,9 @@ r5 OpenAPI 在 r4 的样本类型中新增 LREAL。质量为 `good` 时，LREAL 
 | `GET /history` | 同时省略 `from` 和 `to` 时，按采集时间倒序查看最近最多 50 条未过期样本。同时填写两项时按时间区间查询。两种方式都可以按 `plcId`、`dbNumber` 筛选，从 `data.items` 取历史 `id`。 |
 | `GET /history/{id}` | 用十进制字符串 `id` 查询一份样本，在 `data.points` 中读取完整点集。 |
 
-分页默认 50 条，每页最多 100 条。历史用上海时间 `[from, to)`，最大跨度 7 天。历史 `sourceType`、`groupId`、`configRevision` 可为 `null`。每个点的原值查询截止为原采集时间加三个自然月再减 24 小时，整份样本取最早截止。REAL 的内部 JSON 值以校验过的十进制数字文本保存，读取时恢复为 JSON number，保留输入精度、负零和科学计数法。 [维护 CLI](../../../../backend/scripts/plc_facts_maintenance/README.zh-CN.md)
+显式历史范围须同时填写带 `+08:00` 偏移的 `from` 和 `to`，最大跨度为七天。默认按 `[from, to)` 查询。传 `endInclusive=true` 时按 `[from, to]` 查询，起止相等时查同一时刻。整秒时间对应 `.000000` 的精确时刻。例如闭区间以 `2026-12-09T10:00:00+08:00` 结束时，`2026-12-09T10:00:00.000001+08:00` 已超出范围。倒序、单端和跨度超过七天的请求返回 HTTP 422。SMA 等调用方拼接相邻窗口时可以继续省略 `endInclusive`。
+
+分页默认 50 条，每页最多 100 条。历史 `sourceType`、`groupId`、`configRevision` 可为 `null`。每个点的原值查询截止为原采集时间加三个自然月再减 24 小时，整份样本取最早截止。REAL 的内部 JSON 值以校验过的十进制数字文本保存，读取时恢复为 JSON number，保留输入精度、负零和科学计数法。 [维护 CLI](../../../../backend/scripts/plc_facts_maintenance/README.zh-CN.md)
 
 ## Swagger 手工测试
 

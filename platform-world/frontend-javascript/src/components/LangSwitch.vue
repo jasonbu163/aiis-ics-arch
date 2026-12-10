@@ -14,7 +14,7 @@
     :aria-label="switchLabel"
     @click="toggleLocale"
   >
-    {{ isChinese ? t('language.switchToEnglishShort') : t('language.switchToChineseShort') }}
+    <span aria-hidden="true">{{ isChinese ? t('language.switchToEnglishShort') : t('language.switchToChineseShort') }}</span>
   </button>
 </template>
 
@@ -64,7 +64,7 @@ const toggleLocale = () => {
 }
 
 .lang-switch:focus-visible {
-  outline: 2px solid var(--primary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 3px;
 }
 </style>

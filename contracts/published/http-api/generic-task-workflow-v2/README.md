@@ -1,8 +1,12 @@
 # Generic Plan and Performance HTTP API v2 candidate
 
-[中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Synthetic requests](examples/requests.json)
+[中文](README.zh-CN.md) · [OpenAPI with PW time filters](openapi-pw-time-ranges-r1.json) · [Earlier OpenAPI](openapi.json) · [Synthetic requests](examples/requests.json)
 
 This source candidate belongs to ARCH-TASK-001 r3. Confirm the deployed contract before using it on an environment. The examples run in order on a disposable fixture with configuration revision `1`; read the current revision and register suitable field identities in an adopted environment.
+
+## Creation time filters
+
+`GET /api/v1/plans` and `GET /api/v1/performances` accept either or both of `createdFrom` and `createdTo`. Timestamps use an explicit offset or `Z`. The start is inclusive. Set `endInclusive=true` to include the exact `createdTo` instant. For example, `2026-12-09T10:00:00+08:00` includes that instant through `.000000` and excludes `.000001`. With this option, equal bounds select one instant and reversed bounds return HTTP 422. When `endInclusive` is omitted or `false`, the end remains exclusive. `GET /api/v1/integration/plans` uses the existing half-open range. Adjacent half-open ranges each return the shared boundary only in the later range.
 
 ## Integration flow
 

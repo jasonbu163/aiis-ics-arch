@@ -8,14 +8,7 @@
     - 国际化 (i18n) 支持
 -->
 <template>
-  <el-dialog
-    v-model="visible"
-    :title="$t('performance.common.printPreview')"
-    width="880px"
-    class="print-dialog"
-    modal-class="performance-dialog-mask"
-    destroy-on-close
-  >
+  <a-modal :title="$t('performance.common.printPreview')" width="880px" class="print-dialog" destroy-on-close :open="visible" mask-closable wrap-class-name="performance-dialog-mask" @cancel="visible = false">
     <div class="print-preview" ref="printArea">
       <header class="label-header">
         <h2>{{ $t('performance.common.productionLabel') }}</h2>
@@ -24,69 +17,69 @@
 
       <section class="label-section">
         <h3 class="label-section-title">{{ $t('performance.quality.basicInfo') }}</h3>
-        <el-descriptions :column="2" border>
-          <el-descriptions-item :label="$t('performance.coilNo')">{{ currentLabel.coilNo || '-' }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.grade')">{{ currentLabel.grade || '-' }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.weight')">{{ formatValue(currentLabel.weight, 'common.unit.ton', 4) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.thickness')">{{ formatValue(currentLabel.thickness, 'common.unit.mm', 2) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.width')">{{ formatValue(currentLabel.width, 'common.unit.mm', 2) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.totalLength')">{{ formatValue(currentLabel.totalLength, 'common.unit.m', 2) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.diameter')">{{ formatValue(currentLabel.outerDiameter, 'common.unit.mm', 2) }}</el-descriptions-item>
-        </el-descriptions>
+        <a-descriptions :column="2" bordered>
+          <a-descriptions-item :label="$t('performance.coilNo')">{{ currentLabel.coilNo || '-' }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.grade')">{{ currentLabel.grade || '-' }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.weight')">{{ formatValue(currentLabel.weight, 'common.unit.ton', 4) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.thickness')">{{ formatValue(currentLabel.thickness, 'common.unit.mm', 2) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.width')">{{ formatValue(currentLabel.width, 'common.unit.mm', 2) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.totalLength')">{{ formatValue(currentLabel.totalLength, 'common.unit.m', 2) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.diameter')">{{ formatValue(currentLabel.outerDiameter, 'common.unit.mm', 2) }}</a-descriptions-item>
+        </a-descriptions>
       </section>
 
       <section class="label-section">
         <h3 class="label-section-title">{{ $t('performance.common.productionRecord') }}</h3>
-        <el-descriptions :column="2" border>
-          <el-descriptions-item :label="$t('performance.common.operator')">{{ currentLabel.operator || '-' }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.shift')">{{ formatShift(currentLabel.shift) }}</el-descriptions-item>
-        </el-descriptions>
+        <a-descriptions :column="2" bordered>
+          <a-descriptions-item :label="$t('performance.common.operator')">{{ currentLabel.operator || '-' }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.shift')">{{ formatShift(currentLabel.shift) }}</a-descriptions-item>
+        </a-descriptions>
       </section>
 
       <section class="label-section">
         <h3 class="label-section-title">{{ $t('performance.tensionCurve') }}</h3>
-        <el-descriptions :column="3" border>
-          <el-descriptions-item :label="$t('performance.common.entryTension')">{{ formatValue(currentLabel.entryTension, 'performance.units.kN', 2) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.entryLoopTension')">{{ formatValue(currentLabel.entryLoopTension, 'performance.units.kN', 2) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.furnaceTension')">{{ formatValue(currentLabel.furnaceTension, 'performance.units.kN', 2) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.exitLoopTension')">{{ formatValue(currentLabel.exitLoopTension, 'performance.units.kN', 2) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.exitTension')" :span="2">{{ formatValue(currentLabel.exitTension, 'performance.units.kN', 2) }}</el-descriptions-item>
-        </el-descriptions>
+        <a-descriptions :column="3" bordered>
+          <a-descriptions-item :label="$t('performance.common.entryTension')">{{ formatValue(currentLabel.entryTension, 'performance.units.kN', 2) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.entryLoopTension')">{{ formatValue(currentLabel.entryLoopTension, 'performance.units.kN', 2) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.furnaceTension')">{{ formatValue(currentLabel.furnaceTension, 'performance.units.kN', 2) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.exitLoopTension')">{{ formatValue(currentLabel.exitLoopTension, 'performance.units.kN', 2) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.exitTension')" :span="2">{{ formatValue(currentLabel.exitTension, 'performance.units.kN', 2) }}</a-descriptions-item>
+        </a-descriptions>
       </section>
 
       <section class="label-section">
         <h3 class="label-section-title">{{ $t('performance.speedCurve') }}</h3>
-        <el-descriptions :column="3" border>
-          <el-descriptions-item :label="$t('performance.common.entrySpeed')">{{ formatValue(currentLabel.entrySpeed, 'common.unit.speed', 2) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.furnaceSpeed')">{{ formatValue(currentLabel.furnaceSpeed, 'common.unit.speed', 2) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.exitSpeed')">{{ formatValue(currentLabel.exitSpeed, 'common.unit.speed', 2) }}</el-descriptions-item>
-        </el-descriptions>
+        <a-descriptions :column="3" bordered>
+          <a-descriptions-item :label="$t('performance.common.entrySpeed')">{{ formatValue(currentLabel.entrySpeed, 'common.unit.speed', 2) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.furnaceSpeed')">{{ formatValue(currentLabel.furnaceSpeed, 'common.unit.speed', 2) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.exitSpeed')">{{ formatValue(currentLabel.exitSpeed, 'common.unit.speed', 2) }}</a-descriptions-item>
+        </a-descriptions>
       </section>
 
       <section class="label-section">
         <h3 class="label-section-title">{{ $t('performance.common.processParams') }}</h3>
-        <el-descriptions :column="2" border>
-          <el-descriptions-item :label="$t('performance.common.furnaceTemp')">{{ formatTemperature(currentLabel.furnaceTemp) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.table.duration')">{{ formatValue(currentLabel.residenceTime, 'common.unit.min', 0) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.dewPoint')">{{ formatValue(currentLabel.dewPoint, 'performance.units.celsius', 0) }}</el-descriptions-item>
-          <el-descriptions-item :label="$t('performance.common.oxygenContent')">{{ currentLabel.oxygenContent || '-' }}</el-descriptions-item>
-        </el-descriptions>
+        <a-descriptions :column="2" bordered>
+          <a-descriptions-item :label="$t('performance.common.furnaceTemp')">{{ formatTemperature(currentLabel.furnaceTemp) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.table.duration')">{{ formatValue(currentLabel.residenceTime, 'common.unit.min', 0) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.dewPoint')">{{ formatValue(currentLabel.dewPoint, 'performance.units.celsius', 0) }}</a-descriptions-item>
+          <a-descriptions-item :label="$t('performance.common.oxygenContent')">{{ currentLabel.oxygenContent || '-' }}</a-descriptions-item>
+        </a-descriptions>
       </section>
 
       <section class="label-section">
         <h3 class="label-section-title">{{ $t('performance.quality.inspectItems') }}</h3>
-        <el-table :data="qualityData" border size="small" class="quality-table">
-          <el-table-column prop="item" :label="$t('performance.quality.inspectItems')" />
-          <el-table-column prop="standard" :label="$t('performance.quality.standard')" />
-          <el-table-column prop="actual" :label="$t('performance.quality.actual')" />
-          <el-table-column :label="$t('performance.quality.result')">
-            <template #default="{ row }">
-              <el-tag :type="row.result === 'qualified' ? 'success' : 'danger'" size="small">
+        <a-table size="small" class="quality-table" :data-source="qualityData" bordered :scroll="{ x: &quot;max-content&quot; }" :pagination="false">
+          <a-table-column :title="$t('performance.quality.inspectItems')" data-index="item" />
+          <a-table-column :title="$t('performance.quality.standard')" data-index="standard" />
+          <a-table-column :title="$t('performance.quality.actual')" data-index="actual" />
+          <a-table-column :title="$t('performance.quality.result')">
+            <template #default="{ record: row }">
+              <a-tag :color="row.result === 'qualified' ? 'success' : 'error'">
                 {{ $t(`performance.printQuality.results.${row.result}`) }}
-              </el-tag>
+              </a-tag>
             </template>
-          </el-table-column>
-        </el-table>
+          </a-table-column>
+        </a-table>
       </section>
 
       <footer class="label-footer">
@@ -99,18 +92,18 @@
       <div class="vibe-dialog-footer">
         <ActionButton @click="visible = false">{{ $t('common.close') }}</ActionButton>
         <ActionButton variant="primary" @click="handleConfirmPrint">
-          <el-icon><Printer /></el-icon>
+          <span class="pw-icon"><Printer /></span>
           {{ $t('common.print') }}
         </ActionButton>
       </div>
     </template>
-  </el-dialog>
+  </a-modal>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Printer } from '@element-plus/icons-vue'
+import { PrinterOutlined as Printer } from '@ant-design/icons-vue'
 import ActionButton from '@/components/common/ActionButton.vue'
 
 const props = defineProps({
@@ -240,14 +233,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-:global(.print-dialog.el-dialog) {
+:global(.print-dialog.ant-modal) {
   overflow: hidden;
   background: var(--table-fixed-bg);
   border: 1px solid var(--card-border);
   border-radius: var(--card-radius);
 }
 
-:global(.print-dialog .el-dialog__header) {
+:global(.print-dialog .ant-modal-header) {
   min-height: 72px;
   margin: 0;
   padding: 0 32px;
@@ -257,32 +250,32 @@ onBeforeUnmount(() => {
   background: var(--table-fixed-bg);
 }
 
-:global(.print-dialog .el-dialog__title) {
+:global(.print-dialog .pw-dialog-heading) {
   color: var(--text-primary);
   font-size: 20px;
   font-weight: 650;
 }
 
-:global(.print-dialog .el-dialog__headerbtn) {
+:global(.print-dialog .ant-dialog-headerbtn) {
   top: 18px;
   right: 24px;
 }
 
-:global(.print-dialog .el-dialog__body) {
+:global(.print-dialog .ant-modal-body) {
   max-height: min(70vh, 780px);
   padding: 28px 32px;
   overflow: auto;
   background: var(--table-fixed-bg);
 }
 
-:global(.print-dialog .el-dialog__footer) {
+:global(.print-dialog .ant-modal-footer) {
   padding: 18px 32px;
   border-top: 1px solid var(--border-secondary);
   background: var(--table-fixed-bg);
 }
 
 :global(.performance-dialog-mask) {
-  background-color: var(--el-mask-color);
+  background-color: var(--pw-mask-color);
 }
 
 :global(.performance-print-only) {
@@ -332,15 +325,15 @@ onBeforeUnmount(() => {
   font-weight: 650;
 }
 
-.print-preview :deep(.el-descriptions__body),
-.print-preview :deep(.el-descriptions__label),
-.print-preview :deep(.el-descriptions__content),
-.quality-table :deep(.el-table__cell) {
+.print-preview :deep(.ant-descriptions-body),
+.print-preview :deep(.ant-descriptions-label),
+.print-preview :deep(.ant-descriptions-content),
+.quality-table :deep(.ant-table-cell) {
   background: var(--table-fixed-bg) !important;
   color: var(--text-primary);
 }
 
-.print-preview :deep(.el-descriptions__label) {
+.print-preview :deep(.ant-descriptions-label) {
   color: var(--text-secondary);
   font-weight: 560;
 }
@@ -361,7 +354,7 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 768px) {
-  :global(.print-dialog.el-dialog) {
+  :global(.print-dialog.ant-modal) {
     width: calc(100vw - 24px) !important;
   }
 
@@ -426,26 +419,26 @@ onBeforeUnmount(() => {
     white-space: nowrap !important;
   }
 
-  :global(body.performance-printing .performance-print-only .el-table),
-  :global(body.performance-printing .performance-print-only .el-table__inner-wrapper),
-  :global(body.performance-printing .performance-print-only .el-table__header),
-  :global(body.performance-printing .performance-print-only .el-table__body) {
+  :global(body.performance-printing .performance-print-only .ant-table),
+  :global(body.performance-printing .performance-print-only .ant-table-inner-wrapper),
+  :global(body.performance-printing .performance-print-only .ant-table-thead),
+  :global(body.performance-printing .performance-print-only .ant-table-tbody) {
     width: 100% !important;
     border-collapse: collapse !important;
     background: #ffffff !important;
     color: #000000 !important;
   }
 
-  :global(body.performance-printing .performance-print-only .el-table__cell),
-  :global(body.performance-printing .performance-print-only .el-table th.el-table__cell),
-  :global(body.performance-printing .performance-print-only .el-descriptions__cell) {
+  :global(body.performance-printing .performance-print-only .ant-table-cell),
+  :global(body.performance-printing .performance-print-only .ant-table th.ant-table-cell),
+  :global(body.performance-printing .performance-print-only .ant-descriptions-cell) {
     border: 1px solid #000000 !important;
     padding: 8px !important;
     background: #ffffff !important;
     color: #000000 !important;
   }
 
-  :global(body.performance-printing .performance-print-only .el-tag) {
+  :global(body.performance-printing .performance-print-only .ant-tag) {
     border-color: #000000 !important;
     background: #ffffff !important;
     color: #000000 !important;

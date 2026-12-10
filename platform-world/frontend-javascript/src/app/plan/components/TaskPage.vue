@@ -1,76 +1,80 @@
 <!-- 计划与实绩列表、详情及业务字段编辑；业务数据来自对应正式 API。 -->
 <template>
   <div ref="pageRoot" class="page-layout" :style="{ paddingTop: `${pagePadding}px` }">
-    <BaseCard class="list-card">
+    <PwListCard>
       <template #title>
         <h3 class="card-title">{{ tr('title') }}</h3>
-        <el-tooltip placement="bottom-start" :trigger="['hover', 'focus']" :trigger-keys="[]">
-          <template #content><div class="help-content">{{ tr('timeZone') }}</div></template>
-          <button class="help-trigger" type="button" :aria-label="tr('timeZone')" @click="$event.currentTarget.focus()" @keydown.esc.stop="$event.currentTarget.blur()">
-            <el-icon><QuestionFilled /></el-icon>
+        <a-tooltip placement="bottomLeft" :open="activeHelp === 'hint-1'" @open-change="activeHelp = $event ? 'hint-1' : ''" :trigger="['hover', 'focus']">
+          <template #title><div class="help-content">{{ tr('timeZone') }}</div></template>
+          <button class="help-trigger" type="button" :aria-label="tr('timeZone')" @click="activeHelp = 'hint-1'" @keydown.esc.stop="activeHelp = ''">
+            <span class="pw-icon"><QuestionFilled /></span>
           </button>
-        </el-tooltip>
+        </a-tooltip>
       </template>
       <template #actions>
         <div class="table-actions">
           <ActionButton v-if="kind === 'plan' && canManage && configAvailable" variant="primary" @click="newPlan">{{ tr('newPlan') }}</ActionButton>
-          <el-tooltip :content="tr('resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
-            <ActionButton @click="columns.reset">{{ tr('resetWidths') }}</ActionButton>
-          </el-tooltip>
           <ActionButton :loading="loading" @click="load">{{ tr('refresh') }}</ActionButton>
         </div>
       </template>
-      <div class="filter-section">
-        <el-form class="filter-form" label-position="top" @submit.prevent="search">
+      <template #filters>
+        <a-form class="filter-form" @submit.prevent="search" layout="vertical">
           <div class="filter-keywords">
-            <el-form-item :label="tr('taskNo')"><el-input v-model="filters.taskNo" clearable /></el-form-item>
-            <el-form-item :label="tr('targetKey')"><el-input v-model="filters.targetKey" clearable /></el-form-item>
+            <a-form-item :label="tr('taskNo')"><a-input v-model:value="filters.taskNo" allow-clear /></a-form-item>
+            <a-form-item :label="tr('targetKey')"><a-input v-model:value="filters.targetKey" allow-clear /></a-form-item>
           </div>
           <div class="filter-conditions">
-            <el-form-item :label="tr('productionStatus')"><el-select v-model="filters.productionStatus" clearable><el-option v-for="s in productionStates" :key="s" :value="s" :label="tr(`statuses.${s}`)" /></el-select></el-form-item>
-            <el-form-item :label="tr('createdFrom')"><el-date-picker v-model="filters.createdFrom" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[+08:00]" clearable /></el-form-item>
-            <el-form-item :label="tr('createdTo')"><el-date-picker v-model="filters.createdTo" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[+08:00]" clearable /></el-form-item>
-            <el-form-item class="filter-actions"><ActionButton variant="primary" @click="search">{{ $t('common.search') }}</ActionButton><ActionButton @click="resetFilters">{{ $t('common.reset') }}</ActionButton></el-form-item>
+            <a-form-item :label="tr('productionStatus')"><a-select v-model:value="filters.productionStatus" allow-clear><a-select-option v-for="s in productionStates" :key="s" :value="s">{{ tr(`statuses.${s}`) }}</a-select-option></a-select></a-form-item>
+            <a-form-item :label="$t('common.createdTimeRange')" html-for="task-created-range"
+              @input.capture="clearEmptyCreatedBound">
+              <a-range-picker id="task-created-range" v-model:value="createdRange"
+                value-format="YYYY-MM-DDTHH:mm:ss[+08:00]" format="YYYY-MM-DD HH:mm:ss"
+                :show-time="true" :allow-empty="[true, true]" :separator="'–'"
+                :placeholder="[$t('common.rangeStart'), $t('common.rangeEnd')]" />
+            </a-form-item>
+            <a-form-item class="filter-actions">
+              <ActionButton variant="primary" html-type="submit">{{ $t('common.search') }}</ActionButton>
+              <ActionButton @click="resetFilters">{{ $t('common.reset') }}</ActionButton>
+            </a-form-item>
           </div>
-        </el-form>
-      </div>
-      <div class="table-scroll">
-        <el-table :key="columns.version.value" v-loading="loading" :data="items" stripe border class="vibe-table" @header-dragend="columns.onHeaderDragEnd" @row-click="openDetail($event)">
-          <el-table-column v-for="col in fixedColumns" :key="col" :prop="col" :label="tr(col)"
-            :width="flexibleColumns.has(col) ? undefined : columns.widths[col]"
-            :min-width="flexibleColumns.has(col) ? columns.widths[col] : 100" show-overflow-tooltip>
-            <template #default="{ row }">{{ displayFixed(row, col) }}</template>
-          </el-table-column>
-          <el-table-column v-for="field in visibleFields" :key="fieldKey(field)" :prop="fieldKey(field)" :label="fieldLabel(field)" :width="columns.widths[fieldKey(field)]" :min-width="100" show-overflow-tooltip>
-            <template #default="{ row }">{{ displayValue(row.items?.[field.name]) }}</template>
-          </el-table-column>
-          <TableActionColumn :label="tr('actions')">
-            <template #default="{ row }">
-              <div class="row-actions" :class="{ 'task-row-actions-pair': canEditRecord }" @click.stop>
-                <ActionButton size="small" variant="row" class="task-row-detail" @click="openDetail(row)">{{ tr('detail') }}</ActionButton>
-                <ActionButton v-if="canEditRecord" size="small" variant="row" @click="openDetail(row, 'edit')">{{ tr('dialog.edit') }}</ActionButton>
-              </div>
-            </template>
-          </TableActionColumn>
-        </el-table>
-      </div>
-      <div class="pagination-scroll">
-        <el-pagination v-model:current-page="filters.page" v-model:page-size="filters.pageSize" :page-sizes="[10,20,50,100]" :total="total" layout="total, sizes, prev, pager, next, jumper" class="pagination" @current-change="load" @size-change="load" />
-      </div>
-    </BaseCard>
+        </a-form>
+      </template>
+      <template #tools>
+          <a-tooltip placement="top" :trigger="['hover', 'focus']" :title="tr('resetWidthsHint')">
+            <ActionButton size="small" @click="columns.reset">{{ tr('resetWidths') }}</ActionButton>
+          </a-tooltip>
+      </template>
+      <a-table :key="columns.version.value" class="vibe-table pw-table-striped pw-list-table" :data-source="items" bordered :scroll="{ x: &quot;max-content&quot; }" :loading="loading" :pagination="false" :custom-row="record => ({ onClick: () => openDetail(record) })" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+        <a-table-column v-for="col in fixedColumns" :key="col" :width="columns.widths[col]" :min-width="100" :title="tr(col)" :data-index="col" :ellipsis="true" :resizable="true">
+          <template #default="{ record: row }">{{ displayFixed(row, col) }}</template>
+        </a-table-column>
+        <a-table-column v-for="field in visibleFields" :key="fieldKey(field)" :width="columns.widths[fieldKey(field)]" :min-width="100" :title="fieldLabel(field)" :data-index="fieldKey(field)" :ellipsis="true" :resizable="true">
+          <template #default="{ record: row }">{{ displayValue(row.items?.[field.name]) }}</template>
+        </a-table-column>
+        <a-table-column :title="tr('actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+          <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
+            <div class="row-actions" :class="{ 'task-row-actions-pair': canEditRecord }" @click.stop>
+              <ActionButton size="small" variant="secondary" class="task-row-detail" @click="openDetail(row, 'view', $event)">{{ tr('detail') }}</ActionButton>
+              <ActionButton v-if="canEditRecord" size="small" variant="row" @click="openDetail(row, 'edit', $event)">{{ tr('dialog.edit') }}</ActionButton>
+            </div>
+          </div></template>
+        </a-table-column>
+      </a-table>
+      <template #footer>
+        <PwPagination v-model:current-page="filters.page" v-model:page-size="filters.pageSize" :page-sizes="[10,20,50,100]" :total="total" @current-change="load" @size-change="load" :show-size-changer="true" :show-quick-jumper="true" />
+      </template>
+    </PwListCard>
 
-    <el-dialog :model-value="detailOpen" :title="dialogTitle" width="min(760px, calc(100vw - 24px))"
-      class="standard-form-dialog task-detail-dialog" align-center
-      :show-close="false" :close-on-click-modal="true" :before-close="closeDetail">
-      <template #header="{ titleId, titleClass }">
-        <h2 :id="titleId" ref="dialogHeading" :class="titleClass" tabindex="-1">{{ dialogTitle }}</h2>
+    <a-modal width="min(760px, calc(100vw - 24px))" class="standard-form-dialog task-detail-dialog" :keyboard="!saving" :open="detailOpen" :mask-closable="!saving" :closable="false" centered @cancel="!saving && closeDetail()" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <template #title>
+        <h2 ref="dialogHeading" class="pw-dialog-heading" tabindex="-1">{{ dialogTitle }}</h2>
         <div v-if="mode === 'view' && canSupplement" class="detail-actions">
           <ActionButton @click="startSupplement">{{ tr('supplement') }}</ActionButton>
         </div>
       </template>
       <p v-if="detailLoading" class="detail-state" role="status">{{ tr('dialog.loading') }}</p>
       <div v-else-if="detailError" class="detail-load-error">
-        <el-alert :title="detailError" type="error" :closable="false" show-icon />
+        <a-alert type="error" :closable="false" show-icon :message="detailError" />
         <ActionButton @click="openDetail(detailTarget, mode)">{{ tr('dialog.retry') }}</ActionButton>
       </div>
       <template v-else-if="record && mode === 'view'">
@@ -98,55 +102,58 @@
       </template>
       <template v-else-if="form">
         <div v-if="saveError" ref="saveAlert" class="detail-save-error">
-          <el-alert :title="saveError" type="error" :closable="false" show-icon />
+          <a-alert type="error" :closable="false" show-icon :message="saveError" />
         </div>
-        <el-form label-position="top" :disabled="saving" @submit.prevent>
+        <a-form :disabled="saving" @submit.prevent layout="vertical">
           <section class="detail-section">
             <h3>{{ tr('dialog.basic') }}</h3>
-            <el-row :gutter="16" class="detail-form-row">
-              <el-col :span="12"><el-form-item :label="tr('taskNo')" :required="mode === 'new'"><el-input v-model="form.taskNo" :disabled="mode !== 'new'" /></el-form-item></el-col>
-              <el-col :span="12"><el-form-item :label="tr('targetKey')"><el-input v-model="form.targetKey" :disabled="!canEditTarget" /></el-form-item></el-col>
-              <el-col v-if="kind === 'plan' || mode === 'supplement'" :span="12"><el-form-item :label="tr('priority')"><el-input-number v-model="form.priority" :min="1" :max="10" :disabled="!canEditOrders" /></el-form-item></el-col>
-              <el-col :span="12">
-                <el-form-item :label="tr('productionStatus')">
-                  <el-select v-if="canEditOrders" v-model="form.productionStatus" clearable>
-                    <el-option v-for="s in productionStates" :key="s" :value="s" :label="tr(`statuses.${s}`)" />
-                  </el-select>
+            <a-row :gutter="16" class="detail-form-row">
+              <a-col :span="12"><a-form-item :label="tr('taskNo')" :required="mode === 'new'"><a-input :disabled="mode !== 'new'" v-model:value="form.taskNo" /></a-form-item></a-col>
+              <a-col :span="12"><a-form-item :label="tr('targetKey')"><a-input :disabled="!canEditTarget" v-model:value="form.targetKey" /></a-form-item></a-col>
+              <a-col v-if="kind === 'plan' || mode === 'supplement'" :span="12"><a-form-item :label="tr('priority')"><a-input-number :min="1" :max="10" :disabled="!canEditOrders" v-model:value="form.priority" /></a-form-item></a-col>
+              <a-col :span="12">
+                <a-form-item :label="tr('productionStatus')">
+                  <a-select v-if="canEditOrders" v-model:value="form.productionStatus" allow-clear>
+                    <a-select-option v-for="s in productionStates" :key="s" :value="s">{{ tr(`statuses.${s}`) }}</a-select-option>
+                  </a-select>
                   <span v-else>{{ stateLabel(record?.productionStatus) }}</span>
-                </el-form-item>
-              </el-col>
-              <el-col v-if="record && kind === 'performance'" :span="12"><el-form-item :label="tr('lastObservedAt')">{{ displayFixed(record, 'lastObservedAt') }}</el-form-item></el-col>
-            </el-row>
+                </a-form-item>
+              </a-col>
+              <a-col v-if="record && kind === 'performance'" :span="12"><a-form-item :label="tr('lastObservedAt')">{{ displayFixed(record, 'lastObservedAt') }}</a-form-item></a-col>
+            </a-row>
           </section>
           <section class="detail-section">
             <h3>{{ tr('dialog.business') }}</h3>
-            <el-row :gutter="16" class="detail-form-row">
-              <el-col v-for="field in formFields" :key="fieldKey(field)" :span="12">
-                <el-form-item :label="fieldLabel(field)" :error="numberPrecisionError(field)" @input.capture="trackNumberInput(field, $event)">
-                  <el-input v-if="field.type === 'string'" v-model="form.items[field.name]" :maxlength="255" :disabled="!fieldEditable(field)" />
-                  <el-input-number v-else-if="field.type === 'number'" v-model="form.items[field.name]" :disabled="!fieldEditable(field)" controls-position="right" />
-                  <el-select v-else v-model="form.items[field.name]" :disabled="!fieldEditable(field)" :clearable="field.isNullable" @clear="form.items[field.name] = null">
-                    <el-option :label="tr('yes')" :value="true" /><el-option :label="tr('no')" :value="false" />
-                  </el-select>
-                  <el-button v-if="mode !== 'new' && field.isNullable && fieldEditable(field)" link :disabled="saving" @click="clearField(field)">{{ tr('clearValue') }}</el-button>
-                </el-form-item>
-              </el-col>
-              <el-col :span="24"><el-form-item :label="tr('remark')"><el-input v-model="form.remark" type="textarea" :maxlength="500" :disabled="!canEditRemark" /></el-form-item></el-col>
-              <el-col v-if="mode === 'supplement'" :span="24">
+            <a-row :gutter="16" class="detail-form-row">
+              <a-col v-for="field in formFields" :key="fieldKey(field)" :span="12">
+                <a-form-item :label="fieldLabel(field)" :help="numberPrecisionError(field)">
+                  <div class="pw-field-with-action">
+                    <a-input v-if="field.type === 'string'" :maxlength="255" :disabled="!fieldEditable(field)" v-model:value="form.items[field.name]" />
+                    <a-input-number v-else-if="field.type === 'number'" :disabled="!fieldEditable(field)" :value="form.items[field.name]" @change="form.items[field.name] = $event" @input="trackNumberInput(field, $event)" />
+                    <a-select v-else :disabled="!fieldEditable(field)" :value="form.items[field.name]" @update:value="form.items[field.name] = $event ?? null" :allow-clear="field.isNullable">
+                      <a-select-option :value="true">{{ tr('yes') }}</a-select-option><a-select-option :value="false">{{ tr('no') }}</a-select-option>
+                    </a-select>
+                    <ActionButton v-if="mode !== 'new' && field.isNullable && fieldEditable(field)" size="small"
+                      :aria-label="`${tr('clearValue')} · ${fieldLabel(field)}`" :disabled="saving" @click="clearField(field)">{{ tr('clearValue') }}</ActionButton>
+                  </div>
+                </a-form-item>
+              </a-col>
+              <a-col :span="24"><a-form-item :label="tr('remark')"><a-textarea :maxlength="500" :disabled="!canEditRemark" v-model:value="form.remark" /></a-form-item></a-col>
+              <a-col v-if="mode === 'supplement'" :span="24">
                 <div class="backfill-option">
-                  <el-checkbox v-model="form.backfillExisting">{{ tr('backfillExisting') }}</el-checkbox>
-                  <el-tooltip placement="top" :trigger="['hover', 'focus']" :trigger-keys="[]">
-                    <template #content><div class="help-content">{{ tr('dialog.backfillHint') }}</div></template>
+                  <a-checkbox v-model:checked="form.backfillExisting">{{ tr('backfillExisting') }}</a-checkbox>
+                  <a-tooltip placement="top" :open="activeHelp === 'hint-2'" @open-change="activeHelp = $event ? 'hint-2' : ''" :trigger="['hover', 'focus']">
+                    <template #title><div class="help-content">{{ tr('dialog.backfillHint') }}</div></template>
                     <button class="help-trigger" type="button" :aria-label="tr('dialog.backfillHint')"
-                      @click="$event.currentTarget.focus()" @keydown.esc.stop="$event.currentTarget.blur()">
-                      <el-icon><QuestionFilled /></el-icon>
+                      @click="activeHelp = 'hint-2'">
+                      <span class="pw-icon"><QuestionFilled /></span>
                     </button>
-                  </el-tooltip>
+                  </a-tooltip>
                 </div>
-              </el-col>
-            </el-row>
+              </a-col>
+            </a-row>
           </section>
-        </el-form>
+        </a-form>
       </template>
       <template #footer>
         <div class="detail-actions">
@@ -157,19 +164,22 @@
           </template>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </div>
 </template>
 <script setup>
+import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { QuestionFilled } from '@element-plus/icons-vue'
+import { useDialogReturnFocus, notify } from '@/components/common/pwFeedback'
+import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
 import { useUserStore } from '@/store/user'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
-import BaseCard from '@/components/common/BaseCard.vue'
+import PwListCard from '@/components/common/PwListCard.vue'
 import ActionButton from '@/components/common/ActionButton.vue'
 import { useTaskPagePadding } from './useTaskPagePadding'
 
@@ -188,11 +198,29 @@ try {
   if (!productionStates.includes(filters.productionStatus)) filters.productionStatus = ''
 } catch { /* 本机偏好不可用时使用默认筛选。 */ }
 
+const createdRange = computed({
+  get: () => filters.createdFrom || filters.createdTo
+    ? [filters.createdFrom || null, filters.createdTo || null]
+    : null,
+  set(value) {
+    const [from, to] = value ?? []
+    filters.createdFrom = from ?? ''
+    filters.createdTo = to ?? ''
+  }
+})
+
+function clearEmptyCreatedBound({ target }) {
+  if (target.tagName === 'INPUT' && target.value === '') {
+    filters[target.id === 'task-created-range' ? 'createdFrom' : 'createdTo'] = ''
+  }
+}
+
 const { pageRoot, pagePadding } = useTaskPagePadding()
 
 const fields = ref([]), recordFields = ref([]), items = ref([]), total = ref(0)
 const loading = ref(false), saving = ref(false), configAvailable = ref(false)
 const detailOpen = ref(false)
+const focus = useDialogReturnFocus(() => detailOpen.value)
 const record = ref(null), form = ref(null), original = ref(null), mode = ref('view'), planFields = ref(null)
 const detailTarget = ref(null), detailLoading = ref(false), detailError = ref(''), saveError = ref('')
 const dialogHeading = ref(null), saveAlert = ref(null)
@@ -243,7 +271,8 @@ function fieldEditable(field) {
   return props.kind === 'performance' && field.performanceOwner === 'manual' && field.performanceEditable && canEditRemark.value
 }
 function trackNumberInput(field, event) {
-  if (field.type === 'number' && typeof event.target?.value === 'string') numberInputs.set(field.name, event.target.value)
+  const raw = typeof event === 'string' ? event : event.target?.value
+  if (field.type === 'number' && typeof raw === 'string') numberInputs.set(field.name, raw)
 }
 function clearField(field) {
   numberInputs.delete(field.name)
@@ -269,6 +298,7 @@ async function load() {
   loading.value = true
   try {
     const params = Object.fromEntries(Object.entries(filters).filter(([,v]) => v != null && v !== ''))
+    if (params.createdTo) params.endInclusive = true
     const [config, result] = await Promise.all([props.api.getConfig(props.kind), props.api.list(params)])
     if (id !== loadId) return
     fields.value = config.fields
@@ -276,7 +306,7 @@ async function load() {
     items.value = result.items
     total.value = result.total
   } catch (error) {
-    if (id === loadId) ElMessage.error(errorLabel(error))
+    if (id === loadId) notify.error(errorLabel(error))
   } finally {
     if (id === loadId) loading.value = false
   }
@@ -314,7 +344,8 @@ function closeDetail() {
   saving.value = false
   detailLoading.value = false
 }
-async function newPlan() {
+async function newPlan(event) {
+  focus.capture(event?.currentTarget)
   const id = resetDetail('new')
   detailOpen.value = false
   try {
@@ -324,11 +355,12 @@ async function newPlan() {
     setForm()
     detailOpen.value = true
   } catch (error) {
-    if (id === intent) ElMessage.error(errorLabel(error))
+    if (id === intent) notify.error(errorLabel(error))
   }
 }
-async function openDetail(row, nextMode = 'view') {
+async function openDetail(row, nextMode = 'view', event) {
   if (nextMode === 'edit' && !canEditRecord.value) return
+  if (event) focus.capture(event.currentTarget)
   const id = resetDetail(nextMode, { id: row.id, taskNo: row.taskNo })
   detailLoading.value = true
   detailOpen.value = true
@@ -400,12 +432,12 @@ async function save() {
     const update = mode.value === 'supplement' ? props.api.upsertPlan : props.api.upsert
     await update(changedValues())
     if (id !== intent) return
-    closeDetail()
-    ElMessage.success(tr('saved'))
+    notify.success(tr('saved'))
     await load()
+    if (id === intent) closeDetail()
   } catch (error) {
     if (id !== intent) return
-    if (mode.value === 'new') ElMessage.error(errorLabel(error))
+    if (mode.value === 'new') notify.error(errorLabel(error))
     else {
       saveError.value = errorLabel(error)
       nextTick(() => { if (id === intent) saveAlert.value?.scrollIntoView({ block: 'nearest' }) })
@@ -421,60 +453,49 @@ watch(filters, value => {
 onMounted(load)
 onBeforeRouteLeave(closeDetail)
 onBeforeUnmount(() => { closeDetail(); loadId += 1 })
+const activeHelp = ref('')
 </script>
 
 <style scoped>
 .page-layout { container-type: inline-size; }
-.list-card :deep(.base-card__body) { padding: 0; }
-.list-card :deep(.base-card__header) { flex-wrap: wrap; padding-block: 12px; }
-.list-card :deep(.base-card__actions) { min-width: 0; max-width: 100%; flex: 0 1 auto; }
-.list-card :deep(.table-actions) { min-width: 0; max-width: 100%; flex-wrap: wrap; }
 .card-title { margin: 0; color: var(--text-primary); font-size: 16px; font-weight: 590; line-height: 1.35; overflow-wrap: anywhere; }
 .help-trigger { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text-secondary); font-size: 16px; cursor: pointer; }
 .help-trigger:hover { color: var(--primary); }
 .help-trigger:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .help-content { max-width: min(340px, calc(100vw - 56px)); white-space: normal; overflow-wrap: anywhere; }
-.filter-section { padding: 16px 24px; border-bottom: 1px solid var(--border-secondary); }
 .filter-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .filter-keywords, .filter-conditions { display: grid; min-width: 0; gap: 12px; align-items: end; }
 .filter-keywords { flex: 1 1 240px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .filter-conditions {
   flex: 2 1 680px;
-  grid-template-columns: minmax(110px, 1fr) repeat(2, minmax(180px, 1.4fr)) max-content;
+  grid-template-columns: minmax(110px, 1fr) minmax(340px, 2.8fr) max-content;
 }
-.filter-form :deep(.el-form-item) { min-width: 0; margin-bottom: 0; }
-.filter-form :deep(.el-form-item__label) { height: auto; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
-.filter-form :deep(.el-select), .filter-form :deep(.el-input), .filter-form :deep(.el-date-editor) { width: 100%; max-width: 100%; min-width: 0; }
-.filter-actions :deep(.el-form-item__content) { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.filter-actions :deep(.el-button + .el-button) { margin-left: 0; }
-.table-scroll { width: 100%; padding: 20px 24px 0; overflow-x: auto; }
+.filter-form :deep(.ant-form-item) { min-width: 0; margin-bottom: 0; }
+.filter-form :deep(.ant-select), .filter-form :deep(.ant-input), .filter-form :deep(.ant-picker) { width: 100%; max-width: 100%; min-width: 0; }
+.filter-actions :deep(.ant-form-item-control-input-content) { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.filter-actions :deep(.ant-btn + .ant-btn) { margin-left: 0; }
 .task-row-actions-pair { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
-.task-row-detail.el-button {
+.task-row-detail.ant-btn {
   background: transparent;
   border-color: var(--border-strong);
   color: var(--text-secondary);
 }
-.task-row-detail.el-button:hover,
-.task-row-detail.el-button:focus-visible {
+.task-row-detail.ant-btn:hover,
+.task-row-detail.ant-btn:focus-visible {
   background: var(--bg-overlay);
   color: var(--text-primary);
 }
-.pagination-scroll { width: 100%; padding: 18px 24px 24px; overflow-x: auto; }
-.pagination { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 @container (max-width: 730px) {
-  .filter-conditions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filter-conditions > :first-child, .filter-actions { grid-column: 1 / -1; }
+  .filter-conditions { grid-template-columns: minmax(0, 1fr) max-content; }
+  .filter-conditions > :first-child { grid-column: 1 / -1; }
 }
 @container (max-width: 440px) {
   .filter-conditions { grid-template-columns: minmax(0, 1fr); }
-  .filter-actions :deep(.el-form-item__content) { justify-content: flex-start; }
-}
-@media (max-width: 600px) {
-  .filter-section, .table-scroll, .pagination-scroll { padding-inline: 16px; }
+  .filter-actions :deep(.ant-form-item-control-input-content) { justify-content: flex-start; }
 }
 
 
-:global(.task-detail-dialog.el-dialog) {
+:global(.task-detail-dialog.ant-modal) {
   --task-dialog-inset: clamp(16px, 4vw, 32px);
   display: flex;
   flex-direction: column;
@@ -482,7 +503,7 @@ onBeforeUnmount(() => { closeDetail(); loadId += 1 })
   padding: 0;
   max-height: calc(100dvh - 24px);
 }
-:global(.task-detail-dialog .el-dialog__header) {
+:global(.task-detail-dialog .ant-modal-header) {
   flex: none;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -490,7 +511,7 @@ onBeforeUnmount(() => { closeDetail(); loadId += 1 })
   min-height: 0;
   padding: 16px var(--task-dialog-inset);
 }
-:global(.task-detail-dialog .el-dialog__title) {
+:global(.task-detail-dialog .pw-dialog-heading) {
   min-width: 0;
   margin: 0;
   font-size: 16px;
@@ -498,18 +519,18 @@ onBeforeUnmount(() => { closeDetail(); loadId += 1 })
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
-:global(.task-detail-dialog .el-dialog__body) {
+:global(.task-detail-dialog .ant-modal-body) {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 18px var(--task-dialog-inset);
 }
-:global(.task-detail-dialog .el-dialog__footer) {
+:global(.task-detail-dialog .ant-modal-footer) {
   flex: none;
   padding: 14px var(--task-dialog-inset);
 }
 .detail-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
-.detail-actions :deep(.el-button + .el-button) { margin-left: 0; }
+.detail-actions :deep(.ant-btn + .ant-btn) { margin-left: 0; }
 .detail-state { margin: 0; color: var(--text-secondary); }
 .detail-load-error { display: grid; gap: 12px; justify-items: start; }
 .detail-save-error { margin-bottom: 12px; }
@@ -525,12 +546,12 @@ onBeforeUnmount(() => { closeDetail(); loadId += 1 })
 .detail-grid dt { color: var(--text-secondary); overflow-wrap: anywhere; }
 .detail-grid dd { margin: 4px 0 0; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
 .detail-full { grid-column: 1 / -1; }
-.detail-form-row :deep(.el-form-item__label) { height: auto; white-space: normal; overflow-wrap: anywhere; }
-.detail-form-row :deep(.el-input-number), .detail-form-row :deep(.el-select) { width: 100%; }
-.detail-form-row :deep(.el-checkbox), .detail-form-row :deep(.el-checkbox__label) { height: auto; white-space: normal; }
+.detail-form-row :deep(.ant-form-item-label) { height: auto; white-space: normal; overflow-wrap: anywhere; }
+.detail-form-row :deep(.ant-input-number), .detail-form-row :deep(.ant-select) { width: 100%; }
+.detail-form-row :deep(.ant-checkbox-wrapper), .detail-form-row :deep(.ant-checkbox-label) { height: auto; white-space: normal; }
 .backfill-option { display: flex; align-items: center; gap: 4px; }
 @media (max-width: 520px) {
   .detail-grid { grid-template-columns: minmax(0, 1fr); }
-  .detail-form-row :deep(.el-col-12) { flex: 0 0 100%; max-width: 100%; }
+  .detail-form-row :deep(.ant-col-12) { flex: 0 0 100%; max-width: 100%; }
 }
 </style>

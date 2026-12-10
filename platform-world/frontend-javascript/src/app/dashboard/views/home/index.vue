@@ -10,60 +10,55 @@
 -->
 <template>
   <div class="dashboard page-layout">
-    <el-row :gutter="20" class="chart-row">
-      <el-col :span="24">
+    <a-row :gutter="20" class="chart-row">
+      <a-col :span="24">
         <StatCards :stats="stats" />
-      </el-col>
-    </el-row>
+      </a-col>
+    </a-row>
 
-    <el-row :gutter="20" class="chart-row">
-      <el-col :xs="24" :lg="16">
+    <a-row :gutter="20" class="chart-row">
+      <a-col :xs="24" :lg="16">
         <ProductionTrendChart :data="productionTrend" />
-      </el-col>
-      <el-col :xs="24" :lg="8">
+      </a-col>
+      <a-col :xs="24" :lg="8">
         <QualityPieChart :data="qualityDistribution" />
-      </el-col>
-    </el-row>
+      </a-col>
+    </a-row>
 
-    <el-row :gutter="20" class="chart-row">
-      <el-col :xs="24" :lg="8">
+    <a-row :gutter="20" class="chart-row">
+      <a-col :xs="24" :lg="8">
         <OEERadarChart :data="oeeAnalysis" />
-      </el-col>
-      <el-col :xs="24" :lg="16">
+      </a-col>
+      <a-col :xs="24" :lg="16">
         <TemperatureTrendChart :data="temperatureTrend" @refresh="loadDashboardData" />
-      </el-col>
-    </el-row>
+      </a-col>
+    </a-row>
 
-    <el-row :gutter="20" class="chart-row">
-      <el-col :xs="24" :lg="12">
+    <a-row :gutter="20" class="chart-row">
+      <a-col :xs="24" :lg="12">
         <EnergyMonitorChart :data="energyConsumption" />
-      </el-col>
-      <el-col :xs="24" :lg="12">
+      </a-col>
+      <a-col :xs="24" :lg="12">
         <DowntimeAnalysisChart :data="downtimeAnalysis" />
-      </el-col>
-    </el-row>
+      </a-col>
+    </a-row>
 
-    <el-row :gutter="20" class="chart-row">
-      <el-col :xs="24" :lg="12">
+    <a-row :gutter="20" class="chart-row">
+      <a-col :xs="24" :lg="12">
         <ProductionStatus :production-status="productionStatus" />
-      </el-col>
-      <el-col :xs="24" :lg="12">
+      </a-col>
+      <a-col :xs="24" :lg="12">
         <RecentPlans :recent-plans="recentPlans" />
-      </el-col>
-    </el-row>
+      </a-col>
+    </a-row>
 
-    <!-- <el-row :gutter="20" class="chart-row">
-      <el-col :span="24">
-        <QuickLinks :quick-links="quickLinks" />
-      </el-col>
-    </el-row> -->
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { notify } from '@/components/common/pwFeedback'
 import {
   getDashboardStats,
   getProductionTrend,
@@ -162,7 +157,7 @@ const loadDashboardData = async () => {
     productionStatus.value = statusRes.status === 'fulfilled' ? statusRes.value : { onlineCoil: { id: '', progress: 0, status: '' }, readyCoil: { id: '', grade: '', weight: 0 }, currentSpeed: 0, furnaceTemp: 0 }
     recentPlans.value = plansRes.status === 'fulfilled' ? plansRes.value?.plans || [] : []
   } catch (error) {
-    ElMessage.error(t('dashboard.messages.loadError'))
+    notify.error(t('dashboard.messages.loadError'))
   } finally {
     loading.value = false
   }
@@ -193,11 +188,11 @@ onBeforeUnmount(() => {
   margin-bottom: 0;
 }
 
-.chart-row .el-col {
+.chart-row .ant-col {
   margin-bottom: 20px;
 }
 
-.chart-row:last-child .el-col:last-child {
+.chart-row:last-child .ant-col:last-child {
   margin-bottom: 0;
 }
 

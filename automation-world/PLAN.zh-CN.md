@@ -4,6 +4,7 @@
 
 | Task ID | 状态 | 规格 | 最新事实 / 下一 gate |
 | --- | --- | --- | --- |
+| ARCH-AW-012 | `qa_blocked` (r1, QA3) | [FFS 版本、导入与单节点测试界面](plans/ARCH-AW-012-ffs-cu-workflow-review/spec.md) | [QA3](plans/ARCH-AW-012-ffs-cu-workflow-review/checklist.md#qa3--最新候选定向复验)通过正式候选的 ID 冲突定向检查，独立原生交互证据待补。 |
 | ARCH-AW-011 | `developer_handoff` | [r1 退役规格](plans/ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) | Development 已交接。独立验证角色路由异常，尚未出具结论。 |
 | ARCH-AW-010 | r3 `owner_accepted` · r2 `qa_blocked`（历史） | [r3 验证方法修订](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) | 正式候选通过独立锁定离线编译、测试枚举和 AC01–AC04 核对，Human Owner 于 2026-12-03 最终验收。 [最终验收](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |
 | ARCH-PLC-002 | owner_accepted | [r1 导出命名与反馈](plans/ARCH-PLC-002-plc-json-export-feedback/spec.md) | QA2 通过回执返修复验，Human Owner 已验收 r1，见 [checklist](plans/ARCH-PLC-002-plc-json-export-feedback/checklist.md)。 |

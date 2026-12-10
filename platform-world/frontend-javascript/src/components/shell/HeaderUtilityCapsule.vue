@@ -11,7 +11,7 @@
     <CurrentTime />
     <ThemeToggle />
     <FullscreenToggle />
-    <LangSwitch class="header-utility-lang" />
+    <LangSwitch />
     <slot />
   </div>
 </template>
@@ -35,6 +35,7 @@ defineProps({
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -43,7 +44,6 @@ defineProps({
   top: 10px;
   right: 20px;
   z-index: 10;
-  gap: 12px;
   padding: 10px 12px;
   border: 1px solid var(--border-primary);
   border-radius: 22px;
@@ -53,25 +53,14 @@ defineProps({
   -webkit-backdrop-filter: blur(34px) saturate(1.08);
 }
 
-.header-utility-capsule--inline {
-  gap: 10px;
-}
-
-.header-utility-lang {
-  margin-right: 2px;
-}
-
-@media (max-width: 980px) {
-  .header-utility-capsule--floating {
-    position: static;
-    align-self: flex-end;
-    margin-bottom: 20px;
-  }
-}
-
 @media (max-width: 768px) {
   .header-utility-capsule--floating {
+    position: static;
     align-self: stretch;
+    margin-bottom: 20px;
+    justify-content: center;
+    gap: 8px;
+    padding-inline: 8px;
   }
 
   .header-utility-capsule--inline {

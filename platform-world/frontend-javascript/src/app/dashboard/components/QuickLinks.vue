@@ -12,7 +12,7 @@
     <div class="quick-links">
       <div class="quick-link-item" v-for="link in translatedQuickLinks" :key="link.nameKey" @click="$router.push(link.path)">
         <div class="link-icon-wrapper" :style="{ background: link.bgColor }">
-          <el-icon :size="24"><component :is="link.icon" /></el-icon>
+          <span class="pw-icon" :style="{ fontSize: (24) + 'px' }"><component :is="link.icon" /></span>
         </div>
         <span>{{ link.name }}</span>
       </div>

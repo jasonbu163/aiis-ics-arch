@@ -1,5 +1,7 @@
 # AIIS ICS Architecture 前端（JavaScript）
 
+应用使用 Ant Design Vue 4.2.6，沿用 PW 主题和共享控件。
+
 English version: [README.md](README.md)
 
 「能耗管理」下的能耗统计沿用地址 `/monitor/consumption` 和页面授权键 `monitor.energy`。能耗单价沿用地址 `/auxiliary/price` 和页面授权键 `auxiliary.price`。旧直链 `/monitor/energy` 已退出。已有 `monitor.consumption` 的部署须由负责人审查并显式处理，页面权限不会增加 `energy-consumption-read`、表计范围或管理权限。 [清退规格](../../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
@@ -58,7 +60,7 @@ pnpm check:access --mode production
 
 这两个命令与 dev/build 共用有效 env 校验。`pnpm check:modules` 只校验模块合同，不读取 env；
 两个 checker 裸调用仅显示帮助。修改 env 后重启 dev；交付时重新 build dist，单独重启 Nginx
-不会改变已编译权限。生产构建应核对 API 地址并关闭 mock/演示账号，测试 fixture 不作为交付产物。
+不会改变已编译权限。生产构建应核对 API 地址并关闭 mock。生产构建会移除演示账号，夹具构建仅用于隔离测试。
 
 ## 环境变量用途
 
@@ -76,8 +78,8 @@ pnpm check:access --mode production
 | `VITE_FRONTEND_MOCK_ENABLED` | 精确为 `true` 时使用前端本地诊断 mock；其他值走真实 API facade。mock 结果不验证后端行为，交付时保持 false。 |
 | `VITE_SUPERVISOR_PAGE_ACCESS_JSON` | supervisor 的 JSON 授权数组，元素为已启用、非 admin 专属 leaf 的 `meta.pageId`。`[]` 不授权页面；数组不改变模块 `enabled` 或后端权限。 |
 | `VITE_OPERATOR_PAGE_ACCESS_JSON` | operator 的 JSON pageId 授权数组，必须是 supervisor 子集。未知、关闭、admin 专属页面或非法数组会阻止 dev/build。admin 内置，没有 env 授权数组。 |
-| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | 精确为 `true` 时显示登录页的演示账号提示；它不创建账号、不完成认证、不开启 mock，也不授予页面权限。交付时保持 false。 |
-| `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | 可选逐语言系统名，通过全局 `common.systemTitle` 用于登录 hero 大标题、右侧 caption、Logo alt 与浏览器标题。独立 trim，缺失/空白时保留各语言原有默认。 |
+| `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Vite 开发服务（含 Docker dev）仅在精确为 `true` 时显示仅填表的演示项。每次 `pnpm build` 都剔除入口和预填数据。`pnpm preview` 和 Nginx 使用该构建结果。 |
+| `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | 可选逐语言系统名，通过全局 `common.systemTitle` 用于登录 hero 大标题、Logo alt 与浏览器标题。独立 trim，缺失/空白时保留各语言原有默认。 |
 | `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` | 可选逐语言登录 hero 描述，通过 `login.subtitle` 显示。独立 trim，缺失/空白时整行和间距隐藏，不回退到另一语言或名称。example 为活动 demo 署名，源码及独立 Dockerfile 默认空。 |
 | `VITE_OPEN_BROWSER`（可选，四文件当前未配置） | 精确为 `true` 时在 Vite dev 启动时打开浏览器；缺失或其他值不自动打开。仅用于开发，由 `vite.config.js` 读取。 |
 
@@ -111,14 +113,14 @@ VITE_SYSTEM_SUBTITLE_EN_US=
 
 两项系统名称分别去除首尾空白。缺失、空字符串或纯空白时，保留该语言原有默认值
 （`AIIS ICS Architecture`），不会借用另一语言的配置。名称按普通文本显示，保留内部空格和标点。
-全局 i18n 统一接入配置；登录 hero 大标题、右侧 caption、共用 Logo alt 与浏览器标签页标题均消费
+全局 i18n 统一接入配置；登录 hero 大标题、共用 Logo alt 与浏览器标签页标题均消费
 `common.systemTitle`。标题跟随语言切换、持久化语言刷新、登录和退出，不拼接页面名称。
 JavaScript 初始化前 HTML 标题仍为静态默认；认证壳不增加额外名称控件。
 
 可选 `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` 描述通过 `login.subtitle`
 仅显示在登录 hero 大标题下。两项独立 trim，源码默认均为空；缺失、空字符串或纯空白时移除当前
 语言的整行描述及其间距，不回退到另一语言、系统名称或默认宣传语。内部空格与标点
-（包括 `@ { } | < >`）按普通文本保留。右侧 caption、Logo alt 和浏览器标题继续使用系统名。
+（包括 `@ { } | < >`）按普通文本保留。
 独立 Dockerfile 通过 ARG/ENV 传入两描述，默认均为空。
 
 这些值公开且在构建期确定。宿主机 dev 修改后重启 Vite；Docker dev 修改 `env_file` 后，
@@ -222,7 +224,7 @@ runtime。runtime 不挂载源码或 `node_modules`，`/api/v1` 反向代理到 
 
 ## 预构建 dist 部署
 
-部署目录的 [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) 使用固定版本 Nginx 和本目录现有 `nginx.conf`，把 `dist` 只读挂载到 `/usr/share/nginx/html/current`。启动前使用已提交的 pnpm 锁文件构建；缺少 `dist/index.html` 会明确启动失败。生产构建使用 `/api/v1`，关闭 mock 和演示账号。前端 Dockerfile 保留为独立镜像构建配方；prod 使用宿主机构建的 dist。详见[部署准备](../deployment/README.zh-CN.md#单机部署)。
+部署目录的 [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) 使用固定版本 Nginx 和本目录现有 `nginx.conf`，把 `dist` 只读挂载到 `/usr/share/nginx/html/current`。启动前使用已提交的 pnpm 锁文件构建；缺少 `dist/index.html` 会明确启动失败。交付命令使用 `/api/v1`，显式关闭 mock 和演示账号。独立前端 Dockerfile 即使收到值为 `true` 的构建参数，也沿用生产构建的演示账号剔除规则。prod 使用宿主机构建的 dist。详见[部署准备](../deployment/README.zh-CN.md#单机部署)。
 
 
 ## 业务观测来源选择

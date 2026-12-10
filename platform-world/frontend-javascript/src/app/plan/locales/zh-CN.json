@@ -167,8 +167,6 @@
     "priority": "优先级",
     "createdAt": "创建时间",
     "updatedAt": "更新时间",
-    "createdFrom": "创建时间起（含）",
-    "createdTo": "创建时间止（不含）",
     "lastObservedAt": "最近采样时间",
     "startedAt": "开工时间",
     "completedAt": "完工时间",

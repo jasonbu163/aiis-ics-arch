@@ -2,9 +2,9 @@
      功能描述: 纯离线模板页，使用现有主题与双语文案，无外部 I/O。 -->
 <template>
   <div class="page-layout">
-    <el-card>
-      <template #header>{{ $t('aiis_demo.example.title') }}</template>
+    <a-card>
+      <template #title>{{ $t('aiis_demo.example.title') }}</template>
       <p>{{ $t('aiis_demo.example.description') }}</p>
-    </el-card>
+    </a-card>
   </div>
 </template>

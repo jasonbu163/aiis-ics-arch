@@ -1,6 +1,6 @@
 # Quality results API v1
 
-[中文版](README.zh-CN.md) · [OpenAPI](openapi.json) · [Synthetic requests](examples/requests.json)
+[中文版](README.zh-CN.md) · [OpenAPI with PW time filters](openapi-pw-time-ranges-r1.json) · [Earlier OpenAPI](openapi.json) · [Synthetic requests](examples/requests.json)
 
 One normalized task number identifies one quality result. Report parsers run at the edge and submit selected values in `items`; the platform stores the values and serves them through Quality Management. A quality result does not require a Plan or Performance record. The routes below use the `/api/v1` prefix and accept JSON for writes.
 
@@ -25,7 +25,8 @@ The private `/quality` routes serve the platform Web UI and use its sign-in and 
 - Keys in `items` exactly match enabled definitions. Types are strings (up to 255 characters), finite JSON numbers (at most ten integer and four decimal places), JSON booleans, and credential-free absolute HTTP(S) URLs (up to 2048 characters). A link definition can carry display text. The browser uses the URL itself when the display text is blank.
 - Omitting `items` or submitting an empty object changes no fields. An omitted key preserves the stored value. Explicit null clears a nullable field. An unset enabled field reads as null. Disabled definitions preserve stored values and omit them from reads. `visible` controls list columns, and `editable` controls human input.
 - Definitions contain the stable key, Chinese and English labels, type, optional unit, flags, sort order and optional `linkText`. The set supports up to 100 definitions including disabled ones. A saved key, type and unit are immutable. Keep all previously defined keys in each complete configuration request. Only a successful change advances the configuration revision.
-- Both list endpoints accept `taskNo`, `targetKey`, `createdFrom`, `createdTo`, `page` and `pageSize`. The creation range uses an inclusive start and exclusive end. Supply an explicit offset or `Z`. The default page is 1 and the page size defaults to 20 with a maximum of 100. Results sort by creation time and ID, newest first. Result timestamps carry `+08:00`. An identical value retry preserves `updatedAt`.
+- Both list endpoints accept `taskNo`, `targetKey`, `createdFrom`, `createdTo`, `page` and `pageSize`. Supply either or both time bounds with an explicit offset or `Z`. The start is inclusive and the end is exclusive by default. The default page is 1 and the page size defaults to 20 with a maximum of 100. Results sort by creation time and ID, newest first. Result timestamps carry `+08:00`. An identical value retry preserves `updatedAt`.
+- The signed-in `GET /api/v1/quality/results` accepts `endInclusive=true` to include the exact `createdTo` instant. For example, `2026-12-09T10:00:00+08:00` includes `.000000` and excludes `.000001`. In this mode equal bounds select one instant and reversed bounds return HTTP 422. `GET /api/v1/integration/quality` uses a half-open range and returns HTTP 422 for `endInclusive`, an unknown query parameter on that route.
 
 ## Responses
 

@@ -5,70 +5,61 @@
     <BaseCard class="data-card">
       <template #title>
         <h3 class="card-title">{{ $t('acquisition-data.history') }}</h3>
-        <el-tooltip placement="bottom-start" :trigger="['hover', 'focus']" :trigger-keys="[]">
-          <template #content>
+        <a-tooltip placement="bottomLeft" :open="activeHelp === 'hint-1'" @open-change="activeHelp = $event ? 'hint-1' : ''" :trigger="['hover', 'focus']">
+          <template #title>
             <div class="help-content">
               <p>{{ $t('acquisition-data.timeZone') }}</p>
               <p>{{ $t('acquisition-data.retention') }}</p>
             </div>
           </template>
-          <button class="help-trigger" type="button" :aria-label="$t('acquisition-data.help')" @click="$event.currentTarget.focus()" @keydown.esc.stop="$event.currentTarget.blur()">
-            <el-icon><QuestionFilled /></el-icon>
+          <button class="help-trigger" type="button" :aria-label="$t('acquisition-data.help')" @click="activeHelp = 'hint-1'" @keydown.esc.stop="activeHelp = ''">
+            <span class="pw-icon"><QuestionFilled /></span>
           </button>
-        </el-tooltip>
+        </a-tooltip>
       </template>
       <template #actions>
         <div class="table-actions">
-          <el-tooltip :content="$t('acquisition-data.resetWidthsHint')" placement="top" :trigger="['hover', 'focus']">
-            <ActionButton @click="columns.reset">{{ $t('acquisition-data.resetWidths') }}</ActionButton>
-          </el-tooltip>
         </div>
       </template>
       <div class="filter-section">
-        <el-form class="filter-form" label-position="top" @submit.prevent="submit">
-          <el-form-item :label="$t('acquisition-data.plc')">
-            <el-select v-model="plcId" :title="plcId || undefined" :aria-label="plcId ? $t('acquisition-data.selectedPlc', { plcId }) : $t('acquisition-data.plc')" :placeholder="$t('acquisition-data.selectPlc')" :disabled="optionsState !== 'ready' || !options.length" clearable>
-              <el-option v-for="item in options" :key="item.plcId" class="plc-option" :label="item.plcId" :value="item.plcId">
+        <a-form class="filter-form pw-card-tools" @submit.prevent="submit" layout="vertical">
+          <a-form-item class="filter-source" :label="$t('acquisition-data.plc')">
+            <a-select :title="plcId || undefined" :aria-label="plcId ? $t('acquisition-data.selectedPlc', { plcId }) : $t('acquisition-data.plc')" :placeholder="$t('acquisition-data.selectPlc')" :disabled="optionsState !== 'ready' || !options.length" v-model:value="plcId" allow-clear>
+              <a-select-option v-for="item in options" :key="item.plcId" class="plc-option" :value="item.plcId">
                 <span>{{ item.plcId }}</span>
-              </el-option>
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="$t('acquisition-data.db')">
-            <el-select v-model="dbNumber" :placeholder="$t('acquisition-data.selectDb')" :disabled="optionsState !== 'ready' || !options.length" clearable>
-              <el-option v-for="db in dbNumbers" :key="db" :label="`DB${db}`" :value="db" />
-            </el-select>
-          </el-form-item>
-          <el-form-item class="date-form-item" :label="$t('acquisition-data.from')">
-            <div class="date-standard">
-              <el-input v-model="from" :aria-label="$t('acquisition-data.from')" :placeholder="$t('acquisition-data.dateTimePlaceholder')" clearable @keydown.enter.prevent="submit" />
-              <button class="date-picker-button" type="button" :aria-label="$t('acquisition-data.selectFromDateTime')" :title="$t('acquisition-data.selectFromDateTime')" @click="openDateTimePicker(fromPicker, 'from')"><el-icon><Calendar /></el-icon></button>
+              </a-select-option>
+            </a-select>
+          </a-form-item>
+          <a-form-item class="filter-source" :label="$t('acquisition-data.db')">
+            <a-select :placeholder="$t('acquisition-data.selectDb')" :disabled="optionsState !== 'ready' || !options.length" v-model:value="dbNumber" allow-clear>
+              <a-select-option v-for="db in dbNumbers" :key="db" :value="db">{{ `DB${db}` }}</a-select-option>
+            </a-select>
+          </a-form-item>
+          <div class="filter-tail">
+            <a-form-item class="filter-range" :label="$t('acquisition-data.timeRange')" html-for="acquisition-history-range"
+              @input.capture="captureRangeInput" @keydown.enter.capture="submitTypedRange" @keydown.esc.capture="typedRange = null">
+              <a-range-picker id="acquisition-history-range" :value="range" @update:value="updateRange"
+                value-format="YYYY-MM-DD HH:mm:ss" format="YYYY-MM-DD HH:mm:ss"
+                :show-time="true" :allow-empty="[true, true]" :separator="'–'"
+                :placeholder="[$t('common.rangeStart'), $t('common.rangeEnd')]" />
+            </a-form-item>
+            <div class="filter-actions table-actions">
+              <ActionButton variant="primary" :disabled="optionsState !== 'ready' || !options.length" :loading="state === 'loading'" html-type="submit">{{ $t('common.search') }}</ActionButton>
+              <ActionButton :disabled="optionsState !== 'ready' || !options.length" @click="resetFilters">{{ $t('common.reset') }}</ActionButton>
             </div>
-            <div class="date-narrow">
-              <el-input v-model="from" type="textarea" :rows="3" :aria-label="$t('acquisition-data.from')" :placeholder="$t('acquisition-data.dateTimePlaceholder')" @keydown.enter.prevent="submit" />
-              <button class="date-picker-button" type="button" :aria-label="$t('acquisition-data.selectFromDateTime')" :title="$t('acquisition-data.selectFromDateTime')" @click="openDateTimePicker(fromPicker, 'from')"><el-icon><Calendar /></el-icon></button>
-            </div>
-            <input ref="fromPicker" class="date-native-picker" :class="{ 'is-visible': pickerFallback === 'from' }" type="datetime-local" step="1" :value="toNativeDateTime(from)" :aria-label="$t('acquisition-data.selectFromDateTime')" :tabindex="pickerFallback === 'from' ? 0 : -1" @input="selectDateTime('from', $event)">
-          </el-form-item>
-          <el-form-item class="date-form-item" :label="$t('acquisition-data.to')">
-            <div class="date-standard">
-              <el-input v-model="to" :aria-label="$t('acquisition-data.to')" :placeholder="$t('acquisition-data.dateTimePlaceholder')" clearable @keydown.enter.prevent="submit" />
-              <button class="date-picker-button" type="button" :aria-label="$t('acquisition-data.selectToDateTime')" :title="$t('acquisition-data.selectToDateTime')" @click="openDateTimePicker(toPicker, 'to')"><el-icon><Calendar /></el-icon></button>
-            </div>
-            <div class="date-narrow">
-              <el-input v-model="to" type="textarea" :rows="3" :aria-label="$t('acquisition-data.to')" :placeholder="$t('acquisition-data.dateTimePlaceholder')" @keydown.enter.prevent="submit" />
-              <button class="date-picker-button" type="button" :aria-label="$t('acquisition-data.selectToDateTime')" :title="$t('acquisition-data.selectToDateTime')" @click="openDateTimePicker(toPicker, 'to')"><el-icon><Calendar /></el-icon></button>
-            </div>
-            <input ref="toPicker" class="date-native-picker" :class="{ 'is-visible': pickerFallback === 'to' }" type="datetime-local" step="1" :value="toNativeDateTime(to)" :aria-label="$t('acquisition-data.selectToDateTime')" :tabindex="pickerFallback === 'to' ? 0 : -1" @input="selectDateTime('to', $event)">
-          </el-form-item>
-          <el-form-item class="filter-actions"><ActionButton variant="primary" :disabled="optionsState !== 'ready' || !options.length" :loading="state === 'loading'" @click="submit">{{ $t('acquisition-data.query') }}</ActionButton></el-form-item>
-        </el-form>
+          </div>
+        </a-form>
+      </div>
+      <div class="pw-list-toolbar acquisition-table-toolbar">
+        <a-tooltip placement="top" :trigger="['hover', 'focus']" :title="$t('acquisition-data.resetWidthsHint')">
+          <ActionButton size="small" @click="columns.reset">{{ $t('acquisition-data.resetWidths') }}</ActionButton>
+        </a-tooltip>
       </div>
       <div v-if="optionsState !== 'ready'" class="message" role="status">
         {{ $t(`acquisition-data.${optionsState === 'empty' ? 'emptyOptions' : optionsState}`) }}
         <ActionButton v-if="['error', 'forbidden'].includes(optionsState)" size="small" @click="loadOptions">{{ $t('acquisition-data.retry') }}</ActionButton>
       </div>
       <div v-else-if="state === 'invalid'" class="message" role="alert">{{ $t('acquisition-data.invalidRange') }}</div>
-      <div v-else-if="state === 'idle'" class="message" role="status">{{ $t('acquisition-data.queryRange') }}</div>
       <div v-else-if="['error', 'forbidden'].includes(state)" class="message" role="alert">
         {{ $t(`acquisition-data.${state}`) }}
         <ActionButton size="small" @click="loadHistory">{{ $t('acquisition-data.retry') }}</ActionButton>
@@ -77,31 +68,29 @@
       <template v-else>
         <div class="table-scroll">
           <p v-if="recent" class="recent-hint">{{ $t('acquisition-data.recentHistory') }}</p>
-          <el-table :key="columns.version.value" v-loading="state === 'loading'" :data="rows" border stripe class="vibe-table"
-            :empty-text="$t(state === 'loading' ? 'acquisition-data.loading' : 'acquisition-data.emptyHistory')" @header-dragend="columns.onHeaderDragEnd">
-            <el-table-column prop="plcId" :label="$t('acquisition-data.plc')" :width="columns.widths.plcId" :min-width="120" show-overflow-tooltip />
-            <el-table-column prop="dbNumber" :label="$t('acquisition-data.db')" :width="columns.widths.dbNumber" :min-width="80">
-              <template #default="{ row }">DB{{ row.dbNumber }}</template>
-            </el-table-column>
-            <el-table-column prop="sourceType" :label="$t('acquisition-data.columns.sourceType')" :width="columns.widths.sourceType" :min-width="120">
-              <template #default="{ row }">{{ $t(`acquisition-data.source.${sourceKey(row.sourceType)}`) }}</template>
-            </el-table-column>
-            <el-table-column prop="sampleId" :label="$t('acquisition-data.columns.sampleId')" :min-width="columns.widths.sampleId" />
-            <el-table-column prop="sampledAt" :label="$t('acquisition-data.columns.sampledAt')" :width="columns.widths.sampledAt" :min-width="170">
-              <template #default="{ row }"><span :title="row.sampledAt || ''">{{ formatShanghaiDateTime(row.sampledAt) || $t('acquisition-data.missingTime') }}</span></template>
-            </el-table-column>
-            <el-table-column prop="groupId" :label="$t('acquisition-data.columns.groupId')" :min-width="columns.widths.groupId">
-              <template #default="{ row }">{{ row.groupId ?? '—' }}</template>
-            </el-table-column>
-            <el-table-column prop="pointCount" :label="$t('acquisition-data.columns.pointCount')" :width="columns.widths.pointCount" :min-width="90" />
-            <TableActionColumn :label="$t('acquisition-data.columns.actions')">
-              <template #default="{ row }"><div class="row-actions"><ActionButton size="small" variant="row" @click="openDetail(row.id)">{{ $t('acquisition-data.detail') }}</ActionButton></div></template>
-            </TableActionColumn>
-          </el-table>
+          <a-table ref="tableRef" :key="columns.version.value" class="vibe-table pw-table-striped" :data-source="rows" bordered :locale="{ emptyText: $t(state === 'loading' ? 'acquisition-data.loading' : 'acquisition-data.emptyHistory') }" :scroll="{ x: tableWidth }" :loading="state === 'loading'" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+            <a-table-column :width="columns.widths.plcId" :min-width="120" :title="$t('acquisition-data.plc')" data-index="plcId" :ellipsis="true" :resizable="true" />
+            <a-table-column :width="columns.widths.dbNumber" :min-width="80" :title="$t('acquisition-data.db')" data-index="dbNumber" :resizable="true">
+              <template #default="{ record: row }">DB{{ row.dbNumber }}</template>
+            </a-table-column>
+            <a-table-column :width="columns.widths.sourceType" :min-width="120" :title="$t('acquisition-data.columns.sourceType')" data-index="sourceType" :resizable="true">
+              <template #default="{ record: row }">{{ $t(`acquisition-data.source.${sourceKey(row.sourceType)}`) }}</template>
+            </a-table-column>
+            <a-table-column :min-width="columnsDefinitions.sampleId.minWidth" :title="$t('acquisition-data.columns.sampleId')" data-index="sampleId" :width="columnWidth('sampleId')" :resizable="true" />
+            <a-table-column :width="columns.widths.sampledAt" :min-width="170" :title="$t('acquisition-data.columns.sampledAt')" data-index="sampledAt" :resizable="true">
+              <template #default="{ record: row }"><span :title="row.sampledAt || ''">{{ formatShanghaiDateTime(row.sampledAt) || $t('acquisition-data.missingTime') }}</span></template>
+            </a-table-column>
+            <a-table-column :min-width="columnsDefinitions.groupId.minWidth" :title="$t('acquisition-data.columns.groupId')" data-index="groupId" :width="columnWidth('groupId')" :resizable="true">
+              <template #default="{ record: row }">{{ row.groupId ?? '—' }}</template>
+            </a-table-column>
+            <a-table-column :width="columns.widths.pointCount" :min-width="90" :title="$t('acquisition-data.columns.pointCount')" data-index="pointCount" :resizable="true" />
+            <a-table-column :title="$t('acquisition-data.columns.actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+              <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell"><div class="row-actions"><ActionButton size="small" variant="secondary" @click="openDetail(row.id)">{{ $t('acquisition-data.detail') }}</ActionButton></div></div></template>
+            </a-table-column>
+          </a-table>
         </div>
         <div v-if="state === 'ready' || (state === 'loading' && total > 0)" class="pagination-scroll">
-          <el-pagination :current-page="page" :page-size="activePageSize" :page-sizes="recent ? [20, 50] : [20, 50, 100]" :total="total"
-            layout="total, sizes, prev, pager, next" class="pagination" @current-change="changePage" @size-change="changeSize" />
+          <PwPagination :current-page="page" :page-size="activePageSize" :page-sizes="recent ? [20, 50] : [20, 50, 100]" :total="total" class="pagination" @current-change="changePage" @size-change="changeSize" :show-size-changer="true" :show-quick-jumper="false" />
         </div>
       </template>
     </BaseCard>
@@ -110,29 +99,34 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
-import { Calendar, QuestionFilled } from '@element-plus/icons-vue'
+import PwPagination from '@/components/common/PwPagination.vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import { formatShanghaiDateTime, shanghaiInputToRfc3339 } from '@/utils/date'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { getHistory, getHistoryDetail } from '../../api/index'
 import { useAcquisitionScope, requestStatus, sourceKey } from '../../composables/useAcquisitionScope'
 import HistoryDetailDialog from './HistoryDetailDialog.vue'
 
 const { pageRoot, pagePadding, options, optionsState, plcId, dbNumber, dbNumbers, selection, loadOptions } = useAcquisitionScope('history')
-const columns = useTableColumnWidths('acquisition-data.history', {
+const columnsDefinitions = {
   plcId: { width: 190, minWidth: 120 }, dbNumber: { width: 100, minWidth: 80 }, sourceType: { width: 140, minWidth: 120 },
   sampleId: { width: 260, minWidth: 150, flexible: true }, sampledAt: { width: 200, minWidth: 170 },
   groupId: { width: 190, minWidth: 120, flexible: true }, pointCount: { width: 110, minWidth: 90 }
-})
-const from = ref('')
-const to = ref('')
-const recent = computed(() => !from.value.trim() && !to.value.trim())
-const fromPicker = ref(null)
-const toPicker = ref(null)
-const pickerFallback = ref('')
+}
+const columns = useTableColumnWidths('acquisition-data.history', columnsDefinitions)
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(
+  () => columns.widths, () => actionWidth(1), ['sampleId', 'groupId']
+)
+const range = ref(null)
+const submitted = ref(null)
+const recent = computed(() => !submitted.value?.from)
 const rows = ref([])
 const state = ref('idle')
 const page = ref(1)
@@ -143,30 +137,30 @@ const total = ref(0)
 const detailVisible = ref(false)
 const detailState = ref('idle')
 const detail = ref(null)
-let submitted = null
 let selectedId = ''
 let sequence = 0
 let detailSequence = 0
+let typedRange = null
 
-// datetime-local 是无时区的日历值，只做文本转换，避免按电脑时区改变上海时间。
-function toNativeDateTime(value) {
-  return shanghaiInputToRfc3339(value) ? value.replace(' ', 'T') : ''
+function updateRange(value) {
+  range.value = value
+  typedRange = null
 }
-function selectDateTime(field, event) {
-  const raw = event.target.value
-  if (raw && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(raw)) return
-  let value = raw.replace('T', ' ')
-  if (value && value.length === 16) value += ':00'
-  if (value && !shanghaiInputToRfc3339(value)) return
-  if (field === 'from') from.value = value
-  else to.value = value
+
+function captureRangeInput(event) {
+  // 日期面板失焦时可能还原未确认的输入，保留原文供查询校验。
+  const inputs = [...event.currentTarget.querySelectorAll('input')]
+  const index = inputs.indexOf(event.target)
+  if (index < 0) return
+  typedRange ??= [...(range.value ?? ['', ''])]
+  typedRange[index] = event.target.value
 }
-function openDateTimePicker(input, field) {
-  if (typeof input?.showPicker === 'function') {
-    try { input.showPicker(); return } catch { /* 显示原生输入框供手动打开 */ }
-  }
-  pickerFallback.value = field
-  nextTick(() => input?.focus())
+
+function submitTypedRange(event) {
+  if (!typedRange || event.target.tagName !== 'INPUT') return
+  event.preventDefault()
+  event.stopPropagation()
+  return submit()
 }
 
 function clearDetail() {
@@ -181,40 +175,53 @@ function invalidate() {
   rows.value = []
   total.value = 0
   page.value = 1
-  submitted = null
+  submitted.value = null
   state.value = 'idle'
   clearDetail()
 }
-watch([plcId, dbNumber, optionsState, from, to], invalidate, { flush: 'sync' })
-// 同步清除旧响应，批量合并 PLC 变化触发的 DB 清空，只发送一次请求。
-watch([plcId, dbNumber, optionsState, recent], ([plc, db, status, isRecent], [oldPlc, oldDb, oldStatus]) => {
-  if (status === 'ready' && (isRecent || plc !== oldPlc || db !== oldDb || status !== oldStatus)) submit()
-})
+watch(optionsState, status => {
+  if (status === 'ready') submit()
+  else invalidate()
+}, { flush: 'sync' })
 
 function submit() {
   invalidate()
   if (optionsState.value !== 'ready') return
-  if (recent.value) {
-    submitted = selection()
-    loadHistory()
+  const [from = '', to = ''] = (typedRange ?? range.value ?? []).map(value => value?.trim() ?? '')
+  if (!from && !to) {
+    updateRange(null)
+    submitted.value = selection()
+    return loadHistory()
+  }
+  const start = shanghaiInputToRfc3339(from)
+  const end = shanghaiInputToRfc3339(to)
+  const span = Date.parse(end) - Date.parse(start)
+  if (!start || !end || !(span >= 0 && span <= 7 * 24 * 60 * 60 * 1000)) {
+    if (typedRange && (!start || !end || span >= 0)) {
+      range.value = [start ? from : null, end ? to : null]
+    }
+    state.value = 'invalid'
     return
   }
-  const start = shanghaiInputToRfc3339(from.value)
-  const end = shanghaiInputToRfc3339(to.value)
-  const span = Date.parse(end) - Date.parse(start)
-  if (!start || !end || !(span > 0 && span <= 7 * 24 * 60 * 60 * 1000)) { state.value = 'invalid'; return }
-  submitted = { ...selection(), from: start, to: end }
-  loadHistory()
+  updateRange([from, to])
+  submitted.value = { ...selection(), from: start, to: end, endInclusive: true }
+  return loadHistory()
+}
+function resetFilters() {
+  plcId.value = ''
+  dbNumber.value = null
+  updateRange(null)
+  return submit()
 }
 async function loadHistory() {
-  if (!submitted || optionsState.value !== 'ready') return
+  if (!submitted.value || optionsState.value !== 'ready') return
   const current = ++sequence
   rows.value = []
   total.value = 0
   clearDetail()
   state.value = 'loading'
   try {
-    const data = await getHistory({ ...submitted, page: page.value, pageSize: activePageSize.value })
+    const data = await getHistory({ ...submitted.value, page: page.value, pageSize: activePageSize.value })
     if (current !== sequence) return
     rows.value = data.items
     total.value = data.total
@@ -261,6 +268,7 @@ async function openDetail(id) {
 function retryDetail() { if (selectedId) openDetail(selectedId) }
 function setDetailVisible(value) { if (!value) clearDetail() }
 onBeforeUnmount(() => { sequence++; detailSequence++ })
+const activeHelp = ref('')
 </script>
 
 <style scoped>
@@ -280,22 +288,18 @@ onBeforeUnmount(() => { sequence++; detailSequence++ })
 .help-content p + p { margin-top: 8px; }
 .data-card :deep(.table-actions) { min-width: 0; max-width: 100%; flex-wrap: wrap; }
 .plc-option { height: auto; min-height: 34px; padding-block: 6px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
-.date-standard { display: flex; align-items: center; width: 100%; gap: 4px; }
-.date-standard :deep(.el-input) { min-width: 0; flex: 1; }
-.date-narrow { display: none; }
-.date-form-item :deep(.el-form-item__content) { position: relative; }
-.date-picker-button { display: inline-flex; align-items: center; justify-content: center; padding: 2px; border: 0; background: transparent; color: var(--text-secondary); font-size: 16px; cursor: pointer; }
-.date-picker-button:hover { color: var(--primary); }
-.date-picker-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.date-native-picker { position: absolute; top: 50%; right: 4px; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
-.date-native-picker.is-visible { position: static; width: 100%; height: 32px; margin-top: 8px; padding: 4px 8px; border: 1px solid var(--border-secondary); border-radius: 4px; opacity: 1; pointer-events: auto; color: var(--text-primary); background: var(--el-fill-color-blank); }
 .filter-section { padding: 16px var(--data-inset); border-bottom: 1px solid var(--border-secondary); }
-.filter-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; align-items: end; }
-.filter-form :deep(.el-form-item) { margin: 0; }
-.filter-form :deep(.el-select), .filter-form :deep(.el-input), .filter-form :deep(.el-date-editor) { width: 100%; }
-.table-scroll { width: 100%; padding: 20px var(--data-inset) 0; overflow-x: auto; }
+.filter-form { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
+.filter-form :deep(.ant-form-item) { margin: 0; }
+.filter-form :deep(.ant-select), .filter-form :deep(.ant-picker) { width: 100%; }
+.filter-source { flex: 1 1 min(100%, 180px); min-width: 0; }
+.filter-tail { display: flex; flex: 2 1 min(100%, 500px); flex-wrap: wrap; align-items: end; min-width: 0; gap: inherit; }
+.filter-range { flex: 1 1 min(100%, 360px); min-width: 0; }
+.filter-actions { margin-inline-start: auto; }
+.acquisition-table-toolbar { margin: 12px var(--data-inset) 8px; }
+.table-scroll { width: 100%; padding: 0 var(--data-inset); min-width: 0; }
 .recent-hint { margin: 0 0 10px; color: var(--text-secondary); font-size: 13px; }
-.pagination-scroll { width: 100%; padding: 18px var(--data-inset) 24px; overflow-x: auto; }
+.pagination-scroll { width: 100%; padding: 0 var(--data-inset) 24px; }
 .pagination { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 .message { padding: 20px var(--data-inset); color: var(--text-secondary); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 @container (max-width: 640px) {
@@ -303,9 +307,6 @@ onBeforeUnmount(() => { sequence++; detailSequence++ })
   .data-card :deep(.base-card__header) { padding-inline: var(--data-inset); }
 }
 
-@container (min-width: 860px) {
-  .filter-form { grid-template-columns: repeat(4, minmax(0, 1fr)) auto; }
-}
 @container (max-width: 180px) {
   .data-card :deep(.base-card__header) { padding: 12px 6px; gap: 8px; }
   .data-card :deep(.base-card__title-wrap), .data-card :deep(.base-card__actions) { width: 100%; min-width: 0; }
@@ -313,13 +314,6 @@ onBeforeUnmount(() => { sequence++; detailSequence++ })
   .data-card :deep(.table-actions) { width: 100%; }
   .data-card { --data-inset: 6px; }
   .filter-form { gap: 8px; }
-  .filter-form :deep(.el-form-item__label) { white-space: normal; height: auto; line-height: 1.4; overflow-wrap: anywhere; }
-  .filter-form :deep(.el-input__wrapper) { padding-inline: 4px; }
-}
-@container (max-width: 250px) {
-  .date-standard { display: none; }
-  .date-narrow { display: flex; align-items: flex-start; width: 100%; gap: 4px; }
-  .date-narrow :deep(.el-textarea) { min-width: 0; flex: 1; }
-  .date-narrow :deep(.el-textarea__inner) { padding: 6px 4px; resize: none; }
+  .filter-form :deep(.ant-form-item-label) { white-space: normal; height: auto; line-height: 1.4; overflow-wrap: anywhere; }
 }
 </style>

@@ -9,22 +9,22 @@
 <template>
   <BaseCard class="chart-card" :title="$t('dashboard.recentPlans')">
     <template #actions>
-      <el-button v-if="canViewPlans" text type="primary" size="small" class="card-action-button" @click="$router.push('/plan/list')">
+      <a-button v-if="canViewPlans" type="text" size="small" class="card-action-button" @click="$router.push('/plan/list')">
         {{ $t('dashboard.viewAll') }}
-      </el-button>
+      </a-button>
     </template>
-    <el-table :data="recentPlans" border size="small" max-height="260">
-      <el-table-column prop="coilNo" :label="$t('plan.coilNo')" width="120" />
-      <el-table-column prop="grade" :label="$t('plan.steelGrade')" width="80" />
-      <el-table-column prop="weight" :label="$t('plan.weight')" width="100">
-        <template #default="{ row }">{{ row.weight?.toFixed(3) }}</template>
-      </el-table-column>
-      <el-table-column prop="status" :label="$t('plan.status')">
-        <template #default="{ row }">
+    <a-table size="small" :data-source="recentPlans" bordered :scroll="{ x: &quot;max-content&quot;, y: &quot;260&quot; }" :pagination="false">
+      <a-table-column :title="$t('plan.coilNo')" data-index="coilNo" :width="120" />
+      <a-table-column :title="$t('plan.steelGrade')" data-index="grade" :width="80" />
+      <a-table-column :title="$t('plan.weight')" data-index="weight" :width="100">
+        <template #default="{ record: row }">{{ row.weight?.toFixed(3) }}</template>
+      </a-table-column>
+      <a-table-column :title="$t('plan.status')" data-index="status">
+        <template #default="{ record: row }">
           <PlanStatusTag :status="row.status" size="small" />
         </template>
-      </el-table-column>
-    </el-table>
+      </a-table-column>
+    </a-table>
   </BaseCard>
 </template>
 

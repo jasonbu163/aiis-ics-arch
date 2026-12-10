@@ -4,60 +4,63 @@
     <BaseCard :title="t('energy.consumption')">
       <template #actions>
         <div class="table-actions">
-          <el-switch :model-value="autoRefresh && !timeSelected" :disabled="timeSelected" class="card-action-switch"
-            :inactive-text="t('energy.observation.autoRefresh')" :aria-label="t('energy.observation.autoRefresh')"
-            @update:model-value="autoRefresh = $event" />
+          <label class="card-action-switch">
+            <span>{{ t('energy.observation.autoRefresh') }}</span>
+            <a-switch :disabled="timeSelected" :aria-label="t('energy.observation.autoRefresh')" :checked="autoRefresh && !timeSelected" @update:checked="autoRefresh = $event" />
+          </label>
           <ActionButton variant="refresh" @click="retry">{{ t('common.refresh') }}</ActionButton>
         </div>
       </template>
-      <el-form class="energy-toolbar" label-position="top" @submit.prevent="load()">
-        <el-form-item :label="tr('selector')">
-          <el-select v-model="curveKey" :placeholder="optionalFilter" :loading="curvesLoading" clearable filterable :value-on-clear="''">
-            <el-option v-if="curveKey && !selectedCurve" :value="curveKey" :label="curveKey" disabled />
-            <el-option v-for="row in curveGroups" :key="row.curveGroupKey" :value="row.curveGroupKey"
-              :label="curveTitle(row, locale)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="!curveKey" :label="t('energy.observation.meter')">
-          <el-select v-model="meter" :placeholder="optionalFilter" clearable filterable :value-on-clear="''">
-            <el-option v-for="item in meters" :key="item.meterId" :value="item.meterId" :label="meterLabel(item.meterId)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="!curveKey" :label="t('energy.observation.group')">
-          <el-select v-model="group" :placeholder="optionalFilter" clearable filterable :value-on-clear="''">
-            <el-option v-for="item in groups" :key="item" :value="item" :label="item" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="!curveKey" :label="t('energy.observation.metric')">
-          <el-select v-model="metric" :placeholder="optionalFilter" clearable filterable :value-on-clear="''">
-            <el-option v-for="item in metricOptions" :key="item.metricKey" :value="item.metricKey"
-              :label="t('energy.observation.metricOptionLabel', { name: metricName(item), key: item.metricKey })" />
-          </el-select>
-        </el-form-item>
+      <a-form class="energy-toolbar pw-card-tools" @submit.prevent="load()" layout="vertical">
+        <a-form-item :label="tr('selector')">
+          <a-select :placeholder="optionalFilter" :loading="curvesLoading" v-model:value="curveKey" allow-clear show-search option-filter-prop="label">
+            <a-select-option v-if="curveKey && !selectedCurve" :value="curveKey" disabled :label="curveKey">{{ curveKey }}</a-select-option>
+            <a-select-option v-for="row in curveGroups" :key="row.curveGroupKey" :value="row.curveGroupKey" :label="curveTitle(row, locale)">{{ curveTitle(row, locale) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item v-if="!curveKey" :label="t('energy.observation.meter')">
+          <a-select :placeholder="optionalFilter" v-model:value="meter" allow-clear show-search option-filter-prop="label">
+            <a-select-option v-for="item in meters" :key="item.meterId" :value="item.meterId" :label="meterLabel(item.meterId)">{{ meterLabel(item.meterId) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item v-if="!curveKey" :label="t('energy.observation.group')">
+          <a-select :placeholder="optionalFilter" v-model:value="group" allow-clear show-search option-filter-prop="label">
+            <a-select-option v-for="item in groups" :key="item" :value="item" :label="item">{{ item }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item v-if="!curveKey" :label="t('energy.observation.metric')">
+          <a-select :placeholder="optionalFilter" v-model:value="metric" allow-clear show-search option-filter-prop="label">
+            <a-select-option v-for="item in metricOptions" :key="item.metricKey" :value="item.metricKey" :label="t('energy.observation.metricOptionLabel', { name: metricName(item), key: item.metricKey })">{{ t('energy.observation.metricOptionLabel', { name: metricName(item), key: item.metricKey }) }}</a-select-option>
+          </a-select>
+        </a-form-item>
         <div class="energy-time-actions">
-          <el-form-item class="energy-time-range" :label="t('energy.observation.historyTimeRange')" :error="rangeError" @input.capture="typeRange">
-            <el-date-picker :model-value="range" type="datetimerange" value-format="YYYY-MM-DD HH:mm:ss"
-              format="YYYY-MM-DD HH:mm:ss" :range-separator="'–'" @calendar-change="pickRange"
-              @update:model-value="commitRange" @clear="clearDateDraft" />
-          </el-form-item>
-          <el-form-item class="energy-filter-actions">
+          <a-form-item class="energy-time-range" :label="t('energy.observation.historyTimeRange')" @input.capture="typeRange" :help="rangeError">
+            <a-range-picker value-format="YYYY-MM-DD HH:mm:ss" format="YYYY-MM-DD HH:mm:ss" :value="range"
+              @update:value="commitRange" :show-time="true" :separator="'–'" @calendar-change="pickRange"
+              :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]" />
+          </a-form-item>
+          <a-form-item class="energy-filter-actions">
             <div class="table-actions">
               <ActionButton variant="primary" native-type="submit" :disabled="queryUnavailable">{{ t('energy.observation.search') }}</ActionButton>
-              <ActionButton @click="restore">{{ t('energy.observation.restoreDefault') }}</ActionButton>
+              <ActionButton @click="restore">{{ t('common.reset') }}</ActionButton>
             </div>
-          </el-form-item>
+          </a-form-item>
         </div>
-      </el-form>
-      <el-alert v-if="curvesFailed" :title="tr('loadFailed')" type="warning" :closable="false" show-icon>
-        <ActionButton size="small" @click="retry">{{ t('energy.observation.retry') }}</ActionButton>
-      </el-alert>
+      </a-form>
+      <a-alert v-if="curvesFailed" type="warning" :closable="false" show-icon :message="tr('loadFailed')">
+        <template #action>
+          <ActionButton size="small" @click="retry">{{ t('energy.observation.retry') }}</ActionButton>
+        </template>
+      </a-alert>
       <p v-else-if="!curvesLoading && !curveGroups.length && !curveKey" class="curve-group-note" role="status">
         {{ tr('noneEnabled') }}
       </p>
-      <el-alert v-if="curveUnavailable" :title="tr('unavailable')" type="warning" :closable="false" show-icon />
-      <el-alert v-else-if="failureStage" :title="t('energy.observation.loadFailed')" type="error" show-icon :closable="false">
-        <ActionButton @click="retry">{{ t('energy.observation.retry') }}</ActionButton>
-      </el-alert>
+      <a-alert v-if="curveUnavailable" type="warning" :closable="false" show-icon :message="tr('unavailable')" />
+      <a-alert v-else-if="failureStage" type="error" show-icon :closable="false" :message="t('energy.observation.loadFailed')">
+        <template #action>
+          <ActionButton @click="retry">{{ t('energy.observation.retry') }}</ActionButton>
+        </template>
+      </a-alert>
       <template v-else>
         <p v-if="emptyMessage" class="curve-message" role="status">{{ emptyMessage }}</p>
         <div v-else-if="chartGroups.length" class="curve-grid">
@@ -313,8 +316,8 @@ function commitRange(value) {
   if (value?.length === 2) typedRange.value = null
 }
 function typeRange(event) {
-  // Element Plus may clear rejected input on blur, so keep the explicitly typed bounds for validation.
-  const fields = [...event.currentTarget.querySelectorAll('.el-range-input')]
+  // The date picker may clear rejected input on blur, so keep the explicitly typed bounds for validation.
+  const fields = [...event.currentTarget.querySelectorAll('.ant-picker-input input')]
   if (!fields.includes(event.target)) return
   typedRange.value = fields.map(input => input.value)
   pickingRange.value = false
@@ -368,13 +371,13 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 4px var(--space-md);
+  gap: 12px var(--space-md);
   margin: 0 calc(-1 * var(--energy-card-inset)) var(--space-md);
-  padding-inline: var(--energy-card-inset);
+  padding: 0 var(--energy-card-inset) var(--space-md);
   border-bottom: 1px solid var(--border-secondary);
 }
-.energy-toolbar :deep(.el-form-item) { flex: 1 1 145px; min-width: 0; }
-.energy-toolbar :deep(.el-select), .energy-toolbar :deep(.el-date-editor) { width: 100%; min-width: 0; }
+.energy-toolbar :deep(.ant-form-item) { flex: 1 1 145px; min-width: 0; }
+.energy-toolbar :deep(.ant-select), .energy-toolbar :deep(.ant-picker) { width: 100%; min-width: 0; }
 .energy-time-actions {
   display: flex;
   flex: 1 1 auto;

@@ -20,92 +20,67 @@
           </ActionButton>
         </div>
 
-        <el-table
-          :data="splitTargets"
-          class="allocation-editor__table"
-          border
-          :empty-text="$t('performance.splitWorkbench.allocation.noTargets')"
-        >
-          <el-table-column :label="$t('performance.splitWorkbench.allocation.targetCoilNo')" min-width="170">
-            <template #default="{ row }">
-              <el-input
-                :model-value="row.coilNo"
-                :placeholder="$t('performance.splitWorkbench.allocation.targetCoilNoPlaceholder')"
-                @update:model-value="updateSplitTarget(row.clientId, 'coilNo', $event)"
-              />
+        <a-table class="allocation-editor__table" :data-source="splitTargets" bordered :locale="{ emptyText: $t('performance.splitWorkbench.allocation.noTargets') }" :scroll="{ x: &quot;max-content&quot; }" :pagination="false">
+          <a-table-column :title="$t('performance.splitWorkbench.allocation.targetCoilNo')" :width="170" :min-width="170">
+            <template #default="{ record: row }">
+              <a-input :placeholder="$t('performance.splitWorkbench.allocation.targetCoilNoPlaceholder')" :value="row.coilNo" @update:value="updateSplitTarget(row.clientId, 'coilNo', $event)" />
             </template>
-          </el-table-column>
-          <el-table-column :label="$t('performance.splitWorkbench.allocation.allocatedWeight')" min-width="150">
-            <template #default="{ row }">
-              <el-input-number
-                :model-value="row.allocatedWeight"
-                :min="0"
-                :precision="3"
-                :step="1"
-                controls-position="right"
-                @update:model-value="updateSplitTarget(row.clientId, 'allocatedWeight', $event)"
-              />
+          </a-table-column>
+          <a-table-column :title="$t('performance.splitWorkbench.allocation.allocatedWeight')" :width="150" :min-width="150">
+            <template #default="{ record: row }">
+              <a-input-number :min="0" :precision="3" :step="1" :value="row.allocatedWeight" @update:value="updateSplitTarget(row.clientId, 'allocatedWeight', $event)" />
             </template>
-          </el-table-column>
-          <el-table-column :label="$t('performance.grade')" min-width="120">
-            <template #default="{ row }">
-              <el-input :model-value="row.grade" @update:model-value="updateSplitTarget(row.clientId, 'grade', $event)" />
+          </a-table-column>
+          <a-table-column :title="$t('performance.grade')" :width="120" :min-width="120">
+            <template #default="{ record: row }">
+              <a-input :value="row.grade" @update:value="updateSplitTarget(row.clientId, 'grade', $event)" />
             </template>
-          </el-table-column>
-          <el-table-column :label="$t('performance.spec')" min-width="140">
-            <template #default="{ row }">
-              <el-input :model-value="row.spec" @update:model-value="updateSplitTarget(row.clientId, 'spec', $event)" />
+          </a-table-column>
+          <a-table-column :title="$t('performance.spec')" :width="140" :min-width="140">
+            <template #default="{ record: row }">
+              <a-input :value="row.spec" @update:value="updateSplitTarget(row.clientId, 'spec', $event)" />
             </template>
-          </el-table-column>
-          <el-table-column :label="$t('performance.splitWorkbench.allocation.remark')" min-width="180">
-            <template #default="{ row }">
-              <el-input :model-value="row.remark" @update:model-value="updateSplitTarget(row.clientId, 'remark', $event)" />
+          </a-table-column>
+          <a-table-column :title="$t('performance.splitWorkbench.allocation.remark')" :width="180" :min-width="180">
+            <template #default="{ record: row }">
+              <a-input :value="row.remark" @update:value="updateSplitTarget(row.clientId, 'remark', $event)" />
             </template>
-          </el-table-column>
-          <TableActionColumn :label="$t('common.actions')">
-            <template #default="{ row }">
+          </a-table-column>
+          <a-table-column :title="$t('common.actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+            <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
               <ActionButton variant="danger" size="small" @click="emit('removeSplitTarget', row.clientId)">
                 {{ $t('common.delete') }}
               </ActionButton>
-            </template>
-          </TableActionColumn>
-        </el-table>
+            </div></template>
+          </a-table-column>
+        </a-table>
       </template>
 
       <template v-else>
-        <el-form class="allocation-editor__form" label-position="top">
-          <el-row :gutter="16">
-            <el-col :xs="24" :md="8">
-              <el-form-item :label="$t('performance.splitWorkbench.allocation.resultCoilNo')">
-                <el-input
-                  :model-value="mergeTarget.coilNo"
-                  :placeholder="$t('performance.splitWorkbench.allocation.resultCoilNoPlaceholder')"
-                  @update:model-value="updateMergeTarget('coilNo', $event)"
-                />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :md="8">
-              <el-form-item :label="$t('performance.grade')">
-                <el-input :model-value="mergeTarget.grade" @update:model-value="updateMergeTarget('grade', $event)" />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24" :md="8">
-              <el-form-item :label="$t('performance.spec')">
-                <el-input :model-value="mergeTarget.spec" @update:model-value="updateMergeTarget('spec', $event)" />
-              </el-form-item>
-            </el-col>
-            <el-col :xs="24">
-              <el-form-item :label="$t('performance.splitWorkbench.allocation.remark')">
-                <el-input
-                  :model-value="mergeTarget.remark"
-                  type="textarea"
-                  :autosize="{ minRows: 2, maxRows: 4 }"
-                  @update:model-value="updateMergeTarget('remark', $event)"
-                />
-              </el-form-item>
-            </el-col>
-          </el-row>
-        </el-form>
+        <a-form class="allocation-editor__form" layout="vertical">
+          <a-row :gutter="16">
+            <a-col :xs="24" :md="8">
+              <a-form-item :label="$t('performance.splitWorkbench.allocation.resultCoilNo')">
+                <a-input :placeholder="$t('performance.splitWorkbench.allocation.resultCoilNoPlaceholder')" :value="mergeTarget.coilNo" @update:value="updateMergeTarget('coilNo', $event)" />
+              </a-form-item>
+            </a-col>
+            <a-col :xs="24" :md="8">
+              <a-form-item :label="$t('performance.grade')">
+                <a-input :value="mergeTarget.grade" @update:value="updateMergeTarget('grade', $event)" />
+              </a-form-item>
+            </a-col>
+            <a-col :xs="24" :md="8">
+              <a-form-item :label="$t('performance.spec')">
+                <a-input :value="mergeTarget.spec" @update:value="updateMergeTarget('spec', $event)" />
+              </a-form-item>
+            </a-col>
+            <a-col :xs="24">
+              <a-form-item :label="$t('performance.splitWorkbench.allocation.remark')">
+                <a-textarea :value="mergeTarget.remark" @update:value="updateMergeTarget('remark', $event)" :auto-size="{ minRows: 2, maxRows: 4 }" />
+              </a-form-item>
+            </a-col>
+          </a-row>
+        </a-form>
 
         <div class="allocation-editor__toolbar">
           <span class="allocation-editor__summary">
@@ -114,35 +89,23 @@
           </span>
         </div>
 
-        <el-table
-          :data="mergeAllocations"
-          class="allocation-editor__table"
-          border
-          :empty-text="$t('performance.splitWorkbench.allocation.noSources')"
-        >
-          <el-table-column :label="$t('performance.coilNo')" min-width="150">
-            <template #default="{ row }">
+        <a-table class="allocation-editor__table" :data-source="mergeAllocations" bordered :locale="{ emptyText: $t('performance.splitWorkbench.allocation.noSources') }" :scroll="{ x: &quot;max-content&quot; }" :pagination="false">
+          <a-table-column :title="$t('performance.coilNo')" :width="150" :min-width="150">
+            <template #default="{ record: row }">
               {{ getSource(row.performanceId)?.coilNo || row.performanceId }}
             </template>
-          </el-table-column>
-          <el-table-column :label="$t('performance.splitWorkbench.source.availableWeight')" min-width="140">
-            <template #default="{ row }">
+          </a-table-column>
+          <a-table-column :title="$t('performance.splitWorkbench.source.availableWeight')" :width="140" :min-width="140">
+            <template #default="{ record: row }">
               {{ formatWeight(getSummary(row.performanceId)?.availableWeight) }}
             </template>
-          </el-table-column>
-          <el-table-column :label="$t('performance.splitWorkbench.allocation.allocatedWeight')" min-width="160">
-            <template #default="{ row }">
-              <el-input-number
-                :model-value="row.allocatedWeight"
-                :min="0"
-                :precision="3"
-                :step="1"
-                controls-position="right"
-                @update:model-value="updateMergeAllocation(row.performanceId, $event)"
-              />
+          </a-table-column>
+          <a-table-column :title="$t('performance.splitWorkbench.allocation.allocatedWeight')" :width="160" :min-width="160">
+            <template #default="{ record: row }">
+              <a-input-number :min="0" :precision="3" :step="1" :value="row.allocatedWeight" @update:value="updateMergeAllocation(row.performanceId, $event)" />
             </template>
-          </el-table-column>
-        </el-table>
+          </a-table-column>
+        </a-table>
       </template>
     </div>
   </BaseCard>
@@ -153,7 +116,9 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseCard from '@/components/common/BaseCard.vue'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 
 const props = defineProps({
   mode: {
@@ -251,7 +216,7 @@ const getSummary = (performanceId) => props.summaries?.[performanceId] || {}
   width: 100%;
 }
 
-:deep(.el-input-number) {
+:deep(.ant-input-number) {
   width: 100%;
 }
 </style>

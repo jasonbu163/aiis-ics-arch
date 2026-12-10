@@ -4,42 +4,52 @@
     <BaseCard :title="t(route.meta.titleKey)">
       <template #actions>
         <div class="table-actions">
-          <span v-if="appliedSource" class="card-status-pill">{{ tr('appliedHistorySource', { source: appliedSource }) }}</span>
-          <span v-if="applied?.taskNo" class="card-status-pill">
-            {{ displayedMode === 'latest' ? tr('recentHistoryTask') : equipmentText('currentTask') }} · {{ applied.taskNo }}
-          </span>
-          <el-switch v-model="autoRefresh" class="card-action-switch" :inactive-text="equipmentText('autoRefresh')" :aria-label="equipmentText('autoRefresh')" />
+          <label class="card-action-switch">
+            <span>{{ equipmentText('autoRefresh') }}</span>
+            <a-switch :aria-label="equipmentText('autoRefresh')" v-model:checked="autoRefresh" />
+          </label>
           <ActionButton :disabled="loading || initializing" @click="retry">{{ equipmentText('refresh') }}</ActionButton>
         </div>
       </template>
-      <el-form class="curve-toolbar" label-position="top" @submit.prevent="submit">
-        <el-form-item :label="equipmentText('deviceOrSource')">
-          <el-select v-model="draft.equipmentId" :placeholder="tr('allHistorySources')"
-            clearable filterable :value-on-clear="''" @change="selectSource">
-            <el-option value="" :label="tr('allHistorySources')" />
-            <el-option v-for="device in devices" :key="device.equipmentId" :value="device.equipmentId"
-              :label="deviceName(device)" />
-          </el-select>
-        </el-form-item>
-        <el-form-item :label="equipmentText('taskNo')" :error="taskError">
-          <el-autocomplete v-model="draft.taskNo" clearable :fetch-suggestions="taskSuggestions"
-            :placeholder="tr('chooseHistoryTask')" @update:model-value="editTask" />
-        </el-form-item>
-        <el-form-item class="curve-time-range" :label="tr('historyTimeRange')" :error="formError" @input.capture="typeRange">
-          <el-date-picker v-model="draft.range" type="datetimerange" value-format="YYYY-MM-DD HH:mm:ss"
-            format="YYYY-MM-DD HH:mm:ss" :range-separator="'–'" @calendar-change="pickRange"
-            @update:model-value="editRange" />
-        </el-form-item>
-        <el-form-item class="curve-filter-actions">
-          <div class="table-actions">
-            <ActionButton native-type="submit" variant="primary" :disabled="!devices.length">{{ equipmentText('search') }}</ActionButton>
-            <ActionButton :disabled="!devices.length" @click="restore">{{ equipmentText('restoreDefault') }}</ActionButton>
+      <a-form class="curve-toolbar pw-card-tools" @submit.prevent="submit" layout="vertical">
+        <a-form-item :label="equipmentText('deviceOrSource')">
+          <a-select :placeholder="tr('allHistorySources')" @change="selectSource" v-model:value="draft.equipmentId" allow-clear show-search option-filter-prop="label">
+            <a-select-option value="" :label="tr('allHistorySources')">{{ tr('allHistorySources') }}</a-select-option>
+            <a-select-option v-for="device in devices" :key="device.equipmentId" :value="device.equipmentId" :label="deviceName(device)">{{ deviceName(device) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="equipmentText('taskNo')" :help="taskError">
+          <a-auto-complete :options="taskOptions" :filter-option="false" @keydown.enter.prevent :placeholder="tr('chooseHistoryTask')" v-model:value="draft.taskNo" @update:value="editTask" allow-clear />
+        </a-form-item>
+        <div class="curve-time-actions">
+          <a-form-item class="curve-time-range" :label="tr('historyTimeRange')" @input.capture="typeRange" :help="formError">
+            <a-range-picker value-format="YYYY-MM-DD HH:mm:ss" format="YYYY-MM-DD HH:mm:ss" v-model:value="draft.range"
+              @update:value="editRange" :show-time="true" :separator="'–'" @calendar-change="pickRange"
+              :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]" />
+          </a-form-item>
+          <a-form-item class="curve-filter-actions">
+            <div class="table-actions">
+              <ActionButton native-type="submit" variant="primary" :disabled="!devices.length">{{ equipmentText('search') }}</ActionButton>
+              <ActionButton :disabled="!devices.length" @click="restore">{{ $t('common.reset') }}</ActionButton>
+            </div>
+          </a-form-item>
+        </div>
+        <div v-if="appliedSource || applied?.taskNo" class="pw-card-tool-readouts">
+          <div v-if="appliedSource" class="pw-card-tool-field">
+            <span class="pw-card-tool-label">{{ tr('appliedHistorySource') }}</span>
+            <span class="pw-card-tool-value">{{ appliedSource }}</span>
           </div>
-        </el-form-item>
-      </el-form>
-      <el-alert v-if="failed || taskOptionsFailed" :title="requestError ? tr(requestError) : equipmentText('loadFailed')" type="error" show-icon :closable="false">
-        <ActionButton @click="retry">{{ tr('retry') }}</ActionButton>
-      </el-alert>
+          <div v-if="applied?.taskNo" class="pw-card-tool-field">
+            <span class="pw-card-tool-label">{{ displayedMode === 'latest' ? tr('recentHistoryTask') : equipmentText('currentTask') }}</span>
+            <span class="pw-card-tool-value">{{ applied.taskNo }}</span>
+          </div>
+        </div>
+      </a-form>
+      <a-alert v-if="failed || taskOptionsFailed" type="error" show-icon :closable="false" :message="requestError ? tr(requestError) : equipmentText('loadFailed')">
+        <template #action>
+          <ActionButton @click="retry">{{ tr('retry') }}</ActionButton>
+        </template>
+      </a-alert>
       <p v-if="(loading || initializing) && !result" class="curve-message" role="status">{{ t('common.loading') }}</p>
       <p v-else-if="emptyMessage" class="curve-message" role="status">{{ emptyMessage }}</p>
       <div v-if="groups.length" class="curve-grid">
@@ -158,10 +168,10 @@ function editTask() {
   taskError.value = ''
 }
 
-function taskSuggestions(query) {
-  const term = query.toUpperCase().trim()
+const taskOptions = computed(() => {
+  const term = (draft.taskNo ?? '').toUpperCase().trim()
   return recentTasks.value.filter(item => item.taskNo.includes(term)).map(item => ({ value: item.taskNo }))
-}
+})
 
 function selectSource() {
   draftDirty.value = true
@@ -384,12 +394,13 @@ onBeforeUnmount(() => {
 .curve-page :deep(.base-card__header) { padding-block: 10px; flex-wrap: wrap; }
 .curve-page :deep(.base-card__actions) { min-width: 0; max-width: 100%; margin-inline-start: auto; }
 .curve-toolbar {
-  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px;
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px var(--space-md);
   margin: 0 calc(-1 * var(--curve-inset)) 16px;
-  padding-inline: var(--curve-inset); border-bottom: 1px solid var(--border-secondary);
+  padding: 0 var(--curve-inset) var(--space-md); border-bottom: 1px solid var(--border-secondary);
 }
-.curve-toolbar :deep(.el-form-item) { flex: 1 1 175px; min-width: 0; }
-.curve-toolbar :deep(.el-select), .curve-toolbar :deep(.el-autocomplete), .curve-toolbar :deep(.el-date-editor) { width: 100%; min-width: 0; }
+.curve-toolbar :deep(.ant-form-item) { flex: 1 1 175px; min-width: 0; }
+.curve-toolbar :deep(.ant-select), .curve-toolbar :deep(.ant-select-auto-complete), .curve-toolbar :deep(.ant-picker) { width: 100%; min-width: 0; }
+.curve-time-actions { display: flex; flex: 2 1 490px; flex-wrap: wrap; align-items: end; gap: inherit; min-width: 0; }
 .curve-toolbar .curve-time-range { flex: 1 1 330px; }
 .curve-toolbar .curve-filter-actions { flex: 0 1 auto; margin-inline-start: auto; }
 .curve-grid { display: grid; gap: var(--space-md); min-width: 0; }

@@ -4,7 +4,7 @@
   "observation": {
     "recentHistoryTask": "最近有数据的任务",
     "allHistorySources": "全部授权来源",
-    "appliedHistorySource": "结果来源 · {source}",
+    "appliedHistorySource": "结果来源",
     "chooseHistoryTask": "选择或输入任务号",
     "historyTimeRange": "采集时间范围（上海）",
     "invalidHistoryTask": "任务号须为 1–50 位字母、数字、点、下划线或连字符",

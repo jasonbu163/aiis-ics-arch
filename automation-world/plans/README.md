@@ -4,6 +4,7 @@
 
 | Task ID | Unique spec | Implementation | Independent verification |
 | --- | --- | --- | --- |
+| ARCH-AW-012 | [r1 FFS UI spec](ARCH-AW-012-ffs-cu-workflow-review/spec.md) · `owner_approved` | [Development and rework handoff](ARCH-AW-012-ffs-cu-workflow-review/tasks.md) | [Independent verification](ARCH-AW-012-ffs-cu-workflow-review/checklist.md) · QA3 `qa_blocked`, retains QA1/QA2 failure history |
 | ARCH-AW-011 | [r1 retirement spec](ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) · `developer_handoff` | [Development handoff](ARCH-AW-011-ffs-legacy-headless-retirement/tasks.md) | Verification pending due to role routing |
 | ARCH-AW-010 | [approved r3 spec](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) · [approved r2 scope](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md#r2-spec-archive) | [r3 Development handoff](ARCH-AW-010-ds-daa-test-entrypoint-docs/tasks.md) | r3 `owner_accepted` on 2026-12-03 after independent verification. The checklist preserves r2 `qa_blocked` history. [Final acceptance](ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |
 | aiis-ics-arch::ARCH-PLC-002 | [r1 export filenames and feedback](ARCH-PLC-002-plc-json-export-feedback/spec.md); `owner_approved` | [tasks](ARCH-PLC-002-plc-json-export-feedback/tasks.md); rework handed off | [checklist](ARCH-PLC-002-plc-json-export-feedback/checklist.md); QA1 `qa_failed`, QA2 `qa_passed`, `owner_accepted` |

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { parse, compileScript } from 'vue/compiler-sfc'
 import * as vue from 'vue'
+import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
 import { createI18n } from 'vue-i18n'
 import { loadRegistry } from '../../scripts/check-module-manifests.mjs'
 const source = await readFile(new URL('../../src/app/auxiliary/views/shift/index.vue', import.meta.url), 'utf8')
@@ -17,22 +18,45 @@ const makeComponent = new Function('deps', executable)
 const registry = await loadRegistry(new URL('../../', import.meta.url).pathname)
 const saved = { id: 7, name: 'existing', shiftMode: 'two_shift', cycleName: 'approved cycle', dayShiftStart: '07:00', dayShiftEnd: '19:00', nightShiftStart: '19:00', nightShiftEnd: '07:00' }
 function page(value, locale, { putError = false } = {}) {
-  const messages = [], puts = []
+  const messages = [], puts = [], shifts = []
   const i18n = createI18n({ legacy: false, locale, messages: registry.messages })
   const component = makeComponent({
+    dayjs: value => value,
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
+    '@/components/common/PwPagination.vue': {},
     vue: { ...vue, onMounted: () => {} },
     'vue-i18n': { useI18n: () => i18n.global },
-    'element-plus': { ElMessage: { error: text => messages.push(['error', text]), success: text => messages.push(['success', text]) } },
+    '@/components/common/pwFeedback': { captureDialogFocus: () => () => {}, notify: { error: text => messages.push(['error', text]), success: text => messages.push(['success', text]) } },
     '@/store/user': { useUserStore: () => ({ role: 'admin' }) },
     '@/components/common/ActionButton.vue': {}, '@/components/common/BaseCard.vue': {},
     '@/app/auxiliary/api': {
       getShiftRule: async () => { if (value instanceof Error) throw value; return value },
-      getShiftTeamList: async () => ({ items: [] }), getShiftList: async () => ({ items: [], total: 0 }),
+      getShiftTeamList: async () => ({ items: [] }),
+      getShiftList: async params => { shifts.push(params); return { items: [], total: 0 } },
       updateShiftRule: async (id, data) => { puts.push({ id, data }); if (putError) throw new Error("fixture PUT failure"); return { ...data, id } }
     }
   })
-  return { state: component.setup({}, { expose() {} }), messages, puts, i18n }
+  return { state: component.setup({}, { expose() {} }), messages, puts, shifts, i18n }
 }
+
+test('shift month changes only on search and reset queries the current month', async () => {
+  const p = page(null, 'zh-CN')
+  await p.state.loadShifts()
+  const defaultQuery = p.shifts[0]
+  p.state.monthDraft.value = '2024-02'
+  await vue.nextTick()
+  assert.deepEqual(p.shifts, [defaultQuery])
+  p.state.pagination.page = 4
+  await p.state.queryMonth()
+  assert.deepEqual(p.shifts.at(-1), { page: 1, pageSize: 31, startDate: '2024-02-01', endDate: '2024-02-29' })
+  assert.equal(p.state.calendarDate.value.getMonth(), 1)
+  await p.state.resetMonthFilter()
+  assert.equal(p.shifts.length, 3)
+  assert.deepEqual(p.shifts.at(-1), defaultQuery)
+  assert.equal(p.state.monthDraft.value, defaultQuery.startDate.slice(0, 7))
+})
+
 for (const locale of ['en-US', 'zh-CN']) {
   test(`actual SFC ${locale}: null is unconfigured, no error/default rule/edit/PUT`, async () => {
     const p = page(null, locale)

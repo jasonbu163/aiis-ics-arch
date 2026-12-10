@@ -2,14 +2,14 @@
   文件路径: /frontend-next-js/src/app/plan/components/PlanStatusTag.vue
   功能描述: 计划状态标签业务组件
   主要功能:
-    - 统一计划状态到 Element Plus 标签类型的映射
+    - 统一计划状态到 Ant Design Vue 标签颜色的映射
     - 通过 i18n 显示计划状态文案
     - 为计划列表与 Dashboard 提供一致状态展示
 -->
 <template>
-  <el-tag :type="tagType" :size="size">
+  <a-tag :color="tagType">
     {{ label }}
-  </el-tag>
+  </a-tag>
 </template>
 
 <script setup>

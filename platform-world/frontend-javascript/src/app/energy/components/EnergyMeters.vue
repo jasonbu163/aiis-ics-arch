@@ -3,98 +3,105 @@
   <BaseCard :title="meter('title')">
     <template #actions>
       <div class="table-actions">
-        <ActionButton variant="primary" :disabled="loading || saving || failed" @click="openEditor()">{{ tr('add') }}</ActionButton>
-        <el-tooltip :content="tr('resetWidths')" placement="top">
-          <ActionButton @click="columns.reset()">{{ tr('resetWidthsButton') }}</ActionButton>
-        </el-tooltip>
+        <ActionButton variant="primary" :disabled="loading || saving || failed" @click="openEditor(undefined, $event)">{{ tr('add') }}</ActionButton>
       </div>
     </template>
-    <el-form class="meter-toolbar" label-position="top" @submit.prevent="keyword = draft.trim().toLowerCase()">
-      <el-form-item class="meter-toolbar__keyword" :label="tr('configKeyword')">
-        <el-input v-model="draft" clearable />
-      </el-form-item>
-      <el-form-item class="meter-toolbar__actions">
+    <a-form class="meter-toolbar pw-card-tools" @submit.prevent="keyword = draft.trim().toLowerCase()" layout="vertical">
+      <a-form-item class="meter-toolbar__keyword" :label="tr('configKeyword')">
+        <a-input v-model:value="draft" allow-clear />
+      </a-form-item>
+      <a-form-item class="meter-toolbar__actions">
         <div class="table-actions">
           <ActionButton variant="primary" native-type="submit">{{ tr('search') }}</ActionButton>
           <ActionButton @click="resetFilters">{{ t('common.reset') }}</ActionButton>
         </div>
-      </el-form-item>
-    </el-form>
-    <el-alert v-if="failed" type="error" show-icon :title="tr('loadFailed')" :closable="false">
-      <ActionButton size="small" @click="load">{{ tr('retry') }}</ActionButton>
-    </el-alert>
+      </a-form-item>
+    </a-form>
+    <div class="pw-list-toolbar">
+      <a-tooltip placement="top" :title="tr('resetWidths')">
+        <ActionButton size="small" @click="columns.reset()">{{ tr('resetWidthsButton') }}</ActionButton>
+      </a-tooltip>
+    </div>
+    <a-alert v-if="failed" type="error" show-icon :closable="false" :message="tr('loadFailed')">
+      <template #action>
+        <ActionButton size="small" @click="load">{{ tr('retry') }}</ActionButton>
+      </template>
+    </a-alert>
     <ClientPaginatedTable v-else :rows="visibleRows" :reset-key="keyword" v-slot="{ pageRows }">
-      <el-table :key="columns.version.value" v-loading="loading" :data="pageRows"
-        :empty-text="meter(rows.length ? 'noMatching' : 'empty')" row-key="meterId" border
-        @header-dragend="resizeColumn">
-        <el-table-column prop="meterId" :label="meter('key')" :min-width="columns.widths.meterId" />
-        <el-table-column prop="nameZh" :label="meter('nameZh')" :min-width="columns.widths.nameZh" />
-        <el-table-column prop="nameEn" :label="meter('nameEn')" :min-width="columns.widths.nameEn" />
-        <el-table-column prop="readRoles" :label="meter('roles')" :min-width="columns.widths.readRoles">
-          <template #default="{ row }">{{ row.readRoles.map(roleLabel).join(' / ') || '—' }}</template>
-        </el-table-column>
-        <TableActionColumn :label="tr('actions')">
-          <template #default="{ row }">
+      <a-table ref="tableRef" :key="columns.version.value" row-key="meterId" :data-source="pageRows" bordered :locale="{ emptyText: meter(rows.length ? 'noMatching' : 'empty') }" :scroll="{ x: tableWidth }" :loading="loading" :pagination="false" @resize-column="(width, column) => resizeColumn(width, column.width, { property: column.dataIndex })">
+        <a-table-column :min-width="columnsDefinitions.meterId.minWidth" :title="meter('key')" data-index="meterId" :width="columns.widths.meterId" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.nameZh.minWidth" :title="meter('nameZh')" data-index="nameZh" :width="columnWidth('nameZh')" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.nameEn.minWidth" :title="meter('nameEn')" data-index="nameEn" :width="columnWidth('nameEn')" :resizable="true" />
+        <a-table-column :min-width="columnsDefinitions.readRoles.minWidth" :title="meter('roles')" data-index="readRoles" :width="columns.widths.readRoles" :resizable="true">
+          <template #default="{ record: row }">{{ row.readRoles.map(roleLabel).join(' / ') || '—' }}</template>
+        </a-table-column>
+        <a-table-column :title="tr('actions')" fixed="right" align="right" class-name="pw-action-column" :width="actionWidth(1)">
+          <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
             <div class="row-actions">
-              <ActionButton size="small" variant="row" :disabled="saving || loading" @click="openEditor(row)">{{ tr('edit') }}</ActionButton>
+              <ActionButton size="small" variant="row" :disabled="saving || loading" @click="openEditor(row, $event)">{{ tr('edit') }}</ActionButton>
             </div>
-          </template>
-        </TableActionColumn>
-      </el-table>
+          </div></template>
+        </a-table-column>
+      </a-table>
     </ClientPaginatedTable>
 
-    <el-dialog v-model="dialog" :title="meter(editing ? 'editTitle' : 'addTitle')" align-center
-      class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))"
-      :show-close="false" :close-on-click-modal="true">
-      <el-form label-position="top" @submit.prevent="save">
+    <a-modal :title="meter(editing ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))" :keyboard="!saving" :open="dialog" :mask-closable="!saving" :closable="false" centered @cancel="!saving && (dialog = false)" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <a-form @submit.prevent="save" layout="vertical">
         <fieldset class="meter-section">
           <legend>{{ meter('basic') }}</legend>
-          <el-form-item :label="meter('key')">
-            <el-input v-model="form.meterId" :disabled="editing || saving" maxlength="64" />
-          </el-form-item>
-          <el-form-item :label="meter('nameZh')">
-            <el-input v-model="form.nameZh" :disabled="saving" maxlength="128" />
-          </el-form-item>
-          <el-form-item :label="meter('nameEn')">
-            <el-input v-model="form.nameEn" :disabled="saving" maxlength="128" />
-          </el-form-item>
+          <a-form-item :label="meter('key')">
+            <a-input :disabled="editing || saving" maxlength="64" v-model:value="form.meterId" />
+          </a-form-item>
+          <a-form-item :label="meter('nameZh')">
+            <a-input :disabled="saving" maxlength="128" v-model:value="form.nameZh" />
+          </a-form-item>
+          <a-form-item :label="meter('nameEn')">
+            <a-input :disabled="saving" maxlength="128" v-model:value="form.nameEn" />
+          </a-form-item>
         </fieldset>
         <fieldset class="meter-section">
           <legend>{{ meter('roles') }}</legend>
-          <el-checkbox-group v-model="form.readRoles" :disabled="saving" :aria-label="meter('roles')">
-            <el-checkbox v-for="role in roleOptions" :key="role" :value="role">{{ roleLabel(role) }}</el-checkbox>
-          </el-checkbox-group>
+          <a-checkbox-group :disabled="saving" :aria-label="meter('roles')" v-model:value="form.readRoles">
+            <a-checkbox v-for="role in roleOptions" :key="role" :value="role">{{ roleLabel(role) }}</a-checkbox>
+          </a-checkbox-group>
         </fieldset>
-      </el-form>
+      </a-form>
       <template #footer>
         <div class="core-dialog-footer">
-          <ActionButton @click="dialog = false">{{ tr('cancel') }}</ActionButton>
+          <ActionButton :disabled="saving" @click="dialog = false">{{ tr('cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="saving" :disabled="!valid" @click="save">{{ tr('save') }}</ActionButton>
         </div>
       </template>
-    </el-dialog>
+    </a-modal>
   </BaseCard>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { useDialogReturnFocus, notify } from '@/components/common/pwFeedback'
 import ActionButton from '@/components/common/ActionButton.vue'
-import TableActionColumn from '@/components/common/TableActionColumn.vue'
+import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+
+const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { createEnergyMeter, energyMeters, updateEnergyMeter } from '../api/observations'
 
 const { t, te } = useI18n()
 const tr = key => t(`energy.observation.${key}`)
 const meter = key => t(`energy.meters.${key}`)
 const roleLabel = role => te(`system.roles.${role}`) ? t(`system.roles.${role}`) : role
-const columns = useTableColumnWidths('energy.meters', {
+const columnsDefinitions = {
   meterId: { width: 155, minWidth: 140 }, nameZh: { width: 135, minWidth: 125 },
   nameEn: { width: 135, minWidth: 125 }, readRoles: { width: 160, minWidth: 140 }
-})
+}
+const columns = useTableColumnWidths('energy.meters', columnsDefinitions)
+const { tableRef, tableWidth, columnWidth } = useFittedTableColumns(
+  () => columns.widths, () => actionWidth(1), ['nameZh', 'nameEn']
+)
 const rows = ref([])
 const draft = ref('')
 const keyword = ref('')
@@ -102,6 +109,7 @@ const loading = ref(false)
 const saving = ref(false)
 const failed = ref(false)
 const dialog = ref(false)
+const focus = useDialogReturnFocus(() => dialog.value)
 const editing = ref(null)
 const form = reactive({ meterId: '', nameZh: '', nameEn: '', readRoles: [] })
 const valid = computed(() => form.meterId.length > 0 && form.meterId === form.meterId.trim()
@@ -123,7 +131,8 @@ function resetFilters() {
   keyword.value = ''
 }
 
-function openEditor(row) {
+function openEditor(row, event) {
+  focus.capture(event?.currentTarget)
   editing.value = row || null
   Object.assign(form, row
     ? { ...row, readRoles: [...row.readRoles] }
@@ -163,10 +172,10 @@ async function save() {
   saving.value = true
   try {
     await (current ? updateEnergyMeter(data) : createEnergyMeter(data))
-    dialog.value = false
     await load()
+    dialog.value = false
   } catch (error) {
-    ElMessage.error(meter(error.response?.status === 409 ? 'conflict' : 'saveFailed'))
+    notify.error(meter(error.response?.status === 409 ? 'conflict' : 'saveFailed'))
   } finally {
     saving.value = false
   }
@@ -181,9 +190,9 @@ onMounted(load)
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: var(--space-xs) var(--space-md);
+  gap: 12px var(--space-md);
   margin: 0 calc(-1 * var(--meter-card-inset)) var(--space-md);
-  padding-inline: var(--meter-card-inset);
+  padding: 0 var(--meter-card-inset) var(--space-md);
   border-bottom: 1px solid var(--border-secondary);
 }
 .meter-toolbar__keyword { flex: 1 1 180px; min-width: 0; }

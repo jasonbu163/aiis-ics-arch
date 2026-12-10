@@ -500,8 +500,6 @@
     "priority": "Priority",
     "createdAt": "Created at",
     "updatedAt": "Updated at",
-    "createdFrom": "Created from (inclusive)",
-    "createdTo": "Created to (exclusive)",
     "lastObservedAt": "Last observed at",
     "startedAt": "Started at",
     "completedAt": "Completed at",

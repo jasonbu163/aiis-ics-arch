@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { parse, compileScript } from 'vue/compiler-sfc'
 import * as vue from 'vue'
+import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
 import { accessibleNavigation, canAccessRoute, createModuleRegistry, defaultAuthenticatedPath } from '../../src/app/moduleManifest.js'
 import { parseRolePageAccess } from '../../src/config/pageAccess.js'
 import { planModule } from '../../src/app/plan/manifest.js'
@@ -56,11 +57,15 @@ function mount(component, kind, options = {}) {
     setItem: (key, value) => local.set(key, value),
     removeItem: key => local.delete(key)
   }
-  const deps = { vue: { ...vue, onMounted: hook => hooks.push(hook), onBeforeUnmount: hook => unmountHooks.push(hook), useModel: () => open },
+  const deps = {
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns },
+    '@/components/common/PwPagination.vue': {},
+ vue: { ...vue, onMounted: hook => hooks.push(hook), onBeforeUnmount: hook => unmountHooks.push(hook), useModel: () => open },
     'vue-i18n': { useI18n: () => ({ t: options.t ?? (key => key), te: options.te ?? (() => true), locale }) },
     'vue-router': { onBeforeRouteLeave: hook => leaveHooks.push(hook), useRouter: () => ({ push: path => calls.push(['navigate', path]) }) },
-    'element-plus': { ElMessage: { error: message => notices.push(message), success: message => notices.push(message), warning() {}, info: message => notices.push(message) } },
-    '@element-plus/icons-vue': { Setting: {}, QuestionFilled: {} },
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }), captureDialogFocus: () => () => {}, notify: { error: message => notices.push(message), success: message => notices.push(message), warning() {}, info: message => notices.push(message) } },
+    '@ant-design/icons-vue': { Setting: {}, QuestionCircleOutlined: {} },
     '@/store/user': { useUserStore: () => ({ role, isAdmin: role === 'admin', hasPageAccess: () => options.planAccess ?? true, username: 'fixture' }) },
     '@/utils/tableColumnWidths': { useTableColumnWidths },
     './useTaskPagePadding': { useTaskPagePadding: () => ({ pageRoot: vue.ref(null), pagePadding: vue.ref(0) }) },
@@ -222,7 +227,7 @@ test('both module routes use a common administrator page and cannot be granted t
   const perModule = module => registry.routeRecords.find(route => route.meta.pageId === `${module}.shared-fields`)
   assert.equal(perModule('plan').component.toString(), perModule('performance').component.toString())
   assert.match(sharedPage.template, /:kind="settingsKind" :module="module" :draft-rows="draftRows"/)
-  assert.match(sharedPage.template, /el-dialog/)
+  assert.match(sharedPage.template, /a-modal/)
   for (const module of ['plan', 'performance']) {
     const route = perModule(module)
     assert.equal(route.path, `/${module}/shared-fields`)
@@ -761,7 +766,9 @@ test('optional supplement config follows the active performance and access permi
 
 test('close, route leave, unmount and switching new plan invalidate earlier dialog work', async () => {
   assert.doesNotMatch(page.template, /@closed=|v-model="detailOpen"|@update:model-value=/)
-  assert.match(page.template, /:before-close="closeDetail"/)
+  assert.match(page.template, /:mask-closable="!saving"/)
+  assert.match(page.template, /:keyboard="!saving"/)
+  assert.match(page.template, /@cancel="!saving && closeDetail\(\)"/)
   for (const next of ['close', 'leave', 'unmount', 'reopen', 'new', 'detail']) {
     for (const fail of [false, true]) {
       const previous = deferred()

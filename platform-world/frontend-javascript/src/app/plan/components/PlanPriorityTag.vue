@@ -2,14 +2,14 @@
   文件路径: /frontend-js/src/app/plan/components/PlanPriorityTag.vue
   功能描述: 计划优先级标签业务组件
   主要功能:
-    - 统一计划优先级到 Element Plus 标签类型的映射
+    - 统一计划优先级到 Ant Design Vue 标签颜色的映射
     - 通过 i18n 显示计划优先级文案
     - 为计划列表与看板提供一致优先级展示
 -->
 <template>
-  <el-tag :type="tagType" :size="size">
+  <a-tag :color="tagType">
     {{ label }}
-  </el-tag>
+  </a-tag>
 </template>
 
 <script setup>
