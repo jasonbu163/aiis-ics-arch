@@ -20,7 +20,7 @@ def test_f_has_exact_58_tables_and_price_has_one_owner():
     assert len(recorder.metadata.tables)==58
     from tests.test_observation_retirement import RETIRED_TABLES
     retired=RETIRED_TABLES | {"plc_db_block_raw_snapshots", "plc_db_block_latest_snapshots",
-                              "energy_prices", "energy_price_hours"}
+                              "energy_prices", "energy_price_hours", "shifts", "shift_teams", "shift_rules"}
     assert (set(recorder.metadata.tables)-retired).issubset(Base.metadata.tables)
     assert retired.isdisjoint(Base.metadata.tables)
     from app.energy.models import EnergyPriceItem, EnergyPriceItemHour

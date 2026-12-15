@@ -50,16 +50,20 @@
           <h3 class="dialog-section__title">{{ tr('itemDefinition') }}</h3>
           <div class="dialog-form-grid">
             <a-form-item :label="tr('itemKey')">
+              <template #tooltip><EnergyFieldHelp :label="tr('itemKey')" help-key="price.itemKey" /></template>
               <a-input :disabled="Boolean(editing)" maxlength="128" required v-model:value="form.itemKey" />
             </a-form-item>
             <a-form-item :label="tr('unit')">
+              <template #tooltip><EnergyFieldHelp :label="tr('unit')" help-key="price.unit" /></template>
               <a-input maxlength="128" v-model:value="form.unit" />
               <small v-if="editing">{{ tr('unitHint') }}</small>
             </a-form-item>
             <a-form-item :label="tr('nameZh')">
+              <template #tooltip><EnergyFieldHelp :label="tr('nameZh')" help-key="price.nameZh" /></template>
               <a-input maxlength="128" v-model:value="form.nameZh" />
             </a-form-item>
             <a-form-item :label="tr('nameEn')">
+              <template #tooltip><EnergyFieldHelp :label="tr('nameEn')" help-key="price.nameEn" /></template>
               <a-input maxlength="128" v-model:value="form.nameEn" />
             </a-form-item>
           </div>
@@ -69,9 +73,11 @@
           <h3 class="dialog-section__title">{{ tr('displaySettings') }}</h3>
           <div class="dialog-form-grid">
             <a-form-item :label="tr('sortOrder')">
+              <template #tooltip><EnergyFieldHelp :label="tr('sortOrder')" help-key="price.sortOrder" /></template>
               <a-input-number :step="1" :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" v-model:value="form.sortOrder" />
             </a-form-item>
             <a-form-item :label="tr('status')">
+              <template #tooltip><EnergyFieldHelp :label="tr('status')" help-key="price.status" /></template>
               <a-switch v-model:checked="form.enabled" :checked-children="tr('enabled')" :un-checked-children="tr('disabled')" />
             </a-form-item>
           </div>
@@ -88,6 +94,7 @@
 </template>
 
 <script setup>
+import EnergyFieldHelp from './EnergyFieldHelp.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDialogReturnFocus, notify } from '@/components/common/pwFeedback'

@@ -1,3 +1,4 @@
-"""非价格辅助实体导出；唯一表owner。"""
-from .auxiliary import ShiftTeam, Shift, ShiftRule, StopRecord
-__all__ = ["ShiftTeam", "Shift", "ShiftRule", "StopRecord"]
+"""辅助模块兼容模型导出。"""
+from .auxiliary import StopRecord
+
+__all__ = ["StopRecord"]

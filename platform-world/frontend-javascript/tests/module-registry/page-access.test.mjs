@@ -47,9 +47,9 @@ test('admin, supervisor, operator and unknown share route/menu/default decisions
       '/monitor/cleaning', '/monitor/observations/admin', '/monitor/observations/data', '/equipment/production-parameters', '/equipment/drive',
       '/equipment/temperature', '/equipment/cleaning', '/equipment/observations/admin', '/equipment/observations/data',
       '/monitor/consumption', '/auxiliary/price', '/energy/observations/data', '/energy/observations/admin',
-      '/auxiliary/shift', '/quality/list', '/quality/local-fields', '/quality/spc',
+      '/auxiliary/shift', '/scheduling/calendar', '/scheduling/records', '/scheduling/config', '/quality/list', '/quality/local-fields', '/quality/spc',
       '/quality/control/:id', '/auxiliary/stop', '/maintenance/faults', '/maintenance/log', '/maintenance/fields', '/system/user'
-    ], menus: ['plan', 'performance', 'monitor', 'equipment', 'energy', 'auxiliary', 'quality', 'maintenance', 'system'], entry: '/plan/list' },
+    ], menus: ['plan', 'performance', 'monitor', 'equipment', 'energy', 'scheduling', 'quality', 'maintenance', 'system'], entry: '/plan/list' },
     supervisor: { paths: ['/plan/list', '/performance/list'], menus: ['plan', 'performance'], entry: '/plan/list' },
     operator: { paths: ['/plan/list'], menus: ['plan'], entry: '/plan/list' },
     unknown: { paths: [], menus: [], entry: '/login' }

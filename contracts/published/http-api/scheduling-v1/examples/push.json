@@ -1,0 +1,19 @@
+{
+  "externalRef": "plant-a-20261214-rotation-1",
+  "date": "2026-12-14",
+  "versionId": 1,
+  "remark": "Fixture",
+  "items": {},
+  "shifts": [
+    {
+      "shiftCode": "day",
+      "teamId": 1,
+      "items": {"workContent": "Inspect the feeder."}
+    },
+    {
+      "shiftCode": "night",
+      "teamId": 2,
+      "items": {"workContent": "Review cooling circuit."}
+    }
+  ]
+}

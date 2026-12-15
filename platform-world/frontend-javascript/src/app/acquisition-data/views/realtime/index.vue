@@ -180,7 +180,7 @@ const activeHelp = ref('')
 .filter-form :deep(.ant-form-item) { flex: 1 1 min(100%, 140px); min-width: 0; margin: 0; }
 .filter-form :deep(.ant-select), .filter-form :deep(.ant-input) { width: 100%; }
 .filter-actions { margin-inline-start: auto; }
-.acquisition-table-toolbar { margin: 12px var(--data-inset) 8px; }
+.acquisition-table-toolbar { margin: 12px var(--data-inset) var(--pw-list-gap); }
 .table-scroll { width: 100%; padding: 0 var(--data-inset); min-width: 0; }
 .pagination-scroll { width: 100%; padding: 0 var(--data-inset) 24px; }
 .pagination { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }

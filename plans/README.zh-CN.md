@@ -8,6 +8,10 @@ PW 在办任务见 [PW 任务目录](../platform-world/plans/README.zh-CN.md)。
 
 | 任务 | 聚合状态 | PM 范围 | Development | Verification |
 | --- | --- | --- | --- | --- |
+| ARCH-SCHEDULING-004 排班管理操作手册 | `owner_accepted` (r1) | [spec.md](ARCH-SCHEDULING-004-scheduling-guide/spec.md) | [tasks.md](ARCH-SCHEDULING-004-scheduling-guide/tasks.md) | [checklist.md](ARCH-SCHEDULING-004-scheduling-guide/checklist.md) |
+| ARCH-SCHEDULING-003 旧排班退役 | `owner_accepted` (r1) | [spec.md](ARCH-SCHEDULING-003-retire-legacy-scheduling/spec.md) | [tasks.md](ARCH-SCHEDULING-003-retire-legacy-scheduling/tasks.md) | [checklist.md](ARCH-SCHEDULING-003-retire-legacy-scheduling/checklist.md) |
+| ARCH-SCHEDULING-002 排班管理正式整合与旧数据迁移 | `owner_accepted` (r1) | [spec.md](ARCH-SCHEDULING-002-dev-integration/spec.md) | [tasks.md](ARCH-SCHEDULING-002-dev-integration/tasks.md) | [checklist.md](ARCH-SCHEDULING-002-dev-integration/checklist.md) |
+| ARCH-SCHEDULING-001 排班管理 | `owner_accepted` (r2) · r1 `qa_passed` | [spec.md](ARCH-SCHEDULING-001-scheduling-management/spec.md) | [tasks.md](ARCH-SCHEDULING-001-scheduling-management/tasks.md) | [checklist.md](ARCH-SCHEDULING-001-scheduling-management/checklist.md) |
 | ARCH-MULTI-003 三界导航、架构总图与 AIW 规划 | `owner_accepted`（r1） | [spec.md](ARCH-MULTI-003-world-navigation-and-aiw-plan/spec.md) | [tasks.md](ARCH-MULTI-003-world-navigation-and-aiw-plan/tasks.md) | 独立 AC01–AC06 通过，Human Owner 于 2026-12-03 最终验收。 [验收记录](ARCH-MULTI-003-world-navigation-and-aiw-plan/checklist.md#human-owner-最终验收) |
 | ARCH-GIT-001 Git 忽略规则下放 | `owner_accepted`（r1） | [spec.md](ARCH-GIT-001-project-gitignore-ownership/spec.md) | [tasks.md](ARCH-GIT-001-project-gitignore-ownership/tasks.md) | [独立验证](ARCH-GIT-001-project-gitignore-ownership/checklist.md)，Human Owner 于 2026-12-02 最终验收 |
 | ARCH-PLC-001 AW 点位双语与共用 JSON | `owner_approved`（r3 设计范围） | [AW 设计](../automation-world/plans/ARCH-PLC-001-shared-plc-point-json/spec.md)已批准；r2 设计批准保留为历史事实 | 未创建；DS-004 r1、DAA-018 r2 分别实施中 | 未创建；待实际 Development 交接 |

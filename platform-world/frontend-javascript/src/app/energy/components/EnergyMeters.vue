@@ -50,17 +50,23 @@
         <fieldset class="meter-section">
           <legend>{{ meter('basic') }}</legend>
           <a-form-item :label="meter('key')">
+            <template #tooltip><EnergyFieldHelp :label="meter('key')" help-key="meter.key" /></template>
             <a-input :disabled="editing || saving" maxlength="64" v-model:value="form.meterId" />
           </a-form-item>
           <a-form-item :label="meter('nameZh')">
+            <template #tooltip><EnergyFieldHelp :label="meter('nameZh')" help-key="meter.nameZh" /></template>
             <a-input :disabled="saving" maxlength="128" v-model:value="form.nameZh" />
           </a-form-item>
           <a-form-item :label="meter('nameEn')">
+            <template #tooltip><EnergyFieldHelp :label="meter('nameEn')" help-key="meter.nameEn" /></template>
             <a-input :disabled="saving" maxlength="128" v-model:value="form.nameEn" />
           </a-form-item>
         </fieldset>
         <fieldset class="meter-section">
-          <legend>{{ meter('roles') }}</legend>
+          <legend>
+            {{ meter('roles') }}
+            <EnergyFieldHelp :label="meter('roles')" help-key="meter.roles" />
+          </legend>
           <a-checkbox-group :disabled="saving" :aria-label="meter('roles')" v-model:value="form.readRoles">
             <a-checkbox v-for="role in roleOptions" :key="role" :value="role">{{ roleLabel(role) }}</a-checkbox>
           </a-checkbox-group>
@@ -77,6 +83,7 @@
 </template>
 
 <script setup>
+import EnergyFieldHelp from './EnergyFieldHelp.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDialogReturnFocus, notify } from '@/components/common/pwFeedback'

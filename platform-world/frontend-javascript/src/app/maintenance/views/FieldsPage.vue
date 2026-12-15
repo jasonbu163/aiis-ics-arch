@@ -61,7 +61,7 @@
                 <template #emptyText><span class="field-empty-text">{{ loading ? t('common.loading') : label('empty') }}</span></template>
               </Table>
 
-              <div class="field-pagination">
+              <div class="field-pagination pw-list-footer pw-pagination">
                 <span>{{ t('common.total', { total: fields.length }) }}</span>
                 <Pagination :current="page" :page-size="pageSize" :total="fields.length" size="small"
                   :show-size-changer="false" :show-less-items="true" @change="page = $event" />
@@ -419,13 +419,7 @@ watch(kind, () => {
 .field-table-shell {
   position: relative;
   min-width: 0;
-  border: 1px solid var(--border-strong);
-  border-radius: 14px;
 }
-.field-table-shell :deep(.pw-fields-ant-table-container) {
-  border: 0 !important;
-}
-.field-table-shell :deep(.pw-fields-ant-table-content) { border-radius: 13px 13px 0 0; }
 .field-table-shell :deep(.pw-fields-ant-table-cell) { padding: 8px 12px !important; }
 .field-table-shell :deep(.field-actions-column) {
   padding-inline: 16px !important;
@@ -459,9 +453,6 @@ watch(kind, () => {
   flex-wrap: wrap;
   gap: 6px 12px;
   padding: 8px 12px;
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  border-radius: 0 0 13px 13px;
   font-size: 13px;
 }
 .field-page-size-label {

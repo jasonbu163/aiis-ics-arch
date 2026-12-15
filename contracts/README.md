@@ -103,8 +103,14 @@ Historical write snapshots cover [meter-first v1](published/http-api/energy-regi
 
 [Energy curve groups v1](published/http-api/energy-curve-groups-v1/README.md) documents administrator configuration and scoped statistics reads.
 
+[Energy curve groups v2](published/http-api/energy-curve-groups-v2/README.md) documents meter bindings per series and the same-sampling-group chart rules.
+
 [Energy pricing v1](published/http-api/energy-pricing-v1/README.md) documents configured price items, current prices and actual hourly writes.
 
 [External energy pricing v1](published/http-api/energy-pricing-integration-v1/README.md) exposes hourly writes, current prices and hourly history to trusted-network callers.
 
 [Maintenance Records Integration API v1](published/http-api/maintenance-records-v1/README.md) defines scoped machine creates and reads of stop, fault and maintenance records.
+
+## Scheduling
+
+[Scheduling Integration API v1](published/http-api/scheduling-v1/README.md) defines idempotent pushes, date-range queries, team discovery and overnight shift matching.

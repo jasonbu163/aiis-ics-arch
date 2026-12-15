@@ -2,10 +2,6 @@
 
 [English version](README.md)
 
-auxiliary归属ShiftTeam、Shift、ShiftRule及既有/shift-teams、/shifts、/shift-rules接口。
-唯一权限key为auxiliary，不授权价格；价格由[energy](../energy/README.zh-CN.md)唯一归属。
-历史[模块PLAN](PLAN.zh-CN.md)及已验收价格bundle保留原owner/时点事实。
+旧排班接口 `/shift-teams`、`/shifts` 和 `/shift-rules` 已退役，请求返回 HTTP 404。旧书签按页面权限进入[排班管理](../scheduling/README.zh-CN.md)。历史范围见[模块 PLAN](PLAN.zh-CN.md)。
 
-普通GET不生成班次或默认规则；规则空表返回共享成功信封data:null。前端显示“未配置”，无真实id时不开放编辑/保存。
-本模块没有创建规则API，首次初始化仍为另行明确授权的数据/配置操作；已有规则GET/PUT保持。
-CRUD只查询/add/flush，显式写事务由Service commit/rollback。停机归属[维保](../maintenance/README.zh-CN.md)。旧模型导入路径继续解析为维保模块的同一个映射。
+旧 StopRecord 导入路径仍解析为[维保模块](../maintenance/README.zh-CN.md)的同一个映射。旧 `auxiliary` 授权及维保兼容错误码保留。

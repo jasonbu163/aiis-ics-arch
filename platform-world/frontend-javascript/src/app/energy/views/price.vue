@@ -1,14 +1,14 @@
-<!-- 启用项目的独立现价、最新或按日历史及录入弹窗。 -->
+<!-- 现价与价格历史独立刷新，历史按日期筛选并由服务端分页。 -->
 <template>
   <div class="price-page page-layout">
     <BaseCard class="price-main-card" :title="t('energy.price.title')">
       <template #actions>
         <div class="table-actions">
           <ActionButton variant="primary" :disabled="!current.length || currentLoading || currentError" @click="openAdd">{{ t('energy.price.add') }}</ActionButton>
-          <ActionButton variant="refresh" :loading="currentLoading || historyLoading" @click="refresh">{{ t('common.refresh') }}</ActionButton>
+          <ActionButton variant="refresh" :loading="currentLoading" @click="loadCurrent">{{ t('common.refresh') }}</ActionButton>
         </div>
       </template>
-      <section class="price-editor-section"  :aria-busy="currentLoading">
+      <section class="price-editor-section" :aria-busy="currentLoading">
         <a-alert v-if="currentError" type="error" :closable="false" :message="t('energy.price.currentLoadError')" />
         <a-empty v-else-if="!currentLoading && !current.length" :description="tr('noEnabledItems')" />
         <div class="price-editor-grid">
@@ -21,7 +21,13 @@
           </article>
         </div>
       </section>
-      <BaseCard class="price-history-card" :title="t('energy.price.history')" compact>
+    </BaseCard>
+
+    <PwListCard class="price-history-card" :title="t('energy.price.history')">
+      <template #actions>
+        <ActionButton variant="refresh" :loading="historyLoading" @click="loadHistory">{{ t('common.refresh') }}</ActionButton>
+      </template>
+      <template #filters>
         <a-form class="price-history-filter pw-card-tools" layout="vertical" @submit.prevent="queryHistory">
           <a-form-item :label="t('energy.price.historyDateFilter')">
             <a-date-picker value-format="YYYY-MM-DD" :placeholder="t('common.selectDate')" :aria-label="t('energy.price.historyDate')" v-model:value="historyDateDraft" allow-clear />
@@ -31,34 +37,36 @@
             <ActionButton @click="resetHistoryFilter">{{ t('common.reset') }}</ActionButton>
           </div>
         </a-form>
-        <a-alert v-if="historyError" type="error" :closable="false" :message="t('energy.price.historyLoadError')" />
-        <div class="pw-list-toolbar">
-          <a-tooltip placement="top" :title="t('energy.observation.resetWidths')">
-            <ActionButton size="small" @click="columns.reset()">{{ t('energy.observation.resetWidthsButton') }}</ActionButton>
-          </a-tooltip>
-        </div>
-        <ClientPaginatedTable :rows="history" :reset-key="selectedDate || ''" :page-sizes="[10, 20, 24]" v-slot="{ pageRows }">
-          <a-table ref="tableRef" :key="columns.version.value" row-key="hourStart" class="vibe-table" :data-source="pageRows" bordered :locale="{ emptyText: selectedDate ? t('energy.price.historyEmpty') : t('common.noData') }" :scroll="{ x: tableWidth }" :loading="historyLoading" :pagination="false" @resize-column="(width, column) => resizeHistoryColumn(width, column.width, { property: column.dataIndex })">
-            <a-table-column :width="columns.widths.hourStart" :min-width="165" :title="t('energy.price.hourStart')" data-index="hourStart" :resizable="true">
-              <template #default="{ record: row }">{{ businessDateTime(row.hourStart).slice(0, 16) }}</template>
-            </a-table-column>
-            <a-table-column v-for="item in historyColumns" :key="item.itemKey" :width="columns.widths[columnKey(item)]" :min-width="150" :title="label(item)" :data-index="columnKey(item)" :resizable="true">
-              <template #default="{ record: row }">{{ displayPrice(valueFor(row, item.itemKey)?.price) }}</template>
-            </a-table-column>
-            <a-table-column :min-width="columnDefinitions.remark.minWidth" :title="t('energy.price.remark')" data-index="remark" :width="columnWidth('remark')" :resizable="true">
-              <template #default="{ record: row }">{{ row.remark || '—' }}</template>
-            </a-table-column>
-            <a-table-column :title="t('energy.observation.actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
-              <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
-                <div v-if="historyColumns.some(item => valueFor(row, item.itemKey))" class="row-actions">
-                  <ActionButton size="small" variant="secondary" @click="details = row">{{ tr('details') }}</ActionButton>
-                </div>
-              </div></template>
-            </a-table-column>
-          </a-table>
-        </ClientPaginatedTable>
-      </BaseCard>
-    </BaseCard>
+      </template>
+      <template #tools>
+        <a-tooltip placement="top" :title="t('energy.observation.resetWidths')">
+          <ActionButton size="small" @click="columns.reset()">{{ t('energy.observation.resetWidthsButton') }}</ActionButton>
+        </a-tooltip>
+      </template>
+      <a-alert v-if="historyError" type="error" :closable="false" :message="t('energy.price.historyLoadError')" />
+      <a-table ref="tableRef" :key="columns.version.value" row-key="hourStart" class="vibe-table" :data-source="history" bordered :locale="{ emptyText: selectedDate ? t('energy.price.historyEmpty') : t('common.noData') }" :scroll="{ x: tableWidth }" :loading="historyLoading" :pagination="false" @resize-column="(width, column) => resizeHistoryColumn(width, column.width, { property: column.dataIndex })">
+        <a-table-column :width="columns.widths.hourStart" :min-width="165" :title="t('energy.price.hourStart')" data-index="hourStart" :resizable="true">
+          <template #default="{ record: row }">{{ businessDateTime(row.hourStart).slice(0, 16) }}</template>
+        </a-table-column>
+        <a-table-column v-for="item in historyColumns" :key="item.itemKey" :width="columns.widths[columnKey(item)]" :min-width="150" :title="label(item)" :data-index="columnKey(item)" :resizable="true">
+          <template #default="{ record: row }">{{ displayPrice(valueFor(row, item.itemKey)?.price) }}</template>
+        </a-table-column>
+        <a-table-column :min-width="columnDefinitions.remark.minWidth" :title="t('energy.price.remark')" data-index="remark" :width="columnWidth('remark')" :resizable="true">
+          <template #default="{ record: row }">{{ row.remark || '—' }}</template>
+        </a-table-column>
+        <a-table-column :title="t('energy.observation.actions')" fixed="right" align="right" class="pw-action-column" :width="actionWidth(1)">
+          <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
+            <div v-if="historyColumns.some(item => valueFor(row, item.itemKey))" class="row-actions">
+              <ActionButton size="small" variant="secondary" @click="details = row">{{ tr('details') }}</ActionButton>
+            </div>
+          </div></template>
+        </a-table-column>
+      </a-table>
+      <template #footer>
+        <PwPagination :current-page="historyPage" :page-size="historyPageSize" :page-sizes="[10, 20, 24]" :total="historyTotal"
+          :disabled="historyLoading || historyError" show-size-changer @current-change="changeHistoryPage" @size-change="changeHistoryPageSize" />
+      </template>
+    </PwListCard>
 
     <a-modal :title="t('energy.price.add')" width="min(720px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog" :open="dialogVisible" :mask-closable="true" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialogVisible = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
       <a-form :disabled="saving" @submit.prevent="save" layout="vertical">
@@ -127,7 +135,8 @@ import { useTableActionColumn } from '@/components/common/useTableActionColumn'
 
 const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
-import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
+import PwListCard from '@/components/common/PwListCard.vue'
+import PwPagination from '@/components/common/PwPagination.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { currentPrices, hourlyPrices, pricingItems, saveHourlyPrices } from '../api/pricing'
@@ -144,6 +153,9 @@ const currentLoading = ref(false)
 const currentError = ref(false)
 const history = shallowRef([])
 const historyColumns = shallowRef([])
+const historyPage = ref(1)
+const historyPageSize = ref(20)
+const historyTotal = ref(0)
 const historyLoading = ref(false)
 const historyError = ref(false)
 const selectedDate = ref(null)
@@ -216,16 +228,23 @@ async function loadHistory() {
   history.value = []
   try {
     const date = selectedDate.value
-    const params = date ? { date, page: 1, pageSize: 24 } : { page: 1, pageSize: 1 }
-    const result = await hourlyPrices(params)
-    if (active && request === historyRequest) {
-      initializeWidths(result.columns)
-      historyColumns.value = result.columns.filter(item => item.enabled)
-      history.value = result.items
+    const page = historyPage.value
+    const pageSize = historyPageSize.value
+    const result = await hourlyPrices({ page, pageSize, ...(date ? { date } : {}) })
+    if (!active || request !== historyRequest) return
+    historyTotal.value = result.total
+    const lastPage = Math.max(1, Math.ceil(result.total / pageSize))
+    if (page > lastPage) {
+      historyPage.value = lastPage
+      return loadHistory()
     }
+    initializeWidths(result.columns)
+    historyColumns.value = result.columns.filter(item => item.enabled)
+    history.value = result.items
   } catch {
     if (active && request === historyRequest) {
       historyError.value = true
+      historyTotal.value = 0
       notify.error(t('energy.price.historyLoadError'))
     }
   } finally {
@@ -235,12 +254,23 @@ async function loadHistory() {
 
 function queryHistory() {
   selectedDate.value = historyDateDraft.value
+  historyPage.value = 1
   return loadHistory()
 }
 
 function resetHistoryFilter() {
   historyDateDraft.value = null
   return queryHistory()
+}
+
+function changeHistoryPage(page) {
+  historyPage.value = page
+  return loadHistory()
+}
+
+function changeHistoryPageSize(size) {
+  historyPageSize.value = size
+  return changeHistoryPage(1)
 }
 
 async function loadDefinitions() {
@@ -294,8 +324,9 @@ async function save() {
     })
     if (!active) return
     notify.success(t('common.success'))
-    selectedDate.value = businessDate(Object.values(saved.values)[0].observedAt)
-    historyDateDraft.value = selectedDate.value
+    historyDateDraft.value = businessDate(Object.values(saved.values)[0].observedAt)
+    selectedDate.value = historyDateDraft.value
+    historyPage.value = 1
     await refresh()
     if (active) dialogVisible.value = false
   } catch {
@@ -317,18 +348,17 @@ onBeforeUnmount(() => { active = false })
   gap: var(--space-lg);
 }
 .price-main-card, .price-history-card { min-width: 0; height: auto; }
-.price-page :deep(.base-card__header) { flex-wrap: wrap; padding-block: 10px; }
+.price-main-card :deep(.base-card__header) { flex-wrap: wrap; padding-block: 10px; }
 .price-history-filter {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
   gap: var(--space-sm) var(--space-md);
-  margin-block-end: 12px;
 }
 .price-history-filter :deep(.ant-form-item) { flex: 1 1 min(100%, 220px); min-width: 0; }
 .price-history-filter :deep(.ant-picker) { width: 100%; }
 .price-history-filter-actions { margin-inline-start: auto; }
-.price-editor-section { display: grid; gap: var(--space-sm); margin-block-end: var(--space-lg); }
+.price-editor-section { display: grid; gap: var(--space-sm); }
 .price-editor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: var(--space-md); }
 .price-editor-item {
   display: grid;

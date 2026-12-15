@@ -60,31 +60,58 @@ function page(api = {}, locale = 'en-US') {
   return { state, calls, messages, mount: () => hooks[0](), unmount: () => unmounts[0](), t: i18n.global.t }
 }
 
-test('price history queries the selected day on search and restores latest on reset', async () => {
-  const latest = { hourStart: '2026-10-13T10:00:00+08:00', values: {} }
-  const p = page({ history: async ({ date }) => date ? history : { ...history, items: [latest] } })
+test('price history queries the selected day on search and restores all records on reset', async () => {
+  const latest = { hourStart: '2026-10-13T10:00:00+08:00', values: { electric: { price: 0 } } }
+  const earlier = { hourStart: '2026-10-13T09:00:00+08:00', values: {} }
+  const older = { hourStart: '2026-10-12T10:00:00+08:00', values: {} }
+  const p = page({ history: async ({ date, page }) => {
+    if (date === '2026-11-25') return { ...history, total: 0 }
+    if (date) return { ...history, items: page === 1 ? [latest] : [earlier], total: 25 }
+    return { ...history, items: page === 1 ? [latest, earlier] : [older], total: 41 }
+  } })
   assert.equal(p.state.selectedDate.value, null)
   await p.mount()
   assert.deepEqual(p.state.current.value, current)
-  assert.deepEqual(p.state.history.value, [latest])
+  assert.deepEqual(p.state.history.value, [latest, earlier])
+  assert.equal(p.state.historyTotal.value, 41)
+  assert.deepEqual(p.calls.history, [{ page: 1, pageSize: 20 }])
+  await p.state.changeHistoryPage(2)
+  assert.deepEqual(p.state.history.value, [older])
 
   p.state.historyDateDraft.value = '2026-11-25'
-  assert.deepEqual(p.state.history.value, [latest])
-  assert.deepEqual(p.calls.history, [{ page: 1, pageSize: 1 }])
+  await vue.nextTick()
+  assert.deepEqual(p.state.history.value, [older])
+  assert.equal(p.state.selectedDate.value, null)
+  assert.deepEqual(p.calls.history, [{ page: 1, pageSize: 20 }, { page: 2, pageSize: 20 }])
   await p.state.queryHistory()
+  assert.equal(p.state.selectedDate.value, '2026-11-25')
+  assert.equal(p.state.historyPage.value, 1)
   assert.deepEqual(p.state.historyColumns.value, definitions)
   assert.deepEqual(p.state.history.value, [])
 
+  p.state.historyDateDraft.value = '2026-10-13'
+  await p.state.queryHistory()
+  await p.state.changeHistoryPage(2)
+  assert.deepEqual(p.state.history.value, [earlier])
   await p.state.resetHistoryFilter()
   assert.equal(p.state.historyDateDraft.value, null)
-  assert.deepEqual(p.state.history.value, [latest])
+  assert.equal(p.state.selectedDate.value, null)
+  assert.equal(p.state.historyPage.value, 1)
+  assert.deepEqual(p.state.history.value, [latest, earlier])
   assert.deepEqual(p.calls.history, [
-    { page: 1, pageSize: 1 },
-    { date: '2026-11-25', page: 1, pageSize: 24 },
-    { page: 1, pageSize: 1 },
+    { page: 1, pageSize: 20 },
+    { page: 2, pageSize: 20 },
+    { date: '2026-11-25', page: 1, pageSize: 20 },
+    { date: '2026-10-13', page: 1, pageSize: 20 },
+    { date: '2026-10-13', page: 2, pageSize: 20 },
+    { page: 1, pageSize: 20 }
   ])
-  assert.equal(p.state.displayPrice(null), '—')
-  assert.equal(p.state.displayPrice(0), '0')
+  await p.state.changeHistoryPageSize(24)
+  assert.deepEqual(p.calls.history.at(-1), { page: 1, pageSize: 24 })
+  assert.deepEqual(p.state.history.value, [latest, earlier])
+  const [zeroPrice, missingPrice] = p.state.history.value.map(row => p.state.valueFor(row, electric.itemKey))
+  assert.equal(p.state.displayPrice(zeroPrice.price), '0')
+  assert.equal(p.state.displayPrice(missingPrice), '—')
   assert.match(descriptor.template.content, /v-for="item in historyColumns"/)
   assert.match(descriptor.template.content, /valueFor\(row, item.itemKey\)/)
   assert.match(descriptor.template.content, /:mask-closable="true"/)
@@ -111,8 +138,21 @@ test('history columns and details hide a disabled project with saved prices', as
 })
 
 test('only entered prices are submitted and unset remarks and server clock remain distinguishable', async () => {
-  const p = page()
+  const serverObservedAt = '2026-10-12T16:05:00Z'
+  const storedValue = { observedAt: serverObservedAt, price: 0, remark: '' }
+  const storedRow = { hourStart: '2026-10-13T00:00:00+08:00', values: { water_feed: storedValue } }
+  let saved = false
+  const updated = [{ ...water, price: 0 }, current[1]]
+  const p = page({
+    current: async () => saved ? updated : current,
+    history: async ({ date }) => ({ ...history, items: saved && date === '2026-10-13' ? [storedRow] : [] }),
+    post: async () => {
+      saved = true
+      return { values: { water_feed: storedValue } }
+    }
+  })
   await p.mount()
+  assert.deepEqual(p.state.current.value, current)
   p.state.openAdd()
   assert.equal(p.state.observedAt.value, null)
   const [input, peer] = p.state.formItems.value
@@ -123,8 +163,11 @@ test('only entered prices are submitted and unset remarks and server clock remai
   assert.deepEqual(p.calls.post, [{ observedAt: null, items: { water_feed: { price: '0', remark: '' } } }])
   assert.equal(p.state.dialogVisible.value, false)
   assert.equal(p.state.selectedDate.value, '2026-10-13')
+  assert.equal(p.state.historyDateDraft.value, '2026-10-13')
   assert.equal(p.calls.current, 2)
-  assert.deepEqual(p.calls.history.at(-1), { date: '2026-10-13', page: 1, pageSize: 24 })
+  assert.deepEqual(p.state.current.value, updated)
+  assert.deepEqual(p.calls.history.at(-1), { date: '2026-10-13', page: 1, pageSize: 20 })
+  assert.deepEqual(p.state.history.value, [storedRow])
 })
 
 test('invalid inputs never POST, future failures preserve form and unlock', async () => {
@@ -226,8 +269,8 @@ test('localized names support blank units and filled units display as saved', ()
   assert.equal(zh.state.label(localized), localized.nameZh)
   assert.equal(en.state.label(localized), localized.nameEn)
   assert.match(descriptor.template.content, /v-if="item.unit"/)
-  assert.equal(zh.t('energy.price.historyDateFilter'), '历史日期（留空查最近一条）')
-  assert.equal(en.t('energy.price.historyDateFilter'), 'History date (blank for latest)')
+  assert.equal(zh.t('energy.price.historyDateFilter'), '历史日期（留空查全部）')
+  assert.equal(en.t('energy.price.historyDateFilter'), 'History date (blank for all records)')
   const keys = (locale, namespace) => Object.keys(registry.messages[locale].energy[namespace]).sort()
   for (const namespace of ['price', 'pricing']) {
     assert.deepEqual(keys('en-US', namespace), keys('zh-CN', namespace))

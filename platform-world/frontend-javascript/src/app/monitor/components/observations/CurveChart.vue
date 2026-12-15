@@ -8,10 +8,10 @@
       </div>
       <div class="area-controls">
         <slot name="leading-actions" />
-        <a-select :placeholder="tr('selectAreas')" :aria-label="tr('selectAreas')" v-model:value="selected" mode="multiple" :max-tag-count="1">
+        <a-select v-if="!meterSeries" :placeholder="tr('selectAreas')" :aria-label="tr('selectAreas')" v-model:value="selected" mode="multiple" :max-tag-count="1">
           <a-select-option v-for="key in available" :key="key" :value="key">{{ areaLabels.get(key) }}</a-select-option>
         </a-select>
-        <ActionButton size="small" @click="selected = [...available]">{{ tr('selectAll') }}</ActionButton>
+        <ActionButton v-if="!meterSeries" size="small" @click="selected = [...available]">{{ tr('selectAll') }}</ActionButton>
       </div>
     </header>
     <div class="curve-content">
@@ -43,14 +43,15 @@ const props = defineProps({
   group: { type: Object, required: true },
   range: { type: Array, default: () => [] },
   messageNamespace: { type: String, default: 'monitor.observation' },
-  zoom: { type: Boolean, default: false }
+  zoom: { type: Boolean, default: false },
+  meterSeries: { type: Boolean, default: false }
 })
 const { t } = useI18n()
 const tr = key => t(`${props.messageNamespace}.${key}`)
 const element = ref()
 const theme = useThemeStore()
 const palette = ['--primary', '--success', '--warning', '--danger', '--info', '--text-secondary']
-const seriesKey = item => JSON.stringify([item.groupKey, item.metricKey])
+const seriesKey = item => JSON.stringify(props.meterSeries ? [item.meterId, item.groupKey, item.metricKey] : [item.groupKey, item.metricKey])
 const areaLabels = computed(() => new Map(props.group.series.map(item => [item.groupKey, item.groupLabel || item.groupKey])))
 const available = computed(() => [...areaLabels.value.keys()])
 const selected = ref([...available.value])
@@ -59,18 +60,18 @@ const shown = computed(() => {
   const items = props.group.series.map((item, index) => ({
     ...item,
     key: seriesKey(item),
-    label: available.value.length > 1 ? `${areaLabels.value.get(item.groupKey)} · ${item.label}` : item.label,
+    label: !props.meterSeries && available.value.length > 1 ? `${areaLabels.value.get(item.groupKey)} · ${item.label}` : item.label,
     color: palette[index % palette.length],
     type: item.lineStyle === 'dashed' ? 'dashed' : 'solid'
-  })).filter(item => selected.value.includes(item.groupKey))
+  })).filter(item => props.meterSeries || selected.value.includes(item.groupKey))
   const counts = new Map()
   for (const item of items) counts.set(item.label, (counts.get(item.label) || 0) + 1)
-  return items.map(item => counts.get(item.label) === 1 ? item : { ...item, label: `${item.label} (${item.key})` })
+  return items.map(item => counts.get(item.label) === 1 ? item : { ...item, label: `${item.label} (${props.meterSeries ? item.metricKey : item.key})` })
 })
 const visible = computed(() => shown.value.filter(item => !hidden.value.has(item.key)))
 const canPlot = computed(() => visible.value.some(item => item.points.some(point =>
   point.present !== false && Number.isFinite(point.value))))
-const emptyReason = computed(() => !selected.value.length ? 'selectAreas' : !visible.value.length ? 'noVisibleSeries' : 'noChartData')
+const emptyReason = computed(() => !props.meterSeries && !selected.value.length ? 'selectAreas' : !visible.value.length ? 'noVisibleSeries' : 'noChartData')
 const precisionLimited = ref(false)
 let chart
 let observer

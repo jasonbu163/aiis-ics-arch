@@ -103,8 +103,14 @@ PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读�
 
 [能耗曲线组 v1](published/http-api/energy-curve-groups-v1/README.zh-CN.md) 说明管理员曲线组配置接口和按表计授权的统计读取接口。
 
+[能耗曲线组 v2](published/http-api/energy-curve-groups-v2/README.zh-CN.md) 说明逐条表计绑定和同一采样组曲线的校验规则。
+
 [能源单价 v1](published/http-api/energy-pricing-v1/README.zh-CN.md) 说明单价项目、当前价格及实际小时更新接口。
 
 [能源单价外部接口 v1](published/http-api/energy-pricing-integration-v1/README.zh-CN.md) 供可信内网调用方写入小时单价、读取现价与小时历史。
 
 [维保记录集成 API v1](published/http-api/maintenance-records-v1/README.zh-CN.md) 定义停机、故障和保养的按类授权上报与读取。
+
+## 排班管理
+
+[排班管理集成 API v1](published/http-api/scheduling-v1/README.zh-CN.md) 定义幂等推送、按日查询、班组及跨日时点匹配。

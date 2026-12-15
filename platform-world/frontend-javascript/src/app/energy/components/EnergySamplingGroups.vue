@@ -50,13 +50,26 @@
         <a-alert v-if="lengthInvalid || issue" type="error" :closable="false" show-icon :message="tr(lengthInvalid ? 'lengthError' : issue)" />
         <section class="dialog-section">
           <div class="dialog-form-grid">
-            <a-form-item :label="tr('key')"><a-input :disabled="!!editing" v-model:value="form.groupKey" /></a-form-item>
-            <a-form-item :label="obs('nameZh')"><a-input v-model:value="form.nameZh" /></a-form-item>
-            <a-form-item :label="obs('nameEn')"><a-input v-model:value="form.nameEn" /></a-form-item>
+            <a-form-item :label="tr('key')">
+              <template #tooltip><EnergyFieldHelp :label="tr('key')" help-key="sampling.key" /></template>
+              <a-input :disabled="!!editing" v-model:value="form.groupKey" />
+            </a-form-item>
+            <a-form-item :label="obs('nameZh')">
+              <template #tooltip><EnergyFieldHelp :label="obs('nameZh')" help-key="sampling.nameZh" /></template>
+              <a-input v-model:value="form.nameZh" />
+            </a-form-item>
+            <a-form-item :label="obs('nameEn')">
+              <template #tooltip><EnergyFieldHelp :label="obs('nameEn')" help-key="sampling.nameEn" /></template>
+              <a-input v-model:value="form.nameEn" />
+            </a-form-item>
             <a-form-item :label="t('energy.curves.sortOrder')">
+              <template #tooltip><EnergyFieldHelp :label="t('energy.curves.sortOrder')" help-key="sampling.sortOrder" /></template>
               <a-input-number :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
             </a-form-item>
-            <a-form-item :label="obs('enabled')"><a-switch :aria-label="obs('enabled')" v-model:checked="form.enabled" /></a-form-item>
+            <a-form-item :label="obs('enabled')">
+              <template #tooltip><EnergyFieldHelp :label="obs('enabled')" help-key="sampling.enabled" /></template>
+              <a-switch :aria-label="obs('enabled')" v-model:checked="form.enabled" />
+            </a-form-item>
           </div>
         </section>
       </a-form>
@@ -71,6 +84,7 @@
 </template>
 
 <script setup>
+import EnergyFieldHelp from './EnergyFieldHelp.vue'
 import { useDialogReturnFocus } from '@/components/common/pwFeedback'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'

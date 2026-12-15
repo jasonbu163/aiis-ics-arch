@@ -66,7 +66,7 @@ def test_explicit_mysql_f_reintegration(monkeypatch):
                 session.add(User(id=1, username="disposable", password="synthetic-not-a-login-hash", name="Fixture", role="admin", is_active=True))
                 session.commit()
         target.assert_schema()
-        assert len(Base.metadata.tables) == 58  # 专用F fixture，非通用生产接入上限。
+        assert set(Base.metadata.tables).isdisjoint({"shifts", "shift_teams", "shift_rules"})
         if scenario == "f_rehearsal":
             target.migrate("b8d0f2a4c6e8", "downgrade")
             from sqlalchemy import inspect
@@ -80,9 +80,6 @@ def test_explicit_mysql_f_reintegration(monkeypatch):
         async def run():
             from httpx import ASGITransport, AsyncClient
             from sqlalchemy import select
-            from app.auxiliary.models.auxiliary import ShiftRule, ShiftTeam
-            from app.auxiliary.services.async_auxiliary import AuxiliaryService
-            from app.auxiliary.schemas.auxiliary_in import ShiftTeamCreate
             from app.equipment.models.equipment import EquipmentDrive
             from app.monitor.models.business_history import HistoryProcessCurve, HistoryEnergyConsumption
             from app.energy.models.energy_price_hour import EnergyPriceHour
@@ -98,22 +95,11 @@ def test_explicit_mysql_f_reintegration(monkeypatch):
             try:
                 async with AsyncClient(transport=ASGITransport(app=app), base_url="http://disposable") as client:
                     assert (await client.get("/api/v1/hr/health")).status_code == 404
-                    assert await request(client, "GET", "/shift-rules") is None
-                    assert (await request(client, "GET", "/shifts"))["total"] == 0
-                    team = await request(client, "POST", "/shift-teams", json={"teamName": "B-synthetic"})
-                    assert (await request(client, "GET", f'/shift-teams/{team["id"]}'))["teamName"] == "B-synthetic"
-                    shift = await request(client, "POST", "/shifts", json={"teamId": team["id"], "date": date.today().isoformat()})
-                    assert (await request(client, "GET", f'/shifts/{shift["id"]}'))["teamId"] == team["id"]
+                    for legacy in ("/shift-teams", "/shifts", "/shift-rules"):
+                        assert (await client.get("/api/v1" + legacy)).status_code == 404
                     now = datetime.now().replace(microsecond=0)
                     stop = await request(client, "POST", "/stop-records", json={"startTime": (now-timedelta(minutes=30)).isoformat(), "endTime": now.isoformat(), "duration": 30, "reason": "synthetic", "status": "active"})
                     assert (await request(client, "GET", f'/stop-records/{stop["id"]}'))["duration"] == 30
-                    async with sessions() as session:
-                        rule = ShiftRule(name="B-explicit", cycle_name="B-cycle")
-                        session.add(rule)
-                        await session.commit()
-                        rule_id = rule.id
-                    await request(client, "PUT", f"/shift-rules/{rule_id}", json={"cycleName": "B-updated"})
-                    assert (await request(client, "GET", "/shift-rules"))["cycleName"] == "B-updated"
                     project = await request(client, "POST", "/project/create", json={"name": "B-project"})
                     assert (await request(client, "GET", f'/project/{project["id"]}'))["name"] == "B-project"
                     maintenance = await request(client, "POST", "/items", json={"name": "B-maintenance", "code": "B001"})
@@ -153,19 +139,6 @@ def test_explicit_mysql_f_reintegration(monkeypatch):
                     async with sessions() as session:
                         rows = (await session.execute(select(EnergyPriceHour).where(EnergyPriceHour.hour_start == datetime.fromisoformat(current["hourStart"]).astimezone(timezone.utc).replace(tzinfo=None)))).scalars().all()
                         assert len(rows) == 1
-                    duplicate = await client.post("/api/v1/shift-teams", json={"teamName": "B-synthetic"})
-                    assert duplicate.json()["errorCode"] == "auxiliary.conflict"
-                    async with sessions() as session:
-                        service = AuxiliaryService(session)
-                        try:
-                            await service.create_shift_team(ShiftTeamCreate(team_name="B-synthetic"))
-                        except Exception as error:
-                            from common.exceptions import BusinessException
-                            assert isinstance(error, BusinessException)
-                            assert not session.in_transaction()
-                        else:
-                            raise AssertionError("Unique violation must rollback")
-                        assert (await session.execute(select(ShiftTeam))).scalars().all()
                     # 仅测试副本中的HR manifest对象启用；源文件开关不变。
                     from dataclasses import replace
                     import app.hr.manifest as hr_manifest

@@ -275,7 +275,7 @@ test('invalid schema, dynamic visible route and incomplete bilingual title fail'
 test('actual source preserves Core route identity, shell locales and default-disabled demo', async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url))
   const registry = await loadRegistry(root)
-  assert.deepEqual(registry.activeModuleNames.filter(name => name !== 'acquisition-data'), ['plan', 'performance', 'monitor', 'equipment', 'energy', 'auxiliary', 'quality', 'maintenance', 'system'])
+  assert.deepEqual(registry.activeModuleNames.filter(name => name !== 'acquisition-data'), ['plan', 'performance', 'monitor', 'equipment', 'energy', 'auxiliary', 'scheduling', 'quality', 'maintenance', 'system'])
   assert.deepEqual(registry.routes.filter(route => !route.path.startsWith('acquisition-data/')).map(route => [route.name, route.path, route.meta.pageId]), [
     ['PlanList', 'plan/list', 'plan.list'],
     ['PlanLocalFields', 'plan/local-fields', 'plan.local-fields'],
@@ -299,6 +299,10 @@ test('actual source preserves Core route identity, shell locales and default-dis
     ['EnergyObservationData', 'energy/observations/data', 'energy.observations.data'],
     ['EnergyObservationAdmin', 'energy/observations/admin', 'energy.observations.admin'],
     ['AuxiliaryShift', 'auxiliary/shift', 'auxiliary.shift'],
+    ['SchedulingCalendar', 'scheduling/calendar', 'scheduling.calendar'],
+    ['SchedulingRecords', 'scheduling/records', 'scheduling.records'],
+    ['SchedulingConfig', 'scheduling/config', 'scheduling.config'],
+    ['Scheduling', 'scheduling', undefined],
     ['QualityList', 'quality/list', 'quality.list'],
     ['QualityLocalFields', 'quality/local-fields', 'quality.local-fields'],
     ['QualitySPC', 'quality/spc', 'quality.spc'],
@@ -367,7 +371,7 @@ test('adapted modules retain order, owned bilingual titles and current visible l
     ['maintenance.fields', 'maintenance.fields', 40, 'Setting']
   ]
   const menu = accessibleNavigation(registry, admin)
-  assert.deepEqual(menu.map(group => group.name), registry.activeModuleNames)
+  assert.deepEqual(menu.map(group => group.name), registry.activeModuleNames.filter(name => name !== 'auxiliary'))
   for (const [name, order, icon] of groups) {
     const module = registry.activeModules.find(module => module.name === name)
     assert.equal(module.enabled, true)

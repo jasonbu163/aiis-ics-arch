@@ -10,7 +10,7 @@
     </template>
     <a-form class="curve-filters pw-card-tools" @submit.prevent="search" layout="vertical">
       <a-form-item :label="obs('meter')">
-        <a-select :placeholder="obs('allConfigs')" v-model:value="draft.meterId" allow-clear show-search option-filter-prop="label">
+        <a-select :aria-label="obs('meter')" :placeholder="obs('allConfigs')" v-model:value="draft.meterId" allow-clear show-search option-filter-prop="label">
           <a-select-option v-for="meter in meters" :key="meter.meterId" :value="meter.meterId" :label="name(meter)">{{ name(meter) }}</a-select-option>
         </a-select>
       </a-form-item>
@@ -44,15 +44,15 @@
           <template #default="{ record: row }">{{ curveTitle(row, locale) }}</template>
         </a-table-column>
         <a-table-column :min-width="columnsDefinitions.meterId.minWidth" :title="obs('meter')" data-index="meterId" :width="columns.widths.meterId" :resizable="true">
-          <template #default="{ record: row }">{{ meterLabel(row.meterId) }}</template>
+          <template #default="{ record: row }"><div v-for="id in boundMeters(row)" :key="id">{{ meterLabel(id) }}</div></template>
         </a-table-column>
         <a-table-column :min-width="columnsDefinitions.groupKey.minWidth" :title="obs('group')" data-index="groupKey" :width="columns.widths.groupKey" :resizable="true">
           <template #default="{ record: row }">{{ groupLabel(row.groupKey) }}</template>
         </a-table-column>
         <a-table-column :min-width="columnsDefinitions.series.minWidth" :title="tr('series')" data-index="series" :width="columnWidth('series')" :resizable="true">
           <template #default="{ record: row }">
-            <div v-for="item in row.series" :key="item.metricKey">
-              {{ metricLabel(row, item.metricKey) }} · {{ tr(item.lineStyle) }}
+            <div v-for="item in row.series" :key="bindingKey(item)">
+              {{ meterLabel(item.meterId) }} · {{ metricLabel(row, item) }} · {{ tr(item.lineStyle) }}
               <template v-if="!item.enabled"> · {{ tr('inactive') }}</template>
             </div>
           </template>
@@ -77,21 +77,26 @@
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('basic') }}</h3>
           <div class="dialog-form-grid curve-fields">
-            <a-form-item :label="tr('key')"><a-input maxlength="64" :disabled="!!original" v-model:value="form.curveGroupKey" /></a-form-item>
-            <a-form-item :label="tr('titleZh')"><a-input maxlength="128" v-model:value="form.titleZh" /></a-form-item>
-            <a-form-item :label="tr('titleEn')"><a-input maxlength="128" v-model:value="form.titleEn" /></a-form-item>
+            <a-form-item :label="tr('key')">
+              <template #tooltip><EnergyFieldHelp :label="tr('key')" help-key="curve.key" /></template>
+              <a-input :aria-label="tr('key')" maxlength="64" :disabled="!!original" v-model:value="form.curveGroupKey" />
+            </a-form-item>
+            <a-form-item :label="tr('titleZh')">
+              <template #tooltip><EnergyFieldHelp :label="tr('titleZh')" help-key="curve.titleZh" /></template>
+              <a-input :aria-label="tr('titleZh')" maxlength="128" v-model:value="form.titleZh" />
+            </a-form-item>
+            <a-form-item :label="tr('titleEn')">
+              <template #tooltip><EnergyFieldHelp :label="tr('titleEn')" help-key="curve.titleEn" /></template>
+              <a-input :aria-label="tr('titleEn')" maxlength="128" v-model:value="form.titleEn" />
+            </a-form-item>
           </div>
         </section>
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('dataRange') }}</h3>
           <div class="dialog-form-grid curve-fields">
-            <a-form-item :label="obs('meter')">
-              <a-select @change="changeMeter" v-model:value="form.meterId" show-search option-filter-prop="label">
-                <a-select-option v-for="meter in meters" :key="meter.meterId" :value="meter.meterId" :label="name(meter) === meter.meterId ? meter.meterId : obs('metricOptionLabel', { name: name(meter), key: meter.meterId })">{{ name(meter) === meter.meterId ? meter.meterId : obs('metricOptionLabel', { name: name(meter), key: meter.meterId }) }}</a-select-option>
-              </a-select>
-            </a-form-item>
-            <a-form-item :label="obs('group')">
-              <a-select @change="form.series = []" v-model:value="form.groupKey" show-search option-filter-prop="label">
+            <a-form-item :label="obs('group')" html-for="energy-curve-sampling-group">
+              <template #tooltip><EnergyFieldHelp :label="obs('group')" help-key="curve.group" /></template>
+              <a-select id="energy-curve-sampling-group" @change="form.series = []" v-model:value="form.groupKey" show-search option-filter-prop="label">
                 <a-select-option v-for="group in formGroups" :key="group" :value="group" :label="groupLabel(group)">{{ groupLabel(group) }}</a-select-option>
               </a-select>
             </a-form-item>
@@ -102,14 +107,38 @@
           <a-alert v-if="original && originalIssue" type="warning" show-icon :closable="false" class="curve-form-issue" :message="tr('repairConfig')" />
           <div class="series-editor">
             <div v-for="(item, index) in form.series" :key="index" class="series-row">
-              <a-select :placeholder="obs('selectMetric')" :aria-label="obs('metric')" v-model:value="item.metricKey" show-search option-filter-prop="label">
-                <a-select-option v-for="metric in formMetrics" :key="metric.metricKey" :value="metric.metricKey" :label="obs('metricOptionLabel', { name: name(metric), key: metric.metricKey })">{{ obs('metricOptionLabel', { name: name(metric), key: metric.metricKey }) }}</a-select-option>
-              </a-select>
-              <a-select class="series-style" :aria-label="tr('lineStyle')" v-model:value="item.lineStyle">
-                <a-select-option value="solid">{{ tr('solid') }}</a-select-option>
-                <a-select-option value="dashed">{{ tr('dashed') }}</a-select-option>
-              </a-select>
-              <a-switch :aria-label="tr('seriesEnabled')" v-model:checked="item.enabled" />
+              <div class="series-control">
+                <label class="series-label" :for="`energy-curve-meter-${index}`">{{ obs('meter') }}</label>
+                <a-select :id="`energy-curve-meter-${index}`" :placeholder="obs('meter')" :aria-label="obs('meter')" v-model:value="item.meterId"
+                  @change="item.metricKey = ''" show-search option-filter-prop="label">
+                  <a-select-option v-if="item.meterId && !formMeters.includes(item.meterId)" :value="item.meterId" disabled>
+                    {{ meterLabel(item.meterId) }}
+                  </a-select-option>
+                  <a-select-option v-for="id in formMeters" :key="id" :value="id" :label="meterLabel(id)">{{ meterLabel(id) }}</a-select-option>
+                </a-select>
+                <EnergyFieldHelp class="series-help" :label="obs('meter')" help-key="curve.series.meter" />
+              </div>
+              <div class="series-control">
+                <label class="series-label" :for="`energy-curve-metric-${index}`">{{ obs('metric') }}</label>
+                <a-select :id="`energy-curve-metric-${index}`" :placeholder="obs('selectMetric')" :aria-label="obs('metric')" :disabled="!item.meterId" v-model:value="item.metricKey" show-search option-filter-prop="label">
+                  <a-select-option v-if="item.metricKey && !formMetrics(item.meterId).some(metric => metric.metricKey === item.metricKey)"
+                    :value="item.metricKey" disabled>{{ item.metricKey }}</a-select-option>
+                  <a-select-option v-for="metric in formMetrics(item.meterId)" :key="metric.metricKey" :value="metric.metricKey" :label="obs('metricOptionLabel', { name: name(metric), key: metric.metricKey })">{{ obs('metricOptionLabel', { name: name(metric), key: metric.metricKey }) }}</a-select-option>
+                </a-select>
+                <EnergyFieldHelp class="series-help" :label="obs('metric')" help-key="curve.series.metric" />
+              </div>
+              <div class="series-control series-control--style">
+                <label class="series-label" :for="`energy-curve-lineStyle-${index}`">{{ tr('lineStyle') }}</label>
+                <a-select :id="`energy-curve-lineStyle-${index}`" class="series-style" :aria-label="tr('lineStyle')" v-model:value="item.lineStyle">
+                  <a-select-option value="solid">{{ tr('solid') }}</a-select-option>
+                  <a-select-option value="dashed">{{ tr('dashed') }}</a-select-option>
+                </a-select>
+                <EnergyFieldHelp class="series-help" :label="tr('lineStyle')" help-key="curve.series.lineStyle" />
+              </div>
+              <div class="series-control--switch">
+                <a-switch :aria-label="tr('seriesEnabled')" v-model:checked="item.enabled" />
+                <EnergyFieldHelp class="series-help series-help--switch" :label="tr('seriesEnabled')" help-key="curve.series.enabled" />
+              </div>
               <div class="table-actions">
                 <ActionButton size="small" :disabled="index === 0" @click="moveSeries(index, -1)">{{ tr('up') }}</ActionButton>
                 <ActionButton size="small" :disabled="index === form.series.length - 1" @click="moveSeries(index, 1)">{{ tr('down') }}</ActionButton>
@@ -117,8 +146,8 @@
               </div>
             </div>
             <div>
-              <ActionButton size="small" :disabled="!formMetrics.length"
-                @click="form.series.push({ metricKey: '', enabled: true, lineStyle: 'solid' })">{{ tr('addSeries') }}</ActionButton>
+              <ActionButton size="small" :disabled="!formMeters.length"
+                @click="form.series.push({ meterId: formMeters.length === 1 ? formMeters[0] : '', metricKey: '', enabled: true, lineStyle: 'solid' })">{{ tr('addSeries') }}</ActionButton>
             </div>
           </div>
         </section>
@@ -126,9 +155,13 @@
           <h3 class="dialog-section__title">{{ tr('display') }}</h3>
           <div class="dialog-form-grid curve-fields">
             <a-form-item :label="tr('sortOrder')">
-              <a-input-number :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
+              <template #tooltip><EnergyFieldHelp :label="tr('sortOrder')" help-key="curve.sortOrder" /></template>
+              <a-input-number :aria-label="tr('sortOrder')" :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
             </a-form-item>
-            <a-form-item :label="obs('enabled')"><a-switch v-model:checked="form.enabled" /></a-form-item>
+            <a-form-item :label="obs('enabled')">
+              <template #tooltip><EnergyFieldHelp :label="obs('enabled')" help-key="curve.enabled" /></template>
+              <a-switch :aria-label="obs('enabled')" v-model:checked="form.enabled" />
+            </a-form-item>
           </div>
         </section>
       </a-form>
@@ -143,6 +176,7 @@
 </template>
 
 <script setup>
+import EnergyFieldHelp from './EnergyFieldHelp.vue'
 import { useDialogReturnFocus } from '@/components/common/pwFeedback'
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -155,7 +189,7 @@ import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { createEnergyCurveGroup, energyConfigs, energyCurveGroups, energyMeters, energySamplingGroups, updateEnergyCurveGroup } from '../api/observations'
-import { curveIssue, curveTitle } from './energyCurveGroups'
+import { bindingKey, curveIssue, curveTitle } from './energyCurveGroups'
 
 const { t, locale } = useI18n()
 const tr = key => t(`energy.curves.${key}`)
@@ -181,23 +215,40 @@ function groupLabel(key) {
 const loading = ref(true), loadError = ref(false), saving = ref(false), dialog = ref(false)
 const focus = useDialogReturnFocus(() => dialog.value)
 const form = reactive({}), original = ref(null), formIssue = ref('')
-const meterLabel = id => name(meters.value.find(meter => meter.meterId === id) || { meterId: id })
-const availableFor = (meter, group) => definitions.value.filter(item => item.meterId === meter && item.groupKey === group)
-const formMetrics = computed(() => availableFor(form.meterId, form.groupKey).filter(item => item.valueType === 'number'))
+const meterLabel = id => {
+  const label = name(meters.value.find(meter => meter.meterId === id) || { meterId: id })
+  return label === id ? id : obs('metricOptionLabel', { name: label, key: id })
+}
+const boundMeters = row => [...new Set(row.series.map(item => item.meterId))]
+const availableFor = key => {
+  const permitted = new Set(meters.value.map(meter => meter.meterId))
+  return definitions.value.filter(item => item.groupKey === key && permitted.has(item.meterId))
+}
+const formDefinitions = computed(() => availableFor(form.groupKey))
+const formMetrics = id => formDefinitions.value.filter(item => item.meterId === id && item.valueType === 'number')
+const formMeters = computed(() => {
+  const group = groupCatalog.value.find(item => item.groupKey === form.groupKey)
+  const existing = new Set(original.value?.groupKey === form.groupKey ? boundMeters(original.value) : [])
+  return [...new Set(formDefinitions.value.filter(item => item.valueType === 'number' &&
+    (group?.enabled || existing.has(item.meterId))).map(item => item.meterId))]
+})
 const formGroups = computed(() => {
-  const configured = new Set(definitions.value.filter(item => item.meterId === form.meterId).map(item => item.groupKey))
-  const originalKey = original.value?.meterId === form.meterId ? original.value?.groupKey : undefined
+  const configured = new Set(definitions.value.filter(item => item.valueType === 'number' &&
+    meters.value.some(meter => meter.meterId === item.meterId)).map(item => item.groupKey))
+  const originalKey = original.value?.groupKey
   const keys = groupCatalog.value.filter(item =>
     item.groupKey === originalKey || (item.enabled && configured.has(item.groupKey))
   ).map(item => item.groupKey)
   if (originalKey && !keys.includes(originalKey)) keys.push(originalKey)
   return keys
 })
-const originalIssue = computed(() => curveIssue(original.value.series, availableFor(original.value.meterId, original.value.groupKey)))
+const originalIssue = computed(() => original.value &&
+  curveIssue(original.value.series, availableFor(original.value.groupKey)))
 const visibleRows = computed(() => {
   const keyword = submitted.value.keyword
   return rows.value.filter(row => !keyword || [row.curveGroupKey, row.titleZh, row.titleEn, row.groupKey,
-    meterLabel(row.meterId), ...row.series.flatMap(item => [item.metricKey, metricLabel(row, item.metricKey)])]
+    groupLabel(row.groupKey), ...boundMeters(row).map(meterLabel),
+    ...row.series.flatMap(item => [item.metricKey, metricLabel(row, item)])]
     .some(value => value.toLowerCase().includes(keyword)))
 })
 const emptyText = computed(() => loading.value ? t('common.loading') : !meters.value.length ? obs('noMeters') :
@@ -210,9 +261,9 @@ function resizeColumn(newWidth, oldWidth, column) {
   columns.onHeaderDragEnd(columns.widths[column.property] + newWidth - oldWidth, oldWidth, column)
   column.width = undefined
 }
-function metricLabel(row, key) {
-  const metric = availableFor(row.meterId, row.groupKey).find(item => item.metricKey === key)
-  return metric ? obs('metricOptionLabel', { name: name(metric), key }) : key
+function metricLabel(row, binding) {
+  const metric = availableFor(row.groupKey).find(item => bindingKey(item) === bindingKey(binding))
+  return metric ? obs('metricOptionLabel', { name: name(metric), key: binding.metricKey }) : binding.metricKey
 }
 async function load() {
   const request = ++generation
@@ -247,16 +298,10 @@ function open(row, event) {
   focus.capture(event?.currentTarget)
   original.value = row || null
   formIssue.value = ''
-  const meter = submitted.value.meterId || meters.value[0]?.meterId || ''
   Object.assign(form, row ? { ...row, series: row.series.map(item => ({ ...item })) } : {
-    curveGroupKey: '', titleZh: '', titleEn: '', meterId: meter, groupKey: '', sortOrder: 0, enabled: true, series: []
+    curveGroupKey: '', titleZh: '', titleEn: '', groupKey: formGroups.value[0] || '', sortOrder: 0, enabled: true, series: []
   })
-  if (!row) changeMeter()
   dialog.value = true
-}
-function changeMeter() {
-  form.groupKey = formGroups.value[0] || ''
-  form.series = []
 }
 function moveSeries(index, offset) {
   const [item] = form.series.splice(index, 1)
@@ -267,8 +312,8 @@ function beforeClose(done) {
 }
 async function save() {
   if (saving.value || !dialog.value) return
-  formIssue.value = !form.curveGroupKey || !form.meterId || !form.groupKey || !Number.isSafeInteger(form.sortOrder) ? 'invalidFields' :
-    !form.titleZh.trim() && !form.titleEn.trim() ? 'missingTitle' : curveIssue(form.series, formMetrics.value)
+  formIssue.value = !form.curveGroupKey || !form.groupKey || !Number.isSafeInteger(form.sortOrder) ? 'invalidFields' :
+    !form.titleZh.trim() && !form.titleEn.trim() ? 'missingTitle' : curveIssue(form.series, formDefinitions.value)
   if (formIssue.value) return
   const { curveGroupKey, ...payload } = form
   saving.value = true
@@ -290,6 +335,7 @@ async function save() {
     if (reason === 'equipment_observation.configuration_conflict') formIssue.value = 'conflict'
     else if (reason === 'equipment_observation.sampling_group_unavailable') formIssue.value = 'samplingGroupUnavailable'
     else if (reason === 'equipment_observation.curve_units') formIssue.value = 'mixedUnits'
+    else if (reason === 'equipment_observation.curve_measurement_modes') formIssue.value = 'mixedModes'
     else if (reason === 'equipment_observation.curve_items') formIssue.value = 'invalidMetrics'
     else if (reason === 'equipment_observation.invalid_request') formIssue.value = 'invalidFields'
     else formIssue.value = 'saveFailed'
@@ -317,9 +363,23 @@ onBeforeUnmount(() => { alive = false; generation++ })
 .curve-filters :deep(.ant-input), .curve-filters :deep(.ant-select) { width: 100%; }
 .curve-form-issue { margin-block-end: var(--space-sm); }
 .series-editor { display: grid; gap: var(--space-sm); }
+.series-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .series-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm); }
 .curve-fields { grid-template-columns: minmax(0, 1fr); }
-.series-row .ant-select { flex: 1 1 220px; min-width: min(100%, 160px); }
-.series-row .series-style { flex: 0 1 105px; }
+.series-control, .series-control--switch { position: relative; }
+.series-control { flex: 1 1 220px; min-width: min(100%, 160px); }
+.series-control .ant-select { display: flex; width: 100%; }
+.series-control--style { flex: 0 1 105px; }
+.series-control--switch { display: flex; }
+/* 曲线行的标签原本只供辅助技术读取，帮助图标贴在控件边缘以保留行尺寸。 */
+.series-row :deep(.series-help) {
+  position: absolute;
+  inset-block-start: -7px;
+  inset-inline-end: 24px;
+  z-index: 1;
+  margin: 0;
+  background: var(--bg-dialog);
+}
+.series-row :deep(.series-help--switch) { inset-inline-end: -3px; }
 .series-row .table-actions { flex-wrap: wrap; }
 </style>

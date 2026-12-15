@@ -1,4 +1,4 @@
-<!-- 表计原始采样与明确口径统计，不把缺测伪装为零。 -->
+<!-- 展示表计原始采样及统计，图例标识表计，缺测按缺失处理。 -->
 <template>
   <div class="page-layout energy-consumption">
     <BaseCard :title="t('energy.consumption')">
@@ -8,33 +8,36 @@
             <span>{{ t('energy.observation.autoRefresh') }}</span>
             <a-switch :disabled="timeSelected" :aria-label="t('energy.observation.autoRefresh')" :checked="autoRefresh && !timeSelected" @update:checked="autoRefresh = $event" />
           </label>
-          <ActionButton variant="refresh" @click="retry">{{ t('common.refresh') }}</ActionButton>
+          <ActionButton variant="refresh" @click="refreshCatalog()">{{ t('common.refresh') }}</ActionButton>
         </div>
       </template>
-      <a-form class="energy-toolbar pw-card-tools" @submit.prevent="load()" layout="vertical">
-        <a-form-item :label="tr('selector')">
-          <a-select :placeholder="optionalFilter" :loading="curvesLoading" v-model:value="curveKey" allow-clear show-search option-filter-prop="label">
-            <a-select-option v-if="curveKey && !selectedCurve" :value="curveKey" disabled :label="curveKey">{{ curveKey }}</a-select-option>
-            <a-select-option v-for="row in curveGroups" :key="row.curveGroupKey" :value="row.curveGroupKey" :label="curveTitle(row, locale)">{{ curveTitle(row, locale) }}</a-select-option>
+      <a-form class="energy-toolbar pw-card-tools" @submit.prevent="submitQuery" layout="vertical">
+        <a-form-item :label="tr('selector')" html-for="energy-statistics-mode">
+          <a-select id="energy-statistics-mode" :loading="curvesLoading"
+            :value="selection" @select="select" show-search option-filter-prop="label">
+            <a-select-option v-if="curveGroups.length" :value="OVERVIEW" :label="tr('overview')">{{ tr('overview') }}</a-select-option>
+            <a-select-option v-for="row in curveGroups" :key="row.curveGroupKey" :value="row.curveGroupKey"
+              :label="curveTitle(row, locale)">{{ curveTitle(row, locale) }}</a-select-option>
+            <a-select-option :value="MANUAL" :label="tr('manual')">{{ tr('manual') }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item v-if="!curveKey" :label="t('energy.observation.meter')">
-          <a-select :placeholder="optionalFilter" v-model:value="meter" allow-clear show-search option-filter-prop="label">
+        <a-form-item v-if="selection === MANUAL" :label="t('energy.observation.meter')" html-for="energy-statistics-meter">
+          <a-select id="energy-statistics-meter" :placeholder="optionalFilter" v-model:value="meter" allow-clear show-search option-filter-prop="label">
             <a-select-option v-for="item in meters" :key="item.meterId" :value="item.meterId" :label="meterLabel(item.meterId)">{{ meterLabel(item.meterId) }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item v-if="!curveKey" :label="t('energy.observation.group')">
-          <a-select :placeholder="optionalFilter" v-model:value="group" allow-clear show-search option-filter-prop="label">
+        <a-form-item v-if="selection === MANUAL" :label="t('energy.observation.group')" html-for="energy-statistics-group">
+          <a-select id="energy-statistics-group" :placeholder="optionalFilter" v-model:value="group" allow-clear show-search option-filter-prop="label">
             <a-select-option v-for="item in groups" :key="item" :value="item" :label="item">{{ item }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item v-if="!curveKey" :label="t('energy.observation.metric')">
-          <a-select :placeholder="optionalFilter" v-model:value="metric" allow-clear show-search option-filter-prop="label">
+        <a-form-item v-if="selection === MANUAL" :label="t('energy.observation.metric')" html-for="energy-statistics-metric">
+          <a-select id="energy-statistics-metric" :placeholder="optionalFilter" v-model:value="metric" allow-clear show-search option-filter-prop="label">
             <a-select-option v-for="item in metricOptions" :key="item.metricKey" :value="item.metricKey" :label="t('energy.observation.metricOptionLabel', { name: metricName(item), key: item.metricKey })">{{ t('energy.observation.metricOptionLabel', { name: metricName(item), key: item.metricKey }) }}</a-select-option>
           </a-select>
         </a-form-item>
         <div class="energy-time-actions">
-          <a-form-item class="energy-time-range" :label="t('energy.observation.historyTimeRange')" @input.capture="typeRange" :help="rangeError">
+          <a-form-item class="energy-time-range" :label="t('energy.observation.historyTimeRange')" @input.capture="typeRange" @pointerdown.capture="clearPickerDraft" :help="rangeError">
             <a-range-picker value-format="YYYY-MM-DD HH:mm:ss" format="YYYY-MM-DD HH:mm:ss" :value="range"
               @update:value="commitRange" :show-time="true" :separator="'–'" @calendar-change="pickRange"
               :placeholder="[t('common.rangeStart'), t('common.rangeEnd')]" />
@@ -49,35 +52,50 @@
       </a-form>
       <a-alert v-if="curvesFailed" type="warning" :closable="false" show-icon :message="tr('loadFailed')">
         <template #action>
-          <ActionButton size="small" @click="retry">{{ t('energy.observation.retry') }}</ActionButton>
+          <ActionButton size="small" @click="retryCatalog">{{ t('energy.observation.retry') }}</ActionButton>
         </template>
       </a-alert>
-      <p v-else-if="!curvesLoading && !curveGroups.length && !curveKey" class="curve-group-note" role="status">
+      <p v-else-if="!curvesLoading && !curveGroups.length && selection === MANUAL" class="curve-group-note" role="status">
         {{ tr('noneEnabled') }}
       </p>
-      <a-alert v-if="curveUnavailable" type="warning" :closable="false" show-icon :message="tr('unavailable')" />
-      <a-alert v-else-if="failureStage" type="error" show-icon :closable="false" :message="t('energy.observation.loadFailed')">
+      <a-alert v-if="selectionLost" type="warning" :closable="false" show-icon :message="tr('selectionLost')" />
+      <a-alert v-if="catalogFailed || manualFailed" type="error" show-icon :closable="false" :message="t('energy.observation.loadFailed')">
         <template #action>
-          <ActionButton @click="retry">{{ t('energy.observation.retry') }}</ActionButton>
+          <ActionButton @click="retryCatalog">{{ t('energy.observation.retry') }}</ActionButton>
         </template>
       </a-alert>
-      <template v-else>
-        <p v-if="emptyMessage" class="curve-message" role="status">{{ emptyMessage }}</p>
-        <div v-else-if="chartGroups.length" class="curve-grid">
-          <p v-if="hasGaps" class="curve-group-note" role="status">{{ tr('gaps') }}</p>
-          <CurveChart v-for="item in chartGroups" :key="JSON.stringify([result.target.meterId, result.target.groupKey, item.curveGroupKey])"
-            :group="item" :range="chartRange" :zoom="!!result.curve" message-namespace="energy.observation">
-            <template #subtitle>
-              <div class="curve-source">{{ meterLabel(result.target.meterId) }}</div>
-            </template>
+      <p v-else-if="emptyMessage" class="curve-message" role="status">{{ emptyMessage }}</p>
+      <p v-if="hasGaps" class="curve-group-note" role="status">{{ tr('gaps') }}</p>
+      <div v-if="selection !== MANUAL" class="curve-grid">
+        <template v-for="item in chartGroups" :key="item.key">
+          <BaseCard v-if="item.issue || item.busy || !item.bounds" :title="item.title">
+            <a-alert v-if="item.issue" :type="item.issue === 'unavailable' ? 'warning' : 'error'"
+              show-icon :message="tr(item.issue)">
+              <template v-if="item.issue === 'cardLoadFailed'" #action>
+                <ActionButton size="small" :disabled="loading" @click="retryCard(item.key)">{{ t('energy.observation.retry') }}</ActionButton>
+              </template>
+            </a-alert>
+            <p v-else class="curve-message" role="status">{{ t(draftChanged ? 'energy.observation.queryCurves' : 'common.loading') }}</p>
+          </BaseCard>
+          <CurveChart v-else :group="item" :range="item.bounds" zoom meter-series message-namespace="energy.observation">
             <template #leading-actions>
-              <EnergyCurveStatus v-if="summary && item.series.some(series => series.metricKey === result.primary.metricKey)"
-                :summary="summary" :history="!!result.range.length" :decimals="result.curve ? result.primary.decimals : undefined"
-                :metric-title="item.series.length > 1 ? metricName(result.primary) : ''" />
+              <EnergyCurveStatus v-if="item.meterCount > 1 || item.series[0]?.summary" :history="item.history"
+                :entries="item.meterCount > 1 ? item.series : item.series.slice(0, 1)" :meter-count="item.meterCount"
+                :metric-title="item.meterCount === 1 && item.series.length > 1 ? metricName(item.series[0].definition) : ''" />
             </template>
           </CurveChart>
-        </div>
-      </template>
+        </template>
+      </div>
+      <div v-else-if="manualCharts.length" class="curve-grid">
+        <CurveChart v-for="item in manualCharts" :key="JSON.stringify([manualResult.primary.meterId, manualResult.primary.groupKey, item.key])"
+          :group="item" :range="manualResult.bounds" meter-series message-namespace="energy.observation">
+          <template #leading-actions>
+            <EnergyCurveStatus v-if="manualResult.summary && item.series.some(line => line.metricKey === manualResult.primary.metricKey)"
+              :entries="[{ summary: manualResult.summary }]" :history="manualResult.history"
+              :metric-title="item.series.length > 1 ? metricName(manualResult.primary) : ''" />
+          </template>
+        </CurveChart>
+      </div>
     </BaseCard>
   </div>
 </template>
@@ -90,19 +108,38 @@ import { shanghaiInputToRfc3339 } from '@/utils/date'
 import CurveChart from '@/app/monitor/components/observations/CurveChart.vue'
 import EnergyCurveStatus from '../components/EnergyCurveStatus.vue'
 import { energyOptions, energyDefinitions, energyLatestTarget, energySamples, energySummary, energyConsumptionCurveGroups } from '../api/observations'
-import { curveIssue, curveTitle } from '../components/energyCurveGroups'
+import { bindingKey, curveIssue, curveTitle, targetKey } from '../components/energyCurveGroups'
+
+const OVERVIEW = -1
+const MANUAL = -2
+const REQUEST_LIMIT = 4
 
 const { t, locale } = useI18n()
 const tr = (key, params) => t(`energy.curves.${key}`, params || {})
 const optionalFilter = computed(() => t('energy.observation.optionalFilter'))
 const meters = ref([]), meter = ref(''), group = ref(''), metric = ref('')
-const curveGroups = ref([]), curveKey = ref('')
+const curveGroups = ref([]), selection = ref(MANUAL)
 const curvesLoading = ref(true), curvesFailed = ref(false), optionsLoading = ref(true)
 const definitions = ref([])
 const range = ref(null), typedRange = ref(null), pickingRange = ref(false), rangeError = ref('')
-const result = ref(null), loading = ref(false), failureStage = ref('')
+const cards = ref(new Map()), manualResult = ref(null), loading = ref(false)
+const catalogFailed = ref(false), manualFailed = ref(false), selectionLost = ref(false)
 const autoRefresh = ref(false), draftChanged = ref(false)
-const selectedCurve = computed(() => curveGroups.value.find(row => row.curveGroupKey === curveKey.value))
+const curveByKey = computed(() => new Map(curveGroups.value.map(row => [row.curveGroupKey, row])))
+const activeCurves = computed(() => {
+  if (selection.value === OVERVIEW) return curveGroups.value
+  const row = curveByKey.value.get(selection.value)
+  return row ? [row] : []
+})
+const definitionsByTarget = computed(() => {
+  const index = new Map()
+  for (const item of definitions.value) {
+    const key = targetKey(item)
+    if (!index.has(key)) index.set(key, [])
+    index.get(key).push(item)
+  }
+  return index
+})
 const meterMetrics = computed(() => definitions.value.filter(item => !meter.value || item.meterId === meter.value))
 const groups = computed(() => [...new Set(meterMetrics.value.map(item => item.groupKey))])
 const metricOptions = computed(() => {
@@ -112,24 +149,16 @@ const metricOptions = computed(() => {
   }
   return [...options.values()]
 })
-const curveUnavailable = computed(() => {
-  if (!curveKey.value || curvesLoading.value || optionsLoading.value) return false
-  if (failureStage.value === 'selectionUnavailable') return true
-  if (!selectedCurve.value) return !curvesFailed.value
-  return !failureStage.value && !!curveIssue(selectedCurve.value.series, targetMetrics(definitions.value, selectedCurve.value))
-})
-const queryUnavailable = computed(() => optionsLoading.value || !meters.value.length || !definitions.value.length ||
-  failureStage.value === 'catalog' || curveUnavailable.value || (!!curveKey.value && !selectedCurve.value))
+const queryUnavailable = computed(() => optionsLoading.value || catalogFailed.value ||
+  (selection.value === MANUAL && (!meters.value.length || !definitions.value.length)))
 const inputRange = computed(() => typedRange.value ?? range.value)
+const manualBlank = computed(() => selection.value === MANUAL && !meter.value && !group.value && !metric.value)
 const timeSelected = computed(() => pickingRange.value || !!inputRange.value?.some(Boolean))
-const filtersBlank = computed(() => !curveKey.value && !meter.value && !group.value && !metric.value)
 const historyRange = computed(() => {
   if (pickingRange.value || inputRange.value?.length !== 2) return []
   const [from, to] = inputRange.value.map(shanghaiInputToRfc3339)
   return from && to && from < to ? [from, to] : []
 })
-const summary = computed(() => result.value?.summary ?? null)
-const chartRange = computed(() => result.value?.bounds ?? [])
 const metricName = item => (locale.value.startsWith('en') ? item.nameEn || item.nameZh : item.nameZh || item.nameEn) || item.metricKey
 
 function meterLabel(id) {
@@ -137,12 +166,14 @@ function meterLabel(id) {
   const name = locale.value.startsWith('en') ? item?.nameEn || item?.nameZh : item?.nameZh || item?.nameEn
   return name ? t('energy.observation.metricOptionLabel', { name, key: id }) : id
 }
-function targetMetrics(catalog, target) {
-  return catalog.filter(item => item.meterId === target.meterId && item.groupKey === target.groupKey)
-}
 function sampleRange(samples) {
   const from = samples[0]?.observedAt
   const to = samples.at(-1)?.observedAt
+  return from && to && from < to ? [from, to] : []
+}
+function combinedRange(series) {
+  const times = series.flatMap(line => line.points.map(point => point.observedAt)).sort()
+  const from = times[0], to = times.at(-1)
   return from && to && from < to ? [from, to] : []
 }
 function singleTimeSummary(samples, primary) {
@@ -155,156 +186,334 @@ function singleTimeSummary(samples, primary) {
     amount: null, state: 'incomplete', reason: 'insufficient_samples', unit: primary.unit
   }
 }
-const valuesBySample = computed(() => (result.value?.records ?? []).map(record => ({
-  observedAt: record.observedAt, recordId: record.id, values: new Map(record.values.map(item => [item.metricKey, item.value]))
-})))
-function line(item, config) {
+function points(records, metricKey) {
+  return records.map(record => {
+    const item = record.values.find(value => value.metricKey === metricKey)
+    return { observedAt: record.observedAt, recordId: record.id, present: item != null, value: item?.value ?? null }
+  })
+}
+function line(item, records, config) {
   return {
-    groupKey: item.groupKey, metricKey: item.metricKey, label: metricName(item),
-    lineStyle: config?.lineStyle, decimals: config ? item.decimals : undefined,
-    points: valuesBySample.value.map(({ observedAt, recordId, values }) => ({
-      observedAt, recordId, present: values.has(item.metricKey), value: values.get(item.metricKey) ?? null
-    }))
+    meterId: item.meterId, groupKey: item.groupKey, metricKey: item.metricKey,
+    definition: item, lineStyle: config?.lineStyle, decimals: config ? item.decimals : undefined,
+    points: points(records, item.metricKey)
   }
+}
+function labels(series) {
+  const multipleMetrics = new Set(series.map(item => item.metricKey)).size > 1
+  return series.map(item => ({
+    ...item, label: multipleMetrics ? `${meterLabel(item.meterId)} · ${metricName(item.definition)}` : meterLabel(item.meterId)
+  }))
 }
 const finitePoint = point => point.present && Number.isFinite(point.value)
-const chartGroups = computed(() => {
-  if (!result.value?.records.length) return []
-  const { curve, primary, metrics } = result.value
-  if (curve) {
-    const series = curve.series.filter(item => item.enabled).map(config =>
-      line(metrics.find(item => item.metricKey === config.metricKey), config))
-    return series.some(item => item.points.some(finitePoint)) ? [{
-      curveGroupKey: curve.curveGroupKey, title: curveTitle(curve, locale.value), unit: primary.unit, series
-    }] : []
-  }
+const manualCharts = computed(() => {
+  const result = manualResult.value
+  if (!result?.records.length) return []
   const byUnit = new Map()
-  for (const item of metrics) {
+  for (const item of result.metrics) {
     const key = JSON.stringify([item.quantityKey, item.unit || ''])
-    if (!byUnit.has(key)) byUnit.set(key, { curveGroupKey: key, title: metricName(item), unit: item.unit, series: [] })
-    byUnit.get(key).series.push(line(item))
+    if (!byUnit.has(key)) byUnit.set(key, { key, title: metricName(item), unit: item.unit, series: [] })
+    byUnit.get(key).series.push(line(item, result.records))
   }
   return [...byUnit.values()].filter(item => item.series.some(series => series.points.some(finitePoint)))
+    .map(item => ({ ...item, series: labels(item.series) }))
 })
-const hasGaps = computed(() => chartGroups.value.some(group => group.series.some(series => series.points.some(point => !finitePoint(point)))))
+const chartGroups = computed(() => activeCurves.value.map(curve => {
+  const data = cards.value.get(curve.curveGroupKey)
+  return {
+    ...data, key: curve.curveGroupKey, title: curveTitle(curve, locale.value),
+    series: labels(data?.series || [])
+  }
+}))
+const hasGaps = computed(() => [...chartGroups.value, ...manualCharts.value].some(chart =>
+  chart.series.some(series => series.points.some(point => !finitePoint(point)))))
 const emptyMessage = computed(() => {
-  if (optionsLoading.value || (curveKey.value && curvesLoading.value) || (loading.value && !result.value)) return t('common.loading')
-  if (curveKey.value && curvesFailed.value && !selectedCurve.value) return ''
+  if (optionsLoading.value || (curvesLoading.value && !manualChosen && !manualResult.value) ||
+      (loading.value && selection.value === MANUAL && !manualResult.value)) return t('common.loading')
+  if (selection.value !== MANUAL) return ''
   if (!meters.value.length) return t('energy.observation.noMeters')
   if (!definitions.value.length) return t('energy.observation.noEnergyMetrics')
-  if (!result.value) return t('energy.observation.queryCurves')
-  if (!result.value.records.length) return tr('noSamples')
-  return chartGroups.value.length ? '' : tr('noValues')
+  if (!manualResult.value) return t('energy.observation.queryCurves')
+  if (!manualResult.value.records.length) return tr('noSamples')
+  return manualCharts.value.length ? '' : tr('noValues')
 })
+
 let alive = true
 let generation = 0
-let curvesGeneration = 0
-let catalogRequest
+let catalogGeneration = 0
+let pendingMeterCatalog
 let refreshTimer
+let manualChosen = false
+let deniedMeters = new Set()
+let inFlight = 0
+const waiting = []
+const stale = Symbol('stale query')
 
+function schedule(run, current) {
+  return new Promise((resolve, reject) => {
+    waiting.push({ run, current, resolve, reject })
+    dispatch()
+  })
+}
+function dispatch() {
+  while (inFlight < REQUEST_LIMIT && waiting.length) {
+    const job = waiting.shift()
+    if (job.current !== generation) {
+      job.reject(stale)
+      continue
+    }
+    inFlight++
+    Promise.resolve().then(job.run).then(job.resolve, job.reject).finally(() => {
+      inFlight--
+      dispatch()
+    })
+  }
+}
 function invalidateSamples() {
   generation++
-  result.value = null
+  cards.value = new Map()
+  manualResult.value = null
   loading.value = false
-  if (['samples', 'selectionUnavailable'].includes(failureStage.value)) failureStage.value = ''
+  manualFailed.value = false
+  dispatch()
 }
-function loadCatalog() {
-  if (catalogRequest) return catalogRequest
+function getDefault() {
+  return curveGroups.value.length ? OVERVIEW : MANUAL
+}
+function select(value) {
+  manualChosen = value === MANUAL
+  selectionLost.value = false
+  selection.value = value
+  if (!queryUnavailable.value) return load()
+}
+function submitQuery() {
+  if (selection.value === MANUAL) manualChosen = true
+  return load()
+}
+function retryCatalog() {
+  const retryManual = selection.value === MANUAL
+  if (retryManual) manualChosen = true
+  return refreshCatalog(new Set(), retryManual)
+}
+function readMeterCatalog() {
+  if (!pendingMeterCatalog) {
+    const request = Promise.all([energyOptions(), energyDefinitions()]).finally(() => {
+      if (pendingMeterCatalog === request) pendingMeterCatalog = undefined
+    })
+    pendingMeterCatalog = request
+  }
+  return pendingMeterCatalog
+}
+function refreshAfterPermissionChange(forbiddenMeters) {
+  pendingMeterCatalog = undefined
+  return refreshCatalog(forbiddenMeters)
+}
+async function refreshCatalog(forbiddenMeters = new Set(), retryManual = false) {
+  deniedMeters = forbiddenMeters
+  invalidateSamples()
+  const requestedGeneration = generation
+  const current = ++catalogGeneration
+  const isCurrent = () => alive && current === catalogGeneration
   optionsLoading.value = true
-  if (failureStage.value === 'catalog') failureStage.value = ''
-  catalogRequest = Promise.all([energyOptions(), energyDefinitions()]).then(([available, metrics]) => {
-    if (!alive) return
-    meters.value = available
+  curvesLoading.value = true
+  catalogFailed.value = false
+  curvesFailed.value = false
+  const catalog = readMeterCatalog().then(([options, metrics]) => {
+    if (!isCurrent()) return
+    meters.value = options
     definitions.value = metrics
   }).catch(() => {
-    if (alive) failureStage.value = 'catalog'
+    if (!isCurrent()) return
+    catalogFailed.value = true
+    meters.value = []
+    definitions.value = []
   }).finally(() => {
-    catalogRequest = null
-    if (alive) optionsLoading.value = false
+    if (!isCurrent()) return
+    optionsLoading.value = false
+    if (curvesLoading.value && manualChosen && selection.value === MANUAL &&
+        (!draftChanged.value || retryManual && generation === requestedGeneration)) void load()
   })
-  return catalogRequest
+  const configs = energyConsumptionCurveGroups().then(rows => {
+    if (isCurrent()) curveGroups.value = rows.filter(row =>
+      !row.series.some(item => forbiddenMeters.has(item.meterId)))
+  }).catch(() => {
+    if (!isCurrent()) return
+    curvesFailed.value = true
+    curveGroups.value = []
+  }).finally(() => {
+    if (!isCurrent()) return
+    curvesLoading.value = false
+    const previous = selection.value
+    if (typeof previous === 'string' && !curveByKey.value.has(previous)) selectionLost.value = true
+    if (!(manualChosen && previous === MANUAL) && !curveByKey.value.has(previous)) selection.value = getDefault()
+  })
+  await Promise.all([catalog, configs])
+  const newerManualQuery = manualChosen && selection.value === MANUAL && generation !== requestedGeneration
+  if (isCurrent() && !newerManualQuery && !loading.value && !manualResult.value) await load()
 }
-async function loadCurves() {
-  const current = ++curvesGeneration
-  curvesLoading.value = true
-  curvesFailed.value = false
+function timeParams(bounds) {
+  return bounds.length ? { from: bounds[0], to: bounds[1] } : {}
+}
+function samplingRun(current, bounds) {
+  const request = run => schedule(run, current)
+  const samples = new Map()
+  const history = bounds.length > 0
+  const sampleRecords = target => {
+    const key = targetKey(target)
+    if (!samples.has(key)) {
+      samples.set(key, (async () => {
+        const records = []
+        const params = { meterId: target.meterId, groupKey: target.groupKey, ...timeParams(bounds) }
+        let page = 1, response
+        do {
+          response = await request(() => energySamples({ ...params, page, pageSize: history ? 100 : 20 }))
+          records.push(...response.items)
+          page++
+        } while (history && page <= response.totalPages)
+        return records.reverse()
+      })())
+    }
+    return samples.get(key)
+  }
+  const summary = (primary, records) => {
+    const window = history ? bounds : sampleRange(records)
+    if (!window.length) return singleTimeSummary(records, primary)
+    const { meterId, groupKey, metricKey } = primary
+    return request(() => energySummary({ meterId, groupKey, metricKey, ...timeParams(window) }))
+  }
+  return { request, sampleRecords, summary, bounds, current }
+}
+function denied(error) {
+  return error.response?.status === 403
+}
+function revoke(meterId, current) {
+  if (current !== generation) return
+  deniedMeters.add(meterId)
+  curveGroups.value = curveGroups.value.filter(row => !row.series.some(item => deniedMeters.has(item.meterId)))
+  selectionLost.value = true
+  void refreshAfterPermissionChange(deniedMeters)
+}
+async function loadChart(curve, run, background = false) {
+  const key = curve.curveGroupKey
+  const catalog = curve.series.flatMap(binding => definitionsByTarget.value.get(
+    targetKey({ ...binding, groupKey: curve.groupKey })) || [])
+  if (curveIssue(curve.series, catalog)) {
+    cards.value.set(key, { issue: 'unavailable' })
+    return
+  }
+  if (!background || !cards.value.has(key)) cards.value.set(key, { busy: true })
+  const metrics = new Map(catalog.map(item => [bindingKey(item), item]))
+  const enabled = curve.series.filter(item => item.enabled)
+  const meterCount = new Set(enabled.map(item => item.meterId)).size
+  const read = async (meterId, fn) => {
+    try {
+      return await fn()
+    } catch (error) {
+      if (denied(error)) revoke(meterId, run.current)
+      throw error
+    }
+  }
   try {
-    const items = await energyConsumptionCurveGroups()
-    if (current === curvesGeneration) curveGroups.value = items
-  } catch {
-    if (current === curvesGeneration) curvesFailed.value = true
-  } finally {
-    if (current === curvesGeneration) curvesLoading.value = false
+    const series = await Promise.all(enabled.map(async (binding, index) => {
+      const definition = metrics.get(bindingKey(binding))
+      const records = await read(binding.meterId, () => run.sampleRecords(definition))
+      const result = line(definition, records, binding)
+      if (run.current !== generation || (meterCount === 1 && index > 0)) return result
+      const summary = await read(binding.meterId, () => run.summary(definition, records))
+      return { ...result, summary }
+    }))
+    if (run.current !== generation) return
+    cards.value.set(key, {
+      series, meterCount, unit: series[0].definition.unit,
+      bounds: run.bounds.length ? run.bounds : combinedRange(series), history: !!run.bounds.length
+    })
+  } catch (error) {
+    if (run.current === generation) cards.value.set(key, {
+      issue: error.response?.status === 404 ? 'unavailable' : 'cardLoadFailed'
+    })
+  }
+}
+async function loadManual(run) {
+  const meterId = meter.value || undefined
+  const groupKey = group.value || undefined
+  const metricKey = metric.value || undefined
+  const target = meterId && groupKey ? { meterId, groupKey }
+    : await run.request(() => energyLatestTarget({ meterId, groupKey, metricKey, ...timeParams(run.bounds) }))
+  if (run.current !== generation) return
+  if (!target) {
+    manualResult.value = { records: [] }
+    return
+  }
+  let available = definitionsByTarget.value.get(targetKey(target)) || []
+  if (!available.length) {
+    available = (await run.request(() => energyDefinitions(target.meterId))).filter(item => item.groupKey === target.groupKey)
+  }
+  if (run.current !== generation) return
+  const configured = available.find(item => item.metricKey === metricKey)
+  if (!available.length || (metricKey && !configured)) {
+    manualResult.value = { records: [] }
+    return
+  }
+  const records = await run.sampleRecords(target)
+  const latest = records.at(-1)
+  const primary = configured || available.find(item => latest?.values.some(value => value.metricKey === item.metricKey &&
+    Number.isFinite(value.value))) || available[0]
+  const stats = await run.summary(primary, records)
+  if (run.current === generation) {
+    manualResult.value = { primary, metrics: available, records, bounds: run.bounds.length ? run.bounds : sampleRange(records),
+      history: !!run.bounds.length, summary: stats }
   }
 }
 async function load(background = false) {
   if (!alive || queryUnavailable.value || (background && (loading.value || draftChanged.value || timeSelected.value))) return
-  const selectedRange = historyRange.value
-  const history = selectedRange.length > 0
-  if (timeSelected.value && !history) {
+  const bounds = historyRange.value
+  if (timeSelected.value && !bounds.length) {
     rangeError.value = t('energy.observation.invalidHistoryRange')
     return
+  }
+  if (bounds.length && typedRange.value) {
+    range.value = [...typedRange.value]
+    clearDateDraft()
   }
   rangeError.value = ''
   draftChanged.value = false
   const current = ++generation
+  const run = samplingRun(current, bounds)
   loading.value = true
-  if (!background) result.value = null
-  failureStage.value = ''
-  const curve = selectedCurve.value
-  const meterId = curve?.meterId || meter.value || undefined
-  const groupKey = curve?.groupKey || group.value || undefined
-  const metricKey = curve ? curve.series.find(item => item.enabled)?.metricKey : metric.value || undefined
-  const timeParams = history ? { from: selectedRange[0], to: selectedRange[1] } : {}
+  if (!background) {
+    cards.value = new Map()
+    manualResult.value = null
+  }
+  manualFailed.value = false
   try {
-    const target = meterId && groupKey ? { meterId, groupKey }
-      : await energyLatestTarget({ meterId, groupKey, metricKey, ...timeParams })
-    if (current !== generation) return
-    if (!target) {
-      result.value = { records: [], bounds: selectedRange }
-      return
-    }
-    let metrics = targetMetrics(definitions.value, target)
-    if (!metrics.length) metrics = targetMetrics(await energyDefinitions(target.meterId), target)
-    if (current !== generation) return
-    const configured = metrics.find(item => item.metricKey === metricKey)
-    if (!metrics.length || (metricKey && !configured)) {
-      result.value = { records: [], bounds: selectedRange }
-      return
-    }
-    const params = { meterId: target.meterId, groupKey: target.groupKey, ...timeParams }
-    const records = []
-    let page = 1, response
-    do {
-      response = await energySamples({ ...params, page, pageSize: history ? 100 : 20 })
-      if (current !== generation) return
-      records.push(...response.items)
-      page++
-    } while (history && page <= response.totalPages)
-    records.reverse()
-    const latest = records.at(-1)
-    const primary = configured || metrics.find(item => latest?.values.some(value => value.metricKey === item.metricKey &&
-      Number.isFinite(value.value))) || metrics[0]
-    const bounds = history ? selectedRange : sampleRange(records)
-    const stats = bounds.length
-      ? await energySummary({ ...params, metricKey: primary.metricKey, from: bounds[0], to: bounds[1] })
-      : singleTimeSummary(records, primary)
-    if (current === generation) result.value = { target, curve, primary, metrics, records, range: selectedRange, bounds, summary: stats }
+    if (selection.value === MANUAL) await loadManual(run)
+    else await Promise.all(activeCurves.value.map(curve => loadChart(curve, run, background)))
   } catch (error) {
-    if (current !== generation) return
-    result.value = null
-    failureStage.value = curve && [403, 404].includes(error.response?.status) ? 'selectionUnavailable' : 'samples'
+    if (current === generation) {
+      manualResult.value = null
+      manualFailed.value = true
+      if (denied(error)) {
+        if (meter.value) {
+          meter.value = ''
+          void refreshAfterPermissionChange()
+        }
+      }
+    }
   } finally {
     if (current === generation) loading.value = false
   }
 }
-async function retry() {
-  invalidateSamples()
+async function retryCard(key) {
+  if (loading.value || draftChanged.value) return
+  const curve = curveByKey.value.get(key)
+  if (!curve || cards.value.get(key)?.busy) return
+  loading.value = true
   const current = generation
-  const catalog = loadCatalog()
-  const curves = loadCurves()
-  await (curveKey.value ? Promise.all([catalog, curves]) : catalog)
-  if (current === generation) await load()
+  try {
+    await loadChart(curve, samplingRun(current, historyRange.value))
+  } finally {
+    if (current === generation) loading.value = false
+  }
 }
 function clearDateDraft() {
   typedRange.value = null
@@ -315,26 +524,34 @@ function commitRange(value) {
   pickingRange.value = false
   if (value?.length === 2) typedRange.value = null
 }
+function clearPickerDraft(event) {
+  if (event.target.closest('.ant-picker-clear')) clearDateDraft()
+}
 function typeRange(event) {
-  // The date picker may clear rejected input on blur, so keep the explicitly typed bounds for validation.
+  // 输入框可能在失焦时删除非法输入，保留用户键入的值供查询校验。
   const fields = [...event.currentTarget.querySelectorAll('.ant-picker-input input')]
-  if (!fields.includes(event.target)) return
-  typedRange.value = fields.map(input => input.value)
+  const index = fields.indexOf(event.target)
+  if (index < 0) return
+  const draft = [...(typedRange.value || range.value || ['', ''])]
+  draft[index] = event.target.value
+  typedRange.value = draft
   pickingRange.value = false
 }
 function pickRange(values) {
-  typedRange.value = null
-  pickingRange.value = !values?.[0] || !values?.[1]
+  if (typedRange.value) return
+  pickingRange.value = !!values?.some(Boolean) && (!values[0] || !values[1])
 }
 function restore() {
   range.value = null
   clearDateDraft()
   rangeError.value = ''
-  curveKey.value = ''
   meter.value = ''
   group.value = ''
   metric.value = ''
-  return optionsLoading.value || failureStage.value === 'catalog' ? retry() : load()
+  manualChosen = false
+  selectionLost.value = false
+  selection.value = getDefault()
+  return catalogFailed.value ? refreshCatalog() : load()
 }
 
 watch(meter, () => {
@@ -344,23 +561,24 @@ watch(meter, () => {
 watch(group, () => {
   if (metric.value && !metricOptions.value.some(item => item.metricKey === metric.value)) metric.value = ''
 }, { flush: 'sync' })
-watch([curveKey, meter, group, metric, range, typedRange, pickingRange], () => {
+watch([selection, meter, group, metric, range, typedRange, pickingRange], () => {
   draftChanged.value = true
   rangeError.value = ''
   invalidateSamples()
 }, { flush: 'sync', deep: true })
-watch([curveKey, filtersBlank, timeSelected], ([key, blank, fixed], [previousKey, , wasFixed]) => {
-  if (draftChanged.value && ((key && key !== previousKey) || (!fixed && (blank || wasFixed)))) load()
+watch([timeSelected, manualBlank], ([fixed, blank], [wasFixed, wasBlank]) => {
+  if (!fixed && (wasFixed || blank && !wasBlank) && !optionsLoading.value && draftChanged.value) void load()
 }, { flush: 'post' })
 watch([autoRefresh, timeSelected], ([enabled, fixed]) => {
   clearInterval(refreshTimer)
   if (enabled && !fixed) refreshTimer = setInterval(() => load(true), 5000)
 })
-onMounted(retry)
+onMounted(refreshCatalog)
 onBeforeUnmount(() => {
   alive = false
   generation++
-  curvesGeneration++
+  catalogGeneration++
+  dispatch()
   clearInterval(refreshTimer)
 })
 </script>
@@ -388,8 +606,7 @@ onBeforeUnmount(() => {
 }
 .energy-toolbar .energy-time-range { flex: 1 1 auto; width: 330px; }
 .energy-toolbar .energy-filter-actions { flex: 0 0 auto; margin-inline-start: auto; max-width: 100%; }
-.curve-source { margin-top: 4px; color: var(--text-secondary); font-size: 12px; overflow-wrap: anywhere; }
-.curve-grid { display: grid; gap: var(--space-md); min-width: 0; }
+.curve-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-md); min-width: 0; }
 .curve-group-note { color: var(--text-secondary); margin: var(--space-sm) 0; }
 .curve-message { color: var(--text-secondary); text-align: center; padding: var(--space-md); }
 @media (max-width: 1279px) {

@@ -57,11 +57,16 @@
     <a-modal :title="source(editing ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(540px, calc(100vw - 32px))" :keyboard="!saving" :open="dialog" :mask-closable="!saving" :closable="false" centered @cancel="!saving && (dialog = false)" :focus-trigger-after-close="false" :after-close="restoreSourceFocus">
       <a-form @submit.prevent="save" layout="vertical">
         <a-form-item :label="source('key')">
+          <template #tooltip><EnergyFieldHelp :label="source('key')" help-key="source.key" /></template>
           <a-input :disabled="editing || saving" maxlength="64" v-model:value="form.sourceKey" />
           <small v-if="!editing">{{ source('keyHint') }}</small>
         </a-form-item>
-        <a-form-item :label="source('name')"><a-input :disabled="saving" maxlength="128" v-model:value="form.name" /></a-form-item>
+        <a-form-item :label="source('name')">
+          <template #tooltip><EnergyFieldHelp :label="source('name')" help-key="source.name" /></template>
+          <a-input :disabled="saving" maxlength="128" v-model:value="form.name" />
+        </a-form-item>
         <a-form-item :label="source('status')">
+          <template #tooltip><EnergyFieldHelp :label="source('status')" help-key="source.status" /></template>
           <a-switch :aria-label="source('status')" :disabled="saving" v-model:checked="form.enabled" />
         </a-form-item>
       </a-form>
@@ -89,6 +94,7 @@
 </template>
 
 <script setup>
+import EnergyFieldHelp from './EnergyFieldHelp.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { captureDialogFocus, notify, vFocusConfirmCancel } from '@/components/common/pwFeedback'

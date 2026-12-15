@@ -1,10 +1,10 @@
 Task ID: ARCH-ENERGY-011
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: Verification
 Allowed Writers: Verification
 Workflow Mode: STD
-Handoff: 返工候选已通过独立复验，交 Human Owner 最终验收。
+Handoff: Human Owner 已终验通过 ARCH-ENERGY-011 r1。
 
 # 首轮独立验证 · 2026-12-02
 
@@ -94,3 +94,16 @@ QA 专用 `arch-energy-011-r1-qa-o` 容器已停止并由 --rm 回收。临时 s
 独立运行 Python 3.13.3 和当前后端虚拟环境。pytest 聚焦 `tests/test_energy_price_api.py tests/test_openapi_router_tags.py -k 'offset or published_pricing_openapi or energy_swagger or public_energy_pricing_openapi'` 得 12 passed、49 deselected，41.67 秒。临时 `tests_mysql/_verify_tcp.py -k public_pricing` 用 Uvicorn 真实绑定随机 loopback 端口替换 ASGITransport，数据库依赖指向专属随机 schema，关闭 lifespan。TCP 检查 1 passed、5 deselected，27.21 秒。浏览器夹具首次运行退出 1，调整 Node 路径、显式等待 Vite 就绪后重跑退出 0，1 passed、5 deselected，17.28 秒。两次通过的网络用例各有两条 WebSocket 依赖弃用警告。
 
 MySQL 8.4.6，UUID 92c16d10-f45e-11f1-9dae-c2e7b4616b7f，+08:00，127.0.0.1:53557。QA 后核查合成 schema 数量为零，专属容器 cdf8f5f13353 已自动删除。回收 tmpfs、Uvicorn、Vite、Chrome 和 .local/ARCH-ENERGY-011/qa-pw/。仅使用归档内合成配置，本轮未整合正式实现、重启正式服务或向目标推送。无保留的 QA 临时资源。
+
+## Human Owner 最终验收 · 2026-12-11
+
+Human Owner 于上海时间 2026-12-11 明确决定：“验收通过 ARCH-ENERGY-011 r1，帮我登记终验并同步任务台账。”
+
+验收对象为 QA3 通过的 PW Python 候选。2026-12-10 整合后，正式工作树 16 个文件后像全部匹配。[正式源码整合记录](tasks.md#本机-dev-源码整合--2026-12-10)
+
+- Human Owner 自行重启本机 dev 后，Swagger 截图显示三项公开价格操作。协调者读取 8000 端口 OpenAPI，三项操作的 security 均为空数组。
+- Human Owner 手动提交两次，两次均省略 `observedAt`。首包电价 0.78，次包电价 0.90、水价 6.60，水价逐项备注为“水价首录”。
+- 协调者读取公开现价和当日历史均返回 HTTP 200。历史查询 `date=2026-12-11&pageSize=24` 返回一条 10:00 小时记录，只有电价和水价。两项现价与历史一致，记录时间均为 `2026-12-11T10:29:25.058485+08:00`。
+- Human Owner 的刷新截图显示电价 0.9、水价 6.6，两张卡片均显示 2026-12-11 10:29:25，水价备注为“水价首录”，历史表中有一条 10:00 记录。
+
+本次登记依据为 Human Owner 的决定、截图及协调者的本机 dev 读取记录。无临时资源。

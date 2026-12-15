@@ -26,7 +26,8 @@ from ..schemas import (Card, CardPatch, Curve, CurvePatch, EnergyMetric as Energ
 from ..services import (async_energy_curve_groups, async_energy_task_usage, configuration, energy_meters, energy_public_reads, energy_reads, energy_registered_ingest, energy_sampling_groups, energy_write_sources,
                         ingest_v2, reads, registered_ingest, write_sources)
 from .energy_curve_contract import (CURVE_ERRORS, EnergyCurveCreate, EnergyCurveError, EnergyCurveListResponse,
-                                    EnergyCurvePatch, EnergyCurveResponse)
+                                    EnergyCurvePatch, EnergyCurveResponse, EnergyCurveCreateV2, EnergyCurvePatchV2,
+                                    EnergyCurveListResponseV2, EnergyCurveResponseV2)
 from .energy_meter_contract import (CreateEnergyMeter, EnergyMeterError, EnergyMeterListResponse,
                                     EnergyMeterResponse, METER_CHANGE_ERRORS, METER_READ_ERRORS, PatchEnergyMeter)
 from .energy_public_read_contract import ENERGY_HISTORY_READ, ENERGY_TASK_USAGE_READ, LATEST_ENERGY_READ
@@ -480,11 +481,16 @@ async def add_energy_curve_group(item: EnergyCurveCreate, user=Depends(get_curre
 async def patch_energy_curve_group(request: Request, curve_group_key: Annotated[str, Path(alias="curveGroupKey")],
                                    item: EnergyCurvePatch, user=Depends(get_current_active_admin),
                                    db: AsyncSession = Depends(get_db)):
-    # 保护浏览器会规范化的两个点段，其他路径参数继续使用框架解码后的值。
-    dots = {"%2e": ".", "%2e%2e": ".."}.get(curve_group_key)
+    key = decoded_curve_key(request, curve_group_key)
+    return response(await async_energy_curve_groups.patch(db, energy_profile(), user, key, item))
+
+
+def decoded_curve_key(request, key):
+    # 单独的点段用额外编码保留，字面百分号仍使用框架已解码的标识。
+    dots = {"%2e": ".", "%2e%2e": ".."}.get(key)
     if dots and request.scope.get("raw_path", b"").endswith(dots.replace(".", "%252e").encode()):
-        curve_group_key = dots
-    return response(await async_energy_curve_groups.patch(db, energy_profile(), user, curve_group_key, item))
+        return dots
+    return key
 
 
 @router.get("/energy/consumption/curve-configs", summary="List enabled energy curve groups",
@@ -493,6 +499,40 @@ async def energy_consumption_curve_groups(meter_id: str | None = Query(None, ali
                                           user=Depends(energy_reader), db: AsyncSession = Depends(get_db)):
     return response(await async_energy_curve_groups.list_groups(
         db, energy_profile(), user, meter_id, enabled_only=True))
+
+
+@router.get("/energy/curve-configs-v2", summary="Management — List energy curve groups with meter bindings",
+            response_model=EnergyCurveListResponseV2, responses=CURVE_ERRORS)
+async def list_energy_curve_groups_v2(meter_id: str | None = Query(None, alias="meterId"),
+                                      user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
+    return response(await async_energy_curve_groups.list_groups(
+        db, energy_profile(), user, meter_id, enabled_only=False, v2=True))
+
+
+@router.post("/energy/curve-configs-v2", summary="Management — Add energy curve group with meter bindings",
+             response_model=EnergyCurveResponseV2, responses={**CURVE_ERRORS,
+                 409: {"description": "Duplicate curve group key", "model": EnergyCurveError}})
+async def add_energy_curve_group_v2(item: EnergyCurveCreateV2, user=Depends(get_current_active_admin),
+                                    db: AsyncSession = Depends(get_db)):
+    return response(await async_energy_curve_groups.create(db, energy_profile(), user, item, v2=True))
+
+
+@router.patch("/energy/curve-configs-v2/{curveGroupKey:path}", summary="Management — Update energy curve group with meter bindings",
+              response_model=EnergyCurveResponseV2, responses={**CURVE_ERRORS,
+                  404: {"description": "Curve group not found in the caller's scope", "model": EnergyCurveError}})
+async def patch_energy_curve_group_v2(request: Request, curve_group_key: Annotated[str, Path(alias="curveGroupKey")],
+                                      item: EnergyCurvePatchV2, user=Depends(get_current_active_admin),
+                                      db: AsyncSession = Depends(get_db)):
+    key = decoded_curve_key(request, curve_group_key)
+    return response(await async_energy_curve_groups.patch(db, energy_profile(), user, key, item, v2=True))
+
+
+@router.get("/energy/consumption/curve-configs-v2", summary="List enabled energy curve groups with meter bindings",
+            response_model=EnergyCurveListResponseV2, responses=CURVE_ERRORS)
+async def energy_consumption_curve_groups_v2(meter_id: str | None = Query(None, alias="meterId"),
+                                             user=Depends(energy_reader), db: AsyncSession = Depends(get_db)):
+    return response(await async_energy_curve_groups.list_groups(
+        db, energy_profile(), user, meter_id, enabled_only=True, v2=True))
 
 
 @router.get("/energy/consumption/options")

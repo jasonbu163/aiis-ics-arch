@@ -1,16 +1,20 @@
-<!-- 曲线卡头读数与统计状态，支持悬停查看和点按固定。 -->
+<!-- 曲线卡头逐表读数与用量，支持悬停查看和点按固定。 -->
 <template>
   <a-popover trigger="click" placement="bottomRight" role="dialog" :aria-label="tr('statusDetails')" :open="open" overlay-class-name="energy-curve-status-popper">
     <template #content>
-      <div ref="details" class="energy-status-details" @pointerenter="showPreview" @pointerleave="leavePreview">
+      <div ref="details" class="energy-status-details" :class="{ 'energy-status-details--multiple': multiple }"
+        :tabindex="multiple ? 0 : undefined" @pointerenter="showPreview" @pointerleave="leavePreview">
         <strong>{{ tr('statusDetails') }}</strong>
-        <dl>
-          <div v-if="metricTitle"><dt>{{ tr('metric') }}</dt><dd>{{ metricTitle }}</dd></div>
-          <div><dt>{{ readingLabel }}</dt><dd>{{ value(summary.latest) }}</dd></div>
-          <div><dt>{{ tr('sampledAt') }}</dt><dd>{{ formatShanghaiDateTime(summary.latestObservedAt) || '—' }}</dd></div>
-          <div><dt>{{ tr('usage') }}</dt><dd>{{ value(summary.amount) }}</dd></div>
-          <div><dt>{{ tr('statisticsState') }}</dt><dd>{{ detailsLabel }}</dd></div>
-        </dl>
+        <div v-for="row in rows" :key="row.key">
+          <h4 v-if="multiple">{{ row.label }}</h4>
+          <dl>
+            <div v-if="metricTitle"><dt>{{ tr('metric') }}</dt><dd>{{ metricTitle }}</dd></div>
+            <div><dt>{{ readingLabel }}</dt><dd>{{ row.reading }}</dd></div>
+            <div><dt>{{ tr('sampledAt') }}</dt><dd>{{ row.sampledAt }}</dd></div>
+            <div><dt>{{ tr('usage') }}</dt><dd>{{ row.usage }}</dd></div>
+            <div><dt>{{ tr('statisticsState') }}</dt><dd>{{ row.state }}</dd></div>
+          </dl>
+        </div>
       </div>
     </template>
     <button ref="trigger" type="button" class="card-status-pill energy-status-trigger"
@@ -29,38 +33,47 @@ import { DownOutlined as ArrowDown } from '@ant-design/icons-vue'
 import { formatShanghaiDateTime } from '@/utils/date'
 
 const props = defineProps({
-  summary: { type: Object, required: true },
+  entries: { type: Array, required: true },
   history: { type: Boolean, default: false },
-  decimals: { type: Number, default: undefined },
+  meterCount: { type: Number, default: 1 },
   metricTitle: { type: String, default: '' }
 })
 const { t, locale } = useI18n()
 const tr = (key, params) => t(`energy.observation.${key}`, params)
 const readingLabel = computed(() => tr(props.history ? 'historyLastReading' : 'latestReading'))
-const readingIssue = computed(() => props.summary.latestState !== 'known'
-  ? tr(`latestState.${props.summary.latestState}`) : '')
-const reason = computed(() => props.summary.reason ? tr(`reason.${props.summary.reason}`) : '')
-const warning = computed(() => !!readingIssue.value ||
-  (props.summary.state === 'incomplete' && props.summary.reason !== 'insufficient_samples'))
-const label = computed(() => warning.value
-  ? reason.value || readingIssue.value || tr(`result.${props.summary.state}`)
-  : tr('statusReading', { label: readingLabel.value, value: value(props.summary.latest) }))
-const detailsLabel = computed(() => [...new Set([
-  tr(`result.${props.summary.state}`), reason.value, readingIssue.value
-].filter(Boolean))].join(' · '))
+const multiple = computed(() => props.meterCount > 1)
+const rows = computed(() => props.entries.map(({ meterId, metricKey, label, summary, decimals }) => {
+  const result = summary ? tr(`result.${summary.state}`) : tr('noMatchingSamples')
+  const readingIssue = summary && summary.latestState !== 'known' ? tr(`latestState.${summary.latestState}`) : ''
+  const reason = summary?.reason ? tr(`reason.${summary.reason}`) : ''
+  return {
+    key: JSON.stringify([meterId, metricKey]), label,
+    reading: value(summary?.latest, summary?.unit, decimals),
+    sampledAt: formatShanghaiDateTime(summary?.latestObservedAt) || '—',
+    usage: value(summary?.amount, summary?.unit, decimals),
+    state: [...new Set([result, reason, readingIssue].filter(Boolean))].join(' · '),
+    warning: !!readingIssue || (summary?.state === 'incomplete' && summary.reason !== 'insufficient_samples'),
+    warningLabel: reason || readingIssue || result
+  }
+}))
+const warning = computed(() => !multiple.value && rows.value[0].warning)
+const label = computed(() => {
+  if (multiple.value) return tr('statusDetails')
+  return warning.value ? rows.value[0].warningLabel
+    : tr('statusReading', { label: readingLabel.value, value: rows.value[0].reading })
+})
 const trigger = ref(null), details = ref(null)
 const preview = ref(false), pinned = ref(false)
 const open = computed(() => pinned.value || preview.value)
 let leaveTimer
 
-function value(amount) {
+function value(amount, unit, decimals) {
   if (amount == null) return '—'
-  const decimals = props.decimals
   const options = Number.isInteger(decimals)
     ? { minimumFractionDigits: decimals, maximumFractionDigits: decimals }
     : { maximumSignificantDigits: 21 }
   const display = new Intl.NumberFormat(locale.value, options).format(amount)
-  return props.summary.unit ? `${display} ${props.summary.unit}` : display
+  return unit ? `${display} ${unit}` : display
 }
 function showPreview(event) {
   if (event.pointerType !== 'mouse') return
@@ -114,7 +127,14 @@ onBeforeUnmount(() => {
 }
 .energy-status-warning::before { background: var(--warning); }
 .energy-status-details { padding: 10px 12px; min-width: 215px; max-width: min(300px, calc(100vw - 40px)); }
+.energy-status-details--multiple {
+  width: min(390px, calc(100vw - 40px));
+  max-width: none;
+  max-height: min(480px, 52dvh);
+  overflow-y: auto;
+}
 .energy-status-details strong { color: var(--text-secondary); font-size: 12px; }
+.energy-status-details h4 { margin: 12px 0 0; color: var(--text-primary); font-size: 13px; overflow-wrap: anywhere; }
 .energy-status-details dl { margin: 5px 0 0; }
 .energy-status-details dl > div {
   display: flex; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap;
@@ -122,5 +142,7 @@ onBeforeUnmount(() => {
 }
 .energy-status-details dt { color: var(--text-secondary); }
 .energy-status-details dd { margin: 0; color: var(--text-primary); font-variant-numeric: tabular-nums; }
-:global(.ant-popper.energy-curve-status-popper) { padding: 0; }
+.energy-status-details--multiple dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+.energy-status-details--multiple dl > div { display: block; padding: 4px 0; }
+.energy-status-details--multiple dd { overflow-wrap: anywhere; }
 </style>

@@ -53,7 +53,7 @@
         </Form>
 
         <div class="quality-list">
-          <div class="quality-column-tools">
+          <div class="quality-column-tools pw-list-toolbar">
             <Tooltip v-if="popupHost" :open="activePopup === 'reset'" :title="label('resetWidthsHint')"
               :color="antTheme.token.colorBgElevated" :trigger="tooltipTriggers" :get-popup-container="getPagePopup"
               :z-index="2300" overlay-class-name="pw-quality-hint" @open-change="setPopup('reset', $event)">
@@ -110,7 +110,7 @@
               <template #emptyText>{{ loading ? t('common.loading') : label('empty') }}</template>
             </Table>
           </div>
-          <div class="quality-pagination">
+          <div class="quality-pagination pw-list-footer pw-pagination">
             <span>{{ t('common.total', { total }) }}</span>
             <Pagination :current="page" :page-size="pageSize" :total="total" size="small" :disabled="total === 0"
               :show-size-changer="false" show-less-items @change="page = $event" />
@@ -668,13 +668,7 @@ onBeforeUnmount(() => {
 .filter-form :deep(.pw-quality-ant-picker) { width: 100%; }
 
 .quality-list { padding: 12px var(--quality-inset) 24px; min-width: 0; }
-.quality-column-tools {
-  display: flex; justify-content: flex-end; align-items: center; min-height: 36px;
-  margin-bottom: 8px; padding: 5px 8px; border: 1px solid var(--border-primary);
-  border-radius: 12px; background: var(--bg-tertiary);
-}
 .quality-table { position: relative; min-width: 0; }
-.quality-table :deep(.pw-quality-ant-table-content) { border-radius: 12px 12px 0 0; }
 .quality-table :deep(.pw-quality-ant-table-cell) { padding: 8px 12px !important; }
 .quality-table :deep(.pw-quality-ant-table-thead > tr > th) { background: var(--bg-secondary); }
 .quality-table :deep(td.quality-actions-column) { background: var(--bg-dialog); }
@@ -696,7 +690,6 @@ onBeforeUnmount(() => {
 }
 .quality-pagination {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px;
-  border-radius: 0 0 12px 12px; background: var(--bg-secondary); color: var(--text-primary); font-size: 13px;
 }
 .quality-pagination :deep(.pw-quality-ant-pagination) { display: flex; flex-wrap: wrap; }
 .quality-pagination :deep(.pw-quality-ant-select) { min-width: 100px; }

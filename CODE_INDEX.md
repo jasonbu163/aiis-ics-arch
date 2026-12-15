@@ -61,13 +61,15 @@ source topology or important entrypoints change.
 - `platform-world/backend-python/alembic/versions/20261125_1100_9e0c5d41b7a2_energy_meters.py` — guarded energy meter migration.
 - `platform-world/frontend-javascript/src/app/energy/components/EnergyMeters.vue` — bilingual meter management and role editing.
 - `contracts/published/http-api/energy-meters-v1/` — authenticated management API contract and OpenAPI.
-- `platform-world/backend-python/app/equipment_observation/models/energy_curve_group.py` — single-meter energy curve configuration and ordered series.
+- `platform-world/backend-python/app/equipment_observation/models/energy_curve_group.py` — energy curve configuration and ordered meter bindings.
 - `platform-world/backend-python/app/equipment_observation/crud/async_energy_curve_groups.py` / `services/async_energy_curve_groups.py` — scoped reads, metric validation and row-locked partial updates.
 - `platform-world/backend-python/app/equipment_observation/api/energy_curve_contract.py` — Bearer curve group schemas and documented error envelopes.
 - `platform-world/backend-python/alembic/versions/20261125_1400_af6d8b2c4e90_energy_curve_groups.py` — guarded energy curve group successor.
 - `platform-world/backend-python/tests/test_energy_curve_groups.py` / `platform-world/backend-python/tests_mysql/test_energy_curve_groups_mysql.py` — isolated HTTP and MySQL migration, scope and concurrency checks.
 - `platform-world/frontend-javascript/src/app/energy/components/EnergyCurveGroups.vue` / `views/consumption.vue` — curve management editor and saved or manual statistics.
 - `platform-world/frontend-javascript/src/app/energy/components/EnergyCurveStatus.vue` — latest reading and usage details with hover preview and click to pin.
+- `platform-world/backend-python/alembic/versions/20261211_1200_e8c6b2a4d019_energy_curve_meter_bindings.py` — guarded curve binding backfill, reconciliation and reversible single-meter conversion.
+- `contracts/published/http-api/energy-curve-groups-v2/` — same-sampling-group multi-meter configuration and statistics reads.
 - `contracts/published/http-api/energy-curve-groups-v1/` — energy curve configuration and statistics read contract.
 - `platform-world/backend-python/app/equipment_observation/machine_openapi.py` — v2 machine request schemas shared by the live OpenAPI routes.
 - `platform-world/backend-python/app/plc_facts/services/observation_evidence.py` — retained r8 task attribution helper; r10 observation ingest does not require PLC evidence.
@@ -208,12 +210,13 @@ documentation initialization in this repository.
 - `platform-world/backend-python/app/MODULE_CONTRACT.md` / `MODULE_CONTRACT.zh-CN.md` — durable Python v1 module handbook.
 - `platform-world/backend-python/app/module_contract.py` — public symbols and bounded legacy compatibility inventory.
 - `platform-world/backend-python/app/module_preflight.py` — source dependencies/public symbols and actual route/model conflicts; help-only bare CLI.
-- `platform-world/backend-python/app/auxiliary/api/auxiliary.py` / `models/auxiliary.py` / `services/async_auxiliary.py` — four non-price entities, read-only empty rules and explicit write transactions.
+- `platform-world/backend-python/app/auxiliary/models/auxiliary.py` — the compatibility import for the Maintenance stop record.
 - `platform-world/backend-python/app/{dashboard,energy,hr,maintenance,performance,plan,project,quality,reports}/manifest.py` — opt-in public business slices; HR disabled.
 - `platform-world/backend-python/alembic/versions/20261014_1600_d2f4a6b8c0e2_reintegrate_business_module_schema.py` — explicit 42-table successor, no seed.
 - `platform-world/backend-python/tests/module_admission_fixtures.py` / `test_module_{contract,dependencies,conflicts,admission}.py` — reconstructable C2/E source profiles and admission matrices.
 - `platform-world/backend-python/tests/test_business_module_{reintegration,migration,permissions}.py` / `test_auxiliary_business.py` — F schema/guard/zero-write regressions.
-- `platform-world/frontend-javascript/src/app/auxiliary/views/shift/index.vue` / `tests/module-registry/shift-rule-empty-state.test.mjs` — legal unconfigured-rule state and existing-rule SFC regression.
+- `platform-world/backend-python/alembic/versions/20261215_1400_d8d7570f46c3_retire_legacy_scheduling.py` / `tests/test_auxiliary_business.py` — guarded retirement of the three legacy Scheduling tables and 404 regression.
+- `platform-world/frontend-javascript/src/app/scheduling/views/LegacyEntry.vue` — permission-checked legacy Scheduling bookmark.
 - `platform-world/backend-python/tests_mysql/test_module_admission.py` / `test_business_module_reintegration.py` — opt-in disposable MySQL E/F entrypoints; no shared destructive fixtures, execution requires separate approval.
 
 ## Automation World Agent foundation
@@ -428,3 +431,10 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
 - `platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue` manages per-type field definitions in the lazy-loaded Ant pilot and obtains its popup host from the shared PW bridge.
 - `platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js` adapts the shared PW Ant bridge with the maintenance pilot’s existing prefix and popup namespace.
 - `platform-world/frontend-javascript/src/components/shell/loginTopbarTransition.js` transfers the measured login capsule bounds once to the authenticated top bar.
+
+## Scheduling
+
+- `platform-world/backend-python/app/scheduling/` — registry, private and public routes, version selection, snapshots, field policy and SQLAlchemy models.
+- `platform-world/backend-python/scripts/scheduling_migration/main.py` — target-checked legacy backfill and reconciliation.
+- `platform-world/frontend-javascript/src/app/scheduling/` — official calendar, data management, configuration and module translations.
+- [Scheduling HTTP contract](contracts/published/http-api/scheduling-v1/README.md).

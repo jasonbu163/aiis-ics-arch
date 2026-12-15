@@ -1,4 +1,4 @@
-"""公共能源价格切片的无副作用注册声明。"""
+"""辅助模块保留维保兼容声明。"""
 from app.module_registry import ModuleManifest
 
 manifest = ModuleManifest(
@@ -6,9 +6,8 @@ manifest = ModuleManifest(
     requires=(),
     model_requires=('maintenance',),
     exports=(),
-    error_codes=('auxiliary.not_found', 'auxiliary.conflict'),
+    error_codes=("auxiliary.not_found", "auxiliary.conflict"),
     name="auxiliary", enabled=True, order=60,
-    routers=("app.auxiliary.api.routes:router",),
     models_package="app.auxiliary.models",
     permissions=("auxiliary",),
 )

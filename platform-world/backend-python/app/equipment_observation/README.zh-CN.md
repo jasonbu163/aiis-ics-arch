@@ -22,8 +22,14 @@
 
 管理员可以新增表计、修改名称和可读角色。采用本服务版本前，应在独立批准的目标库应用受保护迁移 `9e0c5d41b7a2`，执行时显式指定 `ENERGY_METER_EXPECTED_SCHEMA` 和 `ENERGY_METER_EXPECTED_SERVER_UUID`。尚未编辑的 profile 表计继续沿用原名称和角色范围。[能耗表计管理](../../../../contracts/published/http-api/energy-meters-v1/README.zh-CN.md)
 
-能耗曲线组保存一块表计、一个采样组下的有序数值指标。配置和统计读取沿用表计范围。应用迁移时，对独立获批的目标从 `9e0c5d41b7a2` 升至 `af6d8b2c4e90`，指定 `ENERGY_CURVE_EXPECTED_SCHEMA` 和 `ENERGY_CURVE_EXPECTED_SERVER_UUID`。迁移增加一张配置表，应用代码回退时保留该表。[能耗曲线组接口合同](../../../../contracts/published/http-api/energy-curve-groups-v1/README.zh-CN.md)
+原曲线配置迁移 `af6d8b2c4e90` 接续 `9e0c5d41b7a2`，建立 v1 单表计合同的配置表。在独立获批的目标执行该迁移时，指定 `ENERGY_CURVE_EXPECTED_SCHEMA` 和 `ENERGY_CURVE_EXPECTED_SERVER_UUID`。两版 Web 合同均沿用既有表计范围。[能耗曲线组接口合同](../../../../contracts/published/http-api/energy-curve-groups-v1/README.zh-CN.md)
 
 登录后的能耗统计通过 `GET /energy/consumption/definitions` 读取指标定义。省略 `meterId` 时返回可读表计的定义。`GET /energy/consumption/latest-target` 在可读范围和所选表计、采样组、指标及时间条件内，按最近采集时刻定位已配置的表计及采样组。无匹配时返回 `data: null`。原统计接口通过 `latestObservedAt` 提供卡头读数的采集时间。
 
 能耗登记写入可为整包样本提供一个任务号。公有任务用量接口读取已保存的归属和当前指标规则。采用此后端前，先在独立获批的目标库上从 `32ab7e787d26` 执行 `b5a134be681f`，为 Alembic 提供 `ENERGY_TASK_USAGE_EXPECTED_SCHEMA` 和 `ENERGY_TASK_USAGE_EXPECTED_SERVER_UUID`。历史样本保留且归属为空。应用回退时保留新结构。
+
+能耗曲线配置将表计绑定统一写入现有 `series` 数组。每张图覆盖一个采样组，两版 Web API 共用同一份存储，v1 投影单表组。[多表计曲线组合同](../../../../contracts/published/http-api/energy-curve-groups-v2/README.zh-CN.md)
+
+在独立获批的维护窗口暂停所有曲线配置读写，备份可恢复的数据，再于 `63ee9a7124d0` 后执行 Alembic 后继 `e8c6b2a4d019`。设置 `ENERGY_CURVE_MULTI_METER_EXPECTED_SCHEMA`、`ENERGY_CURVE_MULTI_METER_EXPECTED_SERVER_UUID` 和 `ENERGY_CURVE_MULTI_METER_WINDOW_CONFIRMED`，分别填目标 schema、UUID 和 `<schema>:<uuid>:upgrade`。将 `ENERGY_CURVE_MULTI_METER_EVIDENCE_FILE` 设为已有私有目录中的新文件绝对路径。迁移记录完整配置前像并回读核对回填，再在一条 DDL 中删除旧索引和列。随备份保留对账文件，重试时复用原路径，反向操作或新的维护周期使用新文件。对账文件按配置数据保护。待结构就绪后采用兼容后端，验证 v1 与 v2，再采用配套前端。
+
+仅回退前端时可保留兼容后端和统一表结构。完全回退时重新备份并暂停配置读写，将窗口确认设为 `<schema>:<uuid>:downgrade`，使用另一份私有对账文件。降级拒绝任何多表计配置，停用绑定也计入。只有所有组都为单表时才恢复 v1 JSON、旧列和索引。核对结构、数据及 revision 后方可采用旧后端。样本、回执和采样目录在维护后仍然保留。

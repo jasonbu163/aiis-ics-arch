@@ -35,7 +35,7 @@ English version: [README.md](README.md)
 
 - 使用 [BaseCard](src/components/common/BaseCard.vue)落实[共享工作区布局](../../.codex/skills/frontend-ui/DESIGN.zh-CN.md#页面布局与工作区)。至少有两个当前用户可访问的工作区且切换会成组更新主卡时，使用同宽上卡及独立按钮，上卡省略标题和按钮组底板。按钮对齐主卡标题与内容左缘，复用 `card-action-segmented--independent` 和共享大号按钮。仅有一个可访问工作区时直接展示主卡。
 - 常规列表用 [PwListCard](src/components/common/PwListCard.vue)，无独立筛选用两栏，有筛选用三栏。第二栏输入、只读框及筛选按钮高 32 CSS px、圆角 12 CSS px。标签字高 13 CSS px、行高 20 CSS px。卡片横向内边距 24 CSS px，600 CSS px 及以下为 16 CSS px。独立筛选区上下各 16 CSS px，分隔线至结果 12 CSS px。查询应用条件，重置恢复页面默认条件并更新结果。换行时末组条件优先与靠右的查询、重置同排。停机实绩筛选分两行时首行放产线编码、状态、来源、班次，次行放停机类型、业务时间范围和按钮。
-- 表级工具条位于横滚区外，至少高 36 CSS px，距表头 8 CSS px。已选数量及可用批量操作固定在左侧，零选中也保留该组位置。列宽重置在右侧。适用紧凑空态的列表用 32 CSS px Ant Empty 简图、6 CSS px 图文间距及上下各 14 CSS px 留白。成功零行保留表头、重置和分页，区分加载、空态、权限和失败。计划与实绩保留在用的单行省略和溢出标题，详情显示完整值。列表、图表和指标卡共用卡片边距。指标名、数值、符号及单位保持可读，区分缺测和实测零。
+- 表级工具条位于横滚区外，距表头 10 CSS px，与表格下方横滚轨道呼应。工具条和分页栏同色，底色略深于表头，最小高度均为 40 CSS px，仅外侧保留圆角。已选数量及可用批量操作固定在左侧，零选中也保留该组位置。列宽重置在右侧。适用紧凑空态的列表用 32 CSS px Ant Empty 简图、6 CSS px 图文间距及上下各 14 CSS px 留白。成功零行保留表头、重置和分页，区分加载、空态、权限和失败。计划与实绩保留在用的单行省略和溢出标题，详情显示完整值。列表、图表和指标卡共用卡片边距。指标名、数值、符号及单位保持可读，区分缺测和实测零。
 - 按[表格与本机列宽规则](../../.codex/skills/frontend-ui/DESIGN.zh-CN.md#数据表与本机列宽偏好)及[共享列宽工具](src/utils/tableColumnWidths.js)接线。PW 复选框使用 16 × 16 CSS px、3 CSS px 圆角。选择列复选框居中，选中时高亮整行及固定列，编辑布尔字段时仅在控件体现状态。操作列查阅[共享规则](../../.codex/skills/frontend-ui/DESIGN.zh-CN.md#操作列与行操作)和 [PW 测宽](src/components/common/useTableActionColumn.js)。48 CSS px 单按钮的列宽通常为约 80 CSS px。
 - 遵循[共享状态与帮助规则](../../.codex/skills/frontend-ui/DESIGN.zh-CN.md#卡头状态与帮助)。[ActionButton](src/components/common/ActionButton.vue) 卡头、筛选和行内分别用 40、32、24 CSS px。自动刷新与手动刷新并存时，自动刷新在前，手动刷新放最右。行内组用 `row-actions` 靠右，页面级组用 `table-actions`。详情用中性描边，编辑用浅青蓝底、青蓝字和约 1 CSS px 青蓝描边，删除用危险色文字。Ant Tooltip 使用相应浮层宿主，标题帮助用 `bottomLeft`，工具短提示优先用 `top`。触发项可聚焦且具备可访问名称，支持悬停、聚焦和触屏，按 Escape 关闭。参见[计划与实绩](src/app/plan/components/TaskPage.vue)。
 - [PwPagination](src/components/common/PwPagination.vue)沿用[共享页脚顺序](../../.codex/skills/frontend-ui/DESIGN.zh-CN.md#表格页脚与分页)，启用跳页时置于翻页组内，固定页长省略档位选择。空表保留分页，禁用不可用的翻页操作。[维保记录](src/app/maintenance/views/RecordsPage.vue)提供 10、20、50、100 条/页，默认 20。
@@ -296,10 +296,14 @@ runtime。runtime 不挂载源码或 `node_modules`，`/api/v1` 反向代理到 
 
 「能耗管理 → 配置管理」默认展示采样组配置，随后按表计管理、表计指标配置、曲线设置、写入登记、单价项目配置排列。新建表计指标及曲线引用时，可选择适用的启用采样组。
 
-管理员在「能耗管理 → 配置管理 → 曲线设置」为一块表计及其一个采样组配置一张图。「能耗统计」支持按已保存曲线组或按表计查询。选组时，汇总取第一条启用曲线。[能耗曲线组](../../contracts/published/http-api/energy-curve-groups-v1/README.zh-CN.md)
+管理员在「能耗管理 → 配置管理 → 曲线设置」按采样组配置图表，并为每条曲线选择表计和指标。「能耗统计」有可见启用组时默认进入曲线概览，每组一张图。也可切换单图或手动查询。所有图共用上海时间筛选。多表配置图的统计详情按图例顺序显示各启用曲线的读数、采集时间、时段用量和统计状态。单表配置图的汇总取第一条启用曲线。[能耗曲线组](../../contracts/published/http-api/energy-curve-groups-v2/README.zh-CN.md)
 
-筛选留空时，「能耗统计」按可读范围内最近的采集时刻定位表计和采样组，并显示该组最近最多 20 条采样。曲线卡头显示实际表计，悬停读数标签可查看采集时间和时段用量，点击可固定详情。自动刷新默认关闭，开启后每五秒刷新最近采样，查询固定历史区间时暂停。
+手动查询的筛选留空时，「能耗统计」按可读范围内最近的采集时刻定位表计和采样组，并显示该组最近最多 20 条采样。曲线卡底部图例显示实际表计。悬停状态标签可预览详情，点击可固定详情。自动刷新默认关闭，开启后每五秒刷新最近采样，查询固定历史区间时暂停。
 
 「维保管理」归属停机实绩、故障日志、保养日志和管理员专用字段管理。停机仍使用 `/auxiliary/stop` 直链和 `auxiliary.stop` 页面授权。故障日志页面授权为 `maintenance.fault`。班组管理仍归辅助管理。
 
 [维保字段管理变体](src/app/maintenance/views/FieldsPage.vue)（`/maintenance/fields`）是认证壳中的管理员工作区。上卡切换停机、故障和保养，列宽按工作区和字段在本机保存。名称列补足余宽，横滚留在表格内。空表保留重置列宽和分页，默认 20 条/页，提供 10、20、50、100 档位。浮层放入本页宿主，弹窗内类型选项置于遮罩上方并随独立滚动的表单定位。可关闭时遮罩和 Escape 取消并回焦，校验或保存失败保留草稿。依标准视口检查列宽、分页、浮层对比度和退出清理。
+
+## 排班管理
+
+排班管理的独立月历、数据和配置页由模块 Registry 装配。后端完成采用及权限配置后，构建时配置 `VITE_SCHEDULING_ADOPTED=true`。

@@ -1,9 +1,74 @@
 {
+  "fieldHelp": {
+    "label": "Help for {label}. {hint}",
+    "sampling": {
+      "key": "Stable sampling group identifier. Use it as the first key under items, for example natural_gas.",
+      "nameZh": "Sampling group name in Chinese, for example 天然气.",
+      "nameEn": "Sampling group name in English, for example Natural Gas.",
+      "sortOrder": "Lower numbers appear earlier in the sampling group catalog.",
+      "enabled": "Enable the group for new configurations. Existing bindings can be kept when the group is disabled."
+    },
+    "meter": {
+      "key": "Stable identifier for one meter. Use it under the sampling group in the write request, for example natural-gas-01.",
+      "nameZh": "Identifies this meter in Chinese lists, selectors, and chart legends.",
+      "nameEn": "Identifies this meter in English lists, selectors, and chart legends.",
+      "roles": "Select the roles allowed to read this meter and its energy data. Grant access according to job responsibilities."
+    },
+    "metric": {
+      "meter": "Select the meter that supplies the reading. The meter, sampling group, and metric key identify the definition together.",
+      "group": "Select the sampling group for this metric. Put the meter under this group in the write request.",
+      "key": "Key in the write request’s values object. Match it exactly, for example totalVolume for a cumulative volume reading.",
+      "slot": "Storage position from 1 to 100 within this meter and sampling group. Each slot is unique and locks after the first write.",
+      "nameZh": "Metric name in Chinese, for example 累计电量.",
+      "nameEn": "Metric name in English, for example Cumulative Electricity.",
+      "quantityKey": "Identifies the measured quantity. Use energy for electricity or volume for fluid volume. It helps determine if series can share an axis.",
+      "measurementMode": "Cumulative readings use differences between continuous readings. Interval quantities need start and end times. Instantaneous values are point-in-time readings.",
+      "unit": "Enter the reading’s unit, such as kWh, m³, or Nm³. Enabled series on the same chart need matching units.",
+      "decimals": "Number of decimal places to display, for example 2.",
+      "enabled": "Enable this metric to accept new samples.",
+      "columnVisible": "Controls whether Data Management shows this metric column.",
+      "columnOrder": "Controls the position of this metric column. Lower numbers appear first.",
+      "continuityConfirmed": "Confirm that cumulative readings can be compared and that reset or replacement rules are established. Usage calculation checks this setting.",
+      "maxGapSeconds": "Maximum gap between consecutive samples. Enter 3600 to allow up to one hour. A larger gap makes usage statistics incomplete."
+    },
+    "curve": {
+      "key": "Unique, stable identifier for this chart configuration, for example natural-gas-usage.",
+      "titleZh": "Chart title in Chinese. Provide at least one localized title.",
+      "titleEn": "Chart title in English. Provide at least one localized title.",
+      "group": "All series select metrics within this sampling group. Switching groups clears the series list.",
+      "sortOrder": "Lower numbers put this chart earlier in the energy statistics overview.",
+      "enabled": "Controls whether this chart appears in the energy statistics overview.",
+      "series": {
+        "meter": "Select a meter in this sampling group. Select the metric again after changing the meter.",
+        "metric": "Select the metric to plot. Enabled series on the chart share a quantity and unit. Multi-meter charts also require the same measurement mode.",
+        "lineStyle": "Use a solid or dashed line to distinguish the series.",
+        "enabled": "Controls whether this series is displayed. Configure at least one enabled series per chart."
+      }
+    },
+    "source": {
+      "key": "Stable identifier for the registered sender. Use the same sourceKey in the request, for example training-collector.",
+      "name": "Readable name for this sender in the registration list, for example Training Collector.",
+      "status": "Enable this source to accept registered batch write requests from it."
+    },
+    "price": {
+      "itemKey": "Stable key under items when writing hourly prices, for example electric.",
+      "unit": "Pricing unit, such as CNY/kWh. It can be blank. An item with price history cannot change to a different nonempty unit.",
+      "nameZh": "Pricing item name in Chinese. Provide at least one localized name.",
+      "nameEn": "Pricing item name in English. Provide at least one localized name.",
+      "sortOrder": "Lower numbers put this item earlier in current prices and historical columns.",
+      "status": "Controls whether the item is enabled. External hourly writes require an enabled item."
+    }
+  },
   "title": "Energy Management",
   "data": "Data Management",
   "configuration": "Configuration",
   "consumption": "Energy Stats",
   "curves": {
+    "mixedModes": "Enabled series on a multi-meter chart must use the same measurement mode.",
+    "cardLoadFailed": "Could not load this chart.",
+    "selectionLost": "The selected curve group is no longer available. The view has returned to an available option.",
+    "manual": "Manual query",
+    "overview": "Curve overview",
     "samplingGroupUnavailable": "Sampling group is disabled or unavailable",
     "title": "Curve settings",
     "selector": "Curve group",
@@ -29,11 +94,11 @@
     "up": "Move up",
     "down": "Move down",
     "remove": "Remove",
-    "invalidFields": "Check the group key, meter, sampling group and sort order.",
+    "invalidFields": "Check the curve group key, sampling group and sort order.",
     "missingTitle": "Enter a title in at least one language.",
     "requiresEnabled": "Enable at least one series.",
-    "duplicateMetric": "Add each metric only once.",
-    "invalidMetrics": "Select existing numeric metrics for this meter and sampling group.",
+    "duplicateMetric": "Add each meter and metric combination only once.",
+    "invalidMetrics": "Select an existing numeric metric for each meter in this sampling group.",
     "mixedUnits": "Enabled series must share the same quantity and unit.",
     "repairConfig": "The saved sampling group, metrics or units have changed. Review the original references and select valid values.",
     "conflict": "This curve group key already exists.",
@@ -223,7 +288,7 @@
     "updateTime": "Update Time",
     "operator": "Operator",
     "historyDate": "History date",
-    "historyDateFilter": "History date (blank for latest)",
+    "historyDateFilter": "History date (blank for all records)",
     "add": "Add prices",
     "observedAt": "Recorded at (Shanghai time)",
     "hourStart": "Hour",

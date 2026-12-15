@@ -66,3 +66,39 @@ CURVE_ERRORS = {
     422: {"description": "Invalid fields, metric references or curve units", "model": EnergyCurveError},
     503: {"description": "Energy data unavailable or commit result unknown", "model": EnergyCurveError},
 }
+
+
+class EnergyCurveSeriesV2(EnergyCurveSeries):
+    meter_id: Key
+
+
+class EnergyCurveCreateV2(Input):
+    curve_group_key: Key
+    title_zh: CurveTitle = ""
+    title_en: CurveTitle = ""
+    group_key: Key
+    sort_order: Order
+    enabled: bool
+    series: list[EnergyCurveSeriesV2]
+
+
+class EnergyCurveDataV2(EnergyCurveCreateV2):
+    title_zh: CurveTitle
+    title_en: CurveTitle
+
+
+class EnergyCurvePatchV2(Input):
+    title_zh: CurveTitle = Field(default_factory=str)
+    title_en: CurveTitle = Field(default_factory=str)
+    group_key: Key = Field(default_factory=str)
+    sort_order: Order = 0
+    enabled: bool = True
+    series: list[EnergyCurveSeriesV2] = Field(default_factory=list)
+
+
+class EnergyCurveResponseV2(EnergyCurveResponse):
+    data: EnergyCurveDataV2
+
+
+class EnergyCurveListResponseV2(EnergyCurveListResponse):
+    data: list[EnergyCurveDataV2]

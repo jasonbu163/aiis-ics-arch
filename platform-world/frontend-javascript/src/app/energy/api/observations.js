@@ -31,9 +31,9 @@ export const energyMeters = () => request.get('/energy/meters', quiet)
 export const createEnergyMeter = data => request.post('/energy/meters', data, quiet)
 export const updateEnergyMeter = data => request.patch('/energy/meters', data, quiet)
 
-export const energyCurveGroups = params => request.get('/energy/curve-configs', { ...quiet, params })
-export const energyConsumptionCurveGroups = () => request.get('/energy/consumption/curve-configs', quiet)
-export const createEnergyCurveGroup = data => request.post('/energy/curve-configs', data, quiet)
+export const energyCurveGroups = params => request.get('/energy/curve-configs-v2', { ...quiet, params })
+export const energyConsumptionCurveGroups = () => request.get('/energy/consumption/curve-configs-v2', quiet)
+export const createEnergyCurveGroup = data => request.post('/energy/curve-configs-v2', data, quiet)
 
 const curvePathKey = key => {
   // 浏览器会移除单独的点段；以不同编码保留字面百分号标识。
@@ -42,4 +42,4 @@ const curvePathKey = key => {
   return encodeURIComponent(key)
 }
 export const updateEnergyCurveGroup = (key, data) =>
-  request.patch(`/energy/curve-configs/${curvePathKey(key)}`, data, quiet)
+  request.patch(`/energy/curve-configs-v2/${curvePathKey(key)}`, data, quiet)

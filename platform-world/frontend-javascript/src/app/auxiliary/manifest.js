@@ -15,12 +15,12 @@ export const auxiliaryModule = {
     {
       path: 'auxiliary/shift',
       name: 'AuxiliaryShift',
-      component: () => import('./views/shift/index.vue'),
+      component: () => import('../scheduling/views/LegacyEntry.vue'),
       meta: {
         titleKey: 'auxiliary.shift.title',
         pageId: 'auxiliary.shift',
         parentTitleKey: 'auxiliary.title',
-        navigation: { visible: true, order: 20, icon: 'Timer' }
+        navigation: { visible: false, order: 20, icon: 'Timer' }
       }
     }
   ]

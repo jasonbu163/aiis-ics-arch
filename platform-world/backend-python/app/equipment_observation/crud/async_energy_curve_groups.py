@@ -4,10 +4,8 @@ from sqlalchemy import select
 from ..models import EnergyCurveGroup, EnergyMetric
 
 
-async def list_groups(db, meter_ids, enabled_only):
-    if not meter_ids:
-        return []
-    query = select(EnergyCurveGroup).where(EnergyCurveGroup.meter_id.in_(meter_ids))
+async def list_groups(db, enabled_only):
+    query = select(EnergyCurveGroup)
     if enabled_only:
         query = query.where(EnergyCurveGroup.enabled.is_(True))
     query = query.order_by(EnergyCurveGroup.sort_order, EnergyCurveGroup.curve_group_key)

@@ -51,6 +51,7 @@
         </a-form>
       </div>
       <div class="pw-list-toolbar acquisition-table-toolbar">
+        <span v-if="recent && optionsState === 'ready' && options.length && !['invalid', 'error', 'forbidden'].includes(state)" class="pw-list-toolbar__start recent-hint">{{ $t('acquisition-data.recentHistory') }}</span>
         <a-tooltip placement="top" :trigger="['hover', 'focus']" :title="$t('acquisition-data.resetWidthsHint')">
           <ActionButton size="small" @click="columns.reset">{{ $t('acquisition-data.resetWidths') }}</ActionButton>
         </a-tooltip>
@@ -67,7 +68,6 @@
       <div v-else-if="!options.length && state === 'ready'" class="message" role="status">{{ $t('acquisition-data.emptyOptions') }}</div>
       <template v-else>
         <div class="table-scroll">
-          <p v-if="recent" class="recent-hint">{{ $t('acquisition-data.recentHistory') }}</p>
           <a-table ref="tableRef" :key="columns.version.value" class="vibe-table pw-table-striped" :data-source="rows" bordered :locale="{ emptyText: $t(state === 'loading' ? 'acquisition-data.loading' : 'acquisition-data.emptyHistory') }" :scroll="{ x: tableWidth }" :loading="state === 'loading'" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
             <a-table-column :width="columns.widths.plcId" :min-width="120" :title="$t('acquisition-data.plc')" data-index="plcId" :ellipsis="true" :resizable="true" />
             <a-table-column :width="columns.widths.dbNumber" :min-width="80" :title="$t('acquisition-data.db')" data-index="dbNumber" :resizable="true">
@@ -296,9 +296,9 @@ const activeHelp = ref('')
 .filter-tail { display: flex; flex: 2 1 min(100%, 500px); flex-wrap: wrap; align-items: end; min-width: 0; gap: inherit; }
 .filter-range { flex: 1 1 min(100%, 360px); min-width: 0; }
 .filter-actions { margin-inline-start: auto; }
-.acquisition-table-toolbar { margin: 12px var(--data-inset) 8px; }
+.acquisition-table-toolbar { margin: 12px var(--data-inset) var(--pw-list-gap); }
 .table-scroll { width: 100%; padding: 0 var(--data-inset); min-width: 0; }
-.recent-hint { margin: 0 0 10px; color: var(--text-secondary); font-size: 13px; }
+.recent-hint { color: var(--text-secondary); font-size: 13px; }
 .pagination-scroll { width: 100%; padding: 0 var(--data-inset) 24px; }
 .pagination { display: flex; justify-content: flex-start; flex-wrap: wrap; row-gap: 8px; }
 .message { padding: 20px var(--data-inset); color: var(--text-secondary); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

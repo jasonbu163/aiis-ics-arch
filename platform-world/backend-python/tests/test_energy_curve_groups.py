@@ -57,7 +57,7 @@ def assert_error(result, status, code):
 def curve_app(app_and_db):
     app, session, profile, _ = app_and_db
     session.execute(text(f"CREATE TABLE {TABLE} (curve_group_key TEXT PRIMARY KEY, title_zh TEXT NOT NULL, "
-                         "title_en TEXT NOT NULL, meter_id TEXT NOT NULL, group_key TEXT NOT NULL, "
+                         "title_en TEXT NOT NULL, group_key TEXT NOT NULL, "
                          "sort_order INTEGER NOT NULL, enabled BOOLEAN NOT NULL, series JSON NOT NULL)"))
     seed_curve_metrics(session)
     install_auth(app)
@@ -159,5 +159,120 @@ def test_published_curve_openapi_matches_registered_contract(curve_app):
     }
     assert set(published["paths"]) == expected_paths
     assert published["paths"] == {path: live["paths"][path] for path in expected_paths}
+    for section, values in published["components"].items():
+        assert values == {name: live["components"][section][name] for name in values}
+
+
+MANAGEMENT_V2 = MANAGEMENT + "-v2"
+CONSUMPTION_V2 = CONSUMPTION + "-v2"
+
+
+def bound(meter, metric="primary", **options):
+    return {"meterId": meter, **series(metric, **options)}
+
+
+def payload_v2(key="power", **changes):
+    request = payload(key)
+    del request["meterId"]
+    return {**request, "series": [bound("meter1")], **changes}
+
+
+@pytest.mark.asyncio
+async def test_v2_acl_projection_and_v1_rebinding(curve_app):
+    app, session, profile = curve_app
+    async with client_for(app) as client:
+        for method, path in (("GET", MANAGEMENT_V2), ("GET", CONSUMPTION_V2), ("POST", MANAGEMENT_V2),
+                             ("PATCH", MANAGEMENT_V2 + "/unknown")):
+            assert_error(await client.request(method, path, json={}), 401, "unauthenticated")
+        assert_error(await client.get(MANAGEMENT_V2, headers=OPERATOR), 403, "forbidden")
+        path = MANAGEMENT_V2 + "/power"
+        original = payload(series=[series("primary", style="dashed")])
+        assert (await client.post(MANAGEMENT, headers=ADMIN, json=original)).json()["data"] == {**original, "titleEn": ""}
+        v2 = (await client.get(CONSUMPTION_V2, headers=OPERATOR)).json()["data"]
+        assert v2 == [payload_v2(titleEn="", series=[bound("meter1", style="dashed")])]
+        assert json.loads(session.execute(text(f"SELECT series FROM {TABLE}")).scalar_one()) == v2[0]["series"]
+        disabled = bound("meter2", enabled=False)
+        two = v2[0]["series"] + [disabled]
+        changed = await client.patch(path, headers=ADMIN, json={"series": two})
+        assert changed.json()["data"]["series"] == two
+        assert (await client.get(CONSUMPTION_V2, headers=OPERATOR)).json()["data"] == []
+        assert (await client.get(CONSUMPTION_V2, headers=OPERATOR, params={"meterId": "meter1"})).json()["data"] == []
+        assert_error(await client.get(CONSUMPTION_V2, headers=OPERATOR, params={"meterId": "meter2"}), 403, "forbidden")
+        assert (await client.get(MANAGEMENT, headers=ADMIN)).json()["data"] == []
+        assert_error(await client.patch(MANAGEMENT + "/power", headers=ADMIN, json={"titleEn": "Old"}), 404, "not_found")
+        profile["meterReadScopes"]["admin"] = ["meter1"]
+        assert (await client.get(MANAGEMENT_V2, headers=ADMIN)).json()["data"] == []
+        assert_error(await client.patch(path, headers=ADMIN, json={"series": [two[0]]}), 404, "not_found")
+        assert_error(await client.post(MANAGEMENT_V2, headers=ADMIN, json=payload_v2("explicit", series=two)), 403, "forbidden")
+        profile["meterReadScopes"]["admin"] = ["meter1", "meter2"]
+        for meter in ("meter1", "meter2"):
+            result = await client.get(MANAGEMENT_V2, params={"meterId": meter}, headers=ADMIN)
+            assert result.json()["data"] == [changed.json()["data"]]
+        restored = await client.patch(path, headers=ADMIN, json={"series": [two[0]]})
+        assert restored.status_code == 200, restored.text
+        assert (await client.get(MANAGEMENT, headers=ADMIN)).json()["data"] == [{**original, "titleEn": ""}]
+        v1 = MANAGEMENT + "/power"
+        changes = {"titleEn": "Rebound", "sortOrder": 12}
+        assert (await client.patch(v1, headers=ADMIN, json=changes)).json()["data"] == {**original, **changes}
+        assert (await client.patch(v1, headers=ADMIN, json={"meterId": "meter2"})).json()["data"] == {
+            **original, **changes, "meterId": "meter2"}
+        assert json.loads(session.execute(text(f"SELECT series FROM {TABLE}")).scalar_one()) == [bound("meter2", style="dashed")]
+        response = await client.patch(v1, headers=ADMIN, json={"series": [series("primary")]})
+        assert response.json()["data"] == {**original, **changes, "meterId": "meter2", "series": [series("primary")]}
+        actual = (await client.get(MANAGEMENT_V2, headers=ADMIN)).json()["data"][0]
+        assert actual == payload_v2(**changes, series=[bound("meter2")])
+        app.state.role_api_permissions = {}
+        assert_error(await client.get(CONSUMPTION_V2, headers=OPERATOR), 403, "forbidden")
+
+
+@pytest.mark.asyncio
+async def test_v2_validation_inactive_sampling_groups_and_encoded_keys(curve_app):
+    app, session, _ = curve_app
+    async with client_for(app) as client:
+        configurations = [
+            ({"meterId": "meter1"}, "invalid_request"),
+            ({"series": [{"groupKey": "electricity", **bound("meter1")}]}, "invalid_request"),
+            ({"series": [bound("meter1"), bound("meter1", enabled=False)]}, "curve_items"),
+            ({"series": [bound("meter1"), bound("meter2", "missing")]}, "curve_items"),
+            ({"series": [bound("meter2"), bound("meter1", "count")]}, "curve_units"),
+            ({"series": [bound("meter2"), bound("meter1", "unrelated")]}, "curve_units"),
+            ({"series": [bound("meter1", "total"), bound("meter1", "increment"), bound("meter2", enabled=False)]},
+             "curve_measurement_modes"),
+        ]
+        for changes, code in configurations:
+            assert_error(await client.post(MANAGEMENT_V2, headers=ADMIN, json=payload_v2(**changes)), 422, code)
+        for key, escaped in ((".", "%252e"), ("..", "%252e%252e"), ("%2e", "%25%32%65"),
+                             ("%2e%2e", "%25%32%65%25%32%65"), ("电表/a", quote("电表/a", safe=""))):
+            values = payload_v2(key, enabled=False, series=[bound("meter1"), bound("meter2", style="dashed")])
+            assert (await client.post(MANAGEMENT_V2, headers=ADMIN, json=values)).status_code == 200
+            route = MANAGEMENT_V2 + "/" + escaped
+            assert_error(await client.patch(route, headers=ADMIN, json={}), 422, "invalid_request")
+            assert_error(await client.patch(route, headers=ADMIN, json={"series": None}), 422, "invalid_request")
+            assert_error(await client.patch(route, headers=ADMIN, json={"groupKey": None}), 422, "invalid_request")
+            result = await client.patch(route, headers=ADMIN, json={"titleEn": key})
+            assert result.json()["data"] == {**values, "titleEn": key}, result.text
+        desired = payload_v2(series=[bound("meter1", "standby")])
+        assert (await client.post(MANAGEMENT_V2, headers=ADMIN, json=desired)).status_code == 200
+        session.execute(text("UPDATE energy_sampling_groups SET enabled = 0 WHERE group_key = 'electricity'"))
+        session.commit()
+        updated = await client.patch(MANAGEMENT_V2 + "/power", headers=ADMIN, json={"titleEn": "Historic"})
+        assert updated.status_code == 200, updated.text
+        assert_error(await client.patch(MANAGEMENT_V2 + "/power", headers=ADMIN, json={
+            "sortOrder": 99, "series": desired["series"] + [bound("meter2")]}), 422, "sampling_group_unavailable")
+        response = await client.get(MANAGEMENT_V2, headers=ADMIN)
+        saved = next(item for item in response.json()["data"] if item["curveGroupKey"] == "power")
+        assert saved == {**desired, "titleEn": "Historic"}
+
+
+def test_published_v2_curve_openapi_matches_registered_contract(curve_app):
+    app, _, _ = curve_app
+    live = app.openapi()
+    path = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/energy-curve-groups-v2/openapi.json"
+    published = json.loads(path.read_text())
+    expected_paths = {
+        "/api/v1" + MANAGEMENT_V2, "/api/v1" + CONSUMPTION_V2, "/api/v1" + MANAGEMENT_V2 + "/{curveGroupKey}",
+    }
+    assert set(published["paths"]) == expected_paths
+    assert published["paths"] == {key: live["paths"][key] for key in expected_paths}
     for section, values in published["components"].items():
         assert values == {name: live["components"][section][name] for name in values}

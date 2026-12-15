@@ -1,9 +1,74 @@
 {
+  "fieldHelp": {
+    "label": "{label}的说明。{hint}",
+    "sampling": {
+      "key": "采样组的固定标识，对应写入包 items 下的第一层键，例如 natural_gas。",
+      "nameZh": "在中文界面识别采样组的名称，例如天然气。",
+      "nameEn": "在英文界面识别采样组的名称，例如 Natural Gas。",
+      "sortOrder": "数字越小，采样组在目录中越靠前。",
+      "enabled": "启用后可用于新配置。停用时已有绑定仍可保留。"
+    },
+    "meter": {
+      "key": "一块表计的固定标识，对应写入包采样组下的键，例如 natural-gas-01。",
+      "nameZh": "在中文列表、选择器和图例中识别这块表计。",
+      "nameEn": "在英文列表、选择器和图例中识别这块表计。",
+      "roles": "选择允许读取该表计及其能耗数据的角色。按实际岗位授权。"
+    },
+    "metric": {
+      "meter": "选择提供读数的表计。表计、采样组和指标键一起确定指标定义。",
+      "group": "选择此指标所属的采样组。写入该指标时，包内表计须位于此组下。",
+      "key": "写入包 values 中的字段名，须逐字匹配，例如累计体积用 totalVolume。",
+      "slot": "同一表计和采样组内的存储位置，取 1 至 100，不能重复。首次写入后锁定。",
+      "nameZh": "在中文界面显示的指标名称，例如累计电量。",
+      "nameEn": "在英文界面显示的指标名称，例如 Cumulative Electricity。",
+      "quantityKey": "描述物理量，电量可用 energy，体积可用 volume。用于判断曲线能否共享同一坐标轴。",
+      "measurementMode": "累计读数按连续读数差计算用量，区间量须提供区间起止，瞬时值表示采集时刻的读数。",
+      "unit": "填写实际读数单位，例如 kWh、m³ 或 Nm³。同图启用的曲线需要相同单位。",
+      "decimals": "设置读数在界面上显示的小数位数，例如 2。",
+      "enabled": "启用后允许为此指标写入新样本。",
+      "columnVisible": "控制数据管理列表是否显示此指标列。",
+      "columnOrder": "决定指标列的排列顺序。较小的值靠前。",
+      "continuityConfirmed": "确认累计读数可连续比较，并已明确清零或换表的处理规则。统计用量时会检查此设置。",
+      "maxGapSeconds": "限制相邻采样点的时间间隔。填 3600 表示最多间隔一小时，超限时用量统计标记不完整。"
+    },
+    "curve": {
+      "key": "图表配置的唯一固定标识，例如 natural-gas-usage。",
+      "titleZh": "曲线图在中文界面显示的标题。中英文标题至少填写一个。",
+      "titleEn": "曲线图在英文界面显示的标题。中英文标题至少填写一个。",
+      "group": "这一张图的所有曲线都从本组选择指标。更换采样组会清空曲线列表。",
+      "sortOrder": "数字越小，曲线图在能耗统计概览中越靠前。",
+      "enabled": "决定整张曲线图是否出现在能耗统计概览中。",
+      "series": {
+        "meter": "为此曲线选择采样组内的表计。更换表计后需重选指标。",
+        "metric": "选择此表在图上展示的指标。同图启用的曲线需要匹配物理量和单位，多表时计量方式也须一致。",
+        "lineStyle": "用实线或虚线区分曲线。",
+        "enabled": "控制该曲线是否展示。每张图至少配置一条启用曲线。"
+      }
+    },
+    "source": {
+      "key": "登记写入调用方的固定标识，对应请求中的 sourceKey，例如 training-collector。",
+      "name": "便于在登记列表中识别数据来源，例如培训采集器。",
+      "status": "启用后该来源可提交登记写入请求。"
+    },
+    "price": {
+      "itemKey": "写入小时单价时 items 下的固定标识，例如 electric。",
+      "unit": "单价的计价单位，例如 CNY/kWh，可留空。已有价格时改为其他非空单位会被拒绝。",
+      "nameZh": "项目在中文界面的名称。中英文名称至少填一个。",
+      "nameEn": "项目在英文界面的名称。中英文名称至少填一个。",
+      "sortOrder": "数字越小，单价项目在现价及历史中的排列越靠前。",
+      "status": "决定项目是否启用。停用项目不能接收外部小时单价写入。"
+    }
+  },
   "title": "能耗管理",
   "data": "数据管理",
   "configuration": "配置管理",
   "consumption": "能耗统计",
   "curves": {
+    "mixedModes": "多表计图中启用的曲线必须使用相同的测量模式。",
+    "cardLoadFailed": "无法加载此图表。",
+    "selectionLost": "已选曲线组不再可用，已返回可用的查询入口。",
+    "manual": "手动查询",
+    "overview": "曲线概览",
     "samplingGroupUnavailable": "采样组已停用或不存在",
     "title": "曲线设置",
     "selector": "曲线组",
@@ -29,11 +94,11 @@
     "up": "上移",
     "down": "下移",
     "remove": "移除",
-    "invalidFields": "请检查曲线组键、表计、采样组及排序。",
+    "invalidFields": "请检查曲线组标识、采样组和排序。",
     "missingTitle": "请至少填写一种语言的标题。",
     "requiresEnabled": "请至少启用一条曲线。",
-    "duplicateMetric": "同一指标只能添加一次。",
-    "invalidMetrics": "请选择该表计和采样组的已有数值指标。",
+    "duplicateMetric": "每个表计和指标组合只能添加一次。",
+    "invalidMetrics": "请为每块表计选择此采样组中的有效数值指标。",
     "mixedUnits": "启用的曲线必须使用相同的物理量和单位。",
     "repairConfig": "已保存的采样组、指标或单位有变化。请检查原引用并重新选择。",
     "conflict": "此曲线组键已存在。",
@@ -223,7 +288,7 @@
     "updateTime": "更新时间",
     "operator": "操作人",
     "historyDate": "历史日期",
-    "historyDateFilter": "历史日期（留空查最近一条）",
+    "historyDateFilter": "历史日期（留空查全部）",
     "add": "新增单价",
     "observedAt": "记录时间（上海时区）",
     "hourStart": "小时归属",

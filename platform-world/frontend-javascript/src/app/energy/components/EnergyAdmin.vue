@@ -108,31 +108,72 @@
     <a-modal :title="tr(isConfig ? (editing ? 'edit' : 'add') : 'detail')" class="standard-form-dialog compact-form-dialog" width="min(680px, 94vw)" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
       <a-form v-if="kind === 'config'" class="dialog-form-grid" layout="vertical">
         <a-form-item :label="t('energy.observation.meter')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.meter')" help-key="metric.meter" /></template>
           <a-select :disabled="editing" :placeholder="t('energy.observation.selectMeter')" v-model:value="form.meterId">
             <a-select-option v-for="item in meters" :key="item.meterId" :value="item.meterId">{{ meterLabel(item.meterId) }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-form-item :label="tr('group')">
+          <template #tooltip><EnergyFieldHelp :label="tr('group')" help-key="metric.group" /></template>
           <a-input v-if="editing" disabled :value="groupLabel(form.groupKey)" />
           <a-select v-else v-model:value="form.groupKey" show-search option-filter-prop="label">
             <a-select-option v-for="item in enabledGroups" :key="item.groupKey" :value="item.groupKey" :label="groupLabel(item.groupKey)">{{ groupLabel(item.groupKey) }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="t('energy.observation.key')"><a-input :disabled="editing" v-model:value="form.metricKey" /></a-form-item>
-        <a-form-item :label="t('energy.observation.slot')"><a-input-number :min="1" :max="100" :disabled="editing && !!form.firstUsedAt" v-model:value="form.slotNo" /></a-form-item>
-        <a-form-item :label="t('energy.observation.nameZh')"><a-input v-model:value="form.nameZh" /></a-form-item>
-        <a-form-item :label="t('energy.observation.nameEn')"><a-input v-model:value="form.nameEn" /></a-form-item>
-        <a-form-item :label="t('energy.observation.quantityKey')"><a-input v-model:value="form.quantityKey" /></a-form-item>
-        <a-form-item :label="t('energy.observation.measurementMode')"><a-select v-model:value="form.measurementMode">
-          <a-select-option v-for="mode in modes" :key="mode" :value="mode">{{ t(`energy.observation.mode.${mode}`) }}</a-select-option>
-        </a-select></a-form-item>
-        <a-form-item :label="t('energy.observation.unit')"><a-input v-model:value="form.unit" allow-clear /></a-form-item>
-        <a-form-item :label="t('energy.observation.decimals')"><a-input-number :min="0" :max="12" v-model:value="form.decimals" /></a-form-item>
-        <a-form-item :label="t('energy.observation.enabled')"><a-switch v-model:checked="form.enabled" /></a-form-item>
-        <a-form-item :label="t('energy.observation.columnVisible')"><a-switch v-model:checked="form.listVisible" /></a-form-item>
-        <a-form-item :label="t('energy.observation.columnOrder')"><a-input-number :min="0" :max="2147483647" v-model:value="form.listOrder" /></a-form-item>
-        <a-form-item :label="t('energy.observation.continuityConfirmed')"><a-switch v-model:checked="form.rules.continuityConfirmed" /></a-form-item>
-        <a-form-item :label="t('energy.observation.maxGapSeconds')"><a-input-number :min="1" v-model:value="form.rules.maxGapSeconds" /></a-form-item>
+        <a-form-item :label="t('energy.observation.key')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.key')" help-key="metric.key" /></template>
+          <a-input :disabled="editing" v-model:value="form.metricKey" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.slot')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.slot')" help-key="metric.slot" /></template>
+          <a-input-number :min="1" :max="100" :disabled="editing && !!form.firstUsedAt" v-model:value="form.slotNo" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.nameZh')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.nameZh')" help-key="metric.nameZh" /></template>
+          <a-input v-model:value="form.nameZh" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.nameEn')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.nameEn')" help-key="metric.nameEn" /></template>
+          <a-input v-model:value="form.nameEn" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.quantityKey')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.quantityKey')" help-key="metric.quantityKey" /></template>
+          <a-input v-model:value="form.quantityKey" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.measurementMode')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.measurementMode')" help-key="metric.measurementMode" /></template>
+          <a-select v-model:value="form.measurementMode">
+            <a-select-option v-for="mode in modes" :key="mode" :value="mode">{{ t(`energy.observation.mode.${mode}`) }}</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.unit')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.unit')" help-key="metric.unit" /></template>
+          <a-input v-model:value="form.unit" allow-clear />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.decimals')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.decimals')" help-key="metric.decimals" /></template>
+          <a-input-number :min="0" :max="12" v-model:value="form.decimals" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.enabled')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.enabled')" help-key="metric.enabled" /></template>
+          <a-switch v-model:checked="form.enabled" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.columnVisible')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.columnVisible')" help-key="metric.columnVisible" /></template>
+          <a-switch v-model:checked="form.listVisible" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.columnOrder')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.columnOrder')" help-key="metric.columnOrder" /></template>
+          <a-input-number :min="0" :max="2147483647" v-model:value="form.listOrder" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.continuityConfirmed')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.continuityConfirmed')" help-key="metric.continuityConfirmed" /></template>
+          <a-switch v-model:checked="form.rules.continuityConfirmed" />
+        </a-form-item>
+        <a-form-item :label="t('energy.observation.maxGapSeconds')">
+          <template #tooltip><EnergyFieldHelp :label="t('energy.observation.maxGapSeconds')" help-key="metric.maxGapSeconds" /></template>
+          <a-input-number :min="1" v-model:value="form.rules.maxGapSeconds" />
+        </a-form-item>
       </a-form>
       <section v-else-if="sampleDetail" class="dialog-section">
         <a-descriptions :title="tr('recordOverview')" :column="2" bordered>
@@ -174,6 +215,7 @@
   </BaseCard>
 </template>
 <script setup>
+import EnergyFieldHelp from './EnergyFieldHelp.vue'
 import { useDialogReturnFocus } from '@/components/common/pwFeedback'
 import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'

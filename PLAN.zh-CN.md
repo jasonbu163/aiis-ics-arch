@@ -22,6 +22,10 @@ Human Owner于2026-10-30验收DAA-002 r2、DAA-003 r1、DAA-004 r1和[DAA-007 r2
 
 | 工作流 | 状态 | 记录 | 边界 |
 | --- | --- | --- | --- |
+| 排班管理操作手册 | `owner_accepted` (ARCH-SCHEDULING-004 r1) | [spec.md](plans/ARCH-SCHEDULING-004-scheduling-guide/spec.md) | 双语手册已验收，排班管理第一阶段完成。 |
+| 旧排班退役 | `owner_accepted` (ARCH-SCHEDULING-003 r1) | [spec.md](plans/ARCH-SCHEDULING-003-retire-legacy-scheduling/spec.md) | 正式 dev 旧三表退役已验收。 |
+| 排班管理正式整合与旧数据迁移 | `owner_accepted` (ARCH-SCHEDULING-002 r1) | [spec.md](plans/ARCH-SCHEDULING-002-dev-integration/spec.md) | 正式采用与创建复验已验收。 |
+| 排班管理 | `owner_accepted` (ARCH-SCHEDULING-001 r2) · r1 `qa_passed` | [spec.md](plans/ARCH-SCHEDULING-001-scheduling-management/spec.md) | 隔离候选已验收，正式整合见 002。 |
 | 三界导航、架构总图与 AIW 规划 | `owner_accepted`（ARCH-MULTI-003 r1） | [规格](plans/ARCH-MULTI-003-world-navigation-and-aiw-plan/spec.md) · [最终验收](plans/ARCH-MULTI-003-world-navigation-and-aiw-plan/checklist.md#human-owner-最终验收) | 正式文档通过独立 AC01–AC06 与四个 Mermaid 图块的本机渲染检查，Human Owner 于 2026-12-03 最终验收。 |
 | Git 忽略规则下放 | `owner_accepted`（ARCH-GIT-001 r1） | [规格](plans/ARCH-GIT-001-project-gitignore-ownership/spec.md) · [独立验证](plans/ARCH-GIT-001-project-gitignore-ownership/checklist.md) | PW 私有数据保护及 PW、AW 源码可见性独立验证通过，Human Owner 于 2026-12-02 最终验收。 |
 | AW 点位双语显示名与共用 JSON | `qa_blocked`（DS-005 r2 / DAA-019 r2） | [AW r7 设计](automation-world/plans/ARCH-PLC-001-shared-plc-point-json/spec.md) | 双向 JSON 的 QA2 因父设计证据阻塞；DS-004 r2 和 DAA-018 r3 保留各自阻塞状态。独立的 [ARCH-PLC-002 r1](automation-world/plans/ARCH-PLC-002-plc-json-export-feedback/checklist.md) 导出命名及反馈已 `owner_accepted`。 |

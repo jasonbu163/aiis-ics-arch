@@ -2,6 +2,8 @@
 import theme from 'ant-design-vue/es/theme'
 import enUS from 'ant-design-vue/es/locale/en_US'
 import zhCN from 'ant-design-vue/es/locale/zh_CN'
+// 日期面板的月份和星期由 Day.js 的语言包提供。
+import 'dayjs/locale/zh-cn'
 import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useThemeStore } from '@/store/theme'
 
