@@ -15,12 +15,14 @@
       <template #actions>
         <div class="table-actions">
           <ActionButton variant="primary" :disabled="loading || !!loadError" @click="open('new', undefined, $event)">{{ t('common.add') }}</ActionButton>
-          <ActionButton v-if="isLog" :loading="loading" @click="load">{{ t('maintenance.log.actions.updateCycle') }}</ActionButton>
           <ActionButton :loading="loading" @click="load">{{ label('refresh') }}</ActionButton>
         </div>
       </template>
       <a-form class="filter-section pw-card-tools" @submit.prevent="search" layout="vertical">
-        <a-form-item class="filter-object" :label="label(config.objectFilter)">
+        <a-form-item v-for="key in codeFilters" :key="key" class="filter-object" :label="label(key)">
+          <a-input v-model:value="draftFilter[key]" allow-clear />
+        </a-form-item>
+        <a-form-item v-if="config.objectFilter !== 'lineCode'" class="filter-object" :label="label(config.objectFilter)">
           <a-input v-model:value="draftFilter[config.objectFilter]" allow-clear />
         </a-form-item>
         <a-form-item :label="label('status')">
@@ -63,7 +65,7 @@
         <a-table v-else :key="kind + columns.version.value" row-key="id" class="vibe-table pw-table-striped pw-list-table" :data-source="rows" bordered :locale="{ emptyText: label('empty') }" :scroll="{ x: &quot;max-content&quot; }" :loading="loading" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
           <a-table-column v-for="[key, type] in tableFields" :key="key" :width="columns.widths[key]" :min-width="90" :title="label(key)" :data-index="key" :ellipsis="true" :resizable="true">
             <template #default="{ record: row }">
-              <a-tag v-if="key === 'status'" :color="statusTone(row.status)">{{ statusLabel(row.status) }}</a-tag>
+              <a-tag v-if="key === 'status' && hasSchedule(row)" :color="statusTone(row.status)">{{ statusLabel(row.status) }}</a-tag>
               <span v-else>{{ cell(row, key, type) }}</span>
             </template>
           </a-table-column>
@@ -75,7 +77,6 @@
               <div class="row-actions">
                 <ActionButton variant="secondary" size="small" @click="open('view', row, $event)">{{ label('view') }}</ActionButton>
                 <ActionButton variant="row" @click="open('edit', row, $event)">{{ label('edit') }}</ActionButton>
-                <ActionButton v-if="isLog" variant="success" @click="open('complete', row, $event)">{{ t('maintenance.log.actions.complete') }}</ActionButton>
                 <ActionButton variant="danger" size="small" @click="open('delete', row, $event)">{{ label('delete') }}</ActionButton>
               </div>
             </div></template>
@@ -89,59 +90,64 @@
       <a-alert v-if="dialogError" type="error" :closable="false" role="alert" :message="dialogError" />
       <div v-if="mode === 'delete'">
         <p>{{ label('deleteConfirm') }}</p>
-        <p class="pw-confirm-target">#{{ form.id }}<template v-if="form.faultName || form.maintenanceName || form.equipmentCode"> · {{ form.faultName || form.maintenanceName || form.equipmentCode }}</template></p>
+        <p class="pw-confirm-target">#{{ form.id }}<template v-if="isLog"> · {{ form.equipmentCode || label('missingCode') }}</template><template v-else-if="form.faultName || form.equipmentCode"> · {{ form.faultName || form.equipmentCode }}</template></p>
       </div>
-      <div v-else-if="mode === 'view'"  :aria-busy="detailLoading">
+      <div v-else-if="mode === 'view'" :aria-busy="detailLoading">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ label('fixed') }}</h3>
-          <dl class="dialog-form-grid">
+          <dl class="dialog-form-grid pw-detail-fields">
             <div v-for="[key, type] in detailFields" :key="key"><dt>{{ label(key) }}</dt><dd>{{ cell(form, key, type) }}</dd></div>
           </dl>
         </section>
         <section v-if="Object.keys(form.items || {}).length" class="dialog-section">
           <h3 class="dialog-section__title">{{ label('custom') }}</h3>
-          <dl class="dialog-form-grid">
+          <dl class="dialog-form-grid pw-detail-fields">
             <div v-for="(value, key) in form.items" :key="key"><dt>{{ definitionLabel(key) }}</dt><dd>{{ display(value) }}</dd></div>
           </dl>
         </section>
       </div>
-      <a-form v-else @submit.prevent="submit" layout="vertical"><a-spin :spinning="detailLoading">
+      <a-form v-else ref="errorRoot" :disabled="saving" @submit.prevent="submit" layout="vertical"><a-spin :spinning="detailLoading">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ label('fixed') }}</h3>
           <div class="dialog-form-grid">
-            <a-form-item v-for="[key, type, required] in editFields" :key="key" :label="label(key)" :required="!!required">
-              <a-select v-if="type === 'maintenance'" :disabled="mode !== 'new'" :loading="itemsLoading" v-model:value="form[key]" show-search option-filter-prop="label">
-                <a-select-option v-for="item in maintenanceItems" :key="item.id" :value="item.id" :label="item.name">{{ item.name }}</a-select-option>
+            <a-form-item v-for="[key, type, required] in editFields" :key="key" :label="label(key)" :required="!!required" v-bind="errorField(key)">
+              <span v-if="type === 'calculated'" role="status">
+                {{ key === 'status' ? statusLabel(preview?.status) : display(preview?.nextDate) }}
+              </span>
+              <span v-else-if="key === 'status' && kind === 'stop-records'" role="status">
+                <a-tag v-if="stopStatus" :color="statusTone(stopStatus)">{{ statusLabel(stopStatus) }}</a-tag>
+                <template v-else>—</template>
+              </span>
+              <a-select v-pw-error-control="control(key)" v-else-if="type === 'status' || isConfiguredType(type)" v-model:value="form[key]" :allow-clear="!required">
+                <a-select-option v-for="[value, text, disabled] in editChoices(type)" :key="value" :value="value" :disabled="!!disabled">{{ text }}</a-select-option>
               </a-select>
-              <a-select v-else-if="choices(type).length" v-model:value="form[key]" :allow-clear="!required">
-                <a-select-option v-for="[value, text] in choices(type)" :key="value" :value="value">{{ text }}</a-select-option>
-              </a-select>
-              <a-date-picker v-else-if="type === 'datetime' || type === 'date'" :value-format="type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" v-model:value="form[key]"
+              <a-date-picker v-pw-error-control="control(key)" v-else-if="type === 'datetime' || type === 'date'" :value-format="type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" v-model:value="form[key]"
                 :show-time="type === 'datetime'" :placeholder="t(type === 'date' ? 'common.selectDate' : 'common.selectDateTime')" />
-              <a-input-number v-else-if="type === 'integer'" :precision="0" :min="1" v-model:value="form[key]" />
-              <a-input v-else :maxlength="limits[key]" v-model:value="form[key]" />
+              <a-input-number v-bind="control(key)" v-else-if="type === 'integer'" :precision="0" :min="0" :max="2147483647" v-model:value="form[key]" />
+              <a-input v-bind="control(key)" v-else :placeholder="key === 'equipmentCode' && legacyCode ? label('missingCode') : undefined" :maxlength="limits[key]" v-model:value="form[key]" />
             </a-form-item>
           </div>
         </section>
-        <section v-if="editableFields.length && mode !== 'complete'" class="dialog-section">
+        <section v-if="editableFields.length" class="dialog-section">
           <h3 class="dialog-section__title">{{ label('custom') }}</h3>
           <div class="dialog-form-grid">
-            <a-form-item v-for="field in editableFields" :key="field.fieldKey" :label="fieldLabel(field)" :required="field.required && mode === 'new'">
+            <a-form-item v-for="field in editableFields" :key="field.fieldKey" :label="fieldLabel(field)" :required="field.required && mode === 'new'" v-bind="errorField(extensionKey(field.fieldKey))">
               <div class="pw-field-with-action">
-                <a-input-number v-if="field.valueType === 'number'" v-model:value="customDraft[field.fieldKey]" />
-                <a-select v-else-if="field.valueType === 'boolean'" v-model:value="customDraft[field.fieldKey]" allow-clear>
+                <a-input-number v-bind="control(extensionKey(field.fieldKey))" v-if="field.valueType === 'number'" v-model:value="customDraft[field.fieldKey]" />
+                <a-select v-pw-error-control="control(extensionKey(field.fieldKey))" v-else-if="field.valueType === 'boolean'" v-model:value="customDraft[field.fieldKey]" allow-clear>
                   <a-select-option :value="true">{{ label('yes') }}</a-select-option>
                   <a-select-option :value="false">{{ label('no') }}</a-select-option>
                 </a-select>
-                <a-input v-else v-model:value="customDraft[field.fieldKey]" />
+                <a-input v-bind="control(extensionKey(field.fieldKey))" v-else v-model:value="customDraft[field.fieldKey]" />
                 <ActionButton v-if="!field.required && Object.hasOwn(customDraft, field.fieldKey)" size="small"
-                  :aria-label="`${label('clearValue')} · ${fieldLabel(field)}`" @click="customDraft[field.fieldKey] = null">{{ label('clearValue') }}</ActionButton>
+                  :aria-label="`${label('clearValue')} · ${fieldLabel(field)}`" :disabled="saving" @click="customDraft[field.fieldKey] = null">{{ label('clearValue') }}</ActionButton>
               </div>
             </a-form-item>
           </div>
         </section>
       </a-spin></a-form>
       <template #footer>
+        <PwFormErrorSummary v-if="mode !== 'view' && mode !== 'delete'" :issues="issues" :message="saveError" @locate="locate" />
         <div class="core-dialog-footer" v-focus-confirm-cancel="dialog && mode === 'delete'">
           <ActionButton :disabled="saving" @click="dialog = false">{{ mode === 'view' ? label('close') : t('common.cancel') }}</ActionButton>
           <ActionButton v-if="mode !== 'view'" :variant="mode === 'delete' ? 'danger' : 'primary'" :loading="saving"
@@ -156,9 +162,12 @@
 
 <script setup>
 import { useDialogReturnFocus, vFocusConfirmCancel } from '@/components/common/pwFeedback'
+import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
+import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
 import PwPagination from '@/components/common/PwPagination.vue'
 import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useUserStore } from '@/store/user'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
 import { useTableActionColumn } from '@/components/common/useTableActionColumn'
@@ -167,10 +176,11 @@ const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
 import { formatShanghaiDateTime, shanghaiInputToRfc3339 } from '@/utils/date'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
-import { createRecord, deleteRecord, readMaintenanceItems, readRecord, readRecords, updateRecord } from '../api/records'
-import { maintenanceTypes, recordKinds, stopTypes } from '../records'
+import { createRecord, deleteRecord, readRecord, readRecords, updateRecord } from '../api/records'
+import { previewSchedule, recordKinds } from '../records'
 
 const { t, locale } = useI18n()
+const user = useUserStore()
 const props = defineProps({ kind: { type: String, required: true } })
 const config = computed(() => recordKinds[props.kind])
 const isLog = computed(() => props.kind === 'maintenance-logs')
@@ -178,18 +188,29 @@ const title = computed(() => t('maintenance.' + (isLog.value ? 'log.title' : con
 const label = key => t('maintenance.record.' + key)
 const fieldLabel = field => locale.value === 'zh-CN' ? field.labelZh : field.labelEn
 const dynamicKey = field => 'items.' + field.fieldKey
-const limits = { lineCode: 64, equipmentCode: 64, faultCode: 64, faultName: 255, reason: 500, shift: 50,
+const codeFilters = ['lineCode', 'taskNo']
+const limits = { taskNo: 50, lineCode: 64, equipmentCode: 64, faultCode: 64, faultName: 255, reason: 500, shift: 50,
   operator: 50, content: 500, remark: 500 }
 const sourceField = ['source', 'source', false, 110]
-const flexibleColumns = new Set(['lineCode', 'reason', 'equipmentCode', 'faultName', 'content', 'remark'])
+const flexibleColumns = new Set(['taskNo', 'lineCode', 'reason', 'equipmentCode', 'faultName', 'content', 'remark'])
+const hasSchedule = row => !isLog.value || row.cycleDays != null
+const visibleFieldsFor = showSchedule => config.value.fields.filter(([, type]) => showSchedule || type !== 'calculated')
+const logId = computed(() => isLog.value ? [['id', 'calculated', false, 100]] : [])
 const tableFields = computed(() => {
-  const [first, ...rest] = config.value.fields
-  return [first, sourceField, ...rest]
+  if (isLog.value) return [...logId.value, ...visibleFieldsFor(rows.value.some(hasSchedule)), sourceField]
+  const count = props.kind === 'stop-records' ? 2 : 3
+  const rest = config.value.fields.slice(count)
+  if (props.kind === 'fault-logs') {
+    const [status] = rest.splice(rest.findIndex(([key]) => key === 'status'), 1)
+    rest.splice(rest.findIndex(([key]) => key === 'faultCode') + 1, 0, status)
+  }
+  return [...config.value.fields.slice(0, count), sourceField, ...rest]
 })
-const detailFields = computed(() => [...config.value.fields, sourceField, ['createdAt', 'datetime'], ['updatedAt', 'datetime']])
+const detailFields = computed(() => [...logId.value, ...visibleFieldsFor(hasSchedule(form.value)), sourceField, ['createdAt', 'datetime'], ['updatedAt', 'datetime']])
 const timeHelpOpen = ref(false)
 const rows = ref([])
 const definitions = ref([])
+const typeOptions = ref([])
 const visibleFields = computed(() => definitions.value.filter(field => field.showInList))
 const editableFields = computed(() => definitions.value.filter(field => field.editableOnWeb))
 const columns = computed(() => useTableColumnWidths('maintenance.' + props.kind, Object.fromEntries([
@@ -216,6 +237,7 @@ async function load() {
     rows.value = result.items
     total.value = result.total
     if (JSON.stringify(result.fieldDefinitions) !== JSON.stringify(definitions.value)) definitions.value = result.fieldDefinitions || []
+    typeOptions.value = result.typeOptions || []
   } catch {
     if (generation === loadGeneration) loadError.value = label('loadFailed')
   } finally {
@@ -224,6 +246,10 @@ async function load() {
 }
 function search() {
   const query = Object.fromEntries(Object.entries(draftFilter.value).filter(([, value]) => value))
+  for (const key of isLog.value ? [...codeFilters, 'equipmentCode'] : codeFilters) {
+    if (query[key]?.trim()) query[key] = query[key].trim()
+    else delete query[key]
+  }
   if (draftRange.value?.length) {
     const [start, end] = draftRange.value
     if (isLog.value) Object.assign(query, { startDate: start, endDate: end })
@@ -243,38 +269,56 @@ const dialog = ref(false)
 const focus = useDialogReturnFocus(() => dialog.value)
 const mode = ref('view')
 const form = ref({})
+const stopStatus = computed(() => {
+  const start = shanghaiInputToRfc3339(form.value.startTime)
+  if (!start) return null
+  if (!form.value.endTime) return 'active'
+  const end = shanghaiInputToRfc3339(form.value.endTime)
+  return end && end >= start ? 'completed' : null
+})
+const originalType = ref()
 const customDraft = ref({})
 const detailLoading = ref(false)
 const detailReady = ref(false)
 const saving = ref(false)
 const dialogError = ref('')
+const saveError = ref('')
+const attempted = ref(false)
+const serverIssues = ref([])
 let dialogGeneration = 0
-const dialogTitle = computed(() => title.value + ' · ' + label(mode.value))
-const editFields = computed(() => mode.value === 'complete'
-  ? [['lastDate', 'date', true], ['operator', 'text', true], ['remark', 'text']]
-  : config.value.fields.filter(([, type]) => type !== 'calculated'))
-const maintenanceItems = ref([])
-const itemsLoading = ref(false)
-let itemsGeneration = 0
-async function loadItems() {
-  const generation = ++itemsGeneration
-  itemsLoading.value = true
-  try {
-    let page = 1
-    const result = await readMaintenanceItems({ page, pageSize: 100 })
-    const options = [...result.items]
-    while (options.length < result.total && generation === itemsGeneration) {
-      const next = await readMaintenanceItems({ page: ++page, pageSize: 100 })
-      if (!next.items.length) break
-      options.push(...next.items)
+const dialogTitle = computed(() => title.value + ' · ' + label(mode.value) + (isLog.value && form.value.id ? ' #' + form.value.id : ''))
+const originalLog = ref({})
+const legacyCode = computed(() => isLog.value && mode.value === 'edit' && !originalLog.value.equipmentCode)
+const shanghaiToday = () => formatShanghaiDateTime(new Date()).slice(0, 10)
+const today = ref(shanghaiToday())
+let dayCheck
+function scheduleRefresh() {
+  clearTimeout(dayCheck)
+  if (!isLog.value) return
+  const midnight = Date.parse(shanghaiInputToRfc3339(today.value + ' 00:00:00'))
+  dayCheck = setTimeout(refreshDate, midnight + 86400000 - Date.now())
+}
+async function refreshDate() {
+  today.value = shanghaiToday()
+  scheduleRefresh()
+  load()
+  if (dialog.value && mode.value === 'view') {
+    const generation = dialogGeneration
+    try {
+      const detail = await readRecord(props.kind, form.value.id)
+      if (generation === dialogGeneration) form.value = detail
+    } catch {
+      if (generation === dialogGeneration) dialogError.value = label('loadFailed')
     }
-    if (generation === itemsGeneration) maintenanceItems.value = options
-  } catch {
-    if (generation === itemsGeneration) dialogError.value = label('loadFailed')
-  } finally {
-    if (generation === itemsGeneration) itemsLoading.value = false
   }
 }
+const preview = computed(() => previewSchedule(form.value.lastDate, form.value.cycleDays, today.value))
+const editFields = computed(() => {
+  if (!isLog.value) return visibleFieldsFor(false)
+  const fields = visibleFieldsFor(hasSchedule(form.value))
+  if (mode.value === 'new') return fields
+  return fields.map(([key, type, required]) => [key, type, required && originalLog.value[key] != null])
+})
 function finishDialogClose() {
   if (dialog.value) return
   clearDialog()
@@ -282,7 +326,6 @@ function finishDialogClose() {
 }
 function clearDialog() {
   dialogGeneration++
-  itemsGeneration++
   detailLoading.value = false
   detailReady.value = false
 }
@@ -291,18 +334,22 @@ async function open(nextMode, row = {}, event) {
   const generation = ++dialogGeneration
   const kind = props.kind
   mode.value = nextMode
+  originalLog.value = {}
   form.value = { ...row }
+  originalType.value = undefined
   customDraft.value = {}
   dialogError.value = ''
+  saveError.value = ''
+  attempted.value = false
+  serverIssues.value = []
   detailLoading.value = false
   detailReady.value = false
   if (nextMode === 'new') {
-    form.value = { status: config.value.status[0] }
+    form.value = kind === 'stop-records' ? {} : { status: config.value.status[0] }
     if (kind === 'stop-records') form.value.startTime = formatShanghaiDateTime(new Date())
     if (kind === 'fault-logs') form.value.occurredAt = formatShanghaiDateTime(new Date())
     if (isLog.value) {
-      form.value.lastDate = formatShanghaiDateTime(new Date()).slice(0, 10)
-      loadItems()
+      form.value = { lastDate: shanghaiToday(), operator: user.username || undefined }
     }
   }
   dialog.value = true
@@ -310,14 +357,13 @@ async function open(nextMode, row = {}, event) {
     detailReady.value = true
     return
   }
-  if (isLog.value) {
-    maintenanceItems.value = [{ id: row.maintenanceId, name: row.maintenanceName || String(row.maintenanceId) }]
-  }
   detailLoading.value = true
   try {
     const detail = await readRecord(kind, row.id)
     if (generation !== dialogGeneration) return
-    form.value = { ...row, ...detail, maintenanceName: row.maintenanceName }
+    form.value = { ...row, ...detail }
+    if (isLog.value) originalLog.value = detail
+    originalType.value = detail[isLog.value ? 'maintenanceType' : 'stopType']
     if (nextMode === 'edit') {
       for (const [key, type] of config.value.fields) {
         if (type === 'datetime' && form.value[key]) form.value[key] = formatShanghaiDateTime(form.value[key])
@@ -326,7 +372,6 @@ async function open(nextMode, row = {}, event) {
       customDraft.value = Object.fromEntries(editableFields.value.filter(field => Object.hasOwn(values, field.fieldKey))
         .map(field => [field.fieldKey, values[field.fieldKey]]))
     }
-    if (nextMode === 'complete') form.value.lastDate = formatShanghaiDateTime(new Date()).slice(0, 10)
     detailReady.value = true
   } catch {
     if (generation === dialogGeneration) dialogError.value = label('loadFailed')
@@ -334,52 +379,94 @@ async function open(nextMode, row = {}, event) {
     if (generation === dialogGeneration) detailLoading.value = false
   }
 }
-function payload() {
+const extensionKey = key => 'item:' + key
+const preparedRecord = computed(() => {
   const values = {}
+  const errors = new Map()
+  const fail = (key, reason) => errors.set(key, { key, label: label(key), message: label(reason) })
   for (const [key, type, required] of editFields.value) {
-    const value = typeof form.value[key] === 'string' ? form.value[key].trim() : form.value[key]
-    if (required && (mode.value === 'new' || key !== 'lineCode') && (value == null || value === '')) throw Error(label('required'))
-    if (value === undefined || (type === 'maintenance' && mode.value !== 'new')) continue
+    if (type === 'calculated') continue
+    if (key === 'status' && props.kind === 'stop-records') continue
+    const value = typeof form.value[key] === 'string' && !isConfiguredType(type) ? form.value[key].trim() : form.value[key]
+    const unchangedType = isConfiguredType(type) && mode.value === 'edit' && value === originalType.value
+    if (required && !unchangedType && (mode.value === 'new' || key !== 'lineCode') && (value == null || value === '')) fail(key, 'required')
+    if (unchangedType) continue
+    if (isConfiguredType(type) && value === undefined) {
+      values[key] = null
+      continue
+    }
+    if (isLog.value && mode.value === 'edit' && (key === 'cycleDays' || key === 'lastDate') && value == null) {
+      values[key] = null
+      continue
+    }
+    if (value === undefined || (legacyCode.value && key === 'equipmentCode' && !value)) continue
     values[key] = type === 'datetime' && value ? shanghaiInputToRfc3339(value) : value === '' ? null : value
-    if (type === 'datetime' && value && !values[key]) throw Error(label('invalidTime'))
+    if (type === 'datetime' && value && !values[key]) fail(key, 'invalidTimeValue')
   }
-  if (mode.value !== 'complete') {
-    values.items = Object.fromEntries(Object.entries(customDraft.value).filter(([, value]) => value !== undefined))
-    if (mode.value === 'new' && editableFields.value.some(field => field.required && values.items[field.fieldKey] == null)) {
-      throw Error(label('required'))
+  values.items = Object.fromEntries(Object.entries(customDraft.value).filter(([, value]) => value !== undefined))
+  if (mode.value === 'new') {
+    for (const field of editableFields.value) {
+      if (!field.required || values.items[field.fieldKey] != null) continue
+      const key = extensionKey(field.fieldKey)
+      errors.set(key, { key, label: fieldLabel(field), message: label('required') })
     }
   }
   if (props.kind === 'stop-records') {
-    if (values.endTime && new Date(values.endTime) < new Date(values.startTime)) throw Error(label('invalidTime'))
+    values.endTime ??= null
+    if (values.endTime && new Date(values.endTime) < new Date(values.startTime)) fail('endTime', 'stopTimeOrder')
     values.duration = values.endTime ? Math.round((new Date(values.endTime) - new Date(values.startTime)) / 60000) : 0
   }
   if (props.kind === 'fault-logs' && values.recoveredAt && new Date(values.recoveredAt) < new Date(values.occurredAt)) {
-    throw Error(label('invalidTime'))
+    fail('recoveredAt', 'faultTimeOrder')
   }
-  if (isLog.value && mode.value !== 'complete' && values.lastDate && values.cycleDays) {
-    const next = new Date(Date.parse(values.lastDate + 'T00:00:00Z') + values.cycleDays * 86400000)
-    values.nextDate = next.toISOString().slice(0, 10)
-    const today = formatShanghaiDateTime(new Date()).slice(0, 10)
-    const days = (Date.parse(values.nextDate) - Date.parse(today)) / 86400000
-    values.status = days < 0 ? 'overdue' : days <= 7 ? 'warning' : 'normal'
+  if (isLog.value && !preview.value) fail('cycleDays', 'dateOverflow')
+  const order = [...editFields.value.map(([key]) => key), ...editableFields.value.map(field => extensionKey(field.fieldKey))]
+  return { values, issues: order.map(key => errors.get(key)).filter(Boolean) }
+})
+function recordFieldIssue(location, submittedForm, submittedItems) {
+  if (!Array.isArray(location)) return null
+  const [body, key, item] = location
+  if (body !== 'body') return null
+  if (key === 'items' && location.length === 3) {
+    const field = editableFields.value.find(field => field.fieldKey === item)
+    if (field && Object.is(customDraft.value[item], submittedItems[item])) {
+      return { key: extensionKey(item), label: fieldLabel(field), value: submittedItems[item], item }
+    }
   }
-  if (mode.value === 'complete') values.status = 'normal'
-  return values
+  if (location.length === 2 && Object.is(form.value[key], submittedForm[key]) &&
+    editFields.value.some(([name]) => key === name)) {
+    return { key, label: label(key), value: submittedForm[key] }
+  }
+  return null
 }
+const issues = computed(() => {
+  if (!attempted.value) return []
+  const local = preparedRecord.value.issues
+  const current = serverIssues.value.filter(issue => !local.some(entry => entry.key === issue.key) &&
+    (issue.item ? customDraft.value[issue.item] : form.value[issue.key]) === issue.value)
+  return [...local, ...current.map(issue => ({ ...issue, message: label('fieldRejected') }))]
+})
+const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
 async function submit() {
-  if (saving.value || !detailReady.value) return
+  if (!dialog.value || saving.value || !detailReady.value || mode.value === 'view') return
   const generation = dialogGeneration
   const kind = props.kind
   const action = mode.value
   const id = form.value.id
-  let values
-  dialogError.value = ''
-  try {
-    if (action !== 'delete') values = payload()
-  } catch (error) {
-    dialogError.value = error.message
-    return
+  saveError.value = ''
+  serverIssues.value = []
+  if (action !== 'delete') {
+    attempted.value = true
+    if (issues.value.length) {
+      await locate()
+      return
+    }
+  } else {
+    dialogError.value = ''
   }
+  const values = action === 'delete' ? undefined : preparedRecord.value.values
+  const submittedForm = { ...form.value }
+  const submittedItems = { ...customDraft.value }
   saving.value = true
   try {
     if (action === 'delete') await deleteRecord(kind, id)
@@ -391,8 +478,31 @@ async function submit() {
       await load()
     }
     if (generation === dialogGeneration) dialog.value = false
-  } catch {
-    if (generation === dialogGeneration) dialogError.value = label('saveFailed')
+  } catch (error) {
+    if (generation !== dialogGeneration) return
+    if (action === 'delete') {
+      dialogError.value = label('saveFailed')
+      return
+    }
+    const response = error.response
+    if (response?.data?.errorCode === 'maintenance.types.invalid_type') {
+      const key = isLog.value ? 'maintenanceType' : 'stopType'
+      serverIssues.value = [{ key, label: label(key), value: submittedForm[key], message: t(isLog.value ? 'maintenance.types.invalidProject' : 'maintenance.types.invalid_type') }]
+    } else if (response?.data?.errorCode === 'maintenance.types.not_ready') {
+      saveError.value = t('maintenance.types.not_ready')
+    }
+    const details = response?.status === 422 ? response.data?.detail : null
+    if (Array.isArray(details)) {
+      const found = details.map(detail => recordFieldIssue(detail?.loc, submittedForm, submittedItems))
+      serverIssues.value = [...new Map(found.filter(Boolean).map(issue => [issue.key, issue])).values()]
+      if (found.some(issue => !issue)) saveError.value = label('saveFailed')
+    }
+    if (issues.value.length) {
+      saving.value = false
+      await locate()
+    } else if (!saveError.value) {
+      saveError.value = label('saveFailed')
+    }
   } finally {
     saving.value = false
   }
@@ -410,24 +520,42 @@ const definitionLabel = key => {
   const field = definitions.value.find(item => item.fieldKey === key)
   return field ? fieldLabel(field) : key
 }
+const isConfiguredType = type => type === 'maintenanceType' || type === 'stopType'
 function choices(type) {
   if (type === 'status') return config.value.status.map(value => [value, statusLabel(value)])
-  if (type === 'maintenanceType') return maintenanceTypes.map(value => [value, t('maintenance.log.type.' + value)])
-  if (type === 'stopType') return stopTypes.map(value => [value, t('maintenance.record.stopTypes.' + value)])
+  if (isConfiguredType(type)) return typeOptions.value.map(option => [option.code, fieldLabel(option)])
   return []
 }
+function editChoices(type) {
+  if (!isConfiguredType(type)) return choices(type)
+  const enabled = typeOptions.value.filter(option => option.enabled).map(option => [option.code, fieldLabel(option)])
+  const current = mode.value === 'edit' ? originalType.value : null
+  if (current && !enabled.some(([code]) => code === current)) {
+    const option = typeOptions.value.find(option => option.code === current)
+    enabled.unshift([current, option ? fieldLabel(option) : current, true])
+  }
+  return enabled
+}
 function cell(row, key, type) {
+  if (!hasSchedule(row) && type === 'calculated' && key !== 'id') return '—'
   if (key === 'status') return statusLabel(row[key])
   if (key === 'source' && row[key] === 'web') return label('sourceWeb')
   if (type === 'datetime') return display(formatShanghaiDateTime(row[key]))
-  if (type === 'maintenance') return display(row.maintenanceName ?? row[key])
+  if (key === 'equipmentCode' && isLog.value && !row[key]) return label('missingCode')
   return choices(type).find(([value]) => value === row[key])?.[1] ?? display(row[key])
 }
+onBeforeUnmount(() => {
+  clearTimeout(dayCheck)
+  clearDialog()
+})
 watch(() => props.kind, () => {
+  today.value = shanghaiToday()
+  scheduleRefresh()
   dialog.value = false
   clearDialog()
   rows.value = []
   definitions.value = []
+  typeOptions.value = []
   resetFilters()
 }, { immediate: true })
 </script>
@@ -476,9 +604,6 @@ watch(() => props.kind, () => {
 .filter-section :deep(.filter-time) { flex: 2 1 286px; min-width: min(260px, 100%); }
 .filter-section :deep(.ant-input), .filter-section :deep(.ant-select), .filter-section :deep(.ant-picker) { width: 100%; min-width: 0; }
 .filter-actions { margin-inline-start: auto; }
-dt { color: var(--text-secondary); }
-dd { margin: 4px 0 0; overflow-wrap: anywhere; }
-
 @media (768px < width < 1280px) {
   .record-card :deep(.base-card__header) {
     flex-wrap: wrap;

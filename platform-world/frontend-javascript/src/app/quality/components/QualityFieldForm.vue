@@ -3,37 +3,37 @@
   <div class="quality-field-form">
     <section class="dialog-section">
       <h3 class="dialog-section__title">{{ label('definition') }}</h3>
-      <dl v-if="readonly" class="dialog-form-grid">
+      <dl v-if="readonly" class="dialog-form-grid pw-detail-fields">
         <div v-for="row in definitionRows" :key="row.key">
           <dt>{{ label(row.key) }}</dt><dd>{{ row.value || label('emptyValue') }}</dd>
         </div>
       </dl>
       <div v-else class="dialog-form-grid">
-        <a-form-item :label="label('name')">
-          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.name" />
+        <a-form-item :label="label('name')" v-bind="errorField?.('name')">
+          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.name" v-bind="errorControl?.('name')" />
         </a-form-item>
-        <a-form-item :label="label('type')">
-          <a-select :disabled="disabled || !isNew" v-model:value="field.type">
+        <a-form-item :label="label('type')" v-bind="errorField?.('type')">
+          <a-select :disabled="disabled || !isNew" v-model:value="field.type" v-pw-error-control="errorControl?.('type') ?? {}">
             <a-select-option v-for="type in types" :key="type" :value="type">{{ label(type) }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="label('labelZh')">
-          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['zh-CN']" />
+        <a-form-item :label="label('labelZh')" v-bind="errorField?.('labelZh')">
+          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['zh-CN']" v-bind="errorControl?.('labelZh')" />
         </a-form-item>
-        <a-form-item :label="label('labelEn')">
-          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['en-US']" />
+        <a-form-item :label="label('labelEn')" v-bind="errorField?.('labelEn')">
+          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['en-US']" v-bind="errorControl?.('labelEn')" />
         </a-form-item>
-        <a-form-item v-if="field.type === 'link'" :label="label('linkText')">
-          <a-input :disabled="disabled" :placeholder="label('linkPlaceholder')" maxlength="128" v-model:value="field.linkText" />
+        <a-form-item v-if="field.type === 'link'" :label="label('linkText')" v-bind="errorField?.('linkText')">
+          <a-input :disabled="disabled" :placeholder="label('linkPlaceholder')" maxlength="128" v-model:value="field.linkText" v-bind="errorControl?.('linkText')" />
         </a-form-item>
-        <a-form-item :label="label('unit')">
-          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.unit" />
+        <a-form-item :label="label('unit')" v-bind="errorField?.('unit')">
+          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.unit" v-bind="errorControl?.('unit')" />
         </a-form-item>
       </div>
     </section>
     <section class="dialog-section">
       <h3 class="dialog-section__title">{{ label('usage') }}</h3>
-      <dl v-if="readonly" class="dialog-form-grid">
+      <dl v-if="readonly" class="dialog-form-grid pw-detail-fields">
         <div v-for="key in toggles" :key="key">
           <dt>{{ label(key) }}</dt><dd>{{ label(field[key] ? 'yes' : 'no') }}</dd>
         </div>
@@ -43,8 +43,8 @@
         <a-form-item v-for="key in toggles" :key="key">
           <a-checkbox :disabled="disabled" v-model:checked="field[key]">{{ label(key) }}</a-checkbox>
         </a-form-item>
-        <a-form-item :label="label('order')">
-          <a-input-number :disabled="disabled" :min="0" :max="65535" :precision="0" v-model:value="field.order" />
+        <a-form-item :label="label('order')" v-bind="errorField?.('order')">
+          <a-input-number :disabled="disabled" :min="0" :max="65535" :precision="0" v-model:value="field.order" v-bind="errorControl?.('order')" />
         </a-form-item>
       </div>
     </section>
@@ -52,11 +52,12 @@
 </template>
 
 <script setup>
+import { vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 
 const field = defineModel({ type: Object, required: true })
-defineProps({ isNew: Boolean, disabled: Boolean, readonly: Boolean })
+defineProps({ isNew: Boolean, disabled: Boolean, readonly: Boolean, errorField: Function, errorControl: Function })
 const { t } = useI18n()
 const label = key => t(`quality.localFields.${key}`)
 const types = ['string', 'number', 'boolean', 'link']

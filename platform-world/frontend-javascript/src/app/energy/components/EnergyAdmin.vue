@@ -105,28 +105,28 @@
       </div></div></template></a-table-column>
     </a-table>
     <PwPagination v-if="!isConfig && !failed" :current-page="page" :page-size="pageSize" :disabled="saving || loading" :page-sizes="[10, 20, 50, 100]" :total="total" @update:current-page="changePage" @update:page-size="changePageSize" :show-size-changer="true" :show-quick-jumper="false" />
-    <a-modal :title="tr(isConfig ? (editing ? 'edit' : 'add') : 'detail')" class="standard-form-dialog compact-form-dialog" width="min(680px, 94vw)" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
-      <a-form v-if="kind === 'config'" class="dialog-form-grid" layout="vertical">
-        <a-form-item :label="t('energy.observation.meter')">
+    <a-modal :title="tr(isConfig ? (editing ? 'edit' : 'add') : 'detail')" class="standard-form-dialog compact-form-dialog" width="min(680px, 94vw)" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <a-form v-if="kind === 'config'" ref="errorRoot" :disabled="saving" class="dialog-form-grid" layout="vertical">
+        <a-form-item :label="t('energy.observation.meter')" v-bind="errorField('meterId')">
           <template #tooltip><EnergyFieldHelp :label="t('energy.observation.meter')" help-key="metric.meter" /></template>
-          <a-select :disabled="editing" :placeholder="t('energy.observation.selectMeter')" v-model:value="form.meterId">
+          <a-select :disabled="saving || editing" :placeholder="t('energy.observation.selectMeter')" v-model:value="form.meterId" v-pw-error-control="control('meterId')">
             <a-select-option v-for="item in meters" :key="item.meterId" :value="item.meterId">{{ meterLabel(item.meterId) }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="tr('group')">
+        <a-form-item :label="tr('group')" v-bind="errorField('groupKey')">
           <template #tooltip><EnergyFieldHelp :label="tr('group')" help-key="metric.group" /></template>
           <a-input v-if="editing" disabled :value="groupLabel(form.groupKey)" />
-          <a-select v-else v-model:value="form.groupKey" show-search option-filter-prop="label">
+          <a-select v-else v-model:value="form.groupKey" v-pw-error-control="control('groupKey')" show-search option-filter-prop="label">
             <a-select-option v-for="item in enabledGroups" :key="item.groupKey" :value="item.groupKey" :label="groupLabel(item.groupKey)">{{ groupLabel(item.groupKey) }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item :label="t('energy.observation.key')">
+        <a-form-item :label="t('energy.observation.key')" v-bind="errorField('metricKey')">
           <template #tooltip><EnergyFieldHelp :label="t('energy.observation.key')" help-key="metric.key" /></template>
-          <a-input :disabled="editing" v-model:value="form.metricKey" />
+          <a-input :disabled="saving || editing" v-model:value="form.metricKey" v-bind="control('metricKey')" />
         </a-form-item>
-        <a-form-item :label="t('energy.observation.slot')">
+        <a-form-item :label="t('energy.observation.slot')" v-bind="errorField('slotNo')">
           <template #tooltip><EnergyFieldHelp :label="t('energy.observation.slot')" help-key="metric.slot" /></template>
-          <a-input-number :min="1" :max="100" :disabled="editing && !!form.firstUsedAt" v-model:value="form.slotNo" />
+          <a-input-number :min="1" :max="100" :disabled="saving || (editing && !!form.firstUsedAt)" v-model:value="form.slotNo" v-bind="control('slotNo')" />
         </a-form-item>
         <a-form-item :label="t('energy.observation.nameZh')">
           <template #tooltip><EnergyFieldHelp :label="t('energy.observation.nameZh')" help-key="metric.nameZh" /></template>
@@ -198,7 +198,7 @@
       </section>
       <section v-if="!isConfig" class="dialog-section">
         <h3 class="dialog-section__title">{{ tr('managementRecord') }}</h3>
-        <a-form class="dialog-form-grid" layout="vertical">
+        <a-form :disabled="saving" class="dialog-form-grid" layout="vertical">
           <a-form-item :label="t('energy.observation.remark')"><a-textarea v-model:value="form.remark" /></a-form-item>
           <a-form-item :label="t('energy.observation.reviewMark')"><a-select v-model:value="form.reviewMark" allow-clear>
             <a-select-option value="abnormal">{{ t('energy.observation.abnormal') }}</a-select-option><a-select-option value="reviewed">{{ t('energy.observation.reviewed') }}</a-select-option>
@@ -206,6 +206,7 @@
         </a-form>
       </section>
       <template #footer>
+        <PwFormErrorSummary :issues="issues" :message="saveError ? tr(saveError) : ''" @locate="locate" />
         <div class="core-dialog-footer">
           <ActionButton :disabled="saving" @click="dialog = false">{{ t('energy.observation.cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="saving" :disabled="isConfig && (!form.meterId || !form.groupKey)" @click="save">{{ t('energy.observation.save') }}</ActionButton>
@@ -217,6 +218,8 @@
 <script setup>
 import EnergyFieldHelp from './EnergyFieldHelp.vue'
 import { useDialogReturnFocus } from '@/components/common/pwFeedback'
+import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
+import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
 import PwPagination from '@/components/common/PwPagination.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -331,10 +334,25 @@ function metricValue(row, field) {
 }
 function qualityLabel(value) { return t({ good: 'energy.observation.qualityGood', bad: 'energy.observation.qualityBad', unknown: 'energy.observation.qualityUnknown' }[value] || 'energy.observation.qualityUnknown') }
 function assign(value) { for (const key of Object.keys(form)) delete form[key]; Object.assign(form, value) }
+const saveError = ref('')
+const rejectedConfig = ref(null)
+const issues = computed(() => {
+  if (!isConfig) return []
+  const result = []
+  const fail = (key, name, reason) => result.push({ key, label: tr(name), message: tr(reason) })
+  if (!metersById.value.has(editTarget?.meterId ?? form.meterId)) fail('meterId', 'meter', 'selectMeter')
+  if (!form.groupKey) fail('groupKey', 'group', 'selectGroup')
+  const rejected = rejectedConfig.value
+  if (rejected && form[rejected.key] === rejected.value) fail(rejected.key, rejected.name, rejected.reason)
+  return result
+})
+const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
 function openConfig(row, event) {
   if (!meters.value.length || failed.value || loadedSelection !== selection() || saving.value ||
       (row && (!filteredConfigs.value.includes(row) || !metersById.value.has(row.meterId)))) return
   focus.capture(event?.currentTarget)
+  saveError.value = ''
+  rejectedConfig.value = null
   editing.value = !!row
   editSelection = selection()
   editTarget = row ? { meterId: row.meterId, groupKey: row.groupKey, metricKey: row.metricKey } : null
@@ -367,6 +385,7 @@ function changePageSize(size) {
 function openSample(row, event) {
   if (loadedSelection !== selection() || saving.value || !samples.value.includes(row)) return
   focus.capture(event?.currentTarget)
+  saveError.value = ''
   sampleDetail.value = row
   editSelection = selection(); editTarget = { id: row.id }
   assign({ id: row.id, remark: row.remark || '', reviewMark: row.reviewMark || '' }); dialog.value = true
@@ -429,6 +448,9 @@ function beforeClose(done) { if (!saving.value) done() }
 async function save() {
   if (!dialog.value || saving.value || !editSelection || editSelection !== selection()) return
   if (isConfig && !metersById.value.has(editTarget?.meterId ?? form.meterId)) return
+  saveError.value = ''
+  rejectedConfig.value = null
+  const submittedGroup = form.groupKey
   const selected = editSelection, target = editTarget, isEditing = editing.value, request = generation
   saving.value = true
   try {
@@ -444,10 +466,17 @@ async function save() {
       await (isConfig ? loadConfig(false) : load(false))
       if (alive && selection() === selected) dialog.value = false
     }
-  } catch {
-    if (editSelection === selected && selection() === selected && (!isConfig || request === generation)) failed.value = true
-  }
-  finally { saving.value = false }
+  } catch (error) {
+    if (!alive || !dialog.value || editSelection !== selected || selection() !== selected || request !== generation) return
+    const code = error.response?.data?.errorCode
+    if (isConfig && !isEditing && form.groupKey === submittedGroup && code === 'equipment_observation.sampling_group_unavailable') {
+      rejectedConfig.value = { key: 'groupKey', name: 'group', reason: 'samplingGroupUnavailable', value: submittedGroup }
+      saving.value = false
+      await locate('groupKey')
+    } else {
+      saveError.value = code === 'equipment_observation.configuration_conflict' ? 'configSaveConflict' : 'saveFailed'
+    }
+  } finally { saving.value = false }
 }
 if (isConfig) {
   onMounted(loadConfig)

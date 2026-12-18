@@ -45,26 +45,25 @@
         </a-table-column>
       </a-table>
     </ClientPaginatedTable>
-    <a-modal :title="tr(editing ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
-      <a-form :disabled="saving" @submit.prevent="save" layout="vertical">
-        <a-alert v-if="lengthInvalid || issue" type="error" :closable="false" show-icon :message="tr(lengthInvalid ? 'lengthError' : issue)" />
+    <a-modal :title="tr(editing ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <a-form ref="errorRoot" :disabled="saving" @submit.prevent="save" layout="vertical">
         <section class="dialog-section">
           <div class="dialog-form-grid">
-            <a-form-item :label="tr('key')">
+            <a-form-item :label="tr('key')" v-bind="errorField('groupKey')">
               <template #tooltip><EnergyFieldHelp :label="tr('key')" help-key="sampling.key" /></template>
-              <a-input :disabled="!!editing" v-model:value="form.groupKey" />
+              <a-input :disabled="!!editing" v-model:value="form.groupKey" v-bind="control('groupKey')" />
             </a-form-item>
-            <a-form-item :label="obs('nameZh')">
+            <a-form-item :label="obs('nameZh')" v-bind="errorField('nameZh')">
               <template #tooltip><EnergyFieldHelp :label="obs('nameZh')" help-key="sampling.nameZh" /></template>
-              <a-input v-model:value="form.nameZh" />
+              <a-input v-model:value="form.nameZh" v-bind="control('nameZh')" />
             </a-form-item>
-            <a-form-item :label="obs('nameEn')">
+            <a-form-item :label="obs('nameEn')" v-bind="errorField('nameEn')">
               <template #tooltip><EnergyFieldHelp :label="obs('nameEn')" help-key="sampling.nameEn" /></template>
-              <a-input v-model:value="form.nameEn" />
+              <a-input v-model:value="form.nameEn" v-bind="control('nameEn')" />
             </a-form-item>
-            <a-form-item :label="t('energy.curves.sortOrder')">
+            <a-form-item :label="t('energy.curves.sortOrder')" v-bind="errorField('sortOrder')">
               <template #tooltip><EnergyFieldHelp :label="t('energy.curves.sortOrder')" help-key="sampling.sortOrder" /></template>
-              <a-input-number :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
+              <a-input-number :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" v-bind="control('sortOrder')" />
             </a-form-item>
             <a-form-item :label="obs('enabled')">
               <template #tooltip><EnergyFieldHelp :label="obs('enabled')" help-key="sampling.enabled" /></template>
@@ -74,6 +73,7 @@
         </section>
       </a-form>
       <template #footer>
+        <PwFormErrorSummary :issues="issues" :message="issue ? tr(issue) : ''" @locate="locate" />
         <div class="core-dialog-footer">
           <ActionButton :disabled="saving" @click="dialog = false">{{ obs('cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="saving" :disabled="!valid" @click="save">{{ obs('save') }}</ActionButton>
@@ -93,6 +93,8 @@ import { useTableActionColumn } from '@/components/common/useTableActionColumn'
 
 const { actionWidth, vMeasureAction } = useTableActionColumn()
 import BaseCard from '@/components/common/BaseCard.vue'
+import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
+import { usePwFormErrorFocus } from '@/components/common/usePwFormErrorFocus'
 import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
@@ -119,10 +121,20 @@ const form = reactive(blank())
 // 保留键及输入文本，按后端字符串规范化后的码点计数。
 const stripName = value => value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
 const names = computed(() => ({ nameZh: stripName(form.nameZh), nameEn: stripName(form.nameEn) }))
-const lengthInvalid = computed(() => [...form.groupKey].length > 64
-  || Object.values(names.value).some(name => [...name].length > 128))
-const valid = computed(() => !lengthInvalid.value && form.groupKey && form.groupKey === form.groupKey.trim()
-  && names.value.nameZh && names.value.nameEn && Number.isSafeInteger(form.sortOrder))
+const issues = computed(() => {
+  const result = []
+  const fail = (key, label, reason) => result.push({ key, label, message: tr(reason) })
+  if (!form.groupKey || form.groupKey !== form.groupKey.trim()) fail('groupKey', tr('key'), 'keyRequired')
+  else if ([...form.groupKey].length > 64) fail('groupKey', tr('key'), 'keyTooLong')
+  for (const key of ['nameZh', 'nameEn']) {
+    if (!names.value[key]) fail(key, obs(key), 'nameRequired')
+    else if ([...names.value[key]].length > 128) fail(key, obs(key), 'nameTooLong')
+  }
+  if (!Number.isSafeInteger(form.sortOrder)) fail('sortOrder', t('energy.curves.sortOrder'), 'orderRequired')
+  return result
+})
+const valid = computed(() => !issues.value.length)
+const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
 const visibleRows = computed(() => rows.value.filter(row =>
   [row.groupKey, row.nameZh, row.nameEn].some(value => value.toLowerCase().includes(keyword.value))
 ))

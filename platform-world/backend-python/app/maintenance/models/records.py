@@ -13,6 +13,7 @@ class StopRecord(Base):
     """停机记录模型"""
 
     __tablename__ = "stop_records"
+    task_no: Mapped[Optional[str]] = mapped_column(String(50), index=True)
 
     id: Mapped[IntPk]
     line_code: Mapped[Optional[str]] = mapped_column(String(64))
@@ -32,6 +33,8 @@ class StopRecord(Base):
 
 class FaultLog(Base):
     __tablename__ = "fault_logs"
+    line_code: Mapped[Optional[str]] = mapped_column(String(64), index=True)
+    task_no: Mapped[Optional[str]] = mapped_column(String(50), index=True)
 
     id: Mapped[IntPk]
     equipment_code: Mapped[str] = mapped_column(String(64))

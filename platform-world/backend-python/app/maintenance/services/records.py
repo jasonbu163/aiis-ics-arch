@@ -1,16 +1,16 @@
 """维保记录事务、自定义字段及旧记录兼容。"""
-from datetime import datetime
+from datetime import datetime, timedelta
 from math import isfinite
 
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
 
 from app.maintenance.crud.records import MODELS, RecordCRUD
-from app.maintenance.models import FieldDefinition, Maintenance, MaintenanceLog
+from app.maintenance.models import FieldDefinition
 from app.maintenance.models.time import SHANGHAI, shanghai_time
 from app.maintenance.schemas.records import FaultOutput, FieldRead, FieldWrite, LogOutput, StopOutput
-from common.data_keys import normalize_maintenance_type
-from app.maintenance.record_domain import LegacyStopError, normalize_downtime_reason
+from app.maintenance.record_domain import TYPE_FIELDS, LegacyStopError, normalize_record_type
+from app.maintenance.services.async_type_configs import TypeConfigService
 from common.schema_base import to_camel
 
 
@@ -31,10 +31,27 @@ def check_value(field, value):
     return type(value) in (int, float) and abs(value) <= 1.7976931348623157e308 and isfinite(value)
 
 
+def schedule(last_date, cycle_days, today, *, writing=False):
+    if last_date is None or cycle_days is None:
+        return None, "pending"
+    try:
+        if cycle_days < 0:
+            raise OverflowError
+        due = last_date + timedelta(days=cycle_days)
+    except OverflowError as exc:
+        if writing:
+            raise invalid("Maintenance date out of range") from exc
+        # 旧记录可能带有不可计算的周期，不阻断整页读取。
+        return None, "pending"
+    remaining = (due - today).days
+    return due, "overdue" if remaining < 0 else "warning" if remaining <= 7 else "normal"
+
+
 class RecordService:
     def __init__(self, db, kind):
         self.db = db
         self.kind = kind
+        self.today = datetime.now(SHANGHAI).date()
         self.crud = RecordCRUD(db, kind)
 
     async def definitions(self, public):
@@ -69,14 +86,17 @@ class RecordService:
             return HTTPException(404, "Stop record not found")
         return HTTPException(404, "保养记录不存在" if self.kind == "maintenance-logs" else "Fault log not found")
 
-    @staticmethod
-    def output(kind, record, definitions, with_maintenance=False):
+    def output(self, kind, record, definitions):
         data = OUTPUTS[kind].model_validate(record)
+        if kind == "stop-records":
+            data.status = "completed" if record.end_time is not None else "active"
+        if kind == "maintenance-logs":
+            data.next_date, data.status = schedule(record.last_date, record.cycle_days, self.today)
+        type_field = TYPE_FIELDS.get(kind)
+        if type_field:
+            setattr(data, type_field, normalize_record_type(kind, getattr(data, type_field)))
         values = record.custom_values or {}
         data.items = values if definitions is None else {key: value for key, value in values.items() if key in definitions}
-        if with_maintenance and isinstance(record, MaintenanceLog) and record.maintenance:
-            data.maintenance_name = record.maintenance.name
-            data.maintenance_code = record.maintenance.code
         return data
 
     async def list(self, query, public):
@@ -87,9 +107,9 @@ class RecordService:
             start, end = shanghai_time(start), shanghai_time(end)
         if start is not None and end is not None and end < start:
             raise invalid("Invalid time range")
-        rows, total = await self.crud.page(query)
+        rows, total = await self.crud.page(query, self.today)
         fields = {f.field_key for f in await self.crud.fields() if f.enabled} if public else None
-        return [self.output(self.kind, row, fields, with_maintenance=True) for row in rows], total
+        return [self.output(self.kind, row, fields) for row in rows], total
 
     async def get(self, record_id, public):
         row = await self.db.get(MODELS[self.kind], record_id)
@@ -113,25 +133,31 @@ class RecordService:
             raise self.missing()
         values = data.model_dump(exclude_unset=row is not None)
         items = values.pop("items", {})
-        is_new_format = "items" in data.model_fields_set or self.kind == "fault-logs" or public
+        is_new_format = "items" in data.model_fields_set or "equipment_code" in data.model_fields_set or public
         if row is None and self.kind == "stop-records" and is_new_format and not values.get("line_code"):
             raise invalid("lineCode is required")
-        if self.kind == "maintenance-logs" and row is None and not await self.db.get(Maintenance, values["maintenance_id"]):
-            if public:
-                raise invalid("Unknown maintenanceId")
-            # Let the existing database constraint and legacy HTTP error path handle old requests.
-        for name, normalize in (("stop_type", normalize_downtime_reason), ("maintenance_type", normalize_maintenance_type)):
-            if name in values:
-                values[name] = normalize(values[name])
-        if self.kind != "maintenance-logs":
+        if self.kind == "maintenance-logs":
+            last = values.get("last_date", getattr(row, "last_date", None))
+            cycle = values.get("cycle_days", getattr(row, "cycle_days", None))
+            if last is not None and last.year < 1000:
+                raise invalid("Maintenance date out of range")
+            values["next_date"], values["status"] = schedule(last, cycle, self.today, writing=True)
+        else:
             start, end = ("start_time", "end_time") if self.kind == "stop-records" else ("occurred_at", "recovered_at")
             lower, upper = (values.get(name, getattr(row, name, None)) for name in (start, end))
             if lower is None or upper is not None and shanghai_time(upper) < shanghai_time(lower):
                 raise invalid("Invalid record time order")
         if "status" in values and values["status"] is None:
             raise invalid("status must not be null")
+        if self.kind == "stop-records":
+            values["status"] = "completed" if upper is not None else "active"
         if self.kind == "fault-logs" and any(name in values and values[name] is None for name in ("equipment_code", "fault_name")):
             raise invalid("Device code and fault name must not be null")
+        type_field = TYPE_FIELDS.get(self.kind)
+        if type_field in values:
+            values[type_field] = await TypeConfigService(self.db, self.kind).validate_record_value(
+                values[type_field], getattr(row, type_field, None),
+            )
 
         fields = {f.field_key: f for f in await self.crud.fields() if f.enabled}
         write_option = "writable_via_api" if public else "editable_on_web"

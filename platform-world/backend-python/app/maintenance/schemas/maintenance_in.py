@@ -2,40 +2,28 @@
 文件路径: /backend/app/maintenance/schemas/maintenance_in.py
 功能描述: 维保管理创建和更新入参模型
 主要功能:
-    - 定义维保项写入模型
     - 定义保养记录写入模型
 """
 import datetime
 from typing import Optional
 
+from pydantic import model_validator
+
 from common.schema_base import ApiSchema
 
 
-class MaintenanceCreate(ApiSchema):
-    name: str
-    code: str
-    maintenance_type: Optional[str] = None
-    status: str = "normal"
-    location: Optional[str] = None
-    manufacturer: Optional[str] = None
-    model: Optional[str] = None
-    purchase_date: Optional[datetime.date] = None
-    remark: Optional[str] = None
+class LogInput(ApiSchema):
+    @model_validator(mode="before")
+    @classmethod
+    def reject_retired_fields(cls, data):
+        retired = {"maintenanceId", "maintenanceName", "maintenanceCode",
+                   "maintenance_id", "maintenance_name", "maintenance_code"}
+        if isinstance(data, dict) and retired.intersection(data):
+            raise ValueError("Retired maintenance item field")
+        return data
 
 
-class MaintenanceUpdate(ApiSchema):
-    name: Optional[str] = None
-    maintenance_type: Optional[str] = None
-    status: Optional[str] = None
-    location: Optional[str] = None
-    manufacturer: Optional[str] = None
-    model: Optional[str] = None
-    purchase_date: Optional[datetime.date] = None
-    remark: Optional[str] = None
-
-
-class MaintenanceLogCreate(ApiSchema):
-    maintenance_id: int
+class MaintenanceLogCreate(LogInput):
     maintenance_type: Optional[str] = None
     content: Optional[str] = None
     last_date: Optional[datetime.date] = None
@@ -46,7 +34,7 @@ class MaintenanceLogCreate(ApiSchema):
     remark: Optional[str] = None
 
 
-class MaintenanceLogUpdate(ApiSchema):
+class MaintenanceLogUpdate(LogInput):
     maintenance_type: Optional[str] = None
     content: Optional[str] = None
     last_date: Optional[datetime.date] = None

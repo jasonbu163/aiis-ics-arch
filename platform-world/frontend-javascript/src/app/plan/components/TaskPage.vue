@@ -80,13 +80,13 @@
       <template v-else-if="record && mode === 'view'">
         <section class="detail-section">
           <h3>{{ tr('dialog.basic') }}</h3>
-          <dl class="detail-grid">
+          <dl class="detail-grid pw-detail-fields">
             <div v-for="key in basicKeys" :key="key"><dt>{{ tr(key) }}</dt><dd>{{ displayFixed(record, key) }}</dd></div>
           </dl>
         </section>
         <section class="detail-section">
           <h3>{{ tr('dialog.business') }}</h3>
-          <dl class="detail-grid">
+          <dl class="detail-grid pw-detail-fields">
             <div v-for="field in formFields" :key="fieldKey(field)">
               <dt>{{ fieldLabel(field) }}</dt><dd>{{ displayValue(record.items?.[field.name]) }}</dd>
             </div>
@@ -95,7 +95,7 @@
         </section>
         <section class="detail-section">
           <h3>{{ tr('dialog.times') }}</h3>
-          <dl class="detail-grid">
+          <dl class="detail-grid pw-detail-fields">
             <div v-for="key in timeKeys" :key="key"><dt>{{ tr(key) }}</dt><dd>{{ displayFixed(record, key) }}</dd></div>
           </dl>
         </section>
@@ -543,8 +543,6 @@ const activeHelp = ref('')
 .detail-section + .detail-section { margin-top: 12px; }
 .detail-section h3 { margin: 0 0 12px; color: var(--text-primary); font-size: 14px; font-weight: 590; }
 .detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
-.detail-grid dt { color: var(--text-secondary); overflow-wrap: anywhere; }
-.detail-grid dd { margin: 4px 0 0; color: var(--text-primary); white-space: pre-wrap; overflow-wrap: anywhere; }
 .detail-full { grid-column: 1 / -1; }
 .detail-form-row :deep(.ant-form-item-label) { height: auto; white-space: normal; overflow-wrap: anywhere; }
 .detail-form-row :deep(.ant-input-number), .detail-form-row :deep(.ant-select) { width: 100%; }

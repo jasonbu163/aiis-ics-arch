@@ -1,14 +1,12 @@
 """维保记录 CRUD 与按类型隔离的字段查询。"""
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import joinedload
+from sqlalchemy import case, false, func, or_, select
 
-from app.maintenance.models import FaultLog, FieldDefinition, Maintenance, MaintenanceLog, StopRecord
+from app.maintenance.models import FaultLog, FieldDefinition, MaintenanceLog, StopRecord
 from app.maintenance.models.time import shanghai_time
 from common.async_crud_base import BaseService
-from common.data_keys import maintenance_type_storage_values
-from app.maintenance.record_domain import normalize_downtime_reason
+from app.maintenance.record_domain import TYPE_FIELDS, type_storage_values
 
 
 MODELS = {"stop-records": StopRecord, "fault-logs": FaultLog, "maintenance-logs": MaintenanceLog}
@@ -36,12 +34,10 @@ class RecordCRUD(BaseService):
         model = self.model_class
         return await self.db.scalar(select(model).where(model.id == record_id).with_for_update())
 
-    async def page(self, query):
+    async def page(self, query, today):
         model = self.model_class
         event = EVENT_TIMES[self.kind]
         selection = select(model)
-        if model is MaintenanceLog:
-            selection = selection.options(joinedload(MaintenanceLog.maintenance))
         filters = query.model_dump(exclude_none=True, exclude={"page", "page_size"})
         start = filters.pop("start", filters.pop("start_time", filters.pop("start_date", None)))
         end = filters.pop("end", filters.pop("end_time", filters.pop("end_date", None)))
@@ -58,18 +54,31 @@ class RecordCRUD(BaseService):
             selection = selection.where(event >= start)
         if end is not None:
             selection = selection.where(event <= end)
-        equipment_name = filters.pop("equipment_name", None)
-        if equipment_name:
-            search = f"%{equipment_name}%"
-            selection = selection.join(MaintenanceLog.maintenance).where(
-                or_(Maintenance.name.ilike(search), Maintenance.code.ilike(search))
-            )
         for key, value in filters.items():
             column = getattr(model, key)
-            if key == "maintenance_type":
-                selection = selection.where(column.in_(maintenance_type_storage_values(value)))
-            elif key == "stop_type":
-                selection = selection.where(column == normalize_downtime_reason(value))
+            if key == TYPE_FIELDS.get(self.kind):
+                selection = selection.where(column.in_(type_storage_values(self.kind, value)))
+            elif key == "status" and model is MaintenanceLog and value:
+                if self.db.get_bind().dialect.name == "sqlite":
+                    elapsed = func.julianday(today) - func.julianday(event)
+                else:
+                    elapsed = func.datediff(today, event)
+                days = model.cycle_days - elapsed
+                invalid_cycle = or_(model.cycle_days < 0, days > (date.max - today).days)
+                days = case((invalid_cycle, None), else_=days)
+                condition = {
+                    "pending": days.is_(None),
+                    "overdue": days < 0,
+                    "warning": days.between(0, 7),
+                    "normal": days > 7,
+                }
+                selection = selection.where(condition.get(value, false()))
+            elif key == "status" and model is StopRecord and value:
+                condition = {
+                    "active": model.end_time.is_(None),
+                    "completed": model.end_time.is_not(None),
+                }
+                selection = selection.where(condition.get(value, false()))
             elif value != "":
                 selection = selection.where(column == value)
         total = await self.db.scalar(select(func.count()).select_from(selection.subquery()))

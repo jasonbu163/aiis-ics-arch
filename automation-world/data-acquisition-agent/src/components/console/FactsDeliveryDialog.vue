@@ -5,7 +5,15 @@
       <ElForm label-position="top" class="daa-local-form-grid" @submit.prevent>
         <ElFormItem :label="t('common.delivery.serverAddress')"><ElInput v-model="origin" :maxlength="2048" placeholder="http://127.0.0.1:8000" /></ElFormItem>
         <ElFormItem :label="t('common.delivery.path')"><ElInput v-model="draft.path" :maxlength="2048" /></ElFormItem>
-        <ElFormItem :label="t('common.delivery.interval')"><ElInputNumber v-model="draft.intervalSeconds" :min="1" :max="3600" :precision="0" /></ElFormItem>
+        <ElFormItem :label="t('common.delivery.interval')">
+          <template #label="{ label }">
+            {{ label }}
+            <ElTooltip :content="t('common.delivery.intervalAdvice')" :trigger="['hover', 'focus']" placement="top" append-to="#daa-feedback" popper-class="console-card-help-popper">
+              <button type="button" class="console-card__help" :aria-label="t('common.delivery.intervalHelp')">?</button>
+            </ElTooltip>
+          </template>
+          <ElInputNumber v-model="draft.intervalSeconds" :min="1" :max="3600" :precision="0" />
+        </ElFormItem>
       </ElForm>
       <p class="daa-capability-note">{{ t('common.delivery.fullUrl') }}: {{ previewUrl || '—' }}</p>
       <p class="daa-capability-note">{{ t('common.delivery.addressNote') }}</p>
@@ -80,7 +88,7 @@
 <script setup lang="ts">
 import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElAlert, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElSelect, ElOption, ElDatePicker, ElSwitch } from 'element-plus'
+import { ElAlert, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElSelect, ElOption, ElDatePicker, ElSwitch, ElTooltip } from 'element-plus'
 import { localConsoleKey } from '../../console/composables/useLocalAcquisitionConsole'
 import { type DeliverySettings, type ReportingBinding } from '../../services/factsDelivery'
 import { formatSampleJson } from '../../console/sampleDetails'

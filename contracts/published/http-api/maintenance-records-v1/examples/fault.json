@@ -2,5 +2,7 @@
   "equipmentCode": "FEED-01",
   "faultCode": "ENC-04",
   "faultName": "Encoder signal lost",
-  "occurredAt": "2026-11-30T10:01:00+08:00"
+  "lineCode": "LINE-01",
+  "occurredAt": "2026-11-30T10:01:00+08:00",
+  "taskNo": "TASK-001"
 }

@@ -1,4 +1,5 @@
 {
+  "formErrors": "Review the highlighted fields ({count})",
   "systemTitle": "AIIS ICS Architecture",
   "confirm": "Confirm",
   "cancel": "Cancel",

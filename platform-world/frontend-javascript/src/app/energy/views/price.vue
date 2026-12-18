@@ -108,7 +108,7 @@
       <template v-if="details">
         <section v-for="item in detailItems" :key="item.itemKey" class="dialog-section">
           <h3 class="dialog-section__title">{{ label(item) }}</h3>
-          <dl class="dialog-form-grid">
+          <dl class="dialog-form-grid pw-detail-fields">
             <div><dt>{{ tr('priceValue') }}</dt><dd>{{ displayPrice(item.value.price) }}</dd></div>
             <div><dt>{{ t('energy.price.operator') }}</dt><dd>{{ item.value.operator }}</dd></div>
             <div><dt>{{ t('energy.price.observedAt') }}</dt><dd>{{ item.value.observedAt ? businessDateTime(item.value.observedAt) : '—' }}</dd></div>

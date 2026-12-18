@@ -1,0 +1,52 @@
+{
+  "fields": [
+    {
+      "fieldKey": "operator",
+      "labelZh": "操作人",
+      "labelEn": "Operator",
+      "valueType": "string",
+      "required": false,
+      "enabled": true,
+      "sortOrder": 10,
+      "showInList": true,
+      "editableOnWeb": true,
+      "writableViaApi": true
+    },
+    {
+      "fieldKey": "faultCause",
+      "labelZh": "故障原因",
+      "labelEn": "Fault cause",
+      "valueType": "string",
+      "required": false,
+      "enabled": true,
+      "sortOrder": 20,
+      "showInList": true,
+      "editableOnWeb": true,
+      "writableViaApi": true
+    },
+    {
+      "fieldKey": "correctiveAction",
+      "labelZh": "处理措施",
+      "labelEn": "Corrective action",
+      "valueType": "string",
+      "required": false,
+      "enabled": true,
+      "sortOrder": 30,
+      "showInList": true,
+      "editableOnWeb": true,
+      "writableViaApi": true
+    },
+    {
+      "fieldKey": "handlingResult",
+      "labelZh": "处理结果",
+      "labelEn": "Outcome",
+      "valueType": "string",
+      "required": false,
+      "enabled": true,
+      "sortOrder": 40,
+      "showInList": true,
+      "editableOnWeb": true,
+      "writableViaApi": true
+    }
+  ]
+}

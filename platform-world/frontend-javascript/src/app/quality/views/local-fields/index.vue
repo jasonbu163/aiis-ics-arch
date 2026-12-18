@@ -51,21 +51,21 @@
       </div>
     </BaseCard>
 
-    <a-modal class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 24px))" :title="label(mode === 'new' ? 'add' : mode)" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="!saving && (dialog = false)" :after-close="restoreDialogFocus">
-      <a-alert v-if="saveError" class="field-feedback" type="error" :closable="false" role="alert" :message="saveError" />
-      <div v-if="conflicted" class="field-feedback">
-        <ActionButton :loading="loading" @click="reloadForConflict">{{ label('reloadConflict') }}</ActionButton>
-      </div>
-      <div v-if="review" class="field-feedback">
-        <p>{{ label('reviewConflict') }}</p>
-        <pre>{{ review }}</pre>
-      </div>
-      <a-form v-if="draft" id="quality-local-field-form" @submit.prevent="submit" layout="vertical">
-        <QualityFieldForm v-model="draft" :is-new="mode === 'new'" :readonly="mode === 'view'" :disabled="saving" />
+    <a-modal class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 24px))" :title="label(mode === 'new' ? 'add' : mode)" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="closeDialog" :after-close="restoreDialogFocus">
+      <a-form v-if="draft" ref="errorRoot" id="quality-local-field-form" @submit.prevent="submit" layout="vertical">
+        <QualityFieldForm v-model="draft" :is-new="mode === 'new'" :readonly="mode === 'view'" :disabled="saving" :error-field="errorField" :error-control="control" />
       </a-form>
       <template #footer>
+        <PwFormErrorSummary v-if="mode !== 'view'" :issues="issues" :message="saveError ? label(saveError) : ''" @locate="locate" />
+        <div v-if="conflicted" class="field-feedback">
+          <ActionButton :loading="loading" @click="reloadForConflict">{{ label('reloadConflict') }}</ActionButton>
+        </div>
+        <div v-if="review" class="field-feedback">
+          <p role="status">{{ label('reviewConflict') }}</p>
+          <pre tabindex="0">{{ review }}</pre>
+        </div>
         <div class="core-dialog-footer">
-          <ActionButton :disabled="saving" @click="dialog = false">{{ label(mode === 'view' ? 'close' : 'cancel') }}</ActionButton>
+          <ActionButton :disabled="saving" @click="closeDialog">{{ label(mode === 'view' ? 'close' : 'cancel') }}</ActionButton>
           <ActionButton v-if="mode !== 'view'" variant="primary" native-type="submit" form="quality-local-field-form"
             :disabled="conflicted || loading" :loading="saving">{{ label('save') }}</ActionButton>
         </div>
@@ -75,8 +75,10 @@
 </template>
 
 <script setup>
+import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
+import { usePwFormErrorFocus } from '@/components/common/usePwFormErrorFocus'
 import PwPagination from '@/components/common/PwPagination.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useTableActionColumn } from '@/components/common/useTableActionColumn'
 
 const { actionWidth, vMeasureAction } = useTableActionColumn()
@@ -98,6 +100,10 @@ const mode = ref('new')
 const draft = ref(null)
 const saving = ref(false)
 const saveError = ref('')
+const attempted = ref(false)
+const rejectedField = ref(null)
+let dialogGeneration = 0
+onBeforeUnmount(() => { dialogGeneration++ })
 const conflicted = ref(false)
 const review = ref('')
 const keywords = ref('')
@@ -168,7 +174,17 @@ function restoreDialogFocus() {
   if (target?.isConnected) target.focus({ preventScroll: true })
 }
 
+function closeDialog() {
+  if (!saving.value) {
+    dialogGeneration++
+    dialog.value = false
+  }
+}
+
 function open(action, field, event) {
+  dialogGeneration++
+  attempted.value = false
+  rejectedField.value = null
   dialogTrigger = event?.currentTarget ?? null
   mode.value = action
   draft.value = field ? { ...field, labels: { ...field.labels } } : {
@@ -182,40 +198,85 @@ function open(action, field, event) {
 }
 
 async function reloadForConflict() {
-  if (!await load()) return
+  const generation = dialogGeneration
+  if (!await load() || generation !== dialogGeneration) return
   const current = config.value.definitions.find(field => field.name === draft.value.name)
   review.value = current ? JSON.stringify(current, null, 2) : label('emptyValue')
   saveError.value = ''
   conflicted.value = false
 }
 
+const issues = computed(() => {
+  if (!attempted.value) return []
+  const name = draft.value.name.trim()
+  const duplicate = mode.value === 'new' && config.value.definitions.some(field => field.name === name)
+  const local = [
+    ['name', 'invalidName', !/^[a-z][A-Za-z0-9_]{0,63}$/.test(name)],
+    ['name', 'duplicate', duplicate],
+    ['labelZh', 'labelRequired', !draft.value.labels['zh-CN'].trim()],
+    ['labelEn', 'labelRequired', !draft.value.labels['en-US'].trim()]
+  ].filter(([, , invalid]) => invalid)
+    .map(([key, reason]) => ({ key, label: label(key), message: label(reason) }))
+  const rejected = rejectedField.value
+  if (rejected && draftValue(rejected.key) === rejected.value && !local.some(issue => issue.key === rejected.key)) {
+    local.push({ key: rejected.key, label: label(rejected.key), message: label('fieldRejected') })
+  }
+  return local
+})
+const draftValue = (key, entry = draft.value) => key === 'labelZh' ? entry.labels['zh-CN']
+  : key === 'labelEn' ? entry.labels['en-US'] : entry[key]
+
+function rejectedDefinition(details, rowIndex, submittedDraft) {
+  const prefix = `definitions.${rowIndex}.`
+  const path = details?.field
+  if (!path?.startsWith(prefix)) return null
+  const name = path.slice(prefix.length)
+  const key = name === 'labels.zh-CN' ? 'labelZh' : name === 'labels.en-US' ? 'labelEn' : name
+  if (!['name', 'type', 'labelZh', 'labelEn', 'linkText', 'unit', 'order'].includes(key)) return null
+  if (mode.value !== 'new' && ['name', 'type', 'unit'].includes(key)) return null
+  if (key === 'linkText' && draft.value.type !== 'link') return null
+  const value = draftValue(key, submittedDraft)
+  return Object.is(draftValue(key), value) ? { key, value } : null
+}
+const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
+
 async function submit() {
-  if (mode.value === 'view' || conflicted.value || saving.value || loading.value || !draft.value) return
+  if (!dialog.value || mode.value === 'view' || conflicted.value || saving.value || loading.value || !draft.value) return
+  const generation = dialogGeneration
   saveError.value = ''
-  const row = { ...draft.value, labels: { ...draft.value.labels } }
-  row.name = row.name.trim()
-  if (!/^[a-z][A-Za-z0-9_]{0,63}$/.test(row.name) || Object.values(row.labels).some(value => !value.trim())) {
-    saveError.value = label('invalidDefinition')
+  rejectedField.value = null
+  attempted.value = true
+  if (issues.value.length) {
+    await locate()
     return
   }
+  const submittedDraft = { ...draft.value, labels: { ...draft.value.labels } }
+  const row = { ...submittedDraft, name: submittedDraft.name.trim() }
   row.unit = row.unit?.trim() || null
   row.linkText = row.type === 'link' ? row.linkText?.trim() || null : null
   const definitions = config.value.definitions.slice()
   const index = definitions.findIndex(field => field.name === row.name)
-  if (mode.value === 'new' && index >= 0) {
-    saveError.value = label('duplicate')
-    return
-  }
   if (index < 0) definitions.push(row)
   else definitions[index] = row
   saving.value = true
   try {
-    config.value = await saveQualityFieldConfig({ revision: config.value.revision, definitions })
+    const result = await saveQualityFieldConfig({ revision: config.value.revision, definitions })
+    if (generation !== dialogGeneration) return
+    config.value = result
     dialog.value = false
   } catch (error) {
+    if (generation !== dialogGeneration) return
     const code = error.response?.data?.errorCode
     conflicted.value = ['quality.config_revision_conflict', 'quality.commit_unknown'].includes(code) || !error.response
-    saveError.value = label(conflicted.value ? 'conflict' : 'saveError')
+    const rejected = code === 'quality.invalid_request'
+      ? rejectedDefinition(error.response.data.details, index < 0 ? definitions.length - 1 : index, submittedDraft) : null
+    if (rejected) {
+      rejectedField.value = rejected
+      saving.value = false
+      await locate(rejected.key)
+    } else {
+      saveError.value = conflicted.value ? 'conflict' : 'saveError'
+    }
   } finally {
     saving.value = false
   }
@@ -233,7 +294,7 @@ onMounted(load)
 .filter-form :deep(.ant-select) { width: 100%; min-width: 0; }
 .filter-form :deep(.ant-form-item) { min-width: 0; margin: 0; }
 .field-feedback { margin-bottom: 12px; }
-.field-feedback pre { max-height: 180px; overflow: auto; white-space: pre-wrap; }
+.field-feedback pre { max-height: min(100px, 15dvh); overflow: auto; white-space: pre-wrap; }
 @container (max-width: 680px) {
   .filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filter-form > :first-child, .filter-actions { grid-column: 1 / -1; }

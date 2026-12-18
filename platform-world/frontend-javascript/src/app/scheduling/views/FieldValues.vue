@@ -12,7 +12,7 @@
       <a-input v-else :value="items[field.fieldKey]" :maxlength="2000" @update:value="update(field, $event)" />
     </a-form-item>
   </div>
-  <dl v-else class="dialog-form-grid schedule-details">
+  <dl v-else class="dialog-form-grid schedule-details pw-detail-fields">
     <div v-for="field in fields" :key="field.fieldKey" :class="{ 'schedule-field-full': field.multiline }">
       <dt>{{ fieldLabel(field, locale) }}</dt>
       <dd class="schedule-value">{{ display(items[field.fieldKey]) }}</dd>
@@ -39,5 +39,4 @@ const update = (field, value) => emit('update:items', { ...props.items, [field.f
 <style scoped>
 .schedule-field-full { grid-column: 1 / -1; }
 .schedule-details { margin: 0; }
-.schedule-details dt { color: var(--text-tertiary); }
 </style>

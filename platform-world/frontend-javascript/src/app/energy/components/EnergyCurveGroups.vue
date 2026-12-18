@@ -71,45 +71,47 @@
       </a-table>
     </ClientPaginatedTable>
 
-    <a-modal :title="tr(original ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 32px))" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
-      <a-form :disabled="saving" @submit.prevent="save" layout="vertical">
-        <a-alert v-if="formIssue" class="curve-form-issue" type="error" :closable="false" show-icon :message="tr(formIssue)" />
+    <a-modal :title="tr(original ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 32px))" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+      <a-form ref="errorRoot" :disabled="saving" @submit.prevent="save" layout="vertical">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('basic') }}</h3>
           <div class="dialog-form-grid curve-fields">
-            <a-form-item :label="tr('key')">
+            <a-form-item :label="tr('key')" v-bind="errorField('key')">
               <template #tooltip><EnergyFieldHelp :label="tr('key')" help-key="curve.key" /></template>
-              <a-input :aria-label="tr('key')" maxlength="64" :disabled="!!original" v-model:value="form.curveGroupKey" />
+              <a-input :aria-label="tr('key')" v-bind="control('key')" maxlength="64" :disabled="saving || !!original" v-model:value="form.curveGroupKey" />
             </a-form-item>
-            <a-form-item :label="tr('titleZh')">
+            <a-form-item :label="tr('titleZh')" v-bind="errorField('titleZh')">
               <template #tooltip><EnergyFieldHelp :label="tr('titleZh')" help-key="curve.titleZh" /></template>
-              <a-input :aria-label="tr('titleZh')" maxlength="128" v-model:value="form.titleZh" />
+              <a-input :aria-label="tr('titleZh')" v-bind="control('titleZh')" maxlength="128" v-model:value="form.titleZh" />
             </a-form-item>
             <a-form-item :label="tr('titleEn')">
               <template #tooltip><EnergyFieldHelp :label="tr('titleEn')" help-key="curve.titleEn" /></template>
-              <a-input :aria-label="tr('titleEn')" maxlength="128" v-model:value="form.titleEn" />
+              <a-input :aria-label="tr('titleEn')" v-bind="control('titleZh')" maxlength="128" v-model:value="form.titleEn" />
             </a-form-item>
           </div>
         </section>
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('dataRange') }}</h3>
           <div class="dialog-form-grid curve-fields">
-            <a-form-item :label="obs('group')" html-for="energy-curve-sampling-group">
+            <a-form-item :label="obs('group')" v-bind="errorField('group')" html-for="energy-curve-sampling-group">
               <template #tooltip><EnergyFieldHelp :label="obs('group')" help-key="curve.group" /></template>
-              <a-select id="energy-curve-sampling-group" @change="form.series = []" v-model:value="form.groupKey" show-search option-filter-prop="label">
+              <a-select id="energy-curve-sampling-group" v-pw-error-control="control('group')" @change="form.series = []" v-model:value="form.groupKey" show-search option-filter-prop="label">
                 <a-select-option v-for="group in formGroups" :key="group" :value="group" :label="groupLabel(group)">{{ groupLabel(group) }}</a-select-option>
               </a-select>
             </a-form-item>
           </div>
         </section>
         <section class="dialog-section">
-          <h3 class="dialog-section__title">{{ tr('series') }}</h3>
+          <div data-pw-error-target="series">
+            <h3 class="dialog-section__title" tabindex="-1" data-pw-error-heading v-bind="control('series')">{{ tr('series') }}</h3>
+            <p v-if="issueFor('series')" :id="errorId('series')" class="curve-inline-issue">{{ issueFor('series').message }}</p>
+          </div>
           <a-alert v-if="original && originalIssue" type="warning" show-icon :closable="false" class="curve-form-issue" :message="tr('repairConfig')" />
           <div class="series-editor">
-            <div v-for="(item, index) in form.series" :key="index" class="series-row">
-              <div class="series-control">
+            <div v-for="(item, index) in form.series" :key="rowKey(item)" class="series-row">
+              <div class="series-control" :data-pw-error-target="rowKey(item) + '-meter'">
                 <label class="series-label" :for="`energy-curve-meter-${index}`">{{ obs('meter') }}</label>
-                <a-select :id="`energy-curve-meter-${index}`" :placeholder="obs('meter')" :aria-label="obs('meter')" v-model:value="item.meterId"
+                <a-select :id="`energy-curve-meter-${index}`" v-pw-error-control="control(rowKey(item) + '-meter')" :placeholder="obs('meter')" :aria-label="obs('meter')" v-model:value="item.meterId"
                   @change="item.metricKey = ''" show-search option-filter-prop="label">
                   <a-select-option v-if="item.meterId && !formMeters.includes(item.meterId)" :value="item.meterId" disabled>
                     {{ meterLabel(item.meterId) }}
@@ -117,15 +119,17 @@
                   <a-select-option v-for="id in formMeters" :key="id" :value="id" :label="meterLabel(id)">{{ meterLabel(id) }}</a-select-option>
                 </a-select>
                 <EnergyFieldHelp class="series-help" :label="obs('meter')" help-key="curve.series.meter" />
+                <span v-if="issueFor(rowKey(item) + '-meter')" :id="errorId(rowKey(item) + '-meter')" class="curve-inline-issue">{{ issueFor(rowKey(item) + '-meter').message }}</span>
               </div>
-              <div class="series-control">
+              <div class="series-control" :data-pw-error-target="rowKey(item) + '-metric'">
                 <label class="series-label" :for="`energy-curve-metric-${index}`">{{ obs('metric') }}</label>
-                <a-select :id="`energy-curve-metric-${index}`" :placeholder="obs('selectMetric')" :aria-label="obs('metric')" :disabled="!item.meterId" v-model:value="item.metricKey" show-search option-filter-prop="label">
+                <a-select :id="`energy-curve-metric-${index}`" v-pw-error-control="control(rowKey(item) + '-metric')" :placeholder="obs('selectMetric')" :aria-label="obs('metric')" :disabled="saving || !item.meterId" v-model:value="item.metricKey" show-search option-filter-prop="label">
                   <a-select-option v-if="item.metricKey && !formMetrics(item.meterId).some(metric => metric.metricKey === item.metricKey)"
                     :value="item.metricKey" disabled>{{ item.metricKey }}</a-select-option>
                   <a-select-option v-for="metric in formMetrics(item.meterId)" :key="metric.metricKey" :value="metric.metricKey" :label="obs('metricOptionLabel', { name: name(metric), key: metric.metricKey })">{{ obs('metricOptionLabel', { name: name(metric), key: metric.metricKey }) }}</a-select-option>
                 </a-select>
                 <EnergyFieldHelp class="series-help" :label="obs('metric')" help-key="curve.series.metric" />
+                <span v-if="issueFor(rowKey(item) + '-metric')" :id="errorId(rowKey(item) + '-metric')" class="curve-inline-issue">{{ issueFor(rowKey(item) + '-metric').message }}</span>
               </div>
               <div class="series-control series-control--style">
                 <label class="series-label" :for="`energy-curve-lineStyle-${index}`">{{ tr('lineStyle') }}</label>
@@ -140,13 +144,13 @@
                 <EnergyFieldHelp class="series-help series-help--switch" :label="tr('seriesEnabled')" help-key="curve.series.enabled" />
               </div>
               <div class="table-actions">
-                <ActionButton size="small" :disabled="index === 0" @click="moveSeries(index, -1)">{{ tr('up') }}</ActionButton>
-                <ActionButton size="small" :disabled="index === form.series.length - 1" @click="moveSeries(index, 1)">{{ tr('down') }}</ActionButton>
-                <ActionButton size="small" @click="form.series.splice(index, 1)">{{ tr('remove') }}</ActionButton>
+                <ActionButton size="small" :disabled="saving || index === 0" @click="moveSeries(index, -1)">{{ tr('up') }}</ActionButton>
+                <ActionButton size="small" :disabled="saving || index === form.series.length - 1" @click="moveSeries(index, 1)">{{ tr('down') }}</ActionButton>
+                <ActionButton size="small" :disabled="saving" @click="form.series.splice(index, 1)">{{ tr('remove') }}</ActionButton>
               </div>
             </div>
             <div>
-              <ActionButton size="small" :disabled="!formMeters.length"
+              <ActionButton size="small" :disabled="saving || !formMeters.length"
                 @click="form.series.push({ meterId: formMeters.length === 1 ? formMeters[0] : '', metricKey: '', enabled: true, lineStyle: 'solid' })">{{ tr('addSeries') }}</ActionButton>
             </div>
           </div>
@@ -154,9 +158,9 @@
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('display') }}</h3>
           <div class="dialog-form-grid curve-fields">
-            <a-form-item :label="tr('sortOrder')">
+            <a-form-item :label="tr('sortOrder')" v-bind="errorField('sortOrder')">
               <template #tooltip><EnergyFieldHelp :label="tr('sortOrder')" help-key="curve.sortOrder" /></template>
-              <a-input-number :aria-label="tr('sortOrder')" :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
+              <a-input-number :aria-label="tr('sortOrder')" v-bind="control('sortOrder')" :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
             </a-form-item>
             <a-form-item :label="obs('enabled')">
               <template #tooltip><EnergyFieldHelp :label="obs('enabled')" help-key="curve.enabled" /></template>
@@ -166,6 +170,7 @@
         </section>
       </a-form>
       <template #footer>
+        <PwFormErrorSummary :issues="issues" :message="formIssue ? tr(formIssue) : ''" @locate="locate" />
         <div class="core-dialog-footer">
           <ActionButton :disabled="saving" @click="dialog = false">{{ obs('cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="saving" @click="save">{{ obs('save') }}</ActionButton>
@@ -178,7 +183,7 @@
 <script setup>
 import EnergyFieldHelp from './EnergyFieldHelp.vue'
 import { useDialogReturnFocus } from '@/components/common/pwFeedback'
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ActionButton from '@/components/common/ActionButton.vue'
 import { useTableActionColumn } from '@/components/common/useTableActionColumn'
@@ -189,10 +194,12 @@ import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
 import { createEnergyCurveGroup, energyConfigs, energyCurveGroups, energyMeters, energySamplingGroups, updateEnergyCurveGroup } from '../api/observations'
-import { bindingKey, curveIssue, curveTitle } from './energyCurveGroups'
+import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
+import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
+import { bindingKey, curveIssue, curveIssues, curveTitle } from './energyCurveGroups'
 
 const { t, locale } = useI18n()
-const tr = key => t(`energy.curves.${key}`)
+const tr = (key, params) => t(`energy.curves.${key}`, params || {})
 const obs = (key, params) => t(`energy.observation.${key}`, params || {})
 const name = item => (locale.value.startsWith('en') ? item.nameEn || item.nameZh : item.nameZh || item.nameEn) || item.meterId
 const columnsDefinitions = {
@@ -215,6 +222,16 @@ function groupLabel(key) {
 const loading = ref(true), loadError = ref(false), saving = ref(false), dialog = ref(false)
 const focus = useDialogReturnFocus(() => dialog.value)
 const form = reactive({}), original = ref(null), formIssue = ref('')
+const attempted = ref(false)
+const groupRejection = ref('')
+const seriesRejection = ref('')
+watch(() => form.series, () => { seriesRejection.value = '' }, { deep: true })
+const rowKeys = new WeakMap()
+let nextRowKey = 0
+function rowKey(item) {
+  if (!rowKeys.has(item)) rowKeys.set(item, `series-${++nextRowKey}`)
+  return rowKeys.get(item)
+}
 const meterLabel = id => {
   const label = name(meters.value.find(meter => meter.meterId === id) || { meterId: id })
   return label === id ? id : obs('metricOptionLabel', { name: label, key: id })
@@ -298,6 +315,9 @@ function open(row, event) {
   focus.capture(event?.currentTarget)
   original.value = row || null
   formIssue.value = ''
+  attempted.value = false
+  groupRejection.value = ''
+  seriesRejection.value = ''
   Object.assign(form, row ? { ...row, series: row.series.map(item => ({ ...item })) } : {
     curveGroupKey: '', titleZh: '', titleEn: '', groupKey: formGroups.value[0] || '', sortOrder: 0, enabled: true, series: []
   })
@@ -310,12 +330,45 @@ function moveSeries(index, offset) {
 function beforeClose(done) {
   if (!saving.value) done()
 }
+const issues = computed(() => {
+  if (!attempted.value) return []
+  const found = new Map()
+  const fail = (key, name, reason) => {
+    const previous = found.get(key)
+    const message = tr(reason)
+    found.set(key, { key, label: name, message: previous ? previous.message + ' · ' + message : message })
+  }
+  if (!form.curveGroupKey) fail('key', tr('key'), 'keyRequired')
+  if (!form.titleZh.trim() && !form.titleEn.trim()) fail('titleZh', tr('titleZh') + ' / ' + tr('titleEn'), 'missingTitle')
+  if (!form.groupKey) fail('group', obs('group'), 'groupRequired')
+  else if (form.groupKey === groupRejection.value) fail('group', obs('group'), 'samplingGroupUnavailable')
+  const problems = curveIssues(form.series, formDefinitions.value)
+  if (problems.some(problem => problem.reason === 'requiresEnabled')) fail('series', tr('series'), 'requiresEnabled')
+  if (seriesRejection.value) fail('series', tr('series'), seriesRejection.value)
+  form.series.forEach((item, index) => {
+    for (const { reason } of problems.filter(problem => problem.index === index)) {
+      const control = item.meterId ? 'metric' : 'meter'
+      fail(rowKey(item) + '-' + control, tr('seriesRow', { row: index + 1, field: obs(control) }), reason)
+    }
+  })
+  if (!Number.isSafeInteger(form.sortOrder)) fail('sortOrder', tr('sortOrder'), 'orderRequired')
+  return [...found.values()]
+})
+const issueFor = key => issues.value.find(issue => issue.key === key)
+const { errorRoot, errorId, field: errorField, control, locate } = usePwFormErrorFocus(issues)
+
 async function save() {
   if (saving.value || !dialog.value) return
-  formIssue.value = !form.curveGroupKey || !form.groupKey || !Number.isSafeInteger(form.sortOrder) ? 'invalidFields' :
-    !form.titleZh.trim() && !form.titleEn.trim() ? 'missingTitle' : curveIssue(form.series, formDefinitions.value)
-  if (formIssue.value) return
+  formIssue.value = ''
+  groupRejection.value = ''
+  seriesRejection.value = ''
+  attempted.value = true
+  if (issues.value.length) {
+    await locate()
+    return
+  }
   const { curveGroupKey, ...payload } = form
+  const submittedSeries = JSON.stringify(payload.series)
   saving.value = true
   try {
     if (original.value) {
@@ -333,12 +386,24 @@ async function save() {
     if (!alive) return
     const reason = error.response?.data?.errorCode
     if (reason === 'equipment_observation.configuration_conflict') formIssue.value = 'conflict'
-    else if (reason === 'equipment_observation.sampling_group_unavailable') formIssue.value = 'samplingGroupUnavailable'
-    else if (reason === 'equipment_observation.curve_units') formIssue.value = 'mixedUnits'
-    else if (reason === 'equipment_observation.curve_measurement_modes') formIssue.value = 'mixedModes'
-    else if (reason === 'equipment_observation.curve_items') formIssue.value = 'invalidMetrics'
-    else if (reason === 'equipment_observation.invalid_request') formIssue.value = 'invalidFields'
-    else formIssue.value = 'saveFailed'
+    else if (reason === 'equipment_observation.sampling_group_unavailable' && form.groupKey === payload.groupKey) {
+      groupRejection.value = payload.groupKey
+      saving.value = false
+      await locate('group')
+    } else {
+      const seriesCodes = {
+        'equipment_observation.curve_units': 'mixedUnits',
+        'equipment_observation.curve_measurement_modes': 'mixedModes',
+        'equipment_observation.curve_items': 'invalidMetrics'
+      }
+      if (Object.hasOwn(seriesCodes, reason) && submittedSeries === JSON.stringify(form.series)) {
+        seriesRejection.value = seriesCodes[reason]
+        saving.value = false
+        await locate('series')
+      } else {
+        formIssue.value = reason === 'equipment_observation.invalid_request' ? 'invalidFields' : 'saveFailed'
+      }
+    }
   } finally {
     saving.value = false
   }
@@ -348,6 +413,11 @@ onBeforeUnmount(() => { alive = false; generation++ })
 </script>
 
 <style scoped>
+.curve-inline-issue {
+  color: color-mix(in srgb, var(--danger) 78%, var(--text-primary));
+  overflow-wrap: anywhere;
+}
+.series-control .curve-inline-issue { grid-column: 1 / -1; }
 .curve-filters {
   display: flex;
   flex-wrap: wrap;

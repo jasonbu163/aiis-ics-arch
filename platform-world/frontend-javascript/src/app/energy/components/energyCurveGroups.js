@@ -7,16 +7,39 @@ export const bindingKey = item => JSON.stringify([item.meterId, item.metricKey])
 export const targetKey = item => JSON.stringify([item.meterId, item.groupKey])
 
 export function curveIssue(series, definitions) {
+  return curveIssues(series, definitions)[0]?.reason ?? ''
+}
+
+// 保留曲线失败码优先级，同时提供编辑器所需的行及控件。
+export function curveIssues(series, definitions) {
+  const issues = []
+  if (!series.some(item => item.enabled)) issues.push({ reason: 'requiresEnabled' })
   const keys = series.map(bindingKey)
-  const enabled = series.filter(item => item.enabled)
-  if (!enabled.length) return 'requiresEnabled'
-  if (new Set(keys).size !== keys.length) return 'duplicateMetric'
+  const seen = new Set()
   const byKey = new Map(definitions.map(item => [bindingKey(item), item]))
-  if (keys.some(key => byKey.get(key)?.valueType !== 'number')) return 'invalidMetrics'
-  const metrics = enabled.map(item => byKey.get(bindingKey(item)))
-  const kinds = new Set(metrics.map(({ quantityKey, unit }) => JSON.stringify([quantityKey, unit || ''])))
-  if (kinds.size > 1) return 'mixedUnits'
-  if (new Set(series.map(item => item.meterId)).size > 1 &&
-      new Set(metrics.map(item => item.measurementMode)).size > 1) return 'mixedModes'
-  return ''
+  const duplicate = [], unavailable = [], metrics = []
+  series.forEach((item, index) => {
+    const key = keys[index]
+    const definition = byKey.get(key)
+    if (seen.has(key)) duplicate.push({ reason: 'duplicateMetric', index })
+    seen.add(key)
+    if (definition?.valueType !== 'number') unavailable.push({ reason: 'invalidMetrics', index })
+    else if (item.enabled) metrics.push({ index, definition })
+  })
+  issues.push(...duplicate, ...unavailable)
+  const first = metrics[0]?.definition
+  const multipleMeters = new Set(series.map(item => item.meterId)).size > 1
+  if (!unavailable.length && first) {
+    for (const { index, definition } of metrics.slice(1)) {
+      if (definition.quantityKey !== first.quantityKey || (definition.unit || '') !== (first.unit || '')) {
+        issues.push({ reason: 'mixedUnits', index })
+      }
+    }
+    if (multipleMeters) {
+      for (const { index, definition } of metrics.slice(1)) {
+        if (definition.measurementMode !== first.measurementMode) issues.push({ reason: 'mixedModes', index })
+      }
+    }
+  }
+  return issues
 }

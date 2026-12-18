@@ -311,6 +311,7 @@ test('actual source preserves Core route identity, shell locales and default-dis
     ['MaintenanceFaults', 'maintenance/faults', 'maintenance.fault'],
     ['MaintenanceLog', 'maintenance/log', 'maintenance.log'],
     ['MaintenanceFields', 'maintenance/fields', 'maintenance.fields'],
+    ['MaintenanceTypes', 'maintenance/types', 'maintenance.types'],
     ['SystemUser', 'system/user', 'system.user']
   ])
   assert.equal(registry.modules.find(module => module.name === 'aiis_demo').enabled, false)
@@ -368,7 +369,8 @@ test('adapted modules retain order, owned bilingual titles and current visible l
     ['auxiliary.stop', 'maintenance.stop', 10, 'VideoPause'],
     ['maintenance.fault', 'maintenance.fault', 20, 'Warning'],
     ['maintenance.log', 'maintenance.log.title', 30, 'Document'],
-    ['maintenance.fields', 'maintenance.fields', 40, 'Setting']
+    ['maintenance.fields', 'maintenance.fields', 40, 'Setting'],
+    ['maintenance.types', 'maintenance.types.title', 50, 'Setting']
   ]
   const menu = accessibleNavigation(registry, admin)
   assert.deepEqual(menu.map(group => group.name), registry.activeModuleNames.filter(name => name !== 'auxiliary'))

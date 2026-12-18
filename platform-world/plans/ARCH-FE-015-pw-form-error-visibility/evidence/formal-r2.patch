@@ -1,0 +1,2538 @@
+diff --git a/platform-world/frontend-javascript/src/app/energy/components/EnergyAdmin.vue b/platform-world/frontend-javascript/src/app/energy/components/EnergyAdmin.vue
+index ed69b40..a74fb9e 100644
+--- a/platform-world/frontend-javascript/src/app/energy/components/EnergyAdmin.vue
++++ b/platform-world/frontend-javascript/src/app/energy/components/EnergyAdmin.vue
+@@ -105,28 +105,28 @@
+       </div></div></template></a-table-column>
+     </a-table>
+     <PwPagination v-if="!isConfig && !failed" :current-page="page" :page-size="pageSize" :disabled="saving || loading" :page-sizes="[10, 20, 50, 100]" :total="total" @update:current-page="changePage" @update:page-size="changePageSize" :show-size-changer="true" :show-quick-jumper="false" />
+-    <a-modal :title="tr(isConfig ? (editing ? 'edit' : 'add') : 'detail')" class="standard-form-dialog compact-form-dialog" width="min(680px, 94vw)" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+-      <a-form v-if="kind === 'config'" class="dialog-form-grid" layout="vertical">
+-        <a-form-item :label="t('energy.observation.meter')">
++    <a-modal :title="tr(isConfig ? (editing ? 'edit' : 'add') : 'detail')" class="standard-form-dialog compact-form-dialog" width="min(680px, 94vw)" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
++      <a-form v-if="kind === 'config'" ref="errorRoot" :disabled="saving" class="dialog-form-grid" layout="vertical">
++        <a-form-item :label="t('energy.observation.meter')" v-bind="errorField('meterId')">
+           <template #tooltip><EnergyFieldHelp :label="t('energy.observation.meter')" help-key="metric.meter" /></template>
+-          <a-select :disabled="editing" :placeholder="t('energy.observation.selectMeter')" v-model:value="form.meterId">
++          <a-select :disabled="saving || editing" :placeholder="t('energy.observation.selectMeter')" v-model:value="form.meterId" v-pw-error-control="control('meterId')">
+             <a-select-option v-for="item in meters" :key="item.meterId" :value="item.meterId">{{ meterLabel(item.meterId) }}</a-select-option>
+           </a-select>
+         </a-form-item>
+-        <a-form-item :label="tr('group')">
++        <a-form-item :label="tr('group')" v-bind="errorField('groupKey')">
+           <template #tooltip><EnergyFieldHelp :label="tr('group')" help-key="metric.group" /></template>
+           <a-input v-if="editing" disabled :value="groupLabel(form.groupKey)" />
+-          <a-select v-else v-model:value="form.groupKey" show-search option-filter-prop="label">
++          <a-select v-else v-model:value="form.groupKey" v-pw-error-control="control('groupKey')" show-search option-filter-prop="label">
+             <a-select-option v-for="item in enabledGroups" :key="item.groupKey" :value="item.groupKey" :label="groupLabel(item.groupKey)">{{ groupLabel(item.groupKey) }}</a-select-option>
+           </a-select>
+         </a-form-item>
+-        <a-form-item :label="t('energy.observation.key')">
++        <a-form-item :label="t('energy.observation.key')" v-bind="errorField('metricKey')">
+           <template #tooltip><EnergyFieldHelp :label="t('energy.observation.key')" help-key="metric.key" /></template>
+-          <a-input :disabled="editing" v-model:value="form.metricKey" />
++          <a-input :disabled="saving || editing" v-model:value="form.metricKey" v-bind="control('metricKey')" />
+         </a-form-item>
+-        <a-form-item :label="t('energy.observation.slot')">
++        <a-form-item :label="t('energy.observation.slot')" v-bind="errorField('slotNo')">
+           <template #tooltip><EnergyFieldHelp :label="t('energy.observation.slot')" help-key="metric.slot" /></template>
+-          <a-input-number :min="1" :max="100" :disabled="editing && !!form.firstUsedAt" v-model:value="form.slotNo" />
++          <a-input-number :min="1" :max="100" :disabled="saving || (editing && !!form.firstUsedAt)" v-model:value="form.slotNo" v-bind="control('slotNo')" />
+         </a-form-item>
+         <a-form-item :label="t('energy.observation.nameZh')">
+           <template #tooltip><EnergyFieldHelp :label="t('energy.observation.nameZh')" help-key="metric.nameZh" /></template>
+@@ -198,7 +198,7 @@
+       </section>
+       <section v-if="!isConfig" class="dialog-section">
+         <h3 class="dialog-section__title">{{ tr('managementRecord') }}</h3>
+-        <a-form class="dialog-form-grid" layout="vertical">
++        <a-form :disabled="saving" class="dialog-form-grid" layout="vertical">
+           <a-form-item :label="t('energy.observation.remark')"><a-textarea v-model:value="form.remark" /></a-form-item>
+           <a-form-item :label="t('energy.observation.reviewMark')"><a-select v-model:value="form.reviewMark" allow-clear>
+             <a-select-option value="abnormal">{{ t('energy.observation.abnormal') }}</a-select-option><a-select-option value="reviewed">{{ t('energy.observation.reviewed') }}</a-select-option>
+@@ -206,6 +206,7 @@
+         </a-form>
+       </section>
+       <template #footer>
++        <PwFormErrorSummary :issues="issues" :message="saveError ? tr(saveError) : ''" @locate="locate" />
+         <div class="core-dialog-footer">
+           <ActionButton :disabled="saving" @click="dialog = false">{{ t('energy.observation.cancel') }}</ActionButton>
+           <ActionButton variant="primary" :loading="saving" :disabled="isConfig && (!form.meterId || !form.groupKey)" @click="save">{{ t('energy.observation.save') }}</ActionButton>
+@@ -217,6 +218,8 @@
+ <script setup>
+ import EnergyFieldHelp from './EnergyFieldHelp.vue'
+ import { useDialogReturnFocus } from '@/components/common/pwFeedback'
++import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
++import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
+ import PwPagination from '@/components/common/PwPagination.vue'
+ import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+@@ -331,10 +334,25 @@ function metricValue(row, field) {
+ }
+ function qualityLabel(value) { return t({ good: 'energy.observation.qualityGood', bad: 'energy.observation.qualityBad', unknown: 'energy.observation.qualityUnknown' }[value] || 'energy.observation.qualityUnknown') }
+ function assign(value) { for (const key of Object.keys(form)) delete form[key]; Object.assign(form, value) }
++const saveError = ref('')
++const rejectedConfig = ref(null)
++const issues = computed(() => {
++  if (!isConfig) return []
++  const result = []
++  const fail = (key, name, reason) => result.push({ key, label: tr(name), message: tr(reason) })
++  if (!metersById.value.has(editTarget?.meterId ?? form.meterId)) fail('meterId', 'meter', 'selectMeter')
++  if (!form.groupKey) fail('groupKey', 'group', 'selectGroup')
++  const rejected = rejectedConfig.value
++  if (rejected && form[rejected.key] === rejected.value) fail(rejected.key, rejected.name, rejected.reason)
++  return result
++})
++const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
+ function openConfig(row, event) {
+   if (!meters.value.length || failed.value || loadedSelection !== selection() || saving.value ||
+       (row && (!filteredConfigs.value.includes(row) || !metersById.value.has(row.meterId)))) return
+   focus.capture(event?.currentTarget)
++  saveError.value = ''
++  rejectedConfig.value = null
+   editing.value = !!row
+   editSelection = selection()
+   editTarget = row ? { meterId: row.meterId, groupKey: row.groupKey, metricKey: row.metricKey } : null
+@@ -367,6 +385,7 @@ function changePageSize(size) {
+ function openSample(row, event) {
+   if (loadedSelection !== selection() || saving.value || !samples.value.includes(row)) return
+   focus.capture(event?.currentTarget)
++  saveError.value = ''
+   sampleDetail.value = row
+   editSelection = selection(); editTarget = { id: row.id }
+   assign({ id: row.id, remark: row.remark || '', reviewMark: row.reviewMark || '' }); dialog.value = true
+@@ -429,6 +448,9 @@ function beforeClose(done) { if (!saving.value) done() }
+ async function save() {
+   if (!dialog.value || saving.value || !editSelection || editSelection !== selection()) return
+   if (isConfig && !metersById.value.has(editTarget?.meterId ?? form.meterId)) return
++  saveError.value = ''
++  rejectedConfig.value = null
++  const submittedGroup = form.groupKey
+   const selected = editSelection, target = editTarget, isEditing = editing.value, request = generation
+   saving.value = true
+   try {
+@@ -444,10 +466,17 @@ async function save() {
+       await (isConfig ? loadConfig(false) : load(false))
+       if (alive && selection() === selected) dialog.value = false
+     }
+-  } catch {
+-    if (editSelection === selected && selection() === selected && (!isConfig || request === generation)) failed.value = true
+-  }
+-  finally { saving.value = false }
++  } catch (error) {
++    if (!alive || !dialog.value || editSelection !== selected || selection() !== selected || request !== generation) return
++    const code = error.response?.data?.errorCode
++    if (isConfig && !isEditing && form.groupKey === submittedGroup && code === 'equipment_observation.sampling_group_unavailable') {
++      rejectedConfig.value = { key: 'groupKey', name: 'group', reason: 'samplingGroupUnavailable', value: submittedGroup }
++      saving.value = false
++      await locate('groupKey')
++    } else {
++      saveError.value = code === 'equipment_observation.configuration_conflict' ? 'configSaveConflict' : 'saveFailed'
++    }
++  } finally { saving.value = false }
+ }
+ if (isConfig) {
+   onMounted(loadConfig)
+diff --git a/platform-world/frontend-javascript/src/app/energy/components/EnergyCurveGroups.vue b/platform-world/frontend-javascript/src/app/energy/components/EnergyCurveGroups.vue
+index 380c3c8..cf65106 100644
+--- a/platform-world/frontend-javascript/src/app/energy/components/EnergyCurveGroups.vue
++++ b/platform-world/frontend-javascript/src/app/energy/components/EnergyCurveGroups.vue
+@@ -71,45 +71,47 @@
+       </a-table>
+     </ClientPaginatedTable>
+ 
+-    <a-modal :title="tr(original ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 32px))" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+-      <a-form :disabled="saving" @submit.prevent="save" layout="vertical">
+-        <a-alert v-if="formIssue" class="curve-form-issue" type="error" :closable="false" show-icon :message="tr(formIssue)" />
++    <a-modal :title="tr(original ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 32px))" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
++      <a-form ref="errorRoot" :disabled="saving" @submit.prevent="save" layout="vertical">
+         <section class="dialog-section">
+           <h3 class="dialog-section__title">{{ tr('basic') }}</h3>
+           <div class="dialog-form-grid curve-fields">
+-            <a-form-item :label="tr('key')">
++            <a-form-item :label="tr('key')" v-bind="errorField('key')">
+               <template #tooltip><EnergyFieldHelp :label="tr('key')" help-key="curve.key" /></template>
+-              <a-input :aria-label="tr('key')" maxlength="64" :disabled="!!original" v-model:value="form.curveGroupKey" />
++              <a-input :aria-label="tr('key')" v-bind="control('key')" maxlength="64" :disabled="saving || !!original" v-model:value="form.curveGroupKey" />
+             </a-form-item>
+-            <a-form-item :label="tr('titleZh')">
++            <a-form-item :label="tr('titleZh')" v-bind="errorField('titleZh')">
+               <template #tooltip><EnergyFieldHelp :label="tr('titleZh')" help-key="curve.titleZh" /></template>
+-              <a-input :aria-label="tr('titleZh')" maxlength="128" v-model:value="form.titleZh" />
++              <a-input :aria-label="tr('titleZh')" v-bind="control('titleZh')" maxlength="128" v-model:value="form.titleZh" />
+             </a-form-item>
+             <a-form-item :label="tr('titleEn')">
+               <template #tooltip><EnergyFieldHelp :label="tr('titleEn')" help-key="curve.titleEn" /></template>
+-              <a-input :aria-label="tr('titleEn')" maxlength="128" v-model:value="form.titleEn" />
++              <a-input :aria-label="tr('titleEn')" v-bind="control('titleZh')" maxlength="128" v-model:value="form.titleEn" />
+             </a-form-item>
+           </div>
+         </section>
+         <section class="dialog-section">
+           <h3 class="dialog-section__title">{{ tr('dataRange') }}</h3>
+           <div class="dialog-form-grid curve-fields">
+-            <a-form-item :label="obs('group')" html-for="energy-curve-sampling-group">
++            <a-form-item :label="obs('group')" v-bind="errorField('group')" html-for="energy-curve-sampling-group">
+               <template #tooltip><EnergyFieldHelp :label="obs('group')" help-key="curve.group" /></template>
+-              <a-select id="energy-curve-sampling-group" @change="form.series = []" v-model:value="form.groupKey" show-search option-filter-prop="label">
++              <a-select id="energy-curve-sampling-group" v-pw-error-control="control('group')" @change="form.series = []" v-model:value="form.groupKey" show-search option-filter-prop="label">
+                 <a-select-option v-for="group in formGroups" :key="group" :value="group" :label="groupLabel(group)">{{ groupLabel(group) }}</a-select-option>
+               </a-select>
+             </a-form-item>
+           </div>
+         </section>
+         <section class="dialog-section">
+-          <h3 class="dialog-section__title">{{ tr('series') }}</h3>
++          <div data-pw-error-target="series">
++            <h3 class="dialog-section__title" tabindex="-1" data-pw-error-heading v-bind="control('series')">{{ tr('series') }}</h3>
++            <p v-if="issueFor('series')" :id="errorId('series')" class="curve-inline-issue">{{ issueFor('series').message }}</p>
++          </div>
+           <a-alert v-if="original && originalIssue" type="warning" show-icon :closable="false" class="curve-form-issue" :message="tr('repairConfig')" />
+           <div class="series-editor">
+-            <div v-for="(item, index) in form.series" :key="index" class="series-row">
+-              <div class="series-control">
++            <div v-for="(item, index) in form.series" :key="rowKey(item)" class="series-row">
++              <div class="series-control" :data-pw-error-target="rowKey(item) + '-meter'">
+                 <label class="series-label" :for="`energy-curve-meter-${index}`">{{ obs('meter') }}</label>
+-                <a-select :id="`energy-curve-meter-${index}`" :placeholder="obs('meter')" :aria-label="obs('meter')" v-model:value="item.meterId"
++                <a-select :id="`energy-curve-meter-${index}`" v-pw-error-control="control(rowKey(item) + '-meter')" :placeholder="obs('meter')" :aria-label="obs('meter')" v-model:value="item.meterId"
+                   @change="item.metricKey = ''" show-search option-filter-prop="label">
+                   <a-select-option v-if="item.meterId && !formMeters.includes(item.meterId)" :value="item.meterId" disabled>
+                     {{ meterLabel(item.meterId) }}
+@@ -117,15 +119,17 @@
+                   <a-select-option v-for="id in formMeters" :key="id" :value="id" :label="meterLabel(id)">{{ meterLabel(id) }}</a-select-option>
+                 </a-select>
+                 <EnergyFieldHelp class="series-help" :label="obs('meter')" help-key="curve.series.meter" />
++                <span v-if="issueFor(rowKey(item) + '-meter')" :id="errorId(rowKey(item) + '-meter')" class="curve-inline-issue">{{ issueFor(rowKey(item) + '-meter').message }}</span>
+               </div>
+-              <div class="series-control">
++              <div class="series-control" :data-pw-error-target="rowKey(item) + '-metric'">
+                 <label class="series-label" :for="`energy-curve-metric-${index}`">{{ obs('metric') }}</label>
+-                <a-select :id="`energy-curve-metric-${index}`" :placeholder="obs('selectMetric')" :aria-label="obs('metric')" :disabled="!item.meterId" v-model:value="item.metricKey" show-search option-filter-prop="label">
++                <a-select :id="`energy-curve-metric-${index}`" v-pw-error-control="control(rowKey(item) + '-metric')" :placeholder="obs('selectMetric')" :aria-label="obs('metric')" :disabled="saving || !item.meterId" v-model:value="item.metricKey" show-search option-filter-prop="label">
+                   <a-select-option v-if="item.metricKey && !formMetrics(item.meterId).some(metric => metric.metricKey === item.metricKey)"
+                     :value="item.metricKey" disabled>{{ item.metricKey }}</a-select-option>
+                   <a-select-option v-for="metric in formMetrics(item.meterId)" :key="metric.metricKey" :value="metric.metricKey" :label="obs('metricOptionLabel', { name: name(metric), key: metric.metricKey })">{{ obs('metricOptionLabel', { name: name(metric), key: metric.metricKey }) }}</a-select-option>
+                 </a-select>
+                 <EnergyFieldHelp class="series-help" :label="obs('metric')" help-key="curve.series.metric" />
++                <span v-if="issueFor(rowKey(item) + '-metric')" :id="errorId(rowKey(item) + '-metric')" class="curve-inline-issue">{{ issueFor(rowKey(item) + '-metric').message }}</span>
+               </div>
+               <div class="series-control series-control--style">
+                 <label class="series-label" :for="`energy-curve-lineStyle-${index}`">{{ tr('lineStyle') }}</label>
+@@ -140,13 +144,13 @@
+                 <EnergyFieldHelp class="series-help series-help--switch" :label="tr('seriesEnabled')" help-key="curve.series.enabled" />
+               </div>
+               <div class="table-actions">
+-                <ActionButton size="small" :disabled="index === 0" @click="moveSeries(index, -1)">{{ tr('up') }}</ActionButton>
+-                <ActionButton size="small" :disabled="index === form.series.length - 1" @click="moveSeries(index, 1)">{{ tr('down') }}</ActionButton>
+-                <ActionButton size="small" @click="form.series.splice(index, 1)">{{ tr('remove') }}</ActionButton>
++                <ActionButton size="small" :disabled="saving || index === 0" @click="moveSeries(index, -1)">{{ tr('up') }}</ActionButton>
++                <ActionButton size="small" :disabled="saving || index === form.series.length - 1" @click="moveSeries(index, 1)">{{ tr('down') }}</ActionButton>
++                <ActionButton size="small" :disabled="saving" @click="form.series.splice(index, 1)">{{ tr('remove') }}</ActionButton>
+               </div>
+             </div>
+             <div>
+-              <ActionButton size="small" :disabled="!formMeters.length"
++              <ActionButton size="small" :disabled="saving || !formMeters.length"
+                 @click="form.series.push({ meterId: formMeters.length === 1 ? formMeters[0] : '', metricKey: '', enabled: true, lineStyle: 'solid' })">{{ tr('addSeries') }}</ActionButton>
+             </div>
+           </div>
+@@ -154,9 +158,9 @@
+         <section class="dialog-section">
+           <h3 class="dialog-section__title">{{ tr('display') }}</h3>
+           <div class="dialog-form-grid curve-fields">
+-            <a-form-item :label="tr('sortOrder')">
++            <a-form-item :label="tr('sortOrder')" v-bind="errorField('sortOrder')">
+               <template #tooltip><EnergyFieldHelp :label="tr('sortOrder')" help-key="curve.sortOrder" /></template>
+-              <a-input-number :aria-label="tr('sortOrder')" :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
++              <a-input-number :aria-label="tr('sortOrder')" v-bind="control('sortOrder')" :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
+             </a-form-item>
+             <a-form-item :label="obs('enabled')">
+               <template #tooltip><EnergyFieldHelp :label="obs('enabled')" help-key="curve.enabled" /></template>
+@@ -166,6 +170,7 @@
+         </section>
+       </a-form>
+       <template #footer>
++        <PwFormErrorSummary :issues="issues" :message="formIssue ? tr(formIssue) : ''" @locate="locate" />
+         <div class="core-dialog-footer">
+           <ActionButton :disabled="saving" @click="dialog = false">{{ obs('cancel') }}</ActionButton>
+           <ActionButton variant="primary" :loading="saving" @click="save">{{ obs('save') }}</ActionButton>
+@@ -178,7 +183,7 @@
+ <script setup>
+ import EnergyFieldHelp from './EnergyFieldHelp.vue'
+ import { useDialogReturnFocus } from '@/components/common/pwFeedback'
+-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
++import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ import ActionButton from '@/components/common/ActionButton.vue'
+ import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+@@ -189,10 +194,12 @@ import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+ import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
+ import { createEnergyCurveGroup, energyConfigs, energyCurveGroups, energyMeters, energySamplingGroups, updateEnergyCurveGroup } from '../api/observations'
+-import { bindingKey, curveIssue, curveTitle } from './energyCurveGroups'
++import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
++import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
++import { bindingKey, curveIssue, curveIssues, curveTitle } from './energyCurveGroups'
+ 
+ const { t, locale } = useI18n()
+-const tr = key => t(`energy.curves.${key}`)
++const tr = (key, params) => t(`energy.curves.${key}`, params || {})
+ const obs = (key, params) => t(`energy.observation.${key}`, params || {})
+ const name = item => (locale.value.startsWith('en') ? item.nameEn || item.nameZh : item.nameZh || item.nameEn) || item.meterId
+ const columnsDefinitions = {
+@@ -215,6 +222,16 @@ function groupLabel(key) {
+ const loading = ref(true), loadError = ref(false), saving = ref(false), dialog = ref(false)
+ const focus = useDialogReturnFocus(() => dialog.value)
+ const form = reactive({}), original = ref(null), formIssue = ref('')
++const attempted = ref(false)
++const groupRejection = ref('')
++const seriesRejection = ref('')
++watch(() => form.series, () => { seriesRejection.value = '' }, { deep: true })
++const rowKeys = new WeakMap()
++let nextRowKey = 0
++function rowKey(item) {
++  if (!rowKeys.has(item)) rowKeys.set(item, `series-${++nextRowKey}`)
++  return rowKeys.get(item)
++}
+ const meterLabel = id => {
+   const label = name(meters.value.find(meter => meter.meterId === id) || { meterId: id })
+   return label === id ? id : obs('metricOptionLabel', { name: label, key: id })
+@@ -298,6 +315,9 @@ function open(row, event) {
+   focus.capture(event?.currentTarget)
+   original.value = row || null
+   formIssue.value = ''
++  attempted.value = false
++  groupRejection.value = ''
++  seriesRejection.value = ''
+   Object.assign(form, row ? { ...row, series: row.series.map(item => ({ ...item })) } : {
+     curveGroupKey: '', titleZh: '', titleEn: '', groupKey: formGroups.value[0] || '', sortOrder: 0, enabled: true, series: []
+   })
+@@ -310,12 +330,45 @@ function moveSeries(index, offset) {
+ function beforeClose(done) {
+   if (!saving.value) done()
+ }
++const issues = computed(() => {
++  if (!attempted.value) return []
++  const found = new Map()
++  const fail = (key, name, reason) => {
++    const previous = found.get(key)
++    const message = tr(reason)
++    found.set(key, { key, label: name, message: previous ? previous.message + ' · ' + message : message })
++  }
++  if (!form.curveGroupKey) fail('key', tr('key'), 'keyRequired')
++  if (!form.titleZh.trim() && !form.titleEn.trim()) fail('titleZh', tr('titleZh') + ' / ' + tr('titleEn'), 'missingTitle')
++  if (!form.groupKey) fail('group', obs('group'), 'groupRequired')
++  else if (form.groupKey === groupRejection.value) fail('group', obs('group'), 'samplingGroupUnavailable')
++  const problems = curveIssues(form.series, formDefinitions.value)
++  if (problems.some(problem => problem.reason === 'requiresEnabled')) fail('series', tr('series'), 'requiresEnabled')
++  if (seriesRejection.value) fail('series', tr('series'), seriesRejection.value)
++  form.series.forEach((item, index) => {
++    for (const { reason } of problems.filter(problem => problem.index === index)) {
++      const control = item.meterId ? 'metric' : 'meter'
++      fail(rowKey(item) + '-' + control, tr('seriesRow', { row: index + 1, field: obs(control) }), reason)
++    }
++  })
++  if (!Number.isSafeInteger(form.sortOrder)) fail('sortOrder', tr('sortOrder'), 'orderRequired')
++  return [...found.values()]
++})
++const issueFor = key => issues.value.find(issue => issue.key === key)
++const { errorRoot, errorId, field: errorField, control, locate } = usePwFormErrorFocus(issues)
++
+ async function save() {
+   if (saving.value || !dialog.value) return
+-  formIssue.value = !form.curveGroupKey || !form.groupKey || !Number.isSafeInteger(form.sortOrder) ? 'invalidFields' :
+-    !form.titleZh.trim() && !form.titleEn.trim() ? 'missingTitle' : curveIssue(form.series, formDefinitions.value)
+-  if (formIssue.value) return
++  formIssue.value = ''
++  groupRejection.value = ''
++  seriesRejection.value = ''
++  attempted.value = true
++  if (issues.value.length) {
++    await locate()
++    return
++  }
+   const { curveGroupKey, ...payload } = form
++  const submittedSeries = JSON.stringify(payload.series)
+   saving.value = true
+   try {
+     if (original.value) {
+@@ -333,12 +386,24 @@ async function save() {
+     if (!alive) return
+     const reason = error.response?.data?.errorCode
+     if (reason === 'equipment_observation.configuration_conflict') formIssue.value = 'conflict'
+-    else if (reason === 'equipment_observation.sampling_group_unavailable') formIssue.value = 'samplingGroupUnavailable'
+-    else if (reason === 'equipment_observation.curve_units') formIssue.value = 'mixedUnits'
+-    else if (reason === 'equipment_observation.curve_measurement_modes') formIssue.value = 'mixedModes'
+-    else if (reason === 'equipment_observation.curve_items') formIssue.value = 'invalidMetrics'
+-    else if (reason === 'equipment_observation.invalid_request') formIssue.value = 'invalidFields'
+-    else formIssue.value = 'saveFailed'
++    else if (reason === 'equipment_observation.sampling_group_unavailable' && form.groupKey === payload.groupKey) {
++      groupRejection.value = payload.groupKey
++      saving.value = false
++      await locate('group')
++    } else {
++      const seriesCodes = {
++        'equipment_observation.curve_units': 'mixedUnits',
++        'equipment_observation.curve_measurement_modes': 'mixedModes',
++        'equipment_observation.curve_items': 'invalidMetrics'
++      }
++      if (Object.hasOwn(seriesCodes, reason) && submittedSeries === JSON.stringify(form.series)) {
++        seriesRejection.value = seriesCodes[reason]
++        saving.value = false
++        await locate('series')
++      } else {
++        formIssue.value = reason === 'equipment_observation.invalid_request' ? 'invalidFields' : 'saveFailed'
++      }
++    }
+   } finally {
+     saving.value = false
+   }
+@@ -348,6 +413,11 @@ onBeforeUnmount(() => { alive = false; generation++ })
+ </script>
+ 
+ <style scoped>
++.curve-inline-issue {
++  color: color-mix(in srgb, var(--danger) 78%, var(--text-primary));
++  overflow-wrap: anywhere;
++}
++.series-control .curve-inline-issue { grid-column: 1 / -1; }
+ .curve-filters {
+   display: flex;
+   flex-wrap: wrap;
+diff --git a/platform-world/frontend-javascript/src/app/energy/components/EnergySamplingGroups.vue b/platform-world/frontend-javascript/src/app/energy/components/EnergySamplingGroups.vue
+index 2f9fc6d..6e0d0f2 100644
+--- a/platform-world/frontend-javascript/src/app/energy/components/EnergySamplingGroups.vue
++++ b/platform-world/frontend-javascript/src/app/energy/components/EnergySamplingGroups.vue
+@@ -45,26 +45,25 @@
+         </a-table-column>
+       </a-table>
+     </ClientPaginatedTable>
+-    <a-modal :title="tr(editing ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))" :open="dialog" :mask-closable="true" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+-      <a-form :disabled="saving" @submit.prevent="save" layout="vertical">
+-        <a-alert v-if="lengthInvalid || issue" type="error" :closable="false" show-icon :message="tr(lengthInvalid ? 'lengthError' : issue)" />
++    <a-modal :title="tr(editing ? 'editTitle' : 'addTitle')" class="standard-form-dialog compact-form-dialog" width="min(560px, calc(100vw - 32px))" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialog = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
++      <a-form ref="errorRoot" :disabled="saving" @submit.prevent="save" layout="vertical">
+         <section class="dialog-section">
+           <div class="dialog-form-grid">
+-            <a-form-item :label="tr('key')">
++            <a-form-item :label="tr('key')" v-bind="errorField('groupKey')">
+               <template #tooltip><EnergyFieldHelp :label="tr('key')" help-key="sampling.key" /></template>
+-              <a-input :disabled="!!editing" v-model:value="form.groupKey" />
++              <a-input :disabled="!!editing" v-model:value="form.groupKey" v-bind="control('groupKey')" />
+             </a-form-item>
+-            <a-form-item :label="obs('nameZh')">
++            <a-form-item :label="obs('nameZh')" v-bind="errorField('nameZh')">
+               <template #tooltip><EnergyFieldHelp :label="obs('nameZh')" help-key="sampling.nameZh" /></template>
+-              <a-input v-model:value="form.nameZh" />
++              <a-input v-model:value="form.nameZh" v-bind="control('nameZh')" />
+             </a-form-item>
+-            <a-form-item :label="obs('nameEn')">
++            <a-form-item :label="obs('nameEn')" v-bind="errorField('nameEn')">
+               <template #tooltip><EnergyFieldHelp :label="obs('nameEn')" help-key="sampling.nameEn" /></template>
+-              <a-input v-model:value="form.nameEn" />
++              <a-input v-model:value="form.nameEn" v-bind="control('nameEn')" />
+             </a-form-item>
+-            <a-form-item :label="t('energy.curves.sortOrder')">
++            <a-form-item :label="t('energy.curves.sortOrder')" v-bind="errorField('sortOrder')">
+               <template #tooltip><EnergyFieldHelp :label="t('energy.curves.sortOrder')" help-key="sampling.sortOrder" /></template>
+-              <a-input-number :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" />
++              <a-input-number :min="Number.MIN_SAFE_INTEGER" :max="Number.MAX_SAFE_INTEGER" :precision="0" v-model:value="form.sortOrder" v-bind="control('sortOrder')" />
+             </a-form-item>
+             <a-form-item :label="obs('enabled')">
+               <template #tooltip><EnergyFieldHelp :label="obs('enabled')" help-key="sampling.enabled" /></template>
+@@ -74,6 +73,7 @@
+         </section>
+       </a-form>
+       <template #footer>
++        <PwFormErrorSummary :issues="issues" :message="issue ? tr(issue) : ''" @locate="locate" />
+         <div class="core-dialog-footer">
+           <ActionButton :disabled="saving" @click="dialog = false">{{ obs('cancel') }}</ActionButton>
+           <ActionButton variant="primary" :loading="saving" :disabled="!valid" @click="save">{{ obs('save') }}</ActionButton>
+@@ -93,6 +93,8 @@ import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+ 
+ const { actionWidth, vMeasureAction } = useTableActionColumn()
+ import BaseCard from '@/components/common/BaseCard.vue'
++import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
++import { usePwFormErrorFocus } from '@/components/common/usePwFormErrorFocus'
+ import ClientPaginatedTable from '@/components/common/ClientPaginatedTable.vue'
+ import { useTableColumnWidths } from '@/utils/tableColumnWidths'
+ import { useFittedTableColumns } from '@/utils/useFittedTableColumns'
+@@ -119,10 +121,20 @@ const form = reactive(blank())
+ // 保留键及输入文本，按后端字符串规范化后的码点计数。
+ const stripName = value => value.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+ const names = computed(() => ({ nameZh: stripName(form.nameZh), nameEn: stripName(form.nameEn) }))
+-const lengthInvalid = computed(() => [...form.groupKey].length > 64
+-  || Object.values(names.value).some(name => [...name].length > 128))
+-const valid = computed(() => !lengthInvalid.value && form.groupKey && form.groupKey === form.groupKey.trim()
+-  && names.value.nameZh && names.value.nameEn && Number.isSafeInteger(form.sortOrder))
++const issues = computed(() => {
++  const result = []
++  const fail = (key, label, reason) => result.push({ key, label, message: tr(reason) })
++  if (!form.groupKey || form.groupKey !== form.groupKey.trim()) fail('groupKey', tr('key'), 'keyRequired')
++  else if ([...form.groupKey].length > 64) fail('groupKey', tr('key'), 'keyTooLong')
++  for (const key of ['nameZh', 'nameEn']) {
++    if (!names.value[key]) fail(key, obs(key), 'nameRequired')
++    else if ([...names.value[key]].length > 128) fail(key, obs(key), 'nameTooLong')
++  }
++  if (!Number.isSafeInteger(form.sortOrder)) fail('sortOrder', t('energy.curves.sortOrder'), 'orderRequired')
++  return result
++})
++const valid = computed(() => !issues.value.length)
++const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
+ const visibleRows = computed(() => rows.value.filter(row =>
+   [row.groupKey, row.nameZh, row.nameEn].some(value => value.toLowerCase().includes(keyword.value))
+ ))
+diff --git a/platform-world/frontend-javascript/src/app/energy/components/energyCurveGroups.js b/platform-world/frontend-javascript/src/app/energy/components/energyCurveGroups.js
+index 3333ca5..f75db07 100644
+--- a/platform-world/frontend-javascript/src/app/energy/components/energyCurveGroups.js
++++ b/platform-world/frontend-javascript/src/app/energy/components/energyCurveGroups.js
+@@ -7,16 +7,39 @@ export const bindingKey = item => JSON.stringify([item.meterId, item.metricKey])
+ export const targetKey = item => JSON.stringify([item.meterId, item.groupKey])
+ 
+ export function curveIssue(series, definitions) {
++  return curveIssues(series, definitions)[0]?.reason ?? ''
++}
++
++// 保留曲线失败码优先级，同时提供编辑器所需的行及控件。
++export function curveIssues(series, definitions) {
++  const issues = []
++  if (!series.some(item => item.enabled)) issues.push({ reason: 'requiresEnabled' })
+   const keys = series.map(bindingKey)
+-  const enabled = series.filter(item => item.enabled)
+-  if (!enabled.length) return 'requiresEnabled'
+-  if (new Set(keys).size !== keys.length) return 'duplicateMetric'
++  const seen = new Set()
+   const byKey = new Map(definitions.map(item => [bindingKey(item), item]))
+-  if (keys.some(key => byKey.get(key)?.valueType !== 'number')) return 'invalidMetrics'
+-  const metrics = enabled.map(item => byKey.get(bindingKey(item)))
+-  const kinds = new Set(metrics.map(({ quantityKey, unit }) => JSON.stringify([quantityKey, unit || ''])))
+-  if (kinds.size > 1) return 'mixedUnits'
+-  if (new Set(series.map(item => item.meterId)).size > 1 &&
+-      new Set(metrics.map(item => item.measurementMode)).size > 1) return 'mixedModes'
+-  return ''
++  const duplicate = [], unavailable = [], metrics = []
++  series.forEach((item, index) => {
++    const key = keys[index]
++    const definition = byKey.get(key)
++    if (seen.has(key)) duplicate.push({ reason: 'duplicateMetric', index })
++    seen.add(key)
++    if (definition?.valueType !== 'number') unavailable.push({ reason: 'invalidMetrics', index })
++    else if (item.enabled) metrics.push({ index, definition })
++  })
++  issues.push(...duplicate, ...unavailable)
++  const first = metrics[0]?.definition
++  const multipleMeters = new Set(series.map(item => item.meterId)).size > 1
++  if (!unavailable.length && first) {
++    for (const { index, definition } of metrics.slice(1)) {
++      if (definition.quantityKey !== first.quantityKey || (definition.unit || '') !== (first.unit || '')) {
++        issues.push({ reason: 'mixedUnits', index })
++      }
++    }
++    if (multipleMeters) {
++      for (const { index, definition } of metrics.slice(1)) {
++        if (definition.measurementMode !== first.measurementMode) issues.push({ reason: 'mixedModes', index })
++      }
++    }
++  }
++  return issues
+ }
+diff --git a/platform-world/frontend-javascript/src/app/energy/locales/en-US.json b/platform-world/frontend-javascript/src/app/energy/locales/en-US.json
+index 552cab9..7914cdf 100644
+--- a/platform-world/frontend-javascript/src/app/energy/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/energy/locales/en-US.json
+@@ -64,6 +64,10 @@
+   "configuration": "Configuration",
+   "consumption": "Energy Stats",
+   "curves": {
++    "keyRequired": "Enter the curve group key.",
++    "groupRequired": "Choose a sampling group.",
++    "orderRequired": "Enter a valid whole number.",
++    "seriesRow": "Curve {row} · {field}",
+     "mixedModes": "Enabled series on a multi-meter chart must use the same measurement mode.",
+     "cardLoadFailed": "Could not load this chart.",
+     "selectionLost": "The selected curve group is no longer available. The view has returned to an available option.",
+@@ -111,6 +115,11 @@
+     "gaps": "Some metric values are missing. The chart shows gaps."
+   },
+   "samplingGroups": {
++    "keyRequired": "Enter a sampling group key without leading or trailing whitespace.",
++    "keyTooLong": "Use up to 64 characters for the group key.",
++    "nameRequired": "Enter a name.",
++    "nameTooLong": "Use up to 128 characters for the name.",
++    "orderRequired": "Enter a valid whole number.",
+     "lengthError": "Group keys allow up to 64 characters and each name up to 128.",
+     "title": "Sampling Groups",
+     "key": "Group key",
+@@ -159,6 +168,10 @@
+     "saveFailed": "Could not save the write source. Try again."
+   },
+   "observation": {
++    "selectGroup": "Choose a sampling group.",
++    "saveFailed": "Could not save. Review your changes and try again.",
++    "samplingGroupUnavailable": "Sampling group is disabled or unavailable",
++    "configSaveConflict": "The configuration conflicts with existing settings. Review it and try again.",
+     "abnormal": "Abnormal",
+     "actions": "Actions",
+     "add": "Add",
+diff --git a/platform-world/frontend-javascript/src/app/energy/locales/zh-CN.json b/platform-world/frontend-javascript/src/app/energy/locales/zh-CN.json
+index ba88f61..174c495 100644
+--- a/platform-world/frontend-javascript/src/app/energy/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/energy/locales/zh-CN.json
+@@ -64,6 +64,10 @@
+   "configuration": "配置管理",
+   "consumption": "能耗统计",
+   "curves": {
++    "keyRequired": "请输入曲线组键。",
++    "groupRequired": "请选择采样组。",
++    "orderRequired": "请输入有效整数。",
++    "seriesRow": "第 {row} 条曲线 · {field}",
+     "mixedModes": "多表计图中启用的曲线必须使用相同的测量模式。",
+     "cardLoadFailed": "无法加载此图表。",
+     "selectionLost": "已选曲线组不再可用，已返回可用的查询入口。",
+@@ -111,6 +115,11 @@
+     "gaps": "部分指标值缺测，曲线保留断点。"
+   },
+   "samplingGroups": {
++    "keyRequired": "请输入采样组键，首尾不能含空白。",
++    "keyTooLong": "采样组键最多 64 个字符。",
++    "nameRequired": "请输入名称。",
++    "nameTooLong": "名称最多 128 个字符。",
++    "orderRequired": "请输入有效整数。",
+     "lengthError": "组键最多 64 个字符，每个名称最多 128 个字符。",
+     "title": "采样组配置",
+     "key": "组键",
+@@ -159,6 +168,10 @@
+     "saveFailed": "保存写入来源失败，请重试。"
+   },
+   "observation": {
++    "selectGroup": "请选择采样组。",
++    "saveFailed": "保存失败，请检查后重试。",
++    "samplingGroupUnavailable": "采样组已停用或不存在",
++    "configSaveConflict": "配置发生冲突，请核对后重试。",
+     "abnormal": "异常",
+     "actions": "操作",
+     "add": "新增",
+diff --git a/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue b/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue
+index 2dc4577..2aa0300 100644
+--- a/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue
++++ b/platform-world/frontend-javascript/src/app/equipment/components/observations/RecordList.vue
+@@ -67,7 +67,7 @@
+       </a-table-column>
+     </a-table>
+     <PwPagination :current-page="page" :page-size="pageSize" :total="total" :page-sizes="[10, 20, 50, 100]" @update:current-page="changePage" @update:page-size="changePageSize" :show-size-changer="true" :show-quick-jumper="false" />
+-    <a-modal class="standard-form-dialog record-column-dialog" width="min(760px, 94vw)" :open="columnDialog" :mask-closable="!columnSaving" :keyboard="!columnSaving" :closable="false" centered @cancel="columnDialog = false">
++    <a-modal class="standard-form-dialog record-column-dialog" width="min(760px, 94vw)" :open="columnDialog" :mask-closable="!columnSaving" :keyboard="!columnSaving" :closable="false" centered @cancel="!columnSaving && (columnDialog = false)">
+       <template #title>
+         <div class="record-dialog-title">
+           <h2 class="pw-dialog-heading">{{ tr('columnSettings') }}</h2>
+@@ -98,34 +98,40 @@
+           <ActionButton @click="resetColumnSettings">{{ t('common.reset') }}</ActionButton>
+         </div>
+       </form>
+-      <div class="column-table-section">
+-        <a-alert v-if="columnSaveFailures.length" type="error" :closable="false" show-icon :message="tr('columnSaveFailed', { fields: columnSaveFailures.join(', ') })" />
++      <div ref="errorRoot" class="column-table-section">
+         <div class="pw-list-toolbar">
+           <a-tooltip placement="top" :title="tr('resetWidths')">
+             <ActionButton size="small" @click="columnWidths.reset">{{ tr('resetWidthsButton') }}</ActionButton>
+           </a-tooltip>
+         </div>
+-        <a-table :key="columnWidths.version.value" row-key="metricKey" :data-source="columnPageRows" bordered :locale="{ emptyText: tr(listColumns.length ? 'noMatchingConfigs' : 'empty') }" :scroll="{ x: &quot;max-content&quot; }" :pagination="false" @resize-column="(width, column) => columnWidths.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
++        <a-table :key="columnWidths.version.value" :row-key="columnKey" :data-source="columnPageRows" bordered :locale="{ emptyText: tr(listColumns.length ? 'noMatchingConfigs' : 'empty') }" :scroll="{ x: &quot;max-content&quot; }" :pagination="false" @resize-column="(width, column) => columnWidths.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+           <a-table-column :min-width="columnWidthDefaults.metricKey.minWidth" :title="tr('key')" data-index="metricKey" :width="columnWidths.widths.metricKey" :resizable="true">
+-            <template #default="{ record: row }"><strong>{{ metricTitle(row) }}</strong><br><small>{{ row.groupKey }} · {{ row.metricKey }}</small></template>
++            <template #default="{ record: row }"><strong>{{ metricTitle(row) }}</strong><br><small>{{ row.groupKey }} · {{ row.metricKey }}</small>
++              <p v-if="columnIssue(row)" :id="errorId(columnKey(row))" class="column-inline-issue">{{ columnIssue(row).message }}</p>
++            </template>
+           </a-table-column>
+           <a-table-column :width="columnWidths.widths.enabled" :min-width="100" :title="tr('writeEnabled')" data-index="enabled" :resizable="true">
+             <template #default="{ record: row }">{{ tr(row.enabled ? 'yes' : 'no') }}</template>
+           </a-table-column>
+           <a-table-column :width="columnWidths.widths.listVisible" :min-width="95" :title="tr('columnVisible')" data-index="listVisible" :resizable="true">
+             <template #default="{ record: row }">
+-              <a-switch :disabled="columnSaving" :aria-label="metricTitle(row) + ' · ' + tr('columnVisible')" v-model:checked="row.listVisible" />
++              <div :data-pw-error-target="columnIssue(row)?.control === 'listVisible' ? columnKey(row) : undefined">
++              <a-switch :disabled="columnSaving" v-bind="columnIssue(row)?.control === 'listVisible' ? control(columnKey(row)) : {}" :aria-label="metricTitle(row) + ' · ' + tr('columnVisible')" v-model:checked="row.listVisible" />
++              </div>
+             </template>
+           </a-table-column>
+           <a-table-column :width="columnWidths.widths.listOrder" :min-width="176" :title="tr('columnOrder')" data-index="listOrder" :resizable="true">
+             <template #default="{ record: row }">
+-              <a-input-number class="column-order-input" :min="0" :max="2147483647" :precision="0" :disabled="columnSaving" :aria-label="metricTitle(row) + ' · ' + tr('columnOrder')" @change="row.listOrder = $event ?? null" :value="row.listOrder" />
++              <div :data-pw-error-target="columnIssue(row)?.control === 'listOrder' ? columnKey(row) : undefined">
++              <a-input-number class="column-order-input" v-bind="columnIssue(row)?.control === 'listOrder' ? control(columnKey(row)) : {}" :min="0" :max="2147483647" :precision="0" :disabled="columnSaving" :aria-label="metricTitle(row) + ' · ' + tr('columnOrder')" @change="row.listOrder = $event ?? null" :value="row.listOrder" />
++              </div>
+             </template>
+           </a-table-column>
+         </a-table>
+         <PwPagination v-model:current-page="columnPage" :page-size="columnPageSize" :total="filteredColumns.length" :show-size-changer="false" :show-quick-jumper="false" />
+       </div>
+       <template #footer>
++        <PwFormErrorSummary :issues="columnIssues" @locate="locateColumnIssue" />
+         <div class="core-dialog-footer">
+           <ActionButton :disabled="columnSaving" @click="columnDialog = false">{{ tr('cancel') }}</ActionButton>
+           <ActionButton variant="primary" :loading="columnSaving" @click="saveColumnSettings">{{ tr('save') }}</ActionButton>
+@@ -201,8 +207,10 @@
+ 
+ <script setup>
+ import { useDialogReturnFocus } from '@/components/common/pwFeedback'
++import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
++import { usePwFormErrorFocus } from '@/components/common/usePwFormErrorFocus'
+ import PwPagination from '@/components/common/PwPagination.vue'
+-import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
++import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
+ import BaseCard from '@/components/common/BaseCard.vue'
+@@ -266,14 +274,21 @@ const columnDraft = ref([])
+ const columnFilters = reactive({ group: '', visibility: '', keyword: '' })
+ const appliedColumnFilters = ref({})
+ const columnSaveFailures = ref([])
++const columnKey = row => JSON.stringify([row.groupKey, row.slotNo])
++const columnIssues = computed(() => columnSaveFailures.value.map(({ field, reason, control }) => ({
++  key: columnKey(field), label: `${metricTitle(field)} · ${field.groupKey} · ${field.metricKey}`, message: tr(reason), control
++})))
++const columnIssue = row => columnIssues.value.find(issue => issue.key === columnKey(row))
++const { errorRoot, errorId, control, locate } = usePwFormErrorFocus(columnIssues)
+ const columnPage = ref(1)
+ const columnPageSize = 8
+ const columnGroups = computed(() => [...new Set(columnDraft.value.map(field => field.groupKey))])
++const matchesColumnKeyword = (field, keyword) => !keyword ||
++  [field.metricKey, field.nameZh, field.nameEn].some(value => value?.toLowerCase().includes(keyword))
+ const filteredColumns = computed(() => {
+   const { group, matchingVisibility, keyword } = appliedColumnFilters.value
+   return columnDraft.value.filter(field => (!group || field.groupKey === group) &&
+-    (!matchingVisibility || matchingVisibility.has(field.metricKey)) &&
+-    (!keyword || [field.metricKey, field.nameZh, field.nameEn].some(value => value?.toLowerCase().includes(keyword))))
++    (!matchingVisibility || matchingVisibility.has(columnKey(field))) && matchesColumnKeyword(field, keyword))
+ })
+ const columnPageRows = computed(() => filteredColumns.value.slice((columnPage.value - 1) * columnPageSize, columnPage.value * columnPageSize))
+ const detail = ref(null)
+@@ -281,6 +296,7 @@ const edit = reactive({ remark: '', reviewMark: '' })
+ let generation = 0
+ let detailGeneration = 0
+ let columnGeneration = 0
++let columnDialogGeneration = 0
+ 
+ function recordSourceLabel(row, fallback) {
+   const label = sourceLabel(row, fallback)
+@@ -301,6 +317,8 @@ async function loadColumns() {
+   } catch { if (current === columnGeneration) columnFailed.value = true }
+ }
+ function openColumnSettings() {
++  if (columnSaving.value) return
++  columnDialogGeneration++
+   columnDraft.value = listColumns.value.map(field => ({ ...field }))
+   columnSaveFailures.value = []
+   resetColumnSettings()
+@@ -309,7 +327,7 @@ function openColumnSettings() {
+ function searchColumnSettings() {
+   const { group, visibility, keyword } = columnFilters
+   const matchingVisibility = visibility
+-    ? new Set(columnDraft.value.filter(field => field.listVisible === (visibility === 'shown')).map(field => field.metricKey))
++    ? new Set(columnDraft.value.filter(field => field.listVisible === (visibility === 'shown')).map(columnKey))
+     : null
+   appliedColumnFilters.value = { group, matchingVisibility, keyword: keyword.trim().toLowerCase() }
+   columnPage.value = 1
+@@ -318,12 +336,30 @@ function resetColumnSettings() {
+   Object.assign(columnFilters, { group: '', visibility: '', keyword: '' })
+   searchColumnSettings()
+ }
++async function locateColumnIssue(key) {
++  const field = columnDraft.value.find(row => columnKey(row) === key)
++  if (!field || !columnDialog.value || columnSaving.value) return
++  const { group, matchingVisibility, keyword } = appliedColumnFilters.value
++  const filters = { ...appliedColumnFilters.value }
++  if (group && group !== field.groupKey) filters.group = columnFilters.group = ''
++  if (matchingVisibility && !matchingVisibility.has(key)) {
++    filters.matchingVisibility = null
++    columnFilters.visibility = ''
++  }
++  if (!matchesColumnKeyword(field, keyword)) filters.keyword = columnFilters.keyword = ''
++  appliedColumnFilters.value = filters
++  const index = filteredColumns.value.indexOf(field)
++  if (index < 0) return
++  columnPage.value = Math.floor(index / columnPageSize) + 1
++  await locate(key)
++}
+ async function saveColumnSettings() {
+-  if (columnSaving.value) return
++  if (!columnDialog.value || columnSaving.value) return
++  const request = columnDialogGeneration
+   const target = props.target
+-  const originals = new Map(listColumns.value.map(field => [field.metricKey, field]))
++  const originals = new Map(listColumns.value.map(field => [columnKey(field), field]))
+   const edits = columnDraft.value.flatMap(field => {
+-    const before = originals.get(field.metricKey)
++    const before = originals.get(columnKey(field))
+     if (!before) return []
+     const changes = {}
+     if (before.listVisible !== field.listVisible) changes.listVisible = field.listVisible
+@@ -338,15 +374,23 @@ async function saveColumnSettings() {
+     for (const { field, changes } of edits) {
+       try {
+         await updateBinding(target, field.groupKey, field.slotNo, changes)
+-        saved.set(field.metricKey, changes)
+-      } catch { failures.push(field.metricKey) }
++        saved.set(columnKey(field), changes)
++      } catch (error) {
++        const reason = error.response?.data?.errorCode === 'equipment_observation.configuration_conflict'
++          ? 'columnSaveConflict' : 'columnRetryRow'
++        failures.push({ field, reason, control: 'listVisible' in changes ? 'listVisible' : 'listOrder' })
++      }
++      if (request !== columnDialogGeneration || props.target !== target) return
+     }
+-    if (props.target !== target) return
+-    listColumns.value = listColumns.value.map(field => ({ ...field, ...saved.get(field.metricKey) })).sort((a, b) =>
++    listColumns.value = listColumns.value.map(field => ({ ...field, ...saved.get(columnKey(field)) })).sort((a, b) =>
+       (a.listOrder ?? Infinity) - (b.listOrder ?? Infinity) || a.groupKey.localeCompare(b.groupKey) || a.metricKey.localeCompare(b.metricKey))
+     columnSaveFailures.value = failures
+     if (!failures.length) columnDialog.value = false
+   } finally { columnSaving.value = false }
++  if (failures.length) {
++    const first = columnDraft.value.find(row => columnIssue(row))
++    if (first) await locateColumnIssue(columnKey(first))
++  }
+ }
+ 
+ function reviewLabel(value) {
+@@ -432,12 +476,13 @@ watch(filteredColumns, rows => {
+ })
+ watch(() => props.target, target => {
+   columnWidths.value = useTableColumnWidths(`observation.${target}.column-settings`, columnWidthDefaults)
+-  generation++; detailGeneration++; columnGeneration++
++  generation++; detailGeneration++; columnGeneration++; columnDialogGeneration++
+   submittedFilters = {}
+   items.value = []; listColumns.value = []; page.value = 1; total.value = 0
+   dialog.value = false; columnDialog.value = false
+   loadColumns(); load()
+ })
++onBeforeUnmount(() => { columnDialogGeneration++ })
+ onMounted(async () => {
+   try { devices.value = await (isHistory.value ? monitorOptions(true) : equipmentOptions(true)); await Promise.all([load(), loadColumns()]) }
+   catch { failed.value = true }
+diff --git a/platform-world/frontend-javascript/src/app/equipment/locales/en-US.json b/platform-world/frontend-javascript/src/app/equipment/locales/en-US.json
+index 3b59a56..ea846c8 100644
+--- a/platform-world/frontend-javascript/src/app/equipment/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/equipment/locales/en-US.json
+@@ -105,6 +105,8 @@
+     "columnSettings": "Metric columns",
+     "columnSettingsHint": "Choose visible metrics and their order. Filters and pagination keep your draft. Save to apply all changes. You may leave the order blank.",
+     "columnKeywordPlaceholder": "Metric name or key",
++    "columnSaveConflict": "The settings for this column conflict. Review them and try again.",
++    "columnRetryRow": "Could not save this column. Try again.",
+     "columnSaveFailed": "Could not save these metrics. Retry: {fields}",
+     "snapshotDetail": "Live snapshot details",
+     "historyDetail": "Process sample details",
+diff --git a/platform-world/frontend-javascript/src/app/equipment/locales/zh-CN.json b/platform-world/frontend-javascript/src/app/equipment/locales/zh-CN.json
+index 4d12253..4615651 100644
+--- a/platform-world/frontend-javascript/src/app/equipment/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/equipment/locales/zh-CN.json
+@@ -105,6 +105,8 @@
+     "columnSettings": "指标列设置",
+     "columnSettingsHint": "选择列表显示的指标及顺序。翻页和筛选会保留草稿，保存后统一应用。排序可留空。",
+     "columnKeywordPlaceholder": "指标名称或指标键",
++    "columnSaveConflict": "此列的设置发生冲突，请核对后重试。",
++    "columnRetryRow": "此列的设置未保存，请重试。",
+     "columnSaveFailed": "以下指标未保存，可重试：{fields}",
+     "snapshotDetail": "实时快照详情",
+     "historyDetail": "过程样本详情",
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json b/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
+index 0bda676..07788c1 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/maintenance/locales/en-US.json
+@@ -123,6 +123,10 @@
+     "loadFailed": "Could not load. Please retry.",
+     "saveFailed": "The operation failed. Check the data and retry.",
+     "required": "Fill in the required fields.",
++    "fieldRejected": "The service rejected this value. Review it and try again.",
++    "invalidTimeValue": "Enter a valid date and time.",
++    "stopTimeOrder": "End time must be on or after start time.",
++    "faultTimeOrder": "Recovery time must be on or after occurrence time.",
+     "invalidTime": "Check the start and end times.",
+     "fixed": "Record information",
+     "custom": "Custom fields",
+@@ -168,6 +172,10 @@
+     "string": "String",
+     "number": "Number",
+     "boolean": "Boolean",
++    "invalidFieldKey": "Start with a lowercase letter. Use up to 64 letters, digits, or underscores.",
++    "invalidValueType": "Choose a field type.",
++    "invalidFieldLabel": "Enter 1 to 120 characters.",
++    "invalidSortOrder": "Enter a whole number from 0 to 65535.",
+     "invalidField": "Check the field key, labels and column order.",
+     "states": {
+       "active": "Active",
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json b/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
+index c99d4bf..5e1b730 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/maintenance/locales/zh-CN.json
+@@ -123,6 +123,10 @@
+     "loadFailed": "加载失败，请重试。",
+     "saveFailed": "操作失败，请检查数据后重试。",
+     "required": "请填写必填字段。",
++    "fieldRejected": "服务未接受此字段的值，请核对后重试。",
++    "invalidTimeValue": "请输入有效日期和时间。",
++    "stopTimeOrder": "结束时间不得早于开始时间。",
++    "faultTimeOrder": "恢复时间不得早于发生时间。",
+     "invalidTime": "请检查开始与结束时间。",
+     "fixed": "业务信息",
+     "custom": "自定义字段",
+@@ -168,6 +172,10 @@
+     "string": "字符串",
+     "number": "数值",
+     "boolean": "布尔值",
++    "invalidFieldKey": "以小写字母开头，最多 64 个字母、数字或下划线。",
++    "invalidValueType": "请选择字段类型。",
++    "invalidFieldLabel": "请输入 1 至 120 个字符。",
++    "invalidSortOrder": "请输入 0 至 65535 的整数。",
+     "invalidField": "请检查字段键、双语名称和列顺序。",
+     "states": {
+       "active": "停机中",
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+index af3ee19..644ae0e 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue
+@@ -21,7 +21,7 @@
+           </template>
+           <template #actions>
+             <div class="table-actions field-card-actions">
+-              <Button type="primary" :disabled="!loaded || loading" @click="open($event)">
++              <Button type="primary" :disabled="!loaded || loading || saving" @click="open($event)">
+                 {{ label('addField') }}
+               </Button>
+               <Button :loading="loading" @click="load">{{ label('refresh') }}</Button>
+@@ -78,37 +78,39 @@
+ 
+       <Modal v-if="popupHost" :open="dialog" :title="label(editing ? 'editField' : 'addField')" :closable="false"
+         :get-container="getPagePopup" :width="700" :z-index="2400" centered destroy-on-close
+-        :mask-closable="true" :keyboard="false" :focus-trigger-after-close="false"
++        :mask-closable="!saving" :keyboard="false" :focus-trigger-after-close="false"
+         class="pw-fields-dialog" :after-close="restoreFocus" @cancel="closeDialog">
+-        <div ref="formBody" class="field-form-body" @scroll="positionTypeOptions">
+-          <Alert v-if="error" class="field-form-alert" type="error" show-icon :message="label(error)" />
+-          <Form id="maintenance-field-form" layout="vertical" novalidate @submit.prevent="submit">
++        <div ref="errorRoot" class="field-form-body" @scroll="positionTypeOptions">
++          <Form id="maintenance-field-form" :disabled="saving" layout="vertical" novalidate @submit.prevent="submit">
+             <div class="field-form-grid">
+-              <FormItem :label="label('fieldKey')" html-for="maintenance-field-key" required>
+-                <Input id="maintenance-field-key" v-model:value="draft.fieldKey" :disabled="editing" :maxlength="64" />
++              <FormItem :label="label('fieldKey')" html-for="maintenance-field-key" v-bind="errorField('key')" required>
++                <Input id="maintenance-field-key" v-bind="control('key')" v-model:value="draft.fieldKey" :disabled="saving || editing" :maxlength="64" />
+               </FormItem>
+-              <FormItem :label="label('valueType')" html-for="maintenance-field-type" required>
+-                <Select id="maintenance-field-type" v-model:value="draft.valueType" :options="typeOptions"
+-                  :disabled="editing" :virtual="false" :get-popup-container="getDialogPopup" popup-class-name="pw-fields-type-options"
++              <FormItem :label="label('valueType')" html-for="maintenance-field-type" v-bind="errorField('type')" required>
++                <Select id="maintenance-field-type" v-pw-error-control="control('type')" v-model:value="draft.valueType" :options="typeOptions"
++                  :disabled="saving || editing" :virtual="false" :get-popup-container="getDialogPopup" popup-class-name="pw-fields-type-options"
+                   :open="typePickerOpen" @dropdown-visible-change="setTypePickerOpen" />
+               </FormItem>
+-              <FormItem :label="label('labelZh')" html-for="maintenance-field-label-zh" required>
+-                <Input id="maintenance-field-label-zh" v-model:value="draft.labelZh" :maxlength="120" />
++              <FormItem :label="label('labelZh')" html-for="maintenance-field-label-zh" v-bind="errorField('label-zh')" required>
++                <Input id="maintenance-field-label-zh" v-bind="control('label-zh')" v-model:value="draft.labelZh" :maxlength="120" />
+               </FormItem>
+-              <FormItem :label="label('labelEn')" html-for="maintenance-field-label-en" required>
+-                <Input id="maintenance-field-label-en" v-model:value="draft.labelEn" :maxlength="120" />
++              <FormItem :label="label('labelEn')" html-for="maintenance-field-label-en" v-bind="errorField('label-en')" required>
++                <Input id="maintenance-field-label-en" v-bind="control('label-en')" v-model:value="draft.labelEn" :maxlength="120" />
+               </FormItem>
+-              <FormItem :label="label('sortOrder')" html-for="maintenance-field-order">
+-                <Input id="maintenance-field-order" v-model:value="draft.sortOrder" type="number" min="0" max="65535" step="1" />
++              <FormItem :label="label('sortOrder')" html-for="maintenance-field-order" v-bind="errorField('order')">
++                <Input id="maintenance-field-order" v-bind="control('order')" v-model:value="draft.sortOrder" type="number" min="0" max="65535" step="1" />
+               </FormItem>
+             </div>
+             <div class="field-form-grid field-checkboxes">
+-              <Checkbox v-for="key in switches" :key="key" v-model:checked="draft[key]">{{ label(key) }}</Checkbox>
++              <FormItem v-for="key in switches" :key="key" v-bind="errorField(key)">
++                <Checkbox v-bind="control(key)" v-model:checked="draft[key]">{{ label(key) }}</Checkbox>
++              </FormItem>
+             </div>
+           </Form>
+         </div>
+         <template #footer>
+-          <Button @click="closeDialog">{{ t('common.cancel') }}</Button>
++          <PwFormErrorSummary :issues="issues" :message="error ? label(error) : ''" @locate="locate" />
++          <Button :disabled="saving" @click="closeDialog">{{ t('common.cancel') }}</Button>
+           <Button type="primary" html-type="submit" form="maintenance-field-form"
+             :loading="saving" :disabled="!loaded || loading">{{ t('common.save') }}</Button>
+         </template>
+@@ -118,6 +120,8 @@
+ </template>
+ 
+ <script setup>
++import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
++import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
+ import Alert from 'ant-design-vue/es/alert'
+ import Button from 'ant-design-vue/es/button'
+ import Checkbox from 'ant-design-vue/es/checkbox'
+@@ -130,7 +134,7 @@ import { RadioButton, RadioGroup } from 'ant-design-vue/es/radio'
+ import Select from 'ant-design-vue/es/select'
+ import Table from 'ant-design-vue/es/table'
+ import Tooltip from 'ant-design-vue/es/tooltip'
+-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
++import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ import BaseCard from '@/components/common/BaseCard.vue'
+ import PwListCard from '@/components/common/PwListCard.vue'
+@@ -278,7 +282,8 @@ const editing = ref(false)
+ const draft = ref({})
+ const error = ref('')
+ const saving = ref(false)
+-const formBody = ref(null)
++const attempted = ref(false)
++const rejectedFields = ref([])
+ const typePickerOpen = ref(false)
+ let popupScrollStart = 0
+ let dialogGeneration = 0
+@@ -286,18 +291,18 @@ let returnFocus
+ function setTypePickerOpen(open) {
+   typePickerOpen.value = open
+   if (open) {
+-    popupScrollStart = formBody.value.scrollTop
++    popupScrollStart = errorRoot.value.scrollTop
+     positionTypeOptions()
+   }
+ }
+ function positionTypeOptions() {
+   if (!typePickerOpen.value) return
+-  const body = formBody.value
++  const body = errorRoot.value
+   body.closest('.pw-fields-ant-modal-content').style.setProperty('--pw-fields-type-offset',
+     `${popupScrollStart - body.scrollTop}px`)
+ }
+-function closeDialog() {
+-  if (!dialog.value) return
++function closeDialog(force = false) {
++  if (!dialog.value || (saving.value && force !== true)) return
+   dialogGeneration++
+   typePickerOpen.value = false
+   dialog.value = false
+@@ -309,57 +314,106 @@ function restoreFocus() {
+   returnFocus = null
+ }
+ function open(event, row) {
+-  if (!popupHost.value || !loaded.value || loading.value) return
++  if (!popupHost.value || !loaded.value || loading.value || saving.value) return
+   dialogGeneration++
+   returnFocus = event.currentTarget
+   resetHintOpen.value = false
+   pageSizeOpen.value = false
+   editing.value = !!row
+   error.value = ''
++  attempted.value = false
++  rejectedFields.value = []
+   draft.value = row ? { ...row } : { fieldKey: '', labelZh: '', labelEn: '', valueType: 'string',
+     enabled: true, required: false, showInList: true, sortOrder: 0, editableOnWeb: true, writableViaApi: false }
+   dialog.value = true
+ }
+-async function submit() {
+-  if (!dialog.value || saving.value || !loaded.value || loading.value) return
+-  const generation = dialogGeneration
+-  const loadAtSubmit = loadGeneration
+-  const recordType = kind.value
++const preparedField = computed(() => {
+   const { fieldKey, valueType, sortOrder } = draft.value
+   const input = { ...draft.value, labelZh: draft.value.labelZh.trim(), labelEn: draft.value.labelEn.trim(),
+     sortOrder: sortOrder === '' || sortOrder == null ? NaN : Number(sortOrder) }
+   const validLabel = value => value.length >= 1 && value.length <= 120
+-  const valid = {
+-    key: /^[a-z][A-Za-z0-9_]{0,63}$/.test(fieldKey),
+-    type: fieldTypes.includes(valueType),
+-    'label-zh': validLabel(input.labelZh),
+-    'label-en': validLabel(input.labelEn),
+-    order: Number.isInteger(input.sortOrder) && input.sortOrder >= 0 && input.sortOrder <= 65535
++  const issues = [
++    ['key', 'fieldKey', 'invalidFieldKey', /^[a-z][A-Za-z0-9_]{0,63}$/.test(fieldKey)],
++    ['type', 'valueType', 'invalidValueType', fieldTypes.includes(valueType)],
++    ['label-zh', 'labelZh', 'invalidFieldLabel', validLabel(input.labelZh)],
++    ['label-en', 'labelEn', 'invalidFieldLabel', validLabel(input.labelEn)],
++    ['order', 'sortOrder', 'invalidSortOrder', Number.isInteger(input.sortOrder) && input.sortOrder >= 0 && input.sortOrder <= 65535]
++  ].filter(([, , , valid]) => !valid)
++    .map(([key, name, reason]) => ({ key, label: label(name), message: label(reason) }))
++  return { input, issues }
++})
++const editableValidationKeys = {
++  fieldKey: 'key', valueType: 'type', labelZh: 'label-zh', labelEn: 'label-en', sortOrder: 'order',
++  ...Object.fromEntries(switches.map(key => [key, key]))
++}
++const issues = computed(() => {
++  if (!attempted.value) return []
++  const fieldIssues = new Map(preparedField.value.issues.map(issue => [issue.key, issue]))
++  for (const { key, name, value } of rejectedFields.value) {
++    if (Object.is(draft.value[name], value) && !fieldIssues.has(key)) {
++      fieldIssues.set(key, { key, label: label(name), message: label('fieldRejected') })
++    }
+   }
+-  const invalidControl = Object.keys(valid).find(key => !valid[key])
+-  if (invalidControl) {
+-    error.value = 'invalidField'
+-    await nextTick()
+-    formBody.value?.querySelector('#maintenance-field-' + invalidControl)?.focus()
++  return Object.values(editableValidationKeys).map(key => fieldIssues.get(key)).filter(Boolean)
++})
++const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
++
++async function submit() {
++  if (!dialog.value || saving.value || !loaded.value || loading.value) return
++  const generation = dialogGeneration
++  const loadAtSubmit = loadGeneration
++  const recordType = kind.value
++  error.value = ''
++  rejectedFields.value = []
++  attempted.value = true
++  const { input } = preparedField.value
++  if (issues.value.length) {
++    await locate()
+     return
+   }
+-  const all = fields.value.map(field => field.fieldKey === input.fieldKey && editing.value ? input : field)
+-  if (!editing.value) all.push(input)
++  const submittedDraft = { ...draft.value }
++  const wasEditing = editing.value
++  const all = fields.value.map(field => field.fieldKey === input.fieldKey && wasEditing ? input : field)
++  if (!wasEditing) all.push(input)
++  typePickerOpen.value = false
+   saving.value = true
+-  error.value = ''
+   try {
+     const response = await saveFieldDefinitions(recordType, all)
+     if (kind.value === recordType && loadAtSubmit === loadGeneration) fields.value = response.fields
+-    if (generation === dialogGeneration && loadAtSubmit === loadGeneration) closeDialog()
+-  } catch {
+-    if (generation === dialogGeneration) error.value = 'saveFailed'
++    if (generation === dialogGeneration && loadAtSubmit === loadGeneration) closeDialog(true)
++  } catch (failure) {
++    if (generation !== dialogGeneration) return
++    const response = failure.response
++    const details = response?.status === 422 ? response.data?.detail : null
++    const rowIndex = all.indexOf(input)
++    const rejected = new Map()
++    const paths = Array.isArray(details) ? details.map(item => item?.loc) : []
++    for (const path of paths) {
++      const name = path?.[3]
++      const key = Object.hasOwn(editableValidationKeys, name) && editableValidationKeys[name]
++      if (!Array.isArray(path) || path.length !== 4 || path[0] !== 'body' ||
++        path[1] !== 'fields' || path[2] !== rowIndex || !key ||
++        (wasEditing && ['fieldKey', 'valueType'].includes(name)) ||
++        !Object.is(draft.value[name], submittedDraft[name])) {
++        error.value = 'saveFailed'
++        continue
++      }
++      rejected.set(key, { key, name, value: submittedDraft[name] })
++    }
++    rejectedFields.value = [...rejected.values()]
++    if (issues.value.length) {
++      saving.value = false
++      await locate()
++    } else {
++      error.value = 'saveFailed'
++    }
+   } finally {
+     saving.value = false
+   }
+ }
+ watch(kind, () => {
+   returnFocus = null
+-  closeDialog()
++  closeDialog(true)
+   resetHintOpen.value = false
+   pageSizeOpen.value = false
+   resizeStart = undefined
+@@ -468,10 +522,10 @@ watch(kind, () => {
+ .field-pagination :deep(.pw-fields-ant-select) { min-width: 102px; }
+ 
+ .field-form-body { min-height: 0; overflow: auto; padding: 16px 24px; }
+-.field-form-alert { margin-bottom: 16px; }
+ .field-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+ .field-form-grid :deep(.pw-fields-ant-form-item) { margin-bottom: 14px; }
+ .field-checkboxes { padding-top: 12px; border-top: 1px solid var(--border-primary); gap: 12px 16px; }
++.field-checkboxes :deep(.pw-fields-ant-form-item),
+ .field-checkboxes :deep(.pw-fields-ant-checkbox-wrapper) { margin: 0; }
+ @media (max-width: 520px) {
+   .field-form-grid { grid-template-columns: minmax(0, 1fr); }
+diff --git a/platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue b/platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue
+index 70ab3c5..2dbe501 100644
+--- a/platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue
++++ b/platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue
+@@ -105,43 +105,44 @@
+           </dl>
+         </section>
+       </div>
+-      <a-form v-else @submit.prevent="submit" layout="vertical"><a-spin :spinning="detailLoading">
++      <a-form v-else ref="errorRoot" :disabled="saving" @submit.prevent="submit" layout="vertical"><a-spin :spinning="detailLoading">
+         <section class="dialog-section">
+           <h3 class="dialog-section__title">{{ label('fixed') }}</h3>
+           <div class="dialog-form-grid">
+-            <a-form-item v-for="[key, type, required] in editFields" :key="key" :label="label(key)" :required="!!required">
+-              <a-select v-if="type === 'maintenance'" :disabled="mode !== 'new'" :loading="itemsLoading" v-model:value="form[key]" show-search option-filter-prop="label">
++            <a-form-item v-for="[key, type, required] in editFields" :key="key" :label="label(key)" :required="!!required" v-bind="errorField(key)">
++              <a-select v-pw-error-control="control(key)" v-if="type === 'maintenance'" :disabled="saving || mode !== 'new'" :loading="itemsLoading" v-model:value="form[key]" show-search option-filter-prop="label">
+                 <a-select-option v-for="item in maintenanceItems" :key="item.id" :value="item.id" :label="item.name">{{ item.name }}</a-select-option>
+               </a-select>
+-              <a-select v-else-if="choices(type).length" v-model:value="form[key]" :allow-clear="!required">
++              <a-select v-pw-error-control="control(key)" v-else-if="choices(type).length" v-model:value="form[key]" :allow-clear="!required">
+                 <a-select-option v-for="[value, text] in choices(type)" :key="value" :value="value">{{ text }}</a-select-option>
+               </a-select>
+-              <a-date-picker v-else-if="type === 'datetime' || type === 'date'" :value-format="type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" v-model:value="form[key]"
++              <a-date-picker v-pw-error-control="control(key)" v-else-if="type === 'datetime' || type === 'date'" :value-format="type === 'date' ? 'YYYY-MM-DD' : 'YYYY-MM-DD HH:mm:ss'" v-model:value="form[key]"
+                 :show-time="type === 'datetime'" :placeholder="t(type === 'date' ? 'common.selectDate' : 'common.selectDateTime')" />
+-              <a-input-number v-else-if="type === 'integer'" :precision="0" :min="1" v-model:value="form[key]" />
+-              <a-input v-else :maxlength="limits[key]" v-model:value="form[key]" />
++              <a-input-number v-bind="control(key)" v-else-if="type === 'integer'" :precision="0" :min="1" v-model:value="form[key]" />
++              <a-input v-bind="control(key)" v-else :maxlength="limits[key]" v-model:value="form[key]" />
+             </a-form-item>
+           </div>
+         </section>
+         <section v-if="editableFields.length && mode !== 'complete'" class="dialog-section">
+           <h3 class="dialog-section__title">{{ label('custom') }}</h3>
+           <div class="dialog-form-grid">
+-            <a-form-item v-for="field in editableFields" :key="field.fieldKey" :label="fieldLabel(field)" :required="field.required && mode === 'new'">
++            <a-form-item v-for="field in editableFields" :key="field.fieldKey" :label="fieldLabel(field)" :required="field.required && mode === 'new'" v-bind="errorField(extensionKey(field.fieldKey))">
+               <div class="pw-field-with-action">
+-                <a-input-number v-if="field.valueType === 'number'" v-model:value="customDraft[field.fieldKey]" />
+-                <a-select v-else-if="field.valueType === 'boolean'" v-model:value="customDraft[field.fieldKey]" allow-clear>
++                <a-input-number v-bind="control(extensionKey(field.fieldKey))" v-if="field.valueType === 'number'" v-model:value="customDraft[field.fieldKey]" />
++                <a-select v-pw-error-control="control(extensionKey(field.fieldKey))" v-else-if="field.valueType === 'boolean'" v-model:value="customDraft[field.fieldKey]" allow-clear>
+                   <a-select-option :value="true">{{ label('yes') }}</a-select-option>
+                   <a-select-option :value="false">{{ label('no') }}</a-select-option>
+                 </a-select>
+-                <a-input v-else v-model:value="customDraft[field.fieldKey]" />
++                <a-input v-bind="control(extensionKey(field.fieldKey))" v-else v-model:value="customDraft[field.fieldKey]" />
+                 <ActionButton v-if="!field.required && Object.hasOwn(customDraft, field.fieldKey)" size="small"
+-                  :aria-label="`${label('clearValue')} · ${fieldLabel(field)}`" @click="customDraft[field.fieldKey] = null">{{ label('clearValue') }}</ActionButton>
++                  :aria-label="`${label('clearValue')} · ${fieldLabel(field)}`" :disabled="saving" @click="customDraft[field.fieldKey] = null">{{ label('clearValue') }}</ActionButton>
+               </div>
+             </a-form-item>
+           </div>
+         </section>
+       </a-spin></a-form>
+       <template #footer>
++        <PwFormErrorSummary v-if="mode !== 'view' && mode !== 'delete'" :issues="issues" :message="saveError" @locate="locate" />
+         <div class="core-dialog-footer" v-focus-confirm-cancel="dialog && mode === 'delete'">
+           <ActionButton :disabled="saving" @click="dialog = false">{{ mode === 'view' ? label('close') : t('common.cancel') }}</ActionButton>
+           <ActionButton v-if="mode !== 'view'" :variant="mode === 'delete' ? 'danger' : 'primary'" :loading="saving"
+@@ -156,9 +157,11 @@
+ 
+ <script setup>
+ import { useDialogReturnFocus, vFocusConfirmCancel } from '@/components/common/pwFeedback'
++import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
++import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
+ import PwPagination from '@/components/common/PwPagination.vue'
+ import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
+-import { computed, ref, watch } from 'vue'
++import { computed, onBeforeUnmount, ref, watch } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ import ActionButton from '@/components/common/ActionButton.vue'
+ import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+@@ -248,6 +251,9 @@ const detailLoading = ref(false)
+ const detailReady = ref(false)
+ const saving = ref(false)
+ const dialogError = ref('')
++const saveError = ref('')
++const attempted = ref(false)
++const serverIssues = ref([])
+ let dialogGeneration = 0
+ const dialogTitle = computed(() => title.value + ' · ' + label(mode.value))
+ const editFields = computed(() => mode.value === 'complete'
+@@ -294,6 +300,9 @@ async function open(nextMode, row = {}, event) {
+   form.value = { ...row }
+   customDraft.value = {}
+   dialogError.value = ''
++  saveError.value = ''
++  attempted.value = false
++  serverIssues.value = []
+   detailLoading.value = false
+   detailReady.value = false
+   if (nextMode === 'new') {
+@@ -334,28 +343,40 @@ async function open(nextMode, row = {}, event) {
+     if (generation === dialogGeneration) detailLoading.value = false
+   }
+ }
+-function payload() {
++const extensionKey = key => 'item:' + key
++const preparedRecord = computed(() => {
+   const values = {}
++  const errors = new Map()
++  const fail = (key, reason) => errors.set(key, { key, label: label(key), message: label(reason) })
+   for (const [key, type, required] of editFields.value) {
+     const value = typeof form.value[key] === 'string' ? form.value[key].trim() : form.value[key]
+-    if (required && (mode.value === 'new' || key !== 'lineCode') && (value == null || value === '')) throw Error(label('required'))
++    if (required && (mode.value === 'new' || key !== 'lineCode') && (value == null || value === '')) fail(key, 'required')
+     if (value === undefined || (type === 'maintenance' && mode.value !== 'new')) continue
+     values[key] = type === 'datetime' && value ? shanghaiInputToRfc3339(value) : value === '' ? null : value
+-    if (type === 'datetime' && value && !values[key]) throw Error(label('invalidTime'))
++    if (type === 'datetime' && value && !values[key]) fail(key, 'invalidTimeValue')
+   }
+   if (mode.value !== 'complete') {
+     values.items = Object.fromEntries(Object.entries(customDraft.value).filter(([, value]) => value !== undefined))
+-    if (mode.value === 'new' && editableFields.value.some(field => field.required && values.items[field.fieldKey] == null)) {
+-      throw Error(label('required'))
++    if (mode.value === 'new') {
++      for (const field of editableFields.value) {
++        if (!field.required || values.items[field.fieldKey] != null) continue
++        const key = extensionKey(field.fieldKey)
++        errors.set(key, { key, label: fieldLabel(field), message: label('required') })
++      }
+     }
+   }
+   if (props.kind === 'stop-records') {
+-    if (values.endTime && new Date(values.endTime) < new Date(values.startTime)) throw Error(label('invalidTime'))
++    if (values.endTime && new Date(values.endTime) < new Date(values.startTime)) fail('endTime', 'stopTimeOrder')
+     values.duration = values.endTime ? Math.round((new Date(values.endTime) - new Date(values.startTime)) / 60000) : 0
+   }
+   if (props.kind === 'fault-logs' && values.recoveredAt && new Date(values.recoveredAt) < new Date(values.occurredAt)) {
+-    throw Error(label('invalidTime'))
++    fail('recoveredAt', 'faultTimeOrder')
+   }
++  const order = [...editFields.value.map(([key]) => key), ...editableFields.value.map(field => extensionKey(field.fieldKey))]
++  return { values, issues: order.map(key => errors.get(key)).filter(Boolean) }
++})
++function recordPayload() {
++  const values = { ...preparedRecord.value.values }
+   if (isLog.value && mode.value !== 'complete' && values.lastDate && values.cycleDays) {
+     const next = new Date(Date.parse(values.lastDate + 'T00:00:00Z') + values.cycleDays * 86400000)
+     values.nextDate = next.toISOString().slice(0, 10)
+@@ -366,20 +387,50 @@ function payload() {
+   if (mode.value === 'complete') values.status = 'normal'
+   return values
+ }
++function recordFieldIssue(location, submittedForm, submittedItems) {
++  if (!Array.isArray(location)) return null
++  const [body, key, item] = location
++  if (body !== 'body') return null
++  if (key === 'items' && mode.value !== 'complete' && location.length === 3) {
++    const field = editableFields.value.find(field => field.fieldKey === item)
++    if (field && Object.is(customDraft.value[item], submittedItems[item])) {
++      return { key: extensionKey(item), label: fieldLabel(field), value: submittedItems[item], item }
++    }
++  }
++  if (location.length === 2 && Object.is(form.value[key], submittedForm[key]) &&
++    editFields.value.some(([name, type]) => key === name && (type !== 'maintenance' || mode.value === 'new'))) {
++    return { key, label: label(key), value: submittedForm[key] }
++  }
++  return null
++}
++const issues = computed(() => {
++  if (!attempted.value) return []
++  const local = preparedRecord.value.issues
++  const current = serverIssues.value.filter(issue => !local.some(entry => entry.key === issue.key) &&
++    (issue.item ? customDraft.value[issue.item] : form.value[issue.key]) === issue.value)
++  return [...local, ...current.map(issue => ({ ...issue, message: label('fieldRejected') }))]
++})
++const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
+ async function submit() {
+-  if (saving.value || !detailReady.value) return
++  if (!dialog.value || saving.value || !detailReady.value || mode.value === 'view') return
+   const generation = dialogGeneration
+   const kind = props.kind
+   const action = mode.value
+   const id = form.value.id
+-  let values
+-  dialogError.value = ''
+-  try {
+-    if (action !== 'delete') values = payload()
+-  } catch (error) {
+-    dialogError.value = error.message
+-    return
++  saveError.value = ''
++  serverIssues.value = []
++  if (action !== 'delete') {
++    attempted.value = true
++    if (issues.value.length) {
++      await locate()
++      return
++    }
++  } else {
++    dialogError.value = ''
+   }
++  const values = action === 'delete' ? undefined : recordPayload()
++  const submittedForm = { ...form.value }
++  const submittedItems = { ...customDraft.value }
+   saving.value = true
+   try {
+     if (action === 'delete') await deleteRecord(kind, id)
+@@ -391,8 +442,25 @@ async function submit() {
+       await load()
+     }
+     if (generation === dialogGeneration) dialog.value = false
+-  } catch {
+-    if (generation === dialogGeneration) dialogError.value = label('saveFailed')
++  } catch (error) {
++    if (generation !== dialogGeneration) return
++    if (action === 'delete') {
++      dialogError.value = label('saveFailed')
++      return
++    }
++    const response = error.response
++    const details = response?.status === 422 ? response.data?.detail : null
++    if (Array.isArray(details)) {
++      const found = details.map(detail => recordFieldIssue(detail?.loc, submittedForm, submittedItems))
++      serverIssues.value = [...new Map(found.filter(Boolean).map(issue => [issue.key, issue])).values()]
++      if (found.some(issue => !issue)) saveError.value = label('saveFailed')
++    }
++    if (issues.value.length) {
++      saving.value = false
++      await locate()
++    } else {
++      saveError.value = label('saveFailed')
++    }
+   } finally {
+     saving.value = false
+   }
+@@ -423,6 +491,7 @@ function cell(row, key, type) {
+   if (type === 'maintenance') return display(row.maintenanceName ?? row[key])
+   return choices(type).find(([value]) => value === row[key])?.[1] ?? display(row[key])
+ }
++onBeforeUnmount(clearDialog)
+ watch(() => props.kind, () => {
+   dialog.value = false
+   clearDialog()
+diff --git a/platform-world/frontend-javascript/src/app/quality/components/QualityFieldForm.vue b/platform-world/frontend-javascript/src/app/quality/components/QualityFieldForm.vue
+index 6fa0c3f..26b13fb 100644
+--- a/platform-world/frontend-javascript/src/app/quality/components/QualityFieldForm.vue
++++ b/platform-world/frontend-javascript/src/app/quality/components/QualityFieldForm.vue
+@@ -9,25 +9,25 @@
+         </div>
+       </dl>
+       <div v-else class="dialog-form-grid">
+-        <a-form-item :label="label('name')">
+-          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.name" />
++        <a-form-item :label="label('name')" v-bind="errorField?.('name')">
++          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.name" v-bind="errorControl?.('name')" />
+         </a-form-item>
+-        <a-form-item :label="label('type')">
+-          <a-select :disabled="disabled || !isNew" v-model:value="field.type">
++        <a-form-item :label="label('type')" v-bind="errorField?.('type')">
++          <a-select :disabled="disabled || !isNew" v-model:value="field.type" v-pw-error-control="errorControl?.('type') ?? {}">
+             <a-select-option v-for="type in types" :key="type" :value="type">{{ label(type) }}</a-select-option>
+           </a-select>
+         </a-form-item>
+-        <a-form-item :label="label('labelZh')">
+-          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['zh-CN']" />
++        <a-form-item :label="label('labelZh')" v-bind="errorField?.('labelZh')">
++          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['zh-CN']" v-bind="errorControl?.('labelZh')" />
+         </a-form-item>
+-        <a-form-item :label="label('labelEn')">
+-          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['en-US']" />
++        <a-form-item :label="label('labelEn')" v-bind="errorField?.('labelEn')">
++          <a-input :disabled="disabled" maxlength="128" v-model:value="field.labels['en-US']" v-bind="errorControl?.('labelEn')" />
+         </a-form-item>
+-        <a-form-item v-if="field.type === 'link'" :label="label('linkText')">
+-          <a-input :disabled="disabled" :placeholder="label('linkPlaceholder')" maxlength="128" v-model:value="field.linkText" />
++        <a-form-item v-if="field.type === 'link'" :label="label('linkText')" v-bind="errorField?.('linkText')">
++          <a-input :disabled="disabled" :placeholder="label('linkPlaceholder')" maxlength="128" v-model:value="field.linkText" v-bind="errorControl?.('linkText')" />
+         </a-form-item>
+-        <a-form-item :label="label('unit')">
+-          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.unit" />
++        <a-form-item :label="label('unit')" v-bind="errorField?.('unit')">
++          <a-input :disabled="disabled || !isNew" maxlength="64" v-model:value="field.unit" v-bind="errorControl?.('unit')" />
+         </a-form-item>
+       </div>
+     </section>
+@@ -43,8 +43,8 @@
+         <a-form-item v-for="key in toggles" :key="key">
+           <a-checkbox :disabled="disabled" v-model:checked="field[key]">{{ label(key) }}</a-checkbox>
+         </a-form-item>
+-        <a-form-item :label="label('order')">
+-          <a-input-number :disabled="disabled" :min="0" :max="65535" :precision="0" v-model:value="field.order" />
++        <a-form-item :label="label('order')" v-bind="errorField?.('order')">
++          <a-input-number :disabled="disabled" :min="0" :max="65535" :precision="0" v-model:value="field.order" v-bind="errorControl?.('order')" />
+         </a-form-item>
+       </div>
+     </section>
+@@ -52,11 +52,12 @@
+ </template>
+ 
+ <script setup>
++import { vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
+ import { computed } from 'vue'
+ import { useI18n } from 'vue-i18n'
+ 
+ const field = defineModel({ type: Object, required: true })
+-defineProps({ isNew: Boolean, disabled: Boolean, readonly: Boolean })
++defineProps({ isNew: Boolean, disabled: Boolean, readonly: Boolean, errorField: Function, errorControl: Function })
+ const { t } = useI18n()
+ const label = key => t(`quality.localFields.${key}`)
+ const types = ['string', 'number', 'boolean', 'link']
+diff --git a/platform-world/frontend-javascript/src/app/quality/locales/en-US.json b/platform-world/frontend-javascript/src/app/quality/locales/en-US.json
+index ccbf4a4..9299ec8 100644
+--- a/platform-world/frontend-javascript/src/app/quality/locales/en-US.json
++++ b/platform-world/frontend-javascript/src/app/quality/locales/en-US.json
+@@ -135,6 +135,12 @@
+     "cancel": "Cancel",
+     "close": "Close",
+     "save": "Save",
++    "valueRequired": "This field cannot be blank.",
++    "invalidBoolean": "Choose Yes or No.",
++    "invalidText": "Enter valid text of up to 255 characters.",
++    "fieldUnavailable": "The field settings or edit permissions changed. Review them before saving.",
++    "fieldRejected": "The service rejected this value. Review it and try again.",
++    "targetConflict": "The target conflicts with the existing quality result.",
+     "invalidValue": "Use up to 10 integer digits and 4 decimal places",
+     "invalidLink": "Enter an absolute HTTP or HTTPS URL without credentials",
+     "loadError": "Could not load quality results. Refresh to try again.",
+@@ -178,6 +184,9 @@
+     "off": "Disabled",
+     "empty": "No matching fields",
+     "loadError": "Could not load field configuration. Refresh to try again.",
++    "invalidName": "Start with a lowercase letter. Use up to 64 letters, digits, or underscores.",
++    "labelRequired": "Enter the name.",
++    "fieldRejected": "The service rejected this value. Review it and try again.",
+     "invalidDefinition": "Check the field key and enter both labels",
+     "duplicate": "This field key already exists",
+     "conflict": "Configuration changed or the save is unconfirmed. Review the latest configuration before saving again.",
+diff --git a/platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json b/platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json
+index 75ffd7d..e1c9562 100644
+--- a/platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json
++++ b/platform-world/frontend-javascript/src/app/quality/locales/zh-CN.json
+@@ -135,6 +135,12 @@
+     "cancel": "取消",
+     "close": "关闭",
+     "save": "保存",
++    "valueRequired": "此字段不能为空。",
++    "invalidBoolean": "请选择是或否。",
++    "invalidText": "请输入不超过 255 个字符的有效文本。",
++    "fieldUnavailable": "字段配置或编辑权限已变化，请核对后再保存。",
++    "fieldRejected": "服务未接受此字段的值，请检查后重试。",
++    "targetConflict": "质量结果的目标与现有记录冲突。",
+     "invalidValue": "数字最多 10 位整数和 4 位小数",
+     "invalidLink": "请输入不含凭据的完整 HTTP 或 HTTPS 地址",
+     "loadError": "读取质量结果失败，请刷新重试",
+@@ -178,6 +184,9 @@
+     "off": "已停用",
+     "empty": "没有符合条件的字段",
+     "loadError": "读取字段配置失败，请刷新重试",
++    "invalidName": "以小写字母开头，最多 64 个字母、数字或下划线。",
++    "labelRequired": "请输入名称。",
++    "fieldRejected": "服务未接受此字段的值，请检查后重试。",
+     "invalidDefinition": "请检查字段键并填写中英文名称",
+     "duplicate": "字段键已经存在",
+     "conflict": "配置已变化或保存结果未知，请读取最新配置并核对后再保存",
+diff --git a/platform-world/frontend-javascript/src/app/quality/views/local-fields/index.vue b/platform-world/frontend-javascript/src/app/quality/views/local-fields/index.vue
+index 1e66fd7..26e716a 100644
+--- a/platform-world/frontend-javascript/src/app/quality/views/local-fields/index.vue
++++ b/platform-world/frontend-javascript/src/app/quality/views/local-fields/index.vue
+@@ -51,21 +51,21 @@
+       </div>
+     </BaseCard>
+ 
+-    <a-modal class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 24px))" :title="label(mode === 'new' ? 'add' : mode)" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="!saving && (dialog = false)" :after-close="restoreDialogFocus">
+-      <a-alert v-if="saveError" class="field-feedback" type="error" :closable="false" role="alert" :message="saveError" />
+-      <div v-if="conflicted" class="field-feedback">
+-        <ActionButton :loading="loading" @click="reloadForConflict">{{ label('reloadConflict') }}</ActionButton>
+-      </div>
+-      <div v-if="review" class="field-feedback">
+-        <p>{{ label('reviewConflict') }}</p>
+-        <pre>{{ review }}</pre>
+-      </div>
+-      <a-form v-if="draft" id="quality-local-field-form" @submit.prevent="submit" layout="vertical">
+-        <QualityFieldForm v-model="draft" :is-new="mode === 'new'" :readonly="mode === 'view'" :disabled="saving" />
++    <a-modal class="standard-form-dialog compact-form-dialog" width="min(720px, calc(100vw - 24px))" :title="label(mode === 'new' ? 'add' : mode)" :open="dialog" :mask-closable="!saving" :keyboard="!saving" :closable="false" centered @cancel="closeDialog" :after-close="restoreDialogFocus">
++      <a-form v-if="draft" ref="errorRoot" id="quality-local-field-form" @submit.prevent="submit" layout="vertical">
++        <QualityFieldForm v-model="draft" :is-new="mode === 'new'" :readonly="mode === 'view'" :disabled="saving" :error-field="errorField" :error-control="control" />
+       </a-form>
+       <template #footer>
++        <PwFormErrorSummary v-if="mode !== 'view'" :issues="issues" :message="saveError ? label(saveError) : ''" @locate="locate" />
++        <div v-if="conflicted" class="field-feedback">
++          <ActionButton :loading="loading" @click="reloadForConflict">{{ label('reloadConflict') }}</ActionButton>
++        </div>
++        <div v-if="review" class="field-feedback">
++          <p role="status">{{ label('reviewConflict') }}</p>
++          <pre tabindex="0">{{ review }}</pre>
++        </div>
+         <div class="core-dialog-footer">
+-          <ActionButton :disabled="saving" @click="dialog = false">{{ label(mode === 'view' ? 'close' : 'cancel') }}</ActionButton>
++          <ActionButton :disabled="saving" @click="closeDialog">{{ label(mode === 'view' ? 'close' : 'cancel') }}</ActionButton>
+           <ActionButton v-if="mode !== 'view'" variant="primary" native-type="submit" form="quality-local-field-form"
+             :disabled="conflicted || loading" :loading="saving">{{ label('save') }}</ActionButton>
+         </div>
+@@ -75,8 +75,10 @@
+ </template>
+ 
+ <script setup>
++import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
++import { usePwFormErrorFocus } from '@/components/common/usePwFormErrorFocus'
+ import PwPagination from '@/components/common/PwPagination.vue'
+-import { computed, onMounted, ref, watch } from 'vue'
++import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+ import { useTableActionColumn } from '@/components/common/useTableActionColumn'
+ 
+ const { actionWidth, vMeasureAction } = useTableActionColumn()
+@@ -98,6 +100,10 @@ const mode = ref('new')
+ const draft = ref(null)
+ const saving = ref(false)
+ const saveError = ref('')
++const attempted = ref(false)
++const rejectedField = ref(null)
++let dialogGeneration = 0
++onBeforeUnmount(() => { dialogGeneration++ })
+ const conflicted = ref(false)
+ const review = ref('')
+ const keywords = ref('')
+@@ -168,7 +174,17 @@ function restoreDialogFocus() {
+   if (target?.isConnected) target.focus({ preventScroll: true })
+ }
+ 
++function closeDialog() {
++  if (!saving.value) {
++    dialogGeneration++
++    dialog.value = false
++  }
++}
++
+ function open(action, field, event) {
++  dialogGeneration++
++  attempted.value = false
++  rejectedField.value = null
+   dialogTrigger = event?.currentTarget ?? null
+   mode.value = action
+   draft.value = field ? { ...field, labels: { ...field.labels } } : {
+@@ -182,40 +198,85 @@ function open(action, field, event) {
+ }
+ 
+ async function reloadForConflict() {
+-  if (!await load()) return
++  const generation = dialogGeneration
++  if (!await load() || generation !== dialogGeneration) return
+   const current = config.value.definitions.find(field => field.name === draft.value.name)
+   review.value = current ? JSON.stringify(current, null, 2) : label('emptyValue')
+   saveError.value = ''
+   conflicted.value = false
+ }
+ 
++const issues = computed(() => {
++  if (!attempted.value) return []
++  const name = draft.value.name.trim()
++  const duplicate = mode.value === 'new' && config.value.definitions.some(field => field.name === name)
++  const local = [
++    ['name', 'invalidName', !/^[a-z][A-Za-z0-9_]{0,63}$/.test(name)],
++    ['name', 'duplicate', duplicate],
++    ['labelZh', 'labelRequired', !draft.value.labels['zh-CN'].trim()],
++    ['labelEn', 'labelRequired', !draft.value.labels['en-US'].trim()]
++  ].filter(([, , invalid]) => invalid)
++    .map(([key, reason]) => ({ key, label: label(key), message: label(reason) }))
++  const rejected = rejectedField.value
++  if (rejected && draftValue(rejected.key) === rejected.value && !local.some(issue => issue.key === rejected.key)) {
++    local.push({ key: rejected.key, label: label(rejected.key), message: label('fieldRejected') })
++  }
++  return local
++})
++const draftValue = (key, entry = draft.value) => key === 'labelZh' ? entry.labels['zh-CN']
++  : key === 'labelEn' ? entry.labels['en-US'] : entry[key]
++
++function rejectedDefinition(details, rowIndex, submittedDraft) {
++  const prefix = `definitions.${rowIndex}.`
++  const path = details?.field
++  if (!path?.startsWith(prefix)) return null
++  const name = path.slice(prefix.length)
++  const key = name === 'labels.zh-CN' ? 'labelZh' : name === 'labels.en-US' ? 'labelEn' : name
++  if (!['name', 'type', 'labelZh', 'labelEn', 'linkText', 'unit', 'order'].includes(key)) return null
++  if (mode.value !== 'new' && ['name', 'type', 'unit'].includes(key)) return null
++  if (key === 'linkText' && draft.value.type !== 'link') return null
++  const value = draftValue(key, submittedDraft)
++  return Object.is(draftValue(key), value) ? { key, value } : null
++}
++const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
++
+ async function submit() {
+-  if (mode.value === 'view' || conflicted.value || saving.value || loading.value || !draft.value) return
++  if (!dialog.value || mode.value === 'view' || conflicted.value || saving.value || loading.value || !draft.value) return
++  const generation = dialogGeneration
+   saveError.value = ''
+-  const row = { ...draft.value, labels: { ...draft.value.labels } }
+-  row.name = row.name.trim()
+-  if (!/^[a-z][A-Za-z0-9_]{0,63}$/.test(row.name) || Object.values(row.labels).some(value => !value.trim())) {
+-    saveError.value = label('invalidDefinition')
++  rejectedField.value = null
++  attempted.value = true
++  if (issues.value.length) {
++    await locate()
+     return
+   }
++  const submittedDraft = { ...draft.value, labels: { ...draft.value.labels } }
++  const row = { ...submittedDraft, name: submittedDraft.name.trim() }
+   row.unit = row.unit?.trim() || null
+   row.linkText = row.type === 'link' ? row.linkText?.trim() || null : null
+   const definitions = config.value.definitions.slice()
+   const index = definitions.findIndex(field => field.name === row.name)
+-  if (mode.value === 'new' && index >= 0) {
+-    saveError.value = label('duplicate')
+-    return
+-  }
+   if (index < 0) definitions.push(row)
+   else definitions[index] = row
+   saving.value = true
+   try {
+-    config.value = await saveQualityFieldConfig({ revision: config.value.revision, definitions })
++    const result = await saveQualityFieldConfig({ revision: config.value.revision, definitions })
++    if (generation !== dialogGeneration) return
++    config.value = result
+     dialog.value = false
+   } catch (error) {
++    if (generation !== dialogGeneration) return
+     const code = error.response?.data?.errorCode
+     conflicted.value = ['quality.config_revision_conflict', 'quality.commit_unknown'].includes(code) || !error.response
+-    saveError.value = label(conflicted.value ? 'conflict' : 'saveError')
++    const rejected = code === 'quality.invalid_request'
++      ? rejectedDefinition(error.response.data.details, index < 0 ? definitions.length - 1 : index, submittedDraft) : null
++    if (rejected) {
++      rejectedField.value = rejected
++      saving.value = false
++      await locate(rejected.key)
++    } else {
++      saveError.value = conflicted.value ? 'conflict' : 'saveError'
++    }
+   } finally {
+     saving.value = false
+   }
+@@ -233,7 +294,7 @@ onMounted(load)
+ .filter-form :deep(.ant-select) { width: 100%; min-width: 0; }
+ .filter-form :deep(.ant-form-item) { min-width: 0; margin: 0; }
+ .field-feedback { margin-bottom: 12px; }
+-.field-feedback pre { max-height: 180px; overflow: auto; white-space: pre-wrap; }
++.field-feedback pre { max-height: min(100px, 15dvh); overflow: auto; white-space: pre-wrap; }
+ @container (max-width: 680px) {
+   .filter-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+   .filter-form > :first-child, .filter-actions { grid-column: 1 / -1; }
+diff --git a/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue b/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue
+index d84ff5a..bff2f0c 100644
+--- a/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue
++++ b/platform-world/frontend-javascript/src/app/quality/views/results/QualityList.vue
+@@ -132,16 +132,16 @@
+         <Spin :spinning="detailLoading">
+           <Alert v-if="detailError" type="error" :message="detailError" show-icon role="alert" />
+           <Button v-if="detailError && !record && !creating" @click="open(selectedTask, editing)">{{ label('refresh') }}</Button>
+-          <Form v-if="record || creating" id="quality-result-form" layout="vertical" novalidate
++          <Form v-if="record || creating" ref="errorRoot" id="quality-result-form" layout="vertical" novalidate
+             :disabled="saving" @submit.prevent="submit">
+             <section class="dialog-section">
+               <h3 class="dialog-section__title">{{ label('basicInfo') }}</h3>
+               <div v-if="creating" class="dialog-form-grid">
+-                <FormItem :label="label('taskNo')" html-for="quality-create-task" required>
+-                  <Input id="quality-create-task" v-model:value="identity.taskNo" :maxlength="50" />
++                <FormItem :label="label('taskNo')" html-for="quality-create-task" v-bind="errorField('taskNo')" required>
++                  <Input id="quality-create-task" v-bind="control('taskNo')" v-model:value="identity.taskNo" :maxlength="50" />
+                 </FormItem>
+-                <FormItem :label="label('targetKey')" html-for="quality-create-target">
+-                  <Input id="quality-create-target" v-model:value="identity.targetKey" :maxlength="64" />
++                <FormItem :label="label('targetKey')" html-for="quality-create-target" v-bind="errorField('targetKey')">
++                  <Input id="quality-create-target" v-bind="control('targetKey')" v-model:value="identity.targetKey" :maxlength="64" />
+                 </FormItem>
+               </div>
+               <dl v-else class="dialog-form-grid">
+@@ -151,15 +151,15 @@
+             <section v-if="editing ? editableFields.length : fields.length" class="dialog-section">
+               <h3 class="dialog-section__title">{{ label('resultFields') }}</h3>
+               <div v-if="editing" class="dialog-form-grid">
+-                <FormItem v-for="field in editableFields" :key="field.name" :label="fieldLabel(field)" :html-for="fieldId(field)">
++                <FormItem v-for="field in editableFields" :key="field.name" :label="fieldLabel(field)" :html-for="fieldId(field)" v-bind="errorField(resultKey(field.name))">
+                   <div class="result-input">
+-                    <Select v-if="field.type === 'boolean'" :id="fieldId(field)"
++                    <Select v-if="field.type === 'boolean'" :id="fieldId(field)" v-pw-error-control="control(resultKey(field.name))"
+                       :value="draft[field.name] === null ? nullOption : draft[field.name]"
+                       :options="booleanOptions(field)" :virtual="false" :open="activePopup === fieldId(field)"
+                       :get-popup-container="getDialogPopup" popup-class-name="pw-quality-boolean-options"
+                       @dropdown-visible-change="setDialogPopup(fieldId(field), $event)"
+                       @change="draft[field.name] = $event === nullOption ? null : $event" />
+-                    <Input v-else :id="fieldId(field)" :value="draft[field.name] ?? ''"
++                    <Input v-else :id="fieldId(field)" v-bind="control(resultKey(field.name))" :value="draft[field.name] ?? ''"
+                       :type="field.type === 'link' ? 'url' : 'text'"
+                       :inputmode="field.type === 'number' ? 'decimal' : undefined"
+                       :maxlength="field.type === 'link' ? 2048 : field.type === 'string' ? 255 : undefined"
+@@ -193,6 +193,7 @@
+         </Spin>
+       </div>
+       <template #footer>
++        <PwFormErrorSummary v-if="editing" :issues="issues" :message="saveError ? label(saveError) : ''" @locate="locate" />
+         <Button :disabled="saving" @click="closeDialog">{{ label(editing ? 'cancel' : 'close') }}</Button>
+         <Button v-if="editing" type="primary" html-type="submit" form="quality-result-form"
+           :loading="saving" :disabled="detailLoading || (!record && !creating)">{{ label('save') }}</Button>
+@@ -202,6 +203,8 @@
+ </template>
+ 
+ <script setup>
++import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
++import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
+ import Alert from 'ant-design-vue/es/alert'
+ import Button from 'ant-design-vue/es/button'
+ import ConfigProvider from 'ant-design-vue/es/config-provider'
+@@ -500,6 +503,8 @@ const editing = ref(false)
+ const creating = ref(false)
+ const detailLoading = ref(false)
+ const detailError = ref('')
++const saveError = ref('')
++const attempted = ref(false)
+ const saving = ref(false)
+ const record = ref(null)
+ const selectedTask = ref('')
+@@ -515,6 +520,9 @@ function openCreate(event) {
+   record.value = null
+   detailLoading.value = false
+   detailError.value = ''
++  saveError.value = ''
++  attempted.value = false
++  rejectedField.value = null
+   Object.assign(identity, { taskNo: '', targetKey: '' })
+   draft.value = Object.create(null)
+   dialogOpen.value = true
+@@ -544,6 +552,8 @@ async function open(taskNo, edit, event) {
+   creating.value = false
+   record.value = null
+   detailError.value = ''
++  saveError.value = ''
++  attempted.value = false
+   editing.value = edit
+   detailLoading.value = true
+   try {
+@@ -558,44 +568,94 @@ async function open(taskNo, edit, event) {
+   }
+ }
+ 
+-async function submit() {
+-  if (!dialogOpen.value || !editing.value || !canWrite.value || saving.value || (!creating.value && !record.value)) return
++const resultKey = key => 'result:' + key
++const preparedResult = computed(() => {
+   const create = creating.value
+   const patch = []
+-  detailError.value = ''
+-  const taskNo = create ? identity.taskNo.trim() : record.value.taskNo
++  const issues = []
++  const taskNo = create ? identity.taskNo.trim() : record.value?.taskNo
+   const targetKey = identity.targetKey.trim()
++  const fail = (key, name, reason) => issues.push({ key, label: name, message: label(reason) })
+   if (create && !/^[A-Za-z0-9._-]{1,50}$/.test(taskNo)) {
+-    detailError.value = label('invalidTaskNo')
+-    return
++    fail('taskNo', label('taskNo'), 'invalidTaskNo')
+   }
+   if (create && targetKey && !/^[A-Za-z0-9._-]{1,64}$/.test(targetKey)) {
+-    detailError.value = label('invalidTargetKey')
+-    return
++    fail('targetKey', label('targetKey'), 'invalidTargetKey')
+   }
+   for (const field of editableFields.value) {
+     const key = field.name
+     if (create && !Object.hasOwn(draft.value, key)) continue
+     let value = draft.value[key] ?? null
+-    if (!create && value === (record.value.items[key] ?? null)) continue
++    if (!create && value === (record.value?.items[key] ?? null)) continue
+     if (create && field.isNullable && value === '' && ['number', 'link'].includes(field.type)) value = null
+     if (value != null && field.type === 'number') {
+       if (!/^-?\d{1,10}(?:\.\d{1,4})?$/.test(String(value))) {
+-        detailError.value = label('invalidValue')
+-        return
++        fail(resultKey(key), fieldLabel(field), 'invalidValue')
++        continue
+       }
+       value = Number(value)
+     }
+     if (value != null && field.type === 'link' && !linkUrl(value)) {
+-      detailError.value = label('invalidLink')
+-      return
++      fail(resultKey(key), fieldLabel(field), 'invalidLink')
++      continue
+     }
+-    if (create || value !== record.value.items[key]) patch.push([key, value])
++    if (create || value !== record.value?.items[key]) patch.push([key, value])
++  }
++  return { issues, patch, taskNo, targetKey }
++})
++const rejectedField = ref(null)
++const issues = computed(() => {
++  if (!attempted.value) return []
++  const local = preparedResult.value.issues
++  const rejected = rejectedField.value
++  if (!rejected || local.some(issue => issue.key === rejected.key)) return local
++  const { key, reason, value, name } = rejected
++  const field = editableFields.value.find(item => item.name === name)
++  if (field ? draft.value[name] === value : creating.value && identity[key]?.trim() === value) {
++    return [...local, { key, label: field ? fieldLabel(field) : label(key), message: label(reason) }]
++  }
++  return local
++})
++
++function getRejection(code, details, taskNo, targetKey, submittedItems) {
++  if (creating.value && code === 'quality.task_no_conflict') {
++    return { key: 'taskNo', value: taskNo, reason: 'taskNoConflict' }
++  }
++  if (code !== 'quality.invalid_request' && code !== 'quality.forbidden' && code !== 'quality.target_conflict') return null
++  const path = details?.field
++  if (creating.value && path === 'taskNo') return { key: path, value: taskNo, reason: 'invalidTaskNo' }
++  if (creating.value && path === 'targetKey') {
++    return { key: path, value: targetKey, reason: code === 'quality.target_conflict' ? 'targetConflict' : 'invalidTargetKey' }
++  }
++  const field = editableFields.value.find(item => path === 'items.' + item.name)
++  if (!field) return null
++  const reasons = {
++    field_not_nullable: 'valueRequired', expected_number: 'invalidValue', number_out_of_range: 'invalidValue',
++    expected_boolean: 'invalidBoolean', invalid_url: 'invalidLink', expected_string_up_to_255: 'invalidText',
++    invalid_unicode: 'invalidText', unknown_or_disabled_field: 'fieldUnavailable', field_not_editable: 'fieldUnavailable'
++  }
++  const reason = Object.hasOwn(reasons, details?.reason) ? reasons[details.reason] : 'fieldRejected'
++  return { key: resultKey(field.name), name: field.name, value: submittedItems[field.name], reason }
++}
++const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
++
++async function submit() {
++  if (!dialogOpen.value || !editing.value || !canWrite.value || saving.value || (!creating.value && !record.value)) return
++  const create = creating.value
++  const generation = detailRequest
++  attempted.value = true
++  saveError.value = ''
++  rejectedField.value = null
++  const { issues: invalid, patch, taskNo, targetKey } = preparedResult.value
++  if (invalid.length) {
++    await locate()
++    return
+   }
+   if (!create && !patch.length) {
+     closeDialog()
+     return
+   }
++  const submittedItems = { ...draft.value }
+   saving.value = true
+   try {
+     const body = { taskNo, items: Object.fromEntries(patch) }
+@@ -605,10 +665,12 @@ async function submit() {
+     } else {
+       await saveQualityResult(body)
+     }
++    if (generation !== detailRequest) return
+     saving.value = false
+     closeDialog()
+     await load()
+   } catch (error) {
++    if (generation !== detailRequest) return
+     const response = error?.response
+     const code = response?.data?.errorCode
+     const message = code === 'quality.task_no_conflict' ? 'taskNoConflict'
+@@ -616,7 +678,14 @@ async function submit() {
+       : response?.status === 401 ? 'createUnauthenticated'
+       : response?.status === 403 ? 'createForbidden'
+       : 'createUnknown'
+-    detailError.value = label(create ? message : 'saveError')
++    const rejected = getRejection(code, response?.data?.details, taskNo, targetKey, submittedItems)
++    rejectedField.value = rejected
++    if (rejected && issues.value.some(issue => issue.key === rejected.key)) {
++      saving.value = false
++      await locate()
++    } else {
++      saveError.value = create ? message : 'saveError'
++    }
+   } finally {
+     saving.value = false
+   }
+diff --git a/platform-world/frontend-javascript/src/components/common/PwFormErrorSummary.vue b/platform-world/frontend-javascript/src/components/common/PwFormErrorSummary.vue
+new file mode 100644
+index 0000000..ac52fbf
+--- /dev/null
++++ b/platform-world/frontend-javascript/src/components/common/PwFormErrorSummary.vue
+@@ -0,0 +1,55 @@
++<!-- 保存动作旁的常驻反馈，定位项可通过键盘激活。 -->
++<template>
++  <div class="pw-form-error-summary" :class="{ 'pw-form-error-summary--visible': issues.length || message }">
++    <div role="status" class="pw-form-error-summary__status" aria-atomic="true">
++      {{ message || (issues.length ? $t('common.formErrors', { count: issues.length }) : '') }}
++    </div>
++    <ul v-if="issues.length" class="pw-form-error-summary__issues">
++      <li v-for="issue in issues" :key="issue.key">
++        <button type="button" class="pw-form-error-summary__link" @click="$emit('locate', issue.key)">
++          {{ issue.label }} · {{ issue.message }}
++        </button>
++      </li>
++    </ul>
++    <slot name="recovery" />
++  </div>
++</template>
++
++<script setup>
++defineProps({
++  issues: { type: Array, default: () => [] },
++  message: { type: String, default: '' }
++})
++defineEmits(['locate'])
++</script>
++
++<style scoped>
++:global(.pw-form-error-field) {
++  color: color-mix(in srgb, var(--danger) 78%, var(--text-primary));
++  overflow-wrap: anywhere;
++}
++.pw-form-error-summary {
++  text-align: start;
++  color: color-mix(in srgb, var(--danger) 78%, var(--text-primary));
++  overflow-wrap: anywhere;
++}
++.pw-form-error-summary--visible { margin-block-end: 10px; }
++.pw-form-error-summary__status { font-weight: 600; }
++.pw-form-error-summary__issues {
++  margin: 4px 0 0;
++  padding-inline-start: 20px;
++  max-height: min(88px, 15dvh);
++  overflow: auto;
++}
++.pw-form-error-summary__link {
++  padding: 2px;
++  border: 0;
++  background: none;
++  color: inherit;
++  font: inherit;
++  text-align: start;
++  text-decoration: underline;
++  cursor: pointer;
++}
++.pw-form-error-summary__link:focus-visible { outline: 2px solid currentColor; outline-offset: -1px; }
++</style>
+diff --git a/platform-world/frontend-javascript/src/components/common/usePwFormErrorFocus.js b/platform-world/frontend-javascript/src/components/common/usePwFormErrorFocus.js
+new file mode 100644
+index 0000000..1381542
+--- /dev/null
++++ b/platform-world/frontend-javascript/src/components/common/usePwFormErrorFocus.js
+@@ -0,0 +1,95 @@
++// PW 保存表单错误关联与最小滚动定位。
++import { h, nextTick, ref } from 'vue'
++
++const targetSelector = '[data-pw-error-target]'
++const editable = 'input:not([type="hidden"]), textarea, select, [role="combobox"]'
++const fallback = 'button, [data-pw-error-heading]'
++const isAvailable = element => element.getClientRects().length &&
++  !element.closest('[disabled], [inert], [aria-disabled="true"]')
++let nextFormId = 0
++
++export function nearestErrorScroll(top, bottom, viewportTop, viewportBottom) {
++  if (top < viewportTop) return top - viewportTop
++  if (bottom > viewportBottom) return Math.min(bottom - viewportBottom, top - viewportTop)
++  return 0
++}
++
++export function usePwFormErrorFocus(issues) {
++  const errorRoot = ref(null)
++  const prefix = `pw-form-error-${++nextFormId}-`
++  const find = key => issues.value.find(issue => issue.key === key)
++  const errorId = key => prefix + encodeURIComponent(key)
++  const field = key => {
++    const issue = find(key)
++    return {
++      'data-pw-error-target': key,
++      validateStatus: issue ? 'error' : undefined,
++      extra: issue ? h('span', { id: errorId(key), class: 'pw-form-error-field' }, issue.message) : undefined
++    }
++  }
++  const control = key => find(key) ? {
++    'aria-invalid': 'true', 'aria-describedby': errorId(key)
++  } : {}
++
++  async function locate(key) {
++    await nextTick()
++    const root = errorRoot.value?.$el ?? errorRoot.value
++    const targets = Array.from(root?.querySelectorAll(targetSelector) ?? [])
++    for (const target of targets) {
++      const id = target.dataset.pwErrorTarget
++      if (!find(id) || (key !== undefined && id !== key)) continue
++      const element = Array.from(target.querySelectorAll(editable)).find(isAvailable) ??
++        Array.from(target.querySelectorAll(fallback)).find(isAvailable)
++      if (!element) continue
++      const scroller = scrollContainer(target, root)
++      element.focus({ preventScroll: true })
++      if (scroller) {
++        const viewport = scroller.getBoundingClientRect()
++        const rect = target.getBoundingClientRect()
++        const top = viewport.top + scroller.clientTop
++        const offset = nearestErrorScroll(rect.top, rect.bottom, top, top + scroller.clientHeight)
++        if (offset) scroller.scrollTop += offset
++      }
++      return
++    }
++  }
++
++  return { errorRoot, errorId, field, control, locate }
++}
++
++function scrollContainer(target, root) {
++  const dialog = root.closest('[role="dialog"]')
++  for (let parent = target.parentElement; parent && parent !== dialog; parent = parent.parentElement) {
++    if (parent.scrollHeight > parent.clientHeight && /auto|scroll/.test(getComputedStyle(parent).overflowY)) {
++      return parent
++    }
++    if (!dialog && parent === root) break
++  }
++  return null
++}
++
++// Ant Select 和 DatePicker 将额外属性放在外壳上，这里关联实际接收焦点的输入。
++const lastDescription = new WeakMap()
++function linkEditableError(container, { value }) {
++  const input = container.matches(editable) ? container : container.querySelector(editable)
++  if (!input) return
++  const previous = lastDescription.get(input)
++  const id = value['aria-describedby']
++  if (!previous && !id) return
++  const descriptions = new Set(input.getAttribute('aria-describedby')?.split(/\s+/).filter(Boolean))
++  if (previous) descriptions.delete(previous.id)
++  if (id) descriptions.add(id)
++  if (descriptions.size) input.setAttribute('aria-describedby', [...descriptions].join(' '))
++  else input.removeAttribute('aria-describedby')
++  if (id) {
++    const invalid = previous ? previous.invalid : input.getAttribute('aria-invalid')
++    input.setAttribute('aria-invalid', 'true')
++    lastDescription.set(input, { id, invalid })
++  } else {
++    if (previous.invalid === null || previous.invalid === undefined) input.removeAttribute('aria-invalid')
++    else input.setAttribute('aria-invalid', previous.invalid)
++    lastDescription.delete(input)
++  }
++}
++
++export const vPwErrorControl = { mounted: linkEditableError, updated: linkEditableError }
+diff --git a/platform-world/frontend-javascript/src/locales/en-US/common.json b/platform-world/frontend-javascript/src/locales/en-US/common.json
+index 5e09cd9..f5ba301 100644
+--- a/platform-world/frontend-javascript/src/locales/en-US/common.json
++++ b/platform-world/frontend-javascript/src/locales/en-US/common.json
+@@ -1,4 +1,5 @@
+ {
++  "formErrors": "Review the highlighted fields ({count})",
+   "systemTitle": "AIIS ICS Architecture",
+   "confirm": "Confirm",
+   "cancel": "Cancel",
+diff --git a/platform-world/frontend-javascript/src/locales/zh-CN/common.json b/platform-world/frontend-javascript/src/locales/zh-CN/common.json
+index d383ffe..27b9c72 100644
+--- a/platform-world/frontend-javascript/src/locales/zh-CN/common.json
++++ b/platform-world/frontend-javascript/src/locales/zh-CN/common.json
+@@ -1,4 +1,5 @@
+ {
++  "formErrors": "请检查 {count} 项",
+   "systemTitle": "AIIS ICS Architecture",
+   "confirm": "确认",
+   "cancel": "取消",
+diff --git a/platform-world/frontend-javascript/tests/module-registry/energy-curve-groups.test.mjs b/platform-world/frontend-javascript/tests/module-registry/energy-curve-groups.test.mjs
+index 483f618..7dd49f9 100644
+--- a/platform-world/frontend-javascript/tests/module-registry/energy-curve-groups.test.mjs
++++ b/platform-world/frontend-javascript/tests/module-registry/energy-curve-groups.test.mjs
+@@ -32,7 +32,9 @@ test('curve settings are in the energy admin workspace with matching locale keys
+   assert.match(admin, /value="curves"[^\n]*energy\.curves\.title/)
+   assert.match(admin, /<EnergyCurveGroups v-else-if="active === 'curves'/)
+   assert.match(dialog, /useTableColumnWidths\('energy\.curve-groups'/)
+-  assert.match(dialog, /:mask-closable="true"/)
++  assert.match(dialog, /:mask-closable="!saving"/)
++  assert.match(dialog, /:keyboard="!saving"/)
++  assert.match(dialog, /@cancel="beforeClose\(\(\) => \{ dialog = false \}\)"/)
+   assert.deepEqual(Object.keys(en.curves).sort(), Object.keys(zh.curves).sort())
+ })
+ 
+diff --git a/platform-world/frontend-javascript/tests/module-registry/energy-sampling-groups.test.mjs b/platform-world/frontend-javascript/tests/module-registry/energy-sampling-groups.test.mjs
+index 71e84c7..4ea614b 100644
+--- a/platform-world/frontend-javascript/tests/module-registry/energy-sampling-groups.test.mjs
++++ b/platform-world/frontend-javascript/tests/module-registry/energy-sampling-groups.test.mjs
+@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
+ import { test } from 'node:test'
+ import { parse, compileScript } from 'vue/compiler-sfc'
+ import * as vue from 'vue'
+-import { bindingKey, curveIssue, curveTitle } from '../../src/app/energy/components/energyCurveGroups.js'
++import { usePwFormErrorFocus, vPwErrorControl } from '../../src/components/common/usePwFormErrorFocus.js'
++import { bindingKey, curveIssue, curveIssues, curveTitle } from '../../src/app/energy/components/energyCurveGroups.js'
+ 
+ const read = relative => readFileSync(new URL(`../../src/app/energy/${relative}`, import.meta.url), 'utf8')
+ 
+@@ -50,7 +51,9 @@ test('new configuration uses enabled catalog groups and existing references keep
+     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+     '@/utils/tableColumnWidths': { useTableColumnWidths: () => ({}) },
+     '@/utils/useFittedTableColumns': { useFittedTableColumns: () => ({}) },
+-    './energyCurveGroups': { bindingKey, curveIssue, curveTitle },
++    '@/components/common/PwFormErrorSummary.vue': {},
++    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
++    './energyCurveGroups': { bindingKey, curveIssue, curveIssues, curveTitle },
+     '../api/observations': {
+       energyCurveGroups: async () => [existing], energyMeters: async () => meters,
+       energyConfigs: async () => definitions, energySamplingGroups: async () => groups,
+@@ -95,7 +98,9 @@ test('catalog table preserves widths, fixed actions, compact editor and two loca
+   assert.match(page, /<a-table-column[^>]+obs\('actions'\)/)
+   assert.match(page, /<a-table-column[^>]+fixed="right"[^>]+align="right"/)
+   assert.match(page, /standard-form-dialog compact-form-dialog/)
+-  assert.match(page, /:mask-closable="true"/)
++  assert.match(page, /:mask-closable="!saving"/)
++  assert.match(page, /:keyboard="!saving"/)
++  assert.match(page, /@cancel="beforeClose\(\(\) => \{ dialog = false \}\)"/)
+   const zh = JSON.parse(read('locales/zh-CN.json')).samplingGroups
+   const en = JSON.parse(read('locales/en-US.json')).samplingGroups
+   assert.deepEqual(Object.keys(zh), Object.keys(en))
+@@ -103,11 +108,63 @@ test('catalog table preserves widths, fixed actions, compact editor and two loca
+   assert.equal(en.title, 'Sampling Groups')
+ })
+ 
+-test('sampling group input preserves Unicode and checks the limits before saving', () => {
++test('sampling group input preserves Unicode and checks the limits before saving', async () => {
+   const page = read('components/EnergySamplingGroups.vue')
+   assert.doesNotMatch(page, /maxlength/)
+-  assert.match(page, /\[\.\.\.form\.groupKey\]\.length > 64/)
+-  assert.match(page, /Object\.values\(names\.value\)\.some\(name => \[\.\.\.name\]\.length > 128\)/)
+-  assert.match(page, /!lengthInvalid\.value && form\.groupKey/)
+-  assert.match(page, /lengthInvalid \? 'lengthError' : issue/)
++  const script = compileScript(parse(page).descriptor, { id: 'sampling-group-constraints' }).content
++    .replace(/^import\s+(.+?)\s+from\s+['"](.+?)['"];?$/gm, (_line, binding, name) =>
++      `const ${binding.replace(/\bas\b/g, ':')} = deps[${JSON.stringify(name)}]`)
++    .replace('export default', 'return')
++  const writes = []
++  let complete
++  const deps = {
++    vue: { ...vue, onMounted() {} },
++    'vue-i18n': { useI18n: () => ({ t: key => key }) },
++    '@/components/common/ActionButton.vue': {}, '@/components/common/PwFormErrorSummary.vue': {},
++    '@/components/common/BaseCard.vue': {}, '@/components/common/ClientPaginatedTable.vue': {},
++    './EnergyFieldHelp.vue': {},
++    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
++    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
++    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus },
++    '@/utils/tableColumnWidths': { useTableColumnWidths: () => ({}) },
++    '@/utils/useFittedTableColumns': { useFittedTableColumns: () => ({}) },
++    '../api/observations': {
++      energySamplingGroups: async () => [],
++      createEnergySamplingGroup: payload => {
++        writes.push(payload)
++        return new Promise(resolve => { complete = resolve })
++      }
++    }
++  }
++  const scope = vue.effectScope()
++  try {
++    const component = new Function('deps', script)(deps)
++    const state = scope.run(() => component.setup({}, { expose() {} }))
++    state.openEditor()
++    const groupKey = '😀'.repeat(64)
++    const name = '界'.repeat(127) + '😀'
++    Object.assign(state.form, { groupKey: groupKey + 'a', nameZh: ' ' + name + '字 ', nameEn: name + 'b' })
++    assert.equal(state.valid.value, false)
++    assert.deepEqual(state.issues.value.map(issue => issue.key), ['groupKey', 'nameZh', 'nameEn'])
++    await state.save()
++    assert.deepEqual(writes, [])
++    assert.equal(state.form.groupKey, groupKey + 'a')
++    assert.equal(state.form.nameZh, ' ' + name + '字 ')
++    assert.equal(state.form.nameEn, name + 'b')
++    Object.assign(state.form, { groupKey, nameZh: ' ' + name + ' ', nameEn: name })
++    assert.equal(state.valid.value, true)
++    const pending = state.save()
++    state.beforeClose(() => { state.dialog.value = false })
++    await state.save()
++    assert.equal(state.dialog.value, true)
++    assert.deepEqual(writes, [{ groupKey, nameZh: name, nameEn: name, sortOrder: 0, enabled: true }])
++    complete()
++    await pending
++    assert.equal(state.dialog.value, false)
++    state.openEditor()
++    state.beforeClose(() => { state.dialog.value = false })
++    assert.equal(state.dialog.value, false)
++  } finally {
++    scope.stop()
++  }
+ })
+diff --git a/platform-world/frontend-javascript/tests/module-registry/equipment-observation-columns.test.mjs b/platform-world/frontend-javascript/tests/module-registry/equipment-observation-columns.test.mjs
+index 6442c0e..4faaa33 100644
+--- a/platform-world/frontend-javascript/tests/module-registry/equipment-observation-columns.test.mjs
++++ b/platform-world/frontend-javascript/tests/module-registry/equipment-observation-columns.test.mjs
+@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
+ import { parse, compileScript } from 'vue/compiler-sfc'
+ import { renderToString } from 'vue/server-renderer'
+ import * as vue from 'vue'
++import { usePwFormErrorFocus, vPwErrorControl } from '../../src/components/common/usePwFormErrorFocus.js'
+ import * as echarts from 'echarts'
+ import { bindingKey, curveIssue, curveTitle, targetKey } from '../../src/app/energy/components/energyCurveGroups.js'
+ import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
+@@ -60,6 +61,8 @@ test('actual list setup saves independent display settings and restores stable c
+     '@/utils/useFittedTableColumns': { useFittedTableColumns },
+     '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+     '@/components/common/PwPagination.vue': {},
++    '@/components/common/PwFormErrorSummary.vue': {},
++    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
+ 
+     vue: { ...vue, onMounted: fn => hooks.push(fn), onBeforeUnmount: () => {} }, 'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
+     '@ant-design/icons-vue': {}, '@/components/common/BaseCard.vue': {},
+@@ -92,7 +95,13 @@ test('actual list setup saves independent display settings and restores stable c
+       { target: 'history', group: 'temperature', slot: 15, changes: { listVisible: true } }
+     ])
+     assert.equal(state.columnDialog.value, true)
+-    assert.deepEqual(state.columnSaveFailures.value, ['other7'])
++    assert.deepEqual(state.columnIssues.value.map(issue => [issue.key, issue.message]), [
++      [JSON.stringify(['temperature', 15]), 'equipment.observation.columnRetryRow']
++    ])
++    assert.equal(state.columnPage.value, 2)
++    assert.equal(state.columnPageRows.value[0].metricKey, 'other7')
++    assert.equal(state.listColumns.value.find(field => field.slotNo === 7).listVisible, true)
++    assert.equal(state.listColumns.value.find(field => field.slotNo === 15).listVisible, false)
+     rejectLast = false
+     await state.saveColumnSettings()
+     assert.equal(calls.length, 3)
+@@ -138,6 +147,8 @@ test('energy settings save column order and the sample list respects it', async
+     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+     '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+     '@/components/common/PwPagination.vue': {},
++    '@/components/common/PwFormErrorSummary.vue': {},
++    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
+ 
+     vue: { ...vue, onMounted: fn => hooks.push(fn) }, 'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
+     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
+@@ -178,6 +189,8 @@ async function energyAdminFixture(kind, api) {
+     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+     '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+     '@/components/common/PwPagination.vue': {},
++    '@/components/common/PwFormErrorSummary.vue': {},
++    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
+  vue: { ...vue, onMounted: fn => { mount = fn }, onBeforeUnmount: () => {} },
+     'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
+     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
+@@ -339,6 +352,7 @@ test('energy retry and an obsolete save failure cannot alter the new selection',
+     state.draft.meter = 'B'; await state.searchConfig()
+     save.reject(new Error('old save failure')); await saving
+     assert.equal(state.failed.value, false)
++    assert.equal(state.saveError.value, '')
+     assert.deepEqual(state.configs.value.map(item => item.meterId), ['B'])
+     assert.equal(writes[0][0], 'A')
+   } finally { close() }
+diff --git a/platform-world/frontend-javascript/tests/module-registry/pw-form-save-feedback.test.mjs b/platform-world/frontend-javascript/tests/module-registry/pw-form-save-feedback.test.mjs
+new file mode 100644
+index 0000000..1bfe53f
+--- /dev/null
++++ b/platform-world/frontend-javascript/tests/module-registry/pw-form-save-feedback.test.mjs
+@@ -0,0 +1,148 @@
++/** 验证表单错误的稳定身份、原生控件关联和最小滚动定位。 */
++import assert from 'node:assert/strict'
++import test from 'node:test'
++import { readFile } from 'node:fs/promises'
++import * as vue from 'vue'
++import { compileScript, parse } from 'vue/compiler-sfc'
++import { curveIssue, curveIssues } from '../../src/app/energy/components/energyCurveGroups.js'
++import { nearestErrorScroll, usePwFormErrorFocus, vPwErrorControl } from '../../src/components/common/usePwFormErrorFocus.js'
++
++test('visible errors preserve the offset, and overflow moves only to the visible edge', () => {
++  assert.equal(nearestErrorScroll(40, 60, 20, 100), 0)
++  assert.equal(nearestErrorScroll(10, 54, 20, 100), -10)
++  assert.equal(nearestErrorScroll(50, 120, 20, 100), 20)
++  assert.equal(nearestErrorScroll(50, 200, 20, 100), 30)
++})
++
++test('first error uses current DOM order and focuses the edit control with no page scrolling', async () => {
++  const issues = vue.ref([
++    { key: 'item:last', label: 'Last', message: 'Missing last' },
++    { key: 'item:first', label: 'First', message: 'Missing first' }
++  ])
++  const { errorRoot, field, control, locate } = usePwFormErrorFocus(issues)
++  const focused = []
++  const inner = { scrollTop: 100, clientTop: 0, clientHeight: 100, scrollHeight: 950,
++    getBoundingClientRect: () => ({ top: 20 }) }
++  const outer = { scrollTop: 10 }
++  const pane = {}
++  inner.parentElement = pane
++  const target = (key, top, bottom) => ({
++    parentElement: inner, dataset: { pwErrorTarget: key },
++    getBoundingClientRect: () => ({ top, bottom }),
++    querySelectorAll: () => [{ getClientRects: () => [1], closest: () => null, focus: options => focused.push([key, options]) }]
++  })
++  const previous = globalThis.getComputedStyle
++  globalThis.getComputedStyle = () => ({ overflowY: 'auto' })
++  try {
++    errorRoot.value = { closest: () => pane, querySelectorAll: () => [
++      target('item:first', 25, 85), target('item:last', 130, 145)
++    ] }
++    assert.equal(field('item:first').extra.props.id, control('item:first')['aria-describedby'])
++    await locate()
++    assert.equal(inner.scrollTop, 100)
++    assert.equal(outer.scrollTop, 10)
++    assert.deepEqual(focused, [['item:first', { preventScroll: true }]])
++    issues.value = issues.value.filter(issue => issue.key !== 'item:first')
++    assert.deepEqual(control('item:first'), {})
++    await locate()
++    assert.equal(inner.scrollTop, 125)
++    assert.equal(outer.scrollTop, 10)
++    await locate('item:first')
++    assert.equal(focused.length, 2)
++    assert.deepEqual(focused.at(-1), ['item:last', { preventScroll: true }])
++  } finally {
++    if (previous) globalThis.getComputedStyle = previous
++    else delete globalThis.getComputedStyle
++  }
++})
++
++test('composite input keeps its original description when the field error clears', () => {
++  const attrs = new Map([['aria-describedby', 'baseline-help']])
++  const input = {
++    getAttribute: key => attrs.get(key),
++    setAttribute: (key, value) => attrs.set(key, value),
++    removeAttribute: key => attrs.delete(key)
++  }
++  const container = { matches: () => false, querySelector: () => input }
++  vPwErrorControl.updated(container, { value: { 'aria-describedby': 'save-help' } })
++  assert.equal(attrs.get('aria-describedby'), 'baseline-help save-help')
++  assert.equal(attrs.get('aria-invalid'), 'true')
++  vPwErrorControl.updated(container, { value: {} })
++  assert.equal(attrs.get('aria-describedby'), 'baseline-help')
++  assert.equal(attrs.has('aria-invalid'), false)
++})
++
++test('curve feedback identifies the current duplicate and invalid rows with the original priority', () => {
++  const good = { meterId: 'a', metricKey: 'energy', valueType: 'number', enabled: true }
++  const bad = { meterId: 'b', metricKey: 'not-in-group', enabled: true }
++  assert.equal(curveIssue([good, bad, { ...good }], [good]), 'duplicateMetric')
++  assert.deepEqual(curveIssues([good, bad, { ...good }], [good]), [
++    { reason: 'duplicateMetric', index: 2 },
++    { reason: 'invalidMetrics', index: 1 }
++  ])
++  assert.deepEqual(curveIssues([bad, good], [good]), [{ reason: 'invalidMetrics', index: 0 }])
++  assert.equal(curveIssue([good], [good]), '')
++})
++
++
++test('late maintenance validation stays with submitted values and other field errors survive a correction', async () => {
++  const source = await readFile(new URL('../../src/app/maintenance/views/FieldsPage.vue', import.meta.url), 'utf8')
++  const { descriptor } = parse(source)
++  const script = compileScript(descriptor, { id: 'maintenance-field-save' }).content
++    .replace(/^import\s+(.+?)\s+from\s+['"](.+?)['"];?$/gm, (_line, binding, name) => {
++      const dependency = name.startsWith('ant-design-vue/es/') ? '{}' : `deps[${JSON.stringify(name)}]`
++      return binding.split(/,\s*(?=\{)/).map(part => `const ${part.replace(/\bas\b/g, ':')} = ${dependency}`).join('\n')
++    })
++    .replace('export default', 'return')
++  assert.match(descriptor.template.content, /<Form id="maintenance-field-form" :disabled="saving"/)
++  const writes = []
++  let reject
++  const deps = {
++    vue: { ...vue, onMounted() {}, onBeforeUnmount() {} },
++    'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
++    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
++    '@/components/common/PwFormErrorSummary.vue': {}, '@/components/common/BaseCard.vue': {}, '@/components/common/PwListCard.vue': {},
++    '@/utils/tableColumnWidths': { useTableColumnWidths: () => ({}) },
++    './fieldsAntTheme': { useFieldsAntTheme: () => ({ popupHost: vue.ref({}) }) },
++    '../records': {},
++    '../api/records': {
++      readFieldDefinitions: async () => ({ fields: [] }),
++      saveFieldDefinitions: (kind, fields) => {
++        writes.push({ kind, fields: structuredClone(fields) })
++        if (writes.length > 1) return Promise.resolve({ fields })
++        return new Promise((_resolve, fail) => { reject = fail })
++      }
++    }
++  }
++  const scope = vue.effectScope()
++  try {
++    const component = new Function('deps', script)(deps)
++    const state = scope.run(() => component.setup({}, { expose() {} }))
++    await vue.nextTick()
++    state.open({ currentTarget: null })
++    Object.assign(state.draft.value, { fieldKey: 'sample', labelZh: '原始', labelEn: 'Original', sortOrder: 5 })
++    const pending = state.submit()
++    assert.equal(state.saving.value, true)
++    await state.submit()
++    assert.equal(writes.length, 1)
++    // 模拟同一表单的值在请求等待期间被外部更新，禁止将旧值的失败附到新值。
++    state.draft.value.labelZh = '已修正'
++    const detail = ['sortOrder', 'labelEn', 'labelZh', 'labelEn'].map(key => ({ loc: ['body', 'fields', 0, key] }))
++    reject({ response: { status: 422, data: { detail } } })
++    await pending
++    assert.equal(state.saving.value, false)
++    assert.equal(state.dialog.value, true)
++    assert.equal(writes[0].fields[0].labelZh, '原始')
++    assert.deepEqual(state.issues.value.map(issue => issue.key), ['label-en', 'order'])
++    state.draft.value.labelEn = 'Updated'
++    assert.deepEqual(state.issues.value.map(issue => issue.key), ['order'])
++    state.draft.value.sortOrder = 6
++    await state.submit()
++    assert.equal(state.dialog.value, false)
++    assert.equal(writes.length, 2)
++    assert.equal(writes[1].fields[0].labelZh, '已修正')
++    assert.equal(writes[1].fields[0].sortOrder, 6)
++  } finally {
++    scope.stop()
++  }
++})
+diff --git a/platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs b/platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs
+index 13d8d01..3175f73 100644
+--- a/platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs
++++ b/platform-world/frontend-javascript/tests/module-registry/quality-results.test.mjs
+@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
+ import { readFile } from 'node:fs/promises'
+ import test from 'node:test'
+ import * as vue from 'vue'
++import { usePwFormErrorFocus, vPwErrorControl } from '../../src/components/common/usePwFormErrorFocus.js'
+ import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
+ import { compileScript, parse } from 'vue/compiler-sfc'
+ import { useTableColumnWidths } from '../../src/utils/tableColumnWidths.js'
+@@ -24,6 +25,8 @@ async function mount(file, api, role = 'admin') {
+     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+     '@/utils/useFittedTableColumns': { useFittedTableColumns },
+     '@/components/common/PwPagination.vue': {},
++    '@/components/common/PwFormErrorSummary.vue': {},
++    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
+ 
+     vue: { ...vue, onMounted: hook => hooks.push(hook), onBeforeUnmount: () => {} },
+     '@ant-design/icons-vue': { QuestionCircleOutlined: {} },
+@@ -123,6 +126,7 @@ test('stale field configuration retains the draft and requires current revision
+     state.draft.value.linkText = 'Open report'
+     await state.submit()
+     assert.equal(state.conflicted.value, true)
++    assert.equal(state.saveError.value, 'conflict')
+     assert.equal(state.dialog.value, true)
+     await state.submit()
+     assert.equal(calls.length, 1)
+@@ -193,19 +197,22 @@ test('manual creation submits only touched writable fields and retains a conflic
+     }])
+     finish()
+     await pending
+-    assert.equal(state.detailError.value, 'quality.results.taskNoConflict')
++    assert.equal(state.detailError.value, '')
++    assert.deepEqual(state.issues.value.map(issue => [issue.key, issue.message]), [['taskNo', 'quality.results.taskNoConflict']])
+     assert.equal(state.dialogOpen.value, true)
+     assert.equal(state.identity.taskNo, ' duplicate ')
+     assert.equal(state.draft.value.approved, false)
+     state.identity.taskNo = 'UNCONFIRMED'
+     await state.submit()
+-    assert.equal(state.detailError.value, 'quality.results.createUnknown')
++    assert.equal(state.detailError.value, '')
++    assert.equal(state.saveError.value, 'createUnknown')
+     assert.equal(state.dialogOpen.value, true)
+     assert.equal(state.draft.value.approved, false)
+     assert.equal(calls.length, 2)
+     state.identity.taskNo = 'EXPIRED'
+     await state.submit()
+-    assert.equal(state.detailError.value, 'quality.results.createUnauthenticated')
++    assert.equal(state.detailError.value, '')
++    assert.equal(state.saveError.value, 'createUnauthenticated')
+     assert.equal(state.dialogOpen.value, true)
+     assert.equal(state.draft.value.approved, false)
+     assert.equal(calls.length, 3)
+@@ -236,3 +243,36 @@ test('field labels remain bilingual and legacy pages carry no inspection control
+   assert.doesNotMatch(await source('views/results/index.vue'), /LegacyQualityList|view:\s*['"]legacy['"]/)
+   assert.match(await source('views/control/index.vue'), /router\.replace\(\{ name: 'QualityList' \}\)/)
+ })
++
++test('a structured save rejection identifies the specific editable field and leaves the draft available', async () => {
++  const writes = []
++  const component = await mount('views/results/QualityList.vue', {
++    listQualityResults: async () => ({ items: [row], total: 1, fields }),
++    getQualityResult: async () => row,
++    saveQualityResult: async body => {
++      writes.push(body)
++      if (writes.length === 1) {
++        throw { response: { status: 422, data: { errorCode: 'quality.invalid_request',
++          details: { field: 'items.defect_count', reason: 'number_out_of_range' } } } }
++      }
++    }
++  }, 'operator')
++  try {
++    await component.start()
++    const { state } = component
++    await state.open(row.taskNo, true)
++    state.draft.value.defect_count = '5'
++    await state.submit()
++    assert.deepEqual(state.issues.value.map(issue => [issue.key, issue.label, issue.message]),
++      [['result:defect_count', 'Defects', 'quality.results.invalidValue']])
++    assert.equal(state.saveError.value, '')
++    assert.equal(state.detailError.value, '')
++    assert.equal(state.dialogOpen.value, true)
++    assert.equal(state.draft.value.defect_count, '5')
++    state.draft.value.defect_count = '4'
++    assert.deepEqual(state.issues.value, [])
++    await state.submit()
++    assert.equal(state.dialogOpen.value, false)
++    assert.deepEqual(writes.map(item => item.items.defect_count), [5, 4])
++  } finally { component.close() }
++})

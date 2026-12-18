@@ -2,7 +2,7 @@
 文件路径: /backend/app/maintenance/manifest.py
 功能描述: 维保模块注册元数据
 主要功能:
-    - 声明维保基础与记录路由入口
+    - 声明维保记录路由入口
     - 声明维保模块模型包入口
     - 支持后端模块 registry 统一加载
 """
@@ -14,13 +14,16 @@ manifest = ModuleManifest(
     requires=(),
     model_requires=(),
     exports=("app.maintenance.models:StopRecord", "app.maintenance.models.records:StopRecord",),
-    error_codes=(),
+    error_codes=(
+        "maintenance.types.duplicate",
+        "maintenance.types.missing",
+        "maintenance.types.invalid_type",
+        "maintenance.types.not_ready",
+    ),
     name="maintenance",
     enabled=True,
     order=60,
     routers=(
-        "app.maintenance.api.routes:router",
-        "app.maintenance.api.routes:maintenance_router",
         "app.maintenance.api.records:router",
     ),
     models_package="app.maintenance.models",

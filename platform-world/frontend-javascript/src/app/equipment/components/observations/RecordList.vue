@@ -67,7 +67,7 @@
       </a-table-column>
     </a-table>
     <PwPagination :current-page="page" :page-size="pageSize" :total="total" :page-sizes="[10, 20, 50, 100]" @update:current-page="changePage" @update:page-size="changePageSize" :show-size-changer="true" :show-quick-jumper="false" />
-    <a-modal class="standard-form-dialog record-column-dialog" width="min(760px, 94vw)" :open="columnDialog" :mask-closable="!columnSaving" :keyboard="!columnSaving" :closable="false" centered @cancel="columnDialog = false">
+    <a-modal class="standard-form-dialog record-column-dialog" width="min(760px, 94vw)" :open="columnDialog" :mask-closable="!columnSaving" :keyboard="!columnSaving" :closable="false" centered @cancel="!columnSaving && (columnDialog = false)">
       <template #title>
         <div class="record-dialog-title">
           <h2 class="pw-dialog-heading">{{ tr('columnSettings') }}</h2>
@@ -98,34 +98,40 @@
           <ActionButton @click="resetColumnSettings">{{ t('common.reset') }}</ActionButton>
         </div>
       </form>
-      <div class="column-table-section">
-        <a-alert v-if="columnSaveFailures.length" type="error" :closable="false" show-icon :message="tr('columnSaveFailed', { fields: columnSaveFailures.join(', ') })" />
+      <div ref="errorRoot" class="column-table-section">
         <div class="pw-list-toolbar">
           <a-tooltip placement="top" :title="tr('resetWidths')">
             <ActionButton size="small" @click="columnWidths.reset">{{ tr('resetWidthsButton') }}</ActionButton>
           </a-tooltip>
         </div>
-        <a-table :key="columnWidths.version.value" row-key="metricKey" :data-source="columnPageRows" bordered :locale="{ emptyText: tr(listColumns.length ? 'noMatchingConfigs' : 'empty') }" :scroll="{ x: &quot;max-content&quot; }" :pagination="false" @resize-column="(width, column) => columnWidths.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+        <a-table :key="columnWidths.version.value" :row-key="columnKey" :data-source="columnPageRows" bordered :locale="{ emptyText: tr(listColumns.length ? 'noMatchingConfigs' : 'empty') }" :scroll="{ x: &quot;max-content&quot; }" :pagination="false" @resize-column="(width, column) => columnWidths.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
           <a-table-column :min-width="columnWidthDefaults.metricKey.minWidth" :title="tr('key')" data-index="metricKey" :width="columnWidths.widths.metricKey" :resizable="true">
-            <template #default="{ record: row }"><strong>{{ metricTitle(row) }}</strong><br><small>{{ row.groupKey }} · {{ row.metricKey }}</small></template>
+            <template #default="{ record: row }"><strong>{{ metricTitle(row) }}</strong><br><small>{{ row.groupKey }} · {{ row.metricKey }}</small>
+              <p v-if="columnIssue(row)" :id="errorId(columnKey(row))" class="column-inline-issue">{{ columnIssue(row).message }}</p>
+            </template>
           </a-table-column>
           <a-table-column :width="columnWidths.widths.enabled" :min-width="100" :title="tr('writeEnabled')" data-index="enabled" :resizable="true">
             <template #default="{ record: row }">{{ tr(row.enabled ? 'yes' : 'no') }}</template>
           </a-table-column>
           <a-table-column :width="columnWidths.widths.listVisible" :min-width="95" :title="tr('columnVisible')" data-index="listVisible" :resizable="true">
             <template #default="{ record: row }">
-              <a-switch :disabled="columnSaving" :aria-label="metricTitle(row) + ' · ' + tr('columnVisible')" v-model:checked="row.listVisible" />
+              <div :data-pw-error-target="columnIssue(row)?.control === 'listVisible' ? columnKey(row) : undefined">
+              <a-switch :disabled="columnSaving" v-bind="columnIssue(row)?.control === 'listVisible' ? control(columnKey(row)) : {}" :aria-label="metricTitle(row) + ' · ' + tr('columnVisible')" v-model:checked="row.listVisible" />
+              </div>
             </template>
           </a-table-column>
           <a-table-column :width="columnWidths.widths.listOrder" :min-width="176" :title="tr('columnOrder')" data-index="listOrder" :resizable="true">
             <template #default="{ record: row }">
-              <a-input-number class="column-order-input" :min="0" :max="2147483647" :precision="0" :disabled="columnSaving" :aria-label="metricTitle(row) + ' · ' + tr('columnOrder')" @change="row.listOrder = $event ?? null" :value="row.listOrder" />
+              <div :data-pw-error-target="columnIssue(row)?.control === 'listOrder' ? columnKey(row) : undefined">
+              <a-input-number class="column-order-input" v-bind="columnIssue(row)?.control === 'listOrder' ? control(columnKey(row)) : {}" :min="0" :max="2147483647" :precision="0" :disabled="columnSaving" :aria-label="metricTitle(row) + ' · ' + tr('columnOrder')" @change="row.listOrder = $event ?? null" :value="row.listOrder" />
+              </div>
             </template>
           </a-table-column>
         </a-table>
         <PwPagination v-model:current-page="columnPage" :page-size="columnPageSize" :total="filteredColumns.length" :show-size-changer="false" :show-quick-jumper="false" />
       </div>
       <template #footer>
+        <PwFormErrorSummary :issues="columnIssues" @locate="locateColumnIssue" />
         <div class="core-dialog-footer">
           <ActionButton :disabled="columnSaving" @click="columnDialog = false">{{ tr('cancel') }}</ActionButton>
           <ActionButton variant="primary" :loading="columnSaving" @click="saveColumnSettings">{{ tr('save') }}</ActionButton>
@@ -142,7 +148,7 @@
       <template v-if="detail">
         <section class="record-detail-section">
           <h3>{{ tr('recordOverview') }}</h3>
-          <dl class="record-detail-facts">
+          <dl class="dialog-form-grid pw-detail-fields">
             <div><dt>{{ tr('recordId') }}</dt><dd>{{ detail.id }}</dd></div>
             <div><dt>{{ tr('taskNo') }}</dt><dd>{{ detail.taskNo }}</dd></div>
             <div><dt>{{ tr('deviceOrSource') }}</dt><dd>{{ recordSourceLabel(detail, detail.equipmentId) }}</dd></div>
@@ -168,7 +174,7 @@
           </a-table>
           <details class="record-detail-source">
             <summary>{{ tr('detailSource') }}</summary>
-            <dl class="record-detail-facts">
+            <dl class="dialog-form-grid pw-detail-fields">
               <div><dt>{{ tr('detailProducer') }}</dt><dd>{{ detail.producerId || '—' }}</dd></div>
               <div><dt>{{ tr('detailMapping') }}</dt><dd>{{ detail.mappingId || '—' }}</dd></div>
               <div><dt>{{ tr('detailMappingRevision') }}</dt><dd>{{ detail.mappingRevision || '—' }}</dd></div>
@@ -201,8 +207,10 @@
 
 <script setup>
 import { useDialogReturnFocus } from '@/components/common/pwFeedback'
+import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
+import { usePwFormErrorFocus } from '@/components/common/usePwFormErrorFocus'
 import PwPagination from '@/components/common/PwPagination.vue'
-import { computed, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { QuestionCircleOutlined as QuestionFilled } from '@ant-design/icons-vue'
 import BaseCard from '@/components/common/BaseCard.vue'
@@ -266,14 +274,21 @@ const columnDraft = ref([])
 const columnFilters = reactive({ group: '', visibility: '', keyword: '' })
 const appliedColumnFilters = ref({})
 const columnSaveFailures = ref([])
+const columnKey = row => JSON.stringify([row.groupKey, row.slotNo])
+const columnIssues = computed(() => columnSaveFailures.value.map(({ field, reason, control }) => ({
+  key: columnKey(field), label: `${metricTitle(field)} · ${field.groupKey} · ${field.metricKey}`, message: tr(reason), control
+})))
+const columnIssue = row => columnIssues.value.find(issue => issue.key === columnKey(row))
+const { errorRoot, errorId, control, locate } = usePwFormErrorFocus(columnIssues)
 const columnPage = ref(1)
 const columnPageSize = 8
 const columnGroups = computed(() => [...new Set(columnDraft.value.map(field => field.groupKey))])
+const matchesColumnKeyword = (field, keyword) => !keyword ||
+  [field.metricKey, field.nameZh, field.nameEn].some(value => value?.toLowerCase().includes(keyword))
 const filteredColumns = computed(() => {
   const { group, matchingVisibility, keyword } = appliedColumnFilters.value
   return columnDraft.value.filter(field => (!group || field.groupKey === group) &&
-    (!matchingVisibility || matchingVisibility.has(field.metricKey)) &&
-    (!keyword || [field.metricKey, field.nameZh, field.nameEn].some(value => value?.toLowerCase().includes(keyword))))
+    (!matchingVisibility || matchingVisibility.has(columnKey(field))) && matchesColumnKeyword(field, keyword))
 })
 const columnPageRows = computed(() => filteredColumns.value.slice((columnPage.value - 1) * columnPageSize, columnPage.value * columnPageSize))
 const detail = ref(null)
@@ -281,6 +296,7 @@ const edit = reactive({ remark: '', reviewMark: '' })
 let generation = 0
 let detailGeneration = 0
 let columnGeneration = 0
+let columnDialogGeneration = 0
 
 function recordSourceLabel(row, fallback) {
   const label = sourceLabel(row, fallback)
@@ -301,6 +317,8 @@ async function loadColumns() {
   } catch { if (current === columnGeneration) columnFailed.value = true }
 }
 function openColumnSettings() {
+  if (columnSaving.value) return
+  columnDialogGeneration++
   columnDraft.value = listColumns.value.map(field => ({ ...field }))
   columnSaveFailures.value = []
   resetColumnSettings()
@@ -309,7 +327,7 @@ function openColumnSettings() {
 function searchColumnSettings() {
   const { group, visibility, keyword } = columnFilters
   const matchingVisibility = visibility
-    ? new Set(columnDraft.value.filter(field => field.listVisible === (visibility === 'shown')).map(field => field.metricKey))
+    ? new Set(columnDraft.value.filter(field => field.listVisible === (visibility === 'shown')).map(columnKey))
     : null
   appliedColumnFilters.value = { group, matchingVisibility, keyword: keyword.trim().toLowerCase() }
   columnPage.value = 1
@@ -318,12 +336,30 @@ function resetColumnSettings() {
   Object.assign(columnFilters, { group: '', visibility: '', keyword: '' })
   searchColumnSettings()
 }
+async function locateColumnIssue(key) {
+  const field = columnDraft.value.find(row => columnKey(row) === key)
+  if (!field || !columnDialog.value || columnSaving.value) return
+  const { group, matchingVisibility, keyword } = appliedColumnFilters.value
+  const filters = { ...appliedColumnFilters.value }
+  if (group && group !== field.groupKey) filters.group = columnFilters.group = ''
+  if (matchingVisibility && !matchingVisibility.has(key)) {
+    filters.matchingVisibility = null
+    columnFilters.visibility = ''
+  }
+  if (!matchesColumnKeyword(field, keyword)) filters.keyword = columnFilters.keyword = ''
+  appliedColumnFilters.value = filters
+  const index = filteredColumns.value.indexOf(field)
+  if (index < 0) return
+  columnPage.value = Math.floor(index / columnPageSize) + 1
+  await locate(key)
+}
 async function saveColumnSettings() {
-  if (columnSaving.value) return
+  if (!columnDialog.value || columnSaving.value) return
+  const request = columnDialogGeneration
   const target = props.target
-  const originals = new Map(listColumns.value.map(field => [field.metricKey, field]))
+  const originals = new Map(listColumns.value.map(field => [columnKey(field), field]))
   const edits = columnDraft.value.flatMap(field => {
-    const before = originals.get(field.metricKey)
+    const before = originals.get(columnKey(field))
     if (!before) return []
     const changes = {}
     if (before.listVisible !== field.listVisible) changes.listVisible = field.listVisible
@@ -338,15 +374,23 @@ async function saveColumnSettings() {
     for (const { field, changes } of edits) {
       try {
         await updateBinding(target, field.groupKey, field.slotNo, changes)
-        saved.set(field.metricKey, changes)
-      } catch { failures.push(field.metricKey) }
+        saved.set(columnKey(field), changes)
+      } catch (error) {
+        const reason = error.response?.data?.errorCode === 'equipment_observation.configuration_conflict'
+          ? 'columnSaveConflict' : 'columnRetryRow'
+        failures.push({ field, reason, control: 'listVisible' in changes ? 'listVisible' : 'listOrder' })
+      }
+      if (request !== columnDialogGeneration || props.target !== target) return
     }
-    if (props.target !== target) return
-    listColumns.value = listColumns.value.map(field => ({ ...field, ...saved.get(field.metricKey) })).sort((a, b) =>
+    listColumns.value = listColumns.value.map(field => ({ ...field, ...saved.get(columnKey(field)) })).sort((a, b) =>
       (a.listOrder ?? Infinity) - (b.listOrder ?? Infinity) || a.groupKey.localeCompare(b.groupKey) || a.metricKey.localeCompare(b.metricKey))
     columnSaveFailures.value = failures
     if (!failures.length) columnDialog.value = false
   } finally { columnSaving.value = false }
+  if (failures.length) {
+    const first = columnDraft.value.find(row => columnIssue(row))
+    if (first) await locateColumnIssue(columnKey(first))
+  }
 }
 
 function reviewLabel(value) {
@@ -432,12 +476,13 @@ watch(filteredColumns, rows => {
 })
 watch(() => props.target, target => {
   columnWidths.value = useTableColumnWidths(`observation.${target}.column-settings`, columnWidthDefaults)
-  generation++; detailGeneration++; columnGeneration++
+  generation++; detailGeneration++; columnGeneration++; columnDialogGeneration++
   submittedFilters = {}
   items.value = []; listColumns.value = []; page.value = 1; total.value = 0
   dialog.value = false; columnDialog.value = false
   loadColumns(); load()
 })
+onBeforeUnmount(() => { columnDialogGeneration++ })
 onMounted(async () => {
   try { devices.value = await (isHistory.value ? monitorOptions(true) : equipmentOptions(true)); await Promise.all([load(), loadColumns()]) }
   catch { failed.value = true }
@@ -517,21 +562,9 @@ onMounted(async () => {
 .record-detail-section + .record-detail-section { border-top: 1px solid var(--border-secondary); }
 .record-detail-section h3 { margin: 0 0 8px; font-size: 15px; }
 .record-detail-section .record-detail-heading h3 { margin: 0; }
-.record-detail-facts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 16px;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border-secondary);
-  border-radius: 10px;
-  background: var(--bg-secondary);
-}
-.record-detail-facts dt { color: var(--text-secondary); font-size: 12px; }
-.record-detail-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
 .record-detail-source { margin-top: 10px; }
 .record-detail-source summary { width: fit-content; color: var(--text-secondary); cursor: pointer; }
-.record-detail-source .record-detail-facts { margin-top: 8px; }
+.record-detail-source .pw-detail-fields { margin-top: 8px; }
 .record-detail-source pre { margin-bottom: 0; padding: 8px; background: var(--bg-secondary); border-radius: 8px; }
 .record-detail-form { grid-template-columns: minmax(0, 1fr); }
 .record-detail-form.is-history { grid-template-columns: minmax(0, 1fr) minmax(140px, 25%); }
@@ -546,7 +579,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   }
   :global(.record-column-dialog.ant-modal) { --column-dialog-inset: 12px; }
   :global(.record-detail-dialog.ant-modal) { --detail-inset: 14px; }
-  .record-detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .record-detail-form.is-history { grid-template-columns: minmax(0, 1fr); }
   .record-toolbar:not(.column-toolbar) { --record-inset: 18px; }
   .record-toolbar .record-toolbar__range { flex-basis: 100%; }

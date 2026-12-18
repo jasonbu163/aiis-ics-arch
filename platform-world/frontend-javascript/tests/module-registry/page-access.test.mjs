@@ -31,7 +31,7 @@ test('role arrays reject missing, broken, duplicate, forbidden and non-subset co
   assert.throws(() => parseRolePageAccess(env(['aiis_demo.example']), registry), /disabled pageId aiis_demo.example/)
   assert.throws(() => parseRolePageAccess(env(['system.projection-mapping']), registry), /unknown pageId/)
   assert.throws(() => parseRolePageAccess(env(['monitor.realtime']), registry), /unknown pageId/)
-  for (const id of ['equipment.observations.admin', 'monitor.observations.admin', 'energy.observations.admin', 'energy.observations.data', 'plan.local-fields', 'performance.local-fields', 'quality.local-fields', 'maintenance.fields'])
+  for (const id of ['equipment.observations.admin', 'monitor.observations.admin', 'energy.observations.admin', 'energy.observations.data', 'plan.local-fields', 'performance.local-fields', 'quality.local-fields', 'maintenance.fields', 'maintenance.types'])
     assert.throws(() => parseRolePageAccess(env([id]), registry), /admin-only pageId/)
   for (const retired of ['dashboard.home','performance.split','performance.print','performance.efficiency','performance.quality']) assert.throws(() => parseRolePageAccess(env([retired]), registry), /unknown pageId|disabled pageId/)
   assert.throws(() => parseRolePageAccess(env(['plan.list'], ['performance.list']), registry), /absent from VITE_SUPERVISOR/)
@@ -48,7 +48,7 @@ test('admin, supervisor, operator and unknown share route/menu/default decisions
       '/equipment/temperature', '/equipment/cleaning', '/equipment/observations/admin', '/equipment/observations/data',
       '/monitor/consumption', '/auxiliary/price', '/energy/observations/data', '/energy/observations/admin',
       '/auxiliary/shift', '/scheduling/calendar', '/scheduling/records', '/scheduling/config', '/quality/list', '/quality/local-fields', '/quality/spc',
-      '/quality/control/:id', '/auxiliary/stop', '/maintenance/faults', '/maintenance/log', '/maintenance/fields', '/system/user'
+      '/quality/control/:id', '/auxiliary/stop', '/maintenance/faults', '/maintenance/log', '/maintenance/fields', '/maintenance/types', '/system/user'
     ], menus: ['plan', 'performance', 'monitor', 'equipment', 'energy', 'scheduling', 'quality', 'maintenance', 'system'], entry: '/plan/list' },
     supervisor: { paths: ['/plan/list', '/performance/list'], menus: ['plan', 'performance'], entry: '/plan/list' },
     operator: { paths: ['/plan/list'], menus: ['plan'], entry: '/plan/list' },

@@ -1515,6 +1515,30 @@ select {
   font-weight: 590;
 }
 
+dl.pw-detail-fields { margin: 0; row-gap: 10px; }
+dl.pw-detail-fields > div { min-width: 0; overflow-wrap: anywhere; }
+dl.pw-detail-fields > div > dt {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+}
+dl.pw-detail-fields > div > dd {
+  margin: 4px 0 0;
+  min-height: 32px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: pre-wrap;
+}
+[data-theme="dark"] dl.pw-detail-fields > div > dd {
+  background: color-mix(in srgb, var(--bg-dialog) 92%, var(--text-secondary));
+}
+
 .compact-form-dialog .dialog-form-grid {
   margin: 0;
   gap: 10px 16px;

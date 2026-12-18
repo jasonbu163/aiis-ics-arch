@@ -14,7 +14,7 @@ pytestmark = pytest.mark.no_db
 EXPECTED_TAGS = {
     "Energy",
     "Auxiliary - Shift Teams", "Auxiliary - Shifts", "Auxiliary - Shift Rules",
-    "Equipment observation", "Maintenance", "Maintenance - Logs",
+    "Equipment observation", "Maintenance - Type Configs", "Maintenance - Logs",
     "Maintenance - Stop Records", "Maintenance - Fault Logs", "Maintenance - Field Configs",
     "Performance", "Plan", "Task fields", "Project", "Quality", "Quality - Defects",
     "User - Auth",
@@ -34,8 +34,8 @@ def test_openapi_contains_only_public_core_operation_tags():
         for operation in methods.values()
         for tag in operation.get("tags", [])
     }
-    assert EXPECTED_TAGS.issubset(tags)
-    assert not {"Dashboard", "Performance - Split", "Performance - Lineage", "Reports", "Auxiliary - Stop Records"}.intersection(tags)
+    assert not EXPECTED_TAGS - tags, EXPECTED_TAGS - tags
+    assert not {"Dashboard", "Performance - Split", "Performance - Lineage", "Reports", "Auxiliary - Stop Records", "Maintenance - Items"}.intersection(tags)
 
 
 def test_openapi_excludes_disabled_hr_routes_and_c2_stays_clean(tmp_path):

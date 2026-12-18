@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
 import * as vue from 'vue'
+import { usePwFormErrorFocus, vPwErrorControl } from '../../src/components/common/usePwFormErrorFocus.js'
 import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
 import { compileScript, parse } from 'vue/compiler-sfc'
 import { useTableColumnWidths } from '../../src/utils/tableColumnWidths.js'
@@ -24,6 +25,8 @@ async function mount(file, api, role = 'admin') {
     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
     '@/utils/useFittedTableColumns': { useFittedTableColumns },
     '@/components/common/PwPagination.vue': {},
+    '@/components/common/PwFormErrorSummary.vue': {},
+    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
 
     vue: { ...vue, onMounted: hook => hooks.push(hook), onBeforeUnmount: () => {} },
     '@ant-design/icons-vue': { QuestionCircleOutlined: {} },
@@ -123,6 +126,7 @@ test('stale field configuration retains the draft and requires current revision 
     state.draft.value.linkText = 'Open report'
     await state.submit()
     assert.equal(state.conflicted.value, true)
+    assert.equal(state.saveError.value, 'conflict')
     assert.equal(state.dialog.value, true)
     await state.submit()
     assert.equal(calls.length, 1)
@@ -193,19 +197,22 @@ test('manual creation submits only touched writable fields and retains a conflic
     }])
     finish()
     await pending
-    assert.equal(state.detailError.value, 'quality.results.taskNoConflict')
+    assert.equal(state.detailError.value, '')
+    assert.deepEqual(state.issues.value.map(issue => [issue.key, issue.message]), [['taskNo', 'quality.results.taskNoConflict']])
     assert.equal(state.dialogOpen.value, true)
     assert.equal(state.identity.taskNo, ' duplicate ')
     assert.equal(state.draft.value.approved, false)
     state.identity.taskNo = 'UNCONFIRMED'
     await state.submit()
-    assert.equal(state.detailError.value, 'quality.results.createUnknown')
+    assert.equal(state.detailError.value, '')
+    assert.equal(state.saveError.value, 'createUnknown')
     assert.equal(state.dialogOpen.value, true)
     assert.equal(state.draft.value.approved, false)
     assert.equal(calls.length, 2)
     state.identity.taskNo = 'EXPIRED'
     await state.submit()
-    assert.equal(state.detailError.value, 'quality.results.createUnauthenticated')
+    assert.equal(state.detailError.value, '')
+    assert.equal(state.saveError.value, 'createUnauthenticated')
     assert.equal(state.dialogOpen.value, true)
     assert.equal(state.draft.value.approved, false)
     assert.equal(calls.length, 3)
@@ -235,4 +242,37 @@ test('field labels remain bilingual and legacy pages carry no inspection control
   assert.deepEqual(keys(chinese), keys(english))
   assert.doesNotMatch(await source('views/results/index.vue'), /LegacyQualityList|view:\s*['"]legacy['"]/)
   assert.match(await source('views/control/index.vue'), /router\.replace\(\{ name: 'QualityList' \}\)/)
+})
+
+test('a structured save rejection identifies the specific editable field and leaves the draft available', async () => {
+  const writes = []
+  const component = await mount('views/results/QualityList.vue', {
+    listQualityResults: async () => ({ items: [row], total: 1, fields }),
+    getQualityResult: async () => row,
+    saveQualityResult: async body => {
+      writes.push(body)
+      if (writes.length === 1) {
+        throw { response: { status: 422, data: { errorCode: 'quality.invalid_request',
+          details: { field: 'items.defect_count', reason: 'number_out_of_range' } } } }
+      }
+    }
+  }, 'operator')
+  try {
+    await component.start()
+    const { state } = component
+    await state.open(row.taskNo, true)
+    state.draft.value.defect_count = '5'
+    await state.submit()
+    assert.deepEqual(state.issues.value.map(issue => [issue.key, issue.label, issue.message]),
+      [['result:defect_count', 'Defects', 'quality.results.invalidValue']])
+    assert.equal(state.saveError.value, '')
+    assert.equal(state.detailError.value, '')
+    assert.equal(state.dialogOpen.value, true)
+    assert.equal(state.draft.value.defect_count, '5')
+    state.draft.value.defect_count = '4'
+    assert.deepEqual(state.issues.value, [])
+    await state.submit()
+    assert.equal(state.dialogOpen.value, false)
+    assert.deepEqual(writes.map(item => item.items.defect_count), [5, 4])
+  } finally { component.close() }
 })

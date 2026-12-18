@@ -8,16 +8,299 @@
     "/api/v1/integration/maintenance/stop-records": {
       "get": {
         "tags": [
-          "Maintenance - Stop Records"
+          "Maintenance - Stop Records - Integration"
         ],
         "summary": "集成 · Maintenance - Stop Records 列表",
         "operationId": "list_records_api_v1_integration_maintenance_stop_records_get",
-        "security": [
+        "parameters": [
           {
-            "MaintenanceMachineBearer": []
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9._-]{1,50}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "lineCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_Page_StopOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "startTime": "2026-11-30T10:00:00+08:00",
+                        "endTime": "2026-11-30T10:12:00+08:00",
+                        "duration": 12,
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "completed"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Maintenance - Stop Records - Integration"
+        ],
+        "summary": "集成 · Maintenance - Stop Records 新增",
+        "description": "Use GET field-configs?recordType=stop-records to check required items and API write access. The example assumes no required custom fields. Optional type codes must be enabled in GET type-configs?recordType=stop-records.",
+        "operationId": "create_record_api_v1_integration_maintenance_stop_records_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicStopCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_Created_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "id": 1
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/stop-records/{id}": {
+      "get": {
+        "tags": [
+          "Maintenance - Stop Records - Integration"
+        ],
+        "summary": "集成 · Maintenance - Stop Records 详情",
+        "operationId": "get_record_api_v1_integration_maintenance_stop_records__id__get",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_StopOutput_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "lineCode": "LINE-01",
+                    "taskNo": "TASK-001",
+                    "startTime": "2026-11-30T10:00:00+08:00",
+                    "endTime": "2026-11-30T10:12:00+08:00",
+                    "duration": 12,
+                    "id": 1,
+                    "items": {},
+                    "source": "integration",
+                    "createdAt": "2026-11-30T10:15:00+08:00",
+                    "updatedAt": "2026-11-30T10:15:00+08:00",
+                    "status": "completed"
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/stop-records/by-linecode/{lineCode}": {
+      "get": {
+        "tags": [
+          "Maintenance - Stop Records - Integration"
+        ],
+        "summary": "按产线编码查询",
+        "operationId": "by_line_api_v1_integration_maintenance_stop_records_by_linecode__lineCode__get",
+        "parameters": [
+          {
+            "name": "lineCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Linecode"
+            }
+          },
           {
             "name": "page",
             "in": "query",
@@ -99,65 +382,34 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecordEnvelope_Page_StopOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "startTime": "2026-11-30T10:00:00+08:00",
+                        "endTime": "2026-11-30T10:12:00+08:00",
+                        "duration": 12,
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "completed"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
                 }
               }
             }
-          },
-          "401": {
-            "description": "Invalid or missing machine credential"
-          },
-          "403": {
-            "description": "Record type or operation not granted"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Maintenance - Stop Records"
-        ],
-        "summary": "集成 · Maintenance - Stop Records 新增",
-        "operationId": "create_record_api_v1_integration_maintenance_stop_records_post",
-        "security": [
-          {
-            "MaintenanceMachineBearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PublicStopCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordEnvelope_Created_"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing machine credential"
-          },
-          "403": {
-            "description": "Record type or operation not granted"
           },
           "422": {
             "description": "Validation Error",
@@ -172,26 +424,95 @@
         }
       }
     },
-    "/api/v1/integration/maintenance/stop-records/{id}": {
+    "/api/v1/integration/maintenance/stop-records/by-taskno/{taskNo}": {
       "get": {
         "tags": [
-          "Maintenance - Stop Records"
+          "Maintenance - Stop Records - Integration"
         ],
-        "summary": "集成 · Maintenance - Stop Records 详情",
-        "operationId": "get_record_api_v1_integration_maintenance_stop_records__id__get",
-        "security": [
-          {
-            "MaintenanceMachineBearer": []
-          }
-        ],
+        "summary": "按任务号查询",
+        "operationId": "by_task_api_v1_integration_maintenance_stop_records_by_taskno__taskNo__get",
         "parameters": [
           {
-            "name": "id",
+            "name": "taskNo",
             "in": "path",
             "required": true,
             "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9._-]{1,50}$",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
               "type": "integer",
-              "title": "Id"
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
             }
           }
         ],
@@ -201,19 +522,35 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecordEnvelope_StopOutput_"
+                  "$ref": "#/components/schemas/RecordEnvelope_Page_StopOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "startTime": "2026-11-30T10:00:00+08:00",
+                        "endTime": "2026-11-30T10:12:00+08:00",
+                        "duration": 12,
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "completed"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
                 }
               }
             }
-          },
-          "401": {
-            "description": "Invalid or missing machine credential"
-          },
-          "403": {
-            "description": "Record type or operation not granted"
-          },
-          "404": {
-            "description": "Not found"
           },
           "422": {
             "description": "Validation Error",
@@ -231,16 +568,321 @@
     "/api/v1/integration/maintenance/fault-logs": {
       "get": {
         "tags": [
-          "Maintenance - Fault Logs"
+          "Maintenance - Fault Logs - Integration"
         ],
         "summary": "集成 · Maintenance - Fault Logs 列表",
         "operationId": "list_records_api_v1_integration_maintenance_fault_logs_get",
-        "security": [
+        "parameters": [
           {
-            "MaintenanceMachineBearer": []
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9._-]{1,50}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "lineCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "equipmentCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentcode"
+            }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_Page_FaultOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "equipmentCode": "FEED-01",
+                        "faultCode": "ENC-04",
+                        "faultName": "Encoder signal lost",
+                        "occurredAt": "2026-11-30T10:01:00+08:00",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "resolved",
+                        "recoveredAt": "2026-11-30T10:10:00+08:00"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Maintenance - Fault Logs - Integration"
+        ],
+        "summary": "集成 · Maintenance - Fault Logs 新增",
+        "description": "Use GET field-configs?recordType=fault-logs to check required items and API write access. The example assumes no required custom fields.",
+        "operationId": "create_record_api_v1_integration_maintenance_fault_logs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicFaultCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_Created_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "id": 1
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/fault-logs/{id}": {
+      "get": {
+        "tags": [
+          "Maintenance - Fault Logs - Integration"
+        ],
+        "summary": "集成 · Maintenance - Fault Logs 详情",
+        "operationId": "get_record_api_v1_integration_maintenance_fault_logs__id__get",
         "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_FaultOutput_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "lineCode": "LINE-01",
+                    "taskNo": "TASK-001",
+                    "equipmentCode": "FEED-01",
+                    "faultCode": "ENC-04",
+                    "faultName": "Encoder signal lost",
+                    "occurredAt": "2026-11-30T10:01:00+08:00",
+                    "id": 1,
+                    "items": {},
+                    "source": "integration",
+                    "createdAt": "2026-11-30T10:15:00+08:00",
+                    "updatedAt": "2026-11-30T10:15:00+08:00",
+                    "status": "resolved",
+                    "recoveredAt": "2026-11-30T10:10:00+08:00"
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/fault-logs/by-linecode/{lineCode}": {
+      "get": {
+        "tags": [
+          "Maintenance - Fault Logs - Integration"
+        ],
+        "summary": "按产线编码查询",
+        "operationId": "by_line_api_v1_integration_maintenance_fault_logs_by_linecode__lineCode__get",
+        "parameters": [
+          {
+            "name": "lineCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Linecode"
+            }
+          },
           {
             "name": "page",
             "in": "query",
@@ -322,65 +964,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecordEnvelope_Page_FaultOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "equipmentCode": "FEED-01",
+                        "faultCode": "ENC-04",
+                        "faultName": "Encoder signal lost",
+                        "occurredAt": "2026-11-30T10:01:00+08:00",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "resolved",
+                        "recoveredAt": "2026-11-30T10:10:00+08:00"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
                 }
               }
             }
-          },
-          "401": {
-            "description": "Invalid or missing machine credential"
-          },
-          "403": {
-            "description": "Record type or operation not granted"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Maintenance - Fault Logs"
-        ],
-        "summary": "集成 · Maintenance - Fault Logs 新增",
-        "operationId": "create_record_api_v1_integration_maintenance_fault_logs_post",
-        "security": [
-          {
-            "MaintenanceMachineBearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PublicFaultCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordEnvelope_Created_"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing machine credential"
-          },
-          "403": {
-            "description": "Record type or operation not granted"
           },
           "422": {
             "description": "Validation Error",
@@ -395,75 +1008,24 @@
         }
       }
     },
-    "/api/v1/integration/maintenance/fault-logs/{id}": {
+    "/api/v1/integration/maintenance/fault-logs/by-taskno/{taskNo}": {
       "get": {
         "tags": [
-          "Maintenance - Fault Logs"
+          "Maintenance - Fault Logs - Integration"
         ],
-        "summary": "集成 · Maintenance - Fault Logs 详情",
-        "operationId": "get_record_api_v1_integration_maintenance_fault_logs__id__get",
-        "security": [
-          {
-            "MaintenanceMachineBearer": []
-          }
-        ],
+        "summary": "按任务号查询",
+        "operationId": "by_task_api_v1_integration_maintenance_fault_logs_by_taskno__taskNo__get",
         "parameters": [
           {
-            "name": "id",
+            "name": "taskNo",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "integer",
-              "title": "Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordEnvelope_FaultOutput_"
-                }
-              }
+              "type": "string",
+              "pattern": "^[A-Z0-9._-]{1,50}$",
+              "title": "Taskno"
             }
           },
-          "401": {
-            "description": "Invalid or missing machine credential"
-          },
-          "403": {
-            "description": "Record type or operation not granted"
-          },
-          "404": {
-            "description": "Not found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/integration/maintenance/maintenance-logs": {
-      "get": {
-        "tags": [
-          "Maintenance - Logs"
-        ],
-        "summary": "集成 · Maintenance - Logs 列表",
-        "operationId": "list_records_api_v1_integration_maintenance_maintenance_logs_get",
-        "security": [
-          {
-            "MaintenanceMachineBearer": []
-          }
-        ],
-        "parameters": [
           {
             "name": "page",
             "in": "query",
@@ -511,6 +1073,619 @@
               "anyOf": [
                 {
                   "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_Page_FaultOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "equipmentCode": "FEED-01",
+                        "faultCode": "ENC-04",
+                        "faultName": "Encoder signal lost",
+                        "occurredAt": "2026-11-30T10:01:00+08:00",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "resolved",
+                        "recoveredAt": "2026-11-30T10:10:00+08:00"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/fault-logs/by-equipmentcode/{equipmentCode}": {
+      "get": {
+        "tags": [
+          "Maintenance - Fault Logs - Integration"
+        ],
+        "summary": "按设备编码查询",
+        "operationId": "by_equipment_api_v1_integration_maintenance_fault_logs_by_equipmentcode__equipmentCode__get",
+        "parameters": [
+          {
+            "name": "equipmentCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Equipmentcode"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_Page_FaultOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "equipmentCode": "FEED-01",
+                        "faultCode": "ENC-04",
+                        "faultName": "Encoder signal lost",
+                        "occurredAt": "2026-11-30T10:01:00+08:00",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "resolved",
+                        "recoveredAt": "2026-11-30T10:10:00+08:00"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/logs": {
+      "get": {
+        "tags": [
+          "Maintenance - Logs - Integration"
+        ],
+        "summary": "集成 · Maintenance - Logs 列表",
+        "operationId": "list_records_api_v1_integration_maintenance_logs_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9._-]{1,50}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "lineCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "equipmentCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentcode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_Page_LogOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "equipmentCode": "FEED-01",
+                        "maintenanceType": "daily",
+                        "lastDate": "2026-11-30",
+                        "operator": "Operator A",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "pending"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Maintenance - Logs - Integration"
+        ],
+        "summary": "集成 · Maintenance - Logs 新增",
+        "description": "Use GET field-configs?recordType=maintenance-logs to check required items and API write access. The example assumes no required custom fields. Supply equipmentCode (trimmed 1–64 characters, repeats allowed). Use data.id to distinguish repeated entries. Each POST creates one log. Read it via GET /api/v1/integration/maintenance/logs/{id} using data.id. nextDate and status inputs are ignored. nextDate = lastDate + cycleDays (including zero). Days from Shanghai today: <0 overdue, 0–7 warning, >7 normal. Missing basis: null and pending. Optional type codes must be enabled in GET type-configs?recordType=maintenance-logs.",
+        "operationId": "create_record_api_v1_integration_maintenance_logs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicLogCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_Created_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "id": 1
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/logs/{id}": {
+      "get": {
+        "tags": [
+          "Maintenance - Logs - Integration"
+        ],
+        "summary": "集成 · Maintenance - Logs 详情",
+        "operationId": "get_record_api_v1_integration_maintenance_logs__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_LogOutput_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "equipmentCode": "FEED-01",
+                    "maintenanceType": "daily",
+                    "lastDate": "2026-11-30",
+                    "operator": "Operator A",
+                    "id": 1,
+                    "items": {},
+                    "source": "integration",
+                    "createdAt": "2026-11-30T10:15:00+08:00",
+                    "updatedAt": "2026-11-30T10:15:00+08:00",
+                    "status": "pending"
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/logs/by-linecode/{lineCode}": {
+      "get": {
+        "tags": [
+          "Maintenance - Logs - Integration"
+        ],
+        "summary": "按产线编码查询",
+        "operationId": "by_line_api_v1_integration_maintenance_logs_by_linecode__lineCode__get",
+        "parameters": [
+          {
+            "name": "lineCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
                   "format": "date"
                 },
                 {
@@ -545,65 +1720,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecordEnvelope_Page_LogOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "equipmentCode": "FEED-01",
+                        "maintenanceType": "daily",
+                        "lastDate": "2026-11-30",
+                        "operator": "Operator A",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "pending"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
                 }
               }
             }
-          },
-          "401": {
-            "description": "Invalid or missing machine credential"
-          },
-          "403": {
-            "description": "Record type or operation not granted"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "Maintenance - Logs"
-        ],
-        "summary": "集成 · Maintenance - Logs 新增",
-        "operationId": "create_record_api_v1_integration_maintenance_maintenance_logs_post",
-        "security": [
-          {
-            "MaintenanceMachineBearer": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PublicLogCreate"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RecordEnvelope_Created_"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Invalid or missing machine credential"
-          },
-          "403": {
-            "description": "Record type or operation not granted"
           },
           "422": {
             "description": "Validation Error",
@@ -618,26 +1761,111 @@
         }
       }
     },
-    "/api/v1/integration/maintenance/maintenance-logs/{id}": {
+    "/api/v1/integration/maintenance/logs/by-taskno/{taskNo}": {
       "get": {
         "tags": [
-          "Maintenance - Logs"
+          "Maintenance - Logs - Integration"
         ],
-        "summary": "集成 · Maintenance - Logs 详情",
-        "operationId": "get_record_api_v1_integration_maintenance_maintenance_logs__id__get",
-        "security": [
-          {
-            "MaintenanceMachineBearer": []
-          }
-        ],
+        "summary": "按任务号查询",
+        "operationId": "by_task_api_v1_integration_maintenance_logs_by_taskno__taskNo__get",
         "parameters": [
           {
-            "name": "id",
+            "name": "taskNo",
             "in": "path",
             "required": true,
             "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9._-]{1,50}$",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
               "type": "integer",
-              "title": "Id"
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
             }
           }
         ],
@@ -647,19 +1875,191 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RecordEnvelope_LogOutput_"
+                  "$ref": "#/components/schemas/RecordEnvelope_Page_LogOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "equipmentCode": "FEED-01",
+                        "maintenanceType": "daily",
+                        "lastDate": "2026-11-30",
+                        "operator": "Operator A",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "pending"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
                 }
               }
             }
           },
-          "401": {
-            "description": "Invalid or missing machine credential"
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/logs/by-equipmentcode/{equipmentCode}": {
+      "get": {
+        "tags": [
+          "Maintenance - Logs - Integration"
+        ],
+        "summary": "按设备编码查询",
+        "operationId": "by_equipment_api_v1_integration_maintenance_logs_by_equipmentcode__equipmentCode__get",
+        "parameters": [
+          {
+            "name": "equipmentCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Equipmentcode"
+            }
           },
-          "403": {
-            "description": "Record type or operation not granted"
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
           },
-          "404": {
-            "description": "Not found"
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_Page_LogOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "equipmentCode": "FEED-01",
+                        "maintenanceType": "daily",
+                        "lastDate": "2026-11-30",
+                        "operator": "Operator A",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "pending"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -677,15 +2077,10 @@
     "/api/v1/integration/maintenance/field-configs": {
       "get": {
         "tags": [
-          "Maintenance - Field Configs"
+          "Maintenance - Field Configs - Integration"
         ],
         "summary": "集成 · 字段定义",
         "operationId": "public_field_configs_api_v1_integration_maintenance_field_configs_get",
-        "security": [
-          {
-            "MaintenanceMachineBearer": []
-          }
-        ],
         "parameters": [
           {
             "name": "recordType",
@@ -709,15 +2104,89 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecordEnvelope_PublicFieldsResult_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "recordType": "fault-logs",
+                    "fields": [
+                      {
+                        "fieldKey": "faultLevel",
+                        "labelZh": "故障等级",
+                        "labelEn": "Fault level",
+                        "valueType": "string",
+                        "required": false,
+                        "writableViaApi": true
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
                 }
               }
             }
           },
-          "401": {
-            "description": "Invalid or missing machine credential"
-          },
-          "403": {
-            "description": "Record type or operation not granted"
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/type-configs": {
+      "get": {
+        "tags": [
+          "Maintenance - Type Configs - Integration"
+        ],
+        "summary": "集成 · 查询启用的类型",
+        "operationId": "public_type_configs_api_v1_integration_maintenance_type_configs_get",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stop-records",
+                "maintenance-logs"
+              ],
+              "type": "string",
+              "title": "Recordtype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordEnvelope_TypeConfigsResult_PublicTypeOption__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "recordType": "stop-records",
+                    "items": [
+                      {
+                        "code": "equipment",
+                        "labelZh": "设备故障",
+                        "labelEn": "Equipment failure",
+                        "sortOrder": 0
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -735,21 +2204,33 @@
   },
   "components": {
     "schemas": {
-      "Created": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id"
-        ],
-        "title": "Created"
-      },
       "FaultOutput": {
         "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
           "items": {
             "additionalProperties": {
               "$ref": "#/components/schemas/JsonValue"
@@ -912,6 +2393,31 @@
       "JsonValue": {},
       "LogOutput": {
         "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
           "items": {
             "additionalProperties": {
               "$ref": "#/components/schemas/JsonValue"
@@ -934,11 +2440,7 @@
             "type": "integer",
             "title": "Id"
           },
-          "maintenanceId": {
-            "type": "integer",
-            "title": "Maintenanceid"
-          },
-          "maintenanceName": {
+          "equipmentCode": {
             "anyOf": [
               {
                 "type": "string"
@@ -947,18 +2449,7 @@
                 "type": "null"
               }
             ],
-            "title": "Maintenancename"
-          },
-          "maintenanceCode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Maintenancecode"
+            "title": "Equipmentcode"
           },
           "maintenanceType": {
             "anyOf": [
@@ -1065,7 +2556,6 @@
         "type": "object",
         "required": [
           "id",
-          "maintenanceId",
           "createdAt"
         ],
         "title": "LogOutput"
@@ -1165,6 +2655,31 @@
       },
       "PublicFaultCreate": {
         "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
           "items": {
             "additionalProperties": {
               "$ref": "#/components/schemas/JsonValue"
@@ -1237,7 +2752,9 @@
             "equipmentCode": "FEED-01",
             "faultCode": "ENC-04",
             "faultName": "Encoder signal lost",
-            "occurredAt": "2026-11-30T10:01:00+08:00"
+            "lineCode": "LINE-01",
+            "occurredAt": "2026-11-30T10:01:00+08:00",
+            "taskNo": "TASK-001"
           }
         ]
       },
@@ -1269,17 +2786,37 @@
       },
       "PublicLogCreate": {
         "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
           "items": {
             "additionalProperties": {
               "$ref": "#/components/schemas/JsonValue"
             },
             "type": "object",
             "title": "Items"
-          },
-          "maintenanceId": {
-            "type": "integer",
-            "minimum": 1.0,
-            "title": "Maintenanceid"
           },
           "maintenanceType": {
             "anyOf": [
@@ -1372,37 +2909,55 @@
               }
             ],
             "title": "Remark"
+          },
+          "equipmentCode": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Equipmentcode"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "maintenanceId"
+          "equipmentCode"
         ],
         "title": "PublicLogCreate",
         "examples": [
           {
-            "content": "Lubrication",
-            "cycleDays": 7,
+            "equipmentCode": "FEED-01",
             "lastDate": "2026-11-30",
-            "maintenanceId": 18
+            "maintenanceType": "daily",
+            "operator": "Operator A"
           }
         ]
       },
       "PublicStopCreate": {
         "properties": {
-          "items": {
-            "additionalProperties": {
-              "$ref": "#/components/schemas/JsonValue"
-            },
-            "type": "object",
-            "title": "Items"
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
           },
           "lineCode": {
             "type": "string",
             "maxLength": 64,
             "minLength": 1,
             "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
           },
           "startTime": {
             "type": "string",
@@ -1487,6 +3042,7 @@
             "maxLength": 20,
             "minLength": 1,
             "title": "Status",
+            "description": "Accepted for compatibility. The server derives the stored status from endTime.",
             "default": "active"
           }
         },
@@ -1501,13 +3057,46 @@
           {
             "duration": 12,
             "endTime": "2026-11-30T10:12:00+08:00",
-            "items": {
-              "affectedProcess": "Feed"
-            },
             "lineCode": "LINE-01",
-            "startTime": "2026-11-30T10:00:00+08:00"
+            "startTime": "2026-11-30T10:00:00+08:00",
+            "taskNo": "TASK-001"
           }
         ]
+      },
+      "PublicTypeOption": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,49}$",
+            "title": "Code"
+          },
+          "labelZh": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Sortorder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "labelZh",
+          "labelEn",
+          "sortOrder"
+        ],
+        "title": "PublicTypeOption"
       },
       "RecordEnvelope_Created_": {
         "properties": {
@@ -1522,7 +3111,7 @@
             "default": "success"
           },
           "data": {
-            "$ref": "#/components/schemas/Created"
+            "$ref": "#/components/schemas/app__maintenance__schemas__records__Created"
           },
           "timestamp": {
             "type": "integer",
@@ -1717,8 +3306,57 @@
         ],
         "title": "RecordEnvelope[StopOutput]"
       },
+      "RecordEnvelope_TypeConfigsResult_PublicTypeOption__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TypeConfigsResult_PublicTypeOption_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[TypeConfigsResult[PublicTypeOption]]"
+      },
       "StopOutput": {
         "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
           "items": {
             "additionalProperties": {
               "$ref": "#/components/schemas/JsonValue"
@@ -1736,17 +3374,6 @@
               }
             ],
             "title": "Source"
-          },
-          "lineCode": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Linecode"
           },
           "startTime": {
             "type": "string",
@@ -1855,6 +3482,31 @@
         ],
         "title": "StopOutput"
       },
+      "TypeConfigsResult_PublicTypeOption_": {
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "stop-records",
+              "maintenance-logs"
+            ],
+            "title": "Recordtype"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicTypeOption"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recordType",
+          "items"
+        ],
+        "title": "TypeConfigsResult[PublicTypeOption]"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -1894,12 +3546,19 @@
           "type"
         ],
         "title": "ValidationError"
-      }
-    },
-    "securitySchemes": {
-      "MaintenanceMachineBearer": {
-        "type": "http",
-        "scheme": "bearer"
+      },
+      "app__maintenance__schemas__records__Created": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Created"
       }
     }
   }

@@ -8,7 +8,7 @@ from core.deps import get_current_user
 from database import get_db
 
 pytestmark=pytest.mark.no_db
-PATHS=('/energy/current','/items','/performances','/plans','/task-field-configs?module=plan','/project/list','/quality/results')
+PATHS=('/energy/current','/maintenance/logs','/performances','/plans','/task-field-configs?module=plan','/project/list','/quality/results')
 
 
 @pytest.mark.asyncio

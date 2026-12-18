@@ -1,4 +1,5 @@
 {
+  "formErrors": "请检查 {count} 项",
   "systemTitle": "AIIS ICS Architecture",
   "confirm": "确认",
   "cancel": "取消",

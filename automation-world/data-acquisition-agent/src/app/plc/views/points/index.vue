@@ -125,7 +125,17 @@
         <ElCollapseItem name="groups" :title="t('common.local.groupTools')">
           <div class="console-action-group"><ConsoleActionButton label-key="common.local.disableSelected" :disabled="local.busy || local.editing || !local.selectedPoints.length" @click="local.bulk(null, false)" /><ConsoleActionButton label-key="common.local.addGroup" :disabled="local.busy || local.editing || !local.selectedPlc || local.groups.length >= 8" @click="local.addGroup" /></div>
           <p class="daa-capability-note">{{ t('common.local.selectedGroupHint', { count: local.selectedPoints.length }) }}</p>
-          <section v-for="g in local.groups" :key="g.id" class="daa-local-edit-section"><ElForm inline label-position="top" :disabled="local.busy || local.editing" @submit.prevent><ElFormItem :label="t('common.local.name')"><ElInput v-model="g.name" /></ElFormItem><ElFormItem :label="t('common.local.period')"><ElInputNumber v-model="g.intervalMs" :min="500" :max="3600000" :precision="0" controls-position="right" /></ElFormItem><ElFormItem :label="t('common.local.enabled')"><ElSwitch v-model="g.enabled" /></ElFormItem></ElForm><div class="console-action-group"><ConsoleActionButton size="small" label-key="common.local.assignSelected" :disabled="local.busy || local.editing || !local.selectedPoints.length" @click="local.bulk(g.id, true)" /><ConsoleActionButton size="small" label-key="common.local.remove" tone="danger" :disabled="local.busy || local.editing" @click="removeLocalGroup(g.id)" /></div></section>
+          <section v-for="g in local.groups" :key="g.id" class="daa-local-edit-section"><ElForm inline label-position="top" :disabled="local.busy || local.editing" @submit.prevent><ElFormItem :label="t('common.local.name')"><ElInput v-model="g.name" /></ElFormItem>
+              <ElFormItem :label="t('common.local.period')">
+                <template #label="{ label }">
+                  {{ label }}
+                  <ElTooltip :content="t('common.local.periodAdvice')" :trigger="['hover', 'focus']" placement="top" append-to="#daa-feedback" popper-class="console-card-help-popper">
+                    <button type="button" class="console-card__help" :aria-label="t('common.local.periodHelp')">?</button>
+                  </ElTooltip>
+                </template>
+                <ElInputNumber v-model="g.intervalMs" :min="100" :max="3600000" :precision="0" controls-position="right" />
+              </ElFormItem>
+              <ElFormItem :label="t('common.local.enabled')"><ElSwitch v-model="g.enabled" /></ElFormItem></ElForm><div class="console-action-group"><ConsoleActionButton size="small" label-key="common.local.assignSelected" :disabled="local.busy || local.editing || !local.selectedPoints.length" @click="local.bulk(g.id, true)" /><ConsoleActionButton size="small" label-key="common.local.remove" tone="danger" :disabled="local.busy || local.editing" @click="removeLocalGroup(g.id)" /></div></section>
         </ElCollapseItem>
       </ElCollapse>
     </ConsoleCard>
@@ -134,7 +144,7 @@
 
 <script setup lang="ts">
 import { ref, watch, onUnmounted, nextTick } from 'vue';
-import { ElAlert, ElCheckbox, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElSelect, ElOption, ElSwitch, ElCollapse, ElCollapseItem, ElTree } from 'element-plus';
+import { ElAlert, ElCheckbox, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElSelect, ElOption, ElSwitch, ElCollapse, ElCollapseItem, ElTree, ElTooltip } from 'element-plus';
 import SourceImportPanel from '../../components/SourceImportPanel.vue';
 import PointNamePreviewDialog from '../../components/PointNamePreviewDialog.vue';
 import type { Point, PointDisplayNames } from '../../../../services/localAcquisition';

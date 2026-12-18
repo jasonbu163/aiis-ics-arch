@@ -3,10 +3,11 @@ from datetime import date, datetime
 import re
 from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import AwareDatetime, BeforeValidator, ConfigDict, Field, JsonValue, StringConstraints, field_serializer
+from pydantic import AwareDatetime, BeforeValidator, ConfigDict, Field, JsonValue, StringConstraints, field_serializer, model_validator
 
 from .maintenance_in import MaintenanceLogCreate, MaintenanceLogUpdate
 from .maintenance_out import MaintenanceLogResponse
+from .type_configs import TypeOption
 from common.response import SuccessResponse
 from common.schema_base import ApiSchema
 
@@ -38,7 +39,19 @@ StrictDate = Annotated[date, BeforeValidator(date_string)]
 OffsetDateTime = Annotated[AwareDatetime, BeforeValidator(offset_datetime_string)]
 
 
+def normalized_task(value):
+    # 与 task_number 同规则，避免为独立维保模块引入任务模块运行依赖。
+    if not isinstance(value, str) or not value.strip().isascii():
+        raise ValueError("Invalid taskNo")
+    return value.strip().upper()
+
+
+TaskNo = Annotated[str, StringConstraints(pattern=r"^[A-Z0-9._-]{1,50}$"), BeforeValidator(normalized_task)]
+
+
 class ItemsInput(ApiSchema):
+    task_no: TaskNo | None = None
+    line_code: Code | None = None
     items: dict[str, JsonValue] = Field(default_factory=dict)
 
 
@@ -47,7 +60,6 @@ class RecordOutput(ItemsInput):
 
 
 class StopCreate(ItemsInput):
-    line_code: Code | None = None
     start_time: datetime
     end_time: datetime | None = None
     duration: int | None = None
@@ -65,9 +77,8 @@ class StopUpdate(StopCreate):
 
 class PublicStopCreate(StopCreate):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
-        "lineCode": "LINE-01", "startTime": "2026-11-30T10:00:00+08:00",
-        "endTime": "2026-11-30T10:12:00+08:00", "duration": 12,
-        "items": {"affectedProcess": "Feed"}
+        "lineCode": "LINE-01", "taskNo": "TASK-001", "startTime": "2026-11-30T10:00:00+08:00",
+        "endTime": "2026-11-30T10:12:00+08:00", "duration": 12
     }]})
     line_code: Code
     start_time: OffsetDateTime
@@ -77,7 +88,10 @@ class PublicStopCreate(StopCreate):
     operator: str | None = Field(None, max_length=50)
     reason: str | None = Field(None, max_length=500)
     stop_type: str | None = Field(None, max_length=50)
-    status: str = Field("active", min_length=1, max_length=20)
+    status: str = Field(
+        "active", min_length=1, max_length=20,
+        description="Accepted for compatibility. The server derives the stored status from endTime.",
+    )
 
 
 class StopOutput(StopCreate, RecordOutput):
@@ -88,18 +102,19 @@ class StopOutput(StopCreate, RecordOutput):
 
 
 class LogCreate(MaintenanceLogCreate, ItemsInput):
-    pass
+    equipment_code: Code
+    cycle_days: int | None = Field(None, ge=0, le=2147483647)
 
 
 class LogUpdate(MaintenanceLogUpdate, ItemsInput):
-    pass
+    equipment_code: Code = Field(default=None, description="Omit to preserve the stored value.")
+    cycle_days: int | None = Field(None, ge=0, le=2147483647)
 
 
 class PublicLogCreate(LogCreate):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
-        "maintenanceId": 18, "content": "Lubrication", "lastDate": "2026-11-30", "cycleDays": 7
+        "equipmentCode": "FEED-01", "maintenanceType": "daily", "lastDate": "2026-11-30", "operator": "Operator A"
     }]})
-    maintenance_id: int = Field(ge=1)
     maintenance_type: str | None = Field(None, max_length=50)
     content: str | None = Field(None, max_length=500)
     last_date: StrictDate | None = None
@@ -116,6 +131,7 @@ class LogOutput(MaintenanceLogResponse, RecordOutput):
 
 class FaultCreate(ItemsInput):
     model_config = ConfigDict(extra="forbid", json_schema_extra={"examples": [{
+        "lineCode": "LINE-01", "taskNo": "TASK-001",
         "equipmentCode": "FEED-01", "faultCode": "ENC-04", "faultName": "Encoder signal lost",
         "occurredAt": "2026-11-30T10:01:00+08:00"
     }]})
@@ -204,6 +220,10 @@ class PrivatePage(Page[T], Generic[T]):
     field_definitions: list[FieldWrite]
 
 
+class TypedPrivatePage(PrivatePage[T], Generic[T]):
+    type_options: list[TypeOption]
+
+
 class RecordEnvelope(SuccessResponse, Generic[T]):
     data: T
 
@@ -214,10 +234,15 @@ class RecordEnvelope(SuccessResponse, Generic[T]):
         return handler(value)
 
 
-class PageQuery(ApiSchema):
+class Pagination(ApiSchema):
     page: int = Field(1, ge=1)
     page_size: int = Field(20, ge=1, le=100)
     source: str | None = None
+
+
+class PageQuery(Pagination):
+    task_no: TaskNo | None = None
+    line_code: Code | None = None
 
 
 class PrivateStopQuery(PageQuery):
@@ -238,21 +263,40 @@ class PrivateFaultQuery(PageQuery):
 
 
 class PrivateLogQuery(PageQuery):
-    maintenance_id: int | None = None
-    equipment_name: str | None = None
+    equipment_code: Code | None = None
     maintenance_type: str | None = None
     status: str | None = None
     start_date: StrictDate | None = None
     end_date: StrictDate | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def reject_retired_filters(cls, data):
+        if isinstance(data, dict) and {"maintenanceId", "maintenance_id", "equipmentName", "equipment_name"}.intersection(data):
+            raise ValueError("Retired maintenance item filter")
+        return data
 
-class PublicTimeQuery(PageQuery):
+
+class TimeFilters(Pagination):
     model_config = ConfigDict(extra="forbid")
     start: OffsetDateTime | None = Field(None, alias="from")
     end: OffsetDateTime | None = Field(None, alias="to")
 
 
-class PublicDateQuery(PageQuery):
+class PublicTimeQuery(TimeFilters, PageQuery):
+    pass
+
+
+class PublicFaultQuery(PublicTimeQuery):
+    equipment_code: Code | None = None
+
+
+class DateFilters(Pagination):
+    status: str | None = None
     model_config = ConfigDict(extra="forbid")
     start: StrictDate | None = Field(None, alias="from")
     end: StrictDate | None = Field(None, alias="to")
+
+
+class PublicDateQuery(DateFilters, PageQuery):
+    equipment_code: Code | None = None

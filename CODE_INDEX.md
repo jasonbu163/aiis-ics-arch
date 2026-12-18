@@ -425,8 +425,16 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
 
 ### Maintenance records
 
-- `platform-world/backend-python/app/maintenance/api/records.py` and `api/machine_auth.py` own the user and machine APIs.
+- `platform-world/backend-python/alembic/versions/20261218_1200_c716ab3d90ef_retire_maintenance_items.py` checks data and dependencies before dropping the empty item table and unused log reference.
+- `platform-world/backend-python/app/maintenance/models/maintenance.py` maps equipment-based maintenance logs.
+
+- `platform-world/backend-python/app/maintenance/api/records.py` owns the private web APIs and unauthenticated maintenance integration APIs.
 - `platform-world/backend-python/app/maintenance/models/records.py` owns stop, fault and field definitions. `services/records.py` applies per-type validation and storage.
+- `platform-world/backend-python/app/maintenance/models/type_configs.py` and `schemas/type_configs.py` define the stop and maintenance type catalogs. `crud/async_type_configs.py` and `services/async_type_configs.py` handle reads, edits and validation.
+- `platform-world/backend-python/alembic/versions/20261215_1600_b3a950e71c24_maintenance_type_definitions.py` creates and seeds both type catalogs.
+- `platform-world/backend-python/alembic/versions/20261216_1200_a14c802e71b5_maintenance_codes.py` checks custom keys and adds indexed task and line codes.
+- `platform-world/backend-python/alembic/versions/20261217_1200_f68a51bd2390_log_equipment.py` checks custom keys and orphan IDs, drops the item foreign key while preserving IDs and guards rollback.
+- `platform-world/frontend-javascript/src/app/maintenance/views/TypesPage.vue` provides Configuration Management for stop and maintenance types.
 - `platform-world/frontend-javascript/src/app/maintenance/views/RecordsPage.vue` implements the three lists and dialogs.
 - `platform-world/frontend-javascript/src/app/maintenance/views/FieldsPage.vue` manages per-type field definitions in the lazy-loaded Ant pilot and obtains its popup host from the shared PW bridge.
 - `platform-world/frontend-javascript/src/app/maintenance/views/fieldsAntTheme.js` adapts the shared PW Ant bridge with the maintenance pilot’s existing prefix and popup namespace.

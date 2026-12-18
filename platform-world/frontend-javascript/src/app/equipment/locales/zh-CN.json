@@ -105,6 +105,8 @@
     "columnSettings": "指标列设置",
     "columnSettingsHint": "选择列表显示的指标及顺序。翻页和筛选会保留草稿，保存后统一应用。排序可留空。",
     "columnKeywordPlaceholder": "指标名称或指标键",
+    "columnSaveConflict": "此列的设置发生冲突，请核对后重试。",
+    "columnRetryRow": "此列的设置未保存，请重试。",
     "columnSaveFailed": "以下指标未保存，可重试：{fields}",
     "snapshotDetail": "实时快照详情",
     "historyDetail": "过程样本详情",

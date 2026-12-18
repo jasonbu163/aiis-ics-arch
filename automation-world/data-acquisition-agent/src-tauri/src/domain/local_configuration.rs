@@ -562,7 +562,7 @@ pub(crate) fn validate_for_runtime(c: &Configuration, runtime_version: u32) -> V
         if !valid_id(&g.id)
             || !ids.insert(g.id.clone())
             || !c.plcs.iter().any(|p| p.id == g.plc_id)
-            || !(500..=3_600_000).contains(&g.interval_ms)
+            || !(100..=3_600_000).contains(&g.interval_ms)
             || g.name.len() > 100
         {
             err("group_invalid", &g.id)

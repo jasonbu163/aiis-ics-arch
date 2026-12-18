@@ -105,6 +105,8 @@
     "columnSettings": "Metric columns",
     "columnSettingsHint": "Choose visible metrics and their order. Filters and pagination keep your draft. Save to apply all changes. You may leave the order blank.",
     "columnKeywordPlaceholder": "Metric name or key",
+    "columnSaveConflict": "The settings for this column conflict. Review them and try again.",
+    "columnRetryRow": "Could not save this column. Try again.",
     "columnSaveFailed": "Could not save these metrics. Retry: {fields}",
     "snapshotDetail": "Live snapshot details",
     "historyDetail": "Process sample details",

@@ -1,10 +1,10 @@
 Task ID: ARCH-FE-015
-Revision: r2
-Status: qa_passed
+Revision: r3
+Status: owner_accepted
 Owner Role: Verification
 Allowed Writers: Verification
 Workflow Mode: STD
-Handoff: Human Owner 确认隔离候选，尚未整合或最终验收
+Handoff: Human Owner 已验收 r3，交协调者归档并定向清退，保留 5190
 
 # 隔离候选独立复核
 
@@ -42,3 +42,56 @@ Node v22.19.0，pnpm 11.11.0，Chrome，复用 source 下 node ../review/server.
 无未决阻断。限本机 Chrome 合成响应、键盘及 DOM，未用读屏器，未穷尽网络异常，未访问真实后端或正式环境。交 Human Owner 确认，可在 55415 打开 /maintenance/fields，新增字段留空保存，预期字段键聚焦且底部可逐项定位。延迟 422 需上述探针。正式 JS 未整合，后续整合复验及最终验收待办。
 
 QA Chrome 已退出，保留 qa2/ 日志和 dist 及首轮资源供确认，正式整合复验和最终验收后由协调者定向清理。
+
+## 正式整合独立复验 · qa_failed
+
+2026-12-15，ARCH-FE-015 r2，fresh-context Verification。按 spec §5、tasks §6（SHA-256 788c28967248844d1bcb34150ec1502a661db77261b7fe0852d40c3ec493c48c）核验。55415 的效果确认已用于正式整合，最终验收仍待处理。以下路径相对 .local/ARCH-FE-015/，新日志在 qa-formal/。
+
+- 正式 main HEAD 91e0fd692dfa23f5585270d619714415dad4f328 加工作树 24 改、3 新。shasum -a 256 -c 复核 integration/formal-frontend.sha256、formal-postimages.sha256 及 dev-checks/rework-source.sha256，274、27、261 项均匹配，Python 对比 27 项与 source/ 字节相同。git diff --check、git apply -R --check 均通过，正式补丁 SHA-256 5287c376a39571a909dc8d856ed74293f0c15596390df3a0b7b00fff384cc89f。复查四份测试差异、共享焦点和汇总实现。独立排班替换旧 shift 入口，新增一组四路由，未覆盖本次表单路径。未改正式代码。
+- AC01–03、05 通过。macOS、Node 22.19.0、本机 Chrome。沙箱启动 Chrome SIGABRT，获准重跑退出 0。FULL=1 node formal-smoke/forms.cjs quality/list quality/local-fields maintenance/faults maintenance/log auxiliary/stop maintenance/fields energy/observations/admin#curves，既有 5190 独立上下文注入 review/fixture.js 合成身份和 XHR，阻止非 GET、外部及 API 直连。forms.log 28 组（1024×768 中文亮、1440×900 英文暗、1024×620 英文亮、1440×900 中文暗）。按上述顺序，620 高正文初始 665/71/768/839/839/无/296，首错后 72/68/68/68/68/0/68，聚焦 taskNo/name/equipmentCode/maintenanceId/lineCode/key/key。各组再次提交正文不动，末项 Enter 可定位，三阶段均有有效 ARIA 描述、可见目标和汇总，外层偏移和写请求均 0。Python 比对五对 locale 的键集及新增 33 键插值一致。
+- AC04、06 及动态项通过。失败注入仅在原 55415 隔离候选。node dev-checks/save-retry.cjs 复跑 11 组 409 各两次请求，覆盖三种维保路由、保养完成与能耗禁用保存模式。node dev-checks/columns.cjs 在两列表复得 1 失败、9 成功、仅重试 1，Switch 描述有效且内外偏移 0。node dev-checks/rework-f01.cjs 延迟 422 三组均锁定草稿并聚焦中文名称，时间顺序、只读和两类 503 零写。node review/dynamic.cjs 曲线 6 移到 5 仍定位 series-6-metric，删除清空，帮助、下拉、Escape 和遮罩正常。node review/side.cjs 传第二轮相同七路由，六处正文回到 18、来源无滚动，反馈均可见。五命令退出 0，见同名 .cjs.log 和 side.log。未对正式服务注入保存故障，未访问真实业务、设备或使用读屏器。
+- AC07 构建及范围检查完成，产物要求失败。正式目录按 tasks §6 同五变量、pnpm 配置执行 pnpm check:modules、pnpm test:modules、pnpm build --outDir ../../.local/ARCH-FE-015/qa-formal/dist 均退出 0，11 组 38 路由，138 通过，0 失败或跳过。仅外部目录及大块提示。diff -qr qa-formal/dist integration/dist 无差异。
+
+**F02 · AC07 阻断。** 两开关均 false，src/api/mockMode.js 的 callApi 编译为 (e,t,n)=>t()，运行走真实分支。JS 未命中 reviewRequests、review-fixture.js、login-demo-account、DemoAccountCard。仍可用 `rg --no-ignore -l 'FRONTEND_MOCK_ACCESS_TOKEN.*frontend-mock-admin@example.invalid' qa-formal/dist qa2/dist formal-smoke/baseline-dist -g '*.js'` 在三套产物分别命中 index-Cpf9ErwT.js、index-DzF4fmWP.js、index-D02xopDj.js。正式主包 SHA-256 c88b514b74594c4d0eb9c8329485f286b28e2cfd32c3f449b8ab5a0466264eac。检查上下文可见 src/api/mock/auth.js 第 15–47 行的模拟登录及用户响应，包括模拟令牌、900001、frontend_mock_admin、电话和邮箱。此为实际打包的诊断数据，超出翻译键和标识常量，未发现运行时启用或真实凭据。独立核对协调者基线 review/base-check 与 baseline/app 排除 node_modules、dist 后无差异。问题早于本次表单变更，第二轮三标记扫描漏检，本轮纠正该判断。
+
+退回 Development，原范围排除 API facade、Mock 开关和全局基础设施，按 §3 先交 PM 明确修订并取得批准后再处理，复验须同时核对静态数据和运行入口。未授权发布或最终验收。正式 dev 可加载表单，生产交付门槛未通过。
+
+临时资源：本轮 Chrome 均已退出，保留 qa-formal/ 日志与构建及前述证据、既有服务用于 F02 复验，最终验收和证据归档后由协调者定向清退。未启停服务或回收他人资源。
+
+## r3 隔离构建独立复验
+
+2026-12-15，fresh-context Verification。以下路径相对 `.local/ARCH-FE-015/rev3/qa/`。核对 [r3 规格](spec.md) SHA-256 c59b939a31a20d0109196a105986132b175b34dbc750c48ddb9cc763821994c8、[交接 §7](tasks.md#7-r3-构建隔离交接) ff1e7947d00e363d3e5d4630139f624b7a0a0ba247107a5fac3c59fe836e9f1c。前文保留 r2 历史，原规格见 [r2 归档](evidence/r2/spec.md)。
+
+- 范围及回退。main HEAD 91e0fd692dfa23f5585270d619714415dad4f328。用 shasum -a256 -c 核对正式、QA 副本各 274 项均匹配 §7。r2 正式后像 26/27 相同，唯一差异为 RecordsPage.vue:190 起四行故障日志列顺序，已在前像中。diff 两清单仅 vite.config.js 从 8e6ac3cffdb28a83604b2c55c7968ab65814382dd7fa04d519d6c156355eac6f 到 b780182af7b54b4d7a2888a4cbcf63f2a6ca00c5dcc7ff73349481e4e6865c59。正反补丁哈希同 §7，git apply --check --whitespace=error、patch --dry-run -p3 -d source、仓库根 git diff --check 限配置均通过。审阅插件限定 build、规范化相对路径、单个指定 namespace AST 和生成图目录检查，保留真实回调及分块。新增非常规诊断路径仍需重新审查。
+- AC07。macOS、Node 22.19.0、pnpm 11.11.0、Vite 5.4.21，复制锁定依赖，按 §7 五变量与 pnpm_config_verify_deps_before_run=ignore 运行 pnpm check:modules、pnpm test:modules、sh checks/build-variants.sh（含 pnpm build --outDir ../dist-off --emptyOutDir），退出 0。11 组 38 路由，138 通过，无失败或跳过。大块提示。三次 node checks/graph.mjs 分别传 off、on、supplement 及 python3 checks/scan.py 均退出 0。diff -qr dist-off ../dist-off 一致，checks/dist-off.sha256 的 SHA-256 为 4c1bda591e00df7f3bba7960bb38e22aa844000d9ba62cf8d31f06631097485b。
+- F02 静态证据。checks/scan.log 逐字节覆盖 105 项含静态文件，无 map，67 个 JS 块含 33 个入口及动态入口。r2 正式与双开对照命中认证令牌、系统和质量样例，双关无诊断模块、样例、夹具和预填脚本。index-CLkkXnQo.js 的八处 frontend_mock 对应实绩双语四组词条，另有两个 false 开关名、两个 demoAccount 翻译键，index-TvQl3dL3.css 两处 .demo-account-item 仅样式。标准图切断认证、质量、系统用户及字典，旧看板及六个旧实绩 facade 缺席。补充图切断全部 11 项，独立探针未进入交付目录。
+- AC07 运行。沙箱监听 EPERM、首次审批超时及服务就绪前浏览器拒连，重试获准后 sh checks/serve-all.sh，node checks/runtime.cjs 用 Chrome 独立上下文复跑，见 checks/runtime.log。55726 双关 POST /api/v1/auth/login 传 username、password，Bearer 会话 GET /auth/me、/users、/quality/results、/performances（同一 API 前缀），列表 page=1、pageSize=20，实绩 sortOrder=desc，解析 {code,data}。/dashboard 回到 /plan/list，无看板请求。55730 补充图 GET /api/v1/dashboard/stats 及六个旧实绩代表请求通过。55727 双开与 55734 文件双开有诊断认证及系统用户，所有生产登录无填充按钮。55731 显式 false 覆盖文件 true、55732 未设、55733 TRUE 均走真实分支。55728/55729 dev 双关／双开通过，后者快捷填充仅填表，点击登录前无请求。全部仅回环拦截合成响应，未连真实 API、库或设备。
+- AC01–03、05。55726 注入原 fixture.js 合成管理员及 XHR。sh checks/run-form-checks.sh 退出 0，含 FULL=1 node forms.cjs quality/list maintenance/faults energy/observations/admin#curves、node save-retry.cjs、node columns.cjs。checks/forms-matrix.log 共 12 项，1024×768 中文亮、1440×900 英文暗、1024×620 英文亮、1440×900 中文暗。620 高时 taskNo、equipmentCode、key 从正文偏移 665、768、296 到 72、68、68，重复提交不跳，Enter 定位末项，ARIA 描述、目标与固定汇总可见，零写入。
+- AC04–06。checks/save-retry.log 11 组模拟 409 后成功。checks/columns.log 设备和监控跨页过滤后 9 成功、1 拒绝，恢复聚焦 1，重试仅 PATCH 1。node checks/dynamic-quality.cjs 退出 0，1024×620 聚焦 result:value3，页脚 y=491 高 50，纠正后模拟冲突，修改任务号重试成功，两次均保留 12.5。继承上文正式复验 AC01–03 的另外四入口矩阵、AC04 延迟 422 和锁定、AC05 曲线重排删除和双语键、AC06 加载及只读、下拉／帮助／关闭与旁路。未用读屏器。
+
+**qa_passed，仅 r3 隔离候选。** 九组回环运行退出 0，F02 在该候选解除。交 Human Owner 确认后方可按 §3 安排整合与新一轮独立复验。正式树仍为原配置，最终验收待定。
+
+临时资源：Chrome 验证进程已退出。保留上述 qa/ 副本、日志、构建及 127.0.0.1:55726–55734（checks/ports.txt）供复核，原服务未动。最终验收与证据归档后由协调者按归属清退。
+
+## r3 正式整合独立复验
+
+2026-12-15，fresh-context Verification，消费 [spec](spec.md) SHA-256 c59b939a31a20d0109196a105986132b175b34dbc750c48ddb9cc763821994c8 和 [tasks §8](tasks.md#8-r3-正式整合与复验交接) c1ccd75f738cfddd0be15fcc195e068c73cfd3bbdc82fd4decbd3a74d1845b4c。证据相对 `.local/ARCH-FE-015/rev3/qa-formal/checks/`。
+
+- 范围。HEAD 91e0fd692dfa23f5585270d619714415dad4f328。shasum -a 256 -c 正式后像 274/274、r2 27/27（含既有 RecordsPage.vue 列序差异），见 source.log、r2.log。§8 三份源码清单与反向补丁摘要匹配。前后清单仅 vite.config.js 改变，后像 b780182af7b54b4d7a2888a4cbcf63f2a6ca00c5dcc7ff73349481e4e6865c59。git diff 审查限定 build 和精确 namespace AST、路径及产物检查，git diff --check 限该配置与 git apply --check 反向补丁均退出 0。新诊断入口仍需另审。
+- AC07。macOS，Node 22.19.0、pnpm 11.11.0、Vite 5.4.21，正式 frontend-javascript 目录按 §8 五变量和 pnpm_config_verify_deps_before_run=ignore 执行 pnpm check:modules、pnpm test:modules、pnpm build --outDir <qa-formal>/dist-off --emptyOutDir，均退出 0，11 组、38 路由、138 通过，0 跳过，仅大块提示。diff -qr 对正式 DEV dist 一致，dist-off.sha256 摘要 96ee6c6a6a71d481cfbf485ccc48f061df8853dd359f7c562f87093d46331fa4。
+- 复用隔离 QA 探针，按正式清单另复制对照源并链接锁定依赖。sh build-variants.sh 构建其余五组，node graph.mjs 分别传 off（正式源）、on、supplement。初次 python3 scan.py 退出 1，图脚本额外覆盖两个代理和打开浏览器变量导致块名差异。仅调整取证脚本使正式图环境与正式构建相同，重跑图与扫描退出 0。scan.log 八组对照通过，r2 及双开均检出认证令牌、模拟用户等。正式 105 项含静态资源、0 map、67 JS 块含 33 入口和懒加载，诊断模块、响应样例、夹具和填充脚本均未检出。index-DKoy6eNg.js 八处 frontend_mock 均属实绩中英词条，另有两处 false 开关和两处 demoAccount 词条。index-TvQl3dL3.css 两处 .demo-account-item 仅样式。标准图切断认证、质量、系统用户及字典，补充入口另覆盖旧看板及六处旧实绩，共 11 项。
+- AC07 运行。sh serve-all.sh，Chrome 首次审批超时，重试 node runtime.cjs 退出 0。runtime.log 中 127.0.0.1:55826 双关 POST /api/v1/auth/login 传 username、password，Bearer GET /auth/me、/users、/quality/results、/performances（同前缀），列表 page=1、pageSize=20，实绩 sortOrder=desc，解析 code/data。旧看板回退 /plan/list，无看板请求。55830 补充构建实测原 /dashboard/stats 与六处旧实绩请求。55827 双开及 55834 文件双开有诊断认证与用户，所有构建均无填充 DOM。55831 显式 false 覆盖文件 true，55832 未设和 55833 TRUE 均走真实分支。55828/55829 dev 关、开通过，显式开启快捷填充仅填表。
+- AC01–03、05。55826 使用 fixture.js 拦截合成管理员与 XHR。sh run-form-checks.sh 退出 0。forms-matrix.log 的质量结果、维保故障、能耗曲线在 1024×768 中文亮、1440×900 英文暗、1024×620 英文亮、1440×900 中文暗共 12 项通过，首错与固定摘要可见，ARIA 关联、Enter 定位和重复提交稳定，无效提交零请求。
+- AC04–06。node dynamic-quality.cjs 退出 0，1024×620 定位 result:value3，页脚 y=491 高 50，冲突后改任务号重试保留 12.5。save-retry.log 11 组模拟失败后成功，columns.log 设备及监控部分成功均仅重试失败项。沿用上文 r2 正式 AC01–03 其余入口、AC04 延迟 422 与锁定、AC05 动态重排和双语键、AC06 只读、加载及旁路证据。未用读屏器，未接真实 API、库或设备。
+
+**qa_passed，F02 在正式构建解除，无阻塞。** 正式源码已整合，5190 冒烟见 §8，独立验证使用新建产物和隔离回环。交 Human Owner 最终验收，未部署。
+
+资源收尾。Chrome 已退出，按本轮服务进程组停止 55826–55834，lsof 确认无监听。既有服务保留。qa-formal/ 源码副本、产物、脚本与日志留作复核，最终验收并归档后由协调者定向清退。
+
+## Human Owner 最终验收
+
+2026-12-15，Human Owner 明确确认「验收通过 ARCH-FE-015 r3，按 STD 收尾，清退临时环境，保留 5190。」随附四张截图涉及维保字段、故障、质量和能耗曲线表单。记录为 `owner_accepted`，独立 QA 结论保留为 `qa_passed`。
+
+验收限定于 tasks.md §8 正式整合及以上 AC01–AC07 复验范围。收尾以 `shasum -a 256` 核对 spec.md、tasks.md 和正式 vite.config.js，三项均与正式复验摘要一致。QA 后 RecordsPage.vue 的并行停机状态变更不在本次验收内，保留原状。本次未重新运行浏览器测试，未授权发布或部署。
+
+协调者负责归档回退证据并清退本任务独占临时环境，保留现行 5190。上文资源记录反映各轮交接时点，本次记录未操作服务或新增临时资源。

@@ -1,0 +1,16 @@
+{
+  "equipmentCode": "FEED-01",
+  "faultCode": "ENC-04",
+  "faultName": "Encoder signal lost",
+  "lineCode": "LINE-01",
+  "occurredAt": "2026-11-30T10:01:00+08:00",
+  "taskNo": "TASK-001",
+  "status": "resolved",
+  "recoveredAt": "2026-11-30T10:10:00+08:00",
+  "items": {
+    "operator": "Operator A",
+    "faultCause": "Loose connector",
+    "correctiveAction": "Secured connector",
+    "handlingResult": "Signal restored"
+  }
+}

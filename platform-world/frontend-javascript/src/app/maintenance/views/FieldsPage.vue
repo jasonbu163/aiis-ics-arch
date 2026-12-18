@@ -21,7 +21,7 @@
           </template>
           <template #actions>
             <div class="table-actions field-card-actions">
-              <Button type="primary" :disabled="!loaded || loading" @click="open($event)">
+              <Button type="primary" :disabled="!loaded || loading || saving" @click="open($event)">
                 {{ label('addField') }}
               </Button>
               <Button :loading="loading" @click="load">{{ label('refresh') }}</Button>
@@ -78,37 +78,39 @@
 
       <Modal v-if="popupHost" :open="dialog" :title="label(editing ? 'editField' : 'addField')" :closable="false"
         :get-container="getPagePopup" :width="700" :z-index="2400" centered destroy-on-close
-        :mask-closable="true" :keyboard="false" :focus-trigger-after-close="false"
+        :mask-closable="!saving" :keyboard="false" :focus-trigger-after-close="false"
         class="pw-fields-dialog" :after-close="restoreFocus" @cancel="closeDialog">
-        <div ref="formBody" class="field-form-body" @scroll="positionTypeOptions">
-          <Alert v-if="error" class="field-form-alert" type="error" show-icon :message="label(error)" />
-          <Form id="maintenance-field-form" layout="vertical" novalidate @submit.prevent="submit">
+        <div ref="errorRoot" class="field-form-body" @scroll="positionTypeOptions">
+          <Form id="maintenance-field-form" :disabled="saving" layout="vertical" novalidate @submit.prevent="submit">
             <div class="field-form-grid">
-              <FormItem :label="label('fieldKey')" html-for="maintenance-field-key" required>
-                <Input id="maintenance-field-key" v-model:value="draft.fieldKey" :disabled="editing" :maxlength="64" />
+              <FormItem :label="label('fieldKey')" html-for="maintenance-field-key" v-bind="errorField('key')" required>
+                <Input id="maintenance-field-key" v-bind="control('key')" v-model:value="draft.fieldKey" :disabled="saving || editing" :maxlength="64" />
               </FormItem>
-              <FormItem :label="label('valueType')" html-for="maintenance-field-type" required>
-                <Select id="maintenance-field-type" v-model:value="draft.valueType" :options="typeOptions"
-                  :disabled="editing" :virtual="false" :get-popup-container="getDialogPopup" popup-class-name="pw-fields-type-options"
+              <FormItem :label="label('valueType')" html-for="maintenance-field-type" v-bind="errorField('type')" required>
+                <Select id="maintenance-field-type" v-pw-error-control="control('type')" v-model:value="draft.valueType" :options="typeOptions"
+                  :disabled="saving || editing" :virtual="false" :get-popup-container="getDialogPopup" popup-class-name="pw-fields-type-options"
                   :open="typePickerOpen" @dropdown-visible-change="setTypePickerOpen" />
               </FormItem>
-              <FormItem :label="label('labelZh')" html-for="maintenance-field-label-zh" required>
-                <Input id="maintenance-field-label-zh" v-model:value="draft.labelZh" :maxlength="120" />
+              <FormItem :label="label('labelZh')" html-for="maintenance-field-label-zh" v-bind="errorField('label-zh')" required>
+                <Input id="maintenance-field-label-zh" v-bind="control('label-zh')" v-model:value="draft.labelZh" :maxlength="120" />
               </FormItem>
-              <FormItem :label="label('labelEn')" html-for="maintenance-field-label-en" required>
-                <Input id="maintenance-field-label-en" v-model:value="draft.labelEn" :maxlength="120" />
+              <FormItem :label="label('labelEn')" html-for="maintenance-field-label-en" v-bind="errorField('label-en')" required>
+                <Input id="maintenance-field-label-en" v-bind="control('label-en')" v-model:value="draft.labelEn" :maxlength="120" />
               </FormItem>
-              <FormItem :label="label('sortOrder')" html-for="maintenance-field-order">
-                <Input id="maintenance-field-order" v-model:value="draft.sortOrder" type="number" min="0" max="65535" step="1" />
+              <FormItem :label="label('sortOrder')" html-for="maintenance-field-order" v-bind="errorField('order')">
+                <Input id="maintenance-field-order" v-bind="control('order')" v-model:value="draft.sortOrder" type="number" min="0" max="65535" step="1" />
               </FormItem>
             </div>
             <div class="field-form-grid field-checkboxes">
-              <Checkbox v-for="key in switches" :key="key" v-model:checked="draft[key]">{{ label(key) }}</Checkbox>
+              <FormItem v-for="key in switches" :key="key" v-bind="errorField(key)">
+                <Checkbox v-bind="control(key)" v-model:checked="draft[key]">{{ label(key) }}</Checkbox>
+              </FormItem>
             </div>
           </Form>
         </div>
         <template #footer>
-          <Button @click="closeDialog">{{ t('common.cancel') }}</Button>
+          <PwFormErrorSummary :issues="issues" :message="error ? label(error) : ''" @locate="locate" />
+          <Button :disabled="saving" @click="closeDialog">{{ t('common.cancel') }}</Button>
           <Button type="primary" html-type="submit" form="maintenance-field-form"
             :loading="saving" :disabled="!loaded || loading">{{ t('common.save') }}</Button>
         </template>
@@ -118,6 +120,8 @@
 </template>
 
 <script setup>
+import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
+import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
 import Alert from 'ant-design-vue/es/alert'
 import Button from 'ant-design-vue/es/button'
 import Checkbox from 'ant-design-vue/es/checkbox'
@@ -130,7 +134,7 @@ import { RadioButton, RadioGroup } from 'ant-design-vue/es/radio'
 import Select from 'ant-design-vue/es/select'
 import Table from 'ant-design-vue/es/table'
 import Tooltip from 'ant-design-vue/es/tooltip'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseCard from '@/components/common/BaseCard.vue'
 import PwListCard from '@/components/common/PwListCard.vue'
@@ -278,7 +282,8 @@ const editing = ref(false)
 const draft = ref({})
 const error = ref('')
 const saving = ref(false)
-const formBody = ref(null)
+const attempted = ref(false)
+const rejectedFields = ref([])
 const typePickerOpen = ref(false)
 let popupScrollStart = 0
 let dialogGeneration = 0
@@ -286,18 +291,18 @@ let returnFocus
 function setTypePickerOpen(open) {
   typePickerOpen.value = open
   if (open) {
-    popupScrollStart = formBody.value.scrollTop
+    popupScrollStart = errorRoot.value.scrollTop
     positionTypeOptions()
   }
 }
 function positionTypeOptions() {
   if (!typePickerOpen.value) return
-  const body = formBody.value
+  const body = errorRoot.value
   body.closest('.pw-fields-ant-modal-content').style.setProperty('--pw-fields-type-offset',
     `${popupScrollStart - body.scrollTop}px`)
 }
-function closeDialog() {
-  if (!dialog.value) return
+function closeDialog(force = false) {
+  if (!dialog.value || (saving.value && force !== true)) return
   dialogGeneration++
   typePickerOpen.value = false
   dialog.value = false
@@ -309,57 +314,106 @@ function restoreFocus() {
   returnFocus = null
 }
 function open(event, row) {
-  if (!popupHost.value || !loaded.value || loading.value) return
+  if (!popupHost.value || !loaded.value || loading.value || saving.value) return
   dialogGeneration++
   returnFocus = event.currentTarget
   resetHintOpen.value = false
   pageSizeOpen.value = false
   editing.value = !!row
   error.value = ''
+  attempted.value = false
+  rejectedFields.value = []
   draft.value = row ? { ...row } : { fieldKey: '', labelZh: '', labelEn: '', valueType: 'string',
     enabled: true, required: false, showInList: true, sortOrder: 0, editableOnWeb: true, writableViaApi: false }
   dialog.value = true
 }
+const preparedField = computed(() => {
+  const { fieldKey, valueType, sortOrder } = draft.value
+  const input = { ...draft.value, labelZh: draft.value.labelZh.trim(), labelEn: draft.value.labelEn.trim(),
+    sortOrder: sortOrder === '' || sortOrder == null ? NaN : Number(sortOrder) }
+  const validLabel = value => value.length >= 1 && value.length <= 120
+  const issues = [
+    ['key', 'fieldKey', 'invalidFieldKey', /^[a-z][A-Za-z0-9_]{0,63}$/.test(fieldKey)],
+    ['type', 'valueType', 'invalidValueType', fieldTypes.includes(valueType)],
+    ['label-zh', 'labelZh', 'invalidFieldLabel', validLabel(input.labelZh)],
+    ['label-en', 'labelEn', 'invalidFieldLabel', validLabel(input.labelEn)],
+    ['order', 'sortOrder', 'invalidSortOrder', Number.isInteger(input.sortOrder) && input.sortOrder >= 0 && input.sortOrder <= 65535]
+  ].filter(([, , , valid]) => !valid)
+    .map(([key, name, reason]) => ({ key, label: label(name), message: label(reason) }))
+  return { input, issues }
+})
+const editableValidationKeys = {
+  fieldKey: 'key', valueType: 'type', labelZh: 'label-zh', labelEn: 'label-en', sortOrder: 'order',
+  ...Object.fromEntries(switches.map(key => [key, key]))
+}
+const issues = computed(() => {
+  if (!attempted.value) return []
+  const fieldIssues = new Map(preparedField.value.issues.map(issue => [issue.key, issue]))
+  for (const { key, name, value } of rejectedFields.value) {
+    if (Object.is(draft.value[name], value) && !fieldIssues.has(key)) {
+      fieldIssues.set(key, { key, label: label(name), message: label('fieldRejected') })
+    }
+  }
+  return Object.values(editableValidationKeys).map(key => fieldIssues.get(key)).filter(Boolean)
+})
+const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
+
 async function submit() {
   if (!dialog.value || saving.value || !loaded.value || loading.value) return
   const generation = dialogGeneration
   const loadAtSubmit = loadGeneration
   const recordType = kind.value
-  const { fieldKey, valueType, sortOrder } = draft.value
-  const input = { ...draft.value, labelZh: draft.value.labelZh.trim(), labelEn: draft.value.labelEn.trim(),
-    sortOrder: sortOrder === '' || sortOrder == null ? NaN : Number(sortOrder) }
-  const validLabel = value => value.length >= 1 && value.length <= 120
-  const valid = {
-    key: /^[a-z][A-Za-z0-9_]{0,63}$/.test(fieldKey),
-    type: fieldTypes.includes(valueType),
-    'label-zh': validLabel(input.labelZh),
-    'label-en': validLabel(input.labelEn),
-    order: Number.isInteger(input.sortOrder) && input.sortOrder >= 0 && input.sortOrder <= 65535
-  }
-  const invalidControl = Object.keys(valid).find(key => !valid[key])
-  if (invalidControl) {
-    error.value = 'invalidField'
-    await nextTick()
-    formBody.value?.querySelector('#maintenance-field-' + invalidControl)?.focus()
+  error.value = ''
+  rejectedFields.value = []
+  attempted.value = true
+  const { input } = preparedField.value
+  if (issues.value.length) {
+    await locate()
     return
   }
-  const all = fields.value.map(field => field.fieldKey === input.fieldKey && editing.value ? input : field)
-  if (!editing.value) all.push(input)
+  const submittedDraft = { ...draft.value }
+  const wasEditing = editing.value
+  const all = fields.value.map(field => field.fieldKey === input.fieldKey && wasEditing ? input : field)
+  if (!wasEditing) all.push(input)
+  typePickerOpen.value = false
   saving.value = true
-  error.value = ''
   try {
     const response = await saveFieldDefinitions(recordType, all)
     if (kind.value === recordType && loadAtSubmit === loadGeneration) fields.value = response.fields
-    if (generation === dialogGeneration && loadAtSubmit === loadGeneration) closeDialog()
-  } catch {
-    if (generation === dialogGeneration) error.value = 'saveFailed'
+    if (generation === dialogGeneration && loadAtSubmit === loadGeneration) closeDialog(true)
+  } catch (failure) {
+    if (generation !== dialogGeneration) return
+    const response = failure.response
+    const details = response?.status === 422 ? response.data?.detail : null
+    const rowIndex = all.indexOf(input)
+    const rejected = new Map()
+    const paths = Array.isArray(details) ? details.map(item => item?.loc) : []
+    for (const path of paths) {
+      const name = path?.[3]
+      const key = Object.hasOwn(editableValidationKeys, name) && editableValidationKeys[name]
+      if (!Array.isArray(path) || path.length !== 4 || path[0] !== 'body' ||
+        path[1] !== 'fields' || path[2] !== rowIndex || !key ||
+        (wasEditing && ['fieldKey', 'valueType'].includes(name)) ||
+        !Object.is(draft.value[name], submittedDraft[name])) {
+        error.value = 'saveFailed'
+        continue
+      }
+      rejected.set(key, { key, name, value: submittedDraft[name] })
+    }
+    rejectedFields.value = [...rejected.values()]
+    if (issues.value.length) {
+      saving.value = false
+      await locate()
+    } else {
+      error.value = 'saveFailed'
+    }
   } finally {
     saving.value = false
   }
 }
 watch(kind, () => {
   returnFocus = null
-  closeDialog()
+  closeDialog(true)
   resetHintOpen.value = false
   pageSizeOpen.value = false
   resizeStart = undefined
@@ -468,10 +522,10 @@ watch(kind, () => {
 .field-pagination :deep(.pw-fields-ant-select) { min-width: 102px; }
 
 .field-form-body { min-height: 0; overflow: auto; padding: 16px 24px; }
-.field-form-alert { margin-bottom: 16px; }
 .field-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
 .field-form-grid :deep(.pw-fields-ant-form-item) { margin-bottom: 14px; }
 .field-checkboxes { padding-top: 12px; border-top: 1px solid var(--border-primary); gap: 12px 16px; }
+.field-checkboxes :deep(.pw-fields-ant-form-item),
 .field-checkboxes :deep(.pw-fields-ant-checkbox-wrapper) { margin: 0; }
 @media (max-width: 520px) {
   .field-form-grid { grid-template-columns: minmax(0, 1fr); }

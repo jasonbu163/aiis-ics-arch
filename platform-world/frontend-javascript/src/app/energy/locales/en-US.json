@@ -64,6 +64,10 @@
   "configuration": "Configuration",
   "consumption": "Energy Stats",
   "curves": {
+    "keyRequired": "Enter the curve group key.",
+    "groupRequired": "Choose a sampling group.",
+    "orderRequired": "Enter a valid whole number.",
+    "seriesRow": "Curve {row} · {field}",
     "mixedModes": "Enabled series on a multi-meter chart must use the same measurement mode.",
     "cardLoadFailed": "Could not load this chart.",
     "selectionLost": "The selected curve group is no longer available. The view has returned to an available option.",
@@ -111,6 +115,11 @@
     "gaps": "Some metric values are missing. The chart shows gaps."
   },
   "samplingGroups": {
+    "keyRequired": "Enter a sampling group key without leading or trailing whitespace.",
+    "keyTooLong": "Use up to 64 characters for the group key.",
+    "nameRequired": "Enter a name.",
+    "nameTooLong": "Use up to 128 characters for the name.",
+    "orderRequired": "Enter a valid whole number.",
     "lengthError": "Group keys allow up to 64 characters and each name up to 128.",
     "title": "Sampling Groups",
     "key": "Group key",
@@ -159,6 +168,10 @@
     "saveFailed": "Could not save the write source. Try again."
   },
   "observation": {
+    "selectGroup": "Choose a sampling group.",
+    "saveFailed": "Could not save. Review your changes and try again.",
+    "samplingGroupUnavailable": "Sampling group is disabled or unavailable",
+    "configSaveConflict": "The configuration conflicts with existing settings. Review it and try again.",
     "abnormal": "Abnormal",
     "actions": "Actions",
     "add": "Add",

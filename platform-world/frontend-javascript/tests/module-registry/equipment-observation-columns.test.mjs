@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises'
 import { parse, compileScript } from 'vue/compiler-sfc'
 import { renderToString } from 'vue/server-renderer'
 import * as vue from 'vue'
+import { usePwFormErrorFocus, vPwErrorControl } from '../../src/components/common/usePwFormErrorFocus.js'
 import * as echarts from 'echarts'
 import { bindingKey, curveIssue, curveTitle, targetKey } from '../../src/app/energy/components/energyCurveGroups.js'
 import { useFittedTableColumns } from '../../src/utils/useFittedTableColumns.js'
@@ -60,6 +61,8 @@ test('actual list setup saves independent display settings and restores stable c
     '@/utils/useFittedTableColumns': { useFittedTableColumns },
     '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
     '@/components/common/PwPagination.vue': {},
+    '@/components/common/PwFormErrorSummary.vue': {},
+    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
 
     vue: { ...vue, onMounted: fn => hooks.push(fn), onBeforeUnmount: () => {} }, 'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
     '@ant-design/icons-vue': {}, '@/components/common/BaseCard.vue': {},
@@ -92,7 +95,13 @@ test('actual list setup saves independent display settings and restores stable c
       { target: 'history', group: 'temperature', slot: 15, changes: { listVisible: true } }
     ])
     assert.equal(state.columnDialog.value, true)
-    assert.deepEqual(state.columnSaveFailures.value, ['other7'])
+    assert.deepEqual(state.columnIssues.value.map(issue => [issue.key, issue.message]), [
+      [JSON.stringify(['temperature', 15]), 'equipment.observation.columnRetryRow']
+    ])
+    assert.equal(state.columnPage.value, 2)
+    assert.equal(state.columnPageRows.value[0].metricKey, 'other7')
+    assert.equal(state.listColumns.value.find(field => field.slotNo === 7).listVisible, true)
+    assert.equal(state.listColumns.value.find(field => field.slotNo === 15).listVisible, false)
     rejectLast = false
     await state.saveColumnSettings()
     assert.equal(calls.length, 3)
@@ -138,6 +147,8 @@ test('energy settings save column order and the sample list respects it', async 
     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
     '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
     '@/components/common/PwPagination.vue': {},
+    '@/components/common/PwFormErrorSummary.vue': {},
+    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
 
     vue: { ...vue, onMounted: fn => hooks.push(fn) }, 'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
@@ -178,6 +189,8 @@ async function energyAdminFixture(kind, api) {
     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
     '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
     '@/components/common/PwPagination.vue': {},
+    '@/components/common/PwFormErrorSummary.vue': {},
+    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
  vue: { ...vue, onMounted: fn => { mount = fn }, onBeforeUnmount: () => {} },
     'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('zh-CN') }) },
     '@/components/common/ActionButton.vue': {}, '@/utils/date': { formatShanghaiDateTime: value => value },
@@ -339,6 +352,7 @@ test('energy retry and an obsolete save failure cannot alter the new selection',
     state.draft.meter = 'B'; await state.searchConfig()
     save.reject(new Error('old save failure')); await saving
     assert.equal(state.failed.value, false)
+    assert.equal(state.saveError.value, '')
     assert.deepEqual(state.configs.value.map(item => item.meterId), ['B'])
     assert.equal(writes[0][0], 'A')
   } finally { close() }

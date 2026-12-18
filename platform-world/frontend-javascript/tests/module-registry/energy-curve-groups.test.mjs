@@ -32,7 +32,9 @@ test('curve settings are in the energy admin workspace with matching locale keys
   assert.match(admin, /value="curves"[^\n]*energy\.curves\.title/)
   assert.match(admin, /<EnergyCurveGroups v-else-if="active === 'curves'/)
   assert.match(dialog, /useTableColumnWidths\('energy\.curve-groups'/)
-  assert.match(dialog, /:mask-closable="true"/)
+  assert.match(dialog, /:mask-closable="!saving"/)
+  assert.match(dialog, /:keyboard="!saving"/)
+  assert.match(dialog, /@cancel="beforeClose\(\(\) => \{ dialog = false \}\)"/)
   assert.deepEqual(Object.keys(en.curves).sort(), Object.keys(zh.curves).sort())
 })
 

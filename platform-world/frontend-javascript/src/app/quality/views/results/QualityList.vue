@@ -132,34 +132,34 @@
         <Spin :spinning="detailLoading">
           <Alert v-if="detailError" type="error" :message="detailError" show-icon role="alert" />
           <Button v-if="detailError && !record && !creating" @click="open(selectedTask, editing)">{{ label('refresh') }}</Button>
-          <Form v-if="record || creating" id="quality-result-form" layout="vertical" novalidate
+          <Form v-if="record || creating" ref="errorRoot" id="quality-result-form" layout="vertical" novalidate
             :disabled="saving" @submit.prevent="submit">
             <section class="dialog-section">
               <h3 class="dialog-section__title">{{ label('basicInfo') }}</h3>
               <div v-if="creating" class="dialog-form-grid">
-                <FormItem :label="label('taskNo')" html-for="quality-create-task" required>
-                  <Input id="quality-create-task" v-model:value="identity.taskNo" :maxlength="50" />
+                <FormItem :label="label('taskNo')" html-for="quality-create-task" v-bind="errorField('taskNo')" required>
+                  <Input id="quality-create-task" v-bind="control('taskNo')" v-model:value="identity.taskNo" :maxlength="50" />
                 </FormItem>
-                <FormItem :label="label('targetKey')" html-for="quality-create-target">
-                  <Input id="quality-create-target" v-model:value="identity.targetKey" :maxlength="64" />
+                <FormItem :label="label('targetKey')" html-for="quality-create-target" v-bind="errorField('targetKey')">
+                  <Input id="quality-create-target" v-bind="control('targetKey')" v-model:value="identity.targetKey" :maxlength="64" />
                 </FormItem>
               </div>
-              <dl v-else class="dialog-form-grid">
+              <dl v-else class="dialog-form-grid" :class="{ 'pw-detail-fields': !creating && !editing }">
                 <div v-for="key in identityKeys" :key="key"><dt>{{ label(key) }}</dt><dd>{{ formatFixed(key, record[key]) }}</dd></div>
               </dl>
             </section>
             <section v-if="editing ? editableFields.length : fields.length" class="dialog-section">
               <h3 class="dialog-section__title">{{ label('resultFields') }}</h3>
               <div v-if="editing" class="dialog-form-grid">
-                <FormItem v-for="field in editableFields" :key="field.name" :label="fieldLabel(field)" :html-for="fieldId(field)">
+                <FormItem v-for="field in editableFields" :key="field.name" :label="fieldLabel(field)" :html-for="fieldId(field)" v-bind="errorField(resultKey(field.name))">
                   <div class="result-input">
-                    <Select v-if="field.type === 'boolean'" :id="fieldId(field)"
+                    <Select v-if="field.type === 'boolean'" :id="fieldId(field)" v-pw-error-control="control(resultKey(field.name))"
                       :value="draft[field.name] === null ? nullOption : draft[field.name]"
                       :options="booleanOptions(field)" :virtual="false" :open="activePopup === fieldId(field)"
                       :get-popup-container="getDialogPopup" popup-class-name="pw-quality-boolean-options"
                       @dropdown-visible-change="setDialogPopup(fieldId(field), $event)"
                       @change="draft[field.name] = $event === nullOption ? null : $event" />
-                    <Input v-else :id="fieldId(field)" :value="draft[field.name] ?? ''"
+                    <Input v-else :id="fieldId(field)" v-bind="control(resultKey(field.name))" :value="draft[field.name] ?? ''"
                       :type="field.type === 'link' ? 'url' : 'text'"
                       :inputmode="field.type === 'number' ? 'decimal' : undefined"
                       :maxlength="field.type === 'link' ? 2048 : field.type === 'string' ? 255 : undefined"
@@ -170,7 +170,7 @@
                   </div>
                 </FormItem>
               </div>
-              <dl v-else class="dialog-form-grid">
+              <dl v-else class="dialog-form-grid" :class="{ 'pw-detail-fields': !creating && !editing }">
                 <div v-for="field in fields" :key="field.name">
                   <dt>{{ fieldLabel(field) }}</dt>
                   <dd>
@@ -185,7 +185,7 @@
             </section>
             <section v-if="record" class="dialog-section">
               <h3 class="dialog-section__title">{{ label('timeInfo') }}</h3>
-              <dl class="dialog-form-grid">
+              <dl class="dialog-form-grid" :class="{ 'pw-detail-fields': !creating && !editing }">
                 <div v-for="key in timeKeys" :key="key"><dt>{{ label(key) }}</dt><dd>{{ formatFixed(key, record[key]) }}</dd></div>
               </dl>
             </section>
@@ -193,6 +193,7 @@
         </Spin>
       </div>
       <template #footer>
+        <PwFormErrorSummary v-if="editing" :issues="issues" :message="saveError ? label(saveError) : ''" @locate="locate" />
         <Button :disabled="saving" @click="closeDialog">{{ label(editing ? 'cancel' : 'close') }}</Button>
         <Button v-if="editing" type="primary" html-type="submit" form="quality-result-form"
           :loading="saving" :disabled="detailLoading || (!record && !creating)">{{ label('save') }}</Button>
@@ -202,6 +203,8 @@
 </template>
 
 <script setup>
+import PwFormErrorSummary from '@/components/common/PwFormErrorSummary.vue'
+import { usePwFormErrorFocus, vPwErrorControl } from '@/components/common/usePwFormErrorFocus'
 import Alert from 'ant-design-vue/es/alert'
 import Button from 'ant-design-vue/es/button'
 import ConfigProvider from 'ant-design-vue/es/config-provider'
@@ -500,6 +503,8 @@ const editing = ref(false)
 const creating = ref(false)
 const detailLoading = ref(false)
 const detailError = ref('')
+const saveError = ref('')
+const attempted = ref(false)
 const saving = ref(false)
 const record = ref(null)
 const selectedTask = ref('')
@@ -515,6 +520,9 @@ function openCreate(event) {
   record.value = null
   detailLoading.value = false
   detailError.value = ''
+  saveError.value = ''
+  attempted.value = false
+  rejectedField.value = null
   Object.assign(identity, { taskNo: '', targetKey: '' })
   draft.value = Object.create(null)
   dialogOpen.value = true
@@ -544,6 +552,8 @@ async function open(taskNo, edit, event) {
   creating.value = false
   record.value = null
   detailError.value = ''
+  saveError.value = ''
+  attempted.value = false
   editing.value = edit
   detailLoading.value = true
   try {
@@ -558,44 +568,94 @@ async function open(taskNo, edit, event) {
   }
 }
 
-async function submit() {
-  if (!dialogOpen.value || !editing.value || !canWrite.value || saving.value || (!creating.value && !record.value)) return
+const resultKey = key => 'result:' + key
+const preparedResult = computed(() => {
   const create = creating.value
   const patch = []
-  detailError.value = ''
-  const taskNo = create ? identity.taskNo.trim() : record.value.taskNo
+  const issues = []
+  const taskNo = create ? identity.taskNo.trim() : record.value?.taskNo
   const targetKey = identity.targetKey.trim()
+  const fail = (key, name, reason) => issues.push({ key, label: name, message: label(reason) })
   if (create && !/^[A-Za-z0-9._-]{1,50}$/.test(taskNo)) {
-    detailError.value = label('invalidTaskNo')
-    return
+    fail('taskNo', label('taskNo'), 'invalidTaskNo')
   }
   if (create && targetKey && !/^[A-Za-z0-9._-]{1,64}$/.test(targetKey)) {
-    detailError.value = label('invalidTargetKey')
-    return
+    fail('targetKey', label('targetKey'), 'invalidTargetKey')
   }
   for (const field of editableFields.value) {
     const key = field.name
     if (create && !Object.hasOwn(draft.value, key)) continue
     let value = draft.value[key] ?? null
-    if (!create && value === (record.value.items[key] ?? null)) continue
+    if (!create && value === (record.value?.items[key] ?? null)) continue
     if (create && field.isNullable && value === '' && ['number', 'link'].includes(field.type)) value = null
     if (value != null && field.type === 'number') {
       if (!/^-?\d{1,10}(?:\.\d{1,4})?$/.test(String(value))) {
-        detailError.value = label('invalidValue')
-        return
+        fail(resultKey(key), fieldLabel(field), 'invalidValue')
+        continue
       }
       value = Number(value)
     }
     if (value != null && field.type === 'link' && !linkUrl(value)) {
-      detailError.value = label('invalidLink')
-      return
+      fail(resultKey(key), fieldLabel(field), 'invalidLink')
+      continue
     }
-    if (create || value !== record.value.items[key]) patch.push([key, value])
+    if (create || value !== record.value?.items[key]) patch.push([key, value])
+  }
+  return { issues, patch, taskNo, targetKey }
+})
+const rejectedField = ref(null)
+const issues = computed(() => {
+  if (!attempted.value) return []
+  const local = preparedResult.value.issues
+  const rejected = rejectedField.value
+  if (!rejected || local.some(issue => issue.key === rejected.key)) return local
+  const { key, reason, value, name } = rejected
+  const field = editableFields.value.find(item => item.name === name)
+  if (field ? draft.value[name] === value : creating.value && identity[key]?.trim() === value) {
+    return [...local, { key, label: field ? fieldLabel(field) : label(key), message: label(reason) }]
+  }
+  return local
+})
+
+function getRejection(code, details, taskNo, targetKey, submittedItems) {
+  if (creating.value && code === 'quality.task_no_conflict') {
+    return { key: 'taskNo', value: taskNo, reason: 'taskNoConflict' }
+  }
+  if (code !== 'quality.invalid_request' && code !== 'quality.forbidden' && code !== 'quality.target_conflict') return null
+  const path = details?.field
+  if (creating.value && path === 'taskNo') return { key: path, value: taskNo, reason: 'invalidTaskNo' }
+  if (creating.value && path === 'targetKey') {
+    return { key: path, value: targetKey, reason: code === 'quality.target_conflict' ? 'targetConflict' : 'invalidTargetKey' }
+  }
+  const field = editableFields.value.find(item => path === 'items.' + item.name)
+  if (!field) return null
+  const reasons = {
+    field_not_nullable: 'valueRequired', expected_number: 'invalidValue', number_out_of_range: 'invalidValue',
+    expected_boolean: 'invalidBoolean', invalid_url: 'invalidLink', expected_string_up_to_255: 'invalidText',
+    invalid_unicode: 'invalidText', unknown_or_disabled_field: 'fieldUnavailable', field_not_editable: 'fieldUnavailable'
+  }
+  const reason = Object.hasOwn(reasons, details?.reason) ? reasons[details.reason] : 'fieldRejected'
+  return { key: resultKey(field.name), name: field.name, value: submittedItems[field.name], reason }
+}
+const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
+
+async function submit() {
+  if (!dialogOpen.value || !editing.value || !canWrite.value || saving.value || (!creating.value && !record.value)) return
+  const create = creating.value
+  const generation = detailRequest
+  attempted.value = true
+  saveError.value = ''
+  rejectedField.value = null
+  const { issues: invalid, patch, taskNo, targetKey } = preparedResult.value
+  if (invalid.length) {
+    await locate()
+    return
   }
   if (!create && !patch.length) {
     closeDialog()
     return
   }
+  const submittedItems = { ...draft.value }
   saving.value = true
   try {
     const body = { taskNo, items: Object.fromEntries(patch) }
@@ -605,10 +665,12 @@ async function submit() {
     } else {
       await saveQualityResult(body)
     }
+    if (generation !== detailRequest) return
     saving.value = false
     closeDialog()
     await load()
   } catch (error) {
+    if (generation !== detailRequest) return
     const response = error?.response
     const code = response?.data?.errorCode
     const message = code === 'quality.task_no_conflict' ? 'taskNoConflict'
@@ -616,7 +678,14 @@ async function submit() {
       : response?.status === 401 ? 'createUnauthenticated'
       : response?.status === 403 ? 'createForbidden'
       : 'createUnknown'
-    detailError.value = label(create ? message : 'saveError')
+    const rejected = getRejection(code, response?.data?.details, taskNo, targetKey, submittedItems)
+    rejectedField.value = rejected
+    if (rejected && issues.value.some(issue => issue.key === rejected.key)) {
+      saving.value = false
+      await locate()
+    } else {
+      saveError.value = create ? message : 'saveError'
+    }
   } finally {
     saving.value = false
   }
@@ -700,9 +769,10 @@ onBeforeUnmount(() => {
 .dialog-section + .dialog-section { border-top: 1px solid var(--border-primary); padding-top: 12px; }
 .dialog-section__title { margin: 0 0 12px; color: var(--text-primary); font-size: 14px; font-weight: 600; }
 .dialog-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+dl.pw-detail-fields { row-gap: 10px; }
 .dialog-form-grid :deep(.pw-quality-ant-form-item) { margin-bottom: 14px; min-width: 0; }
-.dialog-form-grid dt { color: var(--text-secondary); }
-.dialog-form-grid dd { margin: 3px 0 12px; color: var(--text-primary); overflow-wrap: anywhere; }
+.dialog-form-grid:not(.pw-detail-fields) dt { color: var(--text-secondary); }
+.dialog-form-grid:not(.pw-detail-fields) dd { margin: 3px 0 12px; color: var(--text-primary); overflow-wrap: anywhere; }
 .result-input { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .result-input .result-clear { flex: none; height: 24px; }
 .result-input :deep(.pw-quality-ant-input) { flex: 1 1 110px; min-width: 0; }

@@ -64,6 +64,10 @@
   "configuration": "配置管理",
   "consumption": "能耗统计",
   "curves": {
+    "keyRequired": "请输入曲线组键。",
+    "groupRequired": "请选择采样组。",
+    "orderRequired": "请输入有效整数。",
+    "seriesRow": "第 {row} 条曲线 · {field}",
     "mixedModes": "多表计图中启用的曲线必须使用相同的测量模式。",
     "cardLoadFailed": "无法加载此图表。",
     "selectionLost": "已选曲线组不再可用，已返回可用的查询入口。",
@@ -111,6 +115,11 @@
     "gaps": "部分指标值缺测，曲线保留断点。"
   },
   "samplingGroups": {
+    "keyRequired": "请输入采样组键，首尾不能含空白。",
+    "keyTooLong": "采样组键最多 64 个字符。",
+    "nameRequired": "请输入名称。",
+    "nameTooLong": "名称最多 128 个字符。",
+    "orderRequired": "请输入有效整数。",
     "lengthError": "组键最多 64 个字符，每个名称最多 128 个字符。",
     "title": "采样组配置",
     "key": "组键",
@@ -159,6 +168,10 @@
     "saveFailed": "保存写入来源失败，请重试。"
   },
   "observation": {
+    "selectGroup": "请选择采样组。",
+    "saveFailed": "保存失败，请检查后重试。",
+    "samplingGroupUnavailable": "采样组已停用或不存在",
+    "configSaveConflict": "配置发生冲突，请核对后重试。",
     "abnormal": "异常",
     "actions": "操作",
     "add": "新增",

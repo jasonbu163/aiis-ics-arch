@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { parse, compileScript } from 'vue/compiler-sfc'
 import * as vue from 'vue'
-import { bindingKey, curveIssue, curveTitle } from '../../src/app/energy/components/energyCurveGroups.js'
+import { usePwFormErrorFocus, vPwErrorControl } from '../../src/components/common/usePwFormErrorFocus.js'
+import { bindingKey, curveIssue, curveIssues, curveTitle } from '../../src/app/energy/components/energyCurveGroups.js'
 
 const read = relative => readFileSync(new URL(`../../src/app/energy/${relative}`, import.meta.url), 'utf8')
 
@@ -50,7 +51,9 @@ test('new configuration uses enabled catalog groups and existing references keep
     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
     '@/utils/tableColumnWidths': { useTableColumnWidths: () => ({}) },
     '@/utils/useFittedTableColumns': { useFittedTableColumns: () => ({}) },
-    './energyCurveGroups': { bindingKey, curveIssue, curveTitle },
+    '@/components/common/PwFormErrorSummary.vue': {},
+    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus, vPwErrorControl },
+    './energyCurveGroups': { bindingKey, curveIssue, curveIssues, curveTitle },
     '../api/observations': {
       energyCurveGroups: async () => [existing], energyMeters: async () => meters,
       energyConfigs: async () => definitions, energySamplingGroups: async () => groups,
@@ -95,7 +98,9 @@ test('catalog table preserves widths, fixed actions, compact editor and two loca
   assert.match(page, /<a-table-column[^>]+obs\('actions'\)/)
   assert.match(page, /<a-table-column[^>]+fixed="right"[^>]+align="right"/)
   assert.match(page, /standard-form-dialog compact-form-dialog/)
-  assert.match(page, /:mask-closable="true"/)
+  assert.match(page, /:mask-closable="!saving"/)
+  assert.match(page, /:keyboard="!saving"/)
+  assert.match(page, /@cancel="beforeClose\(\(\) => \{ dialog = false \}\)"/)
   const zh = JSON.parse(read('locales/zh-CN.json')).samplingGroups
   const en = JSON.parse(read('locales/en-US.json')).samplingGroups
   assert.deepEqual(Object.keys(zh), Object.keys(en))
@@ -103,11 +108,63 @@ test('catalog table preserves widths, fixed actions, compact editor and two loca
   assert.equal(en.title, 'Sampling Groups')
 })
 
-test('sampling group input preserves Unicode and checks the limits before saving', () => {
+test('sampling group input preserves Unicode and checks the limits before saving', async () => {
   const page = read('components/EnergySamplingGroups.vue')
   assert.doesNotMatch(page, /maxlength/)
-  assert.match(page, /\[\.\.\.form\.groupKey\]\.length > 64/)
-  assert.match(page, /Object\.values\(names\.value\)\.some\(name => \[\.\.\.name\]\.length > 128\)/)
-  assert.match(page, /!lengthInvalid\.value && form\.groupKey/)
-  assert.match(page, /lengthInvalid \? 'lengthError' : issue/)
+  const script = compileScript(parse(page).descriptor, { id: 'sampling-group-constraints' }).content
+    .replace(/^import\s+(.+?)\s+from\s+['"](.+?)['"];?$/gm, (_line, binding, name) =>
+      `const ${binding.replace(/\bas\b/g, ':')} = deps[${JSON.stringify(name)}]`)
+    .replace('export default', 'return')
+  const writes = []
+  let complete
+  const deps = {
+    vue: { ...vue, onMounted() {} },
+    'vue-i18n': { useI18n: () => ({ t: key => key }) },
+    '@/components/common/ActionButton.vue': {}, '@/components/common/PwFormErrorSummary.vue': {},
+    '@/components/common/BaseCard.vue': {}, '@/components/common/ClientPaginatedTable.vue': {},
+    './EnergyFieldHelp.vue': {},
+    '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }) },
+    '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
+    '@/components/common/usePwFormErrorFocus': { usePwFormErrorFocus },
+    '@/utils/tableColumnWidths': { useTableColumnWidths: () => ({}) },
+    '@/utils/useFittedTableColumns': { useFittedTableColumns: () => ({}) },
+    '../api/observations': {
+      energySamplingGroups: async () => [],
+      createEnergySamplingGroup: payload => {
+        writes.push(payload)
+        return new Promise(resolve => { complete = resolve })
+      }
+    }
+  }
+  const scope = vue.effectScope()
+  try {
+    const component = new Function('deps', script)(deps)
+    const state = scope.run(() => component.setup({}, { expose() {} }))
+    state.openEditor()
+    const groupKey = '😀'.repeat(64)
+    const name = '界'.repeat(127) + '😀'
+    Object.assign(state.form, { groupKey: groupKey + 'a', nameZh: ' ' + name + '字 ', nameEn: name + 'b' })
+    assert.equal(state.valid.value, false)
+    assert.deepEqual(state.issues.value.map(issue => issue.key), ['groupKey', 'nameZh', 'nameEn'])
+    await state.save()
+    assert.deepEqual(writes, [])
+    assert.equal(state.form.groupKey, groupKey + 'a')
+    assert.equal(state.form.nameZh, ' ' + name + '字 ')
+    assert.equal(state.form.nameEn, name + 'b')
+    Object.assign(state.form, { groupKey, nameZh: ' ' + name + ' ', nameEn: name })
+    assert.equal(state.valid.value, true)
+    const pending = state.save()
+    state.beforeClose(() => { state.dialog.value = false })
+    await state.save()
+    assert.equal(state.dialog.value, true)
+    assert.deepEqual(writes, [{ groupKey, nameZh: name, nameEn: name, sortOrder: 0, enabled: true }])
+    complete()
+    await pending
+    assert.equal(state.dialog.value, false)
+    state.openEditor()
+    state.beforeClose(() => { state.dialog.value = false })
+    assert.equal(state.dialog.value, false)
+  } finally {
+    scope.stop()
+  }
 })
