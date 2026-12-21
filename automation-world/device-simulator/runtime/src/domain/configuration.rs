@@ -150,6 +150,8 @@ where
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct PointConfig {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub manual_name: bool,
     pub id: String,
     pub name: String,
     #[serde(default)]
@@ -207,7 +209,9 @@ pub struct AddressConfirmation {
 pub struct DbConfig {
     pub id: String,
     pub name: String,
-    pub number: u16,
+    pub number: Option<u16>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_length: bool,
     pub length: u32,
     #[serde(default = "yes")]
     pub enabled: bool,
@@ -276,7 +280,7 @@ impl Default for Workspace {
 }
 
 pub fn validate(workspace: &Workspace) -> Result<(), String> {
-    if workspace.schema_version != 1
+    if !matches!(workspace.schema_version, 1 | 2)
         || workspace.instances.len() > 8
         || serde_json::to_vec(workspace)
             .map_err(|_| "configuration_format")?
@@ -328,9 +332,10 @@ pub fn validate(workspace: &Workspace) -> Result<(), String> {
         let mut numbers = BTreeSet::new();
         for db in &instance.dbs {
             take_id(&db.id)?;
-            if db.number == 0
-                || !numbers.insert(db.number)
-                || !(1..=65536).contains(&db.length)
+            if db.number.is_some_and(|n| n == 0 || !numbers.insert(n))
+                || workspace.schema_version == 1 && (db.number.is_none() || db.auto_length)
+                || db.length > 65536
+                || db.length == 0 && !db.auto_length
                 || db.name.trim().is_empty()
                 || db.name.len() > 100
             {

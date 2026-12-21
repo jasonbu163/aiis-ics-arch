@@ -34,6 +34,7 @@ fn request(c: &Configuration, docs: &[(&str, &str)]) -> ImportRequest {
         })
         .collect();
     ImportRequest {
+        v2_type_sources: None,
         raw_proofs: sources
             .iter()
             .map(|s| RawProof {
@@ -515,4 +516,32 @@ fn shared_udt_only_selected_db_changes_and_sources_are_immutable() {
         .find(|d| d.name == "Beta")
         .unwrap();
     assert!(verify_db(&p.configuration, beta).is_ok());
+}
+
+#[test]
+fn v2_budget_diagnostics_do_not_block_selected_sibling() {
+    let c = base();
+    let main=format!("{}\nDATA_BLOCK Good {{ S7_Optimized_Access := 'FALSE' }} VAR ok:INT; END_VAR BEGIN END_DATA_BLOCK",one("x:ARRAY[0..256] OF Item;"));
+    let mut r = mapped(
+        &c,
+        &[
+            ("main.db", &main),
+            (
+                "item.udt",
+                "TYPE Item\nSTRUCT\n y:STRING; END_STRUCT; END_TYPE",
+            ),
+        ],
+    );
+    r.v2_type_sources = Some(Default::default());
+    let scan = identify(&c, &r).unwrap();
+    let e = &scan.blocks[0].issues[0];
+    assert_eq!(
+        (&*e.code, &*e.file, e.line, &*e.path),
+        ("layout_overflow", "item.udt", 3, "One.x[256].y")
+    );
+    assert!(scan.blocks[1].issues.is_empty());
+    r.mappings[0].selected = false;
+    let p = plan(&c, &r).unwrap();
+    assert!(p.can_confirm, "{:?}", p.issues);
+    assert_eq!(p.configuration.dbs.len(), 1);
 }

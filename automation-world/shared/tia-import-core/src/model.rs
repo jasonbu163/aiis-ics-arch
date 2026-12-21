@@ -38,10 +38,12 @@ pub struct SourceInput {
 #[derive(Clone, Copy, Debug)]
 pub enum ImportProfile {
     TiaSubsetV1,
+    TiaSubsetV2,
 }
 #[derive(Clone, Copy, Debug)]
 pub enum LayoutProfile {
     SiemensStep7V20StandardWordV1,
+    SiemensStep7V20StandardWordV2,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeclarationRef {
@@ -54,6 +56,8 @@ pub struct SourceCatalog {
 }
 #[derive(Clone, Debug)]
 pub struct ExpandedLeaf {
+    pub source_file: String,
+    pub default_string_capacity: bool,
     pub path: String,
     pub segments: Vec<PathSegment>,
     pub data_type: String,
@@ -121,6 +125,8 @@ pub fn structured_leaves(tree: &[FieldNode]) -> Vec<ExpandedLeaf> {
             }
             if n.children.is_empty() {
                 out.push(ExpandedLeaf {
+                    source_file: String::new(),
+                    default_string_capacity: false,
                     path: n.path.clone(),
                     segments,
                     data_type: n.data_type.clone(),

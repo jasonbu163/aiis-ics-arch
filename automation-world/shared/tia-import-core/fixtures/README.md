@@ -1,3 +1,7 @@
 # TIA fixtures v1
 
 Handwritten synthetic names.db/names.udt plus independently frozen expected-v1.json define naming fixture v1. DB mappings are Names28=28, Names60=60, Names47=47. Each expected-v1 case is an independent namespace; the collision batch is explicitly separate. No customer source or actual endpoint is included. daa005-layout-oracle.json is the byte-for-byte mirror of the original DAA-005 oracle, SHA-256 `2f2f6fe79eea60b48357b72f8a4f352016da4c8d95220ba2e06005133c24e633`. The original remains the single layout-rule version; never independently edit/reformat either mirror. Consumers use their own existing JSON reader; core tests need only std. Full delivery hashes are in DAA-006 tasks.
+
+## Synthetic778
+
+[Source](synthetic778.db) and [precomputed table](synthetic778.tsv) use path, type, byte, bit and width. The table transcribes a fixed address sequence prepared before implementation. For units −2 through 7 use base 454 × (index + 2). Three flags start at bit 0, counts at byte 2, readings at 98 and the default 256-byte string at 198. The final flags, INT, REAL and two strings start at 4540, 4542, 4544, 4548 and 4556. End is 4564. The v1 oracle documents packing and padding. See [STRING structure](https://docs.tia.siemens.cloud/r/en-us/v20/data-types/character-strings/character-strings/structure-of-a-string-tag) and [default capacity](https://docs.tia.siemens.cloud/r/en-us/v20/declaring-the-block-interface/declare-block-interface-in-the-textual-view/declaration-of-string-and-wstring). Independent TIA compiler output remains unavailable.

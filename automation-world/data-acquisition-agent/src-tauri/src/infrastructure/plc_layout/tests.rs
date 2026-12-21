@@ -38,6 +38,7 @@ fn config() -> Configuration {
         target_plc_id: Some(plc),
         mappings: vec![],
         preview_token: None,
+        v2_type_sources: None,
         raw_proofs: vec![],
     };
     r.mappings = tia_source::identify(&c, &r)

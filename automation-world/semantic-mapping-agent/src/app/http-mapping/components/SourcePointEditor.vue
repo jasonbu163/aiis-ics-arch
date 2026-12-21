@@ -13,15 +13,16 @@ const ui = useHttpMessages();
 <template>
   <details :open="expanded">
     <summary>{{ point.name || point.pointKey || ui.editPoint }} <code v-if="point.pointKey">{{ point.pointKey }}</code></summary>
-    <div class="http-form-grid">
+    <p v-if="point.catalog" class="hint">{{ ui.catalog }} · {{ point.catalog.plcId }} / DB{{ point.catalog.dbNumber }} · {{ point.catalog.name }} · {{ point.catalog.dataType }} · {{ point.catalog.id }} → {{ point.catalog.pointId }}</p>
+    <fieldset :disabled="!!point.catalog" class="http-form-grid">
       <label class="field"><span>{{ ui.key }}</span><input v-model.trim="point.pointKey" required></label>
       <label class="field"><span>{{ ui.name }}</span><input v-model.trim="point.name" required></label>
       <label class="field"><span>{{ ui.kind }}</span><select v-model="point.dataType">
         <option v-for="type in scalarTypes" :key="type" :value="type">{{ typeLabel(ui, type) }}</option>
       </select></label>
       <label class="field"><span>{{ ui.pointPath }}</span><input v-model.trim="point.path"></label>
-    </div>
-    <details class="http-dialog-section" :open="point.selectById || undefined">
+    </fieldset>
+    <details v-if="!point.catalog" class="http-dialog-section" :open="point.selectById || undefined">
       <summary>{{ ui.advanced }}</summary>
       <p class="hint">{{ ui.arrayHelp }}</p>
       <div class="http-form-grid">

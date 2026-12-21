@@ -130,6 +130,24 @@ impl HttpMappingService {
             )?
         };
         let test = transport::collect(self.client()?, &source, permit.activity()).await;
+        // 手工测试不写快照。发现目录不符时撤销当前进程对旧值的信任。
+        if source.points.iter().any(|p| {
+            p.catalog.is_some()
+                && (test.error_code.is_some()
+                    || test
+                        .points
+                        .iter()
+                        .find(|v| v.point_key == p.point_key)
+                        .is_none_or(|v| v.error_code.is_some()))
+        }) {
+            self.observations
+                .lock()
+                .expect("SMA HTTP observations")
+                .sources
+                .entry(key.into())
+                .or_default()
+                .own_version = None;
+        }
         permit.finish(get_outcome(test.error_code.as_deref()));
         Ok(test)
     }
@@ -582,7 +600,7 @@ impl HttpMappingService {
         }
         entry.time = time;
         entry.error = error;
-        if version.is_some() {
+        if version.is_some() || source.points.iter().any(|p| p.catalog.is_some()) {
             entry.own_version = version;
         }
         result
@@ -691,7 +709,40 @@ impl HttpMappingService {
                 .into_iter()
                 .collect()
         })?;
-        Ok((config, snapshot_states(snapshots)))
+        let mut states = snapshot_states(snapshots);
+        // 目录绑定每次启动都要求本次进程成功采集。失败后不沿用 SQLite 旧快照。
+        let observations = self.observations.lock().expect("SMA HTTP observations");
+        for state in &mut states {
+            let current = observations
+                .sources
+                .get(&state.source_key)
+                .and_then(|a| a.own_version);
+            let Some(snapshot) = &mut state.snapshot else {
+                continue;
+            };
+            if current == Some(snapshot.version) {
+                continue;
+            }
+            let Some(source) = config
+                .document
+                .http_sources
+                .iter()
+                .find(|s| s["sourceKey"] == state.source_key)
+            else {
+                continue;
+            };
+            let guarded: BTreeSet<_> = source["points"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|d| !d["catalog"].is_null())
+                .filter_map(|d| d["pointKey"].as_str())
+                .collect();
+            snapshot
+                .points
+                .retain(|p| !guarded.contains(p.point_key.as_str()));
+        }
+        Ok((config, states))
     }
 }
 

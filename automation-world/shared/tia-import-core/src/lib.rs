@@ -13,7 +13,7 @@ pub const LAYOUT_PROFILE: &str = "siemens-step7-v20-standard-word-v1";
 use std::collections::{BTreeMap, BTreeSet};
 pub fn scan_sources(
     inputs: &[SourceInput],
-    _profile: ImportProfile,
+    profile: ImportProfile,
 ) -> Result<SourceCatalog, Vec<Diagnostic>> {
     if inputs.is_empty()
         || inputs.len() > 128
@@ -32,17 +32,25 @@ pub fn scan_sources(
             name: i.name.clone(),
             content: content.into(),
         };
-        for (index, d) in parser::scan(&source)
-            .map_err(|e| {
-                vec![Diagnostic {
-                    code: e,
-                    path: String::new(),
-                    line: 0,
-                    file: i.name.clone(),
-                }]
-            })?
-            .into_iter()
-            .enumerate()
+        for (index, d) in parser::scan_with_types(
+            &source,
+            false,
+            matches!(profile, ImportProfile::TiaSubsetV2),
+        )
+        .map_err(|e| {
+            vec![Diagnostic {
+                code: e.clone(),
+                path: String::new(),
+                line: e
+                    .rsplit(':')
+                    .next()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(1),
+                file: i.name.clone(),
+            }]
+        })?
+        .into_iter()
+        .enumerate()
         {
             declarations.push((
                 DeclarationRef {
@@ -101,7 +109,7 @@ pub fn expand_db(
         &mut vec![],
     )
     .map_err(|e| vec![e])?;
-    let leaves = structured_leaves(&tree);
+    let leaves = parser::source_leaves(&tree, &block.fields, &types);
     let mut paths = BTreeSet::new();
     if leaves.is_empty()
         || leaves
@@ -117,3 +125,8 @@ pub fn expand_db(
         standard: block.standard,
     })
 }
+
+pub const IMPORT_PROFILE_V2: &str = "tia-subset-v2";
+pub const LAYOUT_PROFILE_V2: &str = "siemens-step7-v20-standard-word-v2";
+pub use layout::requires_layout_review;
+pub use parser::{preview_initials, InitialValue};

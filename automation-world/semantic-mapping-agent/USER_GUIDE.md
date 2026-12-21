@@ -60,6 +60,16 @@ In **Item ID (JSON scalar)**, enter the actual `pointId` string in double quotes
 
 Check all three for good quality, the same `sampleId` and the same original observation time. Latest values in one GET snapshot can come from different upstream samples. If you see mixed samples or invalid quality, pause the affected delivery first and check the original time and sample in **Response JSON** or in the backend detail for that sample.
 
+### Optional read-only v1 catalog
+
+The catalog only helps select points. SMA does not parse .db or .udt files or connect to PLCs. Ordinary GET sources work without a catalog. After assigning or changing DB numbers or replacing the catalog, retest the HTTP source. A matching display name alone cannot validate an old binding.
+
+1. Test the latest or history detail GET with response root `/data`. Choose **Read-only catalog v1** and open one complete DS or DAA JSON export. Cancel leaves the source unchanged.
+2. Compare PLC, DB, path, display names and type. Select the matching point from the tested response manually. Confirm the external and HTTP IDs even when they differ. Technical name, DB and exact type must agree and quality must be good. The catalog enabled flag is informational.
+3. Add and save the point. Start collection before previewing the mapping. SMA stores the ID association and tested source identity, never a copy of the PLC addresses. It does not monitor the file. If the source changes, pause delivery, retest and review the affected bindings before replacing them. A new session, failed GET, missing point or identity mismatch blocks affected delivery until a valid collection.
+
+The separate loopback limits are 512 point IDs, 512 moves, 512 selected points and 512 KiB of encoded body. They do not limit catalog browsing or ordinary GET requests.
+
 ## 4. Configure the POST target and bind the values
 
 1. Go to **Target interfaces → Target API configuration → Add from OpenAPI**. Select **Read saved connection**, choose `POST /api/v1/integration/performances/upsert`, then select **Use operation**. If the operation appears with a manual-configuration warning, you can continue editing the prefilled address and details. After reviewing OpenAPI you can also select **Add manually**. Leave the full URL blank and enter `/api/v1/integration/performances/upsert` in **Path** to use the saved connection. If a full URL is present, verify that it points to this dev backend. The full URL takes precedence.

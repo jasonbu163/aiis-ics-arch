@@ -11,6 +11,23 @@ pub fn layout_nodes(
     out: &mut Vec<(String, u32, Option<u8>)>,
     depth: usize,
 ) -> LocalResult<()> {
+    walk(nodes, cursor, out, depth, false)
+}
+pub fn layout_nodes_v2(
+    nodes: &[FieldNode],
+    cursor: &mut u32,
+    out: &mut Vec<(String, u32, Option<u8>)>,
+    depth: usize,
+) -> LocalResult<()> {
+    walk(nodes, cursor, out, depth, true)
+}
+fn walk(
+    nodes: &[FieldNode],
+    cursor: &mut u32,
+    out: &mut Vec<(String, u32, Option<u8>)>,
+    depth: usize,
+    v2: bool,
+) -> LocalResult<()> {
     if depth > 8 {
         return Err("expansion_depth".into());
     }
@@ -25,14 +42,14 @@ pub fn layout_nodes(
                     if !(1..=1024).contains(&count) || n.children.len() != count as usize {
                         return Err("array_bounds".into());
                     }
-                    if has_array(&n.children) {
+                    if !v2 && has_array(&n.children) {
                         return Err("nested_array".into());
                     }
                 }
-                layout_nodes(&n.children, cursor, out, depth + 1)?;
+                walk(&n.children, cursor, out, depth + 1, v2)?;
                 *cursor = aligned(*cursor)?;
             } else {
-                if n.data_type.starts_with("STRING[")
+                if !v2 && n.data_type.starts_with("STRING[")
                     || n.data_type == "ARRAY"
                     || n.data_type == "STRUCT"
                 {
@@ -62,6 +79,9 @@ pub fn layout_nodes(
             Ok(())
         })();
         result.map_err(|e| {
+            if v2 && e.contains(":path=") {
+                return e;
+            }
             format!(
                 "{}:path={}:line={}",
                 e.split(':').next().unwrap_or("layout_invalid"),
@@ -80,14 +100,38 @@ fn has_array(nodes: &[FieldNode]) -> bool {
 
 pub fn layout_standard(
     db: &ExpandedDb,
-    _profile: LayoutProfile,
+    profile: LayoutProfile,
 ) -> Result<LayoutPlan, Vec<Diagnostic>> {
     if !db.standard {
         return Err(vec![diagnostic("optimized_access_unknown")]);
     }
     let mut cursor = 0;
     let mut rows = vec![];
-    layout_nodes(&db.tree, &mut cursor, &mut rows, 0).map_err(|e| vec![diagnostic(&e)])?;
+    walk(
+        &db.tree,
+        &mut cursor,
+        &mut rows,
+        0,
+        matches!(profile, LayoutProfile::SiemensStep7V20StandardWordV2),
+    )
+    .map_err(|code| {
+        let mut issue = diagnostic(&code);
+        if let Some((path, line)) = code
+            .split_once(":path=")
+            .and_then(|(_, s)| s.rsplit_once(":line="))
+        {
+            issue.path = path.into();
+            issue.line = line.parse().unwrap_or_default();
+            if let Some(leaf) = db
+                .leaves
+                .iter()
+                .find(|l| l.path == path && l.line == issue.line)
+            {
+                issue.file = leaf.source_file.clone();
+            }
+        }
+        vec![issue]
+    })?;
     let length = aligned(cursor).map_err(|e| vec![diagnostic(&e)])? / 8;
     if length == 0 || length > 65536 {
         return Err(vec![diagnostic("layout_db_length")]);
@@ -98,5 +142,14 @@ pub fn layout_standard(
             .map(|(path, byte, bit)| LayoutLeaf { path, byte, bit })
             .collect(),
         length,
+    })
+}
+
+/// 新布局可预览，但尚缺少独立 TIA 地址样本。
+pub fn requires_layout_review(nodes: &[FieldNode]) -> bool {
+    nodes.iter().any(|n| {
+        n.data_type.starts_with("STRING[")
+            || (n.data_type == "ARRAY" && has_array(&n.children))
+            || requires_layout_review(&n.children)
     })
 }

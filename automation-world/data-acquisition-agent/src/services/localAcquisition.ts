@@ -81,12 +81,12 @@ export interface Db {
     plcId: string;
     sourceId: string;
     name: string;
-    number: number;
+    number: number | null;
     length: number;
     complete: boolean;
     flat: boolean;
     tree: Field[];
-    importBinding?: { blockKey: BlockKey; lineageId: string; udtSourceIds: string[] };
+    importBinding?: { blockKey: BlockKey; lineageId: string; udtSourceIds: string[]; v2Types?: Record<string, string>; reservedLength?: number };
 }
 export interface Issue {
     code: string;
@@ -247,7 +247,7 @@ export interface BlockKey { kind: 'DATA_BLOCK' | 'TYPE'; name: string; }
 export interface BlockMapping { sourceIndex: number; blockKey: BlockKey; selected: boolean; dbNumber: number | null; targetId: string | null; }
 export interface IdentifiedBlock { sourceIndex: number; blockKey: BlockKey; file: string; line: number; leafCount: number; issues: Issue[]; suggestedDbNumber: number | null; targetId: string | null; }
 export interface Identification { blocks: IdentifiedBlock[]; fileCount: number; dbCount: number; udtCount: number; }
-export interface DbDelta { dbId: string; blockName: string; number: number; status: string; addedPaths: string[]; typeChangedPaths: string[]; removedPaths: string[]; layoutChanged: boolean; commentsChanged: boolean; preservedPoints: number; preservedManual: number; invalidatedConfirmations: number; isolatedUdtVersions: boolean; }
+export interface DbDelta { dbId: string; blockName: string; number: number | null; status: string; addedPaths: string[]; typeChangedPaths: string[]; removedPaths: string[]; layoutChanged: boolean; commentsChanged: boolean; preservedPoints: number; preservedManual: number; invalidatedConfirmations: number; isolatedUdtVersions: boolean; }
 export interface ImportPreview {
     configuration: Configuration;
     changes: string[];

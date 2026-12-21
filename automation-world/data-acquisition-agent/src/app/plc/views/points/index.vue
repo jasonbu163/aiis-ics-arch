@@ -10,10 +10,13 @@
       <template #tools>
         <ElForm label-position="top" class="daa-local-filters" @submit.prevent>
           <ElFormItem :label="t('common.local.plc')"><ElSelect v-model="local.selectedPlc" :disabled="!!pointEditor" append-to="#daa-feedback" @change="changePointScope"><ElOption v-for="p in local.plcs" :key="p.id" :label="p.name" :value="p.id" /></ElSelect></ElFormItem>
-          <ElFormItem :label="t('common.local.db')"><ElSelect v-model="local.selectedDb" :disabled="!!pointEditor" append-to="#daa-feedback" @change="local.pointPage = 1; local.offsets = []"><ElOption :label="t('common.local.all')" value="" /><ElOption v-for="d in local.dbs" :key="d.id" :label="d.name + ' · DB' + d.number" :value="d.id" /></ElSelect></ElFormItem>
+          <ElFormItem :label="t('common.local.db')"><ElSelect v-model="local.selectedDb" :disabled="!!pointEditor" append-to="#daa-feedback" @change="local.pointPage = 1; local.offsets = []"><ElOption :label="t('common.local.all')" value="" /><ElOption v-for="d in local.dbs" :key="d.id" :label="d.name + ' · DB' + (d.number ?? t('plc.sourceImport.pending'))" :value="d.id" /></ElSelect></ElFormItem>
           <ElFormItem :label="t('common.local.filter')"><ElInput v-model="local.query" clearable @input="local.pointPage = 1" /></ElFormItem>
         </ElForm>
       </template>
+      <p v-for="db in local.dbs.filter(d => !local?.selectedDb || local?.selectedDb === d.id)" :key="db.id" class="daa-capability-note">
+        {{ db.name }} · {{ db.length }} B · {{ budget(db.id) }}
+      </p>
       <el-alert v-if="local.pointEditUnknown" :title="t('plc.naming.editResultUnknown')" type="warning" :closable="false" show-icon><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
       <el-alert v-if="local.catalogUnknown" :title="t('plc.catalog.unknown')" type="warning" :closable="false" show-icon><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
       <el-alert v-if="local.manualPointUnknown && !manualEditor" :title="t('plc.manualPoint.unknown')" type="warning" :closable="false" show-icon><p v-if="local.manualPointDifferences.length">{{ t('plc.manualPoint.differences', { rows: local.manualPointDifferences.join(', ') }) }}</p><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
@@ -34,7 +37,7 @@
           </el-table-column>
           <el-table-column column-key="displayName" :label="t('plc.naming.displayName')" :width="widths.displayName" :min-width="140"><template #default="{ row }">{{ local.draft?.pointDisplayNames?.[row.id]?.[locale === 'zh-CN' ? 'zh-CN' : 'en-US'] ?? '' }}</template></el-table-column>
           <el-table-column column-key="dataType" prop="dataType" :label="t('common.local.type')" :width="widths.dataType" :min-width="80" />
-          <el-table-column column-key="address" :label="t('common.local.addressSummary')" :width="widths.address" :min-width="120"><template #default="{ row }"><span v-if="row.address?.confirmed">DB{{ local.draft?.dbs.find(d => d.id === row.dbId)?.number }} / {{ row.address.offset }}<template v-if="row.address.bit !== null">.{{ row.address.bit }}</template></span><el-tag v-else type="warning" effect="plain">{{ t('common.local.addressUnconfirmed') }}</el-tag><small v-if="row.address?.origin === 'manual'" class="muted-cell">{{ t('common.local.protected') }}</small></template></el-table-column>
+          <el-table-column column-key="address" :label="t('common.local.addressSummary')" :width="widths.address" :min-width="120"><template #default="{ row }"><span v-if="row.address">DB{{ local.draft?.dbs.find(d => d.id === row.dbId)?.number ?? '—' }} / {{ row.address.offset }}<template v-if="row.address.bit !== null">.{{ row.address.bit }}</template></span><el-tag v-if="!row.address?.confirmed" type="warning" effect="plain">{{ t('common.local.addressUnconfirmed') }}</el-tag><small v-if="row.address?.origin === 'manual'" class="muted-cell">{{ t('common.local.protected') }}</small></template></el-table-column>
           <el-table-column column-key="group" :label="t('common.local.group')" :width="widths.group" :min-width="110"><template #default="{ row }">{{ local.draft?.groups.find(g => g.id === row.groupId)?.name ?? t('common.local.unassigned') }}</template></el-table-column>
           <el-table-column column-key="enabled" :label="t('common.local.enabled')" :width="widths.enabled" :min-width="80"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'" effect="plain">{{ local.label(String(row.enabled)) }}</el-tag></template></el-table-column>
           <el-table-column :label="t('common.local.actions')" width="260" :resizable="false">
@@ -168,6 +171,13 @@ let storage: Storage | undefined;
 try { storage = window.localStorage; } catch { /* 无存储时使用默认列宽。 */ }
 const widthsKey = widthKey('com.aiis.aw.dataacquisitionagent', 'plc.points');
 const widths = ref(loadWidths(storage, widthsKey, columns)), tableVersion = ref(0);
+function budget(id: string) {
+    const rows = local?.draft?.points.filter(p => p.dbId === id) ?? [];
+    const enabled = rows.filter(p => p.enabled);
+    const groups = new Set(enabled.map(p => p.groupId).filter(Boolean));
+    const errors = local?.view?.issues.filter(i => i.path === id || groups.has(i.path)).map(i => local.label(i.code)) ?? [];
+    return [t('plc.sourceImport.budget', { count: rows.length, enabled: enabled.length, groups: groups.size }), ...new Set(errors)].join(' · ');
+}
 function resizePointColumn(width: number, _old: number, column: { columnKey?: string }) { widths.value = saveWidth(storage, widthsKey, columns, widths.value, column.columnKey ?? '', width); tableVersion.value++; }
 function resetPointWidths() { widths.value = resetWidths(storage, widthsKey, columns); tableVersion.value++; }
 const pageSelection = computed(() => {
@@ -195,7 +205,7 @@ const manualEditor = ref(false);
 const manualScope = computed(() => {
     const db = manualDb.value;
     if (!local || !db) return undefined;
-    return { dbId: db.id, db: db.name + ' · DB' + db.number, plc: local.plcs.find(p => p.id === db.plcId)?.name ?? '', length: db.length };
+    return { dbId: db.id, db: db.name + ' · DB' + (db.number ?? t('plc.sourceImport.pending')), plc: local.plcs.find(p => p.id === db.plcId)?.name ?? '', length: db.length, auto: !!db.importBinding?.v2Types && !db.importBinding.reservedLength };
 });
 function openManualPoint() {
     const db = manualDb.value;

@@ -87,6 +87,16 @@ pub fn revise(
     if current.etag != expected {
         return Err(format!("etag_conflict:{}", current.etag));
     }
+    if publish
+        && current
+            .workspace
+            .instances
+            .iter()
+            .flat_map(|i| &i.dbs)
+            .any(|db| db.number.is_none() || db.length == 0)
+    {
+        return Err("db_pending".into());
+    }
     let mut protected: std::collections::BTreeSet<_> = runtime_protected.into_iter().collect();
     if let Some(id) = &current.latest_revision {
         protected.insert(id.clone());

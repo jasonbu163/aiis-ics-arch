@@ -119,6 +119,7 @@ pub fn run() {
             commands::ca_flow::ca_flow_save,
             commands::ca_flow::ca_flow_import,
             commands::ca_flow::ca_flow_export,
+            commands::ca_flow::ca_tia,
             commands::ca_flow::ca_plc_catalog_preview,
             commands::ca_flow::ca_plc_catalog_commit,
             commands::ca_flow::ca_resource_list,

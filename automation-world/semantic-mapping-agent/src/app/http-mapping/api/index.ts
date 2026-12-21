@@ -3,11 +3,12 @@ import { invokeCommand } from "../../tauri";
 import type { SourceChoice } from "../../twin-facts/api/acquisition";
 import { changeConfiguration } from "../../twin-facts/api/localConfiguration";
 import type {
-  LatestSource, PostPreview, PostResult, RuntimeCounters, RuntimeLimits, RuntimeSide, RuntimeStatus,
+  CatalogChoice, LatestSource, PostPreview, PostResult, RuntimeCounters, RuntimeLimits, RuntimeSide, RuntimeStatus,
   HttpStartupPreferences, Scalar, SourceTestResult,
 } from "../types";
 
 export const httpMapping = {
+  catalogChoices: () => invokeCommand<CatalogChoice[] | null>("sma_catalog_choices"),
   acquisitionOptions: () => invokeCommand<{ items: SourceChoice[] }>("acquisition_options"),
   testSource: (sourceKey: string) => invokeCommand<SourceTestResult>("sma_test_source", { sourceKey }),
   latestSources: () => invokeCommand<LatestSource[]>("sma_latest_sources"),

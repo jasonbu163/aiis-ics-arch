@@ -43,7 +43,7 @@ const columns = computed(() => [
           <br><small>{{ ui.acquisitionConfigRevision }} {{ point.acquisition.configRevision ?? ui.missing }}</small>
         </template>
       </td>
-      <td>{{ [point.errorCode, point.acquisition?.reason].filter(Boolean).join(' · ') || ui.missing }}</td>
+      <td>{{ [point.errorCode === 'SMA_HTTP_CATALOG_MISMATCH' ? ui.catalogMismatch : point.errorCode, point.acquisition?.reason].filter(Boolean).join(' · ') || ui.missing }}</td>
     </tr>
   </HttpTable>
 </template>

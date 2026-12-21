@@ -217,7 +217,15 @@ impl Catalog {
         if !self.plc.connection.valid() {
             return Err("catalog_connection_invalid".into());
         }
-        let mut ids = BTreeSet::from([origin.plc_id.as_str()]);
+        self.validate_blocks()
+    }
+    // 本机目录只复用 DB 和点位校验，外部文件仍须完整通过 v1 元数据校验。
+    pub(crate) fn validate_blocks(&self) -> Result<(), String> {
+        let export = &self.export;
+        if self.dbs.is_empty() || self.dbs.len() > 32 {
+            return Err("catalog_capacity".into());
+        }
+        let mut ids = BTreeSet::from([self.origin.plc_id.as_str()]);
         let mut numbers = BTreeSet::new();
         let mut names = BTreeSet::new();
         let mut count = 0usize;

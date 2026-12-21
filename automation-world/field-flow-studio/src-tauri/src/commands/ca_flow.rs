@@ -186,3 +186,36 @@ pub(crate) fn ca_node_test_get(ws: Ws<'_>, id: String) -> Result<Value, String> 
         .cloned()
         .ok_or("test_not_found".into())
 }
+
+/// 只有原生多选对话框能授予读取权限。后续请求只携带预览令牌。
+#[tauri::command]
+pub(crate) async fn ca_tia(
+    app: AppHandle,
+    ws: Ws<'_>,
+    request: crate::services::ca_workspace::tia::Request,
+) -> Result<Value, String> {
+    use crate::services::ca_workspace::tia::Request;
+    let ws = Arc::clone(&ws);
+    blocking(move || match request {
+        Request::List => ws.tia_list(),
+        Request::Open { alias, pick } => {
+            let paths = if pick {
+                app.dialog()
+                    .file()
+                    .add_filter("TIA", &["db", "udt"])
+                    .blocking_pick_files()
+                    .ok_or("user_cancelled")?
+                    .into_iter()
+                    .map(|p| p.into_path().map_err(|_| "file_path"))
+                    .collect::<Result<Vec<_>, _>>()?
+            } else {
+                vec![]
+            };
+            ws.tia_open(alias, paths)
+        }
+        Request::Preview { token, edit } => ws.tia_preview(&token, edit),
+        Request::Commit { token, edit } => ws.tia_commit(&token, edit),
+        Request::Cancel { token } => ws.tia_cancel(&token),
+    })
+    .await
+}

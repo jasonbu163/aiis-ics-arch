@@ -112,7 +112,7 @@ fn nine_retention_scenarios_and_no_silent_fallback() {
     assert_eq!(value(&p, &policy, 73, 0), 5);
     assert_eq!(value(&p, &policy, 90, 0), 88);
     let mut structural = old.config.config.clone();
-    structural.dbs[0].number = 74;
+    structural.dbs[0].number = Some(74);
     let structural = confirmed(structural);
     let p = apply::plan(&structural, "new", Some(&old), false).unwrap();
     assert_eq!(value(&p, &structural, 74, 0), 5);
@@ -774,7 +774,7 @@ fn real_sql_and_same_owner_install_execute_retention_changes_and_rollback() {
                 p.ui_maintenance = Some(false);
             }
             "structure" | "mixed" => {
-                changed_instance.dbs[0].number = 74;
+                changed_instance.dbs[0].number = Some(74);
                 changed_instance.dbs[0].length = 32;
                 if case == "mixed" {
                     let p = &mut changed_instance.dbs[1].points[0].policy;

@@ -57,7 +57,8 @@ fn all_four_layout_oracles_through_import_and_layout_service() {
                 }],
                 bindings: vec![BindingIntent {
                     db_id: None,
-                    number: 73,
+                    number: Some(73),
+                    use_initials: false,
                     declaration: Declaration {
                         input_id: "source".into(),
                         declaration_index: 1,
@@ -129,7 +130,8 @@ fn names_v1_actual_batch_and_string_refusal() {
             bindings: vec![
                 BindingIntent {
                     db_id: None,
-                    number: 28,
+                    number: Some(28),
+                    use_initials: false,
                     declaration: Declaration {
                         input_id: "db".into(),
                         declaration_index: 0,
@@ -141,7 +143,8 @@ fn names_v1_actual_batch_and_string_refusal() {
                 },
                 BindingIntent {
                     db_id: None,
-                    number: 60,
+                    number: Some(60),
+                    use_initials: false,
                     declaration: Declaration {
                         input_id: "db".into(),
                         declaration_index: 1,

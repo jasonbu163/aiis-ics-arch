@@ -40,7 +40,11 @@ pub(crate) fn standard_layout(d: &Db) -> LocalResult<aiis_tia_import_core::Layou
             tree,
             standard: true,
         },
-        aiis_tia_import_core::LayoutProfile::SiemensStep7V20StandardWordV1,
+        if d.v2() {
+            aiis_tia_import_core::LayoutProfile::SiemensStep7V20StandardWordV2
+        } else {
+            aiis_tia_import_core::LayoutProfile::SiemensStep7V20StandardWordV1
+        },
     )
     .map_err(|v| v[0].code.clone())
 }
@@ -188,6 +192,21 @@ pub(crate) fn manual_occupancy(
 pub(crate) fn preview(c: &Configuration, db_id: &str) -> LocalResult<Vec<OffsetChange>> {
     let d = c.dbs.iter().find(|d| d.id == db_id).ok_or("db_missing")?;
     super::tia_source::verify_db(c, d)?;
+    if d.number == 0 {
+        return Err("db_number_required".into());
+    }
+    if d.v2()
+        && aiis_tia_import_core::requires_layout_review(&super::tia_source::parser::tree_to_core(
+            &d.tree,
+        ))
+    {
+        return Err("layout_review_required".into());
+    }
+    let profile = if d.v2() {
+        aiis_tia_import_core::LAYOUT_PROFILE_V2
+    } else {
+        PROFILE
+    };
     let plan = standard_layout(d)?;
     check_manual_occupancy(c, d, Some(&plan), true)?;
     let length = plan.length;
@@ -210,7 +229,7 @@ pub(crate) fn preview(c: &Configuration, db_id: &str) -> LocalResult<Vec<OffsetC
         })
         .collect::<Result<_, _>>()?;
     let layout_digest = crate::domain::local_sample::digest(&crate::domain::local_sample::encode(
-        &(PROFILE, d, hashes),
+        &(profile, d, hashes),
     )?);
     let mut changes = vec![];
     for (path, offset, bit) in rows {
@@ -239,12 +258,12 @@ pub(crate) fn preview(c: &Configuration, db_id: &str) -> LocalResult<Vec<OffsetC
                 bit,
                 confirmed: false,
                 origin: "inferred".into(),
-                reason: PROFILE.into(),
+                reason: profile.into(),
             },
             protected_manual: protected,
             manual_conflict: conflict,
             db_length: length,
-            profile: PROFILE.into(),
+            profile: profile.into(),
             layout_digest: layout_digest.clone(),
         });
     }
@@ -324,6 +343,7 @@ pub(crate) fn confirm(c: &mut Configuration, db_id: &str, ids: &[String]) -> Loc
         }
     }
     if all
+        && !c.dbs.iter().any(|d| d.id == db_id && d.v2())
         && !c
             .points
             .iter()

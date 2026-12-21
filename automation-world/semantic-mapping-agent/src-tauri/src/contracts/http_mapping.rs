@@ -33,6 +33,8 @@ pub struct HttpPoint {
     pub path: String,
     #[serde(default)]
     pub selector: Option<PointSelector>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog: Option<CatalogBinding>,
     #[serde(default)]
     pub quality_path: Option<String>,
     #[serde(default)]
@@ -41,6 +43,29 @@ pub struct HttpPoint {
     pub sample_id_path: Option<String>,
     #[serde(default)]
     pub accepted_quality: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CatalogBinding {
+    pub origin: CatalogOrigin,
+    pub id: String,
+    pub name: String,
+    pub data_type: String,
+    pub plc_id: String,
+    pub db_number: u16,
+    pub point_id: String,
+    pub instance_id: String,
+    pub source_generation: String,
+    pub url: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CatalogOrigin {
+    pub kind: String,
+    pub profile_id: String,
+    pub plc_id: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

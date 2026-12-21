@@ -58,7 +58,7 @@ import { useI18n } from 'vue-i18n';
 import ConsoleActionButton from '../../../components/console/ConsoleActionButton.vue';
 import type { LocalConsole } from '../../../console/composables/useLocalAcquisitionConsole';
 
-const props = defineProps<{ local: LocalConsole; scope: { dbId: string; db: string; plc: string; length: number } }>();
+const props = defineProps<{ local: LocalConsole; scope: { dbId: string; db: string; plc: string; length: number; auto: boolean } }>();
 const emit = defineEmits<{ close: [] }>();
 const { t } = useI18n();
 const title = computed(() => t('plc.manualPoint.add') + ' · ' + t('plc.manualPoint.scope', props.scope));
@@ -109,7 +109,7 @@ function offsetError(row: Entry) {
     const start = integer(row.offset);
     const width = size(row);
     if (start === null) return t('plc.manualPoint.integer');
-    return width !== null && start + width > props.scope.length
+    return width !== null && start + width > (props.scope.auto ? 65536 : props.scope.length)
         ? t('plc.manualPoint.range', { end: start + width, length: props.scope.length }) : '';
 }
 function occupancy(row: Entry) {

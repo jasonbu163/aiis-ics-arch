@@ -1,7 +1,8 @@
 <!-- 事实来源管理 GET 地址、历史样本选择和稳定点位定义，手工测试只读。 -->
 <script setup lang="ts">
+import { ElTooltip } from "element-plus"
 import { ConsoleActionButton, ConsoleCard, StatusCapsule } from "@aw-ui";
-import { computed, ref, watch } from "vue";
+import { computed, onUnmounted, ref, watch } from "vue";
 import { usePagination } from "../../../components/usePagination";
 import { formatBackendBaseUrl, loadBackendConnectionProfile } from "../../connection/api";
 import type { BackendOpenApiOperation } from "../../connection/types";
@@ -9,9 +10,9 @@ import type { SourceChoice } from "../../twin-facts/api/acquisition";
 import { httpMapping } from "../api";
 import { useHttpMessages } from "../messages";
 import { pointDefinition, pointDraft } from "../sourceDraft";
-import type { HttpSource, HttpSourceInput, SourceTestResult } from "../types";
+import type { CatalogBinding, CatalogChoice, HttpSource, HttpSourceInput, SourceTestResult } from "../types";
 import { useConfigPage } from "../useConfigPage";
-import { describeError, jsonText, matchesFilter, readJsonScalar, responsePointCandidates } from "../ui";
+import { describeError, jsonText, matchesFilter, pointerValue, readJsonScalar, responsePointCandidates } from "../ui";
 import DeleteConfigurationDialog from "./DeleteConfigurationDialog.vue";
 import HttpTable from "./HttpTable.vue";
 import OpenApiPicker from "./OpenApiPicker.vue";
@@ -186,6 +187,8 @@ async function runTest(source: HttpSource) {
   testResult.value = null;
   testError.value = "";
   candidate.value = -1;
+  catalog.value = [];
+  selected.value = undefined;
   testOpen.value = true;
   testBusy.value = true;
   try {
@@ -201,7 +204,60 @@ async function runTest(source: HttpSource) {
 const candidates = computed(() => testResult.value && testSource.value && !testResult.value.errorCode
   ? responsePointCandidates(testResult.value.response, testSource.value.responsePath ?? "", testSource.value.url) : []);
 
+const catalog = ref<CatalogChoice[]>([]);
+const selected = ref<CatalogChoice>();
+const picking = ref(false);
+async function loadCatalog() {
+  const generation = testGeneration;
+  picking.value = true;
+  try {
+    const rows = await httpMapping.catalogChoices();
+    if (generation !== testGeneration || !rows) return;
+    catalog.value = rows;
+    selected.value = undefined;
+    candidate.value = -1;
+    testError.value = "";
+  } catch {
+    if (generation === testGeneration) {
+      catalog.value = [];
+      selected.value = undefined;
+      candidate.value = -1;
+      testError.value = ui.value.catalogInvalid;
+    }
+  } finally {
+    picking.value = false;
+  }
+}
+
+// 仅使用刚刚成功测试的采集响应，禁止按同名猜测 ID。
+const catalogAvailable = computed(() => testSource.value?.responsePath === "/data" && (testSource.value.acquisitionHistoryId || /\/api\/v1\/acquisition-data\/latest$/.test(testSource.value.url)));
+const binding = computed<CatalogBinding | undefined>(() => {
+  const row = selected.value;
+  const source = testSource.value;
+  const selector = candidates.value[candidate.value]?.selector;
+  const pointId = selector?.value;
+  if (!row || !source || source.responsePath !== "/data" || typeof pointId !== "string") return;
+  const history = !!source.acquisitionHistoryId;
+  if (selector?.path !== (history ? "/points" : "/items") || selector.key !== "/pointId") return;
+  const data = pointerValue(testResult.value?.response, "/data") as Record<string, unknown> | undefined;
+  const items = pointerValue(data, selector.path);
+  if (!Array.isArray(items)) return;
+  const matches = items.filter(item => item?.pointId === pointId);
+  const point = matches[0];
+  if (matches.length !== 1 || point.name !== row.name || point.dataType !== row.dataType || point.quality !== "good") return;
+  const identity = history ? data : point;
+  const plcId = history ? data?.plcId : source.query?.plcId;
+  const dbNumber = history ? data?.dbNumber : Number(source.query?.dbNumber);
+  const { instanceId, sourceGeneration } = identity ?? {};
+  if (typeof plcId !== "string" || dbNumber !== row.dbNumber || typeof instanceId !== "string" || typeof sourceGeneration !== "string"
+    || ("plcId" in identity && identity.plcId !== plcId) || ("dbNumber" in identity && identity.dbNumber !== dbNumber)) return;
+  if (row.id !== pointId && (items.some(item => item?.pointId === row.id) || catalog.value.some(item => item.id === pointId))) return;
+  return { origin: row.origin, id: row.id, name: row.name, dataType: row.dataType,
+    plcId, dbNumber, pointId, instanceId, sourceGeneration, url: source.url };
+});
+
 function addCandidate() {
+  if (catalog.value.length && !binding.value) return;
   const point = candidates.value[candidate.value];
   const source = config.document.value?.httpSources?.find(entry => entry.id === testSource.value?.id);
   if (!point || !source) return;
@@ -217,8 +273,22 @@ function addCandidate() {
     while (source.points.some(entry => entry.pointKey === `point-${number}`)) number++;
     key = `point-${number}`;
   }
-  openPoint.value = draft.value.points.push(pointDraft({ ...point, pointKey: key })) - 1;
+  openPoint.value = draft.value.points.push(pointDraft({ ...point, pointKey: key, catalog: binding.value })) - 1;
 }
+// 悬停时焦点可在按钮外。先关闭提示，保留当前对话框。
+const pointHelp = ref<InstanceType<typeof ElTooltip>>()
+function closePointHelp(event: KeyboardEvent) {
+  if (event.key !== "Escape") return
+  event.stopPropagation()
+  pointHelp.value?.onClose(event, 0)
+}
+function listenForEscape() {
+  window.addEventListener("keydown", closePointHelp, true)
+}
+function stopListening() {
+  window.removeEventListener("keydown", closePointHelp, true)
+}
+onUnmounted(stopListening)
 </script>
 
 <template>
@@ -312,12 +382,31 @@ function addCandidate() {
     <p v-if="testBusy" role="status">{{ ui.loading }}</p>
     <div v-if="testResult" class="http-stack">
       <div class="http-inline"><strong>{{ testSource?.name }}</strong><code>{{ testSource?.url }}</code><StatusCapsule :label="ui.httpStatus + ' ' + (testResult.httpStatus ?? ui.missing)" /></div>
+      <section v-if="!testResult.errorCode && catalogAvailable" class="http-stack">
+        <div class="http-inline">
+          <ElTooltip ref="pointHelp" @before-show="listenForEscape" @before-hide="stopListening" :trigger="['hover', 'focus']" popper-class="console-card-help-popper" append-to="#sma-overlays" :content="ui.catalogTip" placement="top">
+            <button type="button" class="point-help">{{ ui.catalogHelpLabel }}</button>
+          </ElTooltip>
+          <ConsoleActionButton :loading="picking" @click="loadCatalog">{{ ui.catalog }}</ConsoleActionButton>
+          <ConsoleActionButton v-if="catalog.length" @click="catalog = []; selected = undefined; candidate = -1">{{ ui.cancel }}</ConsoleActionButton>
+        </div>
+        <p>{{ ui.catalogNotice }}</p>
+        <label v-if="catalog.length" class="field"><span>{{ ui.catalogHelp }}</span>
+          <select v-model="selected" @change="candidate = -1">
+            <option :value="undefined" disabled>{{ ui.selectPoint }}</option>
+            <option v-for="row in catalog" :key="row.id" :value="row">{{ row.plc }} · DB{{ row.dbNumber }} {{ row.dbName }} · {{ row.path || row.name }} · {{ row.dataType }} · {{ row.names?.['zh-CN'] }} {{ row.names?.['en-US'] }} {{ row.display }} · {{ row.enabled ? ui.active : ui.inactive }}</option>
+          </select>
+        </label>
+        <p v-if="selected">{{ selected.origin.plc_id }} / {{ selected.name }} / {{ selected.id }}</p>
+        <p v-if="selected && candidate >= 0 && !binding" role="alert" class="warning">{{ ui.catalogMismatch }}</p>
+        <p v-if="binding">{{ binding.plcId }} / DB{{ binding.dbNumber }} · {{ binding.pointId }} · {{ binding.sourceGeneration }}</p>
+      </section>
       <div v-if="!testResult.errorCode" class="http-row-fields">
         <label class="field"><span>{{ ui.selectFromResponse }}</span><select v-model="candidate" :disabled="!candidates.length">
           <option :value="-1" disabled>{{ candidates.length ? ui.selectPoint : ui.noPointCandidates }}</option>
           <option v-for="(point, index) in candidates" :key="index" :value="index">{{ point.name }} · {{ point.selector?.value ?? point.path }} · {{ jsonText(point.value) }}</option>
         </select></label>
-        <ConsoleActionButton :disabled="candidate < 0" @click="addCandidate">{{ ui.addSelection }}</ConsoleActionButton>
+        <ConsoleActionButton :disabled="picking || candidate < 0 || (!!catalog.length && !binding)" @click="addCandidate">{{ ui.addSelection }}</ConsoleActionButton>
       </div>
       <PointValuesTable :values="testResult.points" table-id="http-test-points" />
       <details class="http-dialog-section">
@@ -329,3 +418,8 @@ function addCandidate() {
     <template #footer><ConsoleActionButton @click="testOpen = false">{{ ui.close }}</ConsoleActionButton></template>
   </SmaDialog>
 </template>
+
+<style scoped>
+.point-help { color: inherit; background: transparent; border: 1px solid currentColor; border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+.point-help:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+</style>

@@ -145,6 +145,16 @@ pub fn preview_publish(app: &App, intent: VersionIntent) -> Result<Preview, Stri
         return Err("revision_selection".into());
     }
     let state = state(app)?;
+    if state
+        .draft
+        .workspace
+        .instances
+        .iter()
+        .flat_map(|i| &i.dbs)
+        .any(|db| db.number.is_none() || db.length == 0)
+    {
+        return Err("db_pending".into());
+    }
     let unchanged = match &state.draft.latest_revision {
         Some(id) => app.configuration.store.revision(id)? == state.draft.workspace,
         None => false,

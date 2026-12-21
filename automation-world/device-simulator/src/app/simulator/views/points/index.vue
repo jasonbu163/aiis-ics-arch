@@ -74,26 +74,30 @@
           <el-option v-for="i in local.draft?.instances" :key="i.id" :value="i.id" :label="i.name" />
         </el-select>
         <el-select v-model="local.dbId" data-testid="points-db" :placeholder="t('simulator.db')">
-          <el-option v-for="d in local.selected?.dbs" :key="d.id" :value="d.id" :label="d.name+' · DB'+d.number" />
+          <el-option v-for="d in local.selected?.dbs" :key="d.id" :value="d.id" :label="d.name+' · DB'+(d.number??'—')" />
         </el-select>
         <ConsoleActionButton label-key="simulator.newDb" data-testid="db-add" :disabled="!local.selected || catalogBound" @click="addDb" />
       </div>
       <el-alert v-if="catalogBound" :title="t('simulator.catalogDetach.structureHint')" type="info" :closable="false" />
       <div v-if="db" class="console-stack">
+        <el-alert v-if="hasTheory && !db.addressConfirmation" :title="t('simulator.theoreticalAddresses')" type="warning" :closable="false" />
         <el-form label-position="top" class="ds-form-grid">
           <el-form-item :label="t('simulator.name')">
             <el-input v-model="db.name" data-testid="db-name" maxlength="100" :disabled="catalogBound" />
           </el-form-item>
           <el-form-item :label="t('simulator.dbNumber')">
-            <el-input-number v-model="db.number" data-testid="db-number" :min="1" :max="65535" :disabled="catalogBound" />
+            <el-input-number :model-value="db.number" :key="db.id+numberEdit" @change="changeNumber" data-testid="db-number" :min="1" :max="65535" :disabled="catalogBound" />
           </el-form-item>
           <el-form-item :label="t('simulator.dbLength')">
-            <el-input-number v-model="db.length" data-testid="db-length" :min="1" :max="65536" :disabled="catalogBound" />
+            <el-checkbox v-model="db.autoLength" :disabled="catalogBound">{{ t('simulator.autoLength') }}</el-checkbox>
+            <el-input-number :key="db.id+lengthEdit" :model-value="db.length||null" data-testid="db-length" :min="1" :max="65536" :disabled="catalogBound||db.autoLength" @change="reserve" />
+            <small>{{t('simulator.minimum',{size:minimum||'—'})}}</small>
           </el-form-item>
           <el-form-item :label="t('simulator.enabled')">
             <el-switch v-model="db.enabled" />
           </el-form-item>
         </el-form>
+        <p v-if="!catalogBound" class="ds-import-note">{{ t('simulator.lengthHelp') }}</p>
         <div class="ds-actions">
           <ConsoleActionButton label-key="simulator.addPoint" data-testid="point-add" :disabled="catalogBound || !db.manual" @click="addPoint" />
           <ConsoleActionButton label-key="simulator.toManual" :disabled="catalogBound || db.manual" @click="manualOpen=true" />
@@ -165,6 +169,8 @@ import ConsoleTableShell from '../../../../components/console/ConsoleTableShell.
 import ConsoleOperationDialog from '../../../../components/console/ConsoleOperationDialog.vue';
 import ConfigRevisionBar from '../../../../components/console/ConfigRevisionBar.vue';
 import SourceImportPanel from '../../components/SourceImportPanel.vue';
+import { ElMessageBox } from 'element-plus';
+import { width } from '../../policyEditing';
 import PointEditor from '../../components/PointEditor.vue';
 import PointNamePreviewDialog from '../../components/PointNamePreviewDialog.vue';
 const local = inject(simulatorKey)!, { t, locale } = useI18n(), db = computed(() => local.selectedDb), page = ref(1), pageSize = ref(10), selected = ref(new Set<string>()), editorOpen = ref(false), editor = ref<ipc.Point | null>(null), deleting = ref<ipc.Point | null>(null), candidate = ref<ipc.Preview | null>(null), layoutOpen = ref(false), reason = ref(''), manualOpen = ref(false), deleteDbOpen = ref(false);
@@ -194,8 +200,26 @@ watch(() => local.instanceId, () => { local.dbId = local.selected?.dbs[0]?.id ||
 watch(() => local.dbId, () => { selected.value = new Set(); page.value = 1; });
 function toggle(id: string) { const next = new Set(selected.value); next.has(id) ? next.delete(id) : next.add(id); selected.value = next; }
 function selectPage(value: unknown) { const next = new Set(selected.value); rows.value.forEach(p => value ? next.add(p.id) : next.delete(p.id)); selected.value = next; }
+const numberEdit=ref(0), lengthEdit=ref(0);
+const hasTheory=computed(()=>Boolean((db.value?.binding as {theoreticalLength?:number}|null)?.theoreticalLength));
+const minimum=computed(()=>Math.max((db.value?.binding as {theoreticalLength?:number}|null)?.theoreticalLength??0,...(db.value?.points.map(p=>p.byte==null?0:p.byte+width(p.dataType))||[]),...(db.value?.regions.map(r=>Math.ceil((r.firstBit+r.bitLength)/8))||[])));
+watch(minimum, size=>{if(db.value?.autoLength && size>db.value.length) db.value.length=Math.ceil(size/2)*2;});
+async function confirmEdit(message:string) {
+    return ElMessageBox.confirm(message, t('simulator.db'), {confirmButtonText:t('simulator.confirm'),cancelButtonText:t('simulator.cancel'),type:'warning'}).then(()=>true,()=>false);
+}
+async function reserve(value:number|undefined|null){
+    const d=db.value;
+    if(d && value && (value>=d.length || await confirmEdit(t('simulator.shrink',{before:d.length,after:value})))) d.length=value;
+    lengthEdit.value++;
+}
+async function changeNumber(value:number|undefined|null){
+    const d=db.value;
+    if(!d || value===d.number) return;
+    if(d.number==null || await confirmEdit(t('simulator.renumber',{before:d.number,after:value??'—',count:d.points.length}))) d.number=value??null;
+    numberEdit.value++;
+}
 function addDb() { if (!local.selected)
-    return; const number = Array.from({ length: 65535 }, (_, i) => i + 1).find(n => !local.selected!.dbs.some(d => d.number === n))!; const d: ipc.Db = { id: crypto.randomUUID(), name: 'DB' + number, number, length: 1, enabled: true, manual: true, binding: null, points: [], policy: {}, regions: [], addressConfirmation: null }; local.selected.dbs.push(d); local.dbId = d.id; }
+    return; const d: ipc.Db = { id: crypto.randomUUID(), name: 'DB', number:null, length:0, autoLength:true, enabled: true, manual: true, binding: null, points: [], policy: {}, regions: [], addressConfirmation: null }; local.selected.dbs.push(d); local.dbId = d.id; }
 function addPoint() { if (!db.value)
     return; editor.value = { id: crypto.randomUUID(), name: '', displayName: '', dataType: 'BOOL', enabled: true, sourcePath: '', segments: [], byte: 0, bit: 0, manualReason: '', manual: true, policy: {}, confirmations: { initial: null, policy: null } }; editorOpen.value = true; }
 function edit(p: ipc.Point) { editor.value = p; editorOpen.value = true; }

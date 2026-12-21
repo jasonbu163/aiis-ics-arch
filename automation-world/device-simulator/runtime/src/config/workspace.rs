@@ -62,6 +62,8 @@ impl Response<Value> {
                 let selected_committed = code == "load_failed_after_selection_commit";
                 let facts = if selected_committed || code == "load_failed" {
                     serde_json::from_str(detail).ok()
+                } else if let Some(source) = detail.strip_prefix("source=") {
+                    serde_json::from_str(source).ok()
                 } else {
                     None
                 };

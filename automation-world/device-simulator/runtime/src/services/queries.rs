@@ -1,8 +1,5 @@
 //! 正常IPC用例边界：版本复核、查询分页、控制/写入意图；不在Vue或Tauri命令里实现业务。
-use crate::{
-    app::App, config::workspace::*, domain::configuration::validate,
-    services::configuration::SaveIntent,
-};
+use crate::{app::App, config::workspace::*, services::configuration::SaveIntent};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
@@ -54,7 +51,6 @@ pub fn snapshot(app: &App, query: SnapshotQuery) -> Result<Value, String> {
     Ok(snapshot)
 }
 pub fn save(app: &App, intent: SaveIntent) -> Result<Value, String> {
-    validate(&intent.workspace)?;
     let (expected, candidate) = app.configuration.prepare(intent)?;
     let removed = app
         .instances

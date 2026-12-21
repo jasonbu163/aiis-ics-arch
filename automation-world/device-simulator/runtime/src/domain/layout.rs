@@ -203,6 +203,10 @@ pub fn compile(instance: &InstanceConfig) -> Result<CompiledInstance, Vec<Issue>
         .map(|x| x.len() * 4)
         .unwrap_or(usize::MAX / 2);
     for db in &instance.dbs {
+        let Some(number) = db.number.filter(|_| db.length > 0) else {
+            add("db_pending", Some(db), None);
+            continue;
+        };
         for p in &db.points {
             if (db.enabled
                 && p.enabled
@@ -313,9 +317,9 @@ pub fn compile(instance: &InstanceConfig) -> Result<CompiledInstance, Vec<Issue>
                 end,
                 point: index,
             });
-            point_index.insert(p.id.clone(), (db.number, index));
+            point_index.insert(p.id.clone(), (number, index));
             if p.enabled && effective.mode != Mode::Hold {
-                rule_points.push((db.number, index));
+                rule_points.push((number, index));
             }
             points.push(CompiledPoint {
                 config: p.clone(),
@@ -337,10 +341,10 @@ pub fn compile(instance: &InstanceConfig) -> Result<CompiledInstance, Vec<Issue>
                     + coverage.capacity() * std::mem::size_of::<Span>(),
             );
         dbs.insert(
-            db.number,
+            number,
             CompiledDb {
                 id: db.id.clone(),
-                number: db.number,
+                number,
                 length: db.length as usize,
                 structure_sha256: structure,
                 layout_sha256: layout,

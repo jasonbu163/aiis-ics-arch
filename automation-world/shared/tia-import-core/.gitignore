@@ -4,3 +4,4 @@
 *.sqlite
 *.sqlite3
 !/fixtures/names.db
+!/fixtures/synthetic778.db

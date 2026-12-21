@@ -8,7 +8,7 @@
           <el-option v-for="i in local.draft?.instances" :key="i.id" :value="i.id" :label="i.name" />
         </el-select>
         <el-select v-model="dbFilters" multiple clearable :placeholder="t('simulator.editing.allDbs')" :aria-label="t('simulator.editing.dbFilter')">
-          <el-option v-for="d in local.selected?.dbs" :key="d.id" :value="d.id" :label="'DB'+d.number+' · '+d.name" />
+          <el-option v-for="d in local.selected?.dbs" :key="d.id" :value="d.id" :label="'DB'+(d.number??'—')+' · '+d.name" />
         </el-select>
       </div>
       <el-alert :title="t('simulator.editing.draftHint')" type="info" :closable="false" />
@@ -25,7 +25,7 @@
             <template #header><el-checkbox :model-value="!!allRows.length&&ids.length===allRows.length" :indeterminate="ids.length>0&&ids.length<allRows.length" :aria-label="t('simulator.editing.selectAll')" @change="selectAll" /></template>
             <template #default="{row}"><el-checkbox :model-value="selected.has(row.point.id)" :aria-label="row.point.name||row.point.id" @change="toggle(row.point.id)" /></template>
           </el-table-column>
-          <el-table-column column-key="db" min-width="180" :label="t('simulator.db')"><template #default="{row}"><span :title="row.db.id">DB{{ row.db.number }} · {{ row.db.name }}</span></template></el-table-column>
+          <el-table-column column-key="db" min-width="180" :label="t('simulator.db')"><template #default="{row}"><span :title="row.db.id">DB{{ row.db.number??'—' }} · {{ row.db.name }}</span></template></el-table-column>
           <el-table-column column-key="name" min-width="200" :label="t('simulator.name')"><template #default="{row}"><span :title="row.point.id">{{ row.point.name||row.point.sourcePath }}</span></template></el-table-column>
           <el-table-column column-key="dataType" min-width="110" :label="t('simulator.dataType')"><template #default="{row}">{{ row.point.dataType }}</template></el-table-column>
           <el-table-column column-key="address" min-width="110" :label="t('simulator.address')"><template #default="{row}">{{ row.point.byte??'—' }}{{ row.point.bit===null?'':'.'+row.point.bit }}</template></el-table-column>
@@ -49,7 +49,7 @@
     <ConsoleCard title-key="simulator.editing.parentPolicies" compact>
       <div class="ds-policy-selector">
         <el-select v-model="level" :aria-label="t('simulator.editing.parentPolicies')"><el-option v-for="l in ['instance','db','region']" :key="l" :value="l" :label="t('simulator.levels.'+l)" /></el-select>
-        <el-select v-if="level!=='instance'" v-model="local.dbId" :placeholder="t('simulator.db')"><el-option v-for="d in local.selected?.dbs" :key="d.id" :value="d.id" :label="'DB'+d.number+' · '+d.name" /></el-select>
+        <el-select v-if="level!=='instance'" v-model="local.dbId" :placeholder="t('simulator.db')"><el-option v-for="d in local.selected?.dbs" :key="d.id" :value="d.id" :label="'DB'+(d.number??'—')+' · '+d.name" /></el-select>
         <el-select v-if="level==='region'" v-model="regionId" :placeholder="t('simulator.region')"><el-option v-for="r in local.selectedDb?.regions" :key="r.id" :value="r.id" :label="t('simulator.region')+' '+r.id" /></el-select>
         <ConsoleActionButton label-key="simulator.editing.editPolicy" :disabled="!parentTarget||local.editing||local.busy" @click="openEditor({level,dbId:local.dbId,id:regionId})" />
       </div>
@@ -109,7 +109,7 @@ const afterEffective=computed(()=>editInstance.value&&editDb.value&&editPoint.va
 const editorIssues=computed(()=>{
     if(!editInstance.value) return [];
     const affected=draftRows(editInstance.value,context.value.level==='instance'?[]:[context.value.dbId]).filter(row=>context.value.level!=='point'||row.point.id===context.value.id);
-    return affected.flatMap(row=>effectivePolicy(editInstance.value!,row.db,row.point).errors.map(code=>'DB'+row.db.number+' · '+(row.point.name||row.point.id)+' · '+row.point.dataType+': '+t('simulator.errors.'+code)));
+    return affected.flatMap(row=>effectivePolicy(editInstance.value!,row.db,row.point).errors.map(code=>'DB'+(row.db.number??'—')+' · '+(row.point.name||row.point.id)+' · '+row.point.dataType+': '+t('simulator.errors.'+code)));
 });
 function fieldLabel(field:string){return t(field==='rule'?'simulator.ruleParameters':'simulator.'+field);}
 function source(value:string){return value.startsWith('region:')?t('simulator.region')+' '+value.slice(7):t('simulator.editing.sources.'+value);}

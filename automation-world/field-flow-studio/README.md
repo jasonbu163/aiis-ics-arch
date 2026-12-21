@@ -17,6 +17,14 @@ console paired with the AIIS ICS Architecture backend. It owns PLC collection
 and the backend-owned raw/latest snapshot contract; it is not a second web
 backend and it does not replace the backend module registry.
 
+## Local TIA drafts
+
+1. In **PLC and points** open **Build from TIA sources**, enter a PLC logical ID, then select a single .db if all required TYPE declarations are included. Otherwise include the .udt files that supply the missing types. Each DATA_BLOCK creates a preselected draft candidate. TYPE only supplies dependencies. Choose a source for duplicate types, deselect unwanted rows, select an explicit update target for replacements and refresh the preview. Compare dependencies, points and changes before saving the batch.
+2. Open the saved draft by ID. Select each DB to edit its optional number, descriptions, offsets and reservation. Assign numbers later if needed. Each DB has its own length. Minimum size follows the furthest point end, while theoretical size includes trailing padding. Blank reservation grows automatically. Shrink requires a separate preview. The table reports theoretical, minimum and allocated bytes. Review changes and save. A draft stays separate from the previously confirmed catalog.
+3. Reopen the draft with unique numbers from 1 to 65535 and preview catalog confirmation. Verify all addresses against the actual standard non-optimized layout, especially strings and nested arrays. Check affected references before confirming. Rebind the PLC and logical point aliases and revalidate flows. Real reads remain INT only and writes remain simulated.
+
+The editor stores local versioned drafts as `flow-editor-v1/tia-*.json`, separately from `workspace.json`. Older builds leave those files alone. A confirmed local catalog stays local. The v1 JSON import continues to accept only DS and DAA files. No source assignments run. Canceling or leaving the page discards the pending preview.
+
 ## Public baseline
 
 - `src/` contains the Tauri console and module-local translations.

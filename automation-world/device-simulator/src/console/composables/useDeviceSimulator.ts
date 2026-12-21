@@ -159,6 +159,9 @@ export function useDeviceSimulator() {
         if (receipt && result === undefined) { markPending('known_readback'); restoreOutstanding(); }
         return result !== undefined && !unknown.value && !uncertainSave.value && !uncertainControls.value.length && !previewUnknowns.value.length && !previewReleases.value.length;
     }
+    function commitSourceImport(preview: ipc.Preview) {
+        return commitCatalogPreview(preview, () => ipc.confirmPreview('import', preview));
+    }
     function commitCatalogImport(fileToken: string, preview: ipc.Preview) {
         return commitCatalogPreview(preview, () => ipc.confirmCatalogImport(fileToken, preview));
     }
@@ -270,7 +273,7 @@ export function useDeviceSimulator() {
     async function loadLogs(offset = 0, event: string | null = null) {
         const result = await action(() => ipc.queryLogs(offset, 50, event)); if (result)
         logs.value = result; }
-    return { lastSavedRevision, revisionOffset, pageRevisions, refreshRevisions, releasePreview, previewReleases, previewUnknowns, saving, saveOutcome, saveFailure, closeGate, beginClose, cancelClose, closeFingerprint, editing, finishEditor, discardEditor, busy, refreshing, error, unknown, conflictEtag, bootstrap, configuration, draft, snapshot, instanceId, dbId, valueOffset, valueLimit, logs, dirty, selected, selectedDb, runtime, available: ipc.desktopAvailable, uncertainSave, saveCanResolve, saveReview, checkingSave, saveReviewError, reviewUncertainSave, acceptReviewedSave, noteSaveDifferences, uncertainControls, controlReview, checkingControls, controlReviewError, reviewUncertainControls, acceptReviewedControls, reload, refresh, action, save, commitCatalogImport, commitCatalogDetach, newInstance, control, loadLogs };
+    return { commitSourceImport, lastSavedRevision, revisionOffset, pageRevisions, refreshRevisions, releasePreview, previewReleases, previewUnknowns, saving, saveOutcome, saveFailure, closeGate, beginClose, cancelClose, closeFingerprint, editing, finishEditor, discardEditor, busy, refreshing, error, unknown, conflictEtag, bootstrap, configuration, draft, snapshot, instanceId, dbId, valueOffset, valueLimit, logs, dirty, selected, selectedDb, runtime, available: ipc.desktopAvailable, uncertainSave, saveCanResolve, saveReview, checkingSave, saveReviewError, reviewUncertainSave, acceptReviewedSave, noteSaveDifferences, uncertainControls, controlReview, checkingControls, controlReviewError, reviewUncertainControls, acceptReviewedControls, reload, refresh, action, save, commitCatalogImport, commitCatalogDetach, newInstance, control, loadLogs };
 }
 export type SimulatorConsole = UnwrapNestedRefs<ReturnType<typeof useDeviceSimulator>>;
 export const simulatorKey: InjectionKey<SimulatorConsole> = Symbol('DS console');

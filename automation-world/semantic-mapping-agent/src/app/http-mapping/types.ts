@@ -4,7 +4,22 @@ import type { CollectionFactDataType } from "../twin-facts/types";
 export type Scalar = string | number | boolean;
 export interface ResponseCondition { path: string; equals: Scalar }
 export interface PointSelector { path: string; key: string; value: Scalar }
+interface CatalogIdentity {
+  origin: { kind: string; plc_id: string; profile_id: string };
+  dbNumber: number;
+  id: string;
+  name: string;
+  dataType: string;
+}
+export interface CatalogChoice extends CatalogIdentity {
+  plc: string; dbName: string; path?: string; display?: string;
+  names?: { "zh-CN": string; "en-US": string }; enabled: boolean;
+}
+export interface CatalogBinding extends CatalogIdentity {
+  plcId: string; pointId: string; instanceId: string; sourceGeneration: string; url: string;
+}
 export interface HttpPointDefinition {
+  catalog?: CatalogBinding;
   pointKey: string;
   name: string;
   dataType: CollectionFactDataType;

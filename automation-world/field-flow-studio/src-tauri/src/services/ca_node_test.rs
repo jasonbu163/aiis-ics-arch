@@ -116,7 +116,7 @@ fn check_refs(intent: &Intent) -> Result<(), String> {
     }
     Ok(())
 }
-fn stamp() -> String {
+pub(crate) fn stamp() -> String {
     Utc::now()
         .with_timezone(&FixedOffset::east_opt(8 * 3600).expect("UTC+8"))
         .to_rfc3339()

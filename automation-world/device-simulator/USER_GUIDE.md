@@ -19,14 +19,14 @@ If DS is not running yet, run `pnpm tauri dev` from the project directory. Conti
 ### 1. Create an instance and points manually
 
 1. Under **Configuration → Instances → Create instance**, enter a name, listener IPv4, port, rack and slot. Adjust other connection settings as needed. For connections on the same computer, use `127.0.0.1` and an available port. Choose **Finish editing → Save draft** and check that the instance appears.
-2. Under **DB points**, select the instance and choose **Add DB**. Enter the DB name, number and byte length. Choose **Add manual point**, enter the technical **Name**, type, byte address and **Manual address confirmation reason**. Also enter the bit for BOOL or the length for STRING. Add Chinese and English display names and a description as needed. Choose **Finish editing** for each point, then **Save draft**. [Manual entry example](#manual-create)
+2. Under **DB points**, select the instance and choose **Add DB**. Enter the DB name. You can assign a number later. Leave automatic length on to size the block from point addresses. Choose **Add manual point**, enter the technical **Name**, type, byte address and **Manual address confirmation reason**. Also enter the bit for BOOL or the length for STRING. Add Chinese and English display names and a description as needed. Choose **Finish editing** for each point, then **Save draft**. [Manual entry example](#manual-create)
 
 <a id="quick-tia"></a>
 
 ### 2. Import points from DB / UDT files
 
-1. Create and save the instance as in step 1 above, or use an existing one. Select it under **DB points** and choose **Save draft** if there are pending edits. In **DB / UDT source import**, choose the `.db` and required `.udt` files. For a first import, leave **New source lineage** selected and choose **Scan declarations**.
-2. Select the DB declarations, choose **Add DB** as the target and enter each DB number. Check the linked UDTs and supply any missing definitions. Choose **Preview import changes**, review the DB numbers and points, then **Confirm import and save draft**. Set any needed initial values separately in DS. [Multi-DB example](#multi-db-import)
+1. Create and save the instance as in step 1 above, or use an existing one. Select it under **DB points** and choose **Save draft** if there are pending edits. In **DB / UDT source import**, select only the `.db` file if it contains all TYPE declarations. For external types, select the `.db` and the `.udt` files that define them together. For a first import, leave **New source lineage** selected. Scanning starts automatically.
+2. All DB declarations are selected for creation. Deselect any to skip. Leave unknown numbers blank. To update, explicitly choose the existing target. Check the linked UDTs and supply any missing definitions. Choose **Preview import changes**, review the DB numbers and points, then **Confirm import and save draft**. Initial values are ignored by default. To adopt scalar values, check the option and review each origin. On an unsupported expression, disable the option and preview structure only. [Multi-DB example](#multi-db-import)
 
 <a id="quick-json"></a>
 
@@ -35,11 +35,15 @@ If DS is not running yet, run `pnpm tauri dev` from the project directory. Conti
 1. Save any pending draft edits. Under **Configuration → Instances → Import PLC JSON → Choose PLC JSON**, select a single-PLC file. Import creates the instance and DBs directly.
 2. Enter the DS loopback listener IP, an unused port, rack and slot, and check the listener acknowledgement. Choose **Preview all points**, review the DBs, points and TSAPs, then choose **Create draft instance**. The draft is saved with the DBs and points disabled. [JSON import details](#plc-json-import)
 
+Drafts can contain several unnumbered blocks. Reopen the draft and assign unique numbers from 1 to 65535 before publishing. Changing a number requires reviewing names, addresses, policies, external permissions and mappings. Loaded versions remain unchanged. The new draft format requires a compatible client. Before rollback, preserve it and select a compatible saved version.
+
+Automatic length grows to an even byte count, including disabled points and policy regions. Deleting points keeps allocated space. Turn off automatic length to reserve a fixed size or explicitly confirm a reduction. For STRING and nested arrays, check offsets manually against the non-optimized TIA layout. A missing STRING capacity means 254 bytes plus two header bytes. Confirm initial values and policies before loading.
+
 <a id="confirm-layout-and-names"></a>
 
 ### Confirm layouts and names
 
-1. Select the instance under **DB points** and **confirm all DB layouts first**. For manual or JSON DBs, choose **Confirm complete manual layout**, enter the reason for your check, and choose **Preview**. For a standard DB/UDT layout, choose **Preview standard layout**. In either case, check the DB length, types and byte/bit addresses before choosing **Confirm**. If standard layout is unavailable, enter the verified addresses and reasons, save the draft, then confirm the manual layout. [Layout example and limits](#multi-db-import)
+1. Select the instance under **DB points** and **confirm all DB layouts first**. For manual or JSON DBs, choose **Confirm complete manual layout**, enter the reason for your check, and choose **Preview**. A standard source import shows provisional byte and bit offsets in the preview and reopened draft. For STRING or nested arrays, verify them against TIA and use **Confirm complete manual layout**. For other standard layouts, choose **Preview standard layout**. In either case, check the DB length, types and byte/bit addresses before choosing **Confirm**. If standard layout is unavailable, enter the verified addresses and reasons, save the draft, then confirm the manual layout. [Layout example and limits](#multi-db-import)
 2. **Confirm names next.** For each DB, select points page by page, choose **Preview selected point names**, review each proposed technical name, then choose **Confirm**. The header selects the current page. Selections accumulate across pages, and switching DB clears them. For DB/UDT imports, cover every point, including disabled points. The JSON catalog shows the fixed names for the entire instance for review. Finish with **Save draft**.
 
 ### Save a version, then export or run
@@ -134,7 +138,7 @@ For the first run, follow2.1–2.6. Fixed-value and bulk examples in section4 ar
 ### 2.2 Create the DB and three points
 
 1. Page: **DB points**. Select PLC_Test. Click **Add DB** only if DB31 is absent. If the tutorial DB31 already exists, check its length and three points, then continue at the unfinished step instead of adding the same DB number again.
-2. The new DB is selected automatically. In the form below, set name `Manual_Demo`, number `31`, length `8` bytes and keep it enabled. These fields edit the current draft directly; there is no separate DB-submit dialog.
+2. The new DB is selected automatically. In the form below, set name `Manual_Demo`, number `31`, and keep both the DB and **Automatic length** enabled. Leave the length blank. These fields edit the current draft directly; there is no separate DB-submit dialog.
 3. Click **Add manual point** three times, complete each row below and **Finish editing**. Keep all points enabled. Names use ASCII; display names may differ. Each point needs its own reason.
 
 For a manual or imported point, **Edit** can separately maintain a Chinese display name, an English display name and an optional description. The table shows the value for the top-bar language; an unset value stays blank. The technical name and the legacy display name marked “language unmarked” remain separate; nothing is translated or copied automatically. Each display name allows up to 256 UTF-8 bytes and the description 500 bytes. **Cancel** discards the dialog edits; **Finish editing** changes the current draft, and **Save draft** persists them. Switching language alone does not save or load a version. An older DS binary may reject a profile containing these new fields; retain a suitable stopped backup before any rollback.
@@ -149,8 +153,8 @@ When the result is eligible for review and saved content differs, show the diffe
 | `Setpoint_Int` | INT | `2` | Hidden | `Synthetic DB31, bytes 2 and 3` |
 | `Temperature_Real` | REAL | `4` | Hidden | `Synthetic DB31, bytes 4 to 7` |
 
-4. Check addresses `0.0` / `2` / `4` and length8, then **Save draft**. Edit/remove actions should have an 8px gap and wrap without overlap in a narrow window.
-5. Recovery: correct missing names/reasons or invalid addresses before keeping. The last mapped byte is7, so length8 is required; do not leave the default length1. Unmapped gaps are not automatically writable points.
+4. Check addresses `0.0` / `2` / `4` after adding all three points. Verify that the length has automatically grown to 8 bytes, then choose **Save draft**. Edit/remove actions should have an 8px gap and wrap without overlap in a narrow window.
+5. Recovery: correct missing names/reasons or invalid addresses before keeping. Turn off **Automatic length** only for a fixed reservation. The last mapped byte is 7, so this example requires at least 8 bytes. Unmapped gaps are not automatically writable points.
 
 ### 2.3 Complete manual layout, then names
 
@@ -265,10 +269,10 @@ Versions store configuration and initial values, not historical runtime scenes. 
 1. Stop PLC_Test, wait for connections to release and save dirty edits. On **DB points**, select PLC_Test and choose these two repository files together in the multi-source import selector:
    `automation-world/data-acquisition-agent/src-tauri/tests/fixtures/source-import-multi-db/multi.db`
    and `types.udt` in the same directory. Do not edit either fixture.
-2. Keep each as **New source lineage**, then **Scan declarations**. Select only Alpha and Beta; leave other DBs unselected. Required UDTs, including nested references, link automatically. No manual DB creation or select-all UDT step is needed. Identify origins by filename and batch identity.
+2. Keep **New source lineage** and wait for the automatic scan. All DBs start selected. Deselect all except Alpha and Beta. Leave **Adopt scalar initial values** unchecked for this example. Required UDTs, including nested references, link automatically. No manual DB creation or select-all UDT step is needed. Identify origins by filename and batch identity.
 3. Alpha: target **Add DB**, number `71`, no UDT required. Beta: target **Add DB**, number `88`, with **Measure from types.udt** already selected. Only duplicate UDT definitions require an explicit source choice; dependencies are resolved again after that choice. Missing definitions show the field path and type in the row; add definition files and scan again.
 4. **Preview import changes**, check complete Alpha/Beta trees, target71/88, retained DB31 and ignored-initializer notice → **Confirm import and save draft**. It does not load or start.
-5. Recovery: missing, unresolved duplicate or cyclic UDT references block preview and preserve existing configuration. Check existing DB numbers for conflicts. Import validation errors do not indicate an unavailable Rust IPC bridge. `:=`, `BEGIN` initializers and RETAIN are not DS initial values or runtime-retention contracts.
+5. Recovery: missing, unresolved duplicate or cyclic UDT references block preview and preserve existing configuration. Check existing DB numbers for conflicts. Import validation errors do not indicate an unavailable Rust IPC bridge. DS ignores `:=` and `BEGIN` initializers by default. If enabled, review type defaults, field declarations and explicit path assignments in order. Manual overrides are preserved. RETAIN does not guarantee runtime retention.
 
 ### 3.2 Layouts and names
 
@@ -284,7 +288,7 @@ Versions store configuration and initial values, not historical runtime scenes. 
 | DB88 / 8 | bytes[4] | BYTE | 7 |
 
 2. REAL is at byte2 in this standard word layout; it is not forced to a4-byte boundary or proof of real TIA addresses. In this example, Alpha and Beta each fit on one page; select all points on each DB's page → **Preview selected point names** → review → **Confirm**. If a DB spans pages, select and accumulate every page until all its points, including disabled points, are covered before preview and confirmation. Switching DB clears the selection, so repeat for each DB. Every exported point must have a valid technical name. Expected structured names: `DB71_ready_Bool`, `DB71_count_Int`, `DB88_unit_running_Bool`, `DB88_unit_value_Real`; index fallbacks `DB88_B6_Byte`, `DB88_B7_Byte`. Check the actual candidate.
-3. Recovery: cancel any wrong address/type. Never infer complete layouts from selected leaves. A DB containing STRING requires manual addresses/reasons for its complete layout; this example does not extend into it.
+3. Recovery: cancel any wrong address/type. Never infer complete layouts from selected leaves. For STRING or nested arrays, check each theoretical address against the non-optimized TIA layout, give a reason and manually confirm the entire DB.
 
 ### 3.3 DB inheritance, initial values and running
 

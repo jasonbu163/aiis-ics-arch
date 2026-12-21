@@ -163,6 +163,9 @@ fn build(snapshot: &ConfigurationSnapshot, plc_id: &str) -> Result<Catalog, Vec<
     let mut output_dbs = Vec::new();
     let mut names = BTreeSet::new();
     for db in dbs {
+        if db.number == 0 {
+            issues.push(issue("db_number_required", Some(&db.id), None));
+        }
         let binding = c.catalog_bindings.iter().find(|b| b.local_db_id == db.id);
         let Some(source) = c
             .sources

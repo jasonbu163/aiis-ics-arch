@@ -57,7 +57,8 @@ export interface Region {
 export interface Db {
     id: string;
     name: string;
-    number: number;
+    number: number | null;
+    autoLength?: boolean;
     length: number;
     enabled: boolean;
     manual: boolean;
@@ -96,7 +97,7 @@ export interface SourceVersion {
     bytes: number[];
 }
 export interface Workspace {
-    schemaVersion: 1;
+    schemaVersion: 1 | 2;
     instances: Instance[];
     sourceVersions: SourceVersion[];
 }
@@ -223,7 +224,7 @@ export interface SaveResult {
     cleanupPending?: string[];
 }
 export class IpcFailure extends Error {
-    constructor(public code: string, public currentEtag: string | null = null, public unknown = false) { super(code); }
+    constructor(public code: string, public currentEtag: string | null = null, public unknown = false, public source?: DependencyIssue) { super(code); }
 }
 export const desktopAvailable = isTauri();
 async function call<T>(command: string, request?: unknown, arguments_: Record<string, unknown> = {}): Promise<T> { if (!desktopAvailable)
@@ -233,14 +234,14 @@ async function call<T>(command: string, request?: unknown, arguments_: Record<st
 catch {
     throw new IpcFailure('ipc_transport_unknown', null, true);
 } if (response.result !== 'ok' || response.data === null)
-    throw new IpcFailure(response.errorCode || 'operation_failed', response.currentEtag, response.receiptState === 'unknown'); return response.data; }
+    throw new IpcFailure(response.errorCode || 'operation_failed', response.currentEtag, response.receiptState === 'unknown', command === 'ds_preview_import' ? response.data as DependencyIssue | undefined : undefined); return response.data; }
 const operation = <T>(payload: T) => ({ operationId: crypto.randomUUID(), payload });
 export const getBootstrap = () => call<Bootstrap>('ds_get_bootstrap');
 export const getSnapshot = (instanceId: string | null = null, offset = 0, limit = 50) => call<RuntimeSnapshot>('ds_get_runtime_snapshot', { instanceId, offset, limit });
 export const getConfiguration = (revisionId: string | null = null, revisionOffset = 0) => call<Configuration>('ds_get_configuration', { revisionId, revisionOffset });
 export const saveConfiguration = (expectedEtag: string, workspace: Workspace, confirmPoints: string[]) => call<SaveResult>('ds_save_configuration', operation({ expectedEtag, workspace, confirmPoints }));
 export interface DeclarationRef { inputId: string; declarationIndex: number; }
-export interface DependencyIssue { code: string; path: string; typeName: string; candidates: DeclarationRef[]; }
+export interface DependencyIssue { file?: string; line?: number; code: string; path: string; typeName: string; candidates: DeclarationRef[]; }
 export const previewImport = (payload: unknown, analyzeOnly = false) => call<{
     declarations: {
         inputId: string;
@@ -257,7 +258,7 @@ export const previewImport = (payload: unknown, analyzeOnly = false) => call<{
 export const previewLayout = (payload: unknown) => call<Preview>('ds_preview_layout', operation(payload));
 export const previewNames = (payload: unknown) => call<Preview>('ds_preview_names', operation(payload));
 export const previewApply = (payload: unknown) => call<Preview>('ds_preview_apply', operation(payload));
-export const confirmPreview = (kind: 'import' | 'layout' | 'names', preview: Preview) => call('ds_confirm_' + kind, operation({ expectedEtag: preview.expectedEtag, token: preview.token, candidateSha256: preview.candidateSha256 }));
+export const confirmPreview = (kind: 'import' | 'layout' | 'names', preview: Preview) => call<SaveResult>('ds_confirm_' + kind, operation({ expectedEtag: preview.expectedEtag, token: preview.token, candidateSha256: preview.candidateSha256 }));
 export const applyRevision = (instanceId: string, preview: Preview) => call('ds_apply_revision', operation({ instanceId, expectedEtag: preview.expectedEtag, token: preview.token, candidateSha256: preview.candidateSha256, impactSha256: preview.details.impactSha256 }));
 export const previewPublishRevision = (expectedEtag: string) => call<Preview>('ds_preview_publish_revision', operation({ expectedEtag, revisionId: null }));
 export const previewDeleteRevisions = (expectedEtag: string, revisionIds: string[]) => call<Preview>('ds_preview_delete_revision', operation({ expectedEtag, revisionIds }));

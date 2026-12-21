@@ -10,6 +10,8 @@
 | [FlowCanvas.vue](src/app/flow-editor/FlowCanvas.vue) | Vue Flow nodes, handles, drag and drop, and edge selection. |
 | [Params.vue](src/app/flow-editor/Params.vue) | Logical resource, upstream field and typed parameter selection. |
 | [PlcResources.vue](src/app/plc-catalog/PlcResources.vue) | Original PLC catalog preview, commit and bindings. |
+| [TiaDraft.vue](src/app/plc-catalog/TiaDraft.vue) | TIA source selection, draft edits, impact review and catalog confirmation. |
+| [tia.rs](src-tauri/src/services/ca_workspace/tia.rs) | Bounded source previews, versioned local drafts, address and identity checks, offline regressions. |
 | [HttpResources.vue](src/app/http-connections/HttpResources.vue) | Local HTTP targets and masked header management. |
 | [NodeTester.vue](src/app/node-tests/NodeTester.vue) | Isolated single-node test preview, confirmation and result. |
 | [TestSummary.vue](src/app/node-tests/TestSummary.vue) | Shared node preview and structured test receipt with optional raw JSON. |

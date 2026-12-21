@@ -74,7 +74,24 @@ fn candidate(
             p.group_id = group.clone()
         }
         if let Some(address) = &patch.address {
-            p.address = address.clone()
+            p.address = address.clone();
+            if let Some(db) = next.dbs.iter_mut().find(|d| d.id == p.db_id && d.v2()) {
+                if let Some(a) = &p.address {
+                    if a.confirmed && a.origin != "manual" && original.address.as_ref() != Some(a) {
+                        return Err("manual_address_protected".into());
+                    }
+                    let end = a
+                        .offset
+                        .checked_add(acquisition_width(&p.data_type).ok_or("unsupported_type")?)
+                        .filter(|end| *end <= 65536)
+                        .ok_or("address_invalid")?;
+                    if db.automatic_length() {
+                        db.length = db.length.max(end);
+                    } else if end > db.length {
+                        return Err("layout_db_length".into());
+                    }
+                }
+            }
         }
         let old = c.points.iter().find(|o| o.id == p.id).unwrap();
         if let Some(name) = patch.name.as_deref().filter(|n| *n != old.name) {
@@ -156,7 +173,15 @@ fn candidate(
         }
     }
     issues.extend(validate(&next).into_iter().filter(|i| {
-        ids.contains(&i.path)
+        (ids.contains(&i.path)
+            || i.code == "address_overlap"
+                && next.points.iter().any(|p| {
+                    p.id == i.path
+                        && next
+                            .points
+                            .iter()
+                            .any(|q| ids.contains(&q.id) && q.db_id == p.db_id)
+                }))
             && matches!(
                 i.code.as_str(),
                 "point_invalid"

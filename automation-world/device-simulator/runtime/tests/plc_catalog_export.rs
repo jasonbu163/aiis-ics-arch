@@ -468,7 +468,8 @@ fn imported_tia_paths_and_explicit_description_are_not_inferred() {
             }],
             bindings: vec![BindingIntent {
                 db_id: None,
-                number: 31,
+                number: Some(31),
+                use_initials: false,
                 declaration: Declaration {
                     input_id: "synthetic".into(),
                     declaration_index: 0,
@@ -967,16 +968,190 @@ fn manual_lreal_is_rejected_by_catalog_export() {
     let db = &mut instance.dbs[0];
     let id = uuid();
     db.points.push(
-        serde_json::from_value(json!({"id": id, "name":"Double","dataType":"LREAL","byte":16,"manual":true}))
-            .unwrap(),
+        serde_json::from_value(
+            json!({"id": id, "name":"Double","dataType":"LREAL","byte":16,"manual":true}),
+        )
+        .unwrap(),
     );
-    let snapshot = app.configuration.store.revision_snapshot(&revision).unwrap();
+    let snapshot = app
+        .configuration
+        .store
+        .revision_snapshot(&revision)
+        .unwrap();
     let instance = &workspace.instances[0];
     let issues = plc_catalog::build(
-        &workspace, instance, &app.configuration.store.profile_id, &revision, &snapshot.payload,
-        "2026-11-17T09:00:00+08:00", &target(&instance.id),
-    ).unwrap_err();
-    assert!(issues.iter().any(|issue| issue.code == "catalog_type"
-        && issue.point_id.as_deref() == Some(id.as_str())));
+        &workspace,
+        instance,
+        &app.configuration.store.profile_id,
+        &revision,
+        &snapshot.payload,
+        "2026-11-17T09:00:00+08:00",
+        &target(&instance.id),
+    )
+    .unwrap_err();
+    assert!(issues.iter().any(
+        |issue| issue.code == "catalog_type" && issue.point_id.as_deref() == Some(id.as_str())
+    ));
+    teardown(root, app);
+}
+
+/// 仅为合成交换设置人工地址；TSV 并非独立的 TIA 布局证明。
+#[test]
+fn synthetic778_saved_revision_exchange() {
+    use ds_runtime::services::{
+        configuration::SaveIntent, layout as addresses, naming, source_import::*,
+    };
+    let root = root();
+    let app = App::open(&root).unwrap();
+    let service = &app.configuration;
+    let mut draft = service.get().unwrap();
+    let id = uuid();
+    draft
+        .workspace
+        .instances
+        .push(serde_json::from_value(json!({"id":id,"name":"Synthetic778","port":32194})).unwrap());
+    let save = service.store.save(&draft.etag, draft.workspace).unwrap();
+    let p = preview(
+        service,
+        ImportIntent {
+            expected_etag: save.etag,
+            instance_id: id.clone(),
+            files: vec![ImportFile {
+                name: "synthetic778.db".into(),
+                input_id: "units".into(),
+                lineage_id: None,
+                bytes: include_bytes!("../../../shared/tia-import-core/fixtures/synthetic778.db")
+                    .to_vec(),
+            }],
+            bindings: vec![BindingIntent {
+                db_id: None,
+                number: None,
+                use_initials: false,
+                declaration: Declaration {
+                    input_id: "units".into(),
+                    declaration_index: 3,
+                },
+                udt_closure: vec![],
+            }],
+        },
+    )
+    .unwrap()
+    .preview
+    .unwrap();
+    let finish = |p: &ds_runtime::services::configuration::Preview| {
+        service
+            .confirm(&p.kind, &p.token, &p.expected_etag, &p.candidate_sha256)
+            .unwrap()
+    };
+    finish(&p);
+    let mut draft = service.get().unwrap();
+    let db = &mut draft.workspace.instances[0].dbs[0];
+    let db_id = db.id.clone();
+    db.number = Some(71);
+    let rows = include_str!("../../../shared/tia-import-core/fixtures/synthetic778.tsv").lines();
+    assert_eq!(db.points.len(), 778);
+    for (p, row) in db.points.iter_mut().zip(rows) {
+        let fields: Vec<_> = row.split('\t').collect();
+        assert_eq!(p.source_path, fields[0]);
+        assert_eq!(p.data_type, fields[1]);
+        assert_eq!(p.byte, Some(fields[2].parse().unwrap()));
+        assert_eq!(p.bit, fields[3].parse().ok());
+        p.enabled = p.source_path.starts_with("units[-2].");
+    }
+    db.points[0].display_names = Some(configuration::DisplayNames {
+        zh_cn: "就绪".into(),
+        en_us: "Ready".into(),
+    });
+    assert_eq!(db.points.iter().filter(|p| p.enabled).count(), 77);
+    let point_ids = db.points.iter().map(|p| p.id.clone()).collect();
+    let save = service
+        .save(SaveIntent {
+            expected_etag: draft.etag,
+            workspace: draft.workspace,
+            confirm_points: vec![],
+        })
+        .unwrap();
+    let pending = service.get().unwrap();
+    assert!(pending.workspace.instances[0].dbs[0]
+        .address_confirmation
+        .is_none());
+    assert!(layout::compile(&pending.workspace.instances[0])
+        .err()
+        .unwrap()
+        .iter()
+        .any(|issue| issue.code == "layout_unconfirmed"));
+    assert_eq!(
+        addresses::preview(
+            service,
+            addresses::LayoutIntent {
+                expected_etag: save.etag.clone(),
+                instance_id: id.clone(),
+                db_id: db_id.clone(),
+                method: "standard".into(),
+                reason: String::new()
+            }
+        )
+        .err()
+        .unwrap(),
+        "string_layout_manual_required"
+    );
+    let save = finish(
+        &addresses::preview(
+            service,
+            addresses::LayoutIntent {
+                expected_etag: save.etag,
+                instance_id: id.clone(),
+                db_id,
+                method: "manual".into(),
+                reason: "Synthetic exchange coordinates only".into(),
+            },
+        )
+        .unwrap(),
+    );
+    let save = finish(
+        &naming::preview(
+            service,
+            naming::NamesIntent {
+                expected_etag: save.etag,
+                instance_id: id.clone(),
+                point_ids,
+                address_only: false,
+            },
+        )
+        .unwrap(),
+    );
+    let rev = service
+        .store
+        .publish(&save.etag)
+        .unwrap()
+        .revision_id
+        .unwrap();
+    let ticket = prepare_named(
+        &app,
+        &rev,
+        vec![target(&id)],
+        BTreeMap::from([(id, "ds778.json".into())]),
+    );
+    assert_eq!(ticket["rows"][0]["issues"], json!([]));
+    let out = std::env::var_os("DS_SYNTHETIC_EXCHANGE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("output"));
+    fs::create_dir_all(&out).unwrap();
+    catalog_export::choose_directory(&app, &token(&ticket), &out).unwrap();
+    let result = catalog_export::commit(
+        &app,
+        TokenIntent {
+            token: token(&ticket),
+        },
+    )
+    .unwrap();
+    assert_eq!(result["rows"][0]["result"], "written");
+    let bytes = fs::read(out.join("ds778.json")).unwrap();
+    let doc = plc_catalog::parse(&bytes).unwrap();
+    assert_eq!(doc.dbs[0].points.len(), 778);
+    assert_eq!(
+        configuration::hash_bytes(&bytes),
+        result["rows"][0]["fileSha256"].as_str().unwrap()
+    );
     teardown(root, app);
 }

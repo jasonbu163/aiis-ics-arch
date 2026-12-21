@@ -48,7 +48,7 @@ export function newRule(mode: Rule['kind'], type?: string): Rule {
 export function modeChange(mode: NonNullable<Policy['mode']>, type?: string): Policy {
     return { mode, owner: mode === 'hold' ? 'none' : 'rule', clientWrite: false, uiWrite: false, uiMaintenance: false, rule: mode === 'hold' ? null : newRule(mode, type) };
 }
-function width(type: string): number {
+export function width(type: string): number {
     if (['BOOL', 'BYTE', 'USINT', 'CHAR'].includes(type)) return 1;
     if (['WORD', 'UINT', 'INT'].includes(type)) return 2;
     if (['DWORD', 'UDINT', 'DINT', 'REAL'].includes(type)) return 4;
@@ -112,7 +112,7 @@ export function effectivePolicy(instance: Instance, db: Db, point: Point): Effec
     return { policy, sources, errors: [...new Set(errors)] };
 }
 export function draftRows(instance: Instance | null, dbIds: string[]): DraftRow[] {
-    return instance ? [...instance.dbs].filter(db => !dbIds.length || dbIds.includes(db.id)).sort((a, b) => a.number - b.number || a.id.localeCompare(b.id)).flatMap(db => [...db.points].sort((a, b) => (a.byte ?? Infinity) - (b.byte ?? Infinity) || (a.bit ?? 0) - (b.bit ?? 0) || a.id.localeCompare(b.id)).map(point => ({ db, point }))) : [];
+    return instance ? [...instance.dbs].filter(db => !dbIds.length || dbIds.includes(db.id)).sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.id.localeCompare(b.id)).flatMap(db => [...db.points].sort((a, b) => (a.byte ?? Infinity) - (b.byte ?? Infinity) || (a.bit ?? 0) - (b.bit ?? 0) || a.id.localeCompare(b.id)).map(point => ({ db, point }))) : [];
 }
 export function selectedIds(rows: DraftRow[], ids: ReadonlySet<string>): string[] { return rows.filter(row => ids.has(row.point.id)).map(row => row.point.id); }
 export function draftBaseline(instance: Instance | null, dbIds: string[], etag = ''): string { return JSON.stringify([etag, dbIds, instance]); }
@@ -126,9 +126,9 @@ export function invalidateConfirmations(before: Instance, after: Instance): void
         if (a.errors.length || b.errors.length || JSON.stringify(ap) !== JSON.stringify(bp)) point.confirmations.policy = null;
     }
 }
-export interface BatchIssue { db: number; pointId: string; name: string; type: string; code: string; }
+export interface BatchIssue { db: number | null; pointId: string; name: string; type: string; code: string; }
 export function batchCandidate(instance: Instance, ids: string[], patch: BatchPatch, baseline: string, currentBaseline: string) {
-    const issues: BatchIssue[] = [], candidate = clone(instance), changes: { db: number; pointId: string; name: string; before: Effective; after: Effective; overrides: Policy }[] = [];
+    const issues: BatchIssue[] = [], candidate = clone(instance), changes: { db: number | null; pointId: string; name: string; before: Effective; after: Effective; overrides: Policy }[] = [];
     if (!ids.length || baseline !== currentBaseline || new Set(ids).size !== ids.length) return { candidate: null, issues, changes, error: 'staleSelection', noop: false };
     const active = policyFields.filter(field => patch[field] && patch[field]!.action !== 'keep');
     if (!active.length) return { candidate: null, issues, changes, error: null, noop: true };

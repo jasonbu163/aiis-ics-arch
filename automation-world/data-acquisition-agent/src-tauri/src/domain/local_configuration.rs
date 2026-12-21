@@ -235,6 +235,10 @@ pub(crate) struct Db {
     pub plc_id: String,
     pub source_id: String,
     pub name: String,
+    #[serde(
+        serialize_with = "serialize_number",
+        deserialize_with = "deserialize_number"
+    )]
     pub number: u16,
     pub length: u32,
     pub complete: bool,
@@ -325,6 +329,27 @@ impl From<&str> for ManualPointError {
     }
 }
 
+// 运行时仍使用正 u16。草稿和 IPC 的空值只编码为 null，拒绝显式数字 0。
+pub(crate) fn serialize_number<S: serde::Serializer>(n: &u16, s: S) -> Result<S::Ok, S::Error> {
+    std::num::NonZeroU16::new(*n).serialize(s)
+}
+fn deserialize_number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u16, D::Error> {
+    Ok(Option::<std::num::NonZeroU16>::deserialize(d)?.map_or(0, |n| n.get()))
+}
+impl Db {
+    pub fn automatic_length(&self) -> bool {
+        self.v2()
+            && self
+                .import_binding
+                .as_ref()
+                .is_some_and(|b| b.reserved_length.is_none())
+    }
+    pub fn v2(&self) -> bool {
+        self.import_binding
+            .as_ref()
+            .is_some_and(|b| b.v2_types.is_some())
+    }
+}
 pub(crate) fn manual_point_path(id: &str) -> String {
     format!("__manual_{id}")
 }
@@ -453,6 +478,9 @@ pub(crate) fn segments(c: &Configuration, g: &Group) -> LocalResult<Vec<Segment>
             .ok_or("address_invalid")?;
         if end > 65536 {
             return Err("address_invalid".into());
+        }
+        if d.number == 0 {
+            return Err("db_number_required".into());
         }
         intervals.entry(d.number).or_default().push((a.offset, end));
     }
@@ -654,7 +682,7 @@ pub(crate) fn validate_for_runtime(c: &Configuration, runtime_version: u32) -> V
         if !valid_id(&d.id)
             || !ids.insert(d.id.clone())
             || !c.plcs.iter().any(|p| p.id == d.plc_id)
-            || d.number == 0
+            || (d.number == 0 && !d.v2())
             || d.length == 0
             || d.length > 65536
             || !c.sources.iter().any(|s| {
@@ -676,9 +704,11 @@ pub(crate) fn validate_for_runtime(c: &Configuration, runtime_version: u32) -> V
                         || s.name.ends_with(".yaml")
                         || s.name.ends_with(".yml"))
             })
-            || !dbnums.insert((d.plc_id.clone(), d.number))
+            || (d.number != 0 && !dbnums.insert((d.plc_id.clone(), d.number)))
         {
             err("db_invalid", &d.id)
+        } else if d.number == 0 {
+            err("db_number_required", &d.id)
         }
     }
     let mut occupied: BTreeMap<(String, u32, u8), String> = BTreeMap::new();
@@ -726,7 +756,9 @@ pub(crate) fn validate_for_runtime(c: &Configuration, runtime_version: u32) -> V
                 err("point_name_conflict", &p.id)
             }
         }
-        if !p.enabled {
+        if !p.enabled
+            && !(db.is_some_and(Db::v2) && p.address.as_ref().is_some_and(|a| a.confirmed))
+        {
             continue;
         }
         let Some(w) = acquisition_width(&p.data_type) else {

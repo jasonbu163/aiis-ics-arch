@@ -27,6 +27,13 @@ test("JSON response point picker uses stable acquisition IDs and escapes arbitra
     const { value, ...definition } = candidates[1];
     assert.equal(value, false);
     assert.deepEqual(pointDefinition(pointDraft({ ...definition, pointKey: "running" })), { ...definition, pointKey: "running" });
+    const large = Array.from({length: 778}, (_, i) => ({ ...first, pointId: String(i) }));
+    assert.equal(responsePointCandidates({ data: { items: large } }, "/data", url)[777].selector.value, "777");
+    const bound = { ...definition, pointKey: "running", catalog: {
+      id: "external", pointId: "running", plcId: "fixture", dbNumber: 71, dataType: "BOOL", name: "Running",
+      instanceId: "instance", sourceGeneration: "g1", url, origin: { kind: "device_simulator", profile_id: "p", plc_id: "plc" },
+    } };
+    assert.deepEqual(pointDefinition(pointDraft(bound)), bound);
     const history = responsePointCandidates({ data: { points: [first] } }, "", "http://127.0.0.1:1/api/v1/acquisition-data/history/F1");
     assert.equal(history[0].selector.path, "/data/points");
     const [double] = responsePointCandidates({

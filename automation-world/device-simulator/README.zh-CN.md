@@ -4,7 +4,9 @@
 
 [快速操作](USER_GUIDE.zh-CN.md#quick-start) · [完整操作手册](USER_GUIDE.zh-CN.md) · [构建与运行](BUILD.zh-CN.md) · [计划](PLAN.zh-CN.md) · [Runtime](runtime/README.zh-CN.md) · [原生适配](native/README.zh-CN.md) · [测试](tests/README.zh-CN.md) · [详细设计](../../docs/AIIS_DS_Detailed_Design.md)
 
-产品从空配置和停止状态开始。配置 UUID 实例与 DB，显式选择 DB/UDT 声明导入或手工创建点，确认地址、名称、初值和策略，保存同一份草稿，再明确保存为不可变版本并停机加载；启动是独立动作。在线值、连接及有界日志显示实际运行事实；浏览器预览不能执行桌面操作。
+产品从空配置和停止状态开始。配置 UUID 实例与 DB，从源文件导入 DB或手工创建点，确认地址、名称、初值和策略，保存同一份草稿，再明确保存为不可变版本并停机加载；启动是独立动作。在线值、连接及有界日志显示实际运行事实；浏览器预览不能执行桌面操作。
+
+[源文件导入](USER_GUIDE.zh-CN.md#quick-tia)时，若所需 TYPE 均在 .db 内，只选该文件。外部类型须同时选择对应 .udt。自动扫描后默认勾选所有 DB 新增，更新时须指定已有目标。块号可后补。自动长度按需扩容，删除点位不会自动缩短，可关闭自动长度预留空间。请对照 TIA 核实理论地址。默认忽略源初值，可选择采用标量初值。
 
 日常顺序：**创建实例 → 建DB/点位 → 确认地址、名称、初值和策略 → 保存草稿 → 保存为版本 → 停机加载 → 启动**。已有数据从相应步骤接续。首次使用看[完整建点流程](USER_GUIDE.zh-CN.md#manual-create)；已有版本直接看[切换与回退](USER_GUIDE.zh-CN.md#switch-version)，清理历史看[单个/批量删除](USER_GUIDE.zh-CN.md#version-management)。手册开头为简短流程，后文按页面、按钮、填写示例和预期结果展开。
 

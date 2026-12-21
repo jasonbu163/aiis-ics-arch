@@ -4,6 +4,7 @@
 
 | Task ID | 状态 | 规格 | 最新事实 / 下一 gate |
 | --- | --- | --- | --- |
+| ARCH-PLC-003 | `owner_accepted`（r1，仅 A、B 导入识别） | [TIA 多 DB 导入与点表交接](plans/ARCH-PLC-003-unified-db-import/spec.md) | [限定验收](plans/ARCH-PLC-003-unified-db-import/checklist.md#owner-acceptance-r1)覆盖 DS、DAA、FFS 的导入识别及 SMA 只读点表辅助。原全范围 QA4 仍为 `qa_blocked`。C、D 另审。 |
 | ARCH-AW-012 | `qa_blocked` (r1, QA3) | [FFS 版本、导入与单节点测试界面](plans/ARCH-AW-012-ffs-cu-workflow-review/spec.md) | [QA3](plans/ARCH-AW-012-ffs-cu-workflow-review/checklist.md#qa3--最新候选定向复验)通过正式候选的 ID 冲突定向检查，独立原生交互证据待补。 |
 | ARCH-AW-011 | `developer_handoff` | [r1 退役规格](plans/ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) | Development 已交接。独立验证角色路由异常，尚未出具结论。 |
 | ARCH-AW-010 | r3 `owner_accepted` · r2 `qa_blocked`（历史） | [r3 验证方法修订](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) | 正式候选通过独立锁定离线编译、测试枚举和 AC01–AC04 核对，Human Owner 于 2026-12-03 最终验收。 [最终验收](plans/ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |

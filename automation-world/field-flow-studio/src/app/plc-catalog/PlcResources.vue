@@ -1,6 +1,7 @@
 <!-- 查看原始 PLC 点表、确认导入及单独填写目标绑定。 -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import TiaDraft from './TiaDraft.vue'
 import { useI18n } from 'vue-i18n'
 import { ConsoleCard, ConsoleActionButton } from '@aw-ui'
 import type {Kind} from '../../services/caFlow'
@@ -71,6 +72,7 @@ async function save(){
   <ConsoleCard :title="t('flow-editor.plcs')" compact>
     <template #actions><ConsoleActionButton size="small" tone="primary" :disabled="busy" :label="t('flow-editor.importCatalog')" @click="choose" /></template>
     <div class="ca-fields">
+    <TiaDraft v-if="!requiredPoint" @changed="preview=undefined;binding=undefined;pointId='';emit('changed')" />
     <p v-if="error" class="ca-error" role="alert">{{errorText(error)}}</p>
     <div v-if="plcs.length&&!requiredPoint" class="ca-actions">
       <button v-for="plc in plcs" :key="plc.id" :aria-pressed="!preview&&selected===plc.id" @click="open(plc)">{{plc.id}} · {{plc.catalog.plc.name}}</button>

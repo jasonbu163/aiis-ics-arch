@@ -59,6 +59,7 @@ pub fn run() {
             local_configuration::apply_local_configuration,
             local_configuration::export_local_configuration,
             local_configuration::preview_saved_local_mapping,
+            http_mapping::sma_catalog_choices,
             http_mapping::sma_test_source,
             http_mapping::sma_latest_sources,
             http_mapping::sma_preview_mapping,

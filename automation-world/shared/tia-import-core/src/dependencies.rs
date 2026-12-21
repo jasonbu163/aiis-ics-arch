@@ -78,7 +78,14 @@ impl Resolver<'_> {
             } else {
                 format!("{prefix}.{}", field.name)
             };
+            let start = self.plan.issues.len();
             self.kind(&field.kind, &path, depth);
+            for item in &mut self.plan.issues[start..] {
+                if item.diagnostic.file.is_empty() {
+                    item.diagnostic.file = field.file.clone();
+                    item.diagnostic.line = field.line;
+                }
+            }
         }
     }
     fn issue(&mut self, code: &str, name: &str, path: &str, candidates: Vec<DeclarationRef>) {

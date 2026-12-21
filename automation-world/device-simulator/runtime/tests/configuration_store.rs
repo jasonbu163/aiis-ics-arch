@@ -273,3 +273,101 @@ fn unknown_version_schema_hash_and_owned_capacity_rejection_preserve_originals()
     assert_eq!(lock.check_capacity(0).unwrap_err(), "storage_capacity");
     assert_eq!(fs::metadata(&path).unwrap().len(), 65 * 1024 * 1024);
 }
+
+#[test]
+fn manual_draft_save_promotes_only_v1_inputs_that_need_v2() {
+    use ds_runtime::{
+        app::App,
+        services::{configuration::SaveIntent, queries},
+    };
+    use serde_json::json;
+    for (number, auto) in [
+        (Some(31), true),
+        (None, false),
+        (None, true),
+        (Some(31), false),
+    ] {
+        let root = profile("manual-draft");
+        let app = App::open(&root).unwrap();
+        let initial = app.configuration.get().unwrap();
+        let mut workspace = initial.workspace;
+        workspace.instances.push(instance());
+        let intent = |etag: &str, workspace: Workspace| SaveIntent {
+            workspace,
+            expected_etag: etag.into(),
+            confirm_points: vec![],
+        };
+        queries::save(&app, intent(&initial.etag, workspace)).unwrap();
+        let base = app.configuration.get().unwrap();
+        let frozen = app
+            .configuration
+            .store
+            .publish(&base.etag)
+            .unwrap()
+            .revision_id
+            .unwrap();
+        let mut draft = base.workspace.clone();
+        draft.instances[0].dbs.push(serde_json::from_value(json!({
+            "id":configuration::uuid(),"manual":true,"name":"Manual_Demo","number":number,
+            "length":8,"autoLength":auto,"points":[
+                {"id":configuration::uuid(),"manual":true,"name":"Run_Bool","dataType":"BOOL","byte":0,"bit":0,"manualReason":"synthetic"},
+                {"id":configuration::uuid(),"manual":true,"name":"Setpoint_Int","dataType":"INT","byte":2,"manualReason":"synthetic"},
+                {"id":configuration::uuid(),"manual":true,"name":"Temperature_Real","dataType":"REAL","byte":4,"manualReason":"synthetic"}
+            ]
+        })).unwrap());
+        queries::save(&app, intent(&base.etag, draft.clone())).unwrap();
+        draft.schema_version = if auto || number.is_none() { 2 } else { 1 };
+        assert!(app.shutdown());
+        let app = App::open(&root).unwrap();
+        let saved = app.configuration.get().unwrap();
+        assert_eq!(saved.workspace, draft);
+        let save = |w| queries::save(&app, intent(&saved.etag, w));
+        let mut bad = draft.clone();
+        bad.schema_version = 99;
+        assert_eq!(save(bad).unwrap_err(), "configuration_capacity");
+        let mut bad = draft.clone();
+        bad.schema_version = 1;
+        bad.instances[0].dbs[0].number = Some(0);
+        assert_eq!(save(bad).unwrap_err(), "db_parameters");
+        let mut bad = draft.clone();
+        bad.schema_version = 1;
+        bad.instances[0].dbs[0].auto_length = true;
+        bad.instances[0].dbs[0].id = bad.instances[0].id.clone();
+        assert_eq!(save(bad).unwrap_err(), "configuration_identity");
+        let mut bad = draft.clone();
+        bad.schema_version = 1;
+        bad.instances[0].dbs[0].auto_length = true;
+        bad.instances[0].dbs[0].length = 65537;
+        assert_eq!(save(bad).unwrap_err(), "db_parameters");
+        assert_eq!(app.configuration.get().unwrap().etag, saved.etag);
+        assert!(queries::save(&app, intent(&base.etag, draft.clone()))
+            .unwrap_err()
+            .starts_with("etag_conflict"));
+        if draft.schema_version == 1 {
+            let old = app
+                .configuration
+                .store
+                .publish(&saved.etag)
+                .unwrap()
+                .revision_id
+                .unwrap();
+            draft.instances[0].dbs[0].auto_length = true;
+            save(draft.clone()).unwrap();
+            assert_eq!(app.configuration.get().unwrap().workspace.schema_version, 2);
+            assert_eq!(
+                app.configuration.store.revision(&old).unwrap(),
+                saved.workspace
+            );
+        }
+        if number.is_none() {
+            draft.instances[0].dbs[0].number = Some(31);
+            save(draft.clone()).unwrap();
+            assert_eq!(app.configuration.get().unwrap().workspace, draft);
+        }
+        assert_eq!(
+            app.configuration.store.revision(&frozen).unwrap(),
+            base.workspace
+        );
+        assert!(app.shutdown());
+    }
+}

@@ -784,3 +784,72 @@ async fn measured_full_profile_with_128_gets_and_384_mappings() {
     assert!(runtime.drained());
     assert_eq!(profile.revision(), revision);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn catalog_binding_blocks_changed_http_and_stale_preview() {
+    let fixture = ServerFixture::start().await;
+    let profile = Profile::new();
+    let runtime = &profile.runtime;
+    let route = "/api/v1/acquisition-data/latest";
+    let url = format!("{}{route}", fixture.base);
+    let mut field = acquisition_point("local", "integer", "/value");
+    field["selector"] = json!({"path":"/items","key":"/pointId","value":"local"});
+    field["catalog"] = json!({"origin":{"kind":"device_simulator","profile_id":uuid::Uuid::new_v4().to_string(),"plc_id":uuid::Uuid::new_v4().to_string()},
+        "id":uuid::Uuid::new_v4().to_string(),"plcId":"fixture","dbNumber":71,"pointId":"local","name":"Temp","dataType":"INT","instanceId":"i","sourceGeneration":"g","url":url});
+    let mut input = source("latest", &url, vec![field]);
+    input["query"] = json!({"plcId":"fixture","dbNumber":"71"});
+    input["responsePath"] = json!("/data");
+    let output = target(
+        "out",
+        &format!("{}/target", fixture.base),
+        json!({"n":null}),
+        vec![parameter("body:n", "n", "integer", false)],
+    );
+    let rev=profile.merge(json!({"httpSources":[input],"targetApis":[output],"mappings":[mapping("m","out",json!({"body:n":fact("latest","local")}))]}));
+    let good = json!({"pointId":"local","name":"Temp","dataType":"INT","instanceId":"i","sourceGeneration":"g","quality":"good","value":22,"observedAt":H1_TIME});
+    let reply = |item: Value| Reply::json(json!({"code":200,"data":{"items":[item]}}));
+    fixture.set(route, reply(good.clone()));
+    sample_all(runtime, &["latest"]).await;
+    let token = runtime
+        .preview_mapping("mappings:m", rev)
+        .unwrap()
+        .token
+        .unwrap();
+    assert!(HttpMappingService::new(profile.config.clone())
+        .preview_mapping("mappings:m", rev)
+        .is_err());
+    for (key, v) in [
+        ("name", json!("Changed")),
+        ("pointId", json!("other")),
+        ("dataType", json!("WORD")),
+        ("sourceGeneration", json!("g2")),
+        ("instanceId", json!("new")),
+        ("dbNumber", json!(72)),
+        ("plcId", json!("new")),
+    ] {
+        let mut changed = good.clone();
+        changed[key] = v;
+        fixture.set(route, reply(changed));
+        let test = runtime.test_source("latest").await.unwrap();
+        assert!(test.points[0].error_code.is_some());
+        assert!(runtime.preview_mapping("mappings:m", rev).is_err());
+    }
+    assert!(runtime.confirm_post(&token).await.is_err());
+    sample_all(runtime, &["latest"]).await;
+    assert!(runtime.preview_mapping("mappings:m", rev).is_err());
+    fixture.set(route, reply(good));
+    sample_all(runtime, &["latest"]).await;
+    assert!(runtime
+        .preview_mapping("mappings:m", rev)
+        .unwrap()
+        .request
+        .is_some());
+    fixture.set(route, Reply::new(500, "{}"));
+    runtime.start(SchedulerSide::Get).unwrap();
+    wait_for("catalog source failed", || {
+        seen(runtime, "latest").last_error_code.is_some()
+    })
+    .await;
+    stop(runtime, SchedulerSide::Get).await;
+    assert!(runtime.preview_mapping("mappings:m", rev).is_err());
+}

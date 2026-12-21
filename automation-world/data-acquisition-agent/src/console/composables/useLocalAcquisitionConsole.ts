@@ -154,6 +154,7 @@ export function useLocalAcquisitionConsole() {
     const conflictVersion = ref(''), snapshotError = ref('');
     const identification = ref<Identification | null>(null), mappings = ref<BlockMapping[]>([]), importPage = ref(1), importPageSize = ref(10);
     const sourcePreviewOpen = ref(false), offsetPreviewOpen = ref(false), sourceStructureOpen = ref(false);
+    const typeSources = ref<Record<string, number>>({});
     const rawProofs = ref<Array<{ sha256: string; bytes: number }>>([]);
     const catalogDialogOpen = ref(false), catalogPreview = ref<CatalogPreview | null>(null), catalogTarget = ref<CatalogConnection | null>(null), catalogConfirmed = ref(false);
     const catalogAsNew = ref(false);
@@ -651,12 +652,29 @@ export function useLocalAcquisitionConsole() {
     function invalidateImport() { preview.value = null; invalidateNames(); }
     function changeImportTarget(mapping: BlockMapping) {
         const db = dbs.value.find(d => d.id === mapping.targetId);
-        if (db) mapping.dbNumber = db.number;
+        mapping.dbNumber = db?.number ?? null;
         invalidateImport();
+    }
+    async function reopenSource(dbId: string) {
+        const db = dbs.value.find(d => d.id === dbId), binding = db?.importBinding;
+        if (!db || !binding?.v2Types || !draft.value || !view.value) return;
+        const ids = new Set([db.sourceId, ...binding.udtSourceIds]);
+        const input = draft.value.sources.filter(s => ids.has(s.id)).map(s => ({ ...s, lineageId: undefined }));
+        const proofs = input.map(s => ({ bytes: new TextEncoder().encode(s.content).length, sha256: s.sha256 }));
+        const chosen = Object.fromEntries(Object.entries(binding.v2Types).map(([name, id]) => [name, input.findIndex(s => s.id === id)]));
+        const etag = view.value.etag;
+        await perform(async () => {
+            const identified = await localCall<Identification>('daa_import_sources', { v2TypeSources: chosen, sources: input, rawProofs: proofs, expectedEtag: etag, confirm: false, stage: 'identify', targetPlcId: db.plcId });
+            typeSources.value = chosen; sources.value = input; rawProofs.value = proofs;
+            identification.value = { ...identified, blocks: identified.blocks.filter(b => b.blockKey.kind === 'TYPE' || (input[b.sourceIndex]?.id === db.sourceId && b.blockKey.name === db.name)) };
+            mappings.value = [{ sourceIndex: input.findIndex(s => s.id === db.sourceId), blockKey: binding.blockKey, selected: true, dbNumber: db.number, targetId: db.id }];
+            importPage.value = 1; sourceStructureOpen.value = false;
+        });
     }
     async function readFiles(event: Event) {
         const input = event.target as HTMLInputElement, files = Array.from(input.files ?? []);
         if (!files.length) return; // Picker cancel preserves the previous input and saved configuration.
+        invalidateImport(); sources.value = []; identification.value = null; mappings.value = [];
         await perform(async () => {
             if (dirty.value || editing.value) throw new Error('unsaved_changes');
             if (!selectedPlc.value || !view.value) throw new Error('plc_missing');
@@ -671,9 +689,9 @@ export function useLocalAcquisitionConsole() {
             }));
             preview.value = null; offsets.value = [];
             const nextSources = chosen.map(v => v.source), nextProofs = chosen.map(v => v.proof);
-            const identified = await localCall<Identification>('daa_import_sources', { sources: nextSources, rawProofs: nextProofs, expectedEtag: view.value.etag, confirm: false, stage: 'identify', targetPlcId: selectedPlc.value });
-            sources.value = nextSources; rawProofs.value = nextProofs; identification.value = identified;
-            mappings.value = identified.blocks.filter(b => b.blockKey.kind === 'DATA_BLOCK').map(b => ({ sourceIndex: b.sourceIndex, blockKey: b.blockKey, selected: true, dbNumber: b.suggestedDbNumber, targetId: b.targetId }));
+            const identified = await localCall<Identification>('daa_import_sources', { v2TypeSources: {}, sources: nextSources, rawProofs: nextProofs, expectedEtag: view.value.etag, confirm: false, stage: 'identify', targetPlcId: selectedPlc.value });
+            typeSources.value = {}; sources.value = nextSources; rawProofs.value = nextProofs; identification.value = identified;
+            mappings.value = identified.blocks.filter(b => b.blockKey.kind === 'DATA_BLOCK').map(b => ({ sourceIndex: b.sourceIndex, blockKey: b.blockKey, selected: true, dbNumber: b.suggestedDbNumber, targetId: null }));
             importPage.value = 1;
         });
         input.value = '';
@@ -684,7 +702,7 @@ export function useLocalAcquisitionConsole() {
             if (dirty.value || editing.value) throw new Error('unsaved_changes');
             if (!view.value) return;
             if (confirm && !preview.value?.canConfirm) throw new Error('source_import_blocked');
-            const result = await localCall<ImportPreview>('daa_import_sources', { sources: sources.value, rawProofs: rawProofs.value, mappings: mappings.value, targetPlcId: selectedPlc.value, expectedEtag: view.value.etag, confirm, stage: confirm ? 'confirm' : 'preview', previewToken: confirm ? preview.value?.previewToken : null });
+            const result = await localCall<ImportPreview>('daa_import_sources', { v2TypeSources: typeSources.value, sources: sources.value, rawProofs: rawProofs.value, mappings: mappings.value, targetPlcId: selectedPlc.value, expectedEtag: view.value.etag, confirm, stage: confirm ? 'confirm' : 'preview', previewToken: confirm ? preview.value?.previewToken : null });
             if (confirm) {
                 notice.value = result.unchanged ? 'unchanged' : 'saved';
                 preview.value = null; sourcePreviewOpen.value = false;
@@ -706,10 +724,12 @@ export function useLocalAcquisitionConsole() {
         });
     }
     watch(pointPageSize, () => { pointPage.value = 1; });
-    watch(selectedPlc, () => { selectedNameIds.value = []; invalidateNames(); });
+    watch(selectedPlc, () => {
+        selectedNameIds.value = []; invalidateNames(); identification.value = null; mappings.value = []; sources.value = [];
+    });
     watch(() => view.value?.etag, invalidateNames);
     watch(dirty, () => { if (!editing.value) invalidateNames(); });
-    watch([sources, mappings, selectedPlc], invalidateImport, { deep: true });
+    watch([sources, mappings, selectedPlc, typeSources], invalidateImport, { deep: true });
     watch([dirty, editing, () => view.value?.etag, selectedDb], () => { preview.value = null; offsets.value = []; });
     watch([dirty, editing, () => view.value?.etag], invalidateCatalogPreview);
     function address(p: Point) {
@@ -794,5 +814,5 @@ export function useLocalAcquisitionConsole() {
         if (nameTimer) clearTimeout(nameTimer);
         closeDiagnostic();
     });
-    return reactive({ startup, startupBusy, startupError, startupSaved, loadStartup, saveStartup, factsReadMode, factsReadFrom, factsReadTo, factsReadPage, factsReadError, openFactsRead, deliveryKind, deliveryState, deliverySaveError, deliverySnapshotError, delivery, deliverySettings, deliveryPage, deliveryPageSize, deliveryPageNumber, deliveryCursors, deliveryDialog, deliveryDetail, sourceMaterial, loadDeliveries, deliveryControl, editDelivery, saveDelivery, inspectDelivery, rebindDelivery, showSourceMaterial, previewFacts, testFacts, selectedPoints, preparePointEdit, finishPointEdit, selectedNameIds, namePreview, namePreviewOpen, namePreviewBusy, pointEditUnknown, catalogUnknown, manualPointUnknown, manualPointDifferences, manualPointRowError, mutationUnknown, saveManualPoints, catalogDialogOpen, catalogPreview, catalogTarget, catalogConfirmed, catalogAsNew, openCatalog, closeCatalog, readCatalogFile, previewCatalog, confirmCatalog, namePage, namePageSize, pagedNames, pointPageSize, closeNames, invalidateNames, toggleNamePoint, previewNames, stagePointEdit, confirmNames, sourcePreviewOpen, offsetPreviewOpen, sourceStructureOpen, identification, mappings, importPage, importPageSize, importRows, pagedImportRows, invalidateImport, changeImportTarget, available, editing, dirty, confirmAction, conflictVersion, snapshotError, selectedTargets, bootstrap, view, draft, snapshot, busy, error, notice, selectedPlc, selectedDb, query, pointPage, preview, offsets, sources, history, historyFilter, historyPage, historyPageSize, historyPreviousAvailable, historyNextAvailable, historyPreviousBounded, raw, rawSampleId, logs, label, plcs, dbs, groups, points, pagedPoints, perform, refresh, reload, save, saveCandidate, activate, addPlc, removePlc, addGroup, removeGroup, plcDiagnostic, startDiagnostic, closeDiagnostic, control, readFiles, importSources, infer, address, manual, bulk, loadHistory, inspect, loadLogs, state, formatBytes });
+    return reactive({ startup, startupBusy, startupError, startupSaved, loadStartup, saveStartup, factsReadMode, factsReadFrom, factsReadTo, factsReadPage, factsReadError, openFactsRead, deliveryKind, deliveryState, deliverySaveError, deliverySnapshotError, delivery, deliverySettings, deliveryPage, deliveryPageSize, deliveryPageNumber, deliveryCursors, deliveryDialog, deliveryDetail, sourceMaterial, loadDeliveries, deliveryControl, editDelivery, saveDelivery, inspectDelivery, rebindDelivery, showSourceMaterial, previewFacts, testFacts, selectedPoints, preparePointEdit, finishPointEdit, selectedNameIds, namePreview, namePreviewOpen, namePreviewBusy, pointEditUnknown, catalogUnknown, manualPointUnknown, manualPointDifferences, manualPointRowError, mutationUnknown, saveManualPoints, catalogDialogOpen, catalogPreview, catalogTarget, catalogConfirmed, catalogAsNew, openCatalog, closeCatalog, readCatalogFile, previewCatalog, confirmCatalog, namePage, namePageSize, pagedNames, pointPageSize, closeNames, invalidateNames, toggleNamePoint, previewNames, stagePointEdit, confirmNames, sourcePreviewOpen, offsetPreviewOpen, sourceStructureOpen, identification, typeSources, reopenSource, mappings, importPage, importPageSize, importRows, pagedImportRows, invalidateImport, changeImportTarget, available, editing, dirty, confirmAction, conflictVersion, snapshotError, selectedTargets, bootstrap, view, draft, snapshot, busy, error, notice, selectedPlc, selectedDb, query, pointPage, preview, offsets, sources, history, historyFilter, historyPage, historyPageSize, historyPreviousAvailable, historyNextAvailable, historyPreviousBounded, raw, rawSampleId, logs, label, plcs, dbs, groups, points, pagedPoints, perform, refresh, reload, save, saveCandidate, activate, addPlc, removePlc, addGroup, removeGroup, plcDiagnostic, startDiagnostic, closeDiagnostic, control, readFiles, importSources, infer, address, manual, bulk, loadHistory, inspect, loadLogs, state, formatBytes });
 }

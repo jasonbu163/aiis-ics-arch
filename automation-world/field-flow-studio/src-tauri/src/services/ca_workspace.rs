@@ -89,7 +89,9 @@ pub(crate) struct Data {
     pub http: BTreeMap<String, HttpBinding>,
     pub tests: Vec<Value>,
 }
+pub(crate) mod tia;
 pub(crate) enum Pending {
+    Tia(Box<tia::Session>),
     Flow {
         path: PathBuf,
         sha: String,
@@ -315,7 +317,13 @@ impl Workspace {
             if let Some(existing) = data.catalogs.iter().find(|p| p.file_sha256 == hash) {
                 return Ok(json!({"id":existing.id,"status":"identical"}));
             }
-            if !id(alias) || data.catalogs.iter().any(|p| p.id == alias) {
+            if !id(alias)
+                || data.catalogs.iter().any(|p| p.id == alias)
+                || self
+                    .tia_path(alias)
+                    .try_exists()
+                    .map_err(|_| "store_read")?
+            {
                 return Err("catalog_identity_conflict".into());
             }
             if data.catalogs.len() >= 32 {

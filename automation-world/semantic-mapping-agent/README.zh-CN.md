@@ -2,6 +2,8 @@
 
 [English](README.md)
 
+测试 GET 成功后，可按[操作手册](USER_GUIDE.zh-CN.md)使用 DS 或 DAA 导出的单台 PLC 完整 v1 JSON 只读选点。按 HTTP pointId 取值，找不到点位或点位身份不匹配会阻断相关上报。普通 GET 无需点表。
+
 SMA 配置 HTTP GET 事实来源，并把各来源的最新值映射到 HTTP POST 目标。工作台分别控制采集和上报。交付范围与验收见 [SMA-001 r3 规格](plans/SMA-001-cu-integration-and-scope-cleanup/spec.md)、[SMA 计划](PLAN.zh-CN.md)和 [Automation World 计划](../PLAN.zh-CN.md)。
 
 首次使用可按 [SMA 操作手册](USER_GUIDE.zh-CN.md) 从 `/latest` 动态来源完成一次 dev 炉温上报。下方历史详情示例用于复查固定样本。

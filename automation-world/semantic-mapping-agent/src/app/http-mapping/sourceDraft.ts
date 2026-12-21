@@ -3,6 +3,7 @@ import type { HttpPointDefinition, Scalar } from "./types";
 import { jsonText, readJsonScalar } from "./ui";
 
 export interface SourcePointDraft {
+  catalog?: HttpPointDefinition["catalog"];
   pointKey: string;
   name: string;
   dataType: HttpPointDefinition["dataType"];
@@ -19,6 +20,7 @@ export interface SourcePointDraft {
 
 export function pointDraft(point?: HttpPointDefinition): SourcePointDraft {
   return {
+    catalog: point?.catalog,
     pointKey: point?.pointKey ?? "",
     name: point?.name ?? "",
     dataType: point?.dataType ?? "string",
@@ -39,6 +41,7 @@ export function pointDefinition(draft: SourcePointDraft): HttpPointDefinition {
   try { if (draft.selectById) value = readJsonScalar(draft.selectorValue); }
   catch { throw new Error(`SMA_HTTP_POINT_SELECTOR_INVALID:${draft.pointKey}`); }
   return {
+    ...(draft.catalog ? { catalog: draft.catalog } : {}),
     pointKey: draft.pointKey.trim(),
     name: draft.name.trim(),
     dataType: draft.dataType,

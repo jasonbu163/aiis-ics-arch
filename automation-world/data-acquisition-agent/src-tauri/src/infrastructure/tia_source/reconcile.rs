@@ -121,8 +121,8 @@ fn sources(c: &Configuration, r: &ImportRequest) -> LocalResult<Vec<SourceDocume
     }
     Ok(out)
 }
-fn scans(srcs: &[SourceDocument]) -> LocalResult<Vec<Vec<Declaration>>> {
-    srcs.iter().map(parser::scan).collect()
+fn scans(srcs: &[SourceDocument], v2: bool) -> LocalResult<Vec<Vec<Declaration>>> {
+    srcs.iter().map(|s| parser::scan_profile(s, v2)).collect()
 }
 fn leaf_comment<'a>(nodes: &'a [FieldNode], path: &str) -> Option<&'a str> {
     for n in nodes {
@@ -161,7 +161,7 @@ fn expand(
         .iter()
         .map(|(k, b)| (k.clone(), b.fields.clone()))
         .collect();
-    let tree = parser::expand(&b.fields, "", &fs, &mut vec![], 0, false, &mut ps)?;
+    let tree = parser::expand(b, &fs, &mut ps)?;
     let mut paths = BTreeSet::new();
     if ps.is_empty() || ps.iter().any(|p| !paths.insert(p.0.to_ascii_lowercase())) {
         return Err("source_path_collision".into());
@@ -178,7 +178,7 @@ pub(crate) fn verify_db(c: &Configuration, db: &Db) -> LocalResult<()> {
     if src.sha256 != digest(&src.content) || !db.complete {
         return Err("incomplete_source".into());
     }
-    let ds = parser::scan(src)?;
+    let ds = parser::scan_profile(src, db.v2())?;
     let candidates: Vec<_> = ds.iter().filter(|d| d.db).collect();
     let b = if let Some(binding) = &db.import_binding {
         if binding.block_key.kind != "DATA_BLOCK"
@@ -219,8 +219,8 @@ pub(crate) fn verify_db(c: &Configuration, db: &Db) -> LocalResult<()> {
         if digest(&s.content) != s.sha256 {
             return Err("source_hash_mismatch".into());
         }
-        for d in parser::scan(s)? {
-            if !d.db {
+        for d in parser::scan_profile(s, db.v2())? {
+            if !d.db && bound_type(db, s, &d) {
                 let b = d.block.ok_or("incomplete_source")?;
                 if types.insert(d.name.to_ascii_lowercase(), b).is_some() {
                     return Err("duplicate_udt".into());
@@ -277,9 +277,29 @@ fn suggestion<'a>(c: &'a Configuration, src: &SourceDocument, d: &Declaration) -
         None
     }
 }
-fn new_types(ds: &[Vec<Declaration>]) -> LocalResult<BTreeMap<String, Block>> {
+fn bound_type(db: &Db, s: &SourceDocument, d: &Declaration) -> bool {
+    db.import_binding
+        .as_ref()
+        .and_then(|b| b.v2_types.as_ref())
+        .is_none_or(|map| map.get(&d.name.to_ascii_lowercase()) == Some(&s.id))
+}
+fn new_types(ds: &[Vec<Declaration>], r: &ImportRequest) -> LocalResult<BTreeMap<String, Block>> {
     let mut types = BTreeMap::new();
-    for d in ds.iter().flatten().filter(|d| !d.db) {
+    for (idx, d) in ds
+        .iter()
+        .enumerate()
+        .flat_map(|(i, list)| list.iter().map(move |d| (i, d)))
+        .filter(|(_, d)| !d.db)
+    {
+        if let Some(selected) = r
+            .v2_type_sources
+            .as_ref()
+            .and_then(|m| m.get(&d.name.to_ascii_lowercase()))
+        {
+            if *selected != idx {
+                continue;
+            }
+        }
         if let Some(b) = &d.block {
             if types
                 .insert(d.name.to_ascii_lowercase(), b.clone())
@@ -293,8 +313,8 @@ fn new_types(ds: &[Vec<Declaration>]) -> LocalResult<BTreeMap<String, Block>> {
 }
 pub(crate) fn identify(c: &Configuration, r: &ImportRequest) -> LocalResult<Identification> {
     let ss = sources(c, r)?;
-    let ds = scans(&ss)?;
-    let types = new_types(&ds);
+    let ds = scans(&ss, r.v2_type_sources.is_some())?;
+    let types = new_types(&ds, r);
     let mut blocks = vec![];
     let mut db_count = 0;
     let mut udt_count = 0;
@@ -327,7 +347,7 @@ pub(crate) fn identify(c: &Configuration, r: &ImportRequest) -> LocalResult<Iden
                 line: d.line,
                 leaf_count: count,
                 issues,
-                suggested_db_number: old.map(|v| v.number),
+                suggested_db_number: old.map(|v| v.number).filter(|n| *n != 0),
                 target_id: old.map(|v| v.id.clone()),
             });
         }
@@ -394,7 +414,10 @@ fn old_types(c: &Configuration, old: Option<&Db>) -> LocalResult<BTreeMap<String
                     .map(|b| b.udt_source_ids.contains(&s.id))
                     .unwrap_or(s.name.ends_with(".udt"))
         }) {
-            for d in parser::scan(s)?.into_iter().filter(|d| !d.db) {
+            for d in parser::scan_profile(s, db.v2())?
+                .into_iter()
+                .filter(|d| !d.db && bound_type(db, s, d))
+            {
                 let b = d.block.ok_or("incomplete_source")?;
                 if out.insert(d.name.to_ascii_lowercase(), b).is_some() {
                     return Err("duplicate_udt".into());
@@ -414,7 +437,7 @@ pub(crate) fn plan_for_runtime(
     runtime_version: u32,
 ) -> LocalResult<ImportPreview> {
     let ss = sources(c, r)?;
-    let ds = scans(&ss)?;
+    let ds = scans(&ss, r.v2_type_sources.is_some())?;
     if r.mappings.len() > 128 {
         return Err("source_limits".into());
     }
@@ -466,8 +489,13 @@ pub(crate) fn plan_for_runtime(
             {
                 return Err("duplicate_db_declaration".into());
             }
-            let number = m.db_number.filter(|n| *n > 0).ok_or("db_number_required")?;
-            if !numbers.insert((d.source.plc_id.clone(), number)) {
+            let v2 = r.v2_type_sources.is_some();
+            let number = match m.db_number {
+                None if v2 => 0,
+                Some(n) if n > 0 => n,
+                _ => return Err("db_number_required".into()),
+            };
+            if number != 0 && !numbers.insert((d.source.plc_id.clone(), number)) {
                 return Err("duplicate_db_number".into());
             }
             let old = if let Some(target) = &m.target_id {
@@ -477,10 +505,13 @@ pub(crate) fn plan_for_runtime(
                     .find(|db| db.id == *target && db.plc_id == d.source.plc_id)
                     .ok_or("source_identity_conflict")?;
                 verify_db(c, db)?;
+                if db.v2() && !v2 {
+                    return Err("source_identity_conflict".into());
+                }
                 if db.name != d.name {
                     return Err("block_rename_blocked".into());
                 }
-                if db.number != number {
+                if db.number != number && (!v2 || number == 0) {
                     return Err("db_renumber_blocked".into());
                 }
                 if !targets.insert(db.id.clone()) {
@@ -492,13 +523,20 @@ pub(crate) fn plan_for_runtime(
             };
             if c.dbs.iter().any(|db| {
                 db.plc_id == d.source.plc_id
+                    && number != 0
                     && db.number == number
                     && old.map(|o| o.id != db.id).unwrap_or(true)
             }) {
                 return Err("db_number_occupied".into());
             }
             // A known name from the same explicit logical source cannot be silently cloned/renamed.
-            if old.is_none() && suggestion(c, &ss[m.source_index], d).is_some() {
+            if old.is_none()
+                && (suggestion(c, &ss[m.source_index], d).is_some()
+                    || (v2
+                        && c.dbs.iter().any(|db| {
+                            db.plc_id == d.source.plc_id && db.name.eq_ignore_ascii_case(&d.name)
+                        })))
+            {
                 return Err("source_target_required".into());
             }
             let b = d.block.as_ref().ok_or_else(|| {
@@ -515,7 +553,7 @@ pub(crate) fn plan_for_runtime(
             for definition in ds.iter().flatten().filter(|d| !d.db && d.block.is_none()) {
                 types.remove(&definition.name.to_ascii_lowercase());
             }
-            let incoming = new_types(&ds)?;
+            let incoming = new_types(&ds, r)?;
             // 同一待导入文档的多个TYPE共用一个具体版本，闭包仍只保存实际依赖。
             let mut planned_versions: Vec<SourceDocument> = vec![];
             for (name, mut tb) in incoming {
@@ -582,9 +620,12 @@ pub(crate) fn plan_for_runtime(
                 }));
                 return Err("leaf_removal_blocked".into());
             }
-            let layout_changed = old
-                .map(|d| semantic(&d.tree) != semantic(&tree))
-                .unwrap_or(false);
+            let renumber = old.is_some_and(|d| d.number != number);
+            let layout_changed = renumber
+                || old.is_some_and(|db| v2 && !db.v2())
+                || old
+                    .map(|d| semantic(&d.tree) != semantic(&tree))
+                    .unwrap_or(false);
             let mut delta = DbDelta {
                 db_id: db_id.clone(),
                 block_name: d.name.clone(),
@@ -629,7 +670,8 @@ pub(crate) fn plan_for_runtime(
                             p.name_mode,
                             Some(crate::domain::point_naming::NameMode::Manual)
                         )
-                        && (p.data_type != typ
+                        && (renumber
+                            || p.data_type != typ
                             || (layout_changed
                                 && matches!(
                                     p.name_mode,
@@ -673,7 +715,7 @@ pub(crate) fn plan_for_runtime(
             let mut depids: Vec<_> = dependencies.iter().map(|s| s.id.clone()).collect();
             depids.sort();
             depids.dedup();
-            let db = Db {
+            let mut db = Db {
                 id: db_id.clone(),
                 plc_id: src.plc_id.clone(),
                 source_id: src.id.clone(),
@@ -688,9 +730,55 @@ pub(crate) fn plan_for_runtime(
                 import_binding: Some(ImportBinding {
                     block_key: key(d),
                     lineage_id: src.lineage_id.as_deref().unwrap_or(&src.id).into(),
+                    reserved_length: old.and_then(|d| d.import_binding.as_ref()?.reserved_length),
+                    v2_types: v2.then(|| {
+                        types
+                            .iter()
+                            .filter(|(_, t)| depids.contains(&t.source.id))
+                            .map(|(name, t)| (name.clone(), t.source.id.clone()))
+                            .collect()
+                    }),
                     udt_source_ids: depids,
                 }),
             };
+            if v2 {
+                if !b.standard {
+                    return Err("optimized_access_unknown".into());
+                }
+                let plan = crate::infrastructure::plc_layout::standard_layout(&db)?;
+                if !db.automatic_length() && plan.length > db.length {
+                    return Err("layout_db_length".into());
+                }
+                db.length = old.map_or(plan.length, |d| d.length.max(plan.length));
+                // 理论地址仅供核对。重导时保留人工坐标，已有确认仍由结构/编号变动失效。
+                let proposed: BTreeMap<_, _> = plan
+                    .leaves
+                    .into_iter()
+                    .map(|l| (l.path, (l.byte, l.bit)))
+                    .collect();
+                for p in next
+                    .points
+                    .iter_mut()
+                    .filter(|p| p.db_id == db_id && !c.manual_point_ids.contains(&p.id))
+                {
+                    if p.address
+                        .as_ref()
+                        .is_some_and(|a| a.origin == "manual" || a.confirmed)
+                    {
+                        continue;
+                    }
+                    let &(offset, bit) = proposed
+                        .get(&p.source_path)
+                        .ok_or("point_source_mismatch")?;
+                    p.address = Some(Address {
+                        offset,
+                        bit,
+                        confirmed: false,
+                        origin: "inferred".into(),
+                        reason: String::new(),
+                    });
+                }
+            }
             if let Some(existing) = next.dbs.iter_mut().find(|d| d.id == db_id) {
                 *existing = db;
             } else {
@@ -699,6 +787,16 @@ pub(crate) fn plan_for_runtime(
             for source in std::iter::once(src).chain(dependencies) {
                 if !next.sources.iter().any(|s| s.id == source.id) {
                     next.sources.push(source);
+                }
+            }
+            if renumber {
+                for p in next
+                    .points
+                    .iter_mut()
+                    .filter(|p| p.db_id == db_id && c.manual_point_ids.contains(&p.id))
+                {
+                    p.enabled = false;
+                    p.group_id = None;
                 }
             }
             if layout_changed
@@ -849,6 +947,7 @@ pub(crate) fn legacy_import_for_runtime(
         target_plc_id: None,
         mappings: vec![],
         preview_token: None,
+        v2_type_sources: None,
         raw_proofs: vec![],
     };
     let ident = identify(c, &r)?;

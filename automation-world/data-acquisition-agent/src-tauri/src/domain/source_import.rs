@@ -12,6 +12,10 @@ pub(crate) struct BlockKey {
 pub(crate) struct ImportBinding {
     pub block_key: BlockKey,
     pub lineage_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reserved_length: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v2_types: Option<std::collections::BTreeMap<String, String>>,
     pub udt_source_ids: Vec<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -40,6 +44,8 @@ pub(crate) struct ImportRequest {
     #[serde(default)]
     pub mappings: Vec<BlockMapping>,
     pub preview_token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub v2_type_sources: Option<std::collections::BTreeMap<String, usize>>,
     #[serde(default)]
     pub raw_proofs: Vec<RawProof>,
 }
@@ -68,6 +74,7 @@ pub(crate) struct Identification {
 pub(crate) struct DbDelta {
     pub db_id: String,
     pub block_name: String,
+    #[serde(serialize_with = "serialize_number")]
     pub number: u16,
     pub status: String,
     pub added_paths: Vec<String>,

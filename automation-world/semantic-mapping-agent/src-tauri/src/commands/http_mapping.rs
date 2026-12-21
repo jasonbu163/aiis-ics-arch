@@ -11,6 +11,35 @@ use std::collections::BTreeMap;
 use tauri::State;
 
 #[tauri::command]
+pub(crate) async fn sma_catalog_choices(
+    app: tauri::AppHandle,
+) -> Result<Option<Vec<Value>>, String> {
+    use std::io::Read;
+    use tauri_plugin_dialog::DialogExt;
+    let Some(file) = app
+        .dialog()
+        .file()
+        .add_filter("JSON", &["json"])
+        .blocking_pick_file()
+    else {
+        return Ok(None);
+    };
+    let path = file.into_path().map_err(|_| "catalog_invalid")?;
+    if !path.is_file() {
+        return Err("catalog_invalid".into());
+    }
+    const MAX: u64 = 16 * 1024 * 1024;
+    let mut data = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(MAX + 1).read_to_end(&mut data))
+        .map_err(|_| "catalog_invalid")?;
+    if data.len() as u64 > MAX {
+        return Err("catalog_capacity".into());
+    }
+    crate::domain::http_mapping::catalog::choices(&data).map(Some)
+}
+
+#[tauri::command]
 pub(crate) async fn sma_test_source(
     state: State<'_, HttpMappingService>,
     source_key: String,

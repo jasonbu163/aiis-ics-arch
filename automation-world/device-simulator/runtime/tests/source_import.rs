@@ -15,7 +15,8 @@ fn source(changed: bool) -> Vec<u8> {
 fn binding(id: Option<String>, index: usize, number: u16) -> BindingIntent {
     BindingIntent {
         db_id: id,
-        number,
+        number: Some(number),
+        use_initials: false,
         declaration: Declaration {
             input_id: "batch".into(),
             declaration_index: index,
@@ -90,7 +91,8 @@ fn automatic_udt_scan_and_import_preserve_configuration_until_explicit_confirmat
         .into_iter()
         .map(|(index, number)| BindingIntent {
             db_id: None,
-            number,
+            number: Some(number),
+            use_initials: false,
             declaration: Declaration {
                 input_id: "main".into(),
                 declaration_index: index,
@@ -372,7 +374,8 @@ fn real_ds_consumer_rejects_unsupported_sources_and_requires_explicit_same_name_
                 files,
                 bindings: vec![BindingIntent {
                     db_id: None,
-                    number: 71,
+                    number: Some(71),
+                    use_initials: false,
                     declaration: Declaration {
                         input_id: "input".into(),
                         declaration_index: db["declarationIndex"].as_u64().unwrap() as usize
@@ -387,7 +390,7 @@ fn real_ds_consumer_rejects_unsupported_sources_and_requires_explicit_same_name_
     assert!(matches!(source_import::preview(&service, ImportIntent {
         expected_etag:before.etag.clone(),instance_id:id.clone(),
         files:vec![file("optimized",source("Value : INT;",false))],
-        bindings:vec![BindingIntent{db_id:None,number:71,declaration:Declaration{input_id:"optimized".into(),declaration_index:0},udt_closure:vec![]}]
+        bindings:vec![BindingIntent{db_id:None,number: Some(71), use_initials: false,declaration:Declaration{input_id:"optimized".into(),declaration_index:0},udt_closure:vec![]}]
     }), Err(e) if e == "optimized_access"));
     let files = vec![
         file("main", source("UnitValue : \"Unit\";", true)),
@@ -409,7 +412,8 @@ fn real_ds_consumer_rejects_unsupported_sources_and_requires_explicit_same_name_
                 files: files.clone(),
                 bindings: vec![BindingIntent {
                     db_id: None,
-                    number: 71,
+                    number: Some(71),
+                    use_initials: false,
                     declaration: Declaration {
                         input_id: "main".into(),
                         declaration_index: 0,
@@ -438,7 +442,8 @@ fn real_ds_consumer_rejects_unsupported_sources_and_requires_explicit_same_name_
             files,
             bindings: vec![BindingIntent {
                 db_id: None,
-                number: 71,
+                number: Some(71),
+                use_initials: false,
                 declaration: Declaration {
                     input_id: "main".into(),
                     declaration_index: 0
@@ -666,7 +671,7 @@ fn physical_reimport_requires_new_point_confirmation_before_real_apply() {
         let mut w = before.workspace.clone();
         let d = &mut w.instances[0].dbs[0];
         match change {
-            "number" => d.number = 72,
+            "number" => d.number = Some(72),
             "length" => d.length += 2,
             "address" => {
                 d.length += 2;
@@ -809,11 +814,13 @@ fn lreal_remains_unsupported_in_ds_tia_import() {
         serde_json::from_value(json!({"id":instance_id,"name":"LREAL compatibility","port":30102}))
             .unwrap(),
     );
-    service.save(SaveIntent {
-        expected_etag: initial.etag,
-        workspace,
-        confirm_points: vec![],
-    }).unwrap();
+    service
+        .save(SaveIntent {
+            expected_etag: initial.etag,
+            workspace,
+            confirm_points: vec![],
+        })
+        .unwrap();
     let before = service.get().unwrap();
     let intent = ImportIntent {
         expected_etag: before.etag.clone(),
@@ -827,9 +834,398 @@ fn lreal_remains_unsupported_in_ds_tia_import() {
         bindings: vec![binding(None, 0, 501)],
     };
     let analyzed = source_import::analyze(&service, intent.clone()).unwrap();
-    assert_eq!(analyzed.declarations[0]["issues"], json!(["unsupported_type"]));
-    assert!(source_import::preview(&service, intent).err().unwrap().starts_with("unsupported_type"));
+    assert_eq!(
+        analyzed.declarations[0]["issues"],
+        json!(["unsupported_type"])
+    );
+    assert!(source_import::preview(&service, intent)
+        .err()
+        .unwrap()
+        .starts_with("unsupported_type"));
     assert_eq!(service.get().unwrap().workspace, before.workspace);
     drop(service);
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn v2_two_pending_dbs_reopen_number_conflict_and_safe_initials() {
+    let root =
+        PathBuf::from(std::env::var_os("DS_TEST_RUN_ROOT").unwrap()).join(configuration::uuid());
+    let open = || Configuration::new(Arc::new(Store::open(&root).unwrap()));
+    let service = open();
+    let mut s = service.get().unwrap();
+    let id = configuration::uuid();
+    s.workspace
+        .instances
+        .push(serde_json::from_value(json!({"id":id,"name":"Synthetic","port":30102})).unwrap());
+    service.store.save(&s.etag, s.workspace).unwrap();
+    let etag = service.get().unwrap().etag;
+    let request = |bytes, indices: &[usize], use_initials| ImportIntent {
+        instance_id: id.clone(),
+        expected_etag: etag.clone(),
+        files: vec![ImportFile {
+            input_id: "batch".into(),
+            name: "units.db".into(),
+            bytes,
+            lineage_id: None,
+        }],
+        bindings: indices
+            .iter()
+            .map(|index| BindingIntent {
+                number: None,
+                use_initials,
+                udt_closure: vec![],
+                ..binding(None, *index, 1)
+            })
+            .collect(),
+    };
+    let big = source_import::preview(
+        &service,
+        request(
+            include_bytes!("../../../shared/tia-import-core/fixtures/synthetic778.db").to_vec(),
+            &[3],
+            false,
+        ),
+    )
+    .unwrap()
+    .preview
+    .unwrap();
+    let db = &big.workspace.instances[0].dbs[0];
+    assert_eq!((db.points.len(), db.length), (778, 4564));
+    assert_eq!(big.details["changes"][0]["review"], true);
+    let source_text = include_str!("../../../shared/tia-import-core/fixtures/synthetic778.db");
+    let at = source_text.find("DATA_BLOCK").unwrap();
+    let mut split = request(source_text.as_bytes()[at..].to_vec(), &[0], false);
+    split.files.push(ImportFile {
+        input_id: "definitions".into(),
+        name: "types.udt".into(),
+        bytes: source_text.as_bytes()[..at].to_vec(),
+        lineage_id: None,
+    });
+    let separate = source_import::preview(&service, split)
+        .unwrap()
+        .preview
+        .unwrap();
+    let split_db = &separate.workspace.instances[0].dbs[0];
+    assert_eq!(split_db.length, db.length);
+    assert_eq!(split_db.points.len(), 778);
+    for (left, right) in split_db.points.iter().zip(&db.points) {
+        assert_eq!(
+            (&left.source_path, &left.data_type, left.byte, left.bit),
+            (&right.source_path, &right.data_type, right.byte, right.bit)
+        );
+    }
+    assert_eq!(db.binding.as_ref().unwrap().default_strings.len(), 10);
+    for rhs in ["32768", "2+2", "99; Value := 1", "RUN()"] {
+        let bad = String::from_utf8(source(false))
+            .unwrap()
+            .replace(":= 99", &format!(":= {rhs}"))
+            .into_bytes();
+        assert!(source_import::preview(&service, request(bad, &[1, 2], true)).is_err());
+    }
+    assert_eq!(service.get().unwrap().etag, etag);
+    let p = source_import::preview(&service, request(source(false), &[1, 2], true))
+        .unwrap()
+        .preview
+        .unwrap();
+    assert_eq!(
+        p.workspace.instances[0].dbs[0].points[0].policy.initial,
+        Some(json!(99))
+    );
+    service
+        .confirm("import", &p.token, &etag, &p.candidate_sha256)
+        .unwrap();
+    service.store.shutdown().unwrap();
+    drop(service);
+    let service = open();
+    let mut saved = service.get().unwrap();
+    assert_eq!(saved.workspace, p.workspace);
+    assert_eq!(p.details["changes"][1]["byteAfter"], 0);
+    assert_eq!(saved.workspace.instances[0].dbs[0].points[1].bit, Some(0));
+    let mut edit = saved.workspace.clone();
+    let d = &mut edit.instances[0].dbs[0];
+    d.points[1].byte = Some(16);
+    d.points[1].manual_reason = "synthetic override".into();
+    let mut update = request(
+        String::from_utf8(source(false))
+            .unwrap()
+            .replace("VAR\nValue:", "VAR\nPrefix:INT; Value:")
+            .into_bytes(),
+        &[1],
+        false,
+    );
+    update.bindings[0].db_id = Some(d.id.clone());
+    update.expected_etag = service.store.save(&saved.etag, edit).unwrap().etag;
+    let shifted = source_import::preview(&service, update)
+        .unwrap()
+        .preview
+        .unwrap();
+    let moved = &shifted.workspace.instances[0].dbs[0];
+    assert_eq!(moved.points[1].byte, Some(2));
+    assert_eq!(moved.points[2].byte, Some(16));
+    assert!(moved.address_confirmation.is_none());
+    saved.etag = service
+        .store
+        .save(&shifted.expected_etag, saved.workspace.clone())
+        .unwrap()
+        .etag;
+    let i = &mut saved.workspace.instances[0];
+    assert_eq!(i.dbs.len(), 2);
+    assert!(i.dbs.iter().all(|d| d.number.is_none()));
+    assert!(ds_runtime::domain::layout::compile(i).is_err());
+    assert!(service.store.publish(&saved.etag).is_err());
+    for d in &mut i.dbs {
+        d.number = Some(77);
+    }
+    assert!(service
+        .store
+        .save(&saved.etag, saved.workspace.clone())
+        .is_err());
+    saved.workspace.instances[0].dbs[1].number = Some(78);
+    service
+        .save(SaveIntent {
+            expected_etag: saved.etag,
+            workspace: saved.workspace,
+            confirm_points: vec![],
+        })
+        .unwrap();
+    assert_eq!(
+        service.get().unwrap().workspace.instances[0].dbs[0].id,
+        p.workspace.instances[0].dbs[0].id
+    );
+    use ds_runtime::{
+        domain::{image::Image, layout, request::Source},
+        services::{layout as addr, naming},
+    };
+    let snapshot = service.get().unwrap();
+    assert_eq!(
+        snapshot.workspace.instances[0].dbs[0].points[0].name,
+        "DB77_Value_Int"
+    );
+    let finish = |p: ds_runtime::services::configuration::Preview| {
+        service
+            .confirm(&p.kind, &p.token, &p.expected_etag, &p.candidate_sha256)
+            .unwrap()
+    };
+    let mut etag = snapshot.etag;
+    for db in &snapshot.workspace.instances[0].dbs {
+        etag = finish(
+            addr::preview(
+                &service,
+                addr::LayoutIntent {
+                    expected_etag: etag,
+                    instance_id: id.clone(),
+                    db_id: db.id.clone(),
+                    method: "standard".into(),
+                    reason: String::new(),
+                },
+            )
+            .unwrap(),
+        )
+        .etag;
+    }
+    let point_ids: Vec<_> = snapshot.workspace.instances[0]
+        .dbs
+        .iter()
+        .flat_map(|d| &d.points)
+        .map(|p| p.id.clone())
+        .collect();
+    let saved = finish(
+        naming::preview(
+            &service,
+            naming::NamesIntent {
+                instance_id: id.clone(),
+                expected_etag: etag,
+                point_ids: point_ids.clone(),
+                address_only: false,
+            },
+        )
+        .unwrap(),
+    );
+    let saved = service
+        .save(SaveIntent {
+            expected_etag: saved.etag,
+            workspace: service.get().unwrap().workspace,
+            confirm_points: point_ids,
+        })
+        .unwrap();
+    let rev = service
+        .store
+        .publish(&saved.etag)
+        .unwrap()
+        .revision_id
+        .unwrap();
+    let compiled = layout::compile(&service.store.revision(&rev).unwrap().instances[0]).unwrap();
+    let image = Image::new(&compiled, 1, 1, rev, Source::Initialize);
+    assert_eq!(&image.dbs[&77].bytes[..2], &99i16.to_be_bytes());
+}
+
+#[test]
+fn manual_minimum_counts_disabled_string_and_regions_and_never_auto_shrinks() {
+    let root =
+        PathBuf::from(std::env::var_os("DS_TEST_RUN_ROOT").unwrap()).join(configuration::uuid());
+    let service = Configuration::new(Arc::new(Store::open(&root).unwrap()));
+    let mut s = service.get().unwrap();
+    let points=[("BOOL",0),("INT",2),("REAL",4),("STRING[10]",8)].map(|(ty,byte)|json!({"id":configuration::uuid(),"name":format!("p{byte}"),"dataType":ty,"byte":byte,"bit":(ty=="BOOL").then_some(0),"manual":true,"enabled":false}));
+    s.workspace.instances.push(serde_json::from_value(json!({"id":configuration::uuid(),"name":"Manual","port":30102,"dbs":[{"id":configuration::uuid(),"name":"Draft","number":null,"manual":true,"length":0,"autoLength":true,"points":points}]})).unwrap());
+    let save = |s: ds_runtime::infrastructure::config_store::Snapshot| {
+        service
+            .save(SaveIntent {
+                expected_etag: s.etag,
+                workspace: s.workspace,
+                confirm_points: vec![],
+            })
+            .unwrap();
+        service.get().unwrap()
+    };
+    let mut s = save(s);
+    assert_eq!(s.workspace.instances[0].dbs[0].length, 20);
+    s.workspace.instances[0].dbs[0].points[2].byte = Some(100);
+    let mut s = save(s);
+    assert_eq!(s.workspace.instances[0].dbs[0].length, 104);
+    s.workspace.instances[0].dbs[0].points.remove(2);
+    let s = save(s);
+    let db = &s.workspace.instances[0].dbs[0];
+    assert_eq!(db.length, 104);
+    assert_eq!(
+        ds_runtime::services::configuration::minimum_length(db).unwrap(),
+        20
+    );
+
+    let mut db = db.clone();
+    db.regions.push(configuration::RegionPolicy {
+        id: configuration::uuid(),
+        first_bit: 800,
+        bit_length: 1,
+        policy: Default::default(),
+    });
+    assert_eq!(
+        ds_runtime::services::configuration::minimum_length(&db).unwrap(),
+        101
+    );
+    db.points[1].byte = Some(65535);
+    assert!(ds_runtime::services::configuration::minimum_length(&db).is_err());
+}
+
+fn qa1_case() -> (Configuration, ImportIntent) {
+    let root =
+        PathBuf::from(std::env::var_os("DS_TEST_RUN_ROOT").unwrap()).join(configuration::uuid());
+    let service = Configuration::new(Arc::new(Store::open(&root).unwrap()));
+    let mut state = service.get().unwrap();
+    let id = configuration::uuid();
+    state
+        .workspace
+        .instances
+        .push(serde_json::from_value(json!({"id":id,"name":"Synthetic","port":30102})).unwrap());
+    let saved = service.store.save(&state.etag, state.workspace).unwrap();
+    (
+        service,
+        ImportIntent {
+            expected_etag: saved.etag,
+            instance_id: id,
+            files: vec![ImportFile {
+                input_id: "batch".into(),
+                lineage_id: None,
+                name: "test.db".into(),
+                bytes: qa1_bytes("value:INT;"),
+            }],
+            bindings: vec![BindingIntent {
+                number: None,
+                ..binding(None, 0, 1)
+            }],
+        },
+    )
+}
+fn qa1_bytes(field: &str) -> Vec<u8> {
+    format!("DATA_BLOCK \"A\" {{ S7_Optimized_Access := 'FALSE' }} VAR\n{field}\nEND_VAR BEGIN END_DATA_BLOCK\nDATA_BLOCK \"B\" {{ S7_Optimized_Access := 'FALSE' }} VAR ok:BOOL; END_VAR BEGIN END_DATA_BLOCK").into_bytes()
+}
+#[test]
+fn qa1_replaced_import_never_commits() {
+    let (s, mut input) = qa1_case();
+    let preview = |v| source_import::preview(&s, v).unwrap().preview.unwrap();
+    let confirm = |p: &ds_runtime::services::configuration::Preview| {
+        s.confirm("import", &p.token, &p.expected_etag, &p.candidate_sha256)
+    };
+    let a = preview(input.clone());
+    input.files[0].bytes = qa1_bytes("other:INT;");
+    let b = preview(input.clone());
+    assert!(confirm(&a).is_err());
+    assert_eq!(s.get().unwrap().etag, input.expected_etag);
+    source_import::analyze(&s, input.clone()).unwrap();
+    assert!(confirm(&b).is_err());
+    let c = preview(input.clone());
+    let mut invalid = input.clone();
+    invalid.files[0].bytes = qa1_bytes("x:ARRAY[0..256] OF STRING;");
+    assert!(source_import::preview(&s, invalid).is_err());
+    assert!(confirm(&c).is_err());
+    confirm(&preview(input)).unwrap();
+    assert_eq!(
+        s.get().unwrap().workspace.instances[0].dbs[0].points[0].source_path,
+        "other"
+    );
+}
+#[test]
+fn qa1_abandoned_imports_bounded_and_cancelled() {
+    let (s, input) = qa1_case();
+    let other = s
+        .preview(
+            "names",
+            &input.expected_etag,
+            s.get().unwrap().workspace,
+            json!({}),
+        )
+        .unwrap();
+    for _ in 0..12 {
+        source_import::preview(&s, input.clone()).unwrap();
+    }
+    for _ in 0..12 {
+        let p = source_import::preview(&s, input.clone())
+            .unwrap()
+            .preview
+            .unwrap();
+        s.finish_preview(&p.token);
+        assert!(s
+            .confirm("import", &p.token, &p.expected_etag, &p.candidate_sha256)
+            .is_err());
+    }
+    assert!(s
+        .pending_candidate(
+            "names",
+            &other.token,
+            &other.expected_etag,
+            &other.candidate_sha256
+        )
+        .is_ok());
+    assert_eq!(s.get().unwrap().etag, input.expected_etag);
+}
+#[test]
+fn qa1_scan_and_preview_locate_overflow_and_allow_clean_sibling() {
+    for (field, code, path) in [
+        (
+            "x:ARRAY[0..1023] OF STRUCT y:ARRAY[1..5] OF INT; END_STRUCT;",
+            "leaf_limits",
+            "x[0].y",
+        ),
+        ("x:ARRAY[0..256] OF STRING;", "layout_overflow", "x[256]"),
+    ] {
+        let (s, mut input) = qa1_case();
+        input.files[0].bytes = qa1_bytes(field);
+        let scan = source_import::analyze(&s, input.clone()).unwrap();
+        let issue = &scan.declarations[0]["dependencyIssues"][0];
+        assert_eq!(issue["code"], code);
+        assert_eq!(issue["file"], "test.db");
+        assert_eq!(issue["line"], 2);
+        assert_eq!(issue["path"], path);
+        let err = source_import::preview(&s, input.clone()).err().unwrap();
+        assert!(
+            err.starts_with(code) && err.contains("test.db") && err.contains(path),
+            "{err}"
+        );
+        let reply = ds_runtime::config::workspace::Response::from_result(Err(err), false);
+        assert_eq!(reply.error_code.as_deref(), Some(code));
+        assert_eq!(reply.data.as_ref(), Some(issue));
+        input.bindings[0].declaration.declaration_index = 1;
+        let p = source_import::preview(&s, input).unwrap().preview.unwrap();
+        assert_eq!(p.workspace.instances[0].dbs[0].name, "B");
+    }
 }

@@ -254,6 +254,7 @@ pub fn preview(app: &App, intent: PreviewIntent) -> Result<Preview, String> {
                 catalog_point_id: p.id.clone(),
             });
             points.push(PointConfig {
+                manual_name: false,
                 id,
                 name: p.name.clone(),
                 display_name: p.display_name.clone().unwrap_or_default(),
@@ -279,7 +280,8 @@ pub fn preview(app: &App, intent: PreviewIntent) -> Result<Preview, String> {
         dbs.push(DbConfig {
             id: local_db_id,
             name: db.name.clone(),
-            number: db.number,
+            number: Some(db.number),
+            auto_length: false,
             length: db.size_bytes,
             enabled: false,
             manual: false,

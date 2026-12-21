@@ -21,6 +21,7 @@ dependencies = [
 name = "aiis-ics-control-agent"
 version = "0.1.0"
 dependencies = [
+ "aiis-tia-import-core",
  "chrono",
  "reqwest",
  "rust-snap7",
@@ -37,6 +38,10 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
 ]
+
+[[package]]
+name = "aiis-tia-import-core"
+version = "0.1.0"
 
 [[package]]
 name = "aliasable"

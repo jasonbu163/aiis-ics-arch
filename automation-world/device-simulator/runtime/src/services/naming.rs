@@ -50,34 +50,77 @@ pub fn preview(service: &Configuration, intent: NamesIntent) -> Result<Preview, 
             json!({"rows":rows,"enabledPending":false}),
         );
     }
+    if i.dbs.iter().any(|d| d.number.is_none()) {
+        return Err("db_pending".into());
+    }
+    let plan = plan_rows(i, &selected, intent.address_only)?;
+    let mut rows = vec![];
+    let mut enabled_pending = false;
+    for row in plan {
+        let p = i
+            .dbs
+            .iter_mut()
+            .flat_map(|d| &mut d.points)
+            .find(|p| p.id == row.key)
+            .unwrap();
+        match row.resolution {
+            NameResolution::Resolved { name, mode } => {
+                p.name = name.clone();
+                rows.push(json!({"pointId":p.id,"name":name,"mode":mode,"reason":row.reason}));
+            }
+            NameResolution::Pending => {
+                enabled_pending |= p.enabled;
+                rows.push(json!({"pointId":p.id,"pending":true,"reason":row.reason}));
+            }
+        }
+    }
+    i.names_confirmation = (!enabled_pending).then(|| layout::names_signature(i));
+    service.preview(
+        "names",
+        &intent.expected_etag,
+        state.workspace,
+        json!({"rows":rows,"enabledPending":enabled_pending}),
+    )
+}
+
+fn plan_rows(
+    i: &crate::domain::configuration::InstanceConfig,
+    selected: &BTreeSet<&String>,
+    address_only: bool,
+) -> Result<Vec<NameRow>, String> {
     let (lreal_entries, entries): (Vec<_>, Vec<_>) = i
         .dbs
         .iter()
+        .filter(|d| d.number.is_some())
         .flat_map(|d| {
-            d.points.iter().map(|p| aiis_tia_import_core::NameEntry {
-                key: p.id.clone(),
-                db_number: d.number,
-                path: (!p.segments.is_empty()).then(|| {
-                    p.segments
-                        .iter()
-                        .map(aiis_tia_import_core::PathSegment::from)
-                        .collect()
-                }),
-                data_type: p.data_type.clone(),
-                current_name: p.name.clone(),
-                mutable: selected.contains(&p.id),
-                address: if d.address_confirmation.as_ref().is_some_and(|c| {
-                    c.layout_sha256 == layout::layout_signature(d)
-                        && c.structure_sha256 == layout::structure_signature(d)
-                }) {
-                    p.byte
-                        .map(|byte| aiis_tia_import_core::ConfirmedAddress { byte, bit: p.bit })
-                } else {
-                    None
-                },
-                manual_name: p.manual.then(|| p.name.clone()),
-                address_only: intent.address_only,
-            })
+            let valid = d.address_confirmation.as_ref().is_some_and(|c| {
+                c.layout_sha256 == layout::layout_signature(d)
+                    && c.structure_sha256 == layout::structure_signature(d)
+            });
+
+            d.points
+                .iter()
+                .map(move |p| aiis_tia_import_core::NameEntry {
+                    key: p.id.clone(),
+                    db_number: d.number.unwrap(),
+                    path: (!p.segments.is_empty()).then(|| {
+                        p.segments
+                            .iter()
+                            .map(aiis_tia_import_core::PathSegment::from)
+                            .collect()
+                    }),
+                    data_type: p.data_type.clone(),
+                    current_name: p.name.clone(),
+                    mutable: selected.contains(&p.id),
+                    address: if valid {
+                        p.byte
+                            .map(|byte| aiis_tia_import_core::ConfirmedAddress { byte, bit: p.bit })
+                    } else {
+                        None
+                    },
+                    manual_name: (p.manual || p.manual_name).then(|| p.name.clone()),
+                    address_only: address_only,
+                })
         })
         .partition(|entry| entry.data_type == "LREAL");
     if entries
@@ -128,31 +171,42 @@ pub fn preview(service: &Configuration, intent: NamesIntent) -> Result<Preview, 
             }
         }
     }
-    let mut rows = vec![];
-    let mut enabled_pending = false;
-    for row in plan.rows {
-        let p = i
-            .dbs
-            .iter_mut()
-            .flat_map(|d| &mut d.points)
-            .find(|p| p.id == row.key)
-            .unwrap();
-        match row.resolution {
-            NameResolution::Resolved { name, mode } => {
-                p.name = name.clone();
-                rows.push(json!({"pointId":p.id,"name":name,"mode":mode,"reason":row.reason}));
-            }
-            NameResolution::Pending => {
-                enabled_pending |= p.enabled;
-                rows.push(json!({"pointId":p.id,"pending":true,"reason":row.reason}));
-            }
+    Ok(plan.rows)
+}
+
+/// 重新计算改号块的自动名。地址兜底依赖重新确认，不能沿用旧号。
+pub(super) fn renumber(
+    i: &mut crate::domain::configuration::InstanceConfig,
+    changed: &BTreeSet<String>,
+) -> Result<(), String> {
+    if changed.is_empty() {
+        return Ok(());
+    }
+    let selected = i
+        .dbs
+        .iter()
+        .filter(|d| changed.contains(&d.id) && d.number.is_some())
+        .flat_map(|d| &d.points)
+        .filter(|p| !p.manual && !p.manual_name)
+        .map(|p| &p.id)
+        .collect();
+    let rows = plan_rows(i, &selected, false)?;
+    for d in i.dbs.iter_mut().filter(|d| changed.contains(&d.id)) {
+        for p in d.points.iter_mut().filter(|p| !p.manual && !p.manual_name) {
+            p.name = match rows.iter().find(|r| r.key == p.id).map(|r| &r.resolution) {
+                Some(NameResolution::Resolved { name, .. }) => name.clone(),
+                _ => String::new(),
+            };
         }
     }
-    i.names_confirmation = (!enabled_pending).then(|| layout::names_signature(i));
-    service.preview(
-        "names",
-        &intent.expected_etag,
-        state.workspace,
-        json!({"rows":rows,"enabledPending":enabled_pending}),
-    )
+    let mut names = BTreeSet::new();
+    if i.dbs
+        .iter()
+        .flat_map(|d| &d.points)
+        .any(|p| !p.name.is_empty() && !names.insert(&p.name))
+    {
+        return Err("point_name_conflict".into());
+    }
+    i.names_confirmation = None;
+    Ok(())
 }

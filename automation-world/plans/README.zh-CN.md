@@ -4,6 +4,7 @@
 
 | Task ID | 唯一规格 | 实施记录 | 独立验证 |
 | --- | --- | --- | --- |
+| ARCH-PLC-003 | [r1 TIA 多 DB 导入与点表交接](ARCH-PLC-003-unified-db-import/spec.md) · `owner_approved` | [A、B 开发记录](ARCH-PLC-003-unified-db-import/tasks.md) | [Owner 限定验收](ARCH-PLC-003-unified-db-import/checklist.md) · `owner_accepted`（仅 A、B 导入识别）。原全范围 QA4 为 `qa_blocked`，C、D 另审。 |
 | ARCH-AW-012 | [r1 FFS 界面规格](ARCH-AW-012-ffs-cu-workflow-review/spec.md) · `owner_approved` | [Development 和返工交接](ARCH-AW-012-ffs-cu-workflow-review/tasks.md) | [独立验证](ARCH-AW-012-ffs-cu-workflow-review/checklist.md) · QA3 `qa_blocked`，保留 QA1/QA2 失败记录 |
 | ARCH-AW-011 | [r1 退役规格](ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) · `developer_handoff` | [开发交接](ARCH-AW-011-ffs-legacy-headless-retirement/tasks.md) | 独立验证待开始，角色路由异常 |
 | ARCH-AW-010 | [r3 获批规格](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md) · [r2 获批原文](ARCH-AW-010-ds-daa-test-entrypoint-docs/spec.md#r2-spec-archive) | [r3 Development 交接](ARCH-AW-010-ds-daa-test-entrypoint-docs/tasks.md) | r3 通过独立验证，并于 2026-12-03 达到 `owner_accepted`。清单保留 r2 `qa_blocked` 历史。 [最终验收](ARCH-AW-010-ds-daa-test-entrypoint-docs/checklist.md#owner-acceptance-r3) |

@@ -4,6 +4,10 @@ This index covers the bounded DS editing, version-management, table preference a
 
 | File | Responsibility |
 | --- | --- |
+| [SourceImportPanel.vue](src/app/simulator/components/SourceImportPanel.vue) | Automatic source scan, dependency choices, optional scalar preview and draft confirmation. |
+| [source_import.rs](runtime/src/services/source_import.rs) | Versioned source bindings, stable identities, shared layout and initializer import. |
+| [source_import tests](runtime/tests/source_import.rs) | Draft reopening, pending numbers, bounded lengths and simulated initial bytes. |
+| [export tests](runtime/tests/plc_catalog_export.rs) | Saved revision handoff including the synthetic 778-point catalog. |
 | [policyEditing.ts](src/app/simulator/policyEditing.ts) | Current draft inheritance/type display, stable point selection, scalar parsing, three-state candidate prevalidation and confirmation invalidation. No rule execution or IPC. |
 | [PolicyBatchDialog.vue](src/app/simulator/components/PolicyBatchDialog.vue) | Tri-state form, explicit mode links, per-point impact preview, cancellation and one local-draft commit. |
 | [policy-editing.test.mjs](tests/policy-editing.test.mjs) | Seven minimal Node assertions through existing TypeScript transpilation, without GUI/profile/protocol operations. |

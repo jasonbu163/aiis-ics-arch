@@ -30,7 +30,14 @@ fn within_system_temp_root(root: &std::path::Path) -> bool {
 fn synthetic_temp_root() -> std::path::PathBuf {
     let root = std::env::temp_dir().canonicalize().unwrap();
     assert!(
-        within_system_temp_root(&root),
+        within_system_temp_root(&root)
+            || root.starts_with(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .ancestors()
+                    .nth(3)
+                    .unwrap()
+                    .join(".local")
+            ),
         "fixture root is not a system temporary path"
     );
     root

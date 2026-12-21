@@ -64,6 +64,19 @@ impl LocalEngine {
             return Err("manual_point_origin_invalid".into());
         }
         protect_derived(&previous.draft, &draft)?;
+        for db in draft.dbs.iter_mut().filter(|d| d.v2()) {
+            if previous
+                .draft
+                .dbs
+                .iter()
+                .any(|old| old.id == db.id && old.length != db.length)
+            {
+                if db.length > 65536 {
+                    return Err("layout_db_length".into());
+                }
+                db.import_binding.as_mut().unwrap().reserved_length = Some(db.length);
+            }
+        }
         self.save_candidate(draft, etag)
     }
 
@@ -136,6 +149,7 @@ impl LocalEngine {
         if rows.len() > 4096usize.saturating_sub(plc_count) {
             return Err("plc_limits".into());
         }
+        let mut db = db.clone();
         let first = draft.points.len();
         for (index, row) in rows.into_iter().enumerate() {
             let row_number = index + 1;
@@ -149,6 +163,9 @@ impl LocalEngine {
             aiis_tia_import_core::validate_manual_name(&row.name)
                 .map_err(|_| ManualPointError::at("point_name_invalid", row_number))?;
             let required = u64::from(row.byte_offset) + u64::from(width);
+            if db.automatic_length() && required <= 65536 {
+                db.length = db.length.max(required as u32);
+            }
             if required > u64::from(db.length.min(65536)) {
                 let mut error = ManualPointError::at("manual_point_range", row_number);
                 error.required_length = Some(required);
@@ -187,8 +204,9 @@ impl LocalEngine {
             });
             draft.manual_point_ids.insert(point_id);
         }
-        let plan = plc_layout::standard_layout(db).ok();
-        plc_layout::manual_occupancy(&draft, db, plan.as_ref(), false).map_err(|error| {
+        draft.dbs.iter_mut().find(|d| d.id == db.id).unwrap().length = db.length;
+        let plan = plc_layout::standard_layout(&db).ok();
+        plc_layout::manual_occupancy(&draft, &db, plan.as_ref(), false).map_err(|error| {
             let mut result = ManualPointError::from(error.code);
             if let Some([(a, a_span), (b, b_span)]) = error.points {
                 let position = |id| {
@@ -338,6 +356,7 @@ impl LocalEngine {
             target_plc_id: None,
             mappings: vec![],
             preview_token: None,
+            v2_type_sources: None,
             raw_proofs: vec![],
         })
     }
@@ -583,6 +602,9 @@ fn protect_derived(old: &Configuration, new: &Configuration) -> LocalResult<()> 
             .iter()
             .find(|d| d.id == db.id)
             .ok_or("source_import_required")?;
+        if db.v2() && db.length < original.length {
+            return Err("layout_db_length".into());
+        }
         let mut candidate = db.clone();
         candidate.length = original.length;
         if &candidate != original {
@@ -601,6 +623,11 @@ fn protect_derived(old: &Configuration, new: &Configuration) -> LocalResult<()> 
             .find(|p| p.id == point.id)
             .ok_or("source_import_required")?;
         if point.name_mode != original.name_mode || point.name != original.name {
+            return Err("name_preview_required".into());
+        }
+        if point.address != original.address
+            && new.dbs.iter().any(|db| db.id == point.db_id && db.v2())
+        {
             return Err("name_preview_required".into());
         }
         if point.address != original.address

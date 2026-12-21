@@ -2,6 +2,8 @@
 
 [中文](README.zh-CN.md)
 
+After a successful test GET, follow the [user guide](USER_GUIDE.md) to select points from a complete read-only v1 JSON export for one PLC from DS or DAA. Values use the HTTP pointId. Missing points or identity mismatches block affected reports. Ordinary GET sources require no catalog.
+
 SMA reads configured HTTP GET sources and forwards the latest selected values to HTTP POST targets. The workbench controls collection and reporting separately. See the [SMA-001 r3 specification](plans/SMA-001-cu-integration-and-scope-cleanup/spec.md), the [SMA plan](PLAN.md), and the [Automation World plan](../PLAN.md).
 
 Follow the [SMA operator guide](USER_GUIDE.md) to report a dev furnace temperature from the changing `/latest` source. The history-detail example below is for reviewing a fixed sample.

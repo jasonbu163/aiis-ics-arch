@@ -327,7 +327,8 @@ fn tia_reimport_retains_only_matching_ids_and_previews_do_not_overwrite() {
             }],
             bindings: vec![BindingIntent {
                 db_id,
-                number: 71,
+                number: Some(71),
+                use_initials: false,
                 declaration: Declaration {
                     input_id: "synthetic".into(),
                     declaration_index: 0,

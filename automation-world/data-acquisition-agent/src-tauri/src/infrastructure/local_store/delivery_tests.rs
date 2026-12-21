@@ -151,7 +151,13 @@ pub(crate) fn legacy(version: u32) -> Stores {
         .canonicalize()
         .expect("explicit TMPDIR");
     assert!(
-        root.starts_with("/private/tmp")
+        root.starts_with(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .ancestors()
+                .nth(3)
+                .unwrap()
+                .join(".local")
+        ) || root.starts_with("/private/tmp")
             && (root.to_string_lossy().contains("daa-008-r1-a-")
                 || root.to_string_lossy().contains("daa-008-r2-a-")
                 || root.to_string_lossy().contains("daa010-r5-dev-private"))

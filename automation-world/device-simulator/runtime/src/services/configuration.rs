@@ -38,6 +38,7 @@ struct Pending {
 }
 pub struct Configuration {
     pub store: Arc<Store>,
+    import_gate: Mutex<()>,
     pending: Mutex<BTreeMap<String, Pending>>,
 }
 // 确认属于实际DB布局；来源版本/注释及显示名称本身不改变该上下文。
@@ -58,8 +59,18 @@ impl Configuration {
     pub fn new(store: Arc<Store>) -> Self {
         Self {
             store,
+            import_gate: Mutex::new(()),
             pending: Mutex::new(BTreeMap::new()),
         }
+    }
+    // 扫描、替换与提交串行。即使新输入校验失败，也不能继续使用上一批的票据。
+    pub(super) fn begin_import(&self) -> std::sync::MutexGuard<'_, ()> {
+        let guard = self.import_gate.lock().unwrap();
+        self.pending
+            .lock()
+            .unwrap()
+            .retain(|_, p| p.kind != "import");
+        guard
     }
     pub fn get(&self) -> Result<Snapshot, String> {
         self.store.load()
@@ -69,11 +80,22 @@ impl Configuration {
         self.store.save(&etag, candidate)
     }
     pub fn prepare(&self, intent: SaveIntent) -> Result<(String, Workspace), String> {
+        // 只提升本次提交的 v1 草稿，持久化快照与历史版本仍按原 schema 严格校验。
+        let mut next = intent.workspace;
+        if next.schema_version == 1
+            && next
+                .instances
+                .iter()
+                .flat_map(|i| &i.dbs)
+                .any(|d| d.auto_length || d.number.is_none())
+        {
+            next.schema_version = 2;
+        }
+        validate(&next)?;
         let previous = self.get()?;
         if previous.etag != intent.expected_etag {
             return Err(format!("etag_conflict:{}", previous.etag));
         }
-        let mut next = intent.workspace;
         if next.source_versions != previous.workspace.source_versions {
             return Err("derived_source_read_only".into());
         }
@@ -82,6 +104,7 @@ impl Configuration {
             if i.catalog.as_ref() != old_i.and_then(|v| v.catalog.as_ref()) {
                 return Err("derived_source_read_only".into());
             }
+            let mut changed = BTreeSet::new();
             for db in &mut i.dbs {
                 let old_db = old_i.and_then(|v| v.dbs.iter().find(|v| v.id == db.id));
                 if db.binding.as_ref() != old_db.and_then(|v| v.binding.as_ref())
@@ -89,7 +112,21 @@ impl Configuration {
                 {
                     return Err("derived_source_read_only".into());
                 }
+                if old_db.is_some_and(|old| old.number != db.number) {
+                    changed.insert(db.id.clone());
+                }
                 if db.binding.is_some() {
+                    for p in &mut db.points {
+                        if let Some(prev) =
+                            old_db.and_then(|d| d.points.iter().find(|v| v.id == p.id))
+                        {
+                            p.manual_name = if p.name == prev.name {
+                                prev.manual_name
+                            } else {
+                                !p.name.is_empty()
+                            };
+                        }
+                    }
                     let old = old_db.ok_or("derived_source_read_only")?;
                     let topology = |d: &DbConfig| {
                         digest(
@@ -105,6 +142,17 @@ impl Configuration {
                         return Err("derived_structure_read_only".into());
                     }
                 }
+                if next.schema_version == 2 {
+                    let minimum = minimum_length(db)?;
+                    if db.auto_length {
+                        db.length = db
+                            .length
+                            .max(old_db.map_or(0, |d| d.length))
+                            .max(minimum.next_multiple_of(2));
+                    } else if minimum > db.length {
+                        return Err("address_invalid".into());
+                    }
+                }
                 db.address_confirmation = old_db
                     .and_then(|old| old.address_confirmation.clone())
                     .filter(|c| {
@@ -112,6 +160,7 @@ impl Configuration {
                             && c.layout_sha256 == layout::layout_signature(db)
                     });
             }
+            super::naming::renumber(i, &changed)?;
             i.names_confirmation = old_i
                 .and_then(|old| old.names_confirmation.clone())
                 .filter(|s| *s == layout::names_signature(i));
@@ -289,16 +338,47 @@ impl Configuration {
         etag: &str,
         sha: &str,
     ) -> Result<SaveResult, String> {
+        let _guard = (kind == "import").then(|| self.import_gate.lock().unwrap());
         let mut pending = self.pending.lock().unwrap();
         let p = pending.get(token).ok_or("preview_not_found")?;
         if p.kind != kind || p.etag != etag || p.sha != sha || p.expires <= Instant::now() {
             return Err("preview_stale".into());
         }
         let candidate = p.candidate.clone();
+        if kind == "import" {
+            pending.remove(token);
+        }
         drop(pending);
         let result = self.store.save(etag, candidate)?;
         pending = self.pending.lock().unwrap();
         pending.remove(token);
         Ok(result)
     }
+}
+
+/// 取最大占用末端。停用项及策略区同样占空间，未定位的点不提供长度。
+pub fn minimum_length(db: &DbConfig) -> Result<u32, String> {
+    let mut end = db
+        .binding
+        .as_ref()
+        .and_then(|b| b.theoretical_length)
+        .unwrap_or(0);
+    for p in &db.points {
+        if let Some(byte) = p.byte {
+            let width = crate::domain::typed_value::width(&p.data_type)? as u32;
+            end = end.max(byte.checked_add(width).ok_or("address_invalid")?);
+        }
+    }
+    for r in &db.regions {
+        end = end.max(
+            r.first_bit
+                .checked_add(r.bit_length)
+                .ok_or("policy_region")?
+                .div_ceil(8),
+        );
+    }
+    if end > 65536 {
+        return Err("address_invalid".into());
+    }
+    Ok(end)
 }

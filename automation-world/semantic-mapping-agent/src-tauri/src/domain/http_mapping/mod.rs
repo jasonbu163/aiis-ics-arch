@@ -11,7 +11,39 @@ use serde::Deserialize;
 use serde_json::{value::RawValue, Value};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) mod catalog;
 mod evaluate;
+
+fn binding_valid(source: &HttpSource, p: &HttpPoint, b: &CatalogBinding) -> bool {
+    let history = source.acquisition_history_id.is_some();
+    let valid_url = http_url(&source.url).is_ok_and(|url| {
+        url.query().is_none()
+            && (history
+                || (url.path() == acquisition::LATEST
+                    && source.query.get("plcId") == Some(&b.plc_id)
+                    && source.query.get("dbNumber") == Some(&b.db_number.to_string())))
+    });
+    valid_url
+        && source.url == b.url
+        && source.response_path.as_deref() == Some("/data")
+        && b.db_number > 0
+        && [&b.plc_id, &b.point_id, &b.source_generation, &b.instance_id]
+            .iter()
+            .all(|v| acquisition::identifier(v))
+        && [&b.id, &b.origin.plc_id, &b.origin.profile_id]
+            .iter()
+            .all(|id| uuid::Uuid::parse_str(id).is_ok())
+        && catalog::width(&b.data_type).is_some()
+        && !b.name.is_empty()
+        && p.path == "/value"
+        && p.quality_path.as_deref() == Some("/quality")
+        && p.accepted_quality == ["good"]
+        && p.selector.as_ref().is_some_and(|s| {
+            s.key == "/pointId"
+                && s.value == b.point_id
+                && s.path == if history { "/points" } else { "/items" }
+        })
+}
 pub use evaluate::{evaluate_mapping, evaluate_target, target_group};
 
 pub fn validate_sources(values: &[Value]) -> Result<Vec<HttpSource>, String> {
@@ -51,6 +83,16 @@ pub fn validate_sources(values: &[Value]) -> Result<Vec<HttpSource>, String> {
             }
             let mut keys = BTreeSet::new();
             for point in &source.points {
+                if point
+                    .catalog
+                    .as_ref()
+                    .is_some_and(|b| !binding_valid(&source, point, b))
+                {
+                    return Err(format!(
+                        "SMA_HTTP_CATALOG_MISMATCH:{key}:{}",
+                        point.point_key
+                    ));
+                }
                 if !valid_key(&point.point_key)
                     || !keys.insert(&point.point_key)
                     || point.name.trim().is_empty()
@@ -380,6 +422,21 @@ fn read_point(root: &Value, point: &HttpPoint, history: Option<&HistoryReading>)
                 item
             }
         };
+        if let Some(b) = &point.catalog {
+            let identity = if history.is_some() { root } else { node };
+            if node["pointId"] != b.point_id
+                || node["name"] != b.name
+                || node["dataType"] != b.data_type
+                || identity["sourceGeneration"] != b.source_generation
+                || identity["instanceId"] != b.instance_id
+                || ((history.is_some() || identity.get("dbNumber").is_some())
+                    && identity["dbNumber"] != b.db_number)
+                || ((history.is_some() || identity.get("plcId").is_some())
+                    && identity["plcId"] != b.plc_id)
+            {
+                return Err("SMA_HTTP_CATALOG_MISMATCH");
+            }
+        }
         if let Some(history) = history {
             history.record(node, &point.path, &mut reading)?;
         } else {

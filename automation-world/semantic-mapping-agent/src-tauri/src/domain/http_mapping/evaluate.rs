@@ -61,6 +61,31 @@ pub fn evaluate_mapping(
             }
         })
         .collect::<Vec<_>>();
+    // 即使目标参数可选，也不得在目录点失配后省略该值继续上报。
+    for source in &sources {
+        if let Some(def) = config
+            .document
+            .http_sources
+            .iter()
+            .find(|d| d["sourceKey"] == source.source_key)
+        {
+            for point in def["points"].as_array().into_iter().flatten() {
+                if !point["catalog"].is_null()
+                    && mapping.bindings.values().any(|b| {
+                        b.source_key.as_deref() == Some(&source.source_key)
+                            && b.fact_name.as_deref() == point["pointKey"].as_str()
+                    })
+                    && !source.points.iter().any(|p| {
+                        point["pointKey"] == p.point_key
+                            && p.error_code.is_none()
+                            && p.value.is_some()
+                    })
+                {
+                    return Err("SMA_HTTP_CATALOG_MISMATCH".into());
+                }
+            }
+        }
+    }
     let enabled_sources: BTreeSet<_> = config
         .document
         .http_sources

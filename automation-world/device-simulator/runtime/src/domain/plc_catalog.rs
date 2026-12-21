@@ -146,7 +146,7 @@ pub fn build(
         let external_db_id = mapping.map(|m| m.catalog_db_id.as_str()).unwrap_or(&db.id);
         if !valid_id(external_db_id)
             || !ids.insert(external_db_id.to_string())
-            || db.number == 0
+            || db.number.is_none_or(|n| n == 0)
             || !numbers.insert(db.number)
             || db.name.trim().is_empty()
             || db.name.len() > 100
@@ -709,7 +709,7 @@ pub fn verify_bindings(w: &Workspace) -> Result<(), String> {
                 || db.binding.is_some()
                 || db.manual
                 || db.name != src.name
-                || db.number != src.number
+                || db.number != Some(src.number)
                 || db.length != src.size_bytes
                 || db.points.len() != src.points.len()
                 || map.points.len() != src.points.len()

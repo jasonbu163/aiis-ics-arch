@@ -14,7 +14,10 @@ const script = compileScript(descriptor, { id: 'ds4-test', inlineTemplate: true 
 const code = ts.transpileModule(script, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
 const key = Symbol('simulator');
 const Button = Vue.defineComponent({ inheritAttrs: false, setup(_, {attrs}) { return () => Vue.h('button', attrs); } });
-const mocks = { vue: Vue, 'vue-i18n': { useI18n: () => ({t: value => value}) },
+const policyCode = ts.transpileModule(fs.readFileSync(new URL('../src/app/simulator/policyEditing.ts', import.meta.url), 'utf8'), {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+const policy = {};
+new Function('exports', policyCode)(policy);
+const mocks = { '../policyEditing': policy, vue: Vue, 'vue-i18n': { useI18n: () => ({t: value => value}) },
     '../../../console/composables/useDeviceSimulator': { simulatorKey: key },
     '../../../components/console/ConsoleActionButton.vue': { default: Button, __esModule: true } };
 const mod = { exports: {} };
@@ -106,12 +109,12 @@ test('real point-page render switches language without editing or saving the dra
     const table = Vue.defineComponent({inheritAttrs:false, props:['data'], setup(props, {slots,attrs}) { Vue.provide(rowsKey, Vue.computed(() => props.data)); return () => Vue.h('table', attrs, slots.default?.()); }});
     const column = Vue.defineComponent({inheritAttrs:false, props:['prop'], setup(props, {slots,attrs}) { const rows = Vue.inject(rowsKey); return () => Vue.h('column', {field:attrs['column-key']}, (rows.value || []).map(row => Vue.h('cell', slots.default ? slots.default({row}) : String(row[props.prop] ?? '')))); }});
     const point = (id, names) => ({id,name:'tech-'+id,displayName:'legacy-'+id,displayNames:names,dataType:'INT',sourcePath:'',byte:0,bit:null,manual:true,manualReason:'fixture',enabled:true,policy:{},confirmations:{initial:null,policy:null}});
-    const db = {id:'db',name:'db',number:71,length:4,manual:true,enabled:true,points:[point('a', {'zh-CN':'中文甲','en-US':''}), point('b', {'zh-CN':'','en-US':'English B'})]};
+    const db = {id:'db',name:'db',number:71,length:4,regions:[],manual:true,enabled:true,points:[point('a', {'zh-CN':'中文甲','en-US':''}), point('b', {'zh-CN':'','en-US':'English B'})]};
     const instance = {id:'i',name:'fixture',dbs:[db]}, draft = {schemaVersion:1,instances:[instance],sourceVersions:[]};
     let saves = 0;
     let compared=0;
     const local = Vue.reactive({selectedDb:db,selected:instance,draft,instanceId:'i',dbId:'db',dirty:false,busy:false,saveCanResolve:true,configuration:{etag:'unchanged'},save:()=>{saves++;},noteSaveDifferences:()=>{compared++;}});
-    const modules = {vue:Vue,'vue-i18n':{useI18n:()=>({t:value=>value,locale})},
+    const modules = {'element-plus':{},'../../policyEditing':policy,vue:Vue,'vue-i18n':{useI18n:()=>({t:value=>value,locale})},
         '../../../../console/composables/useDeviceSimulator':{simulatorKey:key}, '../../../../services/deviceSimulator':{}};
     for (const name of ['ConsoleCard','ConsoleActionButton','ConsoleTableShell','ConsoleOperationDialog','ConfigRevisionBar']) modules['../../../../components/console/'+name+'.vue'] = {default:wrapper,__esModule:true};
     modules['../../../../components/console/ConsoleDataTable.vue'] = {default:table,__esModule:true};
@@ -545,6 +548,24 @@ test('legacy display name preserves 256 UTF-8 bytes and blocks the next byte', a
     assert.equal(view.emitted.length,1); assert.equal(view.emitted[0].displayName,'x'.repeat(256));
     await view.open(); await view.set('point-legacy-display-name','x'.repeat(257)); await view.click('point-confirm');
     assert.equal(view.emitted.length,1); view.close();
+});
+
+test('source import unknown receipt freezes retries and reconciles the exact candidate', async () => {
+    let server=facts(), calls=0;
+    const state=stateHost({getConfiguration:async()=>clone(server),confirmPreview:async(_file,preview)=>{calls++;server={...server,etag:'source-saved',workspace:clone(preview.workspace)};throw new StateFailure('save_receipt_unknown',null,true);}});
+    await state.reload(); const workspace=JSON.parse(JSON.stringify(state.draft.value));workspace.instances.push({id:'source',name:'Catalog',dbs:[]});
+    const preview={workspace,expectedEtag:'etag-before',token:'ticket',candidateSha256:'sha'};
+    assert.equal(await state.commitSourceImport(preview),false);assert.equal(state.uncertainSave.value.reason,'save_receipt_unknown');assert.equal(state.draft.value.instances[1].id,'source');assert.equal(state.unknown.value,true);
+    assert.equal(await state.commitSourceImport(preview),false);assert.equal(calls,1);assert.equal(await state.reviewUncertainSave(),true);assert.equal(state.saveReview.value.matchesSubmitted,true);
+    assert.equal(await state.acceptReviewedSave(),true);assert.equal(state.configuration.value.etag,'source-saved');assert.equal(state.uncertainSave.value,null);assert.equal(calls,1);
+});
+
+test('source import readback never replaces a concurrent local edit', async () => {
+    let server=facts(), committed=false, releaseRead, started; const readStarted=new Promise(resolve=>{started=resolve;});
+    const state=stateHost({getConfiguration:()=>committed?new Promise(resolve=>{releaseRead=resolve;started();}):Promise.resolve(clone(server)),confirmPreview:async(_file,preview)=>{server={...server,etag:'source-saved',workspace:clone(preview.workspace)};committed=true;return {result:'saved',etag:'source-saved'};}});
+    await state.reload();const workspace=JSON.parse(JSON.stringify(state.draft.value));workspace.instances.push({id:'source',name:'Catalog',dbs:[]});const preview={workspace,expectedEtag:'etag-before',token:'ticket',candidateSha256:'sha'};
+    const saving=state.commitSourceImport(preview);await readStarted;state.draft.value.instances[0].name='later local edit';releaseRead(clone(server));
+    assert.equal(await saving,false);assert.equal(state.draft.value.instances[0].name,'later local edit');assert.equal(state.draft.value.instances.length,1);assert.equal(state.uncertainSave.value.reason,'known_readback');
 });
 
 test('catalog import unknown receipt freezes retries and reconciles the exact candidate', async () => {

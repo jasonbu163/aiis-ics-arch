@@ -240,7 +240,7 @@ pub fn maintenance(app: &App, id: &str, enabled: bool) -> Result<(), String> {
     let point = config
         .dbs
         .iter_mut()
-        .find(|d| d.number == 41)
+        .find(|d| d.number == Some(41))
         .and_then(|d| d.points.iter_mut().find(|p| p.byte == Some(56)))
         .ok_or("point_not_found")?;
     point.policy.ui_maintenance = Some(enabled);

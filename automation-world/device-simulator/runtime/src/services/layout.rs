@@ -47,6 +47,13 @@ pub fn preview(service: &Configuration, intent: LayoutIntent) -> Result<Preview,
             .iter()
             .map(aiis_tia_import_core::FieldNode::from)
             .collect::<Vec<_>>();
+        let v2 = state.workspace.source_versions.iter().any(|v| {
+            v.version_id == binding.declaration.version_id
+                && v.import_profile == aiis_tia_import_core::IMPORT_PROFILE_V2
+        });
+        if v2 && aiis_tia_import_core::requires_layout_review(&tree) {
+            return Err("layout_review".into());
+        }
         let expanded = aiis_tia_import_core::ExpandedDb {
             name: db.name.clone(),
             leaves: aiis_tia_import_core::structured_leaves(&tree),
@@ -55,7 +62,11 @@ pub fn preview(service: &Configuration, intent: LayoutIntent) -> Result<Preview,
         };
         let plan = aiis_tia_import_core::layout_standard(
             &expanded,
-            aiis_tia_import_core::LayoutProfile::SiemensStep7V20StandardWordV1,
+            if v2 {
+                aiis_tia_import_core::LayoutProfile::SiemensStep7V20StandardWordV2
+            } else {
+                aiis_tia_import_core::LayoutProfile::SiemensStep7V20StandardWordV1
+            },
         )
         .map_err(|e| {
             e.first()
@@ -74,7 +85,13 @@ pub fn preview(service: &Configuration, intent: LayoutIntent) -> Result<Preview,
             p.byte = Some(at.byte);
             p.bit = at.bit;
         }
-        db.length = plan.length;
+        if db.auto_length {
+            db.length = db.length.max(plan.length);
+        } else if v2 && db.length < plan.length {
+            return Err("address_invalid".into());
+        } else if !v2 {
+            db.length = plan.length;
+        }
     } else if intent.method == "manual" {
         if intent.reason.trim().is_empty() || intent.reason.len() > 1000 {
             return Err("manual_reason_required".into());

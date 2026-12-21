@@ -396,6 +396,10 @@ pub(crate) fn build_with_identity(
         points,
     })
     .map_err(|_| "encoding_failed")?;
+    check_body_size(body)
+}
+
+fn check_body_size(body: String) -> LocalResult<String> {
     if body.len() > BODY_LIMIT {
         return Err("sample_body_too_large".into());
     }
@@ -809,6 +813,17 @@ mod tests {
                 expected
             );
         }
+    }
+
+    #[test]
+    fn v2_body_size_counts_utf8_bytes() {
+        let exact = "值".repeat(174762) + "ab";
+        assert_eq!(exact.len(), 524288);
+        assert!(check_body_size(exact.clone()).is_ok());
+        assert_eq!(
+            check_body_size(exact + "x").unwrap_err(),
+            "sample_body_too_large"
+        );
     }
 
     #[test]

@@ -159,6 +159,12 @@ pub(crate) fn generated(
             let Some(d) = c.dbs.iter().find(|d| d.id == p.db_id) else {
                 return Err(vec![issue("db_missing", &p.id)]);
             };
+            if d.number == 0 {
+                if manual.is_some_and(|(id, _)| id == p.id) {
+                    return Err(vec![issue("db_number_required", &p.id)]);
+                }
+                continue;
+            }
             let path = if proven.contains(&d.id) {
                 core::structured_leaves(&tree_to_core(&d.tree))
                     .into_iter()

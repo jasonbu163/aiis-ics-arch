@@ -1,0 +1,30 @@
+TYPE "Flags"
+STRUCT
+  ready : ARRAY[-1..1] OF BOOL;
+END_STRUCT;
+END_TYPE
+TYPE "Measures"
+STRUCT
+  counts : ARRAY[1..48] OF INT;
+  readings : ARRAY[-12..12] OF REAL;
+END_STRUCT;
+END_TYPE
+TYPE "Unit"
+STRUCT
+  flags : "Flags";
+  data : "Measures";
+  label : STRING;
+END_STRUCT;
+END_TYPE
+DATA_BLOCK "Synthetic778"
+{ S7_Optimized_Access := 'FALSE' }
+VAR
+  units : ARRAY[-2..7] OF "Unit";
+  status : ARRAY[4..7] OF BOOL;
+  count : INT;
+  total : REAL;
+  "备注-A" : STRING[5];
+  "备注-B" : STRING[6];
+END_VAR
+BEGIN
+END_DATA_BLOCK

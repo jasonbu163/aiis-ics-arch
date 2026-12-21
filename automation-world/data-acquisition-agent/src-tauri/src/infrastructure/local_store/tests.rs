@@ -229,6 +229,7 @@ fn offset_and_full_structure_golden() {
             stage: None,
             target_plc_id: Some(p.clone()),
             preview_token: None,
+            v2_type_sources: None,
             raw_proofs: vec![],
             mappings: vec![crate::domain::source_import::BlockMapping {
                 source_index: 0,
@@ -3354,5 +3355,187 @@ fn startup_connection_origin_survives_same_endpoint_activation_and_pause() {
         e.shutdown();
         drop(e);
         std::fs::remove_dir_all(p).unwrap();
+    }
+}
+
+#[test]
+fn long_string_requires_both_segments_and_valid_header() {
+    let mut c = configuration();
+    c.points.truncate(1);
+    c.points[0].data_type = "STRING[254]".into();
+    let a = c.points[0].address.as_mut().unwrap();
+    a.offset = 0;
+    a.bit = None;
+    for (size, header, expected) in [
+        (256, 254, "good"),
+        (200, 254, "bad_read"),
+        (256, 253, "bad_decode"),
+    ] {
+        let mut f: FixtureSet = serde_json::from_str(include_str!(
+            "../../../tests/fixtures/local-acquisition/transport.json"
+        ))
+        .unwrap();
+        let mut bytes = vec![b'A'; size];
+        bytes[0] = header;
+        bytes[1] = 254;
+        f.endpoints
+            .get_mut(&c.plcs[0].endpoint())
+            .unwrap()
+            .dbs
+            .insert(1, bytes);
+        let mut t = crate::infrastructure::local_fixture::FixtureTransport::new(Arc::new(f));
+        t.connect(&c.plcs[0]).unwrap();
+        let cycle =
+            local_scheduler::collect(&c, &c.plcs[0], &c.groups[0], "synthetic", &mut t, "fixture")
+                .unwrap();
+        assert_eq!(
+            cycle.reads.iter().map(|r| r.size).collect::<Vec<_>>(),
+            [200, 56]
+        );
+        let fact = &cycle.points[&1][&c.points[0].id];
+        assert_eq!(fact.quality, expected);
+        assert_eq!(
+            fact.value,
+            if expected == "good" {
+                json!("A".repeat(254))
+            } else {
+                Value::Null
+            }
+        );
+    }
+}
+
+#[test]
+fn v2_group_read_and_encoding_limits() {
+    let mut c = configuration();
+    let g = c.groups[0].clone();
+    let p = c.points[0].clone();
+    let over = |c: &Configuration, code: &str, target: &str| {
+        validate_for_runtime(c, 4)
+            .iter()
+            .any(|i| i.code == code && i.path == target)
+    };
+    for (count, width, step, rejected) in [
+        (32, 200, 200, false),
+        (33, 200, 200, true),
+        (32, 1, 2, false),
+        (33, 1, 2, true),
+    ] {
+        c.points = (0..count)
+            .map(|n| {
+                let mut row = p.clone();
+                row.id = id();
+                row.data_type = if width == 1 {
+                    "BYTE".into()
+                } else {
+                    "STRING[198]".into()
+                };
+                row.address.as_mut().unwrap().offset = n * step;
+                row
+            })
+            .collect();
+        assert_eq!(segments(&c, &g).unwrap().len(), count as usize);
+        assert_eq!(over(&c, "read_budget", &g.id), rejected);
+        if count == 32 && width == 200 {
+            let mut extra = c.points[0].clone();
+            extra.id = id();
+            extra.data_type = "BYTE".into();
+            extra.address.as_mut().unwrap().offset = 6400;
+            c.points.push(extra);
+            assert_eq!(
+                segments(&c, &g)
+                    .unwrap()
+                    .iter()
+                    .map(|s| s.size)
+                    .sum::<u32>(),
+                6401
+            );
+            assert!(over(&c, "read_budget", &g.id));
+        }
+    }
+    // 设置合成定义的序列化长度，估算由每个定义的两份副本组成，最小增长为 2 字节。
+    for (limit, target) in [(2 * 1024 * 1024, &p.db_id), (4 * 1024 * 1024, &g.id)] {
+        let mut row = p.clone();
+        row.comment.clear();
+        let base = 8192 + 1024 + 2 * serde_json::to_vec(&row).unwrap().len();
+        row.comment = "a".repeat((limit - base) / 2);
+        c.points = vec![row];
+        assert!(!over(&c, "encoding_budget", target));
+        c.points[0].comment.push('a');
+        assert!(over(&c, "encoding_budget", target));
+    }
+}
+
+#[cfg(all(feature = "rust-snap7-driver", not(feature = "local-validation")))]
+#[test]
+fn owned_loopback_long_string_segments() {
+    use crate::infrastructure::managed_s7::ManagedS7;
+    use rust_snap7::{AreaCode, InternalParam as P, InternalParamValue as V, S7Server};
+    use std::net::TcpListener;
+    let mut c = configuration();
+    c.points.truncate(1);
+    c.points[0].data_type = "STRING[254]".into();
+    c.dbs[0].length = 256;
+    let a = c.points[0].address.as_mut().unwrap();
+    a.offset = 0;
+    a.bit = None;
+    for (size, header, quality) in [
+        (256, 254, "good"),
+        (200, 254, "bad_read"),
+        (256, 253, "bad_decode"),
+    ] {
+        let socket = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let port = socket.local_addr().unwrap().port();
+        let mut bytes = vec![b'A'; size];
+        bytes[0] = header;
+        bytes[1] = 254;
+        bytes[200..].fill(b'B');
+        let server = S7Server::create();
+        server
+            .register_area(AreaCode::S7AreaDB, 1, &mut bytes)
+            .unwrap();
+        server.set_param(P::LocalPort, V::U16(port)).unwrap();
+        drop(socket);
+        server.start_to("127.0.0.1").unwrap();
+        let plc = &mut c.plcs[0];
+        plc.host = "127.0.0.1".into();
+        plc.port = port;
+        let mut transport = ManagedS7::new();
+        transport.connect(plc).unwrap();
+        let cycle = local_scheduler::collect(
+            &c,
+            &c.plcs[0],
+            &c.groups[0],
+            "synthetic",
+            &mut transport,
+            "loopback",
+        )
+        .unwrap();
+        transport.disconnect();
+        server.stop().unwrap();
+        let fact = &cycle.points[&1][&c.points[0].id];
+        assert_eq!(
+            cycle
+                .reads
+                .iter()
+                .map(|r| (r.start, r.size))
+                .collect::<Vec<_>>(),
+            [(0, 200), (200, 56)]
+        );
+        assert_eq!(cycle.reads[0].quality, "good");
+        assert_eq!(
+            cycle.reads[1].quality,
+            if size == 200 { "bad_read" } else { "good" }
+        );
+        assert_eq!(fact.quality, quality);
+        assert_eq!(
+            fact.value,
+            if quality == "good" {
+                json!("A".repeat(198) + &"B".repeat(56))
+            } else {
+                Value::Null
+            }
+        );
+        println!("127.0.0.1:{port} 200+56 {quality}");
     }
 }

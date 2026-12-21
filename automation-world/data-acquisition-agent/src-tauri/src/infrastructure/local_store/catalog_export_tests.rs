@@ -479,3 +479,91 @@ fn manual_point_lreal_blocks_catalog_json_instead_of_being_omitted() {
         .any(|issue| issue["code"] == "catalog_type_invalid" && issue["pointId"] == manual.id));
     e.shutdown();
 }
+
+#[test]
+#[ignore = "requires the paired DS synthetic778 export under the isolated exchange directory"]
+fn synthetic778_catalog_roundtrip() {
+    use crate::domain::local_configuration::{id, Group};
+    use crate::services::catalog_import::{CatalogConfirmation, CatalogRequest};
+    // DEV 与独立复验均使用同级 daa/、exchange/，不跟随越界或跨候选的链接。
+    let task = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(3)
+        .unwrap()
+        .join(".local/ARCH-PLC-003");
+    let root = std::env::temp_dir();
+    assert!(root.starts_with(&task) && root.ends_with("daa") && root.is_dir());
+    assert_eq!(root.canonicalize().unwrap(), root);
+    let input_path = root.parent().unwrap().join("exchange/ds778.json");
+    assert_eq!(input_path.canonicalize().unwrap(), input_path);
+    let bytes = std::fs::read(input_path).unwrap();
+    let (source, _, _) = crate::domain::plc_catalog::parse(&bytes).unwrap();
+    assert_eq!(source.plc.connection.host, "127.0.0.1");
+    let db = &source.dbs[0];
+    assert_eq!((db.number, db.points.len(), db.size_bytes), (71, 778, 4564));
+    let e = engine(&profile("catalog778"));
+    let input = CatalogRequest {
+        bytes,
+        filename: "ds778.json".into(),
+        expected_etag: e.configuration().unwrap().etag,
+        target: None,
+        as_new_local_instance: false,
+    };
+    let preview = e.preview_catalog(input.clone()).unwrap();
+    let mut v = e
+        .confirm_catalog(CatalogConfirmation {
+            input,
+            preview_token: preview.preview_token,
+        })
+        .unwrap();
+    assert!(v.draft.points.iter().all(|p| !p.enabled));
+    let plc = v.draft.plcs[0].id.clone();
+    let group = id();
+    v.draft.groups.push(Group {
+        id: group.clone(),
+        name: "Synthetic".into(),
+        plc_id: plc.clone(),
+        enabled: true,
+        interval_ms: 1000,
+    });
+    for p in &mut v.draft.points {
+        if p.source_path.starts_with("units[-2].") {
+            p.enabled = true;
+            p.group_id = Some(group.clone());
+        }
+    }
+    assert_eq!(v.draft.points.iter().filter(|p| p.enabled).count(), 77);
+    let saved = e.save(v.draft, v.etag).unwrap();
+    assert!(saved.issues.is_empty(), "{:?}", saved.issues);
+    let preview = e
+        .catalog_export_preview(PreviewRequest {
+            state: "saved_draft".into(),
+            plc_ids: vec![plc.clone()],
+            filenames: [(plc, "daa778.json".into())].into_iter().collect(),
+        })
+        .unwrap();
+    let token = preview["token"].as_str().unwrap();
+    // 复跑写独立目录，已交给其他应用的版本保持原样。
+    let output = if root.join("daa778.json").symlink_metadata().is_ok() {
+        profile("exchange778")
+    } else {
+        root
+    };
+    e.catalog_export_directory(token, &output).unwrap();
+    let result = e
+        .catalog_export_commit(CommitRequest {
+            token: token.into(),
+            confirm_targets: true,
+        })
+        .unwrap();
+    assert_eq!(result["rows"][0]["result"], "written");
+    let bytes = std::fs::read(output.join("daa778.json")).unwrap();
+    let (out, _, _) = crate::domain::plc_catalog::parse(&bytes).unwrap();
+    assert_eq!(json!(out.origin), json!(source.origin));
+    assert_eq!(json!(out.dbs[0].points), json!(db.points));
+    assert_eq!(
+        (&out.dbs[0].id, out.dbs[0].size_bytes),
+        (&db.id, db.size_bytes)
+    );
+    e.shutdown();
+}

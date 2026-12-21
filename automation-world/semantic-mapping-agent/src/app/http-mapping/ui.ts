@@ -97,6 +97,7 @@ function scalarType(value: unknown): CollectionFactDataType | undefined {
 }
 
 const acquisitionTypes: Record<string, CollectionFactDataType> = {
+  BYTE: "integer", USINT: "integer", UINT: "integer", UDINT: "integer", CHAR: "string",
   BOOL: "boolean", INT: "integer", DINT: "integer", WORD: "integer", DWORD: "integer",
   REAL: "number", LREAL: "number", STRING: "string",
 };
@@ -111,7 +112,7 @@ export function responsePointCandidates(response: unknown, responsePath: string,
     const path = responsePath === "/data" ? arrayPath : `/data${arrayPath}`;
     const points = pointerValue(body, path);
     if (Array.isArray(points)) {
-      return points.slice(0, 500).flatMap((point: Record<string, unknown> | null) => {
+      return points.flatMap((point: Record<string, unknown> | null) => {
         const id = point?.pointId;
         const value = point?.value;
         const dataType = acquisitionTypes[String(point?.dataType).toUpperCase()] ?? scalarType(value);

@@ -63,6 +63,7 @@ pub(super) fn req(c: &Configuration, etag: &str, docs: &[(&str, &str)]) -> Impor
         })
         .collect();
     let mut r = ImportRequest {
+        v2_type_sources: None,
         raw_proofs: sources
             .iter()
             .map(|s| RawProof {
@@ -457,6 +458,8 @@ fn old_v1_raw_decode_history_receipt_and_unselected_protected() {
             name: "Forged".into(),
         },
         lineage_id: id(),
+        reserved_length: None,
+        v2_types: None,
         udt_source_ids: vec![],
     });
     assert!(e.save(forged, v.etag.clone()).is_err());
@@ -892,4 +895,223 @@ fn manual_batch_preserves_mixed_points_when_imported_layout_is_confirmed_again()
         .any(|issue| issue.code == "manual_point_overlap"));
     assert_eq!(e.configuration().unwrap().draft, v.draft);
     e.shutdown();
+}
+
+#[test]
+fn v2_unassigned_reload_renumber_and_budgets() {
+    let root = profile("v2");
+    let e = engine(&root);
+    let v = e.configuration().unwrap();
+    let mut c = v.draft;
+    c.plcs = vec![plc(1)];
+    let v = e.save(c, v.etag).unwrap();
+    let docs = [("s.db",include_str!("../../../../../shared/tia-import-core/fixtures/synthetic778.db")),("small.db","DATA_BLOCK Small { S7_Optimized_Access := 'FALSE' } VAR x: INT; END_VAR BEGIN END_DATA_BLOCK")];
+    let mut r = req(&v.draft, &v.etag, &docs);
+    r.v2_type_sources = Some(BTreeMap::new());
+    for m in &mut r.mappings {
+        m.db_number = None;
+    }
+    let saved = confirm(&e, r.clone());
+    assert_eq!(saved.configuration.points.len(), 779);
+    assert_eq!(saved.configuration.dbs[0].length, 4564);
+    let expected = include_str!("../../../../../shared/tia-import-core/fixtures/synthetic778.tsv");
+    assert_eq!(expected.lines().count(), 778);
+    for (p, line) in saved.configuration.points.iter().zip(expected.lines()) {
+        let fields: Vec<_> = line.split('\t').collect();
+        let a = p.address.as_ref().unwrap();
+        assert!(!a.confirmed && a.reason.is_empty());
+        assert_eq!(
+            (&*p.source_path, &*p.data_type, a.offset, a.bit),
+            (
+                fields[0],
+                fields[1],
+                fields[2].parse().unwrap(),
+                fields[3].parse().ok()
+            )
+        );
+    }
+    assert!(saved
+        .configuration
+        .dbs
+        .iter()
+        .all(|d| json!(d)["number"].is_null()));
+    assert_eq!(
+        saved
+            .readiness
+            .iter()
+            .filter(|i| i.code == "db_number_required")
+            .count(),
+        2
+    );
+    e.shutdown();
+    drop(e);
+    let e = engine(&root);
+    let v = e.configuration().unwrap();
+    assert_eq!(saved.configuration, v.draft);
+    r.expected_etag = v.etag;
+    for (i, m) in r.mappings.iter_mut().enumerate() {
+        m.target_id = Some(v.draft.dbs[i].id.clone());
+        m.db_number = Some(72);
+    }
+    assert!(!e.import_selected(r.clone()).unwrap().can_confirm);
+    r.mappings[1].db_number = Some(73);
+    let numbered = confirm(&e, r.clone());
+    assert_eq!(numbered.configuration.points[0].id, v.draft.points[0].id);
+    let db = &numbered.configuration.dbs[0];
+    assert_eq!(
+        plc_layout::preview(&numbered.configuration, &db.id)
+            .err()
+            .unwrap(),
+        "layout_review_required"
+    );
+    r.expected_etag = numbered.etag;
+    assert!(e.import_selected(r.clone()).unwrap().unchanged);
+    r.mappings[0].db_number = Some(74);
+    let mut c = confirm(&e, r).configuration;
+    assert_eq!(c.dbs[0].id, db.id);
+    assert!(c.points.iter().any(|p| p.name.starts_with("DB74_")));
+    e.shutdown();
+    let g = Group {
+        id: id(),
+        plc_id: c.plcs[0].id.clone(),
+        name: "G".into(),
+        enabled: true,
+        interval_ms: 1000,
+    };
+    c.groups.push(g.clone());
+    for n in [512, 513, 778] {
+        for (i, p) in c.points.iter_mut().take(n).enumerate() {
+            // 模拟逐个核对后的启用集，原草稿仍保持未确认。
+            let a = p.address.as_mut().unwrap();
+            a.origin = "manual".into();
+            a.reason = "synthetic TSV".into();
+            a.confirmed = true;
+            if p.name.is_empty() {
+                p.name = format!("Manual_{i}");
+                p.name_mode = Some(crate::domain::point_naming::NameMode::Manual);
+            }
+            p.enabled = true;
+            p.group_id = Some(g.id.clone());
+        }
+        if n == 512 {
+            let issues = validate_for_runtime(&c, 4);
+            assert!(issues.is_empty(), "{:?}", issues);
+        }
+        assert_eq!(
+            validate_for_runtime(&c, 4)
+                .iter()
+                .any(|i| i.code == "db_point_limits"),
+            n > 512
+        );
+    }
+}
+
+#[test]
+fn v2_dependency_choice_and_manual_extension() {
+    let e = engine(&profile("v2-choice"));
+    let v = e.configuration().unwrap();
+    let mut c = v.draft;
+    c.plcs = vec![plc(1)];
+    let v = e.save(c, v.etag).unwrap();
+    let mut r=req(&v.draft,&v.etag,&[
+    ("one.db","DATA_BLOCK One { S7_Optimized_Access := 'FALSE' } VAR x: Item; END_VAR BEGIN END_DATA_BLOCK"),
+    ("first.udt","TYPE Item STRUCT a: REAL; END_STRUCT; END_TYPE"),
+    ("second.udt","TYPE Item STRUCT a: BOOL; END_STRUCT; END_TYPE")
+ ]);
+    r.v2_type_sources = Some(BTreeMap::new());
+    r.mappings[0].db_number = None;
+    assert!(!e.import_selected(r.clone()).unwrap().can_confirm);
+    r.v2_type_sources.as_mut().unwrap().insert("item".into(), 2);
+    let saved = confirm(&e, r);
+    let c = saved.configuration;
+    assert_eq!(c.points[0].data_type, "BOOL");
+    assert_eq!(c.dbs[0].length, 2);
+    tia_source::verify_db(&c, &c.dbs[0]).unwrap();
+    let rows = |items: &[(&str, u32)]| {
+        items
+            .iter()
+            .map(|(t, offset)| ManualPointRow {
+                name: format!("Point_{offset}"),
+                data_type: t.to_string(),
+                byte_offset: *offset,
+                bit_offset: None,
+            })
+            .collect()
+    };
+    let db = c.dbs[0].id.clone();
+    let v = e
+        .add_manual_points(
+            db.clone(),
+            rows(&[("INT", 2), ("REAL", 4), ("STRING[10]", 8)]),
+            saved.etag,
+        )
+        .unwrap();
+    assert_eq!(v.draft.dbs[0].length, 20);
+    let v = e
+        .add_manual_points(db.clone(), rows(&[("REAL", 100)]), v.etag)
+        .unwrap();
+    assert_eq!(v.draft.dbs[0].length, 104);
+    let mut reserved = v.draft;
+    reserved.dbs[0].length = 128;
+    let v = e.save(reserved, v.etag).unwrap();
+    assert!(e
+        .add_manual_points(db.clone(), rows(&[("REAL", 126)]), v.etag.clone())
+        .is_err());
+    assert!(e
+        .add_manual_points(db, rows(&[("REAL", 65533)]), v.etag)
+        .is_err());
+    e.shutdown();
+}
+
+#[test]
+fn v2_single_and_split_778_are_equivalent() {
+    let combined = include_str!("../../../../../shared/tia-import-core/fixtures/synthetic778.db");
+    let (types, db) = combined.split_at(combined.find("DATA_BLOCK").unwrap());
+    let run = |docs: &[(&str, &str)]| {
+        let root = profile("v2-packaging");
+        let e = engine(&root);
+        let v = e.configuration().unwrap();
+        let mut c = v.draft;
+        c.plcs.push(plc(1));
+        let v = e.save(c, v.etag).unwrap();
+        let mut r = req(&v.draft, &v.etag, docs);
+        r.v2_type_sources = Some(BTreeMap::new());
+        r.stage = Some("identify".into());
+        r.mappings.clear();
+        let found = e.identify_sources(&r).unwrap();
+        assert_eq!((found.db_count, found.udt_count), (1, 3));
+        let block = found
+            .blocks
+            .into_iter()
+            .find(|b| b.block_key.kind == "DATA_BLOCK")
+            .unwrap();
+        assert_eq!(block.leaf_count, 778);
+        r.mappings.push(BlockMapping {
+            selected: true,
+            source_index: block.source_index,
+            block_key: block.block_key,
+            db_number: None,
+            target_id: None,
+        });
+        r.stage = Some("preview".into());
+        let c = confirm(&e, r).configuration;
+        assert_eq!(
+            (c.points.len(), c.dbs[0].length, c.sources.len()),
+            (778, 4564, docs.len())
+        );
+        e.shutdown();
+        drop(e);
+        let e = engine(&root);
+        let saved = e.configuration().unwrap().draft;
+        assert_eq!(saved, c);
+        tia_source::verify_db(&saved, &saved.dbs[0]).unwrap();
+        e.shutdown();
+        c.points
+            .into_iter()
+            .map(|p| (p.source_path, p.data_type, p.address.unwrap()))
+            .collect::<Vec<_>>()
+    };
+    let one = run(&[("combined.db", combined)]);
+    assert_eq!(one, run(&[("block.db", db), ("types.udt", types)]));
+    assert_eq!(one, run(&[("types.udt", types), ("block.db", db)]));
 }
