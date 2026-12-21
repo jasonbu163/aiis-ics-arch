@@ -1,0 +1,462 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "PLC Facts v3",
+    "version": "3"
+  },
+  "paths": {
+    "/api/v1/integration/plc-facts/v3/capabilities": {
+      "get": {
+        "tags": [
+          "Acquisition - Data - Integration"
+        ],
+        "summary": "Capabilities",
+        "operationId": "plc_facts_v3_capabilities",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilitiesOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PLC facts v3 failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PLC facts v3 failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/plc-facts/v3/samples": {
+      "post": {
+        "tags": [
+          "Acquisition - Data - Integration"
+        ],
+        "summary": "Create Sample V3",
+        "operationId": "plc_facts_v3_sample",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SampleV3In"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptV3Out"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "PLC facts v3 failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PLC facts v3 failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureOut"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "PLC facts v3 failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureOut"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "PLC facts v3 failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureOut"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "PLC facts v3 failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PLC facts v3 failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PLC facts v3 failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FailureOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CapabilitiesData": {
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "const": "plc-facts/v3",
+            "title": "Contractversion"
+          },
+          "maxPoints": {
+            "type": "integer",
+            "const": 1024,
+            "title": "Maxpoints"
+          },
+          "maxBodyBytes": {
+            "type": "integer",
+            "const": 1048576,
+            "title": "Maxbodybytes"
+          },
+          "samplePath": {
+            "type": "string",
+            "const": "/api/v1/integration/plc-facts/v3/samples",
+            "title": "Samplepath"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contractVersion",
+          "maxPoints",
+          "maxBodyBytes",
+          "samplePath"
+        ],
+        "title": "CapabilitiesData"
+      },
+      "CapabilitiesOut": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 200,
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "const": "success",
+            "title": "Message"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CapabilitiesData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "CapabilitiesOut"
+      },
+      "FailureOut": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          },
+          "errorCode": {
+            "type": "string",
+            "title": "Errorcode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "errorCode"
+        ],
+        "title": "FailureOut"
+      },
+      "PointV2In": {
+        "properties": {
+          "pointId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Pointid",
+            "x-utf8-max-bytes": 128
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Name",
+            "default": "",
+            "x-utf8-max-bytes": 100
+          },
+          "dataType": {
+            "type": "string",
+            "pattern": "^(?:BOOL|BYTE|USINT|INT|UINT|WORD|DINT|UDINT|DWORD|REAL|LREAL|CHAR|STRING\\[(?:[1-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-4])\\])$",
+            "title": "Datatype"
+          },
+          "value": {
+            "title": "Value"
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "good",
+              "bad"
+            ],
+            "title": "Quality"
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,6})?\\+08:00$",
+            "title": "Observedat"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "x-utf8-max-bytes": 128
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pointId",
+          "dataType",
+          "value",
+          "quality",
+          "observedAt"
+        ],
+        "title": "PointV2In"
+      },
+      "ReceiptV3Data": {
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "const": "plc-facts/v3",
+            "title": "Contractversion"
+          },
+          "instanceId": {
+            "type": "string",
+            "title": "Instanceid"
+          },
+          "sampleId": {
+            "type": "string",
+            "title": "Sampleid"
+          },
+          "status": {
+            "type": "string",
+            "const": "committed",
+            "title": "Status"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "duplicate"
+            ],
+            "title": "Outcome"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contractVersion",
+          "instanceId",
+          "sampleId",
+          "status",
+          "outcome"
+        ],
+        "title": "ReceiptV3Data"
+      },
+      "ReceiptV3Out": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "const": 200,
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "const": "success",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ReceiptV3Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "ReceiptV3Out"
+      },
+      "SampleV3In": {
+        "properties": {
+          "contractVersion": {
+            "type": "string",
+            "const": "plc-facts/v3",
+            "title": "Contractversion"
+          },
+          "instanceId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Instanceid",
+            "x-utf8-max-bytes": 128
+          },
+          "sampleId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Sampleid",
+            "x-utf8-max-bytes": 128
+          },
+          "plcId": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Plcid",
+            "x-utf8-max-bytes": 128
+          },
+          "dbNumber": {
+            "type": "integer",
+            "maximum": 65535.0,
+            "minimum": 1.0,
+            "title": "Dbnumber"
+          },
+          "groupId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1,
+                "x-utf8-max-bytes": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Groupid"
+          },
+          "configRevision": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1,
+                "x-utf8-max-bytes": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Configrevision"
+          },
+          "sourceGeneration": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Sourcegeneration",
+            "x-utf8-max-bytes": 128
+          },
+          "sourceSeq": {
+            "type": "string",
+            "maxLength": 19,
+            "pattern": "^[1-9][0-9]*$",
+            "title": "Sourceseq"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/PointV2In"
+            },
+            "type": "array",
+            "maxItems": 1024,
+            "minItems": 1,
+            "title": "Points"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "contractVersion",
+          "instanceId",
+          "sampleId",
+          "plcId",
+          "dbNumber",
+          "sourceGeneration",
+          "sourceSeq",
+          "points"
+        ],
+        "title": "SampleV3In"
+      }
+    }
+  }
+}

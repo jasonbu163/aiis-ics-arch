@@ -9,24 +9,32 @@ from starlette.responses import JSONResponse, Response
 
 from common.log import log_event
 from database import get_db_session
-from ..consumption_domain import ConsumerError
+from ..consumption_domain import (
+    ConsumerError, CONSUMER_ID_HEADER, DELIVERY_ID_HEADER, LEASE_ID_HEADER, LEASE_GENERATION_HEADER,
+)
+from ..schemas.v2 import CapabilitiesOut, ReceiptV3Out, SampleV3In
 from ..services import async_v2 as service
 from ..schemas.v2 import DetailOut, FailureOut, HistoryOut, LatestBrowseOut, LatestOut, OptionsOut, ReceiptOut, SampleV2In
 from ..v2_config import get_profile
-from ..v2_domain import MAX_BODY, V2Error, identifier, json_bytes, parse_sample, parse_time
+from ..v2_domain import MAX_BODY, MAX_BODY_V3, V2Error, V3ErrorCode, identifier, json_bytes, parse_sample, parse_time
 
 
 class V2Route(APIRoute):
     def get_route_handler(self):
         handler = super().get_route_handler()
+        v3 = self.operation_id.startswith('plc_facts_v3_')
+
         async def wrapped(request):
             request.state.plc_facts_v2 = {}
             try:
                 validate_query(request)
                 if request.method == 'POST':
                     profile = get_profile()
-                    raw = await body_bytes(request)
-                    sample, document, digest = parse_sample(raw)
+                    raw = await body_bytes(request, MAX_BODY_V3 if v3 else MAX_BODY)
+                    if v3 and any(name in request.headers for name in (
+                            CONSUMER_ID_HEADER, DELIVERY_ID_HEADER, LEASE_ID_HEADER, LEASE_GENERATION_HEADER)):
+                        raise V2Error('invalid_request', 422)
+                    sample, document, digest = parse_sample(raw, v3=v3)
                     request._body = raw
                     request._json = document
                     request.state.plc_facts_v2.update(profile=profile, sample=sample, document=document, digest=digest)
@@ -41,7 +49,9 @@ class V2Route(APIRoute):
                 status = 503
                 code = ('plc_facts_v2.commit_outcome_unknown'
                         if request.state.plc_facts_v2.get('commit_attempted') else 'plc_facts_v2.not_ready')
-            emit('plc_facts_v2_request_rejected', status=status, error_code=code)
+            if v3:
+                code = V3ErrorCode('plc_facts.v3.' + code.split('.')[-1]).value.replace('.v3.', '_v3.')
+            emit('plc_facts_v3_request_rejected' if v3 else 'plc_facts_v2_request_rejected', status=status, error_code=code)
             return JSONResponse(status_code=status, content={'code': status, 'message': code, 'data': None, 'errorCode': code},
                                 headers={'WWW-Authenticate': 'Bearer'} if status == 401 else None)
         return wrapped
@@ -73,7 +83,7 @@ def emit(event, **fields):
         pass
 
 
-async def body_bytes(request):
+async def body_bytes(request, limit=MAX_BODY):
     media = request.headers.get('content-type', '').split(';')
     if media[0].strip().lower() != 'application/json' or request.headers.get('content-encoding', 'identity').lower() != 'identity':
         raise V2Error('media_type', 415)
@@ -83,7 +93,7 @@ async def body_bytes(request):
             raise V2Error('media_type', 415)
     result = bytearray()
     async for chunk in request.stream():
-        if len(result) + len(chunk) > MAX_BODY:
+        if len(result) + len(chunk) > limit:
             raise V2Error('payload_too_large', 413)
         result.extend(chunk)
     return bytes(result)
@@ -91,14 +101,39 @@ async def body_bytes(request):
 
 @router.post("/integration/plc-facts/samples", tags=["Acquisition - Data - Integration"], operation_id='plc_facts_v2_sample', response_model=ReceiptOut, responses=ERROR_RESPONSES)
 async def create_sample(request: Request, body: SampleV2In):
+    return await submit(request, body)
+
+
+@router.get('/integration/plc-facts/v3/capabilities', tags=['Acquisition - Data - Integration'],
+            operation_id='plc_facts_v3_capabilities', response_model=CapabilitiesOut,
+            responses={status: {'model': FailureOut, 'description': 'PLC facts v3 failure'} for status in (422, 503)})
+async def capabilities():
+    profile = get_profile()
+    db = await get_db_session()
+    try:
+        return success(await service.capabilities(db, profile))
+    finally:
+        await db.close()
+
+
+@router.post('/integration/plc-facts/v3/samples', tags=['Acquisition - Data - Integration'],
+             operation_id='plc_facts_v3_sample', response_model=ReceiptV3Out,
+             responses={status: {'model': FailureOut, 'description': 'PLC facts v3 failure'}
+                        for status in ERROR_RESPONSES})
+async def create_sample_v3(request: Request, body: SampleV3In):
+    return await submit(request, body)
+
+
+async def submit(request, body):
     from .consumption import target_headers
 
     boundary = request.state.plc_facts_v2
-    boundary['target_write'] = target_headers(request)
+    if body.contract_version == 'plc-facts/v2':
+        boundary['target_write'] = target_headers(request)
     db = await get_db_session()
     try:
         result = await service.write_sample(db, boundary['profile'], body, boundary['document'], boundary['digest'], boundary)
-        emit('plc_facts_v2_sample_committed', instance_id=body.instance_id, sample_id=body.sample_id,
+        emit('plc_facts_v3_sample_committed' if isinstance(body, SampleV3In) else 'plc_facts_v2_sample_committed', instance_id=body.instance_id, sample_id=body.sample_id,
              outcome=result['data']['outcome'])
         return result
     finally:
@@ -170,14 +205,14 @@ async def history(start: str | None = Query(None, alias='from'), end: str | None
         await db.close()
 
 
-@router.get("/acquisition-data/history/{id}", tags=["Acquisition - Data"], operation_id='plc_facts_v2_history_detail', response_model=DetailOut, responses=HISTORY_RESPONSES, response_model_exclude_unset=True)
-async def detail(id: str):
+@router.get("/acquisition-data/history/{id}", tags=["Acquisition - Data"], operation_id='plc_facts_v2_history_detail', response_model=DetailOut, responses={**HISTORY_RESPONSES, 409: ERROR_RESPONSES[409]}, response_model_exclude_unset=True)
+async def detail(id: str, full_sample: Literal['true', 'false'] = Query('false', alias='fullSample')):
     if not id.isascii() or not id.isdigit() or id.startswith('0') or len(id) > 19 or int(id) > 9223372036854775807:
         raise V2Error('not_found', 404)
     profile = get_profile()
     db = await get_db_session()
     try:
-        return Response(json_bytes(success(await service.detail(db, profile, int(id)))),
+        return Response(json_bytes(success(await service.detail(db, profile, int(id), full_sample == 'true'))),
                         media_type='application/json')
     finally:
         await db.close()

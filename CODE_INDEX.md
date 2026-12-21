@@ -6,7 +6,7 @@ source topology or important entrypoints change.
 ## Root
 
 - `platform-world/backend-python/` — FastAPI, SQLAlchemy, Alembic and Core module registry.
-- `platform-world/backend-csharp/` — independent C# Plan learning slice; three direct-MySQL APIs, no login; [local source index](platform-world/backend-csharp/CODE_INDEX.md).
+- `platform-world/backend-csharp/` — independent C# Plan learning slice; three direct-MySQL APIs, no login; [Development profile](platform-world/backend-csharp/Properties/launchSettings.json); [local source index](platform-world/backend-csharp/CODE_INDEX.md).
 - `platform-world/frontend-javascript/` — JavaScript Core web shell, route/locale discovery and system UI.
 - `automation-world/field-flow-studio/` — Tauri workflow editor, versioning, selected-node tests and JSON exchange, with legacy CA compatibility entries.
 - `automation-world/field-flow-{rust,python,csharp}/` — independent runtime projects. [C++](automation-world/field-flow-cpp/README.md) is planned.

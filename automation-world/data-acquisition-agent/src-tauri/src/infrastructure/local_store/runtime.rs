@@ -85,6 +85,25 @@ impl Stores {
         if sorted != actual || actual.is_empty() {
             return Err("cycle_membership".into());
         }
+        // 同一组内点集合相同也可能被放错 DB。按不可变配置校验定义与归属。
+        if version == 4 {
+            let by_id: std::collections::BTreeMap<_, _> =
+                c.points.iter().map(|p| (&p.id, p)).collect();
+            for (number, facts) in &input.points {
+                let db = c
+                    .dbs
+                    .iter()
+                    .find(|d| d.plc_id == input.plc_id && d.number == *number)
+                    .ok_or("cycle_membership")?;
+                if facts.is_empty()
+                    || facts.iter().any(|(id, fact)| {
+                        fact.definition.db_id != db.id || by_id.get(id) != Some(&&fact.definition)
+                    })
+                {
+                    return Err("cycle_membership".into());
+                }
+            }
+        }
         let tx = self
             .runtime
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
@@ -346,13 +365,17 @@ impl Stores {
             }
         }
         let upload = if version == 4 {
-            self.runtime.query_row("SELECT state,attempt,last_error,body_sha,origin,dispatched_at,acknowledged_at,receipt_sha,instance_id,plc_id,source_generation FROM sample_uploads WHERE sample_id=?1", [id], |r| Ok(json!({"protocol":"plc-facts/v2","state":r.get::<_,String>(0)?,"attempt":r.get::<_,u32>(1)?,"lastError":r.get::<_,Option<String>>(2)?,"bodySha256":r.get::<_,Option<String>>(3)?,"origin":r.get::<_,Option<String>>(4)?,"dispatchedAt":r.get::<_,Option<String>>(5)?,"acknowledgedAt":r.get::<_,Option<String>>(6)?,"receiptSha256":r.get::<_,Option<String>>(7)?,"instanceId":r.get::<_,String>(8)?,"plcId":r.get::<_,String>(9)?,"sourceGeneration":r.get::<_,String>(10)?}))).optional().map_err(sql_error)?
+            self.runtime.query_row("SELECT state,attempt,last_error,body_sha,origin,dispatched_at,acknowledged_at,receipt_sha,instance_id,plc_id,source_generation,contract FROM sample_uploads WHERE sample_id=?1", [id], |r| Ok(json!({"protocol":r.get::<_,String>(11)?,"state":r.get::<_,String>(0)?,"attempt":r.get::<_,u32>(1)?,"lastError":r.get::<_,Option<String>>(2)?,"bodySha256":r.get::<_,Option<String>>(3)?,"origin":r.get::<_,Option<String>>(4)?,"dispatchedAt":r.get::<_,Option<String>>(5)?,"acknowledgedAt":r.get::<_,Option<String>>(6)?,"receiptSha256":r.get::<_,Option<String>>(7)?,"instanceId":r.get::<_,String>(8)?,"plcId":r.get::<_,String>(9)?,"sourceGeneration":r.get::<_,String>(10)?}))).optional().map_err(sql_error)?
         } else {
             None
         };
         let mut detail = json!({"schemaVersion":1,"payload":raw,"sha256":hash,"manifest":manifest,"manifestSha256":mhash,"context":chunk,"contextOffset":context_offset,"contextNextOffset":next,"contextBytes":context_bytes,"contextSha256":chash,"deliveryState":state,"deliveries":self.sample_deliveries(id)?,"sampleUpload":upload});
         if !real_display_values.is_empty() {
             detail["realDisplayValues"] = json!(real_display_values);
+        }
+        // 再以实际 IPC JSON 计数，包含内嵌 JSON 的二次转义和投递记录。
+        if version == 4 && encode(&detail)?.len() > detail_budget {
+            return Err("query_limits".into());
         }
         Ok(detail)
     }

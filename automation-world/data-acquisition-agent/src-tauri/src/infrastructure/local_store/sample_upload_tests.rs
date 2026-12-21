@@ -7,6 +7,7 @@ use serde_json::json;
 fn fixture(id: &str, plc: &str) -> Frozen {
     let body = json!({"contractVersion":"plc-facts/v2","instanceId":"instance","sampleId":id,"plcId":plc,"dbNumber":1,"sourceGeneration":"generation","sourceSeq":"1","groupId":"group","configRevision":"revision","points":[]}).to_string();
     Frozen {
+        contract: "plc-facts/v2".into(),
         sample_id: id.into(),
         instance_id: "instance".into(),
         plc_id: plc.into(),
@@ -206,6 +207,7 @@ fn reporting_settings_are_atomic_and_sampling_preserves_each_start_binding() {
         s.sample(&local_sample).unwrap()["deliveryState"],
         "local_only"
     );
+    assert!(s.sample(&local_sample).unwrap()["sampleUpload"].is_null());
     let local_count = s
         .runtime
         .query_row::<u64, _, _>(
@@ -1307,6 +1309,7 @@ fn sealed_v4_reopen_preserves_unknown_and_retention_uses_only_v2_ack() {
         let context: Configuration = serde_json::from_str(&context).unwrap();
         let body = wire::build(&sample, &sha, &manifest, &context, &store.instance).unwrap();
         let f = Frozen {
+            contract: "plc-facts/v2".into(),
             sample_id: id,
             instance_id: store.instance.clone(),
             plc_id: sample.plc_id,
@@ -1716,6 +1719,7 @@ fn versioned_configuration_import_activation_and_two_db_collection() {
         deadline_ms: 5000,
     });
     c.groups.push(Group {
+        upload_contract: None,
         id: group_id.clone(),
         plc_id,
         name: "Large group".into(),
@@ -2121,6 +2125,11 @@ fn runtime2_and_3_keep_local_collection_and_refuse_v2_delivery() {
                 |row| row.get(0),
             )
             .unwrap();
+        let sid: String = store
+            .runtime
+            .query_row("SELECT id FROM samples LIMIT 1", [], |r| r.get(0))
+            .unwrap();
+        assert!(store.sample_chunk(&sid, 0).unwrap()["sampleUpload"].is_null());
         assert_eq!(count, 2);
         store.clean_exit().unwrap();
         drop(store);
@@ -2386,10 +2395,18 @@ fn lreal_tia_activation_snapshot_and_frozen_reporting() {
     };
     let profile = sealed_v4_fixture();
     let e = if native_port.is_some() {
-        crate::services::local_supervisor::LocalEngine::open(crate::config::local_bootstrap::Bootstrap {
-            mode: "local_sqlite".into(), profile: profile.clone(), read_allowed: true, validation: false,
-            migration: None, ignored_keys: vec![], fixture: None,
-        }).unwrap()
+        crate::services::local_supervisor::LocalEngine::open(
+            crate::config::local_bootstrap::Bootstrap {
+                mode: "local_sqlite".into(),
+                profile: profile.clone(),
+                read_allowed: true,
+                validation: false,
+                migration: None,
+                ignored_keys: vec![],
+                fixture: None,
+            },
+        )
+        .unwrap()
     } else {
         engine(&profile)
     };
@@ -2411,6 +2428,7 @@ fn lreal_tia_activation_snapshot_and_frozen_reporting() {
         deadline_ms: 5000,
     });
     draft.groups.push(Group {
+        upload_contract: None,
         id: group_id.clone(),
         plc_id: plc_id.clone(),
         name: "Group".into(),
@@ -2423,8 +2441,16 @@ fn lreal_tia_activation_snapshot_and_frozen_reporting() {
     let view = e.configuration().unwrap();
     let db = &view.draft.dbs[0];
     assert_eq!(db.number, 501);
-    let offsets = e.offsets_at(db.id.clone(), Some(view.etag.clone())).unwrap();
-    assert_eq!(offsets.iter().map(|row| row.proposed.offset).collect::<Vec<_>>(), [0, 2, 10]);
+    let offsets = e
+        .offsets_at(db.id.clone(), Some(view.etag.clone()))
+        .unwrap();
+    assert_eq!(
+        offsets
+            .iter()
+            .map(|row| row.proposed.offset)
+            .collect::<Vec<_>>(),
+        [0, 2, 10]
+    );
     assert_eq!(offsets[0].db_length, 14);
     e.confirm_offsets_at(
         db.id.clone(),
@@ -2434,7 +2460,13 @@ fn lreal_tia_activation_snapshot_and_frozen_reporting() {
     )
     .unwrap();
     let mut view = e.configuration().unwrap();
-    let lreal = view.draft.points.iter().find(|p| p.data_type == "LREAL").unwrap().clone();
+    let lreal = view
+        .draft
+        .points
+        .iter()
+        .find(|p| p.data_type == "LREAL")
+        .unwrap()
+        .clone();
     assert_eq!(lreal.address.as_ref().unwrap().offset, 2);
     for point in &mut view.draft.points {
         point.enabled = true;
@@ -2442,47 +2474,62 @@ fn lreal_tia_activation_snapshot_and_frozen_reporting() {
     }
     let view = e.save(view.draft, view.etag).unwrap();
     assert!(view.issues.is_empty(), "{:?}", view.issues);
-    let old_profile_issues = crate::domain::local_configuration::validate_for_runtime(&view.draft, 3);
-    assert!(old_profile_issues.iter().any(|i| i.code == "unsupported_type" && i.path == lreal.id));
+    let old_profile_issues =
+        crate::domain::local_configuration::validate_for_runtime(&view.draft, 3);
+    assert!(old_profile_issues
+        .iter()
+        .any(|i| i.code == "unsupported_type" && i.path == lreal.id));
     e.activate(view.etag, view.active, false).unwrap();
 
     let target = "http://fixture.invalid/api/v1/integration/plc-facts/samples";
     let targets = if native_port.is_some() {
         vec![(None, expected_text)]
     } else {
-        vec![(None, expected_text), (Some(1), "23.5"), (Some(4), "23.4568"),
-             (Some(6), "23.456789"), (None, expected_text)]
+        vec![
+            (None, expected_text),
+            (Some(1), "23.5"),
+            (Some(4), "23.4568"),
+            (Some(6), "23.456789"),
+            (None, expected_text),
+        ]
     };
     let lreal_id = lreal.id;
     let original_id = lreal_id.clone();
     if native_port.is_some() {
         let active = e.configuration().unwrap().active.unwrap();
-        let wait = |action, point| {
-            let ack = e.request(vec![plc_id.clone()], action, true, &active, point).unwrap();
-            let operation = ack["items"][0]["operationId"].as_str().unwrap();
-            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-            loop {
-                if let Some(result) = e.operations.lock().unwrap().iter()
-                    .find(|entry| entry.operation_id == operation && entry.phase != "pending")
-                {
-                    assert_eq!(result.phase, "applied", "{:?}", result.reason);
-                    break result.result.clone().unwrap();
+        let wait =
+            |action, point| {
+                let ack = e
+                    .request(vec![plc_id.clone()], action, true, &active, point)
+                    .unwrap();
+                let operation = ack["items"][0]["operationId"].as_str().unwrap();
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+                loop {
+                    if let Some(result) =
+                        e.operations.lock().unwrap().iter().find(|entry| {
+                            entry.operation_id == operation && entry.phase != "pending"
+                        })
+                    {
+                        assert_eq!(result.phase, "applied", "{:?}", result.reason);
+                        break result.result.clone().unwrap();
+                    }
+                    assert!(std::time::Instant::now() < deadline);
+                    std::thread::sleep(std::time::Duration::from_millis(10));
                 }
-                assert!(std::time::Instant::now() < deadline);
-                std::thread::sleep(std::time::Duration::from_millis(10));
-            }
-        };
+            };
         assert_eq!(wait("connection", None)["connected"], true);
         let diagnosis = wait("diagnose", Some(lreal_id.clone()));
         assert_eq!(diagnosis["realDisplayValue"], expected_text);
     }
     let plc = plc_id.clone();
-    e.storage.call(false, move |s| {
-        let config = s.configuration()?.draft;
-        assert_eq!(config.plcs[0].id, plc);
-        bind_legacy_fixture(s, &config);
-        Ok(())
-    }).unwrap();
+    e.storage
+        .call(false, move |s| {
+            let config = s.configuration()?.draft;
+            assert_eq!(config.plcs[0].id, plc);
+            bind_legacy_fixture(s, &config);
+            Ok(())
+        })
+        .unwrap();
     let mut transport: Box<dyn Transport> = if native_port.is_some() {
         Box::new(ManagedS7::new())
     } else {
@@ -2495,13 +2542,16 @@ fn lreal_tia_activation_snapshot_and_frozen_reporting() {
             let input: NameRequest = serde_json::from_value(json!({
                 "expectedEtag": view.etag, "plcId": plc_id, "pointIds": [&lreal_id],
                 "intent": "edit", "patch": {"uploadDecimalPlaces": places}
-            })).unwrap();
+            }))
+            .unwrap();
             let preview = e.preview_point_names(input.clone()).unwrap();
-            view = e.confirm_point_names(NameConfirmation {
-                input,
-                preview_token: preview.preview_token,
-                input_digest: preview.input_digest,
-            }).unwrap();
+            view = e
+                .confirm_point_names(NameConfirmation {
+                    input,
+                    preview_token: preview.preview_token,
+                    input_digest: preview.input_digest,
+                })
+                .unwrap();
             e.activate(view.etag, view.active, false).unwrap();
             view = e.configuration().unwrap();
         }
@@ -2509,50 +2559,383 @@ fn lreal_tia_activation_snapshot_and_frozen_reporting() {
         let config = view.draft;
         let plc = &config.plcs[0];
         transport.connect(plc).unwrap();
-        let cycle = collect(&config, plc, &config.groups[0], &revision, &mut *transport, "fixture").unwrap();
+        let cycle = collect(
+            &config,
+            plc,
+            &config.groups[0],
+            &revision,
+            &mut *transport,
+            "fixture",
+        )
+        .unwrap();
         transport.disconnect();
         let facts = &cycle.points[&501];
-        assert_eq!(facts[&lreal_id].real_display_text().as_deref(), Some(expected_text));
-        assert_eq!(facts.values().find(|f| f.definition.data_type == "INT").unwrap().value, 42);
-        assert_eq!(facts.values().find(|f| f.definition.data_type == "REAL").unwrap().real_display_text().as_deref(), Some("1.25"));
+        assert_eq!(
+            facts[&lreal_id].real_display_text().as_deref(),
+            Some(expected_text)
+        );
+        assert_eq!(
+            facts
+                .values()
+                .find(|f| f.definition.data_type == "INT")
+                .unwrap()
+                .value,
+            42
+        );
+        assert_eq!(
+            facts
+                .values()
+                .find(|f| f.definition.data_type == "REAL")
+                .unwrap()
+                .real_display_text()
+                .as_deref(),
+            Some("1.25")
+        );
         let point = lreal_id.clone();
-        let request = e.storage.call(false, move |s| {
-            s.commit_cycle(cycle)?;
-            let bindings = s.sample_upload_bindings()?;
-            let f = s.next_sample_upload(target, &bindings, true)?.ok_or("missing_sample")?;
-            let detail = s.sample(&f.sample_id)?;
-            let payload: serde_json::Value = serde_json::from_str(detail["payload"].as_str().unwrap()).unwrap();
-            assert_eq!(payload["points"][&point]["value"].to_string(), expected_text);
-            assert_eq!(detail["realDisplayValues"][&point], expected_text);
-            let wire: serde_json::Value = serde_json::from_str(&f.body).unwrap();
-            let fact = wire["points"].as_array().unwrap().iter().find(|p| p["pointId"] == point).unwrap();
-            assert_eq!(fact["dataType"], "LREAL");
-            assert_eq!(fact["value"].to_string(), wire_token);
-            assert_eq!(wire["configRevision"], revision);
-            s.mark_sample_upload_attempt(&f)?;
-            Ok(f)
-        }).unwrap();
+        let request = e
+            .storage
+            .call(false, move |s| {
+                s.commit_cycle(cycle)?;
+                let bindings = s.sample_upload_bindings()?;
+                let f = s
+                    .next_sample_upload(target, &bindings, true)?
+                    .ok_or("missing_sample")?;
+                let detail = s.sample(&f.sample_id)?;
+                let payload: serde_json::Value =
+                    serde_json::from_str(detail["payload"].as_str().unwrap()).unwrap();
+                assert_eq!(
+                    payload["points"][&point]["value"].to_string(),
+                    expected_text
+                );
+                assert_eq!(detail["realDisplayValues"][&point], expected_text);
+                let wire: serde_json::Value = serde_json::from_str(&f.body).unwrap();
+                let fact = wire["points"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|p| p["pointId"] == point)
+                    .unwrap();
+                assert_eq!(fact["dataType"], "LREAL");
+                assert_eq!(fact["value"].to_string(), wire_token);
+                assert_eq!(wire["configRevision"], revision);
+                s.mark_sample_upload_attempt(&f)?;
+                Ok(f)
+            })
+            .unwrap();
         frozen.push(request);
     }
     e.shutdown();
     drop(e);
     let reopened = engine(&profile);
     let captured = frozen[0].clone();
-    reopened.storage.call(true, move |s| {
-        for request in frozen {
-            let entry = s.get_sample_upload(&request.sample_id)?;
-            assert_eq!(entry["state"], "unknown");
-            assert_eq!(entry["body"], request.body);
-            assert_eq!(entry["bodySha256"], request.body_sha);
-            let detail = s.sample(&request.sample_id)?;
-            assert_eq!(detail["realDisplayValues"][&original_id], expected_text);
-        }
-        Ok(())
-    }).unwrap();
+    reopened
+        .storage
+        .call(true, move |s| {
+            for request in frozen {
+                let entry = s.get_sample_upload(&request.sample_id)?;
+                assert_eq!(entry["state"], "unknown");
+                assert_eq!(entry["body"], request.body);
+                assert_eq!(entry["bodySha256"], request.body_sha);
+                let detail = s.sample(&request.sample_id)?;
+                assert_eq!(detail["realDisplayValues"][&original_id], expected_text);
+            }
+            Ok(())
+        })
+        .unwrap();
     if native_port.is_some() {
         println!("ARCH_ACQ008_NATIVE_POST {}", captured.body);
     }
     reopened.shutdown();
     drop(reopened);
     std::fs::remove_dir_all(profile).unwrap();
+}
+
+/// 同一来源先采旧轮再显式启用新版，两轮均留到重开后才组包。
+#[cfg(unix)]
+pub(crate) fn mixed_queue_profile() -> std::path::PathBuf {
+    let profile = sealed_v4_fixture();
+    let mut s = super::Stores::open(&profile.join("local-acquisition-v1")).unwrap();
+    let mut config = super::tests::configuration();
+    let revision = super::tests::activated(&mut s, &config);
+    bind_legacy_fixture(&mut s, &config);
+    let old = serde_json::to_string(&s.revision(&revision).unwrap()).unwrap();
+    assert!(!old.contains("uploadContract"));
+    s.commit_cycle(super::tests::cycle(&config, &revision))
+        .unwrap();
+    config.groups[0].upload_contract = Some("plc-facts/v3".into());
+    let new = super::tests::activated(&mut s, &config);
+    assert_eq!(
+        serde_json::to_string(&s.revision(&revision).unwrap()).unwrap(),
+        old
+    );
+    s.commit_cycle(super::tests::cycle(&config, &new)).unwrap();
+    s.clean_exit().unwrap();
+    profile
+}
+
+#[cfg(unix)]
+#[test]
+fn ac06_crash_rebind_and_ack_reserve() {
+    use super::Stores;
+    use crate::infrastructure::facts_http::v3_target;
+    use std::sync::{atomic::AtomicU64, Arc};
+    if std::env::var_os("DAA_AC06_CRASH_CHILD").is_some() {
+        let profile = mixed_queue_profile();
+        let mut store = Stores::open(&profile.join("local-acquisition-v1")).unwrap();
+        let target = "http://127.0.0.1:8001/custom";
+        let sources = store.sample_upload_bindings().unwrap();
+        let old = store
+            .next_sample_upload(target, &sources, false)
+            .unwrap()
+            .unwrap();
+        let latest = store
+            .next_sample_upload(target, &sources, true)
+            .unwrap()
+            .unwrap();
+        assert_eq!(store.mark_sample_upload_attempt(&latest).unwrap(), 1);
+        println!(
+            "child={}",
+            json!([profile, latest.sample_id, latest.body_sha, old.sample_id])
+        );
+        std::process::exit(73);
+    }
+    let output = std::process::Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "infrastructure::local_store::sample_upload_tests::ac06_crash_rebind_and_ack_reserve",
+            "--nocapture",
+        ])
+        .env("DAA_AC06_CRASH_CHILD", "1")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(73), "{output:?}");
+    let result = String::from_utf8(output.stdout).unwrap();
+    let [root, id, sha, legacy]: [String; 4] = serde_json::from_str(
+        result
+            .lines()
+            .find_map(|s| s.strip_prefix("child="))
+            .unwrap(),
+    )
+    .unwrap();
+    let profile = std::path::PathBuf::from(root);
+    assert_eq!(profile.parent(), Some(synthetic_temp_root().as_path()));
+    let dir = profile.join("local-acquisition-v1");
+    let mut s = Stores::open(&dir).unwrap();
+    assert_eq!(
+        s.reporting_contracts().unwrap(),
+        vec!["plc-facts/v2", "plc-facts/v3"]
+    );
+    let prior = s.get_sample_upload(&id).unwrap();
+    assert_eq!(prior["state"], "unknown");
+    assert_eq!(prior["bodySha256"], sha);
+    let sources = s.sample_upload_bindings().unwrap();
+    let mut settings = s.sample_upload_settings().unwrap();
+    let rev = settings.settings_revision.clone();
+    settings.origin = Some("http://127.0.0.1:8002".into());
+    settings.path = "/custom2".into();
+    let settings = s.save_sample_upload_settings(settings, rev).unwrap();
+    let target = settings.target().unwrap().unwrap();
+    s.confirm_sample_upload_sources(&target, &sources).unwrap();
+    assert_eq!(s.get_sample_upload(&legacy).unwrap()["origin"], target);
+    assert_eq!(s.get_sample_upload(&id).unwrap(), prior);
+    let old = prior["origin"].as_str().unwrap();
+    s.rebind_sample_upload(&id, old, &target, &settings.settings_revision, &sources)
+        .unwrap();
+    let f = s
+        .next_sample_upload(&target, &sources, true)
+        .unwrap()
+        .unwrap();
+    assert_eq!(f.sample_id, id);
+    assert_eq!(f.body_sha, sha);
+    assert_eq!(f.origin, v3_target(&target).unwrap());
+    let quota = s.delivery_quota().unwrap();
+    let before = s.capacity(quota).unwrap();
+    s.test_meter = Some((
+        Arc::new(AtomicU64::new(0)),
+        Arc::new(AtomicU64::new(before.main_bytes)),
+    ));
+    assert_eq!(
+        s.mark_sample_upload_attempt(&f).unwrap_err(),
+        "capacity_paused"
+    );
+    assert_eq!(s.get_sample_upload(&id).unwrap()["attempt"], 1);
+    s.test_meter = Some((
+        Arc::new(AtomicU64::new(4 * quota)),
+        Arc::new(AtomicU64::new(quota * 70 / 100)),
+    ));
+    assert!(!s.capacity(quota).unwrap().admission);
+    assert_eq!(s.mark_sample_upload_attempt(&f).unwrap(), 2);
+    let ack=json!({"code":200,"message":"success","data":{"contractVersion":f.contract,"instanceId":f.instance_id,"sampleId":id,"status":"committed","outcome":"duplicate"}}).to_string();
+    let now = crate::domain::business_time::now();
+    s.runtime.execute_batch("CREATE TEMP TRIGGER stop_ack BEFORE UPDATE OF receipt ON sample_uploads BEGIN SELECT RAISE(ABORT,'fault'); END;").unwrap();
+    assert!(sample_upload::apply_for_attempt(
+        &mut s.runtime,
+        &f,
+        2,
+        200,
+        "application/json",
+        ack.as_bytes(),
+        &now,
+        &now
+    )
+    .is_err());
+    assert!(s.get_sample_upload(&id).unwrap()["receipt"].is_null());
+    drop(s);
+    let mut s = Stores::open(&dir).unwrap();
+    assert_eq!(s.get_sample_upload(&id).unwrap()["state"], "unknown");
+    assert_eq!(
+        sample_upload::apply_for_attempt(
+            &mut s.runtime,
+            &f,
+            2,
+            200,
+            "application/json",
+            ack.as_bytes(),
+            &now,
+            &now
+        )
+        .unwrap(),
+        Reply::Committed
+    );
+    let detail = s.get_sample_upload(&id).unwrap();
+    assert_eq!(detail["rebindings"][0]["oldUrl"], old);
+    assert_eq!(detail["rebindings"][0]["newUrl"], f.origin);
+    assert_eq!(detail["bodySha256"], sha);
+    let after = s.capacity(quota).unwrap();
+    println!(
+        "AC06 crash/rebind sha={sha} before={} after={} pending={} ack_bytes={}",
+        before.main_bytes, after.main_bytes, after.pending_count, after.delivery_receipt_bytes
+    );
+    assert_eq!(after.pending_count, 3);
+    s.clean_exit().unwrap();
+    drop(s);
+    std::fs::remove_dir_all(profile).unwrap();
+}
+
+/// 后续独立回环联调专用。显式口令、种类、端口和专属输出目录缺一不可。
+#[cfg(unix)]
+#[test]
+#[ignore = "requires an explicitly prepared synthetic loopback receiver"]
+fn ac06_worker_external_loopback() {
+    use super::full_db_tests::{collect, seed};
+    use crate::{config::local_bootstrap::Bootstrap, services::local_supervisor::LocalEngine};
+    use std::{
+        env, fs,
+        time::{Duration, Instant},
+    };
+    if env::var("DAA_C2_RUN").as_deref() != Ok("SYNTHETIC_LOOPBACK") {
+        eprintln!("disabled");
+        return;
+    }
+    let port = env::var("DAA_C2_PORT").unwrap().parse::<u16>().unwrap();
+    assert!(port >= 1024);
+    let kind = env::var("DAA_C2_KIND").unwrap();
+    assert!(matches!(
+        kind.as_str(),
+        "original" | "pressure" | "compact" | "precision"
+    ));
+    let out = synthetic_temp_root();
+    assert!(out.starts_with(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(3)
+            .unwrap()
+            .join(".local/ARCH-PLC-004")
+    ));
+    let output = out.join(format!("{kind}-worker"));
+    fs::create_dir(&output).unwrap();
+    let profile = sealed_v4_fixture();
+    let dir = profile.join("local-acquisition-v1");
+    let (mut store, config, mut image, revision, _) = seed(&dir, &[&kind]);
+    let mut settings = store.sample_upload_settings().unwrap();
+    settings.origin = Some(format!("http://127.0.0.1:{port}"));
+    let binding = &mut settings.bindings[0];
+    binding.instance_id = format!("instance-{kind}");
+    binding.plc_id = format!("plc-{kind}");
+    binding.source_generation = format!("generation-{kind}");
+    let rev = settings.settings_revision.clone();
+    let settings = store.save_sample_upload_settings(settings, rev).unwrap();
+    store
+        .commit_cycle(collect(&config, &mut image, &revision))
+        .unwrap();
+    let sources = store.sample_upload_bindings().unwrap();
+    let f = store
+        .next_sample_upload(&settings.target().unwrap().unwrap(), &sources, false)
+        .unwrap()
+        .unwrap();
+    assert_eq!(f.db_number, 1);
+    fs::write(
+        output.join("expected.json"),
+        serde_json::to_vec(&image.expected).unwrap(),
+    )
+    .unwrap();
+    fs::write(output.join("sample.json"), &f.body).unwrap();
+    let wire: serde_json::Value = serde_json::from_str(&f.body).unwrap();
+    for point in wire["points"].as_array().unwrap() {
+        assert_eq!(point["quality"], "good");
+        assert_eq!(
+            point["value"],
+            image
+                .expected
+                .remove(point["pointId"].as_str().unwrap())
+                .unwrap()
+        );
+    }
+    assert!(image.expected.is_empty());
+    store.clean_exit().unwrap();
+    drop(store);
+    let engine = LocalEngine::open(Bootstrap {
+        mode: "local_sqlite".into(),
+        profile: profile.clone(),
+        read_allowed: false,
+        validation: false,
+        migration: None,
+        ignored_keys: vec![],
+        fixture: None,
+    })
+    .unwrap();
+    engine
+        .set_delivery("start", Some(settings.settings_revision), Some(sources))
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(45);
+    loop {
+        let snapshot = engine.delivery_snapshot().unwrap();
+        if snapshot["acknowledged"] == 1 {
+            break;
+        }
+        if Instant::now() >= deadline {
+            engine.shutdown();
+            panic!("{snapshot}")
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    engine.shutdown();
+    let mut store = super::Stores::open(&dir).unwrap();
+    let detail = store.get_sample_upload(&f.sample_id).unwrap();
+    assert_eq!(detail["state"], "acknowledged");
+    assert_eq!(detail["body"], f.body);
+    assert_eq!(detail["bodySha256"], f.body_sha);
+    assert_eq!(detail["origin"], f.origin);
+    let receipt = detail["receipt"].as_str().unwrap();
+    assert_eq!(
+        crate::domain::sample_upload::classify_for(
+            &f.contract,
+            200,
+            "application/json",
+            receipt.as_bytes(),
+            &f.instance_id,
+            &f.sample_id
+        ),
+        Reply::Committed
+    );
+    fs::write(output.join("receipt.json"), receipt).unwrap();
+    fs::write(
+        output.join("detail.json"),
+        serde_json::to_vec(&detail).unwrap(),
+    )
+    .unwrap();
+    println!("{kind} DB1 {} {} {}", f.sample_id, f.origin, f.body_sha);
+    store.clean_exit().unwrap();
+    drop(store);
+    fs::remove_dir_all(profile).unwrap();
 }

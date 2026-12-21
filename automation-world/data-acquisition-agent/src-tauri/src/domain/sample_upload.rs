@@ -1,4 +1,4 @@
-//! PLC facts v2 单 DB 样本构造和响应判断；不读写存储、不执行网络。
+//! PLC facts v2/v3 单 DB 样本构造和响应判断；不读写存储、不执行网络。
 use super::{
     facts_canonical as pf, facts_wire,
     local_configuration::{
@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Number, Value};
 use std::{borrow::Cow, collections::BTreeSet};
 
+pub(crate) const CONTRACT_V3: &str = "plc-facts/v3";
+pub(crate) const BODY_LIMIT_V3: usize = 1_048_576;
 pub(crate) const CONTRACT: &str = "plc-facts/v2";
 pub(crate) const BODY_LIMIT: usize = 524_288;
 pub(crate) const DEFAULT_PATH: &str = "/api/v1/integration/plc-facts/samples";
@@ -268,6 +270,12 @@ pub(crate) fn build_with_identity(
     {
         return Err("sample_context_mismatch".into());
     }
+    let contract = config
+        .groups
+        .iter()
+        .find(|g| g.id == sample.group_id)
+        .ok_or("sample_context_mismatch")?
+        .contract()?;
     let dbs: Vec<_> = config
         .dbs
         .iter()
@@ -306,7 +314,7 @@ pub(crate) fn build_with_identity(
     let expected: BTreeSet<_> = db_points.iter().map(|p| p.id.as_str()).collect();
     let actual: BTreeSet<_> = sample.points.keys().map(String::as_str).collect();
     if db_points.is_empty()
-        || db_points.len() > 512
+        || db_points.len() > (if contract == CONTRACT_V3 { 1024 } else { 512 })
         || expected.len() != db_points.len()
         || expected != actual
         || db_points
@@ -315,12 +323,21 @@ pub(crate) fn build_with_identity(
     {
         return Err("sample_incomplete".into());
     }
+    let group_db_ids: BTreeSet<_> = group_points.iter().map(|p| &p.db_id).collect();
+    let expected_dbs: BTreeSet<_> = config
+        .dbs
+        .iter()
+        .filter(|d| d.plc_id == sample.plc_id && group_db_ids.contains(&d.id))
+        .map(|d| d.number)
+        .collect();
     let mut member_ids = BTreeSet::new();
     let mut member_dbs = BTreeSet::new();
     if manifest
         .samples
         .iter()
         .any(|m| !member_ids.insert(&m.sample_id) || !member_dbs.insert(m.db_number))
+        || expected_dbs.len() != group_db_ids.len()
+        || member_dbs != expected_dbs
         || !manifest.samples.iter().any(|m| {
             m.sample_id == sample.sample_id
                 && m.db_number == sample.db_number
@@ -343,7 +360,7 @@ pub(crate) fn build_with_identity(
         if at < started || at > finished {
             return Err("sample_time_invalid".into());
         }
-        // 本地保存细分错误质量；v2 使用 bad，同时保留原具体原因。
+        // 本地保存细分错误质量；v2 和 v3 使用 bad，同时保留原具体原因。
         let quality = match fact.quality.as_str() {
             "good" => "good",
             "bad" | "bad_read" | "bad_timeout" | "bad_decode" => "bad",
@@ -378,7 +395,7 @@ pub(crate) fn build_with_identity(
         });
     }
     let body = serde_json::to_string(&Sample {
-        contract_version: CONTRACT,
+        contract_version: contract,
         instance_id: reporting
             .map(|s| s.instance_id.as_str())
             .unwrap_or(instance),
@@ -396,6 +413,12 @@ pub(crate) fn build_with_identity(
         points,
     })
     .map_err(|_| "encoding_failed")?;
+    if contract == CONTRACT_V3 {
+        if body.len() > BODY_LIMIT_V3 {
+            return Err("sample_body_too_large".into());
+        }
+        return Ok(body);
+    }
     check_body_size(body)
 }
 
@@ -492,7 +515,7 @@ pub(crate) enum Reply {
     TargetMismatch,
 }
 
-fn json_media(raw: &str) -> bool {
+pub(crate) fn json_media(raw: &str) -> bool {
     let mut parts = raw.split(';');
     if !parts
         .next()
@@ -519,7 +542,18 @@ fn json_media(raw: &str) -> bool {
 }
 
 /// 只有同一冻结样本的严格成功信封能返回 Committed；错误或非合同响应永不生成 ACK。
+#[cfg(test)]
 pub(crate) fn classify(
+    status: u16,
+    media: &str,
+    body: &[u8],
+    instance: &str,
+    sample: &str,
+) -> Reply {
+    classify_for(CONTRACT, status, media, body, instance, sample)
+}
+pub(crate) fn classify_for(
+    contract: &str,
     status: u16,
     media: &str,
     body: &[u8],
@@ -540,7 +574,8 @@ pub(crate) fn classify(
         let data = &value["data"];
         return if value["code"] == 200
             && value["message"] == "success"
-            && data["contractVersion"] == CONTRACT
+            && matches!(contract, CONTRACT | CONTRACT_V3)
+            && data["contractVersion"] == contract
             && data["instanceId"] == instance
             && data["sampleId"] == sample
             && data["status"] == "committed"
@@ -555,17 +590,20 @@ pub(crate) fn classify(
     if value["code"].as_u64() != Some(status.into()) || value["data"] != Value::Null {
         return Reply::Retry("invalid_response");
     }
-    match (status, code) {
-        (403, "plc_facts_v2.scope_rejected") => Reply::SourceBlocked,
-        (409, "plc_facts_v2.sample_content_conflict") => {
-            Reply::NeedsProcessing("sample_content_conflict")
-        }
-        (410, "plc_facts_v2.expired_unconfirmed") => Reply::NeedsProcessing("expired_unconfirmed"),
-        (413, "plc_facts_v2.payload_too_large") => Reply::NeedsProcessing("payload_too_large"),
-        (415, "plc_facts_v2.media_type") => Reply::NeedsProcessing("media_type"),
-        (422, "plc_facts_v2.invalid_request") => Reply::NeedsProcessing("invalid_request"),
-        (503, "plc_facts_v2.not_ready") => Reply::Retry("not_ready"),
-        (503, "plc_facts_v2.commit_outcome_unknown") => Reply::Retry("commit_outcome_unknown"),
+    let prefix = match contract {
+        CONTRACT => "plc_facts_v2.",
+        CONTRACT_V3 => "plc_facts_v3.",
+        _ => return Reply::Retry("invalid_response"),
+    };
+    match (status, code.strip_prefix(prefix).unwrap_or("")) {
+        (403, "scope_rejected") => Reply::SourceBlocked,
+        (409, "sample_content_conflict") => Reply::NeedsProcessing("sample_content_conflict"),
+        (410, "expired_unconfirmed") => Reply::NeedsProcessing("expired_unconfirmed"),
+        (413, "payload_too_large") => Reply::NeedsProcessing("payload_too_large"),
+        (415, "media_type") => Reply::NeedsProcessing("media_type"),
+        (422, "invalid_request") => Reply::NeedsProcessing("invalid_request"),
+        (503, "not_ready") => Reply::Retry("not_ready"),
+        (503, "commit_outcome_unknown") => Reply::Retry("commit_outcome_unknown"),
         _ => Reply::Retry("invalid_response"),
     }
 }
@@ -631,6 +669,7 @@ mod tests {
             deadline_ms: 5000,
         });
         config.groups.push(Group {
+            upload_contract: None,
             id: "group".into(),
             plc_id: "plc".into(),
             name: "group".into(),
@@ -816,6 +855,17 @@ mod tests {
     }
 
     #[test]
+    fn missing_other_db_prevents_dispatch() {
+        let (mut c, mut m, a, _) = two_db_fixture();
+        c.groups[0].upload_contract = Some(CONTRACT_V3.into());
+        m.samples.pop();
+        assert_eq!(
+            build(&a, "hash-1", &m, &c, "instance").unwrap_err(),
+            "sample_manifest_mismatch"
+        );
+    }
+
+    #[test]
     fn v2_body_size_counts_utf8_bytes() {
         let exact = "值".repeat(174762) + "ab";
         assert_eq!(exact.len(), 524288);
@@ -922,6 +972,39 @@ mod tests {
                 Reply::Retry("commit_outcome_unknown"),
             ),
         ] {
+            let v3 = response(status, &code.replace("_v2.", "_v3."));
+            assert_eq!(
+                classify_for(
+                    CONTRACT_V3,
+                    status,
+                    "application/json",
+                    v3.as_bytes(),
+                    "instance",
+                    "sample"
+                ),
+                expected
+            );
+            assert_eq!(
+                classify(
+                    status,
+                    "application/json",
+                    v3.as_bytes(),
+                    "instance",
+                    "sample"
+                ),
+                Reply::Retry("invalid_response")
+            );
+            assert_eq!(
+                classify_for(
+                    CONTRACT_V3,
+                    status,
+                    "application/json",
+                    response(status, code).as_bytes(),
+                    "instance",
+                    "sample"
+                ),
+                Reply::Retry("invalid_response")
+            );
             assert_eq!(
                 classify(
                     status,

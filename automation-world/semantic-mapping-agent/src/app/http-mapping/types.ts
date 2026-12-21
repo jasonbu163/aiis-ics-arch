@@ -53,6 +53,7 @@ export interface PointValue {
   errorCode: string | null;
   acquisition?: {
     historyId: string;
+    ingestContract?: string | null;
     configRevision: string | null;
     pointId: string;
     dataType: string;

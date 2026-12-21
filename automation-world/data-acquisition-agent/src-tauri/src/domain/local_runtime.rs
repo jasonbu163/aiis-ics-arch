@@ -78,6 +78,7 @@ impl PlcState {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct GroupState {
+    pub upload_contract: String,
     pub group_id: String,
     pub interval_ms: u64,
     pub duration_ms: u64,

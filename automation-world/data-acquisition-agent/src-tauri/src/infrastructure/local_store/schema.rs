@@ -268,7 +268,7 @@ fn core_check(c: &Connection, r: &Connection, instance: &str) -> LocalResult<()>
             require(
                 crate::domain::local_configuration::validate(&config).is_empty()
                     || (runtime_version == 4
-                        && crate::domain::local_configuration::validate_for_runtime(&config, 4)
+                        && crate::domain::local_configuration::validate_stored(&config, 4)
                             .is_empty()),
             )
         })?;

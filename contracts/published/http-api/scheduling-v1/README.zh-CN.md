@@ -1,5 +1,7 @@
 # 排班管理集成 API v1
 
+> 下文旧组名仅对应历史快照。现行 Swagger 使用 Scheduling - Configuration - Integration（GET /effective-config）、Scheduling - Records - Integration（POST /records、GET /records、GET /records/{id}）、Scheduling - Shifts - Integration（GET /current-shift）与 Scheduling - Teams - Integration（GET /teams）。 [HTTP 规范](../../../pw-api-standard.zh-CN.md) · [操作索引](../../../pw-api-index.zh-CN.md) · [接入指南](../../../pw-api-integration-guide.zh-CN.md)
+
 [English](README.md) · [OpenAPI](openapi.json) · [推送示例](examples/push.json)
 
 公有接口位于 `/api/v1/integration/scheduling`，按上海业务日处理，Swagger 分组为 `Integration - Scheduling`。启用 `SCHEDULING_ADOPTED` 后，能访问服务的调用者可直接查询和推送，无须发送认证头、API 密钥或 Cookie。公有响应省略联系方式和审核用户标识，用户操作和配置管理仍走私有 API。

@@ -1,10 +1,16 @@
 # PLC 事实 v2 源码合同
 
+[历史详情](openapi-full-sample-r1.json) · [PLC v3](../plc-facts-v3/README.zh-CN.md)
+
+读取 v3 样本须带 `fullSample=true`。缺省返回 409 `full_sample_required`，游标不动。协商后样本含 ingestContract，null 表示未记录。 latest 不受此限制，跨轮累积可超过 512 点。
+
+> 采用后普通样本 POST 和五个 GET 免 Bearer。上报先登记来源。消费者绑定目标另须服务 Bearer、两个租约头、X-Consumer-Id 和 X-Delivery-Id。 现行 Swagger 读取用 Acquisition - Data，上报用 Acquisition - Data - Integration，管理用 Acquisition - Sources。 [HTTP 规范](../../../pw-api-standard.zh-CN.md) · [操作索引](../../../pw-api-index.zh-CN.md) · [接入指南](../../../pw-api-integration-guide.zh-CN.md)
+
 [English](README.md)
 
 `POST /api/v1/integration/plc-facts/samples` 是采集原值的通用写入入口。DAA、第三方和备用采集程序可以通过它提交已经采到的 PLC 数据。手工构造合成样本也能独立验证后端的上报、去重、实时值和历史查询。
 
-当前开发阶段，样本 POST 和五个 GET 都无需 Bearer。每次 POST 提交一个实例、一个 PLC、一个 DB 的一次完整采集样本，点数为 1–512。正文使用 UTF-8 `application/json`，最多 524288 字节。同一次采集包含多个 DB 时，各 DB 分别 POST、分别确认。 [开发 OpenAPI](openapi-acquisition-dev-r6.json) · [请求 Schema](schema-acquisition-lreal-r1.json) · [LREAL 请求与回执向量](vectors-acquisition-lreal-r1.json)
+当前开发阶段，普通样本 POST 和五个 GET 都无需 Bearer。每次 POST 提交一个实例、一个 PLC、一个 DB 的一次完整采集样本，点数为 1–512。正文使用 UTF-8 `application/json`，最多 524288 字节。同一次采集包含多个 DB 时，各 DB 分别 POST、分别确认。 [开发 OpenAPI](openapi-acquisition-dev-r6.json) · [请求 Schema](schema-acquisition-lreal-r1.json) · [LREAL 请求与回执向量](vectors-acquisition-lreal-r1.json)
 
 r5 OpenAPI 在 r4 的样本类型中新增 LREAL。质量为 `good` 时，LREAL 值是按 IEEE 754 binary64 舍入后仍有限的 JSON 数字。读取保留原数字词法，包括负零和科学计数法。质量为 `bad` 时，值为空并提供原因。URL 和 `plc-facts/v2` 版本沿用现有合同。使用旧类型列表校验的接收端需先更新合同。 [上一版 OpenAPI](openapi-acquisition-dev-r4.json) · [上一版请求 Schema](schema-acquisition-r2.json)
 
@@ -12,7 +18,7 @@ r6 OpenAPI 为共用的历史查询路由增加可选参数 `endInclusive`。省
 
 ## 来源登记
 
-后端只用 `plcId`、`instanceId` 和 `sourceGeneration` 匹配 `acq_plc_source_registry` 的当前行。管理员每台 PLC 登记四项：三个标识和用于展示的 `sourceType`；DB 随样本发送，不参与登记校对。Web 可从已提交行复制三标识，登记提交后即时生效。登记 API 需要管理员登录，采集 POST/GET 在开发阶段免 Bearer。接管需使用该 PLC 的新代次并先处理旧队列。后端用该 PLC 登记行的 `sourceType` 标注历史，供展示，不参与准入或样本校验；正文包含 `sourceType` 返回 `422`。 [管理 API](openapi-acquisition-sources-r4.json) · [来源登记说明](../../../../backend/app/plc_facts/README.zh-CN.md)
+后端只用 `plcId`、`instanceId` 和 `sourceGeneration` 匹配 `acq_plc_source_registry` 的当前行。管理员每台 PLC 登记四项：三个标识和用于展示的 `sourceType`；DB 随样本发送，不参与登记校对。Web 可从已提交行复制三标识，登记提交后即时生效。登记 API 需要管理员登录，普通采集 POST/GET 在开发阶段免 Bearer。接管需使用该 PLC 的新代次并先处理旧队列。后端用该 PLC 登记行的 `sourceType` 标注历史，供展示，不参与准入或样本校验；正文包含 `sourceType` 返回 `422`。 [管理 API](openapi-acquisition-sources-r4.json) · [来源登记说明](../../../../platform-world/backend-python/app/plc_facts/README.zh-CN.md)
 
 管理员确认删除来源后，使用该身份的后续上报及重试返回 `403`，未过期历史仍可查询。删除同时移除该行的退役代次记录；相关事实和最新值都不存在时，系统可能无法识别旧代次。重新登记同一 PLC 应使用从未用过的新代次，并保留冻结样本原身份。
 
@@ -80,11 +86,11 @@ r6 OpenAPI 为共用的历史查询路由增加可选参数 `endInclusive`。省
 
 显式历史范围须同时填写带 `+08:00` 偏移的 `from` 和 `to`，最大跨度为七天。默认按 `[from, to)` 查询。传 `endInclusive=true` 时按 `[from, to]` 查询，起止相等时查同一时刻。整秒时间对应 `.000000` 的精确时刻。例如闭区间以 `2026-12-09T10:00:00+08:00` 结束时，`2026-12-09T10:00:00.000001+08:00` 已超出范围。倒序、单端和跨度超过七天的请求返回 HTTP 422。SMA 等调用方拼接相邻窗口时可以继续省略 `endInclusive`。
 
-分页默认 50 条，每页最多 100 条。历史 `sourceType`、`groupId`、`configRevision` 可为 `null`。每个点的原值查询截止为原采集时间加三个自然月再减 24 小时，整份样本取最早截止。REAL 的内部 JSON 值以校验过的十进制数字文本保存，读取时恢复为 JSON number，保留输入精度、负零和科学计数法。 [维护 CLI](../../../../backend/scripts/plc_facts_maintenance/README.zh-CN.md)
+分页默认 50 条，每页最多 100 条。历史 `sourceType`、`groupId`、`configRevision` 可为 `null`。每个点的原值查询截止为原采集时间加三个自然月再减 24 小时，整份样本取最早截止。REAL 的内部 JSON 值以校验过的十进制数字文本保存，读取时恢复为 JSON number，保留输入精度、负零和科学计数法。 [维护 CLI](../../../../platform-world/backend-python/scripts/plc_facts_maintenance/README.zh-CN.md)
 
 ## Swagger 手工测试
 
-1. 打开开发后端的 `/docs`，展开 `plc-facts-v2`。准备一个登记为 `external` 的合成来源。首次上报后可用 `GET /api/v1/acquisition-data/options` 查看实际 PLC 和 DB。示例标识与后端说明中的合成来源配套。使用已有 dev 来源时，将三个标识替换为登记值，DB 编号填写本次采集值。 [本机 Swagger](http://127.0.0.1:8000/docs) · [合成来源配置](../../../../backend/app/plc_facts/README.zh-CN.md#v2-样本入口)
+1. 打开开发后端的 `/docs`，展开 `Acquisition - Data - Integration`。准备一个登记为 `external` 的合成来源。首次上报后可用 `GET /api/v1/acquisition-data/options` 查看实际 PLC 和 DB。示例标识与后端说明中的合成来源配套。使用已有 dev 来源时，将三个标识替换为登记值，DB 编号填写本次采集值。 [本机 Swagger](http://127.0.0.1:8000/docs) · [合成来源配置](../../../../platform-world/backend-python/app/plc_facts/README.zh-CN.md#v2-样本入口)
 2. 打开 `POST /api/v1/integration/plc-facts/samples`，点 `Try it out`，粘贴下方最小请求并点 `Execute`。对新的合成样本，使用新 `sampleId`、该采样流下一个未用的递增 `sourceSeq`，并把 `observedAt` 换成这次测试的上海时间。示例序号 `"1"` 适用于新的合成采样流。期望返回 HTTP `200` 和下方 `created` 回执。
 3. 在三个标识仍与当前登记匹配且样本有效时，保持正文原样再点 `Execute`。期望仍为 HTTP `200` 和 `committed`，`outcome` 变为 `duplicate`。在相同条件下，也可以将该样本的 `value` 改为 `43` 再提交，保留原 ID 和序号时应返回 `409`。
 4. 执行 `GET /api/v1/acquisition-data/latest`，传入本次提交的 `plcId`、`dbNumber` 和 `pointId=demo_counter`。检查 `data.items[0]` 的 `value=42`、`quality=good`、`sampleId` 和 `sourceType=external`。
@@ -131,7 +137,7 @@ r6 OpenAPI 为共用的历史查询路由增加可选参数 `endInclusive`。省
 
 ## 合同工件与源码
 
-模块注册器内的错误声明采用 `plc_facts.v2.*`，HTTP `errorCode` 采用 `plc_facts_v2.*`。 [HTTP 路由](../../../../backend/app/plc_facts/api/v2.py) · [请求与响应模型](../../../../backend/app/plc_facts/schemas/v2.py) · [原值校验](../../../../backend/app/plc_facts/v2_domain.py)
+模块注册器内的错误声明采用 `plc_facts.v2.*`，HTTP `errorCode` 采用 `plc_facts_v2.*`。 [HTTP 路由](../../../../platform-world/backend-python/app/plc_facts/api/v2.py) · [请求与响应模型](../../../../platform-world/backend-python/app/plc_facts/schemas/v2.py) · [原值校验](../../../../platform-world/backend-python/app/plc_facts/v2_domain.py)
 
 历史机器合同保存了各验收基线。 [原 OpenAPI](openapi.json) · [原请求 Schema](schema.json) · [原向量](vectors.json) · [r2 OpenAPI](openapi-acquisition-r2.json) · [ARCH-BE-012 r4 开发记录](../../../../plans/ARCH-BE-012-simplified-plc-facts/tasks.md) · [ARCH-ACQ-003 r2 验收](../../../../plans/ARCH-ACQ-003-acquisition-data-optional-filters/checklist.md#human-owner-最终验收)
 

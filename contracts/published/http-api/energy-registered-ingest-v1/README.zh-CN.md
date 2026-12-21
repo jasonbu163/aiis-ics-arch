@@ -1,5 +1,7 @@
 # 能耗已登记来源批量写入 v1
 
+> 历史报文。下文 POST /api/v1/integration/energy/registered-samples 仍为隐藏兼容入口，现与可见路径一样要求按组优先，勿照搬下文旧表计优先正文。对账后改用[登记用量](../energy-registered-ingest/README.zh-CN.md)，旧机器写入已退役。 [HTTP 规范](../../../pw-api-standard.zh-CN.md) · [操作索引](../../../pw-api-index.zh-CN.md) · [接入指南](../../../pw-api-integration-guide.zh-CN.md)
+
 [English](README.md) · [OpenAPI](openapi.json) · [合成请求与响应](examples/batch.json) · [批准规格](../../../../plans/ARCH-OBS-010-energy-registered-batch-ingest/spec.md)
 
 历史合同，适用于沿用原路径切换前的表计优先入口。来源管理一节仍适用。 [现行组优先写入与切换说明](../energy-registered-ingest/README.zh-CN.md)
@@ -33,7 +35,7 @@
 
 `b52e9c416a07` 的前驱为 `a1c307f8d2e4`。显式迁移要求匹配的 `ENERGY_WRITE_EXPECTED_SCHEMA` 和 `ENERGY_WRITE_EXPECTED_SERVER_UUID`。若回退应用代码，保留已登记来源、样本和回执。迁移拒绝降级以保护数据。实际库迁移及服务切换另外授权。
 
-[路由](../../../../backend/app/equipment_observation/api/routes.py) · [批次事务](../../../../backend/app/equipment_observation/services/energy_registered_ingest.py) · [迁移](../../../../backend/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py)
+[路由](../../../../platform-world/backend-python/app/equipment_observation/api/routes.py) · [批次事务](../../../../platform-world/backend-python/app/equipment_observation/services/energy_registered_ingest.py) · [迁移](../../../../platform-world/backend-python/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py)
 
 ## 可选任务归属
 

@@ -663,3 +663,22 @@ test('batch exposes authoritative row diagnostics and retains input for correcti
     assert.equal(local.mutationUnknown,false);
     assert.equal(local.draft.manualPointIds,undefined);
 });
+
+test('draft segment estimates join overlaps, preserve gaps and separate DBs', () => {
+    const module = { exports: {} };
+    new Function('exports', 'require', compile(readFileSync(new URL('../src/services/localAcquisition.ts', import.meta.url), 'utf8')))(module.exports, () => ({}));
+    const { draftReads } = module.exports;
+    const point = (offset, dataType = 'BOOL', dbId = 'one') => ({ enabled: true, groupId: 'g', dbId, dataType, address: {offset} });
+    const group = { id: 'g' };
+    const full = { ...group, uploadContract: 'plc-facts/v3' };
+    const points = [point(0, 'STRING[198]'), point(199), point(200), point(202), point(202, 'LREAL', 'two')];
+    assert.deepEqual(draftReads(points, group), {bytes: 210, segments: 4, limit: 32, exceeded: false});
+    const spaced = Array.from({length:41}, (_, i) => point(i * 2));
+    assert.equal(draftReads(spaced.slice(0, 33), group).exceeded, true);
+    assert.equal(draftReads(spaced.slice(0, 40), full).exceeded, false);
+    assert.equal(draftReads(spaced, full).exceeded, true);
+    const compact = Array.from({length:25}, (_, i) => point(i * 256, 'STRING[254]'));
+    assert.equal(draftReads(compact, full).exceeded, false);
+    assert.equal(draftReads([...compact, point(6400)], full).exceeded, true);
+    assert.equal(draftReads([point(0, 'UNKNOWN')], group), null);
+});

@@ -520,6 +520,7 @@ fn synthetic778_catalog_roundtrip() {
     let plc = v.draft.plcs[0].id.clone();
     let group = id();
     v.draft.groups.push(Group {
+        upload_contract: None,
         id: group.clone(),
         name: "Synthetic".into(),
         plc_id: plc.clone(),

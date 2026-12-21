@@ -412,11 +412,30 @@ pub(crate) fn validate_manual_point(c: &Configuration, db: &Db, p: &Point) -> Lo
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Group {
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "contract_field"
+    )]
+    pub upload_contract: Option<String>,
     pub id: String,
     pub plc_id: String,
     pub name: String,
     pub enabled: bool,
     pub interval_ms: u64,
+}
+fn contract_field<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(d).map(Some)
+}
+impl Group {
+    pub fn contract(&self) -> LocalResult<&'static str> {
+        use super::sample_upload::{CONTRACT, CONTRACT_V3};
+        match self.upload_contract.as_deref() {
+            None => Ok(CONTRACT),
+            Some(CONTRACT_V3) => Ok(CONTRACT_V3),
+            _ => Err("upload_contract".into()),
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -525,6 +544,19 @@ pub(crate) fn validate(c: &Configuration) -> Vec<Issue> {
 }
 /// 旧 profile 保留原组限额；runtime4 按 DB 限额及完整轮资源预算检查。
 pub(crate) fn validate_for_runtime(c: &Configuration, runtime_version: u32) -> Vec<Issue> {
+    validate_configuration(c, runtime_version, true)
+}
+
+/// 旧激活版本按其原始 v2 规则恢复，新的请求估算仅在草稿和激活入口生效。
+pub(crate) fn validate_stored(c: &Configuration, runtime_version: u32) -> Vec<Issue> {
+    validate_configuration(c, runtime_version, false)
+}
+
+fn validate_configuration(
+    c: &Configuration,
+    runtime_version: u32,
+    new_activation: bool,
+) -> Vec<Issue> {
     let mut out = vec![];
     let mut err = |code: &str, path: &str| out.push(issue(code, path));
     let catalog_dbs = match super::plc_catalog::verify_bindings(c) {
@@ -600,11 +632,16 @@ pub(crate) fn validate_for_runtime(c: &Configuration, runtime_version: u32) -> V
             .iter()
             .filter(|p| p.enabled && p.group_id.as_deref() == Some(&g.id))
             .collect();
+        let v3 = runtime_version == 4 && g.contract() == Ok(super::sample_upload::CONTRACT_V3);
+        if g.contract().is_err() || (runtime_version != 4 && g.upload_contract.is_some()) {
+            err("upload_contract", &g.id);
+        }
         if runtime_version != 4 && ps.len() > 256 {
             err("group_limits", &g.id)
         }
         if let Ok(s) = segments(c, g) {
-            if s.len() > 32 || s.iter().map(|s| s.size).sum::<u32>() > 6400 {
+            if s.len() > (if v3 { 40 } else { 32 }) || s.iter().map(|s| s.size).sum::<u32>() > 6400
+            {
                 err("read_budget", &g.id)
             }
         }
@@ -638,7 +675,32 @@ pub(crate) fn validate_for_runtime(c: &Configuration, runtime_version: u32) -> V
                 entry.1 = entry.1.saturating_add(estimate(p));
             }
             for (db, (count, bytes)) in per_db {
-                if count > 512 {
+                if v3 || new_activation {
+                    // 六个 128 B 标识、序号及固定外壳。每点固定键、时间和质量留 144 B，
+                    // 值与原因互斥，覆盖最长浮点十进制、128 B 原因全转义或 ASCII 字符串。
+                    let wire = ps
+                        .iter()
+                        .filter(|p| p.db_id == db)
+                        .try_fold(2048usize, |n, p| {
+                            let fields =
+                                serde_json::to_vec(&(&p.id, &p.name, &p.data_type)).ok()?;
+                            let value = if p.data_type.starts_with("STRING[") {
+                                254 * 6 + 2
+                            } else {
+                                128 * 6 + 2
+                            };
+                            n.checked_add(fields.len() + 144 + value)
+                        });
+                    let limit = if v3 {
+                        super::sample_upload::BODY_LIMIT_V3
+                    } else {
+                        super::sample_upload::BODY_LIMIT
+                    };
+                    if bytes <= 2 * 1024 * 1024 && wire.is_none_or(|n| n > limit) {
+                        err("encoding_budget", db);
+                    }
+                }
+                if count > (if v3 { 1024 } else { 512 }) {
                     err("db_point_limits", db);
                 }
                 if bytes > 2 * 1024 * 1024 {

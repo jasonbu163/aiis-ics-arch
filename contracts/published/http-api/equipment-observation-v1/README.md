@@ -1,5 +1,7 @@
 # Equipment observation ingest API v1
 
+> Historical machine API, retired. Reconcile before switching to [registered observation](../observation-write-sources-v1/README.md). [HTTP conventions](../../../pw-api-standard.md) · [Operation index](../../../pw-api-index.md) · [Integration guide](../../../pw-api-integration-guide.md)
+
 [中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Synthetic vectors](vectors.json) · [r8 specification](../../../../plans/ARCH-OBS-001-configuration-driven-equipment-monitoring/spec.md#r8-dev-integration)
 
 The SMA and external writers use the same machine Bearer authentication and three routes. The private server profile binds writer kind and grants for device, group, target and metric keys; a request body never grants authority. This is a source contract, not evidence of field SMA/DAA integration or production deployment.

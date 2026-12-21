@@ -60,6 +60,7 @@ export interface Point {
     address: Address | null;
 }
 export interface Group {
+    uploadContract?: string;
     id: string;
     plcId: string;
     name: string;
@@ -168,6 +169,7 @@ export interface PlcState {
     usedRevision: string | null;
     groups: {
         groupId: string;
+        uploadContract: string;
         intervalMs: number;
         durationMs: number;
         missedTicks: number;
@@ -314,3 +316,36 @@ export interface ManualPointRow {
 }
 export interface ManualPointsInput { dbId: string; rows: ManualPointRow[]; }
 export const addManualPoints = (request: ManualPointsInput & { expectedEtag: string }) => localCall<ConfigurationView>('daa_add_manual_points', request);
+
+// 草稿预估与 Rust segments 同口径。正式准入由保存后的配置校验决定。
+export function draftReads(points: Point[], group: Group) {
+    const widths: Record<string, number> = { BOOL: 1, BYTE: 1, USINT: 1, CHAR: 1, INT: 2, UINT: 2, WORD: 2, DINT: 4, UDINT: 4, DWORD: 4, REAL: 4, LREAL: 8 };
+    const ranges = new Map<string, [number, number][]>();
+    for (const point of points) {
+        if (!point.enabled || point.groupId !== group.id) continue;
+        const capacity = Number(/^STRING\[(\d+)\]$/.exec(point.dataType)?.[1]);
+        const width = capacity >= 1 && capacity <= 254 ? capacity + 2 : widths[point.dataType];
+        if (!point.address || !Number.isInteger(width)) return null;
+        const start = point.address.offset;
+        if (start < 0 || start + width > 65536) return null;
+        const db = ranges.get(point.dbId) ?? [];
+        db.push([start, start + width]);
+        ranges.set(point.dbId, db);
+    }
+    let bytes = 0, segments = 0;
+    for (const db of ranges.values()) {
+        let start = 0, end = 0;
+        for (const [left, right] of db.sort((a, b) => a[0] - b[0])) {
+            if (left > end) {
+                bytes += end - start;
+                segments += Math.ceil((end - start) / 200);
+                start = left;
+            }
+            end = Math.max(end, right);
+        }
+        bytes += end - start;
+        segments += Math.ceil((end - start) / 200);
+    }
+    const limit = group.uploadContract === 'plc-facts/v3' ? 40 : 32;
+    return { bytes, segments, limit, exceeded: segments > limit || bytes > 6400 };
+}

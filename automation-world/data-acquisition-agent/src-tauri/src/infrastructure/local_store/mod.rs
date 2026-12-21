@@ -5,6 +5,8 @@ mod catalog_export_tests;
 #[cfg(test)]
 mod catalog_import_tests;
 mod configuration;
+#[cfg(test)]
+pub(crate) mod full_db_tests;
 pub(crate) mod delivery;
 #[cfg(test)]
 pub(crate) mod delivery_tests;

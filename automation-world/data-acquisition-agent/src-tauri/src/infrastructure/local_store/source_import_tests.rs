@@ -337,6 +337,7 @@ pub(super) fn old_seed(s: &mut Stores, p: &Path) -> Configuration {
     c.sources[0].lineage_id = None;
     c.sources[0].db_number = Some(501);
     c.groups.push(Group {
+        upload_contract: None,
         id: id(),
         plc_id: c.plcs[0].id.clone(),
         name: "Seed only".into(),
@@ -972,6 +973,7 @@ fn v2_unassigned_reload_renumber_and_budgets() {
     assert!(c.points.iter().any(|p| p.name.starts_with("DB74_")));
     e.shutdown();
     let g = Group {
+        upload_contract: None,
         id: id(),
         plc_id: c.plcs[0].id.clone(),
         name: "G".into(),

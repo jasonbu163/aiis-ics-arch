@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, APIRouter
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.dialects.mysql import dialect
 from sqlalchemy.exc import IntegrityError
@@ -248,7 +248,7 @@ async def test_unique_conflict_reopens_transaction_for_duplicate_or_conflict(mon
     install_consumption_fixture(monkeypatch, parsed)
     async def now(*_): return NOW
     async def collision(*_): raise IntegrityError('synthetic', {}, Exception('duplicate'))
-    row = SimpleNamespace(instance_id=b'daa-a', sample_id=b'sample-102-db21', content_hash=digest, id=1,
+    row = SimpleNamespace(ingest_contract=None, instance_id=b'daa-a', sample_id=b'sample-102-db21', content_hash=digest, id=1,
                           expires_at=min(v2_domain.validate_times(parsed, NOW)[1]))
     async def identities(*_): return [row]
     monkeypatch.setattr(async_v2, 'target_now', now)
@@ -291,7 +291,7 @@ async def test_no_created_or_duplicate_receipt_without_matching_event(monkeypatc
     insert = AsyncMock(return_value=1)
     if duplicate:
         insert.side_effect = IntegrityError('synthetic', {}, Exception('duplicate'))
-    fact = SimpleNamespace(id=1, instance_id=parsed.instance_id.encode(), sample_id=parsed.sample_id.encode(),
+    fact = SimpleNamespace(id=1, ingest_contract=None, instance_id=parsed.instance_id.encode(), sample_id=parsed.sample_id.encode(),
                            content_hash=digest, expires_at=min(v2_domain.validate_times(parsed, NOW)[1]))
     monkeypatch.setattr(async_v2, 'target_now', target)
     monkeypatch.setattr(async_v2, 'clock_now', AsyncMock(return_value=NOW))
@@ -314,7 +314,7 @@ async def test_duplicate_and_new_sample_recheck_clock_after_wait(monkeypatch):
     before = datetime(2027, 2, 9, 10, 0, 2, 119999)
     cutoff = before + timedelta(microseconds=1)
     async def collision(*_): raise IntegrityError('synthetic', {}, Exception('duplicate'))
-    row = SimpleNamespace(instance_id=b'daa-a', sample_id=b'sample-102-db21', content_hash=digest, id=1,
+    row = SimpleNamespace(ingest_contract=None, instance_id=b'daa-a', sample_id=b'sample-102-db21', content_hash=digest, id=1,
                           expires_at=min(v2_domain.validate_times(parsed, NOW)[1]))
     async def identities(*_): return [row]
     class Session:
@@ -354,7 +354,7 @@ async def test_history_detail_independent_from_current_registration(monkeypatch)
     async def detail(*_):
         return SimpleNamespace(id=1, instance_id=b'old', sample_id=b'sample', plc_id=b'PLC-Z',
             db_number=21, group_id=None, config_revision=None, source_type=None,
-            source_generation=b'old-gen', source_seq=1, sampled_at=NOW, stored_at=NOW, points_json=[])
+            source_generation=b'old-gen', source_seq=1, sampled_at=NOW, stored_at=NOW, ingest_contract=None, points_json=[])
     monkeypatch.setattr(async_v2, 'target_now', now)
     monkeypatch.setattr(async_v2, 'latest', latest)
     monkeypatch.setattr(async_v2, 'detail', detail)
@@ -421,6 +421,7 @@ async def test_real_numeric_tokens_roundtrip_storage_and_http(monkeypatch):
     await async_v2.insert_sample(capture, parsed, payload, b'x' * 32, observed, expiries, NOW, 'daa')
     await async_v2.advance_latest(capture, parsed, observed, expiries)
     history = capture.statements[0].compile(dialect=dialect()).params
+    assert history['ingest_contract'] == 'plc-facts/v2'
     assert [point['value'] for point in history['points_json']] == list(tokens)
     bound = capture.statements[1].compile(dialect=dialect()).params
     assert set(tokens) <= {str(value) for key, value in bound.items() if key.startswith('value_json')}
@@ -435,7 +436,7 @@ async def test_real_numeric_tokens_roundtrip_storage_and_http(monkeypatch):
     row = SimpleNamespace(id=1, instance_id=b'daa-a', sample_id=b'sample-102-db21', plc_id=b'PLC-A',
                           db_number=21, group_id=b'temperature', config_revision=b'rev-12', source_type='daa',
                           source_generation=b'gen-a', source_seq=102, sampled_at=NOW, stored_at=NOW,
-                          points_json=stored)
+                          ingest_contract=None, points_json=stored)
     latest_rows = [SimpleNamespace(point_id=point['pointId'].encode(), point_name=None, data_type='REAL',
                                    value_json=point['value'], quality='good', reason=None, observed_at=NOW,
                                    instance_id=b'daa-a', source_generation=b'gen-a', source_seq=102,
@@ -473,6 +474,21 @@ async def test_real_numeric_tokens_roundtrip_storage_and_http(monkeypatch):
             assert items[1]['value'] == Decimal(tokens[1])
             assert items[2]['value'].is_signed()
             assert items[3]['value'] == Decimal(tokens[3])
+        detail_path = '/api/v1/acquisition-data/history/1'
+        for version in (None, 'plc-facts/v2', 'plc-facts/v3', 'unrecognized'):
+            row.ingest_contract = version
+            legacy = await client.get(detail_path)
+            full = await client.get(detail_path, params={'fullSample': 'true'})
+            if version == 'unrecognized':
+                assert legacy.status_code == full.status_code == 503
+                continue
+            if version == 'plc-facts/v3':
+                assert legacy.status_code == 409
+                assert legacy.json()['errorCode'] == 'plc_facts_v2.full_sample_required'
+            else:
+                assert 'ingestContract' not in legacy.json()['data']
+            assert full.json()['data']['ingestContract'] == version
+            assert full.json()['data']['pointCount'] == len(tokens)
 
 
 @pytest.mark.asyncio
@@ -888,15 +904,14 @@ def test_normal_app_registers_acquisition_without_authentication():
 def test_published_contract_matches_runtime_models():
     from app.plc_facts.schemas.v2 import SampleV2In
     contract = repository_root(Path(__file__).resolve().parents[1]) / 'contracts/published/http-api/plc-facts-v2'
-    app = FastAPI(title='PLC Facts v2', version='2')
-    app.include_router(api.router, prefix='/api/v1')
+    selected = APIRouter()
+    for route in api.router.routes:
+        if '/v3/' not in route.path:
+            selected.routes.append(route)
+    exported = FastAPI(title='PLC Facts v2', version='2')
+    exported.include_router(selected, prefix='/api/v1')
+    assert exported.openapi() == json.loads((contract / 'openapi-full-sample-r1.json').read_text())
     successor = json.loads((contract / 'openapi-acquisition-dev-r6.json').read_text())
-    current = app.openapi()
-    for path, methods in current['paths'].items():
-        for operation in methods.values():
-            assert operation['tags'] == ['Acquisition - Data' + (' - Integration' if '/integration/' in path else '')]
-            operation['tags'] = ['plc-facts-v2']
-    assert successor == current
     params = successor['paths']['/api/v1/acquisition-data/history']['get']['parameters']
     [flag] = [p for p in params if p['name'] == 'endInclusive']
     assert flag['in'] == 'query' and flag['required'] is False and flag['description']
@@ -937,3 +952,46 @@ def test_published_contract_matches_runtime_models():
     for token in ('-0', '-0.0', '2.000010001E+140'):
         first, _, _ = v2_domain.parse_sample(raw.replace(b'1.2345678901234567', token.encode()))
         assert v2_domain.stored_value(first.points[2]) == token
+
+
+@pytest.mark.parametrize('count', [0, 1, 512, 513, 778, 1024, 1025])
+def test_v3_limits_and_version_binding(count):
+    raw = encoded(dict(sample(count), contractVersion='plc-facts/v3'))
+    with pytest.raises(v2_domain.V2Error):
+        v2_domain.parse_sample(raw)
+    if 1 <= count <= 1024:
+        parsed, _, digest = v2_domain.parse_sample(raw, v3=True)
+        assert len(parsed.points) == count and digest == hashlib.sha256(raw).digest()
+        assert service.receipt(parsed, 'created')['data']['contractVersion'] == 'plc-facts/v3'
+    else:
+        with pytest.raises(v2_domain.V2Error, match='invalid_request'):
+            v2_domain.parse_sample(raw, v3=True)
+
+
+@pytest.mark.asyncio
+async def test_v3_cannot_write_consumer_targets_or_use_consumer_headers(monkeypatch):
+    from app.plc_facts.services import async_consumption
+    from app.plc_facts.consumption_domain import (
+        CONSUMER_ID_HEADER, DELIVERY_ID_HEADER, LEASE_GENERATION_HEADER, LEASE_ID_HEADER,
+    )
+
+    raw = encoded(dict(sample(1), contractVersion='plc-facts/v3'))
+    body, _, digest = v2_domain.parse_sample(raw, v3=True)
+    monkeypatch.setattr(async_consumption.crud, 'bound_consumer', AsyncMock(return_value=object()))
+    for supplied in (None, object()):
+        with pytest.raises(v2_domain.V2Error, match='scope_rejected') as error:
+            await async_consumption.enforce_target(object(), body, digest, supplied, 'external')
+        assert error.value.status == 403
+
+    app = FastAPI()
+    app.include_router(api.router, prefix='/api/v1')
+    monkeypatch.setattr(api, 'get_profile', profile)
+    session = AsyncMock()
+    monkeypatch.setattr(api, 'get_db_session', session)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://fixture', trust_env=False) as client:
+        for name in (CONSUMER_ID_HEADER, DELIVERY_ID_HEADER, LEASE_ID_HEADER, LEASE_GENERATION_HEADER):
+            response = await client.post('/api/v1/integration/plc-facts/v3/samples', content=raw,
+                                         headers={'Content-Type': 'application/json', name: ''})
+            assert response.status_code == 422
+            assert response.json()['errorCode'] == 'plc_facts_v3.invalid_request'
+    session.assert_not_awaited()

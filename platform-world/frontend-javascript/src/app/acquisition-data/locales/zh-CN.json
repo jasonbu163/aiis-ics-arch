@@ -1,5 +1,9 @@
 {
   "title": "采集数据",
+  "contract": "写入合同",
+  "contractUnknown": "未记录",
+  "sampleHint": "本轮共 {count} 点，每页最多显示 100 点，可翻页查看。",
+  "invalidSample": "样本版本不兼容或数据不完整，请核对服务版本并刷新历史记录。",
   "realtime": "实时数据",
   "history": "采集历史",
   "sources": "来源配置",

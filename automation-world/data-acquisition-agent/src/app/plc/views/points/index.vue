@@ -129,6 +129,18 @@
           <div class="console-action-group"><ConsoleActionButton label-key="common.local.disableSelected" :disabled="local.busy || local.editing || !local.selectedPoints.length" @click="local.bulk(null, false)" /><ConsoleActionButton label-key="common.local.addGroup" :disabled="local.busy || local.editing || !local.selectedPlc || local.groups.length >= 8" @click="local.addGroup" /></div>
           <p class="daa-capability-note">{{ t('common.local.selectedGroupHint', { count: local.selectedPoints.length }) }}</p>
           <section v-for="g in local.groups" :key="g.id" class="daa-local-edit-section"><ElForm inline label-position="top" :disabled="local.busy || local.editing" @submit.prevent><ElFormItem :label="t('common.local.name')"><ElInput v-model="g.name" /></ElFormItem>
+              <ElFormItem v-if="local.bootstrap.manualPointAvailable" :label="t('plc.upload.mode')">
+                <template #label="{ label }">
+                  {{ label }}
+                  <ElTooltip :content="t('plc.upload.help')" :trigger="['hover', 'focus']" append-to="#daa-feedback" popper-class="console-card-help-popper">
+                    <button type="button" class="console-card__help" :aria-label="t('plc.upload.mode')">?</button>
+                  </ElTooltip>
+                </template>
+                <ElSelect :model-value="g.uploadContract ?? 'plc-facts/v2'" append-to="#daa-feedback" style="width: 200px" @update:model-value="setContract(g, $event)">
+                  <ElOption value="plc-facts/v2" :label="t('plc.upload.legacy')" />
+                  <ElOption value="plc-facts/v3" :label="t('plc.upload.full')" />
+                </ElSelect>
+              </ElFormItem>
               <ElFormItem :label="t('common.local.period')">
                 <template #label="{ label }">
                   {{ label }}
@@ -138,7 +150,9 @@
                 </template>
                 <ElInputNumber v-model="g.intervalMs" :min="100" :max="3600000" :precision="0" controls-position="right" />
               </ElFormItem>
-              <ElFormItem :label="t('common.local.enabled')"><ElSwitch v-model="g.enabled" /></ElFormItem></ElForm><div class="console-action-group"><ConsoleActionButton size="small" label-key="common.local.assignSelected" :disabled="local.busy || local.editing || !local.selectedPoints.length" @click="local.bulk(g.id, true)" /><ConsoleActionButton size="small" label-key="common.local.remove" tone="danger" :disabled="local.busy || local.editing" @click="removeLocalGroup(g.id)" /></div></section>
+              <ElFormItem :label="t('common.local.enabled')"><ElSwitch v-model="g.enabled" /></ElFormItem></ElForm>
+            <p class="daa-capability-note">{{ groupBudget(g) }}</p>
+            <div class="console-action-group"><ConsoleActionButton size="small" label-key="common.local.assignSelected" :disabled="local.busy || local.editing || !local.selectedPoints.length" @click="local.bulk(g.id, true)" /><ConsoleActionButton size="small" label-key="common.local.remove" tone="danger" :disabled="local.busy || local.editing" @click="removeLocalGroup(g.id)" /></div></section>
         </ElCollapseItem>
       </ElCollapse>
     </ConsoleCard>
@@ -150,7 +164,7 @@ import { ref, watch, onUnmounted, nextTick } from 'vue';
 import { ElAlert, ElCheckbox, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElSelect, ElOption, ElSwitch, ElCollapse, ElCollapseItem, ElTree, ElTooltip } from 'element-plus';
 import SourceImportPanel from '../../components/SourceImportPanel.vue';
 import PointNamePreviewDialog from '../../components/PointNamePreviewDialog.vue';
-import type { Point, PointDisplayNames } from '../../../../services/localAcquisition';
+import { draftReads, type Group, type Point, type PointDisplayNames } from '../../../../services/localAcquisition';
 import { loadWidths, saveWidth, resetWidths, widthKey } from '../../../../console/tableWidths';
 import { sampleValue } from '../../../../console/sampleDetails';
 import { formatBusinessTime } from '../../../../console/time';
@@ -171,12 +185,27 @@ let storage: Storage | undefined;
 try { storage = window.localStorage; } catch { /* 无存储时使用默认列宽。 */ }
 const widthsKey = widthKey('com.aiis.aw.dataacquisitionagent', 'plc.points');
 const widths = ref(loadWidths(storage, widthsKey, columns)), tableVersion = ref(0);
+function setContract(group: Group, value: string) {
+    if (value === 'plc-facts/v2') delete group.uploadContract;
+    else group.uploadContract = value;
+}
+function groupBudget(group: Group) {
+    const reads = draftReads(local?.draft?.points ?? [], group);
+    const parts = [reads ? t('plc.upload.reads', reads) : t('plc.upload.incomplete')];
+    if (reads?.exceeded) parts.push(local!.label('read_budget'));
+    const current = local?.state(group.plcId)?.groups.find(row => row.groupId === group.id);
+    parts.push(t('plc.upload.running', { mode: current?.uploadContract ?? '—' }));
+    return parts.join(' · ');
+}
 function budget(id: string) {
     const rows = local?.draft?.points.filter(p => p.dbId === id) ?? [];
     const enabled = rows.filter(p => p.enabled);
     const groups = new Set(enabled.map(p => p.groupId).filter(Boolean));
-    const errors = local?.view?.issues.filter(i => i.path === id || groups.has(i.path)).map(i => local.label(i.code)) ?? [];
-    return [t('plc.sourceImport.budget', { count: rows.length, enabled: enabled.length, groups: groups.size }), ...new Set(errors)].join(' · ');
+    const group = groups.size === 1 ? local?.groups.find(g => groups.has(g.id)) : undefined;
+    const limit = group?.uploadContract === 'plc-facts/v3' ? 1024 : 512;
+    const errors = local?.dirty ? [t('plc.upload.unsaved')] : local?.view?.issues.filter(i => i.path === id || groups.has(i.path)).map(i => local.label(i.code)) ?? [];
+    if (group && enabled.length > limit) errors.push(local!.label('db_point_limits'));
+    return [t('plc.sourceImport.budget', { count: rows.length, enabled: enabled.length, groups: groups.size, mode: group ? group.uploadContract ?? 'plc-facts/v2' : '—' }), ...new Set(errors)].join(' · ');
 }
 function resizePointColumn(width: number, _old: number, column: { columnKey?: string }) { widths.value = saveWidth(storage, widthsKey, columns, widths.value, column.columnKey ?? '', width); tableVersion.value++; }
 function resetPointWidths() { widths.value = resetWidths(storage, widthsKey, columns); tableVersion.value++; }

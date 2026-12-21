@@ -34,7 +34,7 @@ _TABLES_SQL = text('''
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN :tables AND TABLE_TYPE = 'BASE TABLE'
 ''').bindparams(bindparam('tables', expanding=True))
 _COLUMNS_SQL = text('''
-    SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLLATION_NAME, EXTRA
+    SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLLATION_NAME, EXTRA, COLUMN_DEFAULT
     FROM information_schema.COLUMNS
     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN :tables
 ''').bindparams(bindparam('tables', expanding=True))
@@ -69,12 +69,12 @@ def checked_clock(now, offset):
     return now.replace(tzinfo=None)
 
 
-def check_layout(db):
+def check_layout(db, *, before_extension=False):
     """同一事务内核对采集的九张业务表；在线账号只需 DML 权限。"""
     params = {'tables': tuple(_LAYOUT)}
     engines = dict(db.execute(_TABLES_SQL, params).all())
-    columns = {(table, column): (kind, nullable, collation, extra)
-               for table, column, kind, nullable, collation, extra in db.execute(_COLUMNS_SQL, params)}
+    columns = {(table, column): (kind, nullable, collation, extra, default)
+               for table, column, kind, nullable, collation, extra, default in db.execute(_COLUMNS_SQL, params)}
     keys = {table: {} for table in _LAYOUT}
     for table, name, column, prefix in db.execute(_KEYS_SQL, params):
         if table in keys:
@@ -83,7 +83,11 @@ def check_layout(db):
         if engines.get(name) != 'InnoDB':
             reject_target('missing_table_or_engine', table=name)
         for column in table.columns:
-            kind, nullable, collation, extra = columns.get((name, column.name), ('', '', None, ''))
+            if before_extension and column is SampleV2.__table__.c.ingest_contract:
+                continue
+            kind, nullable, collation, extra, default = columns.get((name, column.name), ('', '', None, '', None))
+            if column is SampleV2.__table__.c.ingest_contract and (extra or default is not None):
+                reject_target('incompatible_contract_column')
             expected_kind = column.type.compile(dialect=_MYSQL).lower().split(' character set ', 1)[0]
             expected_collation = getattr(column.type, 'collation', None)
             if (kind.lower() != expected_kind or nullable != ('YES' if column.nullable else 'NO')
@@ -123,7 +127,7 @@ def target_now(db, target, *, require_layout=False):
 def candidates(db, now, limit, lock, deadline=None):
     sample_size = 74 + sum(func.coalesce(func.octet_length(column), 0) for column in (
         SampleV2.instance_id, SampleV2.sample_id, SampleV2.plc_id, SampleV2.group_id,
-        SampleV2.config_revision, SampleV2.source_generation, SampleV2.points_json, SampleV2.source_type,
+        SampleV2.config_revision, SampleV2.source_generation, SampleV2.points_json, SampleV2.source_type, SampleV2.ingest_contract,
     ))
     sample_statement = (select(SampleV2.id, SampleV2.expires_at, sample_size.label('size'))
                         .where(SampleV2.expires_at <= now)

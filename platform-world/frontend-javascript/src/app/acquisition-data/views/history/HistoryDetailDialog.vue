@@ -7,12 +7,14 @@
     </template>
     <div v-if="state === 'loading'" class="message" role="status">{{ $t('acquisition-data.loading') }}</div>
     <div v-else-if="state === 'unavailable'" class="message" role="alert">{{ $t('acquisition-data.unavailable') }}</div>
-    <div v-else-if="state === 'error' || state === 'forbidden'" class="message" role="alert">
+    <div v-else-if="['error', 'forbidden', 'invalidSample'].includes(state)" class="message" role="alert">
       {{ $t(`acquisition-data.${state}`) }}
       <ActionButton size="small" @click="$emit('retry')">{{ $t('acquisition-data.retry') }}</ActionButton>
     </div>
     <template v-else-if="detail">
       <div class="detail-heading">
+        <div><strong>{{ $t('acquisition-data.contract') }}:</strong> {{ detail.ingestContract ?? $t('acquisition-data.contractUnknown') }}</div>
+        <div>{{ $t('acquisition-data.sampleHint', { count: detail.pointCount }) }}</div>
         <div><strong>{{ $t('acquisition-data.plc') }}:</strong> {{ detail.plcId }}</div>
         <div><strong>{{ $t('acquisition-data.db') }}:</strong> DB{{ detail.dbNumber }}</div>
         <div><strong>{{ $t('acquisition-data.columns.sourceType') }}:</strong> {{ $t(`acquisition-data.source.${sourceKey(detail.sourceType)}`) }}</div>
@@ -28,7 +30,7 @@
         </a-tooltip>
       </div>
       <div class="table-scroll">
-        <a-table :key="columns.version.value" class="vibe-table pw-table-striped" :data-source="detail.points" bordered :scroll="{ x: &quot;max-content&quot; }" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
+        <a-table :key="columns.version.value" class="vibe-table pw-table-striped" :data-source="detail.points.slice((page - 1) * 100, page * 100)" row-key="pointId" bordered :scroll="{ x: &quot;max-content&quot;, y: &quot;38vh&quot; }" :pagination="false" @resize-column="(width, column) => columns.onHeaderDragEnd(width, column.width, { property: column.dataIndex })">
           <a-table-column :min-width="columnsDefinitions.name.minWidth" :title="$t('acquisition-data.columns.pointName')" data-index="name" :width="columns.widths.name" :resizable="true">
             <template #default="{ record: row }">{{ row.name || row.pointId }}</template>
           </a-table-column>
@@ -47,6 +49,7 @@
             <template #default="{ record: row }"><span :title="row.observedAt || ''">{{ formatShanghaiDateTime(row.observedAt) || $t('acquisition-data.missingTime') }}</span></template>
           </a-table-column>
         </a-table>
+        <PwPagination v-if="detail.pointCount > 100" :current-page="page" :page-size="100" :total="detail.pointCount" :show-size-changer="false" :show-quick-jumper="false" @current-change="page = $event" />
       </div>
     </template>
     <template #footer>
@@ -58,11 +61,15 @@
 </template>
 
 <script setup>
+import { ref, watch } from 'vue'
+import PwPagination from '@/components/common/PwPagination.vue'
 import ActionButton from '@/components/common/ActionButton.vue'
 import { formatShanghaiDateTime } from '@/utils/date'
 import { useTableColumnWidths } from '@/utils/tableColumnWidths'
 import { rawValue, qualityKey, sourceKey } from '../../composables/useAcquisitionScope'
-defineProps({ visible: Boolean, state: String, detail: Object })
+const props = defineProps({ visible: Boolean, state: String, detail: Object })
+const page = ref(1)
+watch(() => props.detail, () => { page.value = 1 })
 defineEmits(['update:visible', 'retry'])
 const columnsDefinitions = {
   name: { width: 190, minWidth: 120, flexible: true }, pointId: { width: 190, minWidth: 120, flexible: true },

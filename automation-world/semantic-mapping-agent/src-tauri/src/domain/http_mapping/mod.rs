@@ -74,7 +74,12 @@ pub fn validate_sources(values: &[Value]) -> Result<Vec<HttpSource>, String> {
                     !id.bytes().all(|byte| byte.is_ascii_digit())
                         || !id.parse::<u64>().is_ok_and(|number| number > 0)
                         || !http_url(&source.url).is_ok_and(|url| {
-                            url.path() == format!("/api/v1/acquisition-data/history/{id}")
+                            !url.query_pairs().any(|(k, _)| k == "fullSample")
+                                && source
+                                    .query
+                                    .get("fullSample")
+                                    .is_none_or(|v| v == "true" || v == "false")
+                                && url.path() == format!("/api/v1/acquisition-data/history/{id}")
                         })
                         || source.response_path.as_deref() != Some("/data")
                 })
@@ -296,6 +301,7 @@ struct HistoryDetail {
 }
 
 struct HistoryReading {
+    ingest_contract: Option<String>,
     history_id: String,
     sample_id: String,
     config_revision: Option<String>,
@@ -303,14 +309,28 @@ struct HistoryReading {
 }
 
 impl HistoryReading {
-    fn parse(raw: &[u8], requested_id: &str) -> Result<Self, String> {
+    fn parse(raw: &[u8], requested_id: &str, response: &Value, full: bool) -> Result<Self, String> {
         #[derive(Deserialize)]
         struct Envelope {
             data: HistoryDetail,
         }
         let Envelope { data: detail } =
             serde_json::from_slice(raw).map_err(|_| acquisition::RESPONSE)?;
-        if detail.id != requested_id
+        let data = &response["data"];
+        let contract = data.get("ingestContract");
+        let limit = match contract {
+            Some(Value::String(v)) if full && v == "plc-facts/v3" => 1024,
+            Some(Value::String(v)) if v == "plc-facts/v2" => 512,
+            Some(Value::Null) => 512,
+            None if !full => 512,
+            _ => return Err(acquisition::RESPONSE.into()),
+        };
+        if response["code"] != 200
+            || detail.points.is_empty()
+            || detail.points.len() > limit
+            || ((full || data.get("pointCount").is_some())
+                && data["pointCount"] != detail.points.len())
+            || detail.id != requested_id
             || !acquisition::identifier(&detail.sample_id)
             || detail
                 .config_revision
@@ -325,6 +345,7 @@ impl HistoryReading {
             .map(|point| (point.point_id.clone(), point))
             .collect();
         Ok(Self {
+            ingest_contract: contract.and_then(Value::as_str).map(str::to_owned),
             history_id: detail.id,
             sample_id: detail.sample_id,
             config_revision: detail.config_revision,
@@ -347,6 +368,7 @@ impl HistoryReading {
         reading.sample_id = Some(self.sample_id.clone());
         let number_text = observed.value.get();
         reading.acquisition = Some(AcquisitionPointOrigin {
+            ingest_contract: self.ingest_contract.clone(),
             history_id: self.history_id.clone(),
             config_revision: self.config_revision.clone(),
             point_id: observed.point_id.clone(),
@@ -385,7 +407,14 @@ pub fn extract_points(
     let history = source
         .acquisition_history_id
         .as_deref()
-        .map(|id| HistoryReading::parse(raw, id))
+        .map(|id| {
+            HistoryReading::parse(
+                raw,
+                id,
+                response,
+                source.query.get("fullSample").is_some_and(|v| v == "true"),
+            )
+        })
         .transpose()?;
     Ok(source
         .points

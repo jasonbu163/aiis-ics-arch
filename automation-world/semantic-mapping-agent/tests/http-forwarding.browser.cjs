@@ -19,7 +19,7 @@ async (page, baseURL) => {
     if (address.origin === endpoint && address.pathname === "/openapi.json") {
       return route.fulfill({ json: operation, headers: { "Access-Control-Allow-Origin": "*" } });
     }
-    if (address.origin === origin) return route.continue();
+    if (address.origin === origin) return route.fallback();
     unexpected.push(address.origin);
     return route.abort();
   });
@@ -195,16 +195,25 @@ async (page, baseURL) => {
   await sourceDialog.getByLabel("Name", { exact: true }).fill("History GET fixture");
   await sourceDialog.getByLabel("History record ID").fill("17");
   await by("Use history detail", sourceDialog).click();
+  const fullSample = sourceDialog.getByLabel("Request full sample", { exact: false });
+  expect(!await fullSample.isChecked(), "legacy source defaults must be preserved");
+  await fullSample.check();
   await by("Save", sourceDialog).click();
   const historical = page.getByRole("row").filter({ hasText: "History GET fixture" });
   await historical.waitFor();
   const savedHistory = (await callsOf("change_local_configuration")).at(-1).data.intent.payload;
-  expect(savedHistory.acquisitionHistoryId === "17" && savedHistory.responsePath === "/data"
+  expect(savedHistory.query.fullSample === "true" && savedHistory.acquisitionHistoryId === "17" && savedHistory.responsePath === "/data"
     && savedHistory.url.endsWith("/api/v1/acquisition-data/history/17"), "explicit history mode was not saved");
   await by("Edit", historical).click();
   const historyEditor = page.getByRole("dialog", { name: "Edit GET source" });
   expect(await historyEditor.getByLabel("History record ID", { exact: true }).inputValue() === "17", "reopening lost the selected history ID");
+  expect(await historyEditor.getByLabel("Request full sample").isChecked(), "full mode lost on reopen");
   await overlay(historyEditor);
+  await by("Switch to Chinese").click();
+  await by("编辑", historical).click();
+  expect(await showing().getByLabel("请求完整样本").isChecked(), "Chinese full sample mode");
+  await overlay(showing());
+  await by("切换为英文").click();
   await fromOpenApi("/collect-new", "fixture-open-get", "Add GET source");
   await page.getByText("Fixture GET operation", { exact: true }).waitFor();
   await checkHistoryPreview("Test mapping", "Preview POST", "Acquisition config revision");

@@ -1,10 +1,12 @@
 # 维保记录
 
+[HTTP 规范](../../../../contracts/pw-api-standard.zh-CN.md) · [操作索引](../../../../contracts/pw-api-index.zh-CN.md) · [接入指南](../../../../contracts/pw-api-integration-guide.zh-CN.md)
+
 [English](README.md) · [集成合同](../../../../contracts/published/http-api/maintenance-records-v1/README.zh-CN.md)
 
 维保模块管理停机、故障和保养三类记录。每类独立保存和校验自定义字段。维保 manifest 导出单一 StopRecord 映射，经 auxiliary 模型包旧路径导入时得到同一模型。
 
-私有停机接口使用 `/maintenance/stop-records` 和 `auxiliary` 权限。关闭维保模块隐藏停机、故障与保养路由。班组路由由辅助模块管理。私有业务列表额外返回启用的 `fieldDefinitions`，供有权限的网页渲染字段。管理员通过 `/maintenance/field-configs` 维护字段。
+班组和班次归排班。维保私有接口使用用户 Bearer。legacy 模式停机用 auxiliary，故障与保养用 maintenance。actions 模式停机用 maintenance.stop_records，故障与保养用 maintenance.records，各加 .read 或 .write。Swagger Tag 不授予权限。关闭维保模块隐藏停机、故障与保养路由。私有业务列表额外返回启用的 `fieldDefinitions`，供有权限的网页渲染字段。管理员通过 `/maintenance/field-configs` 维护字段。
 
 本版本维保集成接口无需认证。能访问接口的调用方均可查询已启用字段、读取记录（包括网页录入的记录）和新增记录。仅在可信网络开放。网页新增来源为 `web`，集成新增为 `integration`。后端自动赋值，编辑保留原来源。自定义字段须启用并允许集成写入。 加法迁移 `63ee9a7124d0` 保留既有业务数据及原时间值。真实数据库及服务采用须另行核对并批准。
 

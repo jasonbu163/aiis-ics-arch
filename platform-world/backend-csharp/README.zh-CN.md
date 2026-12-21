@@ -8,39 +8,61 @@ English：[README.md](README.md)。范围权威：[ARCH-BE-008 r1](../../plans/A
 
 SDK **10.0.403** / net10.0 / runtime **10.0.14**；FastEndpoints/OpenApi8.3.0、FluentValidation12.1.1、EF Core/Relational10.0.14、Oracle MySql.EntityFrameworkCore10.0.12 / MySql.Data26.10.0、Serilog.AspNetCore10.0.0 / File7.0.0 / Compact3.0.0。测试使用 Test SDK18.11.0、MSTest4.5.2、MVC Testing10.0.14。精确直接版本归 [Directory.Packages.props](Directory.Packages.props)，两个项目分别保留锁文件；global.json 禁止 roll-forward/preview，NuGet.Config 清除继承源、仅官方 nuget.org。
 
-新建私有 `/private/tmp/arch-be008-sdk-<随机后缀>/`，SDK 放 sdk/，CLI 与 NuGet 缓存分别放 cli-home/、nuget-packages/、nuget-http-cache/，不复用其他任务可写工具链、不改全局 PATH 或用户 SDK。获批 macOS arm64 [官方 SDK 归档](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-osx-arm64.tar.gz) 解压前先用 [官方 metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json) SHA512 核验；实际哈希/下载命令归根任务。
+## 一次配置与开发启动
 
-所有项目命令从本目录运行：
-
-```bash
-cd /path/to/aiis-ics-arch/platform-world/backend-csharp
-export BE008_TOOL_ROOT=/private/tmp/arch-be008-sdk-<nonce>
-export BE008_DOTNET="$BE008_TOOL_ROOT/sdk/dotnet"
-export DOTNET_CLI_HOME="$BE008_TOOL_ROOT/cli-home"
-export NUGET_PACKAGES="$BE008_TOOL_ROOT/nuget-packages"
-export NUGET_HTTP_CACHE_PATH="$BE008_TOOL_ROOT/nuget-http-cache"
-export DOTNET_GENERATE_ASPNET_CERTIFICATE=false DOTNET_CLI_TELEMETRY_OPTOUT=1
-"$BE008_DOTNET" --version
-"$BE008_DOTNET" restore AIIS.Backend.Api.csproj --configfile NuGet.Config --locked-mode
-"$BE008_DOTNET" restore tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj --configfile NuGet.Config --locked-mode
-"$BE008_DOTNET" build AIIS.Backend.Api.csproj --no-restore
-"$BE008_DOTNET" test tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj --no-restore --filter 'TestCategory!=MySQL'
-```
-
-首次获批 restore 使用 `--use-lock-file`，其后 locked-mode。根 API csproj 明确排除 tests/** 的 Compile/Content/None；测试包只由测试工程引用。
-
-## 显式启动与配置
+在 `platform-world/backend-csharp/` 使用已安装的固定 SDK。工程 ID 为 `aiis-ics-arch-backend-dotnet-dev`，不需要 init。仅为已获授权的隔离开发库替换模板。
 
 ```bash
-export Database__ConnectionString='Server=127.0.0.1;Port=<approved-port>;Database=<approved-database>;User ID=<insert-select-user>;Password=<private-password>'
-"$BE008_DOTNET" run --project AIIS.Backend.Api.csproj --no-build
+dotnet user-secrets set 'Database:ConnectionString' '<MySql.Data 格式的开发连接串>' --project AIIS.Backend.Api.csproj
+dotnet run
 ```
 
-上面只是占位示例，不是可用凭据。.NET 不自动读 .env；只给当前进程设置明确环境，不能复制其他项目真实配置。连接默认空且启动校验失败；连接和命令超时固定5秒。只绑定 loopback HTTP，默认 `http://127.0.0.1:18108`，BusinessTimeZone 固定 Asia/Shanghai。B 的专属数据库 server/session 使用 +08:00，创建时检查实际日历偏移与时区，不由应用修改未知数据库配置。
+按 MySql.Data 规则引用包含分号、引号等特殊字符的值。命令行可能留下历史，真实值优先通过本机安全输入工具将 JSON 经标准输入送给 `dotnet user-secrets set --project AIIS.Backend.Api.csproj`。不要分享或用 list 打印秘密。用户级工程存储未加密，不进入源码或部署包。只需保存一次，新终端直接 `dotnet run`，首次须让它重新编译以嵌入 ID。
 
-`Modules__Plan__Enabled=false` 重启后从实际注册和 OpenAPI 同时移除三个接口。静态 manifest 拒绝重复 ID、缺依赖、路由冲突；注册不连接数据库。FastEndpoints 同进程多宿主存在注册缓存，disabled 测试使用真实独立进程，符合“重启采用”合同。`/health` 仅进程存活，`/openapi/v1.json` 仅 JSON 文档、无 JWT scheme/交互 UI；除此与三条业务 API 无其他入口。
+唯一 HTTP profile 将 DOTNET_ENVIRONMENT 和 ASPNETCORE_ENVIRONMENT 都覆盖为 Development。使用 `dotnet run --no-launch-profile` 或直接运行 DLL 保留外部环境，未指定时默认 Production。Production 和 Staging 不自动读取开发 secrets，部署凭据由部署环境管理。应用优先级从高到低为命令行、环境变量（`Database__ConnectionString`）、Development User Secrets、appsettings.{Environment}.json、appsettings.json、宿主回退。不读 .env。显式空值不会回退。
 
-日志 stdout 与 `logs/backend-*.jsonl` 均为紧凑 JSON Lines，10MiB 轮转、保留5文件，host关闭处置并flush。LoggingOptions__Directory 可指定日志目录。稳定事件保留 requestId、校验/事务/提交结果与成功 planId；不记录正文、SQL参数、口令或连接串。正常读取不制造日志噪声，失败仍记录。
+默认连接为空。`configuration_invalid` / `database_configuration_invalid` 退出 1 时，按提示检查配置键、当前环境、覆盖来源、Server、Database、User ID 和 Password，连接和命令超时均须为 5 秒。仅绑定 HTTP 回环，默认 `http://127.0.0.1:18108`。启动及下列检查均不能证明数据库连通性。
+
+```bash
+curl --fail http://127.0.0.1:18108/health
+curl --fail http://127.0.0.1:18108/openapi/v1.json
+```
+
+参阅[历史只读观察与当前差异](../../plans/ARCH-BE-011-dotnet-local-environment-loading/spec.md#5-历史数据库核对与当前差异)。禁止直接复用 Python 库或 SQLAlchemy URL。先单独确认 plans.coil_no 与 plan_main.task_no、认证、读写归属和历史时间。业务时区固定 Asia/Shanghai，创建要求会话和全局时区均为 +08:00 或 Asia/Shanghai 且偏移 28800 秒。SYSTEM 可能触发 503 plan_database_unavailable。
+
+`Modules__Plan__Enabled=false` 重启后从实际注册和 OpenAPI 同时移除三个接口。静态 manifest 拒绝重复 ID、缺依赖、路由冲突；注册不连接数据库。FastEndpoints 同进程多宿主存在注册缓存，disabled 测试使用真实独立进程，符合“重启采用”合同。`/health` 仅表示进程存活。
+
+Development 终端为简洁单行文本，其他环境 stdout 与 `logs/backend-*.jsonl` 均为紧凑 JSON Lines，10MiB 轮转、保留5文件，host关闭处置并flush。LoggingOptions__Directory 可指定日志目录。稳定事件保留 requestId、校验/事务/提交结果与成功 planId；不记录正文、SQL参数、口令或连接串。正常读取不制造日志噪声，失败仍记录。
+
+## 锁定还原与无库回归
+
+```bash
+dotnet restore AIIS.Backend.Api.csproj --configfile NuGet.Config --locked-mode
+dotnet restore tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj --configfile NuGet.Config --locked-mode
+dotnet build AIIS.Backend.Api.csproj --no-restore
+dotnet test tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj --no-restore --filter 'TestCategory!=MySQL'
+```
+
+## 无库查看和调试
+
+C# 仅在 Development 提供 [Swagger UI](http://127.0.0.1:18108/docs)。所有环境的 `GET /openapi.json` 与 `GET /openapi/v1.json` 返回同一份 v1 文档。以下操作均匿名，关闭 Plan 并重启后仅保留 Service。
+
+| Tag | HTTP | operationId |
+| --- | --- | --- |
+| Plan | GET `/api/v1/plans` | `AIISBackendappPlanEndpointsListPlansEndpoint` |
+| Plan | GET `/api/v1/plans/{id}` | `AIISBackendappPlanEndpointsGetPlanEndpoint` |
+| Plan | POST `/api/v1/plans` | `AIISBackendappPlanEndpointsCreatePlanEndpoint` |
+| Service | GET `/health` | `GetServiceHealth` |
+
+1. 完成上面的锁定还原和构建。已有有效开发配置可直接 `dotnet run`。无库演示时，在本目录的 Bash 或 zsh 中把下方占位符替换为已确认未监听的本机 TCP 端口。环境变量仅传给这次启动，不改写 User Secrets。
+
+   ```bash
+   Database__ConnectionString='Server=127.0.0.1;Port=<未监听端口>;Database=docs_demo;User ID=demo;Password=demo_only' dotnet run --no-restore
+   ```
+
+2. 打开 `http://127.0.0.1:18108/docs`。Swashbuckle.AspNetCore.SwaggerUI 11.0.1 的页面资源来自本机。若返回 404，检查是否使用 Development 启动配置。若只有 Service，检查 Plan 开关并重启。展开 Service，确认 GET /health 示例为 `{"status":"alive"}`。
+3. 在 Plan 下展开 GET 列表，点击 Try it out，把 pageSize 从 20 改为 101，点击 Execute。应收到 HTTP 422，code 422、errorCode 为 `plan_invalid_request`，errors 包含 pageSize 和 pagination_range。此校验在查库前完成。详情的非正整数 ID 同样返回 422，合法 ID 和正常分页需要数据库。
+4. **POST 会写库，无库演示只查看示例。** 卷号冲突为 409。若 503 的 errorCode 为 `plan_write_outcome_unknown`，先按 coilNo 模糊查询并逐条精确核对，禁止盲重试。用 Ctrl+C 停止进程。
 
 ## 三条 API 与合同
 
@@ -73,6 +95,28 @@ export Database__ConnectionString='Server=127.0.0.1;Port=<approved-port>;Databas
 真实COMMIT ACK丢失没有模拟或实证。尝试提交但无法确认时503 plan_write_outcome_unknown，不盲重试、不承诺回滚；客户端丢响应后先按卷号和内容只读核实。可靠幂等/回执属于后续任务。
 
 ## 专属可丢弃 MySQL B
+
+以下仅记录 ARCH-BE-008 的历史专属环境，执行需要另行授权，超出本次开发配置范围。
+
+新建私有 `/private/tmp/arch-be008-sdk-<随机后缀>/`，SDK 放 sdk/，CLI 与 NuGet 缓存分别放 cli-home/、nuget-packages/、nuget-http-cache/，不复用其他任务可写工具链、不改全局 PATH 或用户 SDK。获批 macOS arm64 [官方 SDK 归档](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.403/dotnet-sdk-10.0.403-osx-arm64.tar.gz) 解压前先用 [官方 metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json) SHA512 核验；实际哈希/下载命令归根任务。
+
+所有项目命令从本目录运行：
+
+```bash
+cd /path/to/aiis-ics-arch/platform-world/backend-csharp
+export BE008_TOOL_ROOT='/private/tmp/arch-be008-sdk-<nonce>'
+export BE008_DOTNET="$BE008_TOOL_ROOT/sdk/dotnet"
+export DOTNET_CLI_HOME="$BE008_TOOL_ROOT/cli-home"
+export NUGET_PACKAGES="$BE008_TOOL_ROOT/nuget-packages"
+export NUGET_HTTP_CACHE_PATH="$BE008_TOOL_ROOT/nuget-http-cache"
+export DOTNET_GENERATE_ASPNET_CERTIFICATE=false DOTNET_CLI_TELEMETRY_OPTOUT=1
+"$BE008_DOTNET" --version
+"$BE008_DOTNET" restore AIIS.Backend.Api.csproj --configfile NuGet.Config --locked-mode
+"$BE008_DOTNET" restore tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj --configfile NuGet.Config --locked-mode
+"$BE008_DOTNET" build AIIS.Backend.Api.csproj --no-restore
+"$BE008_DOTNET" test tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj --no-restore --filter 'TestCategory!=MySQL'
+```
+
 
 只允许已明确批准的资源：project aiis-arch-be008、container aiis-arch-be008-mysql、network aiis-arch-be008-net、volume aiis-arch-be008-mysql-data、官方mysql:8.4.6、127.0.0.1:13388、库arch_be008_plan。三类资源均带task/runId；未知同名资源/端口占用立即停止，不换名/端口/旧库。
 

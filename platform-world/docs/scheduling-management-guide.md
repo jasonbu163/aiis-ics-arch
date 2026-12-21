@@ -78,7 +78,7 @@ Time queries take an RFC 3339 timestamp with an explicit offset and match saved 
 
 ### Public API
 
-The Swagger group is `Integration - Scheduling` and the prefix is `/api/v1/integration/scheduling`. After `SCHEDULING_ADOPTED` is enabled, clients that can reach the API can read and create schedules without credentials. Deployment network controls determine reachability. Confirm that the caller is on an authorized network before integrating. The public team response omits phone numbers.
+In current Swagger, use Scheduling - Configuration - Integration (GET /effective-config), Scheduling - Records - Integration (POST /records, GET /records, GET /records/{id}), Scheduling - Shifts - Integration (GET /current-shift) and Scheduling - Teams - Integration (GET /teams). The prefix is `/api/v1/integration/scheduling`. After `SCHEDULING_ADOPTED` is enabled, clients that can reach the API can read and create schedules without credentials. Deployment network controls determine reachability. Confirm that the caller is on an authorized network before integrating. The public team response omits phone numbers.
 
 | Method and relative path | Use |
 | --- | --- |

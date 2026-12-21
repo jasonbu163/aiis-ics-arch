@@ -2,10 +2,20 @@
 
 import pathlib, subprocess, shutil, sys
 
+import argparse
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("role", choices=("dev", "qa"), help="隔离输出目录")
+if len(sys.argv) == 1:
+    parser.print_help()
+    sys.exit(0)
+role = parser.parse_args().role
+if sys.flags.optimize:
+    parser.error("测量需要启用断言，请关闭 Python 优化模式")
+
 here = pathlib.Path(__file__).resolve().parent
 root = here.parents[3]
-work = root / ".local/ARCH-PLC-004" / sys.argv[1]
-assert sys.argv[1] in ("dev", "qa")
+work = root / ".local/ARCH-PLC-004" / role
 src = root / "automation-world/data-acquisition-agent/src-tauri"
 work.mkdir(parents=True, exist_ok=True)
 deps = [

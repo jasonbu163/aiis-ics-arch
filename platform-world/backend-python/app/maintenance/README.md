@@ -1,10 +1,12 @@
 # Maintenance records
 
+[HTTP conventions](../../../../contracts/pw-api-standard.md) · [Operation index](../../../../contracts/pw-api-index.md) · [Integration guide](../../../../contracts/pw-api-integration-guide.md)
+
 [中文](README.zh-CN.md) · [Integration contract](../../../../contracts/published/http-api/maintenance-records-v1/README.md)
 
 Maintenance owns stop records, fault logs and maintenance logs. Each type stores and validates its own custom fields. The StopRecord model has a single mapping, exported through the maintenance manifest. Old imports through the auxiliary model package identify the same class.
 
-The private stop route uses `/maintenance/stop-records` and the `auxiliary` permission. Disable maintenance to remove its stop, fault and maintenance routes. Shift routes remain under auxiliary. Private record lists include the enabled `fieldDefinitions` so the authorized page can render fields. Admin configuration uses `/maintenance/field-configs`.
+Teams and shifts belong to Scheduling. Private maintenance uses user Bearer. In legacy mode stops use auxiliary and faults/logs use maintenance. In actions mode use maintenance.stop_records for stops and maintenance.records for faults/logs, each with .read or .write. Swagger Tags do not grant permissions. Disable maintenance to remove its stop, fault and maintenance routes. Private record lists include the enabled `fieldDefinitions` so the authorized page can render fields. Admin configuration uses `/maintenance/field-configs`.
 
 Maintenance integration endpoints require no authentication. Any reachable client can read enabled field definitions and records (including web entries) and create records. Restrict exposure to trusted networks. The server assigns `web` to web entries and `integration` to integration entries and preserves the source on edit. Custom fields must be enabled and writable via API. The additive revision `63ee9a7124d0` preserves existing records and their time representations. Actual database and service adoption require a separately approved target.
 

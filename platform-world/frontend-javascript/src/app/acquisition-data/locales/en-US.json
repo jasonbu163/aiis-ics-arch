@@ -1,5 +1,9 @@
 {
   "title": "Acquisition Data",
+  "contract": "Ingest contract",
+  "contractUnknown": "Not recorded",
+  "sampleHint": "This sample contains {count} points. Use the page controls to inspect up to 100 at a time.",
+  "invalidSample": "Unsupported sample version or incomplete data. Check the service version and reload the history.",
   "realtime": "Realtime Data",
   "history": "Acquisition History",
   "sources": "Source Configuration",

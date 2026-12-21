@@ -1,9 +1,9 @@
 Task ID: ARCH-BE-011
 Revision: r3
-Status: draft
+Status: owner_approved
 Owner Role: PM
 Allowed Writers: PM, Human Owner
-Handoff: 待 Human Owner 批准精确 r3，仅限原生开发启动、隔离无库验证与相关说明。历史审计已结束。
+Handoff: Human Owner 于 2026-12-21 批准 ARCH-BE-011 r3，交 Development 实施原生配置、默认 Development 启动与日志规范，仅做隔离无数据库验证。历史审计已结束。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -19,7 +19,7 @@ Updated: 2026-12-21
 
 ## 1. 目标、修订与当前事实
 
-[ARCH-BE-007 r1](../ARCH-BE-007-csharp-backend-architecture/spec.md) 已批准独立后端设计。[ARCH-BE-008 r1 QA2](../ARCH-BE-008-csharp-backend-plan-slice/checklist.md) 对原三接口学习切片通过，仍待 Human Owner 终验。保留原候选、QA1 失败和 QA2 证据，不把历史结果用于当前版本验收。
+[ARCH-BE-007 r2](../ARCH-BE-007-csharp-backend-architecture/spec.md) 已批准独立后端设计。[ARCH-BE-008 r1 QA2](../ARCH-BE-008-csharp-backend-plan-slice/checklist.md) 对原三接口学习切片通过，仍待 Human Owner 终验。保留原候选、QA1 失败和 QA2 证据，不把历史结果用于当前版本验收。
 
 [入口](../../platform-world/backend-csharp/Program.cs) 已用 WebApplication.CreateBuilder(args)。[工程](../../platform-world/backend-csharp/AIIS.Backend.Api.csproj) 尚无 UserSecretsId 或默认开发 profile。[默认配置](../../platform-world/backend-csharp/appsettings.json) 连接串为空，地址为 127.0.0.1:18108。[启动校验](../../platform-world/backend-csharp/Configuration/BackendOptions.cs) 先校验配置，缺项会报 database_configuration_invalid，此时无法判断 MySQL 连通性。
 
@@ -29,7 +29,7 @@ Updated: 2026-12-21
 
 ### 2.1 当前阶段
 
-PM 只写本 spec。主协调保留 r2 原文并机械同步 PW 及 backend-csharp 的 PLAN 和 plans/README 双语索引。批准前不创建 tasks 或 checklist。
+PM 只写本 spec。主协调保留 r2 原文并机械同步 PW 及 backend-csharp 的 PLAN 和 plans/README 双语索引。由 Development 创建 tasks，真实交接后由独立 Verification 创建 checklist。
 
 ### 2.2 r3 获批后的实现 allowlist
 
@@ -182,14 +182,13 @@ Development/Verification 不继承历史现库只读授权去跑 MySQL category�
 | --- | --- | --- |
 | 2026-11-05 | PM 形成 r1 dotenv 草案 | 未批准、未实施；完整字节附件已归档，由 r2 替代 |
 | 2026-11-05 | 用户明确改用原生 appsettings + User Secrets，并授权先只读核对 Python MySQL 开发库 | 授权修订当时的 r2 和指定只读审计，不是对未见过的精确 r2 软件范围批准 |
-| 2026-11-05 | 主协调完成单独授权的只读现库审计，实际命名 PM `agent_type=pm` / `csharp_env_pm` 据脱敏证据修订本文 | r2 draft；只读观察已记录，仍等待 Human Owner 精确软件范围批准 |
-| 2026-12-21 | 按新会话要求修订目录、隔离与启动合同，复核源码差异 | r3 draft，待批准。未批准的 [r2 原稿](evidence/spec-r2-superseded.md) SHA256 为 `0adfac22bc1ba936b5a70ac0234c9355f68f31ab06b3104a345c5568036b93b9`，保留 [r1 原稿](evidence/spec-r1-superseded.md)。两份附件仅供追溯。 |
+| 2026-11-05 | 主协调完成单独授权的只读现库审计，实际命名 PM `agent_type=pm` / `csharp_env_pm` 据脱敏证据修订本文 | 当时为 r2 draft，已记录只读观察，未获软件范围批准 |
+| 2026-12-21 | 按新会话要求修订目录、隔离与启动合同，复核源码差异 | 当时为 r3 draft。未批准的 [r2 原稿](evidence/spec-r2-superseded.md) SHA256 为 `0adfac22bc1ba936b5a70ac0234c9355f68f31ab06b3104a345c5568036b93b9`，保留 [r1 原稿](evidence/spec-r1-superseded.md)。两份附件仅供追溯。 |
+| 2026-12-21 | Human Owner 明确批准“批准 ARCH-BE-011 r3，按规格实施原生 appsettings + User Secrets、默认 Development 启动和日志规范，做隔离无数据库验证。同步把 spec 里的架构引用更新到 ARCH-BE-007 r2。” | 批准前 r3 SHA256 为 `c9eeb426b413e6d64c85462bf0ac23eb5c3ecd423c1ab1fc31d35097226d0890`。同步已批准的架构引用，范围、验收标准及排除项不变。 |
 
 PM 配置入口 [.codex/agents/pm.toml](../../.codex/agents/pm.toml)；配置 model/effort 不作为独立运行遥测。PM 只维护 spec，不代写 Development/QA 事实。
 
-建议精确批准口径：**“批准 ARCH-BE-011 r3，实施原生 appsettings + User Secrets、默认 Development 启动与开发终端日志区分，按规格做隔离无数据库验证；现库共写和真实采用另行确认。”**
-
-批准后主协调实际调用命名 Development；真实 handoff 后以 `agent_type=verification, fork_turns="none"` 启动新的独立 Verification，再交 Human Owner 最终验收。版本、范围、优先级、真实秘密或数据库边界实质变化先回 PM 新 Revision。
+主协调接下来调用命名 Development；真实 handoff 后以 `agent_type=verification, fork_turns="none"` 启动新的独立 Verification，再交 Human Owner 最终验收。版本、范围、优先级、真实秘密或数据库边界实质变化先回 PM 新 Revision。
 
 本阶段使用 aiis、project-governance；后续实施使用 backend-arch、code-document-indexer，新增自然语言文案使用 i18n-workflow。没有前端、Celery、Docker、PLC 或生产打包范围。
 
@@ -197,4 +196,4 @@ PM 配置入口 [.codex/agents/pm.toml](../../.codex/agents/pm.toml)；配置 mo
 
 - 原生配置依据：[ASP.NET Core 配置](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/)、[开发 User Secrets](https://learn.microsoft.com/en-us/aspnet/core/security/app-secrets)、[dotnet run 与 profile](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run)。
 - 隔离测试方案参考 [.NET User Secrets PathHelper 源码](https://github.com/dotnet/runtime/blob/main/src/libraries/Microsoft.Extensions.Configuration.UserSecrets/src/PathHelper.cs)：读取 APPDATA/HOME 的原生规则；具体 SDK10.0.403 的 CLI/应用实际路径仍须后续验证，不把源码推断当作已运行证据。
-- 当前仅为 PM 草案。本轮不执行开发、软件测试、数据库核对或发布。
+- 本次仅登记范围批准并更新架构引用，尚无本任务开发交接、独立 QA 或终验结论。

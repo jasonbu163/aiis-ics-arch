@@ -81,7 +81,8 @@ class LayoutProbe:
                             kind = 'bigint unsigned'
                         if self.fault == 'nullable':
                             nullable = 'YES'
-                    data.append((name, column.name, kind, nullable, collation, extra))
+                    data.append((name, column.name, kind, nullable, collation, extra,
+                                 'unexpected' if column.name == 'ingest_contract' and self.fault == 'default' else None))
             return data
         if 'information_schema.STATISTICS' in sql:
             data = Rows()
@@ -112,7 +113,7 @@ async def test_stale_profile_and_unrelated_head_run_without_version_or_trigger_l
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize('fault', ('uuid', 'schema', 'version', 'clock', 'dialect', 'engine', 'table', 'column',
-                                  'type', 'nullable', 'pk', 'unique', 'prefix', 'permission', 'no_ready_row', 'inactive'))
+                                  'type', 'nullable', 'default', 'pk', 'unique', 'prefix', 'permission', 'no_ready_row', 'inactive'))
 async def test_runtime_fails_closed_before_business_sql(fault):
     with pytest.raises(V2Error, match='not_ready'):
         await async_v2.target_now(LayoutProbe(fault=fault), TARGET)
@@ -120,7 +121,8 @@ async def test_runtime_fails_closed_before_business_sql(fault):
 
 def test_rename_revision_is_forward_only_and_has_the_inspected_quality_parent():
     graph = ScriptDirectory.from_config(Config('alembic.ini'))
-    assert graph.get_heads() == [TABLE_NAMES_REVISION]
+    assert graph.get_heads() == ['e4122104c101']
+    assert graph.get_revision('e4122104c101').down_revision == 'c716ab3d90ef'
     migration = graph.get_revision(TABLE_NAMES_REVISION).module
     assert migration.down_revision == 'f0a2b4c6d8e1'
     assert len(migration.RENAMES) == 3

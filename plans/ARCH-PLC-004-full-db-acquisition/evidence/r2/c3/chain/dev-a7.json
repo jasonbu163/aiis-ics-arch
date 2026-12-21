@@ -1,0 +1,1024 @@
+[
+  {
+    "path": "/acquisition-data/history/1",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 118,
+    "ms": 12.84,
+    "error": "plc_facts_v2.full_sample_required"
+  },
+  {
+    "path": "/acquisition-data/history/1?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 151175,
+    "ms": 18.9,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=plc-original&dbNumber=1",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 276759,
+    "ms": 33.2,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-original&dbNumber=1&pageSize=100&page=1",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 38861,
+    "ms": 19.17,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-original&dbNumber=1&pageSize=100&page=2",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 40341,
+    "ms": 17.75,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-original&dbNumber=1&pageSize=100&page=3",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 43408,
+    "ms": 18.34,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-original&dbNumber=1&pageSize=100&page=4",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 38853,
+    "ms": 11.37,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-original&dbNumber=1&pageSize=100&page=5",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 37317,
+    "ms": 10.41,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-original&dbNumber=1&pageSize=100&page=6",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 38817,
+    "ms": 10.51,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-original&dbNumber=1&pageSize=100&page=7",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 38829,
+    "ms": 10.33,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-original&dbNumber=1&pageSize=100&page=8",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 29106,
+    "ms": 9.56,
+    "error": null
+  },
+  {
+    "kind": "original",
+    "historyId": "1",
+    "sampleId": "957009e0-991a-48df-b203-3cb9ee0451cd",
+    "plcId": "plc-original",
+    "dbNumber": 1,
+    "sha256": "a2e0f3e2077383a78d5ba871622f5841f36709294acf6b183ee8a3f87a1e422f",
+    "count": 778,
+    "probes": [
+      {
+        "pointId": "00356102-6aec-4df3-bc7f-6d5b89e0eb12",
+        "name": "P00682",
+        "dataType": "REAL",
+        "value": 682.25,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:49:41.900+08:00",
+        "reason": null,
+        "valueSha256": "08b975d7b4718fe4bcf1c7e97c34ad5f9cc4ef5394153a7644d9b981b19e9d49"
+      },
+      {
+        "pointId": "819261a3-8bec-4a99-9013-3bdcc382dd76",
+        "name": "P00072",
+        "dataType": "REAL",
+        "value": 72.25,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:49:41.899+08:00",
+        "reason": null,
+        "valueSha256": "d57c15822a95d88f6387d8a6e5bfeef273d940bff802671172eb2e0749a811c3"
+      },
+      {
+        "pointId": "ffdbe692-c872-4a4f-9cf9-ea8cb890e3cf",
+        "name": "P00547",
+        "dataType": "INT",
+        "value": -547,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:49:41.900+08:00",
+        "reason": null,
+        "valueSha256": "1b2c16bc3ba61feb6bff9bb79050a8933e97cba3fcbbcfa35ac130a2f93a29b3"
+      }
+    ]
+  },
+  {
+    "path": "/acquisition-data/history/2",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 118,
+    "ms": 7.25,
+    "error": "plc_facts_v2.full_sample_required"
+  },
+  {
+    "path": "/acquisition-data/history/2?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 154195,
+    "ms": 13.69,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=plc-pressure&dbNumber=1",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 279779,
+    "ms": 25.38,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-pressure&dbNumber=1&pageSize=100&page=1",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 40337,
+    "ms": 9.91,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-pressure&dbNumber=1&pageSize=100&page=2",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 40368,
+    "ms": 10.17,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-pressure&dbNumber=1&pageSize=100&page=3",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 38837,
+    "ms": 9.4,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-pressure&dbNumber=1&pageSize=100&page=4",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 41888,
+    "ms": 9.21,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-pressure&dbNumber=1&pageSize=100&page=5",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 38854,
+    "ms": 11.62,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-pressure&dbNumber=1&pageSize=100&page=6",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 38806,
+    "ms": 20.05,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-pressure&dbNumber=1&pageSize=100&page=7",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 38830,
+    "ms": 14.76,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-pressure&dbNumber=1&pageSize=100&page=8",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 30632,
+    "ms": 9.74,
+    "error": null
+  },
+  {
+    "kind": "pressure",
+    "historyId": "2",
+    "sampleId": "4c4bdd5e-40ee-4145-aec0-ccf8862a9975",
+    "plcId": "plc-pressure",
+    "dbNumber": 1,
+    "sha256": "6a135bc331f14f50534012cf0cb1e463c3fb50991db52a62e4fdfaa393f0ef52",
+    "count": 778,
+    "probes": [
+      {
+        "pointId": "004797c2-001b-4c54-b007-e209f1ceac65",
+        "name": "P00767",
+        "dataType": "STRING[254]",
+        "value": "<string>",
+        "quality": "good",
+        "observedAt": "2026-12-21T14:49:48.481+08:00",
+        "reason": null,
+        "valueSha256": "6da4bd74d610afa9c2f86b4d5e26a9f37188d68b98fcb7e3106c370109c20f5d"
+      },
+      {
+        "pointId": "7d9306c8-7f81-47f8-a0fa-b7f9848ce951",
+        "name": "P00011",
+        "dataType": "BOOL",
+        "value": true,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:49:48.479+08:00",
+        "reason": null,
+        "valueSha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      {
+        "pointId": "ff337d16-c982-404c-9d23-4c8a078ec2a1",
+        "name": "P00492",
+        "dataType": "INT",
+        "value": -492,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:49:48.480+08:00",
+        "reason": null,
+        "valueSha256": "945c4b92911c0048d206f664009bfe10ab2d12eb2f569a4c173d1ec771468b62"
+      }
+    ]
+  },
+  {
+    "path": "/acquisition-data/history/3",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 118,
+    "ms": 7.37,
+    "error": "plc_facts_v2.full_sample_required"
+  },
+  {
+    "path": "/acquisition-data/history/3?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 177566,
+    "ms": 18.36,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=plc-compact&dbNumber=1",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 340956,
+    "ms": 32.43,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=1",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36898,
+    "ms": 12.79,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=2",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36897,
+    "ms": 11.06,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=3",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36899,
+    "ms": 9.43,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=4",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36893,
+    "ms": 10.33,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=5",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36893,
+    "ms": 10.16,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=6",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36892,
+    "ms": 10.2,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=7",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36903,
+    "ms": 10.75,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=8",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36893,
+    "ms": 9.91,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=9",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36894,
+    "ms": 10.68,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=10",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 36894,
+    "ms": 10.64,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-compact&dbNumber=1&pageSize=100&page=11",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 8935,
+    "ms": 7.79,
+    "error": null
+  },
+  {
+    "kind": "compact",
+    "historyId": "3",
+    "sampleId": "69565ed2-abbc-4a6e-a33a-b2b8e29ff249",
+    "plcId": "plc-compact",
+    "dbNumber": 1,
+    "sha256": "354a5e1fcc16129a46c209370deb15e2ffe0d596a950c8021425e32fe08f81d3",
+    "count": 1024,
+    "probes": [
+      {
+        "pointId": "005f0e14-d2f9-4bac-9240-bc657f0061b3",
+        "name": "P00657",
+        "dataType": "INT",
+        "value": -657,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:49:55.628+08:00",
+        "reason": null,
+        "valueSha256": "a98d6752eacc1f3cb5b17dafec3da17dc1d84c87e361fb966e6332df448590d2"
+      },
+      {
+        "pointId": "7ea9cff2-38d4-45f2-bb80-90ad94a8e4db",
+        "name": "P00158",
+        "dataType": "INT",
+        "value": -158,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:49:55.627+08:00",
+        "reason": null,
+        "valueSha256": "4da9bbe6709c9c5fd8a4832e0ac3ddbde23f5a9957c1346fdd06ccdf14b6bbc6"
+      },
+      {
+        "pointId": "ffb7f164-dd0b-4211-b6c4-50a26ee6c99b",
+        "name": "P00924",
+        "dataType": "INT",
+        "value": -924,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:49:55.629+08:00",
+        "reason": null,
+        "valueSha256": "b8fda2f4d958255c426f5a28f3380d46f2ce1ab4512ab0fc6725d59fb09885d3"
+      }
+    ]
+  },
+  {
+    "path": "/acquisition-data/history/4",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 118,
+    "ms": 5.72,
+    "error": "plc_facts_v2.full_sample_required"
+  },
+  {
+    "path": "/acquisition-data/history/4?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 1582,
+    "ms": 5.76,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=plc-precision&dbNumber=1",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 2113,
+    "ms": 7.15,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest/browse?plcId=plc-precision&dbNumber=1&pageSize=100&page=1",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 2384,
+    "ms": 6.33,
+    "error": null
+  },
+  {
+    "kind": "precision",
+    "historyId": "4",
+    "sampleId": "7f0b3078-7fee-4970-b8c5-0aecc7416a20",
+    "plcId": "plc-precision",
+    "dbNumber": 1,
+    "sha256": "9e70c1bcad9ec66ec7044557ac05409b9931cbb4f0a28626a06af1922bca425d",
+    "count": 6,
+    "probes": [
+      {
+        "pointId": "2f87f001-ead5-407e-8b67-571a10beeb33",
+        "name": "P00004",
+        "dataType": "LREAL",
+        "value": 0.125,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:50:02.324+08:00",
+        "reason": null,
+        "valueSha256": "52c003e77e74cbacd60930b997433027175ca60b20b7fbb4ec6073b2c4932bb9"
+      },
+      {
+        "pointId": "33de500a-9d98-49d1-acf2-2b60b8a82387",
+        "name": "P00000",
+        "dataType": "LREAL",
+        "value": -0.0,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:50:02.324+08:00",
+        "reason": null,
+        "valueSha256": "c26617c7ccbcaa6631b45d851b8cf56e21d2ca624bdb1193afdbd4b560702cec"
+      },
+      {
+        "pointId": "7525e5e5-ba00-4f58-867d-74c65a1e61c4",
+        "name": "P00002",
+        "dataType": "LREAL",
+        "value": -123.456789012345,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:50:02.324+08:00",
+        "reason": null,
+        "valueSha256": "5369b721bc7627778a5d509257aaa5f6eb8bef4ecfbda62d6705dd6f4f18756c"
+      },
+      {
+        "pointId": "c6cfb49e-9a46-4f63-be32-67924c5a58de",
+        "name": "P00001",
+        "dataType": "LREAL",
+        "value": 1.0000000000000002,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:50:02.324+08:00",
+        "reason": null,
+        "valueSha256": "19119a03721db7fc2a2f06afad179bdd384cc44b54e1d4f4f57e374c5b44fbd0"
+      },
+      {
+        "pointId": "dd71fe46-61fd-453b-8244-a41d68c354e4",
+        "name": "P00005",
+        "dataType": "REAL",
+        "value": 5.25,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:50:02.324+08:00",
+        "reason": null,
+        "valueSha256": "b259b971e52894c8e406c02ea110231f68056d16437c0cda5d34ae1311540a79"
+      },
+      {
+        "pointId": "e4110028-3c0a-412f-8827-863fad80b638",
+        "name": "P00003",
+        "dataType": "LREAL",
+        "value": 1e-20,
+        "quality": "good",
+        "observedAt": "2026-12-21T14:50:02.324+08:00",
+        "reason": null,
+        "valueSha256": "8e99bf7e9ab4877e7c4b35bfe0fb7fa18fd2f349c0ab3aabf6d240f6ad82033a"
+      }
+    ]
+  },
+  {
+    "path": "/acquisition-consumers/3e962fb4-4a9c-4ceb-b305-ad15354a74e3/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 8.83,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/3e962fb4-4a9c-4ceb-b305-ad15354a74e3",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 674,
+    "ms": 10.16,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/3e962fb4-4a9c-4ceb-b305-ad15354a74e3/next",
+    "method": "GET",
+    "status": 401,
+    "responseBytes": 140,
+    "ms": 0.45,
+    "error": "acquisition_consumer.authentication_required"
+  },
+  {
+    "path": "/acquisition-consumers/3e962fb4-4a9c-4ceb-b305-ad15354a74e3/next",
+    "method": "GET",
+    "status": 403,
+    "responseBytes": 122,
+    "ms": 0.3,
+    "error": "acquisition_consumer.scope_rejected"
+  },
+  {
+    "path": "/acquisition-consumers/3e962fb4-4a9c-4ceb-b305-ad15354a74e3/next",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 134,
+    "ms": 15.58,
+    "error": "acquisition_consumer.full_sample_required"
+  },
+  {
+    "path": "/acquisition-consumers/3e962fb4-4a9c-4ceb-b305-ad15354a74e3/next?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 151468,
+    "ms": 18.39,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/3e962fb4-4a9c-4ceb-b305-ad15354a74e3",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 674,
+    "ms": 10.87,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/3e962fb4-4a9c-4ceb-b305-ad15354a74e3/next?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 151468,
+    "ms": 17.31,
+    "error": null
+  },
+  {
+    "blocked": "original",
+    "points": 778,
+    "bodyBytes": 150882,
+    "before": "0",
+    "after": "0",
+    "pending": null,
+    "replayed": "adc48e34-0682-593d-bd50-3c57b5660818"
+  },
+  {
+    "path": "/acquisition-consumers/3e962fb4-4a9c-4ceb-b305-ad15354a74e3/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 9.59,
+    "error": null
+  },
+  {
+    "path": "/admin/acquisition-sources",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 337,
+    "ms": 8.27,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 273,
+    "ms": 9.68,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792/run-state",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 66,
+    "ms": 7.88,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 8.76,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 674,
+    "ms": 11.61,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792/next",
+    "method": "GET",
+    "status": 401,
+    "responseBytes": 140,
+    "ms": 0.47,
+    "error": "acquisition_consumer.authentication_required"
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792/next",
+    "method": "GET",
+    "status": 403,
+    "responseBytes": 122,
+    "ms": 0.32,
+    "error": "acquisition_consumer.scope_rejected"
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792/next",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 134,
+    "ms": 11.62,
+    "error": "acquisition_consumer.full_sample_required"
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792/next?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 154488,
+    "ms": 17.66,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 674,
+    "ms": 11.31,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792/next?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 154488,
+    "ms": 17.54,
+    "error": null
+  },
+  {
+    "blocked": "pressure",
+    "points": 778,
+    "bodyBytes": 153902,
+    "before": "0",
+    "after": "0",
+    "pending": null,
+    "replayed": "da693fe8-9840-5662-8693-51095d1cc4ea"
+  },
+  {
+    "path": "/acquisition-consumers/38f4aea1-893e-460a-b016-384b70f49792/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 8.25,
+    "error": null
+  },
+  {
+    "path": "/admin/acquisition-sources",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 335,
+    "ms": 10.73,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 273,
+    "ms": 11.0,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb/run-state",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 66,
+    "ms": 10.41,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 7.55,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 671,
+    "ms": 11.26,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb/next",
+    "method": "GET",
+    "status": 401,
+    "responseBytes": 140,
+    "ms": 0.58,
+    "error": "acquisition_consumer.authentication_required"
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb/next",
+    "method": "GET",
+    "status": 403,
+    "responseBytes": 122,
+    "ms": 0.36,
+    "error": "acquisition_consumer.scope_rejected"
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb/next",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 134,
+    "ms": 11.53,
+    "error": "acquisition_consumer.full_sample_required"
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb/next?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 177857,
+    "ms": 20.04,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 671,
+    "ms": 15.43,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb/next?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 177857,
+    "ms": 27.3,
+    "error": null
+  },
+  {
+    "blocked": "compact",
+    "points": 1024,
+    "bodyBytes": 177273,
+    "before": "0",
+    "after": "0",
+    "pending": null,
+    "replayed": "9822ca09-0395-51f6-a905-4ed40340cc70"
+  },
+  {
+    "path": "/acquisition-consumers/cfeac416-1b45-4591-beda-40c1de22a0eb/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 10.71,
+    "error": null
+  },
+  {
+    "path": "/admin/acquisition-sources",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 339,
+    "ms": 7.69,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/5f937027-34e5-46dc-b843-d35ce626a907",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 273,
+    "ms": 10.99,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/5f937027-34e5-46dc-b843-d35ce626a907/run-state",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 66,
+    "ms": 10.2,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/5f937027-34e5-46dc-b843-d35ce626a907/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 11.49,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/5f937027-34e5-46dc-b843-d35ce626a907",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 677,
+    "ms": 9.33,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/5f937027-34e5-46dc-b843-d35ce626a907/next",
+    "method": "GET",
+    "status": 401,
+    "responseBytes": 140,
+    "ms": 0.45,
+    "error": "acquisition_consumer.authentication_required"
+  },
+  {
+    "path": "/acquisition-consumers/5f937027-34e5-46dc-b843-d35ce626a907/next",
+    "method": "GET",
+    "status": 403,
+    "responseBytes": 122,
+    "ms": 0.35,
+    "error": "acquisition_consumer.scope_rejected"
+  },
+  {
+    "path": "/acquisition-consumers/5f937027-34e5-46dc-b843-d35ce626a907/next",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 134,
+    "ms": 9.48,
+    "error": "acquisition_consumer.full_sample_required"
+  },
+  {
+    "path": "/acquisition-consumers/5f937027-34e5-46dc-b843-d35ce626a907/next?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 1877,
+    "ms": 11.2,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/5f937027-34e5-46dc-b843-d35ce626a907/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 9.0,
+    "error": null
+  },
+  {
+    "path": "/admin/acquisition-sources",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 333,
+    "ms": 7.35,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 273,
+    "ms": 11.58,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/run-state",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 66,
+    "ms": 6.64,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 10.5,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 668,
+    "ms": 8.7,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/next",
+    "method": "GET",
+    "status": 401,
+    "responseBytes": 140,
+    "ms": 0.42,
+    "error": "acquisition_consumer.authentication_required"
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/next",
+    "method": "GET",
+    "status": 403,
+    "responseBytes": 122,
+    "ms": 0.34,
+    "error": "acquisition_consumer.scope_rejected"
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/next",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 897,
+    "ms": 9.52,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/history/5",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 608,
+    "ms": 5.59,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/pending/1b42c363-ae71-59b2-8150-4364131c9187",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 513,
+    "ms": 17.18,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/next",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 897,
+    "ms": 8.87,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 2,
+    "bytes": 454,
+    "chunked": false,
+    "seq": "1"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 192,
+    "ms": 16.09,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/pending/1b42c363-ae71-59b2-8150-4364131c9187/ack",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 186,
+    "ms": 12.66,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/next",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 58,
+    "ms": 8.41,
+    "error": null
+  },
+  {
+    "v2": {
+      "contractVersion": "plc-facts/v2",
+      "instanceId": "sink-legacy",
+      "sampleId": "1b42c363-ae71-59b2-8150-4364131c9187",
+      "status": "committed",
+      "outcome": "created"
+    },
+    "confirmed": "1"
+  },
+  {
+    "path": "/acquisition-consumers/7463ba62-c41b-4a45-abdb-266e18d5599b/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 11.47,
+    "error": null
+  }
+]

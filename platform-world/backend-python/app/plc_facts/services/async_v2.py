@@ -8,12 +8,18 @@ from ..consumption_domain import ConsumerError
 from ..crud import async_consumption as consumption_crud
 from ..crud import async_v2 as crud
 from ..crud import async_source_registry as registry
-from ..v2_domain import FLOAT_TYPES, V2Error, public_points, real_number, validate_times, wire_time
+from ..v2_domain import FLOAT_TYPES, MAX_BODY_V3, V2Error, public_points, real_number, validate_times, wire_time
+
+
+async def capabilities(db, profile):
+    await crud.target_now(db, profile['target'])
+    return {'contractVersion': 'plc-facts/v3', 'maxPoints': 1024, 'maxBodyBytes': MAX_BODY_V3,
+            'samplePath': '/api/v1/integration/plc-facts/v3/samples'}
 
 
 def receipt(sample, outcome):
     return {'code': 200, 'message': 'success', 'data': {
-        'contractVersion': 'plc-facts/v2', 'instanceId': sample.instance_id,
+        'contractVersion': sample.contract_version, 'instanceId': sample.instance_id,
         'sampleId': sample.sample_id, 'status': 'committed', 'outcome': outcome,
     }}
 
@@ -21,6 +27,8 @@ def receipt(sample, outcome):
 def existing_outcome(rows, sample, digest):
     if not rows:
         return None
+    for row in rows:
+        check_contract(row.ingest_contract)
     if (len(rows) == 1 and rows[0].instance_id == crud.key(sample.instance_id)
             and rows[0].sample_id == crud.key(sample.sample_id)
             and hmac.compare_digest(bytes(rows[0].content_hash), digest)):
@@ -190,15 +198,25 @@ async def history(db, profile, plc, number, start, end, page, page_size, *, end_
     return page_result([summary(row, count) for row, count in rows], total, page, page_size)
 
 
-async def detail(db, profile, identity):
+async def detail(db, profile, identity, full_sample=False):
     now = await crud.target_now(db, profile['target'])
     row = await crud.detail(db, identity, now)
     if row is None:
         raise V2Error('not_found', 404)
-    return sample_detail(row)
+    return sample_detail(row, full_sample)
 
 
-def sample_detail(row):
+def check_contract(value):
+    if value not in (None, 'plc-facts/v2', 'plc-facts/v3'):
+        raise V2Error('not_ready', 503)
+
+
+def sample_detail(row, full_sample=False):
+    check_contract(row.ingest_contract)
+    if row.ingest_contract == 'plc-facts/v3' and not full_sample:
+        raise V2Error('full_sample_required', 409)
     result = summary(row, len(row.points_json))
+    if full_sample:
+        result['ingestContract'] = row.ingest_contract
     result['points'] = public_points(row.points_json)
     return result

@@ -4,7 +4,7 @@
 
 This guide follows PLC data from source registration and acquisition through reporting and reads. It is for DAA, third-party collectors and applications that consume raw values. The [acquisition data contract](../contracts/published/http-api/plc-facts-v2/README.md) and [source management API contract](../contracts/published/http-api/plc-facts-v2/openapi-acquisition-sources-r4.json) define the exact fields and errors.
 
-The description includes ARCH-ACQ-005 r1 source deletion and history reads independent of registration. An actual environment must adopt the corresponding source; existing environments continue to use their own version. [Target migration and recovery](../backend/scripts/plc_facts_maintenance/README.md#r3-single-table-migration-and-recovery)
+The description includes ARCH-ACQ-005 r1 source deletion and history reads independent of registration. An actual environment must adopt the corresponding source; existing environments continue to use their own version. [Target migration and recovery](../platform-world/backend-python/scripts/plc_facts_maintenance/README.md#r3-single-table-migration-and-recovery)
 
 ## 1. How one sample travels
 
@@ -35,13 +35,13 @@ In the current development contract, sample POST and the five acquisition GETs r
 
 ### 1.1 Switching an existing environment
 
-Confirm that the target has adopted the corresponding backend source and contract. Before migrating an existing registration, pause registration, reporting and cleanup, and preserve a backup. Follow [migration and recovery](../backend/scripts/plc_facts_maintenance/README.md#r3-single-table-migration-and-recovery) for the predecessor JSON import and migration steps. Adoption, migration and operation in an actual environment follow their own authorizations.
+Confirm that the target has adopted the corresponding backend source and contract. Before migrating an existing registration, pause registration, reporting and cleanup, and preserve a backup. Follow [migration and recovery](../platform-world/backend-python/scripts/plc_facts_maintenance/README.md#r3-single-table-migration-and-recovery) for the predecessor JSON import and migration steps. Adoption, migration and operation in an actual environment follow their own authorizations.
 
 The acquisition data module records raw PLC values. Equipment status and process monitoring are handled by the respective business modules under their own rules.
 
 ## 2. Sources and three fields
 
-After the ARCH-ACQ-007 table-name cutover, each PLC has one row in `acq_plc_source_registry`. Source admission matches that row's `plcId`, `instanceId` and `sourceGeneration`; `sourceType` is a display label. `dbNumber` is required sample content, not a registered DB list. These three identifiers govern source admission, not all request validation: the remaining fields, types, limits and sample rules are also checked. [Source management](../backend/app/plc_facts/README.md#arch-acq-004-r3-source-management)
+After the ARCH-ACQ-007 table-name cutover, each PLC has one row in `acq_plc_source_registry`. Source admission matches that row's `plcId`, `instanceId` and `sourceGeneration`; `sourceType` is a display label. `dbNumber` is required sample content, not a registered DB list. These three identifiers govern source admission, not all request validation: the remaining fields, types, limits and sample rules are also checked. [Source management](../platform-world/backend-python/app/plc_facts/README.md#arch-acq-004-r3-source-management)
 
 | Field | Meaning | When it changes |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ Corresponding source fields map between the tables and the request. Database nam
 | `data_type`, `value_json`, `quality`, `reason`, `observed_at` | Latest | Point type, value, quality, failure reason and original observation time. |
 | `expires_at` | Both | Raw-value query cutoff used by reads and cleanup. |
 
-Raw values are retained for at most three Shanghai calendar months; their query cutoff is 24 hours before that limit. Each point's cutoff is calculated from its own `observedAt`; a complete history sample uses its earliest point cutoff. For example, a point observed at `2026-11-11 10:00:00` has a cutoff of `2027-02-10 10:00:00`. [Cleanup](../backend/scripts/plc_facts_maintenance/README.md)
+Raw values are retained for at most three Shanghai calendar months; their query cutoff is 24 hours before that limit. Each point's cutoff is calculated from its own `observedAt`; a complete history sample uses its earliest point cutoff. For example, a point observed at `2026-11-11 10:00:00` has a cutoff of `2027-02-10 10:00:00`. [Cleanup](../platform-world/backend-python/scripts/plc_facts_maintenance/README.md)
 
 ## 4. Reporting JSON fields
 

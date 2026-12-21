@@ -1,5 +1,7 @@
 # 维保管理操作手册
 
+仅限可信内网。集成免凭据查询和新增，配置仅可查，后台管理另验权限。 [HTTP 规范](../../contracts/pw-api-standard.zh-CN.md) · [操作索引](../../contracts/pw-api-index.zh-CN.md) · [接入指南](../../contracts/pw-api-integration-guide.zh-CN.md)
+
 [English](maintenance-management-guide.md) · [PW 文档](README.zh-CN.md)
 
 | 我要做什么 | 从这里开始 |
@@ -25,7 +27,7 @@ flowchart TD
 
 ## 2 配置管理与字段管理
 
-登录网页，打开“维保管理”。台账页面授权控制入口，私有接口另校验角色权限。每行的查询、详情、新增、修改和删除共用相应业务权限。两项管理操作均要求管理员。
+登录网页，打开“维保管理”。台账页面授权控制入口，私有接口另校验角色权限。下表列 legacy 键。班组和班次归排班。维保私有接口使用用户 Bearer。legacy 模式停机用 auxiliary，故障与保养用 maintenance。actions 模式停机用 maintenance.stop_records，故障与保养用 maintenance.records，各加 .read 或 .write。Swagger Tag 不授予权限。两项管理操作均要求管理员。
 
 | 页面 | 路径 | 页面授权标识 | 私有接口权限 |
 | --- | --- | --- | --- |

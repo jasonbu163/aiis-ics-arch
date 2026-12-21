@@ -1,5 +1,7 @@
 # Scheduling Integration API v1
 
+> The group name below belongs to the snapshot. In current Swagger, use Scheduling - Configuration - Integration (GET /effective-config), Scheduling - Records - Integration (POST /records, GET /records, GET /records/{id}), Scheduling - Shifts - Integration (GET /current-shift) and Scheduling - Teams - Integration (GET /teams). [HTTP conventions](../../../pw-api-standard.md) · [Operation index](../../../pw-api-index.md) · [Integration guide](../../../pw-api-integration-guide.md)
+
 [中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Push example](examples/push.json)
 
 The public routes under `/api/v1/integration/scheduling` use Shanghai business days and appear in Swagger as `Integration - Scheduling`. Once `SCHEDULING_ADOPTED` is enabled, any caller that can reach the service can read and push records without an authorization header, API key, or cookie. Public responses omit contact phone numbers and audit-user identifiers. User operations and configuration management continue to use the private API.

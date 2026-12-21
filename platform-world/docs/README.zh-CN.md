@@ -1,5 +1,7 @@
 # PW 文档
 
+[HTTP 规范](../../contracts/pw-api-standard.zh-CN.md) · [操作索引](../../contracts/pw-api-index.zh-CN.md) · [接入指南](../../contracts/pw-api-integration-guide.zh-CN.md)
+
 - [计划与实绩操作手册](generic-plan-performance-guide.zh-CN.md)
 - [能耗管理操作手册](energy-management-guide.zh-CN.md)
 - [排班管理操作手册](scheduling-management-guide.zh-CN.md)

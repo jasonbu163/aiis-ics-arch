@@ -1,5 +1,7 @@
 # AIIS ICS Architecture 后端
 
+[HTTP 规范](../../contracts/pw-api-standard.zh-CN.md) · [操作索引](../../contracts/pw-api-index.zh-CN.md) · [接入指南](../../contracts/pw-api-integration-guide.zh-CN.md)
+
 English version: [README.md](README.md)
 
 本目录是可复用的 FastAPI/SQLAlchemy Core。它负责认证、系统管理、模块发现、Schema maintenance、collector 状态和项目无关的业务 API。使用方项目只需按约定增加业务模块，不修改 Core 组合根。
@@ -13,8 +15,8 @@ app/
 ├── control_agent/    # 后端侧 CA 授权合同
 ├── schema_maintenance/
 ├── monitor/          # collector 状态及自身业务集成
-├── plc_facts/        # 独立匿名事实provider
-├── auxiliary/        # 班次
+├── plc_facts/        # 采集与消费者
+├── auxiliary/        # 旧兼容。班组和班次归 scheduling
 ├── maintenance/      # 停机、故障与保养记录
 ├── energy/           # 能源价唯一owner
 ├── aiis_demo/        # manifest 参考模块
@@ -23,7 +25,7 @@ app/
 
 普通模块通过 app/<module>/manifest.py opt-in。enabled=False 会隐藏模块 API；Registry 不会创建数据表。新增表必须走显式 Alembic revision 或获批的 schema-maintenance 动作。user 与 control_agent 是安全/运行时边界，继续在 app/router.py 显式挂载。
 
-monitor Core 保留 collector 健康状态，旧 PLC DB-block raw/latest 接口已退役。公共monitor历史查询使用独立monitor-business-read权限；客户专属HMI、规则与真实数据仍归消费项目。公共模块允许包含可复用领域 Model / Schema / Service / CRUD 与业务 API；[energy](app/energy/README.zh-CN.md) 唯一归属能源价，auxiliary归属班次，maintenance归属停机、故障与保养记录，不包含客户数据或独有规则。
+monitor Core 保留 collector 健康状态，旧 PLC DB-block raw/latest 接口已退役。公共monitor历史查询使用独立monitor-business-read权限；客户专属HMI、规则与真实数据仍归消费项目。公共模块允许包含可复用领域 Model / Schema / Service / CRUD 与业务 API；[energy](app/energy/README.zh-CN.md) 唯一归属能源价，scheduling 归属班组和班次，maintenance归属停机、故障与保养记录，不包含客户数据或独有规则。
 
 ## 运行边界
 
@@ -40,7 +42,7 @@ monitor Core 保留 collector 健康状态，旧 PLC DB-block raw/latest 接口�
 
 [BE-009事实](../../contracts/published/http-api/plc-facts-v1/README.zh-CN.md)和[BE-010 typed业务集成](../../contracts/published/http-api/business-integration-v1/README.zh-CN.md)已通过独立获批的隔离MySQL A+B验证。Owner终验、实际目标采用及DAA/SMA接线待定，默认关闭/空scope/未采用准入保持；匿名新路由不删除既有接口认证或权限。
 
-API-only `plc_facts` owner 提供 v2 样本写入与授权查询。源码后继 `3d5f7a9c1e23` 清退 v1 七表和旧快照两表，保留 v2 与 Projection 元数据。BE-010新增四张所属业务/回执表及有限13表41时间列兼容，源码接链`f6a8c0e2b4d6`→`0a2c4e6f8b10`→`1b3d5f7a9c20`。表存在不等于目标采用，隔离合成时间采用没有转换真实历史。操作说明归[事实维护手册](scripts/plc_facts_maintenance/README.zh-CN.md)、[业务时间采用手册](scripts/business_time_adoption/README.zh-CN.md)及所属任务；本README不授权执行这些操作。
+API-only `plc_facts` owner 提供 v2 样本写入与采集查询。源码后继 `3d5f7a9c1e23` 清退 v1 七表和旧快照两表，保留 v2 与 Projection 元数据。BE-010新增四张所属业务/回执表及有限13表41时间列兼容，源码接链`f6a8c0e2b4d6`→`0a2c4e6f8b10`→`1b3d5f7a9c20`。表存在不等于目标采用，隔离合成时间采用没有转换真实历史。操作说明归[事实维护手册](scripts/plc_facts_maintenance/README.zh-CN.md)、[业务时间采用手册](scripts/business_time_adoption/README.zh-CN.md)及所属任务；本README不授权执行这些操作。
 
 ## 本地检查
 
@@ -411,7 +413,7 @@ Numeric保持声明的小数位；FLOAT采用有界binary32规范化，相对误
 
 ## PLC 事实 v2 与清退
 
-[plc_facts](app/plc_facts/README.zh-CN.md)提供 v2 样本写入和五路授权采集数据 GET，默认关闭准入。v1 provider 合同只作为固定旧源码的历史工件保留。
+[plc_facts](app/plc_facts/README.zh-CN.md)默认关闭。采用后普通样本 POST 和五个 GET 免 Bearer。上报先登记来源。消费者绑定目标另须服务 Bearer、两个租约头、X-Consumer-Id 和 X-Delivery-Id。v1 provider 合同只作为固定旧源码的历史工件保留。
 
 `3d5f7a9c1e23` 接续 `2c4e6a8b0d12`，只允许前向迁移。在线 MySQL 迁移要求显式提供并精确核对 `ACQ_RETIREMENT_EXPECTED_SERVER_UUID` 与 `ACQ_RETIREMENT_EXPECTED_SCHEMA`，核实完整表清单、九张 InnoDB 空表和无可见依赖；同连接有界获取九表写锁，再复核并清退。完整依赖可见性、独占维护窗口和恢复材料必须外部预检，迁移本身无法证明。部分或不确定 DDL 状态按[获批任务](../../plans/ARCH-ACQ-002-legacy-projection-retirement/spec.md)的恢复流程处理；仅登记 revision 的受控重跑须有已确认的证据和未变的保留数据对账。源码变更不代表数据库已迁移或采用。
 

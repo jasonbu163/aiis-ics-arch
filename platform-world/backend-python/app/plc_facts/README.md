@@ -42,3 +42,9 @@ The successor migration requires an inspected maintenance target. Pause writes a
 ## ARCH-ACQ-007 runtime layout
 
 After the approved table-name cutover, the source uses `acq_plc_source_registry`, `acq_plc_facts_history` and `acq_plc_facts_latest` plus the six existing consumption tables. Access verifies the selected MySQL 8.4 instance, schema and Shanghai clock, the nine InnoDB table layouts, and active consumption. A stale profile revision or an unrelated later database migration leaves compatible layouts available. Writes and successful duplicate receipts require a matching consumption event. Explicit cleanup confirms the actual Alembic revision. [Cutover and recovery](../../scripts/plc_facts_maintenance/README.md#arch-acq-007-table-name-cutover)
+
+## Complete v3 samples
+
+Follow the [maintenance steps](../../scripts/plc_facts_maintenance/README.md#history-contract-column) first. Replace all read services before enabling [v3 discovery and writes](../../../../contracts/published/http-api/plc-facts-v3/README.md). Runtime checks the actual layout, target and Shanghai clock independently of unrelated migrations. Missing or incompatible columns return 503. v2 keeps 512 points and 524288 bytes. v3 allows 1024 points and 1048576 bytes. Both share identities, events and transaction boundaries. Consumer targets require authorized v2 writes.
+
+History detail and authorized next require `fullSample=true` for v3 or return 409. Explicit requests include `ingestContract`, with null for unrecorded versions. Latest merges unexpired points from the active source and generation and can exceed the per-sample limit. Use a history ID to reconcile a complete sample.

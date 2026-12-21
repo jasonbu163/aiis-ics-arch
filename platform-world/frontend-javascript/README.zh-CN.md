@@ -288,7 +288,13 @@ runtime。runtime 不挂载源码或 `node_modules`，`/api/v1` 反向代理到 
 
 [计划与实绩候选](../../contracts/published/http-api/generic-task-workflow-v2/README.zh-CN.md)按当前字段配置读取，沿用列表路径、上海业务时间和本机列宽。管理员从计划管理和实绩管理各自侧栏的「本地字段管理」进入独立页面（`/plan/local-fields` 和 `/performance/local-fields`）；计划管理与实绩管理侧栏的共享字段管理入口进入同一个独立页面，使用同一份共享配置。没有同号计划时，实绩详情可进入普通计划创建。
 
-操作步骤与接口模拟见[计划与实绩交互手册](../docs/generic-plan-performance-guide.zh-CN.md)；管理员也可参阅[字段设置简要说明](FIELD_SETTINGS_GUIDE.zh-CN.md)。
+操作步骤与接口模拟见[计划与实绩交互手册](../docs/generic-plan-performance-guide.zh-CN.md)；管理员也可参阅[字段设置简要说明](../docs/FIELD_SETTINGS_GUIDE.zh-CN.md)。
+
+## 采集数据
+
+在实时数据中按 PLC 和 DB 筛选各点最新值，跨页结果可能来自不同轮次。核对同一轮时，进入采集历史，选择上海时间范围（含结束时刻），打开样本详情，核对样本 ID、写入合同和总点数。每页最多显示 100 点。
+
+详情请求携带 `fullSample=true`。页面没有预先标识仅支持 v2 服务的配置。合同缺失或为 null 时显示「未记录」，最多接收 512 点。只有明确标注 `plc-facts/v3` 才允许最多 1024 点。版本或点数校验失败时，请核对读取服务并刷新历史记录。
 
 ## 质量管理
 

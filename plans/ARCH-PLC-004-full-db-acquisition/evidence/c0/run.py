@@ -2,6 +2,17 @@
 
 import json, hashlib, sys, pathlib, subprocess, math, collections
 
+import argparse
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("role", choices=("dev", "qa"), help="隔离输出目录")
+if len(sys.argv) == 1:
+    parser.print_help()
+    sys.exit(0)
+role = parser.parse_args().role
+if sys.flags.optimize:
+    parser.error("测量需要启用断言，请关闭 Python 优化模式")
+
 here = pathlib.Path(__file__).resolve().parent
 
 
@@ -206,7 +217,7 @@ def layers(w):
 
 
 proc = subprocess.Popen(
-    [sys.executable, str(here / "probe.py"), sys.argv[1]],
+    [sys.executable, str(here / "probe.py"), role],
     stdin=subprocess.PIPE,
     stdout=subprocess.PIPE,
     text=True,

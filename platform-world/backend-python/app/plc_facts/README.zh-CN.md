@@ -42,3 +42,9 @@
 ## ARCH-ACQ-007 运行表结构
 
 经批准的表名切换完成后，源码使用 `acq_plc_source_registry`、`acq_plc_facts_history`、`acq_plc_facts_latest` 和原有六张消费表。日常访问核对 MySQL 8.4 实例、库名、上海数据库时钟、九张 InnoDB 表结构和消费启用状态。旧 profile revision 或无关的全库后继迁移不影响结构兼容的目标。新写入和重复成功回执均须核对匹配的消费事件。显式清理仍确认实际 Alembic revision。 [切换与恢复](../../scripts/plc_facts_maintenance/README.zh-CN.md#arch-acq-007-表名切换)
+
+## v3 整份样本
+
+先按[维护说明](../../scripts/plc_facts_maintenance/README.zh-CN.md#历史合同扩列)扩列，再切换所有读服务，最后开放 [v3 能力探测和写入](../../../../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)。运行时按实际结构、目标和上海时钟判定兼容性，无关迁移不影响运行。缺列或列定义冲突时返回 503。v2 仍为 512 点、524288 字节，v3 为 1024 点、1048576 字节。两版共用身份、事件和事务。消费者目标只接受有授权的 v2。
+
+历史详情和授权 next 读取 v3 时须传 `fullSample=true`，否则返回 409。显式请求的样本含 `ingestContract`，null 表示未记录。latest 按当前来源、代次及逐点有效期合并，可超过单轮上限。需要核对整轮时请使用历史 ID。

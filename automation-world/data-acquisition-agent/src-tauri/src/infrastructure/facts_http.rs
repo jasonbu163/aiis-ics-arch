@@ -13,9 +13,20 @@ pub(crate) struct Response {
     pub retry_after: Option<String>,
     pub body: Vec<u8>,
 }
+pub(crate) const V3_PATH: &str = "/api/v1/integration/plc-facts/v3/samples";
+pub(crate) fn v3_target(target: &str) -> Result<String> {
+    let mut url = reqwest::Url::parse(&crate::domain::sample_upload::normalize_target(target)?)
+        .map_err(|_| "invalid_target")?;
+    url.set_path(V3_PATH);
+    Ok(url.to_string())
+}
+
 pub(crate) trait Transport: Send + Sync {
     #[cfg(test)]
     fn post(&self, origin: &str, body: &str) -> Result<Response>;
+    fn supports_v3(&self, _target: &str) -> bool {
+        false
+    }
     fn post_sample(&self, _origin: &str, _body: &str) -> Result<Response> {
         Err("sample_transport_unavailable".into())
     }
@@ -79,8 +90,38 @@ impl Transport for FactsHttp {
             .map_err(|_| "transport_unknown")?;
         Self::read(response, 8 * 1024 * 1024)
     }
+    fn supports_v3(&self, target: &str) -> bool {
+        let Some(origin) = target.strip_suffix(V3_PATH) else {
+            return false;
+        };
+        let Ok(response) = self
+            .client
+            .get(format!(
+                "{origin}/api/v1/integration/plc-facts/v3/capabilities"
+            ))
+            .send()
+        else {
+            return false;
+        };
+        let Ok(r) = Self::read(response, 65536) else {
+            return false;
+        };
+        r.status == 200
+            && crate::domain::sample_upload::json_media(&r.media_type)
+            && crate::domain::facts_canonical::parse(&r.body, 65536).ok()
+                == Some(serde_json::json!({
+                   "code":200,"message":"success","data":{"contractVersion":crate::domain::sample_upload::CONTRACT_V3,
+                   "maxPoints":1024,"maxBodyBytes":crate::domain::sample_upload::BODY_LIMIT_V3,"samplePath":V3_PATH}
+                }))
+    }
     fn post_sample(&self, target: &str, body: &str) -> Result<Response> {
-        if body.len() > crate::domain::sample_upload::BODY_LIMIT {
+        if body.len()
+            > (if target.ends_with(V3_PATH) {
+                crate::domain::sample_upload::BODY_LIMIT_V3
+            } else {
+                crate::domain::sample_upload::BODY_LIMIT
+            })
+        {
             return Err("payload_too_large".into());
         }
         let target = crate::domain::sample_upload::normalize_target(target)?;

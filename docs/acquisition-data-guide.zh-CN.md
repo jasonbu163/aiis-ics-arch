@@ -4,7 +4,7 @@
 
 本文介绍 PLC 数据从来源登记、采集、上报到查询的流程，适合 DAA、第三方采集程序及读取原值的程序使用。具体字段和错误码以[采集数据接口合同](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md)及[来源管理 API 合同](../contracts/published/http-api/plc-facts-v2/openapi-acquisition-sources-r4.json)为准。
 
-以下说明包含 ARCH-ACQ-005 r1 的来源删除和独立历史查询；实际环境须采用对应源码，既有环境仍按原版本运行。 [目标迁移与恢复](../backend/scripts/plc_facts_maintenance/README.zh-CN.md#r3-单表迁移与恢复)
+以下说明包含 ARCH-ACQ-005 r1 的来源删除和独立历史查询；实际环境须采用对应源码，既有环境仍按原版本运行。 [目标迁移与恢复](../platform-world/backend-python/scripts/plc_facts_maintenance/README.zh-CN.md#r3-单表迁移与恢复)
 
 ## 1. 一份数据怎么走
 
@@ -35,13 +35,13 @@ flowchart LR
 
 ### 1.1 已有环境如何切换
 
-确认目标已采用相应后端源码和合同。已有登记迁移前先暂停登记、上报和清理并保留备份；旧 JSON 的前驱导入和迁移步骤以[迁移与恢复](../backend/scripts/plc_facts_maintenance/README.zh-CN.md#r3-单表迁移与恢复)为准。采用、迁移和真实环境运行按各自授权执行。
+确认目标已采用相应后端源码和合同。已有登记迁移前先暂停登记、上报和清理并保留备份；旧 JSON 的前驱导入和迁移步骤以[迁移与恢复](../platform-world/backend-python/scripts/plc_facts_maintenance/README.zh-CN.md#r3-单表迁移与恢复)为准。采用、迁移和真实环境运行按各自授权执行。
 
 采集数据模块记录 PLC 原值；设备状态和过程监控由相应业务模块按自己的规则使用所需数据。
 
 ## 2. 先理解来源和这三个字段
 
-采用 ARCH-ACQ-007 表名切换后，每台 PLC 在 `acq_plc_source_registry` 中有一行。上报只匹配该行的 `plcId`、`instanceId` 和 `sourceGeneration`，`sourceType` 仅用于标注和展示。`dbNumber` 是样本必填字段，不与登记校对。 [来源管理说明](../backend/app/plc_facts/README.zh-CN.md#arch-acq-004-r3-来源管理)
+采用 ARCH-ACQ-007 表名切换后，每台 PLC 在 `acq_plc_source_registry` 中有一行。上报只匹配该行的 `plcId`、`instanceId` 和 `sourceGeneration`，`sourceType` 仅用于标注和展示。`dbNumber` 是样本必填字段，不与登记校对。 [来源管理说明](../platform-world/backend-python/app/plc_facts/README.zh-CN.md#arch-acq-004-r3-来源管理)
 
 | 字段 | 含义 | 什么时候变化 |
 | --- | --- | --- |
@@ -108,7 +108,7 @@ flowchart LR
 | `data_type`、`value_json`、`quality`、`reason`、`observed_at` | 最新值 | 点位的类型、值、质量、失败原因和原采集时间。 |
 | `expires_at` | 两表 | 原值的查询有效截止时间，供查询和清理使用。 |
 
-原值最多保留三个上海自然月，查询有效截止比这个上限提前 24 小时。每个点按自己的 `observedAt` 计算，整份历史样本按最早截止的点计算。例如点位在 `2026-11-11 10:00:00` 采集，有效截止为 `2027-02-10 10:00:00`。 [清理说明](../backend/scripts/plc_facts_maintenance/README.zh-CN.md)
+原值最多保留三个上海自然月，查询有效截止比这个上限提前 24 小时。每个点按自己的 `observedAt` 计算，整份历史样本按最早截止的点计算。例如点位在 `2026-11-11 10:00:00` 采集，有效截止为 `2027-02-10 10:00:00`。 [清理说明](../platform-world/backend-python/scripts/plc_facts_maintenance/README.zh-CN.md)
 
 ## 4. 上报 JSON 的字段
 

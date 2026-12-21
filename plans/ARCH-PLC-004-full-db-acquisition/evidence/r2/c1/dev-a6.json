@@ -1,0 +1,1237 @@
+[
+  {
+    "version": "8.4.6",
+    "offset": 28800,
+    "uuidVerified": true,
+    "legacy": "02791c400e42283d85a4cc9cba2d37a1e203aaa0",
+    "maxAllowedPacket": 67108864
+  },
+  {
+    "database": "arch_plc004_dev_fresh_a6"
+  },
+  {
+    "service": "new",
+    "pid": 89758,
+    "port": 57800
+  },
+  {
+    "path": "/integration/plc-facts/v3/capabilities",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 170,
+    "ms": 26.65,
+    "error": null
+  },
+  {
+    "stopped": 89758
+  },
+  {
+    "database": "arch_plc004_dev_upgrade_a6"
+  },
+  {
+    "service": "old",
+    "pid": 89818,
+    "port": 57825
+  },
+  {
+    "path": "/integration/plc-facts/v3/capabilities",
+    "method": "GET",
+    "status": 404,
+    "responseBytes": 22,
+    "ms": 0.31,
+    "error": null
+  },
+  {
+    "path": "/admin/acquisition-sources",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 311,
+    "ms": 32.52,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 512,
+    "bytes": 63679,
+    "chunked": false,
+    "seq": "1"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 153,
+    "ms": 76.24,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 513,
+    "bytes": 63803,
+    "chunked": false,
+    "seq": "2"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 1.22,
+    "error": "plc_facts_v2.invalid_request"
+  },
+  {
+    "stopped": 89818
+  },
+  {
+    "service": "new",
+    "pid": 89838,
+    "port": 57838
+  },
+  {
+    "path": "/integration/plc-facts/v3/capabilities",
+    "method": "GET",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 20.48,
+    "error": "plc_facts_v3.not_ready"
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21",
+    "method": "GET",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 8.56,
+    "error": "plc_facts_v2.not_ready"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "2"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 9.94,
+    "error": "plc_facts_v3.not_ready"
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "2"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 5.03,
+    "error": "plc_facts_v2.not_ready"
+  },
+  {
+    "stopped": 89838
+  },
+  {
+    "rehearsal": "missing",
+    "revision": "c716ab3d90ef"
+  },
+  {
+    "service": "new",
+    "pid": 89872,
+    "port": 57851
+  },
+  {
+    "path": "/integration/plc-facts/v3/capabilities",
+    "method": "GET",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 18.61,
+    "error": "plc_facts_v3.not_ready"
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21",
+    "method": "GET",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 8.62,
+    "error": "plc_facts_v2.not_ready"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "2"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 10.35,
+    "error": "plc_facts_v3.not_ready"
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "2"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 7.43,
+    "error": "plc_facts_v2.not_ready"
+  },
+  {
+    "stopped": 89872
+  },
+  {
+    "rehearsal": "wrong",
+    "revision": "c716ab3d90ef"
+  },
+  {
+    "rehearsal": "interrupted",
+    "revision": "c716ab3d90ef"
+  },
+  {
+    "service": "old",
+    "pid": 89940,
+    "port": 57866
+  },
+  {
+    "version": 2,
+    "points": 2,
+    "bytes": 439,
+    "chunked": false,
+    "seq": "2"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 153,
+    "ms": 40.77,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 126495,
+    "ms": 26.1,
+    "error": null
+  },
+  {
+    "stopped": 89940
+  },
+  {
+    "service": "new",
+    "pid": 89972,
+    "port": 57877
+  },
+  {
+    "version": 2,
+    "points": 512,
+    "bytes": 63679,
+    "chunked": false,
+    "seq": "1"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 155,
+    "ms": 65.83,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/history/1?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 63846,
+    "ms": 12.05,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/history/1",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 63824,
+    "ms": 9.76,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "3"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 153,
+    "ms": 12.56,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 126741,
+    "ms": 18.54,
+    "error": null
+  },
+  {
+    "immutableHistory": true
+  },
+  {
+    "stopped": 89972
+  },
+  {
+    "service": "new",
+    "pid": 89992,
+    "port": 57883
+  },
+  {
+    "path": "/admin/acquisition-sources",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 316,
+    "ms": 28.5,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/{id}",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 273,
+    "ms": 21.17,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/{id}/run-state",
+    "method": "PUT",
+    "status": 200,
+    "responseBytes": 66,
+    "ms": 11.46,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/{id}/lease",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 209,
+    "ms": 8.07,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 513,
+    "bytes": 63811,
+    "chunked": false,
+    "seq": "4"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 153,
+    "ms": 74.9,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/history/5",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 118,
+    "ms": 6.27,
+    "error": "plc_facts_v2.full_sample_required"
+  },
+  {
+    "path": "/acquisition-consumers/{id}/next",
+    "method": "GET",
+    "status": 409,
+    "responseBytes": 134,
+    "ms": 10.16,
+    "error": "acquisition_consumer.full_sample_required"
+  },
+  {
+    "path": "/acquisition-data/history/5?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 63988,
+    "ms": 8.51,
+    "error": null
+  },
+  {
+    "path": "/acquisition-consumers/{id}/next?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 64260,
+    "ms": 11.83,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 403,
+    "responseBytes": 106,
+    "ms": 14.81,
+    "error": "plc_facts_v3.scope_rejected"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 0.38,
+    "error": "plc_facts_v3.invalid_request"
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 126749,
+    "ms": 23.75,
+    "error": null
+  },
+  {
+    "path": "/integration/plc-facts/v3/capabilities",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 170,
+    "ms": 6.46,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 0,
+    "bytes": 192,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 0.52,
+    "error": "plc_facts_v2.invalid_request"
+  },
+  {
+    "version": 2,
+    "points": 1025,
+    "bytes": 127291,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 1.43,
+    "error": "plc_facts_v2.invalid_request"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 0.32,
+    "error": "plc_facts_v3.invalid_request"
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 415,
+    "responseBytes": 98,
+    "ms": 0.3,
+    "error": "plc_facts_v2.media_type"
+  },
+  {
+    "version": 3,
+    "points": 0,
+    "bytes": 192,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 0.27,
+    "error": "plc_facts_v3.invalid_request"
+  },
+  {
+    "version": 3,
+    "points": 1025,
+    "bytes": 127291,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 1.65,
+    "error": "plc_facts_v3.invalid_request"
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 0.3,
+    "error": "plc_facts_v2.invalid_request"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 315,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 415,
+    "responseBytes": 98,
+    "ms": 0.27,
+    "error": "plc_facts_v3.media_type"
+  },
+  {
+    "version": 3,
+    "points": 2,
+    "bytes": 439,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 0.29,
+    "error": "plc_facts_v3.invalid_request"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 314,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 0.25,
+    "error": "plc_facts_v3.invalid_request"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 310,
+    "chunked": false,
+    "seq": "5"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 410,
+    "responseBytes": 116,
+    "ms": 9.54,
+    "error": "plc_facts_v3.expired_unconfirmed"
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 323,
+    "chunked": false,
+    "seq": "20001"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 11.76,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 512,
+    "bytes": 63687,
+    "chunked": false,
+    "seq": "20512"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 71.01,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 513,
+    "bytes": 63811,
+    "chunked": false,
+    "seq": "20513"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 1.33,
+    "error": "plc_facts_v2.invalid_request"
+  },
+  {
+    "version": 2,
+    "points": 1024,
+    "bytes": 127175,
+    "chunked": false,
+    "seq": "21024"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 422,
+    "responseBytes": 108,
+    "ms": 1.45,
+    "error": "plc_facts_v2.invalid_request"
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 524287,
+    "chunked": false,
+    "seq": "21998"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 11.34,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 524287,
+    "chunked": true,
+    "seq": "21999"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 11.19,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 524288,
+    "chunked": false,
+    "seq": "22000"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 10.7,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 524288,
+    "chunked": true,
+    "seq": "22001"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 10.61,
+    "error": null
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 524289,
+    "chunked": false,
+    "seq": "22002"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 413,
+    "responseBytes": 112,
+    "ms": 0.48,
+    "error": "plc_facts_v2.payload_too_large"
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 524289,
+    "chunked": true,
+    "seq": "22003"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 413,
+    "responseBytes": 112,
+    "ms": 0.45,
+    "error": "plc_facts_v2.payload_too_large"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 323,
+    "chunked": false,
+    "seq": "30001"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 10.32,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 512,
+    "bytes": 63687,
+    "chunked": false,
+    "seq": "30512"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 65.99,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 513,
+    "bytes": 63811,
+    "chunked": false,
+    "seq": "30513"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 84.75,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1024,
+    "bytes": 127175,
+    "chunked": false,
+    "seq": "31024"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 124.57,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 1048575,
+    "chunked": false,
+    "seq": "31998"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 12.17,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 1048575,
+    "chunked": true,
+    "seq": "31999"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 11.97,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 1048576,
+    "chunked": false,
+    "seq": "32000"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 11.78,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 1048576,
+    "chunked": true,
+    "seq": "32001"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 11.36,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 1048577,
+    "chunked": false,
+    "seq": "32002"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 413,
+    "responseBytes": 112,
+    "ms": 0.57,
+    "error": "plc_facts_v3.payload_too_large"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 1048577,
+    "chunked": true,
+    "seq": "32003"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 413,
+    "responseBytes": 112,
+    "ms": 0.58,
+    "error": "plc_facts_v3.payload_too_large"
+  },
+  {
+    "version": 3,
+    "points": 778,
+    "bytes": 99734,
+    "chunked": false,
+    "seq": "40000"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 93.07,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/history/20?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 99912,
+    "ms": 11.07,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 778,
+    "bytes": 100235,
+    "chunked": false,
+    "seq": "40001"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 92.72,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/history/21?fullSample=true",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 100413,
+    "ms": 11.21,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 323,
+    "chunked": false,
+    "seq": "39999"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 10.89,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21&pointId=P0000",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 304,
+    "ms": 5.34,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1024,
+    "bytes": 127175,
+    "chunked": false,
+    "seq": "50000"
+  },
+  {
+    "version": 3,
+    "points": 1024,
+    "bytes": 127175,
+    "chunked": false,
+    "seq": "50000"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 120.44,
+    "error": null
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 159,
+    "ms": 140.86,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1024,
+    "bytes": 127183,
+    "chunked": false,
+    "seq": "50000"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 409,
+    "responseBytes": 124,
+    "ms": 28.51,
+    "error": "plc_facts_v3.sample_content_conflict"
+  },
+  {
+    "version": 3,
+    "points": 1024,
+    "bytes": 127171,
+    "chunked": false,
+    "seq": "50000"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 409,
+    "responseBytes": 124,
+    "ms": 31.97,
+    "error": "plc_facts_v3.sample_content_conflict"
+  },
+  {
+    "version": 2,
+    "points": 1,
+    "bytes": 323,
+    "chunked": false,
+    "seq": "50000"
+  },
+  {
+    "path": "/integration/plc-facts/samples",
+    "method": "POST",
+    "status": 409,
+    "responseBytes": 124,
+    "ms": 16.22,
+    "error": "plc_facts_v2.sample_content_conflict"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 323,
+    "chunked": false,
+    "seq": "50001"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 409,
+    "responseBytes": 124,
+    "ms": 17.36,
+    "error": "plc_facts_v3.sample_content_conflict"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 323,
+    "chunked": false,
+    "seq": "50002"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 159,
+    "ms": 14.3,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1024,
+    "bytes": 127175,
+    "chunked": false,
+    "seq": "50003"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 20.57,
+    "error": "plc_facts_v3.not_ready"
+  },
+  {
+    "rolledBack": "acq_consumption_events"
+  },
+  {
+    "version": 3,
+    "points": 1024,
+    "bytes": 127175,
+    "chunked": false,
+    "seq": "50003"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 503,
+    "responseBytes": 96,
+    "ms": 102.32,
+    "error": "plc_facts_v3.not_ready"
+  },
+  {
+    "rolledBack": "acq_plc_facts_latest"
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 260147,
+    "ms": 31.63,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1024,
+    "bytes": 127175,
+    "chunked": false,
+    "seq": "50004"
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 260147,
+    "ms": 30.32,
+    "error": null
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 153.41,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 260147,
+    "ms": 29.75,
+    "error": null
+  },
+  {
+    "visiblePointsAfterCommit": 1024,
+    "lockWaits": 4,
+    "rowLockMs": 291
+  },
+  {
+    "path": "/admin/acquisition-sources",
+    "method": "PATCH",
+    "status": 200,
+    "responseBytes": 312,
+    "ms": 8.38,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 323,
+    "chunked": false,
+    "seq": "50005"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 403,
+    "responseBytes": 106,
+    "ms": 4.92,
+    "error": "plc_facts_v3.scope_rejected"
+  },
+  {
+    "version": 3,
+    "points": 1,
+    "bytes": 323,
+    "chunked": false,
+    "seq": "50006"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 10.05,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=21",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 305,
+    "ms": 5.41,
+    "error": null
+  },
+  {
+    "version": 3,
+    "points": 2,
+    "bytes": 447,
+    "chunked": false,
+    "seq": "50007"
+  },
+  {
+    "path": "/integration/plc-facts/v3/samples",
+    "method": "POST",
+    "status": 200,
+    "responseBytes": 157,
+    "ms": 9.32,
+    "error": null
+  },
+  {
+    "path": "/acquisition-data/latest?plcId=PLC-A&dbNumber=33",
+    "method": "GET",
+    "status": 200,
+    "responseBytes": 305,
+    "ms": 7.35,
+    "error": null
+  },
+  {
+    "stopped": 89992
+  },
+  {
+    "downgradeBlocked": true
+  },
+  {
+    "metric": "queryPacketBytes",
+    "count": 1121,
+    "max": 199681,
+    "median": 190
+  },
+  {
+    "metric": "commitMs",
+    "count": 32,
+    "max": 147.98887493088841,
+    "median": 10.502709075808525
+  }
+]

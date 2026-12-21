@@ -1,5 +1,7 @@
 # Plan and Performance User Guide
 
+Under /api/v1/integration, use GET /plans/by-taskno/{taskNo}, /performances/by-taskno/{taskNo} and /quality/results/by-taskno/{taskNo}. Legacy by-task aliases are hidden. See field discovery, upserts and reconciliation in [HTTP conventions](../../contracts/pw-api-standard.md) · [Operation index](../../contracts/pw-api-index.md) · [Integration guide](../../contracts/pw-api-integration-guide.md)
+
 [中文](generic-plan-performance-guide.zh-CN.md)
 
 This guide describes the current generic-task v2 pages and manual simulations. Check the deployed version, enabled field definitions, and OpenAPI document for the target environment before using it.
@@ -124,7 +126,7 @@ To try the “used fields cannot be deleted” case, create a separate test fiel
 
 For a local development environment, `http://127.0.0.1:8000/docs` is a common Swagger URL. Use the actual backend address in other environments. The `/api/v1/integration/...` task endpoints use the existing trusted-network contract and do not require the frontend login Bearer. Field management and manual UI edits still require login and appropriate permissions.
 
-Choose an unused test task number. These tests create or update records in the target database; the ordinary task API does not provide a test-record deletion endpoint. Check the Plan and Performance by-task GET endpoints before starting. If either record exists, choose another number and use it consistently in subsequent requests.
+Choose an unused test task number. These tests create or update records in the target database; the ordinary task API does not provide a test-record deletion endpoint. Check the Plan and Performance by-taskno GET endpoints before starting. If either record exists, choose another number and use it consistently in subsequent requests.
 
 The complete example assumes the following fields are configured and enabled. First query `GET /api/v1/integration/task-field-configs?module=plan` and `module=performance` and check keys, types, and ownership. Do not alter existing business fields just to run an example:
 
@@ -157,7 +159,7 @@ Find the task in the Plan List or open its details to inspect the product code, 
 
 ### 7.3 Simulate CA/FF querying new Plans
 
-For `GET /api/v1/integration/plans`, select “Try it out,” set `productionStatus` to `new`, execute, and look for A in `data.items`. Alternatively, query `GET /api/v1/integration/plans/by-task/{taskNo}`. This GET is a query, not a claim or PLC dispatch.
+For `GET /api/v1/integration/plans`, select “Try it out,” set `productionStatus` to `new`, execute, and look for A in `data.items`. Alternatively, query `GET /api/v1/integration/plans/by-taskno/{taskNo}`. This GET is a query, not a claim or PLC dispatch.
 
 ### 7.4 Simulate SMA or a third party reporting A
 
@@ -175,7 +177,7 @@ Submit the following to `POST /api/v1/integration/performances/upsert`:
 
 On both creates and updates, the Performance integration POST defaults an omitted `productionStatus` to `running`. Inspect `data.performance` and `data.planSync` in the response body, then query both records again. `completedLength` is written back according to its switch, while `currentSpeed` is stored on Performance. Without an actual observation time, the last observed time displays `—`.
 
-Find A in the Performance List: “Has Plan” should be yes. Open details to inspect its fields. The Plan displays the written-back completed length. Fields not configured as visible in the list can be inspected in details or in the `items` returned by the appropriate by-task GET.
+Find A in the Performance List: “Has Plan” should be yes. Open details to inspect its fields. The Plan displays the written-back completed length. Fields not configured as visible in the list can be inspected in details or in the `items` returned by the appropriate by-taskno GET.
 
 ### 7.5 Complete and partially update
 
@@ -229,4 +231,4 @@ Query both sides again. B's Plan inherits the current Performance status and bac
 - **Values differ between modules:** A shared definition does not make values automatically identical. Confirm the Performance request submitted the field, writeback is enabled, and the same-number Plan exists.
 - **SMA cannot start delivery:** The current SMA configuration stage provides local configuration and pure preview; automatic delivery and real integration have separate tasks and acceptance boundaries.
 
-For authoritative API details use the target environment's `/docs` and the [generic task v2 contract candidate](../../contracts/published/http-api/generic-task-workflow-v2/README.md). The [field settings quick guide](../frontend-javascript/FIELD_SETTINGS_GUIDE.zh-CN.md) is available in Chinese. The [historical discussion](../../docs/generic-task-workflow-discussion.md) can retain obsolete proposals and is not the current operation guide. Verification, final acceptance, and real-device integration have separate statuses in the [task record](../../plans/ARCH-TASK-001-generic-plan-performance/checklist.md); this guide does not replace acceptance.
+For authoritative API details use the target environment's `/docs` and the [generic task v2 contract candidate](../../contracts/published/http-api/generic-task-workflow-v2/README.md). The [field settings quick guide](FIELD_SETTINGS_GUIDE.zh-CN.md) is available in Chinese. The [historical discussion](../../docs/generic-task-workflow-discussion.md) can retain obsolete proposals and is not the current operation guide. Verification, final acceptance, and real-device integration have separate statuses in the [task record](../../plans/ARCH-TASK-001-generic-plan-performance/checklist.md); this guide does not replace acceptance.

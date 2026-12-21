@@ -81,7 +81,7 @@ function age(collectedAt: string | undefined) {
         <td>
           {{ point?.sampleId ?? ui.missing }}
           <template v-if="point?.acquisition">
-            <br><small>{{ ui.historyId }} {{ point.acquisition.historyId }}</small>
+            <br><small>{{ ui.historyId }} {{ point.acquisition.historyId }} · {{ point.acquisition.ingestContract ?? ui.missing }}</small>
             <br><small>{{ ui.acquisitionConfigRevision }} {{ point.acquisition.configRevision ?? ui.missing }}</small>
           </template>
         </td>

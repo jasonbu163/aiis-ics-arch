@@ -4,7 +4,7 @@
 
 DAA is an independent field acquisition application: it reads PLC or simulator points, saves local samples, then reports them to a configured backend. Collection and reporting are controlled separately. Follow the [user guide](USER_GUIDE.md) for the full procedure, synthetic example, two manual checks and troubleshooting. The [common acquisition-data guide](../../docs/acquisition-data-guide.md) covers backend source registration, third-party submissions and reads.
 
-Select just the .db if it contains all required TYPE definitions. Include the .udt files for external types. Detected DBs are preselected as new drafts. Clear unwanted blocks. To update, explicitly select an existing target. The collection limit does not truncate the point list. Runtime 4 allows up to 512 enabled points per DB in one group, subject to read and reporting limits. Verify proposed addresses and calculated lengths against TIA.
+Select just the .db if it contains all required TYPE definitions. Include the .udt files for external types. Detected DBs are preselected as new drafts. Clear unwanted blocks. To update, explicitly select an existing target. The collection limit does not truncate the point list. Runtime 4 allows up to 512 enabled points per DB by default or 1024 with explicit v3 in one group, subject to read and reporting limits. Verify proposed addresses and calculated lengths against TIA.
 
 ## Start
 

@@ -1,5 +1,9 @@
 # Acquisition Consumers v1
 
+[授权 next](openapi-full-sample-r1.json) · [PLC v3](../plc-facts-v3/README.zh-CN.md) · [Schema](schema-full-sample-r1.json)
+
+读取 v3 样本须带 `fullSample=true`。缺省返回 409 `full_sample_required`，游标不动。协商后样本含 ingestContract，null 表示未记录。 目标仍限 v2。客户端须在 pending 前按实际映射核对点数、字节与目标能力。超限停止，不截断、不 pending、不发送、不 ACK、不跳过。已有 pending 沿用原文。
+
 采集消费者按已提交顺序读取单个 PLC/DB。消费者 API 管理起点、运行状态、租约、待投递及 ACK；由 SMA 等已授权调用方发送目标 POST。后端保存运行元数据，原始点值仍由采集事实表持有。
 
 [OpenAPI](openapi.json) · [JSON Schema](schema.json) · [验收向量](vectors.json) · [样本 POST 和回执](../plc-facts-v2/README.zh-CN.md) · [English](README.md)

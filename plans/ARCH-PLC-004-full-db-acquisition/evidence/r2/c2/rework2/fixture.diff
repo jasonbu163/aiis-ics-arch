@@ -1,0 +1,10 @@
+--- a/automation-world/data-acquisition-agent/src-tauri/src/services/local_delivery_tests.rs
++++ b/automation-world/data-acquisition-agent/src-tauri/src/services/local_delivery_tests.rs
+@@ -2991,6 +2991,7 @@
+                 thread::sleep(Duration::from_millis(5));
+                 continue;
+             };
++            stream.set_nonblocking(false).unwrap();
+             stream
+                 .set_read_timeout(Some(Duration::from_secs(2)))
+                 .unwrap();

@@ -7,7 +7,7 @@ export const getOptions = params => request.get('/acquisition-data/options', { .
 export const getLatest = params => request.get('/acquisition-data/latest', { ...localErrors, params })
 export const browseLatest = params => request.get('/acquisition-data/latest/browse', { ...localErrors, params })
 export const getHistory = params => request.get('/acquisition-data/history', { ...localErrors, params })
-export const getHistoryDetail = id => request.get(`/acquisition-data/history/${encodeURIComponent(id)}`, localErrors)
+export const getHistoryDetail = id => request.get(`/acquisition-data/history/${encodeURIComponent(id)}`, { ...localErrors, params: { fullSample: true } })
 export const getSources = params => request.get('/admin/acquisition-sources', { ...localErrors, params })
 export const createSource = body => request.post('/admin/acquisition-sources', body, localErrors)
 export const updateSource = body => request.patch('/admin/acquisition-sources', body, localErrors)

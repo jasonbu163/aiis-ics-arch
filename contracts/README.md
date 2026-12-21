@@ -9,6 +9,8 @@
 
 [中文版本](README.zh-CN.md)
 
+[HTTP conventions](pw-api-standard.md) · [Operation index](pw-api-index.md) · [Integration guide](pw-api-integration-guide.md)
+
 `contracts/` is the shared contract hub for Platform World (PW), Automation World (AW), and AI World (AIW). It also covers integration between independently delivered applications and with third parties, such as flow JSON exchanged between Field Flow Studio and Field Flow within AW.
 
 Contracts describe interfaces, file formats, and behavior, together with their providers, consumers, versions, verification status, and authoritative implementation.
@@ -62,7 +64,9 @@ Each contract should use one of these statuses:
 
 ## PLC facts provider v2
 
-PLC facts v2 defines the raw sample intake for DAA and external producers and the PLC/DB-scoped acquisition reads. The contract explains required fields and includes a Swagger workflow with request and receipt JSON. [PLC facts v2](published/http-api/plc-facts-v2/README.md) · [Manual test](published/http-api/plc-facts-v2/README.md#manual-test-in-swagger) · [Development OpenAPI](published/http-api/plc-facts-v2/openapi-acquisition-dev.json)
+PLC facts v2 defines the raw sample intake for DAA and external producers and the PLC/DB-scoped acquisition reads. The contract explains required fields and includes a Swagger workflow with request and receipt JSON. [PLC facts v2](published/http-api/plc-facts-v2/README.md) · [Manual test](published/http-api/plc-facts-v2/README.md#manual-test-in-swagger) · [Development OpenAPI](published/http-api/plc-facts-v2/openapi-acquisition-dev-r6.json)
+
+[PLC v3](published/http-api/plc-facts-v3/README.md) provides a read-only capability probe and full DB upload for up to 1024 points and 1048576 bytes.
 
 ## PLC facts provider v1
 
@@ -109,7 +113,7 @@ Historical write snapshots cover [meter-first v1](published/http-api/energy-regi
 
 [External energy pricing v1](published/http-api/energy-pricing-integration-v1/README.md) exposes hourly writes, current prices and hourly history to trusted-network callers.
 
-[Maintenance Records Integration API v1](published/http-api/maintenance-records-v1/README.md) defines scoped machine creates and reads of stop, fault and maintenance records.
+[Maintenance Records Integration API v1](published/http-api/maintenance-records-v1/README.md) Trusted networks only. Integration allows credential-free reads and creates, with read-only configuration. Administration requires separate permission.
 
 ## Scheduling
 

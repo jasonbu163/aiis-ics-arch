@@ -98,14 +98,19 @@ export function useLocalAcquisitionConsole() {
         try { acceptDelivery(await facts.getDeliverySnapshot(), epoch); }
         catch (e) { failDelivery(e, epoch); throw e; }
     }); }
-    async function inspectDelivery(batchId: string) { await perform(async () => { deliveryDetail.value = await facts.getDelivery(batchId); deliverySettings.value = await facts.getDeliverySettings(); deliveryDialog.value = 'detail'; }); }
+    async function inspectDelivery(batchId: string) { await perform(async () => { deliveryDetail.value = await facts.getDelivery(batchId); const settings = await facts.getDeliverySettings();
+        deliverySettings.value = deliveryDetail.value.contractVersion === 'plc-facts/v3' ? { ...settings, path: facts.v3Path } : settings;
+        deliveryDialog.value = 'detail'; }); }
     async function rebindDelivery() { await perform(async () => {
         const sampleId = String(deliveryDetail.value?.batchId ?? ''), oldUrl = String(deliveryDetail.value?.origin ?? '');
         const settings = await facts.getDeliverySettings(), material = await facts.getFactsSourceMaterial();
         if (settings.identityMode !== 'per_plc') throw new Error('delivery_profile_upgrade_required');
         if (!settings.origin || !sampleId || !oldUrl) throw new Error('invalid_target');
-        const newUrl = settings.origin + settings.path;
-        if (!await confirmDelivery('rebind', newUrl, material, oldUrl)) return;
+        // Runtime 4 requires the frozen contract. Only legacy profiles predate this field.
+        const version = deliveryDetail.value?.contractVersion ?? (bootstrap.manualPointAvailable ? undefined : material.contractVersion);
+        if (version !== 'plc-facts/v2' && version !== 'plc-facts/v3') throw new Error('upload_contract');
+        const newUrl = settings.origin + (version === 'plc-facts/v3' ? facts.v3Path : settings.path);
+        if (!await confirmDelivery('rebind', newUrl, { ...material, contractVersion: version }, oldUrl)) return;
         await mutateDelivery(() => facts.rebindDelivery(sampleId, oldUrl, settings.settingsRevision, material.sources));
         deliveryDetail.value = await facts.getDelivery(sampleId);
     }); }
@@ -319,6 +324,9 @@ export function useLocalAcquisitionConsole() {
             ? [field('oldUrl', oldUrl), field('newUrl', target)]
             : [field('confirmTarget', target)];
         targetFields.push(field('confirmContract', material.contractVersion));
+        if (action !== 'rebind' && bootstrap.manualPointAvailable) {
+            targetFields.push(field('v3Target', new URL(facts.v3Path, target).href));
+        }
         const sourceRows = material.sources.map((source, index) => h('li', { class: 'daa-confirm-source', key: index }, [
             h('strong', { class: 'daa-confirm-source__title' }, t('common.delivery.confirmSourceNumber', { number: index + 1 })),
             h('dl', { class: 'daa-confirm-source__fields' }, [

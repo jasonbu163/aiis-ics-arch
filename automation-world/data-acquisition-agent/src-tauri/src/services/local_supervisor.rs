@@ -198,7 +198,7 @@ impl LocalEngine {
     }
     pub fn install(self: &Arc<Self>, loaded: Loaded) -> LocalResult<()> {
         let runtime_version = self.storage.call(true, |s| s.runtime_version())?;
-        if !validate_for_runtime(&loaded.configuration, runtime_version).is_empty() {
+        if !validate_stored(&loaded.configuration, runtime_version).is_empty() {
             return Err("configuration_invalid".into());
         }
         // Fixture coverage is checked only when this PLC is explicitly connected.
@@ -748,6 +748,7 @@ fn actor_loop(
                             return Err("address_required".into());
                         }
                         let g = Group {
+                            upload_contract: None,
                             id: crate::domain::local_configuration::id(),
                             plc_id: id.clone(),
                             name: "diagnostic".into(),

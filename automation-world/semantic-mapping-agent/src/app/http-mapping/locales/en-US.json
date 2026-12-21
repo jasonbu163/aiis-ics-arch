@@ -95,6 +95,8 @@
   "selectDb": "Select a DB",
   "useLatest": "Use latest endpoint",
   "useHistory": "Use history detail",
+  "fullSample": "Request full sample (verified Core only)",
+  "invalidHistory": "Invalid history detail. Check Core support, contract version, record ID, count and points.",
   "historyId": "History record ID",
   "acquisitionConfigRevision": "Acquisition config revision",
   "catalogHelpLabel": "How do I match points?",

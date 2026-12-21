@@ -1,5 +1,7 @@
 # Energy registered batch ingest v1
 
+> Historical payload. POST /api/v1/integration/energy/registered-samples below remains hidden and now requires the same group-first body as the visible route. Do not reuse the historical meter-first payload. Use [registered consumption](../energy-registered-ingest/README.md) after reconciliation. Old machine writes are retired. [HTTP conventions](../../../pw-api-standard.md) · [Operation index](../../../pw-api-index.md) · [Integration guide](../../../pw-api-integration-guide.md)
+
 [中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Synthetic request and response](examples/batch.json) · [Approved specification](../../../../plans/ARCH-OBS-010-energy-registered-batch-ingest/spec.md)
 
 Historical contract for the pre-cutover meter-first operation. The sender registration section still applies. [Current group-first contract and cutover](../energy-registered-ingest/README.md)
@@ -33,7 +35,7 @@ The dedicated `energy_write_sources` table keeps retired keys and an internal id
 
 Revision `b52e9c416a07` follows `a1c307f8d2e4` and requires explicit matching `ENERGY_WRITE_EXPECTED_SCHEMA` and `ENERGY_WRITE_EXPECTED_SERVER_UUID`. Keep the registration, samples and receipts when reverting application code. The migration refuses downgrade to protect stored facts. Actual target migration and service switch require separate authorization.
 
-[Routes](../../../../backend/app/equipment_observation/api/routes.py) · [Batch transaction](../../../../backend/app/equipment_observation/services/energy_registered_ingest.py) · [Migration](../../../../backend/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py)
+[Routes](../../../../platform-world/backend-python/app/equipment_observation/api/routes.py) · [Batch transaction](../../../../platform-world/backend-python/app/equipment_observation/services/energy_registered_ingest.py) · [Migration](../../../../platform-world/backend-python/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py)
 
 ## Optional task attribution
 

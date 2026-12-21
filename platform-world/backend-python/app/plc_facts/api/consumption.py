@@ -1,7 +1,7 @@
 """采集消费者 HTTP 边界；业务事务由消费 Service 执行。"""
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, Header, Path, Request
+from fastapi import APIRouter, Depends, Header, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
 from fastapi.security import HTTPBearer
@@ -121,8 +121,11 @@ async def consumer_status(consumer_id: ConsumerId, request: Request):
 
 @router.get('/{consumerId}/next', operation_id='acq_consumer_next',
             response_model=StandardResponse[schema.ReadyOut | schema.EmptyOut])
-async def read_next(consumer_id: ConsumerId, request: Request, lease: Lease = Depends(lease_headers)):
-    return Response(json_bytes(await execute(request, service.read_next, lease)), media_type='application/json')
+async def read_next(consumer_id: ConsumerId, request: Request, lease: Lease = Depends(lease_headers),
+                    full_sample: Literal['true', 'false'] = Query('false', alias='fullSample')):
+    if len(request.query_params.getlist('fullSample')) > 1:
+        raise ConsumerError('invalid_request', 422)
+    return Response(json_bytes(await execute(request, service.read_next, lease, full_sample == 'true')), media_type='application/json')
 
 
 @router.put('/{consumerId}/pending/{deliveryId}', operation_id='acq_consumer_pending',

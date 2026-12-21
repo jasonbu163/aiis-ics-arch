@@ -19,7 +19,7 @@ fn profile() -> PathBuf {
     std::fs::write(p.join(".daa-local-validation-owner"), "DAA-002-r2-owned\n").unwrap();
     p
 }
-fn plc(port: u16) -> Plc {
+pub(super) fn plc(port: u16) -> Plc {
     Plc {
         id: id(),
         name: format!("Fixture {port}"),
@@ -50,6 +50,7 @@ pub(super) fn configuration() -> Configuration {
     c.plcs = vec![plc(31001), plc(31002)];
     for p in c.plcs.clone() {
         let g = Group {
+            upload_contract: None,
             id: id(),
             plc_id: p.id.clone(),
             name: "cross DB".into(),
@@ -821,6 +822,7 @@ fn fair_groups_skip_ticks_and_full_timeout_quality() {
     let mut schedules = local_scheduler::schedules(&c, &c.plcs[0].id);
     let second = crate::services::local_scheduler::Schedule {
         group: Group {
+            upload_contract: None,
             id: id(),
             interval_ms: 1000,
             ..c.groups[0].clone()
@@ -1160,6 +1162,7 @@ fn admission_limits_are_checked_at_exact_boundary() {
     let target = c.plcs[0].id.clone();
     let gid = id();
     c.groups.push(Group {
+        upload_contract: None,
         id: gid.clone(),
         plc_id: target.clone(),
         name: "Boundary".into(),
@@ -1206,6 +1209,7 @@ fn admission_limits_are_checked_at_exact_boundary() {
     c.groups[0].interval_ms = 500;
     for port in 0..7 {
         c.groups.push(Group {
+            upload_contract: None,
             id: id(),
             plc_id: target.clone(),
             name: format!("Empty{port}"),
@@ -1215,6 +1219,7 @@ fn admission_limits_are_checked_at_exact_boundary() {
     }
     assert!(validate(&c).is_empty());
     c.groups.push(Group {
+        upload_contract: None,
         id: id(),
         plc_id: target,
         name: "Ninth".into(),

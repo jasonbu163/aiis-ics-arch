@@ -853,3 +853,86 @@ async fn catalog_binding_blocks_changed_http_and_stale_preview() {
     stop(runtime, SchedulerSide::Get).await;
     assert!(runtime.preview_mapping("mappings:m", rev).is_err());
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn full_history_checks_versions_counts_failures_and_http_budget() {
+    let fixture = ServerFixture::start().await;
+    let profile = Profile::new();
+    let runtime = &profile.runtime;
+    let route = "/api/v1/acquisition-data/history/17";
+    let mut history = source("core", &format!("{}{route}", fixture.base), vec![]);
+    history["acquisitionHistoryId"] = json!("17");
+    history["responsePath"] = json!("/data");
+    history["query"] = json!({"fullSample":"true"});
+    history["timeoutMs"] = json!(5000);
+    history["intervalMs"] = json!(60000);
+    let mut third = source("third", &format!("{}/other", fixture.base), vec![]);
+    third["timeoutMs"] = json!(5000);
+    profile.merge(json!({"httpSources":[history,third]}));
+    let mut body = json!({"code":200,"data":{"id":"17","sampleId":"s","sampledAt":H1_TIME,
+        "pointCount":1,"points":[{"pointId":"p","dataType":"INT","quality":"good","value":3,"observedAt":H1_TIME}]}});
+    let invalid = "SMA_ACQUISITION_RESPONSE_INVALID";
+    fixture.set(route, Reply::json(body.clone()));
+    fixture.set("/other", Reply::json(json!({"v":1})));
+    runtime.start(SchedulerSide::Get).unwrap();
+    wait_for("unsupported server", || {
+        seen(runtime, "core").last_error_code.as_deref() == Some(invalid)
+            && seen(runtime, "third").snapshot.is_some()
+    })
+    .await;
+    stop(runtime, SchedulerSide::Get).await;
+    assert!(seen(runtime, "core").snapshot.is_none());
+    let requests = fixture.requests("GET");
+    assert!(requests
+        .iter()
+        .any(|r| r.path == format!("{route}?fullSample=true")));
+    assert!(requests.iter().any(|r| r.path == "/other"));
+    for version in [
+        json!("plc-facts/v4"),
+        json!(null),
+        json!("plc-facts/v2"),
+        json!("plc-facts/v3"),
+    ] {
+        body["data"]["ingestContract"] = version.clone();
+        fixture.set(route, Reply::json(body.clone()));
+        let result = runtime.test_source("core").await.unwrap();
+        assert_eq!(
+            result.error_code.as_deref(),
+            (version == "plc-facts/v4").then_some(invalid)
+        );
+    }
+    for (key, value) in [("pointCount", json!(2)), ("id", json!("18"))] {
+        let mut malformed = body.clone();
+        malformed["data"][key] = value;
+        fixture.set(route, Reply::json(malformed));
+        assert_eq!(
+            runtime
+                .test_source("core")
+                .await
+                .unwrap()
+                .error_code
+                .as_deref(),
+            Some(invalid)
+        );
+    }
+    let mut raw = body.to_string();
+    raw.push_str(&" ".repeat(4 * 1024 * 1024 - raw.len()));
+    fixture.set(route, Reply::new(200, &raw));
+    assert!(runtime
+        .test_source("core")
+        .await
+        .unwrap()
+        .error_code
+        .is_none());
+    raw.push(' ');
+    fixture.set(route, Reply::new(200, &raw));
+    assert_eq!(
+        runtime
+            .test_source("core")
+            .await
+            .unwrap()
+            .error_code
+            .as_deref(),
+        Some("SMA_HTTP_RESPONSE_TOO_LARGE")
+    );
+}

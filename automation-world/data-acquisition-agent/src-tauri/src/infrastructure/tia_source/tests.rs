@@ -394,6 +394,7 @@ fn delta_preserves_configuration_and_blocks_deletion_rename() {
         .unwrap()
         .configuration;
     old.groups.push(Group {
+        upload_contract: None,
         id: id(),
         plc_id: old.plcs[0].id.clone(),
         name: "Synthetic group".into(),

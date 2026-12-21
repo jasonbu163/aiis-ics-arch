@@ -104,6 +104,13 @@ test('structured delivery confirmations preserve each source, cancellation and I
       assert.ok(!ipcCalls.some(entry => entry.command === 'daa_set_delivery'), `${locale} ${action} cancellation must not write`)
     }
   }
+  local.bootstrap.manualPointAvailable = true
+  await invoke('rebind')
+  assert.equal(local.error, 'upload_contract')
+  local.deliveryDetail = { batchId: 'full', origin: oldUrl, state: 'unknown', contractVersion: 'plc-facts/v3' }
+  await local.rebindDelivery()
+  assert.deepEqual(valueNodes(prompts.at(-1).message).slice(0, 3), [oldUrl, settings.origin + '/api/v1/integration/plc-facts/v3/samples', 'plc-facts/v3'])
+  local.bootstrap.manualPointAvailable = false
   accept = true; rejectWrite = true; ipcCalls.length = 0
   await invoke('start')
   assert.equal(local.error, 'source_confirmation_changed')

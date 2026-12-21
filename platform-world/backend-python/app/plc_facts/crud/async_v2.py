@@ -43,7 +43,8 @@ async def insert_sample(db, sample, document, digest, observed, expires, now, so
         group_id=key(sample.group_id) if sample.group_id is not None else None,
         config_revision=key(sample.config_revision) if sample.config_revision is not None else None,
         source_generation=key(sample.source_generation), source_type=source_type,
-        source_seq=int(sample.source_seq), points_json=stored_points(document['points']), content_hash=digest,
+        source_seq=int(sample.source_seq), ingest_contract=sample.contract_version,
+        points_json=stored_points(document['points']), content_hash=digest,
         sampled_at=max(observed), stored_at=now, expires_at=min(expires),
     )
     result = await db.execute(statement)

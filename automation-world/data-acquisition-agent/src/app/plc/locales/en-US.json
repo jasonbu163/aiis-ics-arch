@@ -241,7 +241,7 @@
   "sourceImport": {
     "help": "Select just the .db if it contains all required TYPE definitions. Include the .udt files for external types. Detected DBs are preselected as new drafts. Clear unwanted blocks. To update, explicitly select an existing target.",
     "importTip": "Choose a source for duplicate TYPE names. Numbers can stay blank. After saving, use View complete structure to assign or change a number (1–65535, unique per PLC). A missing number blocks activation and export of that PLC.",
-    "limits": "The collection limit does not truncate the point list. Runtime 4 allows up to 512 enabled points per DB in one group, subject to read and reporting limits. Verify proposed addresses and calculated lengths against TIA.",
+    "limits": "The collection limit does not truncate the point list. Runtime 4 allows up to 512 enabled points per DB by default or 1024 with explicit v3 in one group, subject to read and reporting limits. Verify proposed addresses and calculated lengths against TIA.",
     "noDb": "No DATA_BLOCK found. TYPE only supplies dependencies.",
     "pending": "Pending",
     "impact": "After renumbering, reconfirm addresses, groups and rules. Check source authorization, generation and external mappings manually. Verify the required length against the PLC.",
@@ -249,7 +249,7 @@
     "skip": "Skip",
     "match": "Matching source found. Select the update target explicitly.",
     "numberEdit": "Assign or change number",
-    "budget": "{count} points, {enabled}/512 enabled, {groups} groups",
+    "budget": "Draft {mode} · {count} points, {enabled} enabled, {groups} groups",
     "counts": "{files} files · {dbs} DBs · {udts} UDTs",
     "selected": "Selected",
     "selectBlock": "Select block {name}",
@@ -344,5 +344,15 @@
       "manual": "Explicit manual rename",
       "preserved": "Original name retained"
     }
+  },
+  "upload": {
+    "mode": "Draft upload mode",
+    "legacy": "v2 · 512 points per DB",
+    "full": "v3 · 1024 points per DB",
+    "help": "Runtime 4 only. A group allows 32 segments in v2 or 40 in v3, up to 200 B per segment and 6400 B total. Save, check encoding limits and activate. Samples stay queued if the service has not advertised v3.",
+    "reads": "Draft estimate {segments}/{limit} segments, {bytes}/6400 B",
+    "incomplete": "Complete draft addresses and types to estimate reads",
+    "running": "Running {mode}",
+    "unsaved": "Unsaved. Save to check admission."
   }
 }

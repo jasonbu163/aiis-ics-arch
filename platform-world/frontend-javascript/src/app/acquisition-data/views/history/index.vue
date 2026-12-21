@@ -250,6 +250,17 @@ async function openDetail(id) {
   try {
     const data = await getHistoryDetail(id)
     if (current !== detailSequence) return
+    const summary = rows.value.find(row => row.id === id)
+    // 旧服务可能忽略 fullSample。缺失版本或历史未记录时仅接受旧上限。
+    const contract = data?.ingestContract
+    const limit = contract === 'plc-facts/v3' ? 1024 : contract == null || contract === 'plc-facts/v2' ? 512 : 0
+    if (!summary || data?.id !== id || data.sampleId !== summary.sampleId || !Array.isArray(data.points)
+      || data.points.length !== summary.pointCount || data.points.length !== data.pointCount
+      || !data.points.length || data.points.length > limit
+      || data.points.some(point => !point?.pointId) || new Set(data.points.map(point => point.pointId)).size !== data.points.length) {
+      detailState.value = 'invalidSample'
+      return
+    }
     detail.value = data
     detailState.value = 'ready'
   } catch (error) {
@@ -261,7 +272,7 @@ async function openDetail(id) {
       state.value = requestStatus(error)
       clearDetail()
     } else {
-      detailState.value = status === 404 ? 'unavailable' : requestStatus(error)
+      detailState.value = status === 404 ? 'unavailable' : status === 409 ? 'invalidSample' : requestStatus(error)
     }
   }
 }

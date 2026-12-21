@@ -11,8 +11,9 @@ import re
 
 from pydantic import ValidationError
 
-from .schemas.v2 import SampleV2In
+from .schemas.v2 import SampleV2In, SampleV3In
 
+MAX_BODY_V3 = 1024 * 1024
 MAX_BODY = 512 * 1024
 MAX_SEQUENCE = 9223372036854775806
 REAL_OVERFLOW_MIDPOINT = (1 << 128) - (1 << 103)
@@ -37,6 +38,17 @@ class RealNumber:
         return self.token
 
 
+class V3ErrorCode(StrEnum):
+    SCOPE_REJECTED = 'plc_facts.v3.scope_rejected'
+    SAMPLE_CONTENT_CONFLICT = 'plc_facts.v3.sample_content_conflict'
+    EXPIRED_UNCONFIRMED = 'plc_facts.v3.expired_unconfirmed'
+    PAYLOAD_TOO_LARGE = 'plc_facts.v3.payload_too_large'
+    MEDIA_TYPE = 'plc_facts.v3.media_type'
+    INVALID_REQUEST = 'plc_facts.v3.invalid_request'
+    NOT_READY = 'plc_facts.v3.not_ready'
+    COMMIT_OUTCOME_UNKNOWN = 'plc_facts.v3.commit_outcome_unknown'
+
+
 class V2ErrorCode(StrEnum):
     SCOPE_REJECTED = 'plc_facts.v2.scope_rejected'
     SAMPLE_CONTENT_CONFLICT = 'plc_facts.v2.sample_content_conflict'
@@ -46,6 +58,7 @@ class V2ErrorCode(StrEnum):
     INVALID_REQUEST = 'plc_facts.v2.invalid_request'
     NOT_READY = 'plc_facts.v2.not_ready'
     COMMIT_OUTCOME_UNKNOWN = 'plc_facts.v2.commit_outcome_unknown'
+    FULL_SAMPLE_REQUIRED = 'plc_facts.v2.full_sample_required'
     NOT_FOUND = 'plc_facts.v2.not_found'
 
 
@@ -155,8 +168,8 @@ def validate_value(point):
         raise invalid()
 
 
-def parse_sample(body):
-    if len(body) > MAX_BODY:
+def parse_sample(body, *, v3=False):
+    if len(body) > (MAX_BODY_V3 if v3 else MAX_BODY):
         raise V2Error('payload_too_large', 413)
     def unique_pairs(pairs):
         result = {}
@@ -180,7 +193,7 @@ def parse_sample(body):
                     if (isinstance(point, dict) and isinstance(point.get('value'), RealNumber)
                             and point['value'].token == '-0' and point.get('dataType') not in FLOAT_TYPES):
                         point['value'] = 0
-        sample = SampleV2In.model_validate(data)
+        sample = (SampleV3In if v3 else SampleV2In).model_validate(data)
         for field in ('instance_id', 'sample_id', 'plc_id', 'source_generation'):
             identifier(getattr(sample, field))
         for field in ('group_id', 'config_revision'):

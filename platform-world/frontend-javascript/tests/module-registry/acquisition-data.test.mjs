@@ -315,6 +315,7 @@ test('history range selection and typed Enter preserve Shanghai wall time and se
   p.state.updateRange(['2026-03-08 02:30:42', '2026-03-08 03:30:00'])
   await p.state.submit()
   assert.equal(p.calls.at(-1).to, '2026-03-08T03:30:00+08:00')
+  assert.equal(p.calls.at(-1).endInclusive, true)
   const start = { tagName: 'INPUT' }
   const end = { tagName: 'INPUT', value: '2026-03-08 03:35:12' }
   const currentTarget = { querySelectorAll: () => [start, end] }
@@ -486,5 +487,31 @@ test('source registration and edit preserve valid Unicode identities and reject 
   assert.equal(p.calls.at(-1)[0], 'PATCH')
   assert.equal(p.calls.at(-1)[1].plcId, plcId)
   assert.equal(p.calls.at(-1)[1].action, 'edit')
+  p.unmount()
+})
+
+test('history detail requires complete, distinct points and explicit v3 above 512', async () => {
+  const summary = { id: '7', sampleId: 'sample', pointCount: 512 }
+  let data
+  const p = acquisitionPage('history', { list: async () => ({ items: [summary], total: 1 }), detail: async () => data })
+  await p.mount()
+  for (const [version, count, valid] of [[undefined,512,true], [null,512,true], ['plc-facts/v2',512,true],
+    [undefined,513,false], [null,513,false], ['plc-facts/v2',513,false], ['unknown',1,false],
+    ['plc-facts/v3',1024,true], ['plc-facts/v3',1025,false]]) {
+    summary.pointCount = count
+    data = { ...summary, points: Array.from({ length: count }, (_, i) => ({ pointId: String(i) })) }
+    if (version !== undefined) data.ingestContract = version
+    await p.state.openDetail('7')
+    assert.equal(p.state.detailState.value, valid ? 'ready' : 'invalidSample')
+  }
+  data.points.pop()
+  await p.state.openDetail('7')
+  assert.equal(p.state.detailState.value, 'invalidSample')
+  summary.pointCount = data.pointCount = 1024
+  data.points[1] = data.points[0]
+  await p.state.openDetail('7')
+  assert.equal(p.state.detailState.value, 'invalidSample')
+  assert.equal(p.state.detail.value, null)
+  assert.equal(makeScope({ vue, '../api/index': {} }).rawValue(-0), '-0')
   p.unmount()
 })

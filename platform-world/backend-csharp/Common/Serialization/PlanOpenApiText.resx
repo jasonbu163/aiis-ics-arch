@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="List" xml:space="preserve"><value>List plans</value></data>
+  <data name="Get" xml:space="preserve"><value>Get a plan by ID</value></data>
+  <data name="Create" xml:space="preserve"><value>Create by coil number (writes to the database)</value></data>
+  <data name="Health" xml:space="preserve"><value>Check process liveness</value></data>
+  <data name="ListInfo" xml:space="preserve"><value>Supply each parameter once. Ordered by createdAt then id descending. Returns items, total, page, pageSize and totalPages.</value></data>
+  <data name="GetInfo" xml:space="preserve"><value>Malformed IDs return 422. Missing records return 404.</value></data>
+  <data name="CreateInfo" xml:space="preserve"><value>Required fields are coilNo, grade, spec, weight, thickness and width. Defaults are special for materialStatus, 5 for priority, null for remark and zero for other numbers. Only remark accepts null. Unknown or duplicate keys and excess nonzero decimal places are rejected. Decimals accept numbers or strings. If the commit outcome is unknown, search by coilNo and verify the exact match before retrying.</value></data>
+  <data name="HealthInfo" xml:space="preserve"><value>GET /health takes no parameters and checks process liveness only.</value></data>
+  <data name="page" xml:space="preserve"><value>Positive Int32, default 1. Offset (page − 1) × pageSize cannot exceed 2147483647.</value></data>
+  <data name="pageSize" xml:space="preserve"><value>Integer from 1 to 100, default 20. Enter 101 to test HTTP 422.</value></data>
+  <data name="coilNo" xml:space="preserve"><value>Coil number substring (LIKE)</value></data>
+  <data name="grade" xml:space="preserve"><value>Grade equality</value></data>
+  <data name="materialStatus" xml:space="preserve"><value>Material status equality</value></data>
+  <data name="status" xml:space="preserve"><value>Plan status equality</value></data>
+  <data name="id" xml:space="preserve"><value>Required positive Int32</value></data>
+  <data name="OK" xml:space="preserve"><value>Success. Unix milliseconds for timestamp and Shanghai time to seconds (+08:00) for business dates. Fixed decimal strings with 4, 3 and 2 places for weight, thickness and width respectively.</value></data>
+  <data name="404" xml:space="preserve"><value>Plan not found</value></data>
+  <data name="409" xml:space="preserve"><value>Coil number already exists</value></data>
+  <data name="415" xml:space="preserve"><value>Requires application/json</value></data>
+  <data name="422" xml:space="preserve"><value>Invalid request. See errors</value></data>
+  <data name="500" xml:space="preserve"><value>Internal error</value></data>
+  <data name="503" xml:space="preserve"><value>Database unavailable</value></data>
+  <data name="Unknown" xml:space="preserve"><value>Commit outcome unknown. Query by coilNo and verify the exact match before retrying.</value></data>
+</root>

@@ -9,6 +9,8 @@
 
 [English Version](README.md)
 
+[HTTP 规范](pw-api-standard.zh-CN.md) · [操作索引](pw-api-index.zh-CN.md) · [接入指南](pw-api-integration-guide.zh-CN.md)
+
 `contracts/` 是 Platform World（PW）、Automation World（AW）和 AI World（AIW）之间的共享契约入口，也收录独立工程及第三方对接的约定，例如 AW 内 Field Flow Studio 与 Field Flow 之间的流程 JSON。
 
 契约记录接口、文件格式和行为语义，并标明提供方、消费方、版本、验证状态与权威实现。
@@ -62,7 +64,9 @@
 
 ## PLC事实provider v2
 
-PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读取。合同包含字段用途、请求和回执 JSON，以及 Swagger 手工测试步骤。 [PLC 事实 v2](published/http-api/plc-facts-v2/README.zh-CN.md) · [手工测试](published/http-api/plc-facts-v2/README.zh-CN.md#swagger-手工测试) · [开发 OpenAPI](published/http-api/plc-facts-v2/openapi-acquisition-dev.json)
+PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读取。合同包含字段用途、请求和回执 JSON，以及 Swagger 手工测试步骤。 [PLC 事实 v2](published/http-api/plc-facts-v2/README.zh-CN.md) · [手工测试](published/http-api/plc-facts-v2/README.zh-CN.md#swagger-手工测试) · [开发 OpenAPI](published/http-api/plc-facts-v2/openapi-acquisition-dev-r6.json)
+
+[PLC v3](published/http-api/plc-facts-v3/README.zh-CN.md) 提供只读能力探测与整 DB 上报，最多 1024 点、1048576 字节。
 
 ## PLC事实provider v1
 
@@ -109,7 +113,7 @@ PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读�
 
 [能源单价外部接口 v1](published/http-api/energy-pricing-integration-v1/README.zh-CN.md) 供可信内网调用方写入小时单价、读取现价与小时历史。
 
-[维保记录集成 API v1](published/http-api/maintenance-records-v1/README.zh-CN.md) 定义停机、故障和保养的按类授权上报与读取。
+[维保记录集成 API v1](published/http-api/maintenance-records-v1/README.zh-CN.md) 仅限可信内网。集成免凭据查询和新增，配置仅可查，后台管理另验权限。
 
 ## 排班管理
 

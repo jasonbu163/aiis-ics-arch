@@ -1,12 +1,113 @@
 Task ID: ARCH-PLC-004
-Revision: r1
+Revision: r2
 Status: developer_handoff
 Owner Role: Development
-Handoff: aiis-ics-arch::ARCH-PLC-004 r1 C0 正式工作树与离线测量证据交由 fresh-context Verification 独立复核 AC01–02。
+Handoff: aiis-ics-arch::ARCH-PLC-004 r2 C3 交 fresh-context Verification 独立验证 AC07 并回归 AC03–06。
 Allowed Writers: Development
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
+
+# r2 C3 · developer_handoff
+
+C1、C2 已分别独立通过。正式工作树基于 02791c400e42283d85a4cc9cba2d37a1e203aaa0，未提交，源码已整合。[C3 清单](evidence/r2/c3/working-tree.sha256) SHA-256 为 `5d27668e87114918a48343720fe8038bada42ad3324af83166795c02de0430c3`，含 PW 9、SMA 12、链路及两端证据 12 份。另有清单本身和本 tasks.md。PW 两份 README 仅新增采集数据节，清单按整文件记录，既有字段设置链接差异归其他工作。协调索引另管。本阶段复用 C1 读取与消费实现和 C2 worker，无新增后端与 DAA 源码改动。
+
+## DEV 自检 · AC07
+
+- [复跑步骤和失败记录](evidence/r2/c3/chain/README.md)及 [a7 逐项证据](evidence/r2/c3/chain/dev-a7.json)。macOS，platform-world/backend-python 下以 `C=../../plans/ARCH-PLC-004-full-db-acquisition/evidence/r2/c3/chain` 执行 `uv run --frozen --no-sync python -B "$C/chain.py" --role dev --tag a7`，另一终端 `uv run --frozen --no-sync python -B "$C/check.py" --role dev`。初次沙箱拒绝 uv 缓存，获准后本机回环。MySQL 8.4.6、上海时间、UUID 和 127.0.0.1:35441 校验后新建 arch_plc004_dev_fresh_a7，正式 Alembic 至 e4122104c101。快照 591 份 Python 源文件与正式树逐字比对一致。两入口最终退出 0。每组独立 cargo test --locked --offline --lib ac06_worker_external_loopback -- --ignored --nocapture 退出 0。
+- 历史 1–4 为 778、778、1024、6 点，冻结字节摘要等于 SQL content_hash，全点核对 expected、详情、latest、browse、授权 next。精度覆盖负零与 LREAL。旧详情和 next 合计 8 次 409，缺凭据和越权各 5 次 401、403。合成消费客户端三个大包均未 pending、未发送、未 ack，游标 0 保持，重读相同事件。旧 v2 流独立验证两点 pending、重放、目标写入与 ack 至 1。消费责任仅覆盖合成客户端。
+- [PW 命令](evidence/r2/c3/pw/README.md)与[中英结果](evidence/r2/c3/pw/results.json)。前端目录 `pnpm exec node --test tests/module-registry/acquisition-data.test.mjs` 16/16，双语键、node --check 和仓根外置 Playwright 执行 browser.cjs dev 均退出 0。首次沙箱监听拒绝，回环放行后通过。Chrome + Vite 使用正式页面和合成登录壳，详情逐页逐点核对，实时第 2 页 50 条，总数 2590。旧响应和时间筛选由测试覆盖，未启动旧版实体或真实登录。
+- [SMA 命令、构建与限制](evidence/r2/c3/sma/README.md)和[原生结果](evidence/r2/c3/sma/preview.json)。cargo test --locked --offline --lib 26 通过、既有 catalog_exchange 忽略 1。pnpm check、pnpm test 28 项、Vite 构建、rustfmt 与双语 Chrome 模拟 IPC 均退出 0，Vite 大块告警。独立 macOS Tauri WebView 使用正式命令、隔离 profile 与同轮真实 HTTP，sma_preview_mapping 17 项核对成功，含时间和数字原文，未确认发送。原生副本仅测试文件有后补差异。另用 Python 核对两端和链路全部样本 ID 一致。
+- ruff check --no-cache、两 Python 链路入口裸调用仅帮助、git diff --check、C3 相对链接和仓根 shasum -a 256 -c plans/ARCH-PLC-004-full-db-acquisition/evidence/r2/c3/working-tree.sha256 均退出 0。交独立 Verification 使用 qa 专属库与新 tag 执行 AC07 和 AC03–06 回归。未验收、未发布，未切换真实服务。目标环境须单独批准迁移且先切走旧读服务再启用 v3 写入。未访问客户资料、真实设备或 D。
+
+临时 Uvicorn PID 87407、worker、Vite、Chrome、Tauri 和捕获器均退出。保留仓根 .local/ARCH-PLC-004/r2/dev/ 下 c3chain、c3pw、c3sma、复用 daa-target 及专属实例内 arch_plc004_dev_fresh_a7，供独立复核。终验且无依赖后由主协调按实例登记定向清退。
+
+> Handoff: aiis-ics-arch::ARCH-PLC-004 r2 C2 QA2 返工交 fresh-context Verification 独立复核 F-C2-004。
+
+# r2 C2 · QA2 返工 · developer_handoff
+
+正式工作树基于 02791c400e42283d85a4cc9cba2d37a1e203aaa0，未提交。仅修复 F-C2-004。在 DAA 的 src-tauri/src/services/local_delivery_tests.rs 的混合队列回环夹具中，accept 成功后将该连接显式设为阻塞，再按原有 2 秒读超时等待首行。非阻塞监听、全部超时与断言、产品实现均保持原样。见[一行差异](evidence/r2/c2/rework2/fixture.diff)和[最新 36 文件清单](evidence/r2/c2/rework2/working-tree.sha256)，后者 SHA-256 为 `1157dc7bcc72385aa5c3af5dbb8323d273f0809dc24963af9a2fc2386e0b9af4`。对照上次清单，仅该测试文件变化。前两份清单和交接记录保留。
+
+仓根设置 `CARGO_TARGET_DIR=$PWD/.local/ARCH-PLC-004/r2/dev/daa-target` 和 `TMPDIR=$PWD/.local/ARCH-PLC-004/r2/dev/c2core/qa2` 并导出，在 automation-world/data-acquisition-agent/src-tauri/src 连续执行五次 `cargo test --locked --offline --lib ac06_worker_mixed_queue_http -- --ignored --nocapture`。每次退出 0，均完成初始不可用和初始可用两个场景，探测各 9、5 次，v3 POST 各 5 次，未见 WouldBlock。[五轮输出](evidence/r2/c2/rework2/results.txt)记录各轮耗时。仓根 `shasum -a 256 -c plans/ARCH-PLC-004-full-db-acquisition/evidence/r2/c2/rework2/working-tree.sha256` 匹配 36/36。测试文件 rustfmt --edition 2021 --check、限定 git diff --check 和本地链接检查退出 0。
+
+仅为开发自检，交新的独立复核。QA2 已关闭的 F-C2-001 至 F-C2-003 未重复测试。未启动 C3、设备、外部服务或真实环境。临时回环及测试进程均已退出，任务目录 c2core/qa2 内的原文件副本和五轮日志保留至终验后随首轮资源定向清退。
+
+> Handoff: aiis-ics-arch::ARCH-PLC-004 r2 C2 QA1 返工正式 working tree 交新的 fresh-context Verification 复核 AC05–06 与 F-C2-001/002/003。
+
+# r2 C2 · QA1 返工 · developer_handoff
+
+正式工作树基于 02791c400e42283d85a4cc9cba2d37a1e203aaa0，未提交。[返工后 36 个文件清单](evidence/r2/c2/rework/working-tree.sha256) 自身 SHA-256 为 `3092d4f05f116847b6dd8b7bb9a48ddeb811f8339ba5ec05aef78829e87fea86`。仓根执行 `shasum -a 256 -c plans/ARCH-PLC-004-full-db-acquisition/evidence/r2/c2/rework/working-tree.sha256` 36/36 一致。保留首次清单及首轮交接供追溯。
+
+- F-C2-001。DAA src-tauri/src/infrastructure/local_store/runtime.rs 使用冻结合同，增加最终详情 JSON 字节复核。sample_upload_tests.rs 与 full_db_tests.rs 覆盖 v1、v2、v3、本地状态、列表与详情、续块、重开和确认。
+- F-C2-002。domain/local_configuration.rs 新激活按实际合同预估最坏正文，services/local_supervisor.rs 与 infrastructure/local_store/schema.rs 恢复历史版本时沿用旧 v2 准入，未改 DDL。实测长名 v2 最坏 528683 B 拒绝新激活，既有版本仍能重开并重放。
+- F-C2-003。services/local_scheduler.rs 按最后所需段及时解码，点入轮后检查截止。确定性测试覆盖末读及时、解码时到截止前 1 ns、恰到及超过 1 ns。
+
+[开发复跑命令和限制](evidence/r2/c2/rework/README.md)及[实测结果](evidence/r2/c2/rework/results.txt)。采集与详情 25 通过，历史及上报 34 通过，容量与混合 HTTP 回环各 1 通过。rustfmt、限定 git diff --check 和文档相对链接通过。一次回环接收端超时已记录，未放宽阈值。仅合成 S7、任务 SQLite 和本机回环，未重新执行首轮全量测试或真实 WebView。待独立复核，C3 未启动，未涉及真实环境、发布、迁移、D 或 Human Owner 终验。
+
+临时回环和测试进程已退出，成功路径的专属测试目录按夹具清理。任务 `.local/ARCH-PLC-004/r2/dev/c2core/rework/` 内日志及剩余合成目录、原有 daa-target 与首轮资源保留至终验并完成证据核对后由主协调定向清退。
+
+> Handoff: aiis-ics-arch::ARCH-PLC-004 r2 C2 正式 working tree 交 fresh-context Verification 独立复核 AC05–06。
+
+# r2 C2 · AC05–06
+
+C1 独立验证通过后，按同一批准稿实施。正式 working tree 基于 02791c400e42283d85a4cc9cba2d37a1e203aaa0，未提交。DAA 的文件与内容逐项见 [C2 SHA-256 清单](evidence/r2/c2/working-tree.sha256)，不含本记录、证据及其他并行项目。仅在 infrastructure/yaml_migration.rs 和 infrastructure/tia_source/tests.rs 的相邻测试初始化补 Group 缺省值。未改 SQLite schema、C0、PW、SMA、D 或设备配置。
+
+### 开发实现与复测
+
+- [AC05 复跑命令、计量及历史失败](evidence/r2/c2/core/README.md)。runtime 4 仅显式 plc-facts/v3 改用 1024 点、40 段、1 MiB 预算，旧字段省略。两者继续受 200 B/段、6400 B/组、2 MiB/DB、4 MiB/轮及严格小于 5000 ms 的读截止限制。1021 点长名仅本地预算通过，1022 点长名本地也超限，最坏正文均拒绝。三组正常合成 S7 及逐点保存、重开、冻结和回执、跨段故障、清单与事务负例等专项 16 通过，配额另 1 通过，退出 0。400 MiB 配额下，两组 778 分别在第 22 轮、1024 在第 18 轮首次停采，重开后未丢积压。全量旧测试有限制，单线程排除依赖历史路径的两个模块后 205 通过、2 失败、6 ignored，失败均在未改动基线复现。未据此宣称全量绿色。
+- [AC06 复跑与 worker 入口](evidence/r2/c2/queue/README.md)。未构造轮按原采集上下文确定合同。已冻结记录保持合同、URL、身份、正文和摘要。v3 派发前同源核对能力，v2 保留自定义路径。支持已尝试样本原文重放及显式重绑审计。采集容量预留保持四轮，单条投递保留 16 × 1 MiB、旧页 journal、维护、ACK、卷可用空间与 90% 门禁。串行队列与回环回归 68 通过，2 项 ignored 另跑。混合版本 worker、进程退出恢复复跑及 original、pressure、compact、precision 四个独立回环均退出 0。初次沙箱禁监听，另有旧测试两超时竞争，已在测试中调整释放顺序保留断言。GET 真实等待超时未单独注入。
+- DAA 目录执行 `pnpm exec node --test tests/*.test.mjs` 为 63/63，`pnpm run build --outDir "$PWD/../../.local/ARCH-PLC-004/r2/dev/c2ui/dist"` 退出 0，Rollup 注释和 chunk 大小警告。双语键、说明链接核对通过。隔离 Chrome 首次在沙箱中 SIGABRT，放行后修正展开配置中心步骤，在任务 c2ui 目录 `TMPDIR=$PWD node ui.cjs` 退出 0。实构建页面用内存 IPC 模拟 778 INT，验证双语悬浮提示、草稿 8/40 段与 1556/6400 B、运行 v2、保存复读和切回省略。预算提示沿用双语 encoding_budget。
+- 正式源码执行 `git diff --check` 限定 DAA 与本 bundle，`rustfmt --edition 2021 --check` 限定 domain/{sample_upload,local_configuration,local_runtime}.rs、services/local_scheduler.rs、infrastructure/local_store/{full_db_tests,runtime}.rs，及 Python 本地相对链接检查，均退出 0。
+
+### C2 Developer handoff
+
+交 fresh-context Verification 复核 aiis-ics-arch::ARCH-PLC-004 r2 C2 AC05–06。先从仓根执行 `shasum -a 256 -c plans/ARCH-PLC-004-full-db-acquisition/evidence/r2/c2/working-tree.sha256`，另核任务记录及证据。仅验证合成 Transport、专属 SQLite、回环和模拟 IPC。未使用真实 PLC、真实配置或常驻数据库，未验证原生 UI、主机物理断电、现场时延、部署或生产可用性。实际启用须先确保 PW 兼容读写和能力声明、核对来源及本机空间，禁止旧程序打开新版组或降版重编码积压。尚待 C2 独立验证，C3 未启动，Human Owner 未终验。
+
+临时回环、浏览器和测试进程已退出，成功用例专属目录及浏览器 profile 已清退。仓根 `.local/ARCH-PLC-004/r2/dev/` 的 daa-target、c2core、c2queue、c2ui 保留构建、隔离基线、合成资料与日志供核对，终验且证据持久化后由主协调定向清退。C1 隔离库由主协调另管。
+
+# r2 C1 · AC03–04
+
+> Handoff: aiis-ics-arch::ARCH-PLC-004 r2 C1 正式 working tree 交 fresh-context Verification 独立复核 AC03–04。
+
+正式工作树基线 02791c400e42283d85a4cc9cba2d37a1e203aaa0。保留并行 ARCH-BE-018 目录、README 与计划改动。后端实现路径（相对 platform-world/backend-python/）为 app/plc_facts/{manifest.py,v2_domain.py,schemas/v2.py,models/v2.py,api/{v2,consumption}.py,crud/{async_v2,sync_v2_maintenance}.py,services/{async_v2,async_consumption}.py,README*.md}、alembic/versions/20261221_1200_e4122104c101_ingest_contract.py、scripts/plc_facts_maintenance/README*.md、tests/test_plc_facts_v2.py、tests/test_acquisition_consumption_contract.py、tests/test_acquisition_schema_compatibility.py。合同及隔离验证由同阶段同事负责。仅使用任务隔离资源。
+
+### 开发记录与隔离边界
+
+[已批规格](spec.md) SHA-256 为 `0a03a93562b90ff42357bbb3ec9603bfcf8b2a02205149a089e7af8c5c3a7bbc`。原有 r1 文本、C0 工件和并行编辑保留。新版本在原 manifest 路由装配 v3，只读能力探测复用目标时钟和九表结构校验。两版分开限制请求原文字节和点数。写入复用登记、流行锁、消费目标保护、历史、事件复核和逐点 latest 同一事务。明确拒绝 v3 消费专用头及受保护目标。新列只在写入时记录，旧行和旧程序写入保持 NULL。历史详情及 next 按 fullSample 协商，latest 不加门禁。显式清理按实际 revision、完整新结构及含新列的字节预算运行。迁移只允许在线执行，限定 MySQL 8.4、停写、目标与单一前驱，核对触发器和索引。意外已有列时即使完全匹配仍停下，禁止自动 stamp。
+
+用户追加授权原文「批准本任务专用 Docker 隔离库及清退」。主协调管理 MySQL 8.4.6，默认 bridge，仅回环。DEV 容器 `arch-plc004-r2-dev-02791c4`，127.0.0.1:35441，匿名卷 `d578e9d2b845bf3e3d7eb64d18dd6775b8448985b05a91df12dfa09e97e56d3a`。QA 独立容器 `arch-plc004-r2-qa-02791c4`，127.0.0.1:35442，匿名卷 `cfa6927be040c5aaedc872c1c6565f6362b5834cd117ea84fe7789369c4dbd6e`。仅按任务阶段需要保留，由主协调在相应验证结束后停止并核对 --rm 定向清退。不连接常驻数据库、外部服务或设备。
+
+### 后端与合同 DEV self-check
+
+- Darwin arm64，后端项目锁定环境 Python 3.13.3。隔离目录 `.local/ARCH-PLC-004/r2/dev/backend/`。从后端根用 `git ls-files -co --exclude-standard | grep -v isolated | rsync -a --files-from=- ./ "$tmp/source/"` 复制源码，隔离副本的 .env 来自 .env.example，父目录 contracts 只读引用正式合同。UV_PROJECT_ENVIRONMENT 指向项目现有 .venv。初次模块预检退出 4，补齐 manifest 对应 V3ErrorCode 后解决。全选 no_db 退出 1，177 通过、2 跳过，旧 BE012 测试的 guard_configuration 限定 /private/tmp，与本任务目录要求冲突。未改该守卫或其断言。首次 pytest 默认 tmp_path 使用系统临时根，复跑显式指定任务内 TMPDIR 和 basetemp。
+- 在上述隔离副本执行 `uv run --offline --frozen --no-sync python -m pytest -q -rs --basetemp="$tmp/pytest" -m no_db -k "not test_business_runner_accepts_only_guarded_previous_and_successor" tests/test_plc_facts_v2.py tests/test_acquisition*.py` 退出 0，增加消费目标阻断用例后 178 通过、2 跳过、1 排除。跳过项为已退役 BE012 专用候选和历史独立 MySQL 夹具。包含 0/1/512/513/778/1024/1025 点、版本绑定、原文摘要、历史协商、未知合同、旧版 REAL 数字保真、预检默认值和无关后继。无论携带授权上下文与否，受保护目标拒绝 v3。四个消费专用头即使空值也在建立会话前被拒绝。显式迁移复用 a1c307f8d2e4 的触发器集及正文核验，核对九表主键、唯一键和 ORM 声明的辅助索引名与列序。Python compile、正式源码与隔离副本逐字节比较、模块及维护 README 相对链接和限定 git diff --check 退出 0。
+- 合同文件为 contracts/{README,pw-api-index}{,.zh-CN}.md、contracts/published/http-api/{plc-facts-v2,acquisition-consumers-v1}/README{,.zh-CN}.md 和各自 openapi-full-sample-r1.json、消费者 schema-full-sample-r1.json、plc-facts-v3/{README.md,README.zh-CN.md,openapi.json,schema.json,vectors.json}，以及 [合同校验程序](evidence/r2/contracts/verify.py)。在仓库根运行 `sh .local/ARCH-PLC-004/r2/dev/contracts/check.sh` 退出 0。隔离副本以 TESTING=True PYTHONPATH=. 调用项目 .venv/bin/python -B 和上述程序，传入 contracts/published/http-api 绝对路径。正式解析器 1 正 6 反、能力、两回执、路由快照、双语索引 15 份 102 操作 51 Integration、旧 JSON 摘要和新增链接通过。保留并行 ARCH-BE-018 的索引增量。校验程序先用 argparse 校验输入再导入项目，python3 -B 裸运行只显示帮助退出 0，相对路径及 -O 运行各退出 2。
+- 保留 `.local/ARCH-PLC-004/r2/dev/{backend,contracts}/` 的隔离副本、运行结果与校验脚本供复验，验收后由主协调定向回收。正式源码已整合，未提交。真实环境仍需另批迁移和服务切换。
+
+### MySQL 与 HTTP DEV self-check
+
+在 platform-world/backend-python 运行 `uv run --frozen --no-sync python -B ../../plans/ARCH-PLC-004-full-db-acquisition/evidence/r2/c1/run.py --role dev --tag a6` 退出 0。变更和证据见 [复跑说明](evidence/r2/c1/README.md)、[驱动](evidence/r2/c1/run.py)、[合成 HTTP 服务](evidence/r2/c1/service.py)、[匿名报告](evidence/r2/c1/dev-a6.json)。脚本裸调用和在证据目录执行 `ruff check --no-cache *.py` 均退出 0。a1–a5 退出 1，分别修正历史迁移停写参数、能源维护凭据路径、隔离私有配置位置、显式清理目标 revision 和历史更新守卫预期。各轮独立保留，未 stamp。
+
+- AC03 的完整空库安装、含 512 点旧行的升级、旧服务扩列前后写入、旧行与重复请求保留 NULL、缺列或错列拒绝且无写入、模拟中断停止和恢复、无关后继、登记、事件守卫、清理及 observation_evidence 第 513 点验证均通过 DEV 断言。显式清理 plan 与 apply 均为 2 行 421 B。
+- AC04 覆盖旧服务协商 404 后零试写、新旧四组合、两版点数和原文字节边界、定长与分块、两组 778、纯 v2 和混合 latest 515 点、清理后有效点、换代和迟到、详情与授权 next 默认 409 和显式 513 点、同文并发、异文冲突、过期、回执正文丢弃重试、事件或 latest 故障时四表回滚。末点受锁时读到提交前内容，提交后 1024 点统一切换。
+- 实测 COM_QUERY 最大 199681 B，32 次提交中位 10.50 ms、最大 147.99 ms。实例累计行锁等待 4 次共 291 ms，包含前轮。最大响应正文 260147 B。旧版来自固定 Git 归档，新版为正式源码快照且已核对。管理员依赖采用合成身份，消费端执行实际授权和租约逻辑。未测全平台登录、代理、真实网络断连、现场设备或生产时延。
+- 七个 HTTP 服务均已停止。保留 `.local/ARCH-PLC-004/r2/dev/integration/` 下 a1–a6 快照、日志与合成配置及专属开发实例的 fresh_a1–a6、upgrade_a4–a6 数据库供复验。验收后由主协调按已授权边界统一清退并核对。
+
+### Developer handoff
+
+请 fresh-context Verification 复核上述 r2 C1 精确工作树与 AC03–04，在独立 QA 实例按复跑说明用 `--role qa --tag a1` 或尚未使用的 tag。对 app/plc_facts 下全部 .py、新迁移、上述三个单测、evidence/r2 的 .py 和 .json、plc-facts-v3 全部 JSON 和两处 *full-sample-r1.json 共 46 个文件，以仓根相对路径排序，逐行拼接小写 SHA-256、两个空格、路径和 LF 后的 SHA-256 为 `693f3bd34dfce0bd53f93917f0738f8c00aec1e481bf3b6a706a563fafe8ed2b`。不含并行编辑的索引和说明文档，需另核其差异。未执行 C2、C3 或 D，未迁移真实环境，尚待独立验证，不代表 Human Owner 验收。
+
+## r1 历史交接
+
+> Task ID: ARCH-PLC-004
+> Revision: r1
+> Status: developer_handoff
+> Owner Role: Development
+> Handoff: aiis-ics-arch::ARCH-PLC-004 r1 C0 正式工作树与离线测量证据交由 fresh-context Verification 独立复核 AC01–02。
+> Allowed Writers: Development
+> Workflow Mode: STD
+> Execution Mode: agent_team_same_session
+> Task Namespace: aiis-ics-arch
 
 # C0 离线容量测量 · AC01–02
 
@@ -79,3 +180,17 @@ IPC 按 runtime.rs 3 MiB 内部预算、首段显示值、每次最多 65536 B �
 交主协调启动 fresh-context Verification，复跑 AC01–02 并复核正式差异。正式树已整合离线证据，产品、合同、已有测试与依赖未动，未启动服务或访问网络、设备、数据库、客户材料。目标环境仍用旧限额，未发布、部署或迁移。本交接无 QA 或 Owner 结论。
 
 临时资源未回收。仅保留仓库根 .local/ARCH-PLC-004/dev/ 的隔离 crate、锁文件副本、构建缓存与复跑输出供复核，Owner 验收且无复核依赖后由主协调定向清退。
+
+## QA1 返工 · F-C0-001 · developer_handoff
+
+ARCH-PLC-004 r1 C0 原批准范围不变。当前正式工作树 HEAD 02791c400e42283d85a4cc9cba2d37a1e203aaa0。本轮仅改 evidence/c0/run.py、probe.py 与本记录。两入口在读取输入、拼工作目录或启动测量前用 argparse 处理帮助和 dev/qa 白名单，显式拒绝优化模式。保留 QA1 历史与原 result.json。
+
+DEV 自检在 evidence/c0 用 python3 - 的 subprocess 矩阵分别调用 python3、python3 -O、python3 -OO 加两个脚本。无参、--help 仅输出帮助，退出 0。bad、../bad、dev qa 均退出 2，两个优化模式的 dev 和 qa 也退出 2。每脚本 19 项，脚本外检查退出 0。执行以下命令均退出 0，重算结果与前述 SHA256 对应原件逐字节一致。
+
+```sh
+python3 run.py dev > ../../../../.local/ARCH-PLC-004/dev/result.json
+cmp result.json ../../../../.local/ARCH-PLC-004/dev/result.json
+git diff --check
+```
+
+交新的 fresh-context Verification 复核本轮入口与 AC01–02 回归。未改变产品、合同或既有验证限制。未新增临时目录，无回收。原 .local/ARCH-PLC-004/dev/ 与 QA1 的 qa/ 保留供复核，终验后由主协调确认无依赖再定向清退。

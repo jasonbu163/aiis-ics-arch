@@ -12,7 +12,7 @@ public sealed class LoggingTests
     [TestMethod]
     public void JsonLinesRotateRetainAndFlush()
     {
-        string directory = Path.Combine("/private/tmp", "arch-be008-log-check-" + Guid.NewGuid().ToString("N"));
+        string directory = Path.Combine(Path.GetTempPath(), "arch-be008-log-check-" + Guid.NewGuid().ToString("N"));
         var previous = Console.Out;
         var capture = new JsonLineCounter();
         try

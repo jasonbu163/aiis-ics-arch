@@ -74,24 +74,41 @@ public sealed class HttpTests
         using var invalid = JsonDocument.Parse(await invalidJson.Content.ReadAsStringAsync());
         Assert.AreEqual("plan_invalid_request", invalid.RootElement.GetProperty("errorCode").GetString());
     }
+    private static System.Diagnostics.ProcessStartInfo ApiProcess(out string url)
+    {
+        int port;
+        using (var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0))
+        {
+            probe.Start();
+            port = ((IPEndPoint)probe.LocalEndpoint).Port;
+        }
+        url = $"http://127.0.0.1:{port}";
+        string apiRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
+        string dotnet = Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "../../../dotnet"));
+        string logs = Path.Combine(Path.GetTempPath(), "aiis-child-" + Guid.NewGuid().ToString("N"));
+        var info = new System.Diagnostics.ProcessStartInfo(dotnet) { WorkingDirectory = apiRoot, RedirectStandardOutput = true, RedirectStandardError = true };
+        info.ArgumentList.Add(typeof(Program).Assembly.Location);
+        info.Environment.Clear();
+        info.Environment["APPDATA"] = logs;
+        info.Environment["TMPDIR"] = Path.GetTempPath();
+        info.Environment["Urls"] = url;
+        info.Environment["LoggingOptions__Directory"] = logs;
+        info.Environment["DOTNET_GENERATE_ASPNET_CERTIFICATE"] = "false";
+        return info;
+    }
+
     [TestMethod]
     public async Task DisabledModuleHasNoRoutesOrOpenApi()
     {
         // 模块采用需要进程重启；FastEndpoints 同进程多宿主复用注册缓存，故验证真实新进程。
-        using (var probe = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 18108)) { probe.Start(); probe.Stop(); }
-        string apiRoot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../"));
-        string dotnet = Path.GetFullPath(Path.Combine(System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "../../../dotnet"));
-        string logs = Path.Combine("/private/tmp", "arch-be008-disabled-" + Guid.NewGuid().ToString("N"));
-        var info = new System.Diagnostics.ProcessStartInfo(dotnet) { WorkingDirectory = apiRoot, RedirectStandardOutput = true, RedirectStandardError = true };
-        info.ArgumentList.Add(Path.Combine(apiRoot, "bin/Debug/net10.0/AIIS.Backend.Api.dll"));
+        var info = ApiProcess(out string url);
         info.Environment["Database__ConnectionString"] = "Server=127.0.0.1;Port=13388;Database=arch_be008_plan;User ID=arch_be008_app;Password=test-only-placeholder";
-        info.Environment["Modules__Plan__Enabled"] = "false"; info.Environment["LoggingOptions__Directory"] = logs;
-        info.Environment["DOTNET_GENERATE_ASPNET_CERTIFICATE"] = "false";
+        info.Environment["Modules__Plan__Enabled"] = "false";
         using var process = System.Diagnostics.Process.Start(info)!;
         var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
         try
         {
-            using var client = new HttpClient { BaseAddress = new Uri("http://127.0.0.1:18108") };
+            using var client = new HttpClient { BaseAddress = new Uri(url) };
             for (int i=0;;i++)
             {
                 try { Assert.AreEqual(200,(int)(await client.GetAsync("/health")).StatusCode); break; }
@@ -104,7 +121,7 @@ public sealed class HttpTests
         }
         finally
         {
-            if (!process.HasExited) { using var stop = System.Diagnostics.Process.Start("/bin/kill", "-TERM " + process.Id); await stop!.WaitForExitAsync(); await process.WaitForExitAsync(); }
+            if (!process.HasExited) { using var stop = System.Diagnostics.Process.Start("/bin/kill", "-TERM " + process.Id); await stop!.WaitForExitAsync(); if (!process.WaitForExit(5000)) { process.Kill(true); await process.WaitForExitAsync(); } }
             await stdout; await stderr;
         }
     }
@@ -117,11 +134,30 @@ public sealed class HttpTests
         Assert.Throws<InvalidOperationException>(() => ModuleRegistry.Validate([one, one with { Id = "two" }]));
     }
     [TestMethod]
-    public void MissingConnectionFailsWithoutSecretLeak()
+    [DataRow("", "Production")]
+    [DataRow("Password=leak-marker;invalid", "Development")]
+    public async Task MissingConnectionFailsWithoutSecretLeak(string connection, string environment)
     {
-        using var factory = new ApiFactory(connection: "");
-        var error = Assert.Throws<Microsoft.Extensions.Options.OptionsValidationException>(() => factory.CreateClient());
-        Assert.IsTrue(error.Message.Contains("database_configuration_invalid", StringComparison.Ordinal));
-        Assert.IsFalse(error.Message.Contains("Password", StringComparison.OrdinalIgnoreCase));
+        var info = ApiProcess(out _);
+        info.Environment["DOTNET_ENVIRONMENT"] = environment;
+        info.Environment["Database__ConnectionString"] = connection;
+        using var process = System.Diagnostics.Process.Start(info)!;
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15)); }
+        finally { if (!process.HasExited) { process.Kill(true); await process.WaitForExitAsync(); } }
+        Assert.AreEqual(1, process.ExitCode);
+        Assert.AreEqual("", await stderr);
+        string line = (await stdout).Trim();
+        Assert.Contains("database_configuration_invalid", line);
+        Assert.Contains(environment, line);
+        Assert.DoesNotContain("Password", line);
+        Assert.DoesNotContain("leak-marker", line);
+        if (environment == "Production")
+        {
+            using var json = JsonDocument.Parse(line);
+            Assert.AreEqual("configuration_invalid", json.RootElement.GetProperty("event").GetString());
+        }
+        else Assert.StartsWith("[ERR] configuration_invalid", line);
     }
 }

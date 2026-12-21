@@ -95,6 +95,8 @@
   "selectDb": "选择 DB",
   "useLatest": "使用最新值接口",
   "useHistory": "使用历史详情接口",
+  "fullSample": "请求完整样本（仅已确认支持的 Core）",
+  "invalidHistory": "历史详情无效，请检查 Core 能力、合同版本、记录 ID、点数和点值。",
   "historyId": "历史记录 ID",
   "acquisitionConfigRevision": "采集配置版本",
   "catalogHelpLabel": "如何匹配点位？",

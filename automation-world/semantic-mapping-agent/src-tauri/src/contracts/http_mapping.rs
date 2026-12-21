@@ -121,6 +121,8 @@ pub struct PointReading {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AcquisitionPointOrigin {
+    #[serde(default)]
+    pub ingest_contract: Option<String>,
     pub history_id: String,
     pub config_revision: Option<String>,
     pub point_id: String,

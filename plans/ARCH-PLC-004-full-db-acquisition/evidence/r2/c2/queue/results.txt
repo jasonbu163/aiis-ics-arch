@@ -1,0 +1,30 @@
+queue-stable exit=0
+test result: ok. 68 passed; 0 failed; 2 ignored; 0 measured; 186 filtered out; finished in 78.24s
+mixed-final exit=0
+AC06 initial_ready=false probes=9 v3_posts=5
+AC06 "plc-facts/v2" /custom/samples attempts=1 sha="sha256:a80a704174bd000ad25be37157c2117279e793ca852b2af39f95391733030f6c"
+AC06 "plc-facts/v3" /api/v1/integration/plc-facts/v3/samples attempts=2 sha="sha256:22fbef827e15e97b6c46d6603c681ce45d165caf7f6c06441cfe1cba259facc9"
+AC06 "plc-facts/v2" /custom/samples attempts=1 sha="sha256:1b01eafba14b4a593f7709cf13e749b4f17d16eac6d1fadf6fc30141dd4645ba"
+AC06 "plc-facts/v3" /api/v1/integration/plc-facts/v3/samples attempts=3 sha="sha256:8aae06d0ecd63925f0f6df40f826177c5803db633a5ddebdbc5575d21220d95f"
+AC06 initial_ready=true probes=5 v3_posts=5
+AC06 "plc-facts/v3" /api/v1/integration/plc-facts/v3/samples attempts=3 sha="sha256:bd7f19893be22e9a68c572a233b7ecac179549eef248f830a66328dbdbe896a4"
+AC06 "plc-facts/v3" /api/v1/integration/plc-facts/v3/samples attempts=2 sha="sha256:08f5ac102cc68794ee30daff85073325007d68a460b06b43a0a8069c437bbcb9"
+AC06 "plc-facts/v2" /custom/samples attempts=1 sha="sha256:a0b795c951aaca2c5521a197cb9f4700a120f1edba00d4178a141333973dfc3e"
+AC06 "plc-facts/v2" /custom/samples attempts=1 sha="sha256:72a1abfd9e35d4ca0d667e70ece7eb18abdd0be2204d2efd4e720c591c705ed4"
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 255 filtered out; finished in 11.32s
+crash-final exit=0
+AC06 crash/rebind sha=sha256:cabe51be43c7bed89922a12398a6a11b6bcc735a20c7b24272f0d5968dfad55f before=360448 after=360448 pending=3 ack_bytes=219
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 255 filtered out; finished in 1.01s
+smoke-final exit=0
+original 778 150998 46cb9c6c2e56d5aca1ce59a46e19ceda6776fe308fa98e6b5663f52605d88d40
+original DB1 d75e8de7-88e9-4419-8b6a-762e065bcf33 http://127.0.0.1:62051/api/v1/integration/plc-facts/v3/samples sha256:46cb9c6c2e56d5aca1ce59a46e19ceda6776fe308fa98e6b5663f52605d88d40
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 255 filtered out; finished in 6.35s
+pressure 778 154018 e41dc61301598c7ae7bff9551be610f5afd32601f0684e5a79b13ff518139fdb
+pressure DB1 6ce115ea-408e-48ae-94e7-42a56db531f5 http://127.0.0.1:62051/api/v1/integration/plc-facts/v3/samples sha256:e41dc61301598c7ae7bff9551be610f5afd32601f0684e5a79b13ff518139fdb
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 255 filtered out; finished in 6.45s
+compact 1024 177388 03c7a94baaae7fd7d3dd51ca3564a2d6609a5411447d63b0761119c1d9bac5d3
+compact DB1 9bdceeee-ec4c-4c6c-8aba-3af12c952d14 http://127.0.0.1:62051/api/v1/integration/plc-facts/v3/samples sha256:03c7a94baaae7fd7d3dd51ca3564a2d6609a5411447d63b0761119c1d9bac5d3
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 255 filtered out; finished in 7.76s
+precision 6 1407 f84c425a23386e29b0dc5604d93fa7a49872f437317fa6a82e9e47a4f69b2d89
+precision DB1 6ea6f2ee-500d-4761-9e50-51f53533c08f http://127.0.0.1:62051/api/v1/integration/plc-facts/v3/samples sha256:f84c425a23386e29b0dc5604d93fa7a49872f437317fa6a82e9e47a4f69b2d89
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 255 filtered out; finished in 0.63s

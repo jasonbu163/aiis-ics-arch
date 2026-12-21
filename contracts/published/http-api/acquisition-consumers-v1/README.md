@@ -1,5 +1,9 @@
 # Acquisition Consumers v1
 
+[Authorized next](openapi-full-sample-r1.json) · [PLC v3](../plc-facts-v3/README.md) · [Schema](schema-full-sample-r1.json)
+
+Request `fullSample=true` for v3 samples. Without it, expect 409 `full_sample_required` and no cursor advance. Negotiated samples include ingestContract. Null means unrecorded. Targets remain v2 only. Before pending, check actual mapped points, bytes and target capability. On overflow stop without truncation, pending, send, ACK or skip. Replay existing pending bytes unchanged.
+
 A consumer reads committed samples for one PLC/DB in stable stream order. The API manages the starting position, run state, lease, pending delivery and ACK. The authorized client sends the target POST. Point data stays in the acquisition facts tables.
 
 [OpenAPI](openapi.json) · [JSON Schema](schema.json) · [Acceptance vectors](vectors.json) · [Sample POST and receipt](../plc-facts-v2/README.md) · [中文](README.zh-CN.md)

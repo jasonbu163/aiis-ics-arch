@@ -242,7 +242,7 @@ async def status(db, grant):
             'pending': pending_wire(item, pending) if pending else None, 'status': state}}
 
 
-async def read_next(db, grant, supplied):
+async def read_next(db, grant, supplied, full_sample=False):
     item = await load_consumer(db, grant)
     check_running(item)
     now = await crud.clock(db)
@@ -253,9 +253,11 @@ async def read_next(db, grant, supplied):
         raise gap(item, pending.event_seq)
     if event is None:
         return {'status': 'empty'}
+    if sample.ingest_contract == 'plc-facts/v3' and not full_sample:
+        raise ConsumerError('full_sample_required', 409)
     return {'status': 'ready', 'eventSeq': str(event.event_seq),
             'deliveryId': delivery_id(item.consumer_id, event.event_seq),
-            'target': delivery_target(item, event.event_seq), 'sample': facts_service.sample_detail(sample)}
+            'target': delivery_target(item, event.event_seq), 'sample': facts_service.sample_detail(sample, full_sample)}
 
 
 async def mark_pending(db, grant, identity, body, supplied):
@@ -330,6 +332,8 @@ async def enforce_target(db, sample, digest, request, source_type, plc=None, gen
     item = await crud.bound_consumer(db, plc, sample.db_number, generation)
     if item is None:
         return
+    if sample.contract_version == 'plc-facts/v3':
+        raise V2Error('scope_rejected', 403)
     if request is None:
         raise ConsumerError('authentication_required', 401)
     if request.duplicate_headers:

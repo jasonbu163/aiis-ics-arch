@@ -1,4 +1,4 @@
-//! 纯回执/调度规则与传输替身验证；禁止网络listener。
+//! 回执与调度验证，显式启用的 AC06 HTTP 测试仅监听本机回环。
 use crate::domain::local_delivery::*;
 #[test]
 fn retry_bounds() {
@@ -128,6 +128,7 @@ fn catalog_sample_fake_transport(daa_producer: bool) {
     let mut config = imported.draft;
     config.plcs[0].enabled = true;
     let group = Group {
+        upload_contract: None,
         id: id(),
         plc_id: config.plcs[0].id.clone(),
         name: "Synthetic".into(),
@@ -2598,8 +2599,9 @@ fn pending_save_that_later_fails_remains_paused_until_explicit_resume() {
         "storage_pending"
     );
     assert!(!engine.delivery.lock().unwrap().running);
-    release_tx.send(()).unwrap();
+    // 两个请求各自等待 10 秒。先确认阻塞请求已超时，再释放 actor，避免同一时刻唤醒的竞态。
     assert_eq!(blocker.join().unwrap().unwrap_err(), "storage_pending");
+    release_tx.send(()).unwrap();
     let unchanged = engine
         .storage
         .call(false, |s| s.sample_upload_settings())
@@ -2940,5 +2942,214 @@ fn startup_delivery_native_open_picks_up_newly_bound_plc() {
     e.shutdown();
     drop(e);
     super::startup_test_transport(&profile, None);
+    std::fs::remove_dir_all(profile).unwrap();
+}
+
+/// 仅使用合成临时 profile 和本机随机回环端口，走正式来源确认与 HTTP worker。
+#[cfg(unix)]
+#[test]
+#[ignore = "requires loopback listener"]
+fn ac06_worker_mixed_queue_http() {
+    run_ac06_worker(false);
+    run_ac06_worker(true);
+}
+#[cfg(unix)]
+fn run_ac06_worker(initial_ready: bool) {
+    use crate::{
+        config::local_bootstrap::Bootstrap,
+        infrastructure::{
+            facts_http::V3_PATH, local_store::sample_upload_tests::mixed_queue_profile,
+        },
+        services::local_supervisor::LocalEngine,
+    };
+    use std::{
+        io::{BufRead, BufReader, Read, Write},
+        net::TcpListener,
+        sync::{
+            atomic::{AtomicBool, Ordering},
+            Arc,
+        },
+        thread,
+        time::{Duration, Instant},
+    };
+    let profile = mixed_queue_profile();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let ready = Arc::new(AtomicBool::new(initial_ready));
+    let server_ready = ready.clone();
+    let finish = Arc::new(AtomicBool::new(false));
+    let stop = finish.clone();
+    listener.set_nonblocking(true).unwrap();
+    let server = thread::spawn(move || {
+        let mut posts = std::collections::BTreeMap::<String, Vec<Vec<u8>>>::new();
+        let mut probes = 0;
+        let mut new_posts = 0;
+        let mut checked = false;
+        let limit = Instant::now() + Duration::from_secs(30);
+        while !stop.load(Ordering::SeqCst) && Instant::now() < limit {
+            let Ok((mut stream, _)) = listener.accept() else {
+                thread::sleep(Duration::from_millis(5));
+                continue;
+            };
+            stream.set_nonblocking(false).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(2)))
+                .unwrap();
+            let mut reader = BufReader::new(&stream);
+            let mut request = String::new();
+            reader.read_line(&mut request).unwrap();
+            let mut size = 0;
+            for h in reader.by_ref().lines() {
+                let h = h.unwrap().to_ascii_lowercase();
+                if h.is_empty() {
+                    break;
+                }
+                if let Some(n) = h.strip_prefix("content-length: ") {
+                    size = n.parse::<usize>().unwrap();
+                }
+            }
+            let mut raw = vec![0; size];
+            reader.read_exact(&mut raw).unwrap();
+            let (status, body) = if request.starts_with("GET ") {
+                assert_eq!(
+                    request,
+                    "GET /api/v1/integration/plc-facts/v3/capabilities HTTP/1.1\r\n"
+                );
+                probes += 1;
+                checked = server_ready.load(Ordering::SeqCst);
+                if !initial_ready && probes < 5 {
+                    checked = false;
+                    match probes {
+                        1 => {
+                            write!(stream,"HTTP/1.1 404 Missing\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                            continue;
+                        }
+                        2 => {
+                            write!(stream,"HTTP/1.1 302 Redirect\r\nLocation: /wrong\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").unwrap();
+                            continue;
+                        }
+                        3 => {
+                            write!(stream,"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 1\r\nConnection: close\r\n\r\n!").unwrap();
+                            continue;
+                        }
+                        _ => {}
+                    }
+                }
+                if checked {
+                    (
+                        200,
+                        json!({"code":200,"message":"success","data":{"contractVersion":"plc-facts/v3","maxPoints":1024,"maxBodyBytes":1048576,"samplePath":V3_PATH}}),
+                    )
+                } else {
+                    (
+                        200,
+                        json!({"code":200,"message":"success","data":{"contractVersion":"plc-facts/v3","maxPoints":512,"maxBodyBytes":1048576,"samplePath":V3_PATH}}),
+                    )
+                }
+            } else {
+                let wire: Value = serde_json::from_slice(&raw).unwrap();
+                let v3 = wire["contractVersion"] == "plc-facts/v3";
+                let path = if v3 {
+                    assert!(checked);
+                    checked = false;
+                    new_posts += 1;
+                    V3_PATH
+                } else {
+                    assert_eq!(wire["contractVersion"], "plc-facts/v2");
+                    "/custom/samples"
+                };
+                assert_eq!(request, format!("POST {path} HTTP/1.1\r\n"));
+                let sent = posts
+                    .entry(wire["sampleId"].as_str().unwrap().to_owned())
+                    .or_default();
+                if let Some(first) = sent.first() {
+                    assert_eq!(first, &raw);
+                }
+                sent.push(raw);
+                if v3 && new_posts == 1 {
+                    continue;
+                } // 已入账，断连丢失回执。
+                let mut ack = json!({"code":200,"message":"success","data":{"contractVersion":wire["contractVersion"],"instanceId":wire["instanceId"],"sampleId":wire["sampleId"],"status":"committed","outcome":if sent.len()==1{"created"}else{"duplicate"}}});
+                if v3 && new_posts == 2 {
+                    ack["data"]["contractVersion"] = json!("plc-facts/v2");
+                }
+                if v3 && new_posts == 3 {
+                    (404, json!({}))
+                } else {
+                    (200, ack)
+                }
+            };
+            let body = body.to_string();
+            write!(stream,"HTTP/1.1 {status} Response\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).unwrap();
+        }
+        (posts, probes, new_posts)
+    });
+    let engine = LocalEngine::open(Bootstrap {
+        mode: "local_sqlite".into(),
+        profile: profile.clone(),
+        read_allowed: false,
+        validation: false,
+        migration: None,
+        ignored_keys: vec![],
+        fixture: None,
+    })
+    .unwrap();
+    let mut settings = engine.sample_upload_settings().unwrap();
+    settings.origin = Some(origin.clone());
+    settings.path = "/custom/samples".into();
+    settings.interval_seconds = 1;
+    let rev = settings.settings_revision.clone();
+    let saved = engine.save_sample_upload_settings(settings, rev).unwrap();
+    let sources = engine
+        .storage
+        .call(true, |s| s.sample_upload_bindings())
+        .unwrap();
+    engine
+        .set_delivery("start", Some(saved.settings_revision), Some(sources))
+        .unwrap();
+    let until = Instant::now() + Duration::from_secs(22);
+    for count in if initial_ready { vec![4] } else { vec![2, 4] } {
+        loop {
+            let status = engine.delivery_snapshot().unwrap();
+            assert!(Instant::now() < until, "{status}");
+            if status["acknowledged"] == count
+                && (count == 4 || status["lastError"] == "v3_capabilities_unavailable")
+            {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        ready.store(true, Ordering::SeqCst);
+    }
+    engine.shutdown();
+    finish.store(true, Ordering::SeqCst);
+    let (posts, probes, new_posts) = server.join().unwrap();
+    assert_eq!(posts.len(), 4);
+    assert_eq!(new_posts, 5);
+    assert_eq!(probes > new_posts, !initial_ready);
+    println!("AC06 initial_ready={initial_ready} probes={probes} v3_posts={new_posts}");
+    let dir = profile.join("local-acquisition-v1");
+    let mut store = crate::infrastructure::local_store::Stores::open(&dir).unwrap();
+    for (id, attempts) in posts {
+        let detail = store.get_sample_upload(&id).unwrap();
+        assert_eq!(detail["state"], "acknowledged");
+        assert_eq!(detail["attempt"], attempts.len());
+        assert_eq!(detail["bodySha256"], pf::sha(&attempts[0]));
+        let path = if detail["contractVersion"] == "plc-facts/v3" {
+            V3_PATH
+        } else {
+            "/custom/samples"
+        };
+        assert_eq!(detail["origin"], format!("{origin}{path}"));
+        println!(
+            "AC06 {} {} attempts={} sha={}",
+            detail["contractVersion"],
+            path,
+            attempts.len(),
+            detail["bodySha256"]
+        );
+    }
+    store.clean_exit().unwrap();
+    drop(store);
     std::fs::remove_dir_all(profile).unwrap();
 }

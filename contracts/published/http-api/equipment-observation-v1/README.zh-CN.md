@@ -1,5 +1,7 @@
 # 设备状态与过程历史写入合同 v1
 
+> 历史机器 API，已退役。先对账再切至[登记观测](../observation-write-sources-v1/README.zh-CN.md)。 [HTTP 规范](../../../pw-api-standard.zh-CN.md) · [操作索引](../../../pw-api-index.zh-CN.md) · [接入指南](../../../pw-api-integration-guide.zh-CN.md)
+
 [English](README.md) · [OpenAPI](openapi.json) · [脱敏向量](vectors.json) · [r8 规格](../../../../plans/ARCH-OBS-001-configuration-driven-equipment-monitoring/spec.md#r8-dev-integration)
 
 SMA 与第三方使用同一个机器 Bearer 认证入口和三条路径。调用者类别及设备、组、目标、指标范围由服务端私有 profile 绑定，正文不能授予权限。本合同描述源码行为，不代表现场 SMA、DAA 或生产部署已采用。

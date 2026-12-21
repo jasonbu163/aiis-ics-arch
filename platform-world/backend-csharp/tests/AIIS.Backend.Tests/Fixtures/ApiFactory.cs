@@ -8,7 +8,7 @@ namespace AIIS.Backend.Tests.Fixtures;
 
 public sealed class ApiFactory(bool enabled = true, string? connection = null, string? logDirectory = null) : WebApplicationFactory<Program>
 {
-    public string Logs { get; } = logDirectory ?? Path.Combine("/private/tmp", "arch-be008-test-logs-" + Guid.NewGuid().ToString("N"));
+    public string Logs { get; } = logDirectory ?? Path.Combine(Path.GetTempPath(), "arch-be008-test-logs-" + Guid.NewGuid().ToString("N"));
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseContentRoot(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../")));

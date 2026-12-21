@@ -27,21 +27,18 @@ def test_single_forward_successor():
     config = Config(str(BACKEND / 'alembic.ini'))
     config.set_main_option('script_location', str(BACKEND / 'alembic'))
     graph = ScriptDirectory.from_config(config)
-    assert graph.get_heads() == ['9e0c5d41b7a2']
+    assert graph.get_heads() == ['e4122104c101']
     assert graph.get_revision('d8f2a4c6b915').down_revision == CONSUMPTION_REVISION
     assert graph.get_revision(CONSUMPTION_REVISION).down_revision == 'c9e1a3b5d720'
 
 
 def test_published_openapi_schema_and_vectors_match_router():
-    published = json.loads((PUBLIC / 'openapi-lreal-r1.json').read_text())
-    standalone = json.loads((PUBLIC / 'schema-lreal-r1.json').read_text())
+    published = json.loads((PUBLIC / 'openapi-full-sample-r1.json').read_text())
+    standalone = json.loads((PUBLIC / 'schema-full-sample-r1.json').read_text())
     vectors = json.loads((PUBLIC / 'vectors-lreal-r1.json').read_text(), parse_float=RealNumber)
     app = FastAPI()
     app.include_router(router, prefix='/api/v1')
     runtime = app.openapi()
-    for methods in published['paths'].values():
-        for operation in methods.values():
-            operation['tags'] = ['Acquisition - Consumers']
     assert published['paths'] == runtime['paths']
     assert len(published['paths']) == 6 and sum(map(len, published['paths'].values())) == 7
     assert published['components'] == runtime['components']

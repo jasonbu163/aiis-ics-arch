@@ -1,0 +1,78 @@
+[
+  {
+    "locale": "zh-CN",
+    "kind": "original",
+    "sampleId": "957009e0-991a-48df-b203-3cb9ee0451cd",
+    "contract": "plc-facts/v3",
+    "count": 778,
+    "last": "ffdbe692-c872-4a4f-9cf9-ea8cb890e3cf"
+  },
+  {
+    "locale": "zh-CN",
+    "kind": "pressure",
+    "sampleId": "4c4bdd5e-40ee-4145-aec0-ccf8862a9975",
+    "contract": "plc-facts/v3",
+    "count": 778,
+    "last": "ff337d16-c982-404c-9d23-4c8a078ec2a1"
+  },
+  {
+    "locale": "zh-CN",
+    "kind": "compact",
+    "sampleId": "69565ed2-abbc-4a6e-a33a-b2b8e29ff249",
+    "contract": "plc-facts/v3",
+    "count": 1024,
+    "last": "ffb7f164-dd0b-4211-b6c4-50a26ee6c99b"
+  },
+  {
+    "locale": "zh-CN",
+    "kind": "precision",
+    "sampleId": "7f0b3078-7fee-4970-b8c5-0aecc7416a20",
+    "contract": "plc-facts/v3",
+    "count": 6,
+    "last": "e4110028-3c0a-412f-8827-863fad80b638"
+  },
+  {
+    "locale": "zh-CN",
+    "browsePage": 2,
+    "total": 2590,
+    "pageSize": 50
+  },
+  {
+    "locale": "en-US",
+    "kind": "original",
+    "sampleId": "957009e0-991a-48df-b203-3cb9ee0451cd",
+    "contract": "plc-facts/v3",
+    "count": 778,
+    "last": "ffdbe692-c872-4a4f-9cf9-ea8cb890e3cf"
+  },
+  {
+    "locale": "en-US",
+    "kind": "pressure",
+    "sampleId": "4c4bdd5e-40ee-4145-aec0-ccf8862a9975",
+    "contract": "plc-facts/v3",
+    "count": 778,
+    "last": "ff337d16-c982-404c-9d23-4c8a078ec2a1"
+  },
+  {
+    "locale": "en-US",
+    "kind": "compact",
+    "sampleId": "69565ed2-abbc-4a6e-a33a-b2b8e29ff249",
+    "contract": "plc-facts/v3",
+    "count": 1024,
+    "last": "ffb7f164-dd0b-4211-b6c4-50a26ee6c99b"
+  },
+  {
+    "locale": "en-US",
+    "kind": "precision",
+    "sampleId": "7f0b3078-7fee-4970-b8c5-0aecc7416a20",
+    "contract": "plc-facts/v3",
+    "count": 6,
+    "last": "e4110028-3c0a-412f-8827-863fad80b638"
+  },
+  {
+    "locale": "en-US",
+    "browsePage": 2,
+    "total": 2590,
+    "pageSize": 50
+  }
+]

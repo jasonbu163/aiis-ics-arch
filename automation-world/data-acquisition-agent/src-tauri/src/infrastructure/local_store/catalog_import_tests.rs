@@ -134,6 +134,7 @@ fn catalog_import_single_transaction_preserves_existing_and_activation() {
     configured.plcs[1].enabled = true;
     let group_id = id();
     configured.groups.push(Group {
+        upload_contract: None,
         id: group_id.clone(),
         plc_id: plc_id.clone(),
         name: "Owned group".into(),
@@ -766,6 +767,7 @@ fn catalog_import_existing_name_preview_accepts_user_fields_and_rejects_override
     let point = draft.points[0].clone();
     let group_id = id();
     draft.groups.push(Group {
+        upload_contract: None,
         id: group_id.clone(),
         plc_id: point.plc_id.clone(),
         name: "Test group".into(),

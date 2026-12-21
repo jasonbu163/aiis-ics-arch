@@ -52,6 +52,33 @@ class ReceiptOut(BaseModel):
     data: ReceiptData
 
 
+class SampleV3In(SampleV2In):
+    contract_version: Literal['plc-facts/v3']
+    points: list[PointV2In] = Field(min_length=1, max_length=1024)
+
+
+class ReceiptV3Data(ReceiptData):
+    contract_version: Literal['plc-facts/v3']
+
+
+class ReceiptV3Out(ReceiptOut):
+    data: ReceiptV3Data
+
+
+class CapabilitiesData(BaseModel):
+    model_config = ConfigDict(alias_generator=to_camel)
+    contract_version: Literal['plc-facts/v3']
+    max_points: Literal[1024]
+    max_body_bytes: Literal[1048576]
+    sample_path: Literal['/api/v1/integration/plc-facts/v3/samples']
+
+
+class CapabilitiesOut(BaseModel):
+    code: Literal[200]
+    message: Literal['success']
+    data: CapabilitiesData
+
+
 class FailureOut(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel)
     code: int
@@ -106,6 +133,7 @@ class SampleSummary(ResponseModel):
 
 
 class SampleDetail(SampleSummary):
+    ingest_contract: Literal['plc-facts/v2', 'plc-facts/v3'] | None = None
     points: list[PointV2In]
 
 

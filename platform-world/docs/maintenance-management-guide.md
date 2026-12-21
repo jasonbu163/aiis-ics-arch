@@ -1,5 +1,7 @@
 # Maintenance management guide
 
+Trusted networks only. Integration allows credential-free reads and creates, with read-only configuration. Administration requires separate permission. [HTTP conventions](../../contracts/pw-api-standard.md) · [Operation index](../../contracts/pw-api-index.md) · [Integration guide](../../contracts/pw-api-integration-guide.md)
+
 [中文](maintenance-management-guide.zh-CN.md) · [PW documentation](README.md)
 
 | Goal | Start here |
@@ -25,7 +27,7 @@ Each record stands alone. No record creates another automatically. If a fault ca
 
 ## 2 Configure options and fields
 
-Sign in and open **Maintenance Management**. Page grants control navigation. Private APIs also check role permissions. List, detail, create, update and delete share the indicated permission for each record group. Both setup pages require an administrator.
+Sign in and open **Maintenance Management**. Page grants control navigation. Private APIs also check role permissions. The table shows legacy keys. Teams and shifts belong to Scheduling. Private maintenance uses user Bearer. In legacy mode stops use auxiliary and faults/logs use maintenance. In actions mode use maintenance.stop_records for stops and maintenance.records for faults/logs, each with .read or .write. Swagger Tags do not grant permissions. Both setup pages require an administrator.
 
 | Page | Route | Page grant | Private API access |
 | --- | --- | --- | --- |

@@ -1,5 +1,7 @@
 # PW documentation
 
+[HTTP conventions](../../contracts/pw-api-standard.md) · [Operation index](../../contracts/pw-api-index.md) · [Integration guide](../../contracts/pw-api-integration-guide.md)
+
 - [Plan and performance guide](generic-plan-performance-guide.md)
 - [Energy management guide](energy-management-guide.md)
 - [Scheduling operations guide](scheduling-management-guide.md)

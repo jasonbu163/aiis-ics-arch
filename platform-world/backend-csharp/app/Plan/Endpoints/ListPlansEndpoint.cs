@@ -7,6 +7,10 @@ namespace AIIS.Backend.app.Plan.Endpoints;
 
 public sealed class ListPlansEndpoint(PlanService service) : EndpointWithoutRequest<ApiResponse<PlanPageOut>>
 {
-    public override void Configure() { Get("/api/v1/plans"); AllowAnonymous(); }
+    public override void Configure()
+    {
+        Get("/api/v1/plans"); AllowAnonymous();
+        Description(x => x.WithTags("Plan").Produces<ApiError>(422).Produces<ApiError>(500).Produces<ApiError>(503));
+    }
     public override async Task HandleAsync(CancellationToken ct) => await Send.OkAsync(ApiResponse<PlanPageOut>.Success(await service.List(PlanQueryIn.Parse(HttpContext.Request.Query), ct)), ct);
 }

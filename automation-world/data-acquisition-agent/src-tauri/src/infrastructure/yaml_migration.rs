@@ -455,6 +455,7 @@ fn convert(points: &Value, policy: &Value, out: &mut Candidate) -> LocalResult<(
                 }
                 let gid = assign(&mut r.ids, &gp);
                 c.groups.push(Group {
+                    upload_contract: None,
                     id: gid.clone(),
                     plc_id: plc.id.clone(),
                     name,

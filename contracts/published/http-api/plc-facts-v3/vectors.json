@@ -1,0 +1,217 @@
+{
+  "sample": {
+    "contractVersion": "plc-facts/v3",
+    "instanceId": "synthetic-a",
+    "sampleId": "round-1-db1",
+    "plcId": "PLC-A",
+    "dbNumber": 1,
+    "sourceGeneration": "gen-a",
+    "sourceSeq": "1",
+    "points": [
+      {
+        "pointId": "value-1",
+        "dataType": "LREAL",
+        "value": -0.0,
+        "quality": "good",
+        "observedAt": "2026-12-21T11:00:00.001+08:00"
+      },
+      {
+        "pointId": "value-2",
+        "dataType": "INT",
+        "value": null,
+        "quality": "bad",
+        "observedAt": "2026-12-21T11:00:00.001+08:00",
+        "reason": "timeout"
+      }
+    ]
+  },
+  "capabilities": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "contractVersion": "plc-facts/v3",
+      "maxPoints": 1024,
+      "maxBodyBytes": 1048576,
+      "samplePath": "/api/v1/integration/plc-facts/v3/samples"
+    }
+  },
+  "created": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "contractVersion": "plc-facts/v3",
+      "instanceId": "synthetic-a",
+      "sampleId": "round-1-db1",
+      "status": "committed",
+      "outcome": "created"
+    }
+  },
+  "duplicate": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "contractVersion": "plc-facts/v3",
+      "instanceId": "synthetic-a",
+      "sampleId": "round-1-db1",
+      "status": "committed",
+      "outcome": "duplicate"
+    }
+  },
+  "invalid": [
+    {
+      "name": "version",
+      "sample": {
+        "contractVersion": "plc-facts/v2",
+        "instanceId": "synthetic-a",
+        "sampleId": "round-1-db1",
+        "plcId": "PLC-A",
+        "dbNumber": 1,
+        "sourceGeneration": "gen-a",
+        "sourceSeq": "1",
+        "points": [
+          {
+            "pointId": "value-1",
+            "dataType": "LREAL",
+            "value": -0.0,
+            "quality": "good",
+            "observedAt": "2026-12-21T11:00:00.001+08:00"
+          },
+          {
+            "pointId": "value-2",
+            "dataType": "INT",
+            "value": null,
+            "quality": "bad",
+            "observedAt": "2026-12-21T11:00:00.001+08:00",
+            "reason": "timeout"
+          }
+        ]
+      },
+      "httpStatus": 422,
+      "errorCode": "plc_facts_v3.invalid_request"
+    },
+    {
+      "name": "empty",
+      "sample": {
+        "contractVersion": "plc-facts/v3",
+        "instanceId": "synthetic-a",
+        "sampleId": "round-1-db1",
+        "plcId": "PLC-A",
+        "dbNumber": 1,
+        "sourceGeneration": "gen-a",
+        "sourceSeq": "1",
+        "points": []
+      },
+      "httpStatus": 422,
+      "errorCode": "plc_facts_v3.invalid_request"
+    },
+    {
+      "name": "duplicate-id",
+      "sample": {
+        "contractVersion": "plc-facts/v3",
+        "instanceId": "synthetic-a",
+        "sampleId": "round-1-db1",
+        "plcId": "PLC-A",
+        "dbNumber": 1,
+        "sourceGeneration": "gen-a",
+        "sourceSeq": "1",
+        "points": [
+          {
+            "pointId": "value-1",
+            "dataType": "LREAL",
+            "value": -0.0,
+            "quality": "good",
+            "observedAt": "2026-12-21T11:00:00.001+08:00"
+          },
+          {
+            "pointId": "value-1",
+            "dataType": "LREAL",
+            "value": -0.0,
+            "quality": "good",
+            "observedAt": "2026-12-21T11:00:00.001+08:00"
+          }
+        ]
+      },
+      "httpStatus": 422,
+      "errorCode": "plc_facts_v3.invalid_request"
+    },
+    {
+      "name": "bad-value",
+      "sample": {
+        "contractVersion": "plc-facts/v3",
+        "instanceId": "synthetic-a",
+        "sampleId": "round-1-db1",
+        "plcId": "PLC-A",
+        "dbNumber": 1,
+        "sourceGeneration": "gen-a",
+        "sourceSeq": "1",
+        "points": [
+          {
+            "pointId": "value-1",
+            "dataType": "LREAL",
+            "value": -0.0,
+            "quality": "bad",
+            "observedAt": "2026-12-21T11:00:00.001+08:00",
+            "reason": "timeout"
+          }
+        ]
+      },
+      "httpStatus": 422,
+      "errorCode": "plc_facts_v3.invalid_request"
+    },
+    {
+      "name": "extra-field",
+      "sample": {
+        "contractVersion": "plc-facts/v3",
+        "instanceId": "synthetic-a",
+        "sampleId": "round-1-db1",
+        "plcId": "PLC-A",
+        "dbNumber": 1,
+        "sourceGeneration": "gen-a",
+        "sourceSeq": "1",
+        "points": [
+          {
+            "pointId": "value-1",
+            "dataType": "LREAL",
+            "value": -0.0,
+            "quality": "good",
+            "observedAt": "2026-12-21T11:00:00.001+08:00"
+          },
+          {
+            "pointId": "value-2",
+            "dataType": "INT",
+            "value": null,
+            "quality": "bad",
+            "observedAt": "2026-12-21T11:00:00.001+08:00",
+            "reason": "timeout"
+          }
+        ],
+        "extra": true
+      },
+      "httpStatus": 422,
+      "errorCode": "plc_facts_v3.invalid_request"
+    },
+    {
+      "name": "non-number",
+      "sample": {
+        "contractVersion": "plc-facts/v3",
+        "instanceId": "synthetic-a",
+        "sampleId": "round-1-db1",
+        "plcId": "PLC-A",
+        "dbNumber": 1,
+        "sourceGeneration": "gen-a",
+        "sourceSeq": "1",
+        "points": [
+          {
+            "pointId": "value-1",
+            "dataType": "LREAL",
+            "value": "0",
+            "quality": "good",
+            "observedAt": "2026-12-21T11:00:00.001+08:00"
+          }
+        ]
+      },
+      "httpStatus": 422,
+      "errorCode": "plc_facts_v3.invalid_request"
+    }
+  ]
+}

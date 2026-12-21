@@ -133,6 +133,12 @@ function clearChangedHistoryUrl() {
     if (new URL(draft.value.url).pathname === `/api/v1/acquisition-data/history/${id}`) return;
   } catch { /* 保存时校验 URL。 */ }
   draft.value.acquisitionHistoryId = undefined;
+  draft.value.query = draft.value.query.filter(item => item.key !== "fullSample");
+}
+
+function toggleFullSample(event: Event) {
+  draft.value.query = draft.value.query.filter(item => item.key !== "fullSample");
+  if ((event.target as HTMLInputElement).checked) draft.value.query.push({ key: "fullSample", value: "true" });
 }
 
 function addPoint() {
@@ -325,6 +331,11 @@ onUnmounted(stopListening)
         <label class="field http-wide"><span>{{ ui.fullUrl }}</span><input v-model.trim="draft.url" @change="clearChangedHistoryUrl" required>
           <small v-if="draft.acquisitionHistoryId">{{ ui.historyId }} {{ draft.acquisitionHistoryId }}</small>
         </label>
+        <label v-if="draft.acquisitionHistoryId" class="http-checkbox">
+            <input type="checkbox" :checked="draft.query.some(item => item.key === 'fullSample' && item.value === 'true')"
+              @change="toggleFullSample">
+          <span>{{ ui.fullSample }}</span>
+        </label>
         <label class="field"><span>{{ ui.interval }}</span><input v-model.number="draft.intervalMs" type="number" min="1" max="86400000" step="1" required></label>
         <label class="field"><span>{{ ui.timeout }}</span><input v-model.number="draft.timeoutMs" type="number" min="1" max="60000" step="1" required></label>
         <label class="http-checkbox"><input v-model="draft.enabled" type="checkbox"><span>{{ ui.enabled }}</span></label>
@@ -378,7 +389,7 @@ onUnmounted(stopListening)
     </template>
   </SmaDialog>
 
-  <SmaDialog v-model="testOpen" :title="ui.getResult" :error="testError || testResult?.errorCode || ''">
+  <SmaDialog v-model="testOpen" :title="ui.getResult" :error="testError || (testResult?.errorCode === 'SMA_ACQUISITION_RESPONSE_INVALID' ? ui.invalidHistory : testResult?.errorCode) || ''">
     <p v-if="testBusy" role="status">{{ ui.loading }}</p>
     <div v-if="testResult" class="http-stack">
       <div class="http-inline"><strong>{{ testSource?.name }}</strong><code>{{ testSource?.url }}</code><StatusCapsule :label="ui.httpStatus + ' ' + (testResult.httpStatus ?? ui.missing)" /></div>

@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getOptions } from '../api/index'
 
 export const requestStatus = error => (error?.response?.status ?? error?.code) === 403 ? 'forbidden' : 'error'
-export const rawValue = value => value === undefined ? '—' : JSON.stringify(value)
+export const rawValue = value => value === undefined ? '—' : Object.is(value, -0) ? '-0' : JSON.stringify(value)
 export const qualityKey = point => point.quality === 'bad' ? (point.reason === 'missing' ? 'missing' : 'bad') : 'good'
 export const sourceKey = source => ['daa', 'external'].includes(source) ? source : 'unrecorded'
 

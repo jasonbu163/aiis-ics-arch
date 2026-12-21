@@ -1,6 +1,6 @@
 """PLC 事实 v2 样本历史及逐点最新值；模型导入不触发数据库操作。"""
 from sqlalchemy import BigInteger, CheckConstraint, Column, Index, JSON, String, UniqueConstraint
-from sqlalchemy.dialects.mysql import BINARY, DATETIME, SMALLINT, VARBINARY
+from sqlalchemy.dialects.mysql import BINARY, VARCHAR, DATETIME, SMALLINT, VARBINARY
 
 from database import Base
 
@@ -18,6 +18,7 @@ class SampleV2(Base):
     source_generation = Column(VARBINARY(128), nullable=False)
     source_seq = Column(BigInteger, nullable=False)
     points_json = Column(JSON, nullable=False)
+    ingest_contract = Column(VARCHAR(16, charset='ascii', collation='ascii_bin'), nullable=True)
     content_hash = Column(BINARY(32), nullable=False)
     sampled_at = Column(DATETIME(fsp=6), nullable=False)
     stored_at = Column(DATETIME(fsp=6), nullable=False)

@@ -78,7 +78,7 @@ erDiagram
 
 ### 公有接口
 
-Swagger 分组为 `Integration - Scheduling`，前缀为 `/api/v1/integration/scheduling`。启用 `SCHEDULING_ADOPTED` 后，可达调用方可免凭据读写。部署网络决定可达范围，接入前应确认调用方所在网络获准访问。公有班组响应不含联系方式。
+现行 Swagger 使用 Scheduling - Configuration - Integration（GET /effective-config）、Scheduling - Records - Integration（POST /records、GET /records、GET /records/{id}）、Scheduling - Shifts - Integration（GET /current-shift）与 Scheduling - Teams - Integration（GET /teams）。前缀为 `/api/v1/integration/scheduling`。启用 `SCHEDULING_ADOPTED` 后，可达调用方可免凭据读写。部署网络决定可达范围，接入前应确认调用方所在网络获准访问。公有班组响应不含联系方式。
 
 | 方法及相对路径 | 用途 |
 | --- | --- |

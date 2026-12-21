@@ -1,5 +1,7 @@
 # AIIS ICS Architecture Backend
 
+[HTTP conventions](../../contracts/pw-api-standard.md) · [Operation index](../../contracts/pw-api-index.md) · [Integration guide](../../contracts/pw-api-integration-guide.md)
+
 Chinese version: [README.zh-CN.md](README.zh-CN.md)
 
 This directory is the reusable FastAPI/SQLAlchemy Core. It owns authentication, system administration, module discovery, schema maintenance, collector status and project-neutral business APIs. Consuming projects add business modules without editing the Core composition root.
@@ -13,8 +15,8 @@ app/
 ├── control_agent/    # backend-side CA authorization contract
 ├── schema_maintenance/
 ├── monitor/          # collector status plus owned business integrations
-├── plc_facts/        # independent anonymous facts provider
-├── auxiliary/        # shifts
+├── plc_facts/        # acquisition and consumers
+├── auxiliary/        # legacy compatibility. Teams and shifts belong to scheduling
 ├── maintenance/      # stop, fault and maintenance records
 ├── energy/           # unique price owner
 ├── aiis_demo/        # opt-in reference module
@@ -23,7 +25,7 @@ app/
 
 Every ordinary module opts in with app/<module>/manifest.py. enabled=False hides its API routes; Registry discovery never creates tables. New tables require an explicit Alembic revision or approved schema-maintenance action. user and control_agent remain explicit security/runtime boundaries in app/router.py.
 
-The monitor Core surface returns collector health; the old PLC DB-block raw/latest endpoint is retired. The public monitor history queries require the separate monitor-business-read key; HMI and customer-specific rules/data remain in consuming projects. Public modules may own reusable domain Models / Schemas / Services / CRUD and business APIs; [energy](app/energy/README.md) owns prices and auxiliary owns shifts and maintenance owns stop, fault and maintenance records, without customer data or rules.
+The monitor Core surface returns collector health; the old PLC DB-block raw/latest endpoint is retired. The public monitor history queries require the separate monitor-business-read key; HMI and customer-specific rules/data remain in consuming projects. Public modules may own reusable domain Models / Schemas / Services / CRUD and business APIs; [energy](app/energy/README.md) owns prices and scheduling owns teams and shifts and maintenance owns stop, fault and maintenance records, without customer data or rules.
 
 ## Runtime boundaries
 
@@ -39,7 +41,7 @@ The monitor Core surface returns collector health; the old PLC DB-block raw/late
 
 [BE-009 facts](../../contracts/published/http-api/plc-facts-v1/README.md) and [BE-010 typed business integration](../../contracts/published/http-api/business-integration-v1/README.md) have passed independently approved isolated MySQL A+B verification. Owner final acceptance, actual target adoption and DAA/SMA wiring remain pending. Normal default-off/empty-scope/unadopted admission remains; anonymous routes do not remove existing route authentication or permissions.
 
-The API-only `plc_facts` owner exposes v2 sample ingestion and scoped reads. The source successor `3d5f7a9c1e23` retires the seven v1 facts and two old snapshot tables; it preserves v2 and Projection metadata. BE-010 adds four owner business/receipt tables and bounded 13-table/41-column time compatibility, with the source order `f6a8c0e2b4d6` → `0a2c4e6f8b10` → `1b3d5f7a9c20`. Schema existence is not target adoption. Isolated synthetic time adoption did not convert real history. See the [facts maintenance guide](scripts/plc_facts_maintenance/README.md), [business-time adoption guide](scripts/business_time_adoption/README.md) and owning task records; this README does not authorize running those operations.
+The API-only `plc_facts` owner exposes v2 sample ingestion and acquisition reads. The source successor `3d5f7a9c1e23` retires the seven v1 facts and two old snapshot tables; it preserves v2 and Projection metadata. BE-010 adds four owner business/receipt tables and bounded 13-table/41-column time compatibility, with the source order `f6a8c0e2b4d6` → `0a2c4e6f8b10` → `1b3d5f7a9c20`. Schema existence is not target adoption. Isolated synthetic time adoption did not convert real history. See the [facts maintenance guide](scripts/plc_facts_maintenance/README.md), [business-time adoption guide](scripts/business_time_adoption/README.md) and owning task records; this README does not authorize running those operations.
 
 ## Local checks
 
@@ -430,7 +432,7 @@ The fixed compatibility profile covers 13 old tables / 41 calendar columns. Awar
 
 ## PLC facts v2 and retirement
 
-[plc_facts](app/plc_facts/README.md) provides v2 sample ingestion and five authorized acquisition-data GETs. It defaults to closed admission. The historical v1 provider contract remains published for its fixed old source only.
+[plc_facts](app/plc_facts/README.md) defaults to disabled. Ordinary sample POST and five GETs need no Bearer after adoption. Register the stream first. A consumer-bound target also requires a service Bearer, both lease headers, X-Consumer-Id and X-Delivery-Id. The historical v1 provider contract remains published for its fixed old source only.
 
 `3d5f7a9c1e23` follows `2c4e6a8b0d12` and is forward-only. Its online MySQL migration requires the explicitly checked `ACQ_RETIREMENT_EXPECTED_SERVER_UUID` and `ACQ_RETIREMENT_EXPECTED_SCHEMA` environment values, the complete expected table set, nine empty InnoDB tables, and no visible dependencies. It takes a bounded write lock on those tables before rechecking and dropping them. External preflight must establish complete dependency visibility, exclusive maintenance and a restoration record; the migration cannot prove those external facts. A partial or uncertain DDL state requires the recovery procedure in the [approved task](../../plans/ARCH-ACQ-002-legacy-projection-retirement/spec.md); a revision-registration-only retry requires confirmed evidence and an unchanged protected-data audit. Source changes alone do not establish database migration or adoption.
 

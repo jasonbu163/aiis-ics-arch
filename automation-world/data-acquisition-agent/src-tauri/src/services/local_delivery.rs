@@ -101,7 +101,7 @@ impl LocalEngine {
         result.map(|(saved, _)| saved)
     }
     pub fn sample_upload_sources(&self) -> LocalResult<Value> {
-        self.storage.call(true, |s| Ok(json!({"schemaVersion":1,"contractVersion":"plc-facts/v2","sources":s.sample_upload_bindings()?,"localSources":s.reporting_local_sources()?})))
+        self.storage.call(true, |s| Ok(json!({"schemaVersion":1,"contractVersion":s.reporting_contracts()?.join(" / "),"sources":s.sample_upload_bindings()?,"localSources":s.reporting_local_sources()?})))
     }
     pub fn rebind_sample_upload(
         &self,
@@ -419,6 +419,7 @@ impl LocalEngine {
                 .map(|(id, _)| id.clone())
                 .collect::<Vec<_>>()
         };
+        let fallback_waiting = waiting.clone();
         let selected_origin = origin.clone();
         let selected_bindings = bindings.clone();
         let frozen = match self.storage.call(false, move |s| {
@@ -426,6 +427,36 @@ impl LocalEngine {
         })? {
             Some(f) => f,
             None => return Ok(false),
+        };
+        // 每次 v3 派发前只读核对同一目标，断线、重启和重绑均不复用上一次结果。
+        let frozen = if frozen.contract == crate::domain::sample_upload::CONTRACT_V3 {
+            let supported = transport.supports_v3(&frozen.origin);
+            {
+                let mut c = self.delivery.lock().unwrap();
+                if !c.running || c.origin.as_deref() != Some(&origin) {
+                    return Ok(false);
+                }
+                c.error = if supported {
+                    None
+                } else {
+                    Some("v3_capabilities_unavailable".into())
+                };
+            }
+            if supported {
+                frozen
+            } else {
+                let target = origin.clone();
+                let sources = bindings.clone();
+                let Some(legacy) = self.storage.call(false, move |s| {
+                    s.select_upload(&target, &sources, latest, &fallback_waiting, false)
+                })?
+                else {
+                    return Ok(false);
+                };
+                legacy
+            }
+        } else {
+            frozen
         };
         before_mark();
         let c = self.delivery.lock().unwrap();
@@ -486,7 +517,14 @@ impl LocalEngine {
                 .schedule(&frozen.sample_id, ticks, delay);
         }
         if result == crate::domain::sample_upload::Reply::TargetMismatch {
-            self.delivery.lock().unwrap().running = false;
+            let mut c = self.delivery.lock().unwrap();
+            if frozen.contract == crate::domain::sample_upload::CONTRACT_V3 {
+                if c.origin.as_deref() == Some(&origin) {
+                    c.error = Some("v3_route_unavailable".into());
+                }
+            } else {
+                c.running = false;
+            }
         }
         Ok(true)
     }

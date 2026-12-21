@@ -1,5 +1,7 @@
 # 计划与实绩交互手册
 
+在 /api/v1/integration 下用 GET /plans/by-taskno/{taskNo}、/performances/by-taskno/{taskNo} 和 /quality/results/by-taskno/{taskNo}。旧 by-task 别名已隐藏。字段发现、upsert 和回查见 [HTTP 规范](../../contracts/pw-api-standard.zh-CN.md) · [操作索引](../../contracts/pw-api-index.zh-CN.md) · [接入指南](../../contracts/pw-api-integration-guide.zh-CN.md)
+
 [English](generic-plan-performance-guide.md)
 
 本手册依据通用任务 v2 和当前页面整理，适用于计划、实绩的配置和手工模拟。实际环境以已部署版本、管理员启用的字段和目标 OpenAPI 为准。
@@ -157,7 +159,7 @@ SMA 或第三方上报同号实绩
 
 ### 7.3 CA/FF 查询新单
 
-在 `GET /api/v1/integration/plans` 中点击“Try it out”，将 `productionStatus` 设为 `new`，点击“Execute”后在响应 `data.items` 中查找 A；也可用 `GET /api/v1/integration/plans/by-task/{taskNo}` 查看 A。该 GET 是查询，不代表领取或 PLC 下发。
+在 `GET /api/v1/integration/plans` 中点击“Try it out”，将 `productionStatus` 设为 `new`，点击“Execute”后在响应 `data.items` 中查找 A；也可用 `GET /api/v1/integration/plans/by-taskno/{taskNo}` 查看 A。该 GET 是查询，不代表领取或 PLC 下发。
 
 ### 7.4 模拟 SMA 或第三方上报 A
 
@@ -229,4 +231,4 @@ SMA 或第三方上报同号实绩
 - **两个模块的值不同：** 共享配置相同不代表值天然相同；确认实绩本次提交了该字段，且共享项开启回写，计划存在同号任务。
 - **SMA 不能启动投递：** 当前 SMA 配置阶段仍以保存配置和纯预览为主，自动投递与实际联调有独立任务和验收边界。
 
-正式 API 细节以目标环境 `/docs` 和[通用任务 v2 合同候选](../../contracts/published/http-api/generic-task-workflow-v2/README.zh-CN.md)为准；[字段设置简要说明](../frontend-javascript/FIELD_SETTINGS_GUIDE.zh-CN.md)可作为速查。[历史讨论稿](../../docs/generic-task-workflow-discussion.zh-CN.md)可能保留旧方案，不能作为当前行为操作指南。计划和实绩的验证、最终验收与真实设备联调状态分别见[任务记录](../../plans/ARCH-TASK-001-generic-plan-performance/checklist.md)；当前手册不替代验收。
+正式 API 细节以目标环境 `/docs` 和[通用任务 v2 合同候选](../../contracts/published/http-api/generic-task-workflow-v2/README.zh-CN.md)为准；[字段设置简要说明](FIELD_SETTINGS_GUIDE.zh-CN.md)可作为速查。[历史讨论稿](../../docs/generic-task-workflow-discussion.zh-CN.md)可能保留旧方案，不能作为当前行为操作指南。计划和实绩的验证、最终验收与真实设备联调状态分别见[任务记录](../../plans/ARCH-TASK-001-generic-plan-performance/checklist.md)；当前手册不替代验收。

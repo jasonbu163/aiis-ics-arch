@@ -6,7 +6,11 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 
 - [Program.cs](Program.cs) — 薄入口：配置/日志/静态模块/唯一 scoped Context；启动不连接或改变数据库。
 
+- [Properties/launchSettings.json](Properties/launchSettings.json) — 默认 Development HTTP profile。
+
 ## Configuration
+
+- [Configuration/StartupConfiguration.cs](Configuration/StartupConfiguration.cs) — 定位已知配置错误，不回显原值。
 
 - [Configuration/BackendOptions.cs](Configuration/BackendOptions.cs) — typed 配置只从显式配置源读取；连接错误不包含原始字符串。
 
@@ -20,11 +24,14 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 - [Common/Serialization/CreatePlanJson.cs](Common/Serialization/CreatePlanJson.cs) — 单一平面创建合同的严格 JSON binder：检测重复键、缺失/null、Unicode 与无损 Decimal。
 - [Common/Serialization/ExactDecimal.cs](Common/Serialization/ExactDecimal.cs) — 原始十进制文本先无损归一化并检查存储边界，绝不先转 double/有损 decimal。
 - [Common/Serialization/PlanOpenApi.cs](Common/Serialization/PlanOpenApi.cs) — 文档适配真实绑定合同：Decimal为number|string，列明手动绑定的分页/过滤参数。
+- [Common/Serialization/PlanOpenApiText.zh-CN.resx](Common/Serialization/PlanOpenApiText.zh-CN.resx) — OpenAPI 简体中文资源。
+- [Common/Serialization/PlanOpenApiText.resx](Common/Serialization/PlanOpenApiText.resx) — OpenAPI 英文基础资源。
+- [Common/Serialization/PlanOpenApiExamples.cs](Common/Serialization/PlanOpenApiExamples.cs) — 合成请求、响应与错误示例。
 - [Common/Time/BusinessTime.cs](Common/Time/BusinessTime.cs) — 无时区 MySQL DATETIME 明确解释为上海日历；输出固定秒精度和 offset。
 
 ## Infrastructure
 
-- [Infrastructure/Logging/BackendLogging.cs](Infrastructure/Logging/BackendLogging.cs) — 紧凑 JSON Lines stdout + 10MiB/5 文件滚动；不输出异常正文或 SQL 参数。
+- [Infrastructure/Logging/BackendLogging.cs](Infrastructure/Logging/BackendLogging.cs) — 开发终端文本，其余 stdout 与文件 JSON Lines + 10MiB/5 文件滚动；不输出异常正文或 SQL 参数。
 - [Infrastructure/Persistence/PlanDbContext.cs](Infrastructure/Persistence/PlanDbContext.cs) — 每请求 scoped EF Context；模型组装不打开连接、不创建表、不播种。
 
 ## app/Plan
@@ -47,6 +54,8 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 
 - [tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj](tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj) — MSTest HTTP/MySQL tests.
 - [tests/AIIS.Backend.Tests/Contracts/HttpTests.cs](tests/AIIS.Backend.Tests/Contracts/HttpTests.cs) — 真实路由宿主的无库输入失败、模块开关与 OpenAPI 测试。
+- [tests/AIIS.Backend.Tests/Contracts/SwaggerUiTests.cs](tests/AIIS.Backend.Tests/Contracts/SwaggerUiTests.cs) — 双入口、匿名操作、请求示例与分页错误测试。
+- [tests/AIIS.Backend.Tests/Configuration/NativeConfigurationTests.cs](tests/AIIS.Backend.Tests/Configuration/NativeConfigurationTests.cs) — 隔离测试宿主与原生配置优先级。
 - [tests/AIIS.Backend.Tests/Contracts/LoggingTests.cs](tests/AIIS.Backend.Tests/Contracts/LoggingTests.cs) — 实际日志解析、10MiB 轮转与五文件保留；输出写入专属临时根，不改变项目依赖。
 - [tests/AIIS.Backend.Tests/Domain/InputTests.cs](tests/AIIS.Backend.Tests/Domain/InputTests.cs) — 纯规则/序列化测试，覆盖精度、Unicode、缺失与显式 null。
 - [tests/AIIS.Backend.Tests/Fixtures/ApiFactory.cs](tests/AIIS.Backend.Tests/Fixtures/ApiFactory.cs) — 测试专用 HTTP 宿主：固定源码根和显式测试配置，无生产测试钩子。

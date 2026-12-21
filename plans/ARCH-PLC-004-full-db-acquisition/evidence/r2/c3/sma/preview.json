@@ -1,0 +1,373 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "kind": "original",
+      "version": 1,
+      "count": 778,
+      "records": [
+        {
+          "index": 0,
+          "point": {
+            "pointKey": "p0",
+            "value": 682.25,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:41.900+08:00",
+            "sampleId": "957009e0-991a-48df-b203-3cb9ee0451cd",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "1",
+              "configRevision": "207081ad-d81e-4ffb-b9c8-9e0e5767f0d6",
+              "pointId": "00356102-6aec-4df3-bc7f-6d5b89e0eb12",
+              "dataType": "REAL",
+              "reason": null,
+              "numberText": "682.25"
+            }
+          }
+        },
+        {
+          "index": 389,
+          "point": {
+            "pointKey": "p1",
+            "value": 72.25,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:41.899+08:00",
+            "sampleId": "957009e0-991a-48df-b203-3cb9ee0451cd",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "1",
+              "configRevision": "207081ad-d81e-4ffb-b9c8-9e0e5767f0d6",
+              "pointId": "819261a3-8bec-4a99-9013-3bdcc382dd76",
+              "dataType": "REAL",
+              "reason": null,
+              "numberText": "72.25"
+            }
+          }
+        },
+        {
+          "index": 512,
+          "point": {
+            "pointKey": "p2",
+            "value": -465,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:41.900+08:00",
+            "sampleId": "957009e0-991a-48df-b203-3cb9ee0451cd",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "1",
+              "configRevision": "207081ad-d81e-4ffb-b9c8-9e0e5767f0d6",
+              "pointId": "a69dd06c-b24c-404b-82ad-f61e7383df1a",
+              "dataType": "INT",
+              "reason": null,
+              "numberText": "-465"
+            }
+          }
+        },
+        {
+          "index": 777,
+          "point": {
+            "pointKey": "p3",
+            "value": -547,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:41.900+08:00",
+            "sampleId": "957009e0-991a-48df-b203-3cb9ee0451cd",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "1",
+              "configRevision": "207081ad-d81e-4ffb-b9c8-9e0e5767f0d6",
+              "pointId": "ffdbe692-c872-4a4f-9cf9-ea8cb890e3cf",
+              "dataType": "INT",
+              "reason": null,
+              "numberText": "-547"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "pressure",
+      "version": 1,
+      "count": 778,
+      "records": [
+        {
+          "index": 0,
+          "point": {
+            "pointKey": "p0",
+            "value": "\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001\u0001",
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:48.481+08:00",
+            "sampleId": "4c4bdd5e-40ee-4145-aec0-ccf8862a9975",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "2",
+              "configRevision": "8edf8d87-070e-451c-bc14-47104088993c",
+              "pointId": "004797c2-001b-4c54-b007-e209f1ceac65",
+              "dataType": "STRING[254]",
+              "reason": null,
+              "numberText": null
+            }
+          }
+        },
+        {
+          "index": 389,
+          "point": {
+            "pointKey": "p1",
+            "value": true,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:48.479+08:00",
+            "sampleId": "4c4bdd5e-40ee-4145-aec0-ccf8862a9975",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "2",
+              "configRevision": "8edf8d87-070e-451c-bc14-47104088993c",
+              "pointId": "7d9306c8-7f81-47f8-a0fa-b7f9848ce951",
+              "dataType": "BOOL",
+              "reason": null,
+              "numberText": null
+            }
+          }
+        },
+        {
+          "index": 512,
+          "point": {
+            "pointKey": "p2",
+            "value": 697.25,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:48.481+08:00",
+            "sampleId": "4c4bdd5e-40ee-4145-aec0-ccf8862a9975",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "2",
+              "configRevision": "8edf8d87-070e-451c-bc14-47104088993c",
+              "pointId": "a442a3a3-a57d-424a-930d-bd42eea93c8d",
+              "dataType": "REAL",
+              "reason": null,
+              "numberText": "697.25"
+            }
+          }
+        },
+        {
+          "index": 777,
+          "point": {
+            "pointKey": "p3",
+            "value": -492,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:48.480+08:00",
+            "sampleId": "4c4bdd5e-40ee-4145-aec0-ccf8862a9975",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "2",
+              "configRevision": "8edf8d87-070e-451c-bc14-47104088993c",
+              "pointId": "ff337d16-c982-404c-9d23-4c8a078ec2a1",
+              "dataType": "INT",
+              "reason": null,
+              "numberText": "-492"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "compact",
+      "version": 1,
+      "count": 1024,
+      "records": [
+        {
+          "index": 0,
+          "point": {
+            "pointKey": "p0",
+            "value": -657,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:55.628+08:00",
+            "sampleId": "69565ed2-abbc-4a6e-a33a-b2b8e29ff249",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "3",
+              "configRevision": "9ca3e8b7-355e-469f-97bf-2dd80c285dd1",
+              "pointId": "005f0e14-d2f9-4bac-9240-bc657f0061b3",
+              "dataType": "INT",
+              "reason": null,
+              "numberText": "-657"
+            }
+          }
+        },
+        {
+          "index": 512,
+          "point": {
+            "pointKey": "p1",
+            "value": -158,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:55.627+08:00",
+            "sampleId": "69565ed2-abbc-4a6e-a33a-b2b8e29ff249",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "3",
+              "configRevision": "9ca3e8b7-355e-469f-97bf-2dd80c285dd1",
+              "pointId": "7ea9cff2-38d4-45f2-bb80-90ad94a8e4db",
+              "dataType": "INT",
+              "reason": null,
+              "numberText": "-158"
+            }
+          }
+        },
+        {
+          "index": 1023,
+          "point": {
+            "pointKey": "p2",
+            "value": -924,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:49:55.629+08:00",
+            "sampleId": "69565ed2-abbc-4a6e-a33a-b2b8e29ff249",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "3",
+              "configRevision": "9ca3e8b7-355e-469f-97bf-2dd80c285dd1",
+              "pointId": "ffb7f164-dd0b-4211-b6c4-50a26ee6c99b",
+              "dataType": "INT",
+              "reason": null,
+              "numberText": "-924"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "kind": "precision",
+      "version": 1,
+      "count": 6,
+      "records": [
+        {
+          "index": 0,
+          "point": {
+            "pointKey": "p0",
+            "value": 0.125,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:50:02.324+08:00",
+            "sampleId": "7f0b3078-7fee-4970-b8c5-0aecc7416a20",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "4",
+              "configRevision": "aa8e53e1-b860-495f-83e5-e35688797e7b",
+              "pointId": "2f87f001-ead5-407e-8b67-571a10beeb33",
+              "dataType": "LREAL",
+              "reason": null,
+              "numberText": "0.125"
+            }
+          }
+        },
+        {
+          "index": 1,
+          "point": {
+            "pointKey": "p1",
+            "value": 0,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:50:02.324+08:00",
+            "sampleId": "7f0b3078-7fee-4970-b8c5-0aecc7416a20",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "4",
+              "configRevision": "aa8e53e1-b860-495f-83e5-e35688797e7b",
+              "pointId": "33de500a-9d98-49d1-acf2-2b60b8a82387",
+              "dataType": "LREAL",
+              "reason": null,
+              "numberText": "-0.0"
+            }
+          }
+        },
+        {
+          "index": 2,
+          "point": {
+            "pointKey": "p2",
+            "value": -123.456789012345,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:50:02.324+08:00",
+            "sampleId": "7f0b3078-7fee-4970-b8c5-0aecc7416a20",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "4",
+              "configRevision": "aa8e53e1-b860-495f-83e5-e35688797e7b",
+              "pointId": "7525e5e5-ba00-4f58-867d-74c65a1e61c4",
+              "dataType": "LREAL",
+              "reason": null,
+              "numberText": "-123.456789012345"
+            }
+          }
+        },
+        {
+          "index": 3,
+          "point": {
+            "pointKey": "p3",
+            "value": 1.0000000000000002,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:50:02.324+08:00",
+            "sampleId": "7f0b3078-7fee-4970-b8c5-0aecc7416a20",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "4",
+              "configRevision": "aa8e53e1-b860-495f-83e5-e35688797e7b",
+              "pointId": "c6cfb49e-9a46-4f63-be32-67924c5a58de",
+              "dataType": "LREAL",
+              "reason": null,
+              "numberText": "1.0000000000000002"
+            }
+          }
+        },
+        {
+          "index": 4,
+          "point": {
+            "pointKey": "p4",
+            "value": 5.25,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:50:02.324+08:00",
+            "sampleId": "7f0b3078-7fee-4970-b8c5-0aecc7416a20",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "4",
+              "configRevision": "aa8e53e1-b860-495f-83e5-e35688797e7b",
+              "pointId": "dd71fe46-61fd-453b-8244-a41d68c354e4",
+              "dataType": "REAL",
+              "reason": null,
+              "numberText": "5.25"
+            }
+          }
+        },
+        {
+          "index": 5,
+          "point": {
+            "pointKey": "p5",
+            "value": 1e-20,
+            "quality": "good",
+            "observedAt": "2026-12-21T14:50:02.324+08:00",
+            "sampleId": "7f0b3078-7fee-4970-b8c5-0aecc7416a20",
+            "errorCode": null,
+            "acquisition": {
+              "ingestContract": "plc-facts/v3",
+              "historyId": "4",
+              "configRevision": "aa8e53e1-b860-495f-83e5-e35688797e7b",
+              "pointId": "e4110028-3c0a-412f-8827-863fad80b638",
+              "dataType": "LREAL",
+              "reason": null,
+              "numberText": "1e-20"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
