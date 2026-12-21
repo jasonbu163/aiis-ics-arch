@@ -4,6 +4,7 @@
 
 | Task ID | Unique spec | Implementation | Independent verification |
 | --- | --- | --- | --- |
+| ARCH-PLC-004 | [r1 Phase C full acquisition per DB](../../plans/ARCH-PLC-004-full-db-acquisition/spec.md) · `owner_approved` | [C0 handoff](../../plans/ARCH-PLC-004-full-db-acquisition/tasks.md) | Pending independent verification |
 | ARCH-PLC-003 | [r1 TIA DB import and point catalogs](ARCH-PLC-003-unified-db-import/spec.md) · `owner_approved` | [A and B development](ARCH-PLC-003-unified-db-import/tasks.md) | [Scoped Owner acceptance](ARCH-PLC-003-unified-db-import/checklist.md) · `owner_accepted` for A/B import recognition only. Full-scope QA4 remains `qa_blocked`. C and D await separate review. |
 | ARCH-AW-012 | [r1 FFS UI spec](ARCH-AW-012-ffs-cu-workflow-review/spec.md) · `owner_approved` | [Development and rework handoff](ARCH-AW-012-ffs-cu-workflow-review/tasks.md) | [Independent verification](ARCH-AW-012-ffs-cu-workflow-review/checklist.md) · QA3 `qa_blocked`, retains QA1/QA2 failure history |
 | ARCH-AW-011 | [r1 retirement spec](ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) · `developer_handoff` | [Development handoff](ARCH-AW-011-ffs-legacy-headless-retirement/tasks.md) | Verification pending due to role routing |

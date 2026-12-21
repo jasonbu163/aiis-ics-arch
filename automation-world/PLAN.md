@@ -4,6 +4,7 @@
 
 | Task ID | Status | Spec | Latest fact / next gate |
 | --- | --- | --- | --- |
+| ARCH-PLC-004 | `developer_handoff` (r1) | [C0 handoff](../plans/ARCH-PLC-004-full-db-acquisition/tasks.md) | C0 offline measurements await independent verification. C1–C3 require separate review. Phase D has not started. |
 | ARCH-PLC-003 | `owner_accepted` (r1, A/B import recognition only) | [TIA DB import and point catalogs](plans/ARCH-PLC-003-unified-db-import/spec.md) | [Scoped acceptance](plans/ARCH-PLC-003-unified-db-import/checklist.md#owner-acceptance-r1) covers DS, DAA and FFS import recognition and SMA read-only catalog assistance. Full-scope QA4 remains `qa_blocked`. C and D await separate review. |
 | ARCH-AW-012 | `qa_blocked` (r1, QA3) | [FFS version, import and node-test UI](plans/ARCH-AW-012-ffs-cu-workflow-review/spec.md) | [QA3](plans/ARCH-AW-012-ffs-cu-workflow-review/checklist.md#qa3--最新候选定向复验) passed the targeted ID-conflict checks on the integrated candidate. Independent native interaction evidence is pending. |
 | ARCH-AW-011 | `developer_handoff` | [r1 retirement spec](plans/ARCH-AW-011-ffs-legacy-headless-retirement/spec.md) | Development handed off the candidate. Independent verification is pending due to a role-routing issue. |
