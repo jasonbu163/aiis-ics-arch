@@ -118,7 +118,7 @@ async def test_scope_create_filter_partial_updates_and_openapi(curve_app):
         for method, path in (("get", MANAGEMENT), ("post", MANAGEMENT),
                              ("patch", MANAGEMENT + "/{curveGroupKey}"), ("get", CONSUMPTION)):
             operation = paths["/api/v1" + path][method]
-            assert operation["tags"] == ["Energy"]
+            assert operation["tags"] == ["Energy - Consumption" if path == CONSUMPTION else "Energy - Configuration"]
             assert operation["security"] == [{"HTTPBearer": []}]
             assert "422" in operation["responses"] and "503" in operation["responses"]
 
@@ -152,7 +152,7 @@ async def test_title_metric_curve_validation_and_schema_failure(curve_app):
 def test_published_curve_openapi_matches_registered_contract(curve_app):
     app, _, _ = curve_app
     live = app.openapi()
-    path = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/energy-curve-groups-v1/openapi.json"
+    path = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/energy-curve-groups-v1/openapi-pw-api-r2.json"
     published = json.loads(path.read_text())
     expected_paths = {
         "/api/v1" + MANAGEMENT, "/api/v1" + CONSUMPTION, "/api/v1" + MANAGEMENT + "/{curveGroupKey}",
@@ -267,7 +267,7 @@ async def test_v2_validation_inactive_sampling_groups_and_encoded_keys(curve_app
 def test_published_v2_curve_openapi_matches_registered_contract(curve_app):
     app, _, _ = curve_app
     live = app.openapi()
-    path = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/energy-curve-groups-v2/openapi.json"
+    path = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/energy-curve-groups-v2/openapi-pw-api-r2.json"
     published = json.loads(path.read_text())
     expected_paths = {
         "/api/v1" + MANAGEMENT_V2, "/api/v1" + CONSUMPTION_V2, "/api/v1" + MANAGEMENT_V2 + "/{curveGroupKey}",

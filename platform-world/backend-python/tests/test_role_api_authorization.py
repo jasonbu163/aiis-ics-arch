@@ -99,3 +99,72 @@ async def test_guard_grants_do_not_bypass_independent_business_constraints():
     assert await require_permissions('control-agent')(request=request, current_user=supervisor) is supervisor
     with pytest.raises(PermissionError, match='requires_admin'):
         ControlAgentAuthorizationService()._ensure_highest_privilege_user(supervisor)
+
+
+@pytest.mark.parametrize("mode,key", [
+    ("invalid", "plan.read"), ("actions", "plan"), ("actions", "PLAN.read"),
+    ("actions", "*"), ("actions", "energy-consumption-manage"), ("actions", "scheduling.admin"),
+])
+def test_bad_mode_or_mixed_keys(mode, key):
+    from app.plan.manifest import manifest
+    with pytest.raises(ValueError):
+        build_role_api_permissions(f'["plan.read","{key}"]', "[]", [manifest], mode=mode, warn=pytest.fail)
+
+
+def test_action_expansion_precedes_filtering_and_respects_operator_ceiling():
+    from dataclasses import replace
+    from app.plan.manifest import manifest as plan
+    from app.scheduling.manifest import manifest as scheduling
+    from core.role_permissions import build_capabilities
+
+    def resolve(supervisor, operator, manifests):
+        return build_role_api_permissions(supervisor, operator, manifests, mode="actions", warn=lambda **kw: None)
+
+    disabled = replace(plan, enabled=False)
+    with pytest.raises(ValueError, match="absent"):
+        resolve("[]", '["plan.read"]', [disabled])
+    partial = resolve('["plan.write"]', '["plan.read"]', [disabled])
+    assert not partial["operator"] and not partial["supervisor"]
+    assert "plan.read" not in build_capabilities(partial, [disabled], "actions")["admin"]
+    for single, other in (("config", "write"), ("write", "config")):
+        raw = f'["scheduling.{single}","plan.write","user.write"]'
+        effective = resolve(raw, raw, [scheduling, plan])
+        assert effective["operator"] == {"scheduling.read", f"scheduling.{single}", "plan.read", "user.read"}
+        assert effective["supervisor"] == effective["operator"] | {"plan.write", "user.write"}
+        with pytest.raises(ValueError, match="absent"):
+            resolve(raw, f'["scheduling.{other}"]', [scheduling, plan])
+        assert resolve(raw, '["scheduling.read"]', [scheduling, plan])["operator"] == {"scheduling.read"}
+
+
+def test_legacy_capabilities_never_infer_reads():
+    from app.energy.manifest import manifest as pricing
+    from app.scheduling.manifest import manifest as scheduling
+    from app.equipment_observation.manifest import manifest as observation
+    from core.role_permissions import build_capabilities
+    manifests = [pricing, scheduling, observation]
+    keys = '["energy-price-manage","scheduling.config","scheduling.write","control-agent","energy-consumption-manage"]'
+    policy = build_role_api_permissions(keys, "[]", manifests, warn=pytest.fail)
+    caps = build_capabilities(policy, manifests, "legacy")
+    assert caps["supervisor"] == ("energy.pricing.write", "scheduling.config", "scheduling.write")
+    assert caps["operator"] == ()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("legacy,action", [
+    ("quality", "quality"), ("project", "project"), ("system-dict", "system.dictionary"),
+    ("system", "user"), ("maintenance", "maintenance.records"), ("auxiliary", "maintenance.stop_records"),
+])
+async def test_http_actions_separate_reads_and_writes(legacy, action):
+    actor = SimpleNamespace(role="supervisor")
+    request = request_with_policy({"supervisor": {action + ".read"}})
+    request.app.state.api_permission_mode = "actions"
+    guard = require_permissions(legacy)
+    request.scope["method"] = "GET"
+    assert await guard(request, actor) is actor
+    for method in ["POST", "PUT", "DELETE", "PATCH"]:
+        request.scope["method"] = method
+        with pytest.raises(HTTPException) as exc:
+            await guard(request, actor)
+        assert exc.value.status_code == 403
+    request.app.state.role_api_permissions = {"supervisor": {action + ".write"}}
+    assert await guard(request, actor) is actor

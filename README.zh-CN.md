@@ -60,7 +60,7 @@ Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验�
 
 [Device Simulator](automation-world/device-simulator/README.zh-CN.md)提供受支持的模拟工况。它能否接替某个 DAA 联调工况，按该工况独立验证。图中上报和投递的受控范围见[根 PLAN](PLAN.zh-CN.md#三界计划)。
 
-当前源码合同包括 [PLC 事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md)与[设备、过程和表计 v2](contracts/published/http-api/equipment-observation-v2/README.zh-CN.md)。[PLC 事实 v1 合同](contracts/published/http-api/plc-facts-v1/README.zh-CN.md)记录已退役的 provider 及其历史范围。[Automation World README](automation-world/README.zh-CN.md)汇总 DAA 的 macOS 受控上报、SMA 的专用 dev GET→POST 验收及 Field Flow 的待验事项。
+当前源码合同包括 [PLC 事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md)、[登记观测](contracts/published/http-api/observation-write-sources-v1/README.zh-CN.md) · [登记能耗](contracts/published/http-api/energy-registered-ingest/README.zh-CN.md)。[PLC 事实 v1 合同](contracts/published/http-api/plc-facts-v1/README.zh-CN.md)记录已退役的 provider 及其历史范围。[Automation World README](automation-world/README.zh-CN.md)汇总 DAA 的 macOS 受控上报、SMA 的专用 dev GET→POST 验收及 Field Flow 的待验事项。
 
 后端 Registry 只发现声明了启用 manifest 的模块。Registry 负责暴露路由和 metadata，不负责创建数据表；表结构变化必须走显式迁移任务。Field Flow Studio 和各 Field Flow 运行时均为 AW 的独立工程。
 

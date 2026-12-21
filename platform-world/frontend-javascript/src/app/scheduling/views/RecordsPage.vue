@@ -76,7 +76,7 @@
           :total="total" show-size-changer @update:page-size="changePageSize" />
       </template>
     </PwListCard>
-    <RecordDialog v-if="dialog" :key="dialog.id" :mode="dialog.mode" :record="dialog.record" :date="dialog.date" :definitions="definitions"
+    <RecordDialog v-if="dialog && (dialog.mode === 'view' || canWrite)" :key="dialog.id" :mode="dialog.mode" :record="dialog.record" :date="dialog.date" :definitions="definitions"
       @close="dialog = null" @saved="afterSave" />
   </div>
 </template>
@@ -124,13 +124,15 @@ const firstLine = value => String(display(value)).split('\n')[0]
 const pageRows = ref([])
 const sources = ref(['web', 'legacy'])
 const total = ref(0)
-const canWrite = ref(false)
+const recordWrite = ref(false)
+const canWrite = computed(() => recordWrite.value && user.hasCapability('scheduling.write'))
 const loading = ref(false)
 const loadError = ref(false)
 const refresh = ref(0)
 watch([page, pageSize, range, source, refresh], async (_, __, onCleanup) => {
   let active = true
   onCleanup(() => { active = false })
+  recordWrite.value = false
   loadError.value = false
   loading.value = true
   try {
@@ -141,7 +143,7 @@ watch([page, pageSize, range, source, refresh], async (_, __, onCleanup) => {
     ])
     if (!active) return
     pageRows.value = data.items
-    canWrite.value = data.canWrite
+    recordWrite.value = data.canWrite === true
     total.value = data.total
     definitions.value = fields
     sources.value = [...new Set([...sources.value, ...data.items.map(row => row.source), ...(data.sources ?? [])])]

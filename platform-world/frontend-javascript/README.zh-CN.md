@@ -74,6 +74,10 @@ pnpm build
 
 ## 项目页面配置
 
+页面访问和操作权限分别判断。登录返回 `user.capabilities`，恢复会话时在进入受保护页面前请求 `GET /auth/me`。本地缓存中的能力不作为操作授权，退出时清空会话。缺少能力数组时隐藏受控写操作。后端逐次校验请求。
+
+从实绩详情补建计划同时要求 `plan.list` 和 `plan.write`。排班记录变更同时要求 `scheduling.write` 和记录接口返回的 `canWrite`，配置管理使用 `scheduling.config`。保留原有行、角色和字段限制。字典请求使用 `/system/dictionaries` 和 `/system/dictionary-items`，质量详情使用 `/quality/results/by-taskno/{taskNo}`，均相对于配置的 API 根路径。
+
 宿主机 `pnpm dev` 与 `pnpm build` 共用 Git 忽略的 `.env`，不需要 `.env.production`。
 Docker dev 沿用 `.env.docker.dev`；复制对应 example 后调整项目值。Vite 在启动时读取 `.env`、
 `.env.local`、`.env.[mode]`、`.env.[mode].local`（后者覆盖前者），现有进程变量优先。

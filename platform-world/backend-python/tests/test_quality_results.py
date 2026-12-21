@@ -493,7 +493,7 @@ async def test_pw_created_time_ranges(client, built):
 async def test_published_contract_matches_routes_and_examples(client):
     http, _, _ = client
     contract = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/quality-results-v1"
-    published = json.loads((contract / 'openapi-pw-time-ranges-r1.json').read_text())
+    published = json.loads((contract / 'openapi-pw-api-r2.json').read_text())
     source = (await http.get("/openapi.json")).json()
     assert len(published["paths"]) == 8
     assert sum(map(len, published["paths"].values())) == 10
@@ -505,8 +505,30 @@ async def test_published_contract_matches_routes_and_examples(client):
     [flag] = [p for p in params if p['name'] == 'endInclusive']
     assert flag['in'] == 'query' and flag['required'] is False and flag['description']
     assert flag['schema']['type'] == 'boolean' and flag['schema']['default'] is False
-    params.remove(flag)
+    published = json.loads((contract / 'openapi-pw-time-ranges-r1.json').read_text())
+    published['paths'][WEB + '/results']['get']['parameters'].remove(flag)
     assert published == json.loads((contract / 'openapi.json').read_text())
     for request in json.loads((contract / "examples/requests.json").read_text())["requests"]:
         response = await http.request(request["method"], request["path"], params=request.get("query"), json=request.get("body"))
         data(response, request.get("expectedStatus", 200))
+
+
+@pytest.mark.asyncio
+async def test_quality_field_discovery_write_and_compatibility(client):
+    http, _, _ = client
+    await add_fields(http)
+    config = data(await http.get(PUB + "/field-config"))
+    assert config["revision"] == 2
+    definitions = {entry["name"]: entry for entry in config["definitions"]}
+    assert definitions["defects"]["type"] == "number"
+    assert definitions["defects"]["isNullable"] is False
+    body = {"taskNo": "PQ-1", "items": {"defects": 0}}
+    created = data(await http.post(PUB + "/results/upsert", json=body))
+    assert created["outcome"] == "created"
+    assert data(await http.post(PUB + "/upsert", json=body))["outcome"] == "unchanged"
+    for path in (PUB + "/results/by-taskno/", PUB + "/by-task/",
+                 WEB + "/results/by-taskno/", WEB + "/results/by-task/"):
+        assert data(await http.get(path + "pq-1")) == created["quality"]
+    for path in (PUB, PUB + "/results"):
+        page = data(await http.get(path, params={"taskNo": "PQ-1", "pageSize": 1}))
+        assert page["total"] == 1 and page["items"] == [created["quality"]]

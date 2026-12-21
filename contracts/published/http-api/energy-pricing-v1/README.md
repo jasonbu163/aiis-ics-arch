@@ -1,5 +1,7 @@
 # Energy pricing v1
 
+[Current source OpenAPI](openapi-pw-api-r2.json). Earlier snapshots remain available for comparison.
+
 All methods use a logged-in user's Bearer token. Read and write permissions are independent. Configuration writes also require the admin role.
 
 | Method and path | Permission | Successful `data` |
@@ -21,6 +23,6 @@ Send `items` as a map of keys to `{price, remark?}`. At least one entry is requi
 
 The current array contains `itemKey`, `nameZh`, `nameEn`, `unit`, `price`, `remark`, `observedAt`, `updatedAt` and `operator`. For items with no eligible price, the last five fields are null. The hourly endpoint accepts optional strict `date=YYYY-MM-DD` in IANA `Asia/Shanghai`, `page` default 1 and `pageSize` default 24 and range 1–100. Omit date for all history. Returned hours contain `hourStart`, `remark` and `values`, keyed by the original project key, each with `price`, `remark`, `observedAt`, `updatedAt` and `operator`. Absent values indicate that a project was not updated in that hour. A zero is a recorded price. `columns` contains all enabled projects and any disabled projects with prices in the query range, independent of pagination and empty results. Wire timestamps use fixed `+08:00`.
 
-ARCH-ENERGY-006 r1 retires the three fixed-price routes. Clients use the dynamic item API defined here. See the [backend module](../../../../backend/app/energy/README.md) for adoption conditions.
+ARCH-ENERGY-006 r1 retires the three fixed-price routes. Clients use the dynamic item API defined here. See the [backend module](../../../../platform-world/backend-python/app/energy/README.md) for adoption conditions.
 
-[OpenAPI](openapi.json) · [Item example](examples/item.json) · [Partial price update](examples/price.json) · [中文](README.zh-CN.md)
+[Previous OpenAPI](openapi.json) · [Item example](examples/item.json) · [Partial price update](examples/price.json) · [中文](README.zh-CN.md)

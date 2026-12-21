@@ -138,8 +138,8 @@ async def test_old_operations_absent_from_routes_openapi_and_metadata():
             "observation_ingest_receipts", "energy_ingest_receipts", "energy_prices", "energy_price_hours",
             "acq_plc_facts_latest", "acq_plc_facts_history", "acq_plc_source_registry"} <= set(Base.metadata.tables)
     for path in ("/integration/equipment/latest-snapshots", "/integration/monitor/history-samples",
-                 "/integration/energy/samples"):
-        assert "post" in paths["/api/v1" + path]
+                 "/integration/energy/consumption/samples"):
+        assert "post" not in paths.get("/api/v1" + path, {})
     for path in ("/equipment/latest-cards", "/monitor/observation-options", "/energy/consumption/samples"):
         assert "get" in paths["/api/v1" + path]
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture") as client:

@@ -1,0 +1,29 @@
+{
+  "get": "/api/v1/integration/observations/metric-definitions?sourceKey=demo&target=history",
+  "response": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "definitions": [
+        {
+          "groupKey": "heat",
+          "metricKey": "temp",
+          "valueType": "number",
+          "unit": "°C"
+        }
+      ]
+    }
+  },
+  "post": "/api/v1/integration/observations",
+  "body": {
+    "sourceKey": "demo",
+    "target": "history",
+    "observedAt": "2026-11-18T10:15:00+08:00",
+    "taskNo": "TEST-01",
+    "items": {
+      "heat": {
+        "temp": 810.2
+      }
+    }
+  }
+}

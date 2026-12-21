@@ -1,6 +1,8 @@
 # Energy curve groups v2
 
-[中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Version 1](../energy-curve-groups-v1/README.md)
+[Current source OpenAPI](openapi-pw-api-r2.json). Earlier snapshots remain available for comparison.
+
+[中文](README.zh-CN.md) · [Previous OpenAPI](openapi.json) · [Version 1](../energy-curve-groups-v1/README.md)
 
 Use the existing user Bearer token. Administrators list, create and update groups at `/api/v1/energy/curve-configs-v2`. Users with `energy-consumption-read` list their enabled groups at `/api/v1/energy/consumption/curve-configs-v2`. Both lists optionally filter by `meterId` and order by `sortOrder`, then `curveGroupKey`. The caller must have access to every bound meter, including bindings for disabled series.
 

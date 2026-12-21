@@ -101,6 +101,9 @@ def authorize(request: Request, user, *permissions, roles=('admin', 'supervisor'
         raise TaskError(TaskErrorCode.FORBIDDEN, 403)
     if user.role != 'admin':
         granted = getattr(request.app.state, 'role_api_permissions', {}).get(user.role, ())
+        if getattr(request.app.state, 'api_permission_mode', 'legacy') == 'actions':
+            action = 'read' if request.method == 'GET' else 'write'
+            permissions = tuple(f'{permission}.{action}' for permission in permissions)
         if any(permission not in granted for permission in permissions):
             raise TaskError(TaskErrorCode.FORBIDDEN, 403)
     return user

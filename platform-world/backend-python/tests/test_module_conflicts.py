@@ -10,7 +10,7 @@ pytestmark = pytest.mark.no_db
 
 
 @pytest.mark.parametrize("field,value", [
-    ("permissions", ("probe-read",)), ("error_codes", ("probe.invalid",)),
+    ("permissions", ("probe-read",)), ("action_permissions", ("probe.read",)), ("error_codes", ("probe.invalid",)),
 ])
 def test_duplicate_functional_claim_is_blocked(field, value):
     first = ModuleManifest("probe", **{field: value})
@@ -29,6 +29,12 @@ def test_duplicate_router_declaration_is_blocked():
 def test_explicit_security_permission_owner_is_protected(key):
     with pytest.raises(ModulePreflightError, match="permission"):
         validate_manifests([ModuleManifest("probe", permissions=(key,))])
+
+
+@pytest.mark.parametrize("key", ["user.read", "user.write", "control_agent.scopes.read"])
+def test_explicit_action_owner_is_protected(key):
+    with pytest.raises(ModulePreflightError, match="permission"):
+        validate_manifests([ModuleManifest("probe", action_permissions=(key,))])
 
 
 def test_same_shape_parameter_and_core_route_collision():

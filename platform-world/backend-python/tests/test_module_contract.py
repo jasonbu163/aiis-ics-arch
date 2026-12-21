@@ -25,9 +25,9 @@ def test_contract_version_symbols_and_manifest_defaults():
     assert CORE_CONTRACT == "aiis.backend-module/v1"
     manifest = ModuleManifest("probe")
     assert manifest.core_contract == CORE_CONTRACT
-    for field in ("requires", "model_requires", "exports", "error_codes"):
+    for field in ("requires", "model_requires", "exports", "error_codes", "action_permissions"):
         assert getattr(manifest, field) == ()
-    assert set(f.name for f in fields(ModuleManifest)) == {"name", "enabled", "order", "routers", "models_package", "permissions", "core_contract", "requires", "model_requires", "exports", "error_codes"}
+    assert set(f.name for f in fields(ModuleManifest)) == {"name", "enabled", "order", "routers", "models_package", "permissions", "action_permissions", "core_contract", "requires", "model_requires", "exports", "error_codes"}
     for module, symbols in PUBLIC_SYMBOLS.items():
         for symbol in symbols:
             assert resolve_import_path(f"{module}:{symbol}") is not None

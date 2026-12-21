@@ -1,5 +1,7 @@
 # 能源单价 v1
 
+[当前源码 OpenAPI](openapi-pw-api-r2.json)。旧快照保留用于版本对照。
+
 所有接口使用登录用户的 Bearer token。价格读写权限独立，维护项目还需管理员角色。
 
 | 方法和路径 | 权限 | 成功时的 `data` |
@@ -21,6 +23,6 @@
 
 现价数组包含 `itemKey`、`nameZh`、`nameEn`、`unit`、`price`、`remark`、`observedAt`、`updatedAt` 和 `operator`；无价格时后五项为 null。小时历史的 `date` 可省略，指定时使用 IANA `Asia/Shanghai` 自然日 `YYYY-MM-DD`。默认 `page=1`、`pageSize=24`，每页数量范围 1–100。每行包含 `hourStart`、`remark` 和以项目原始键为键的 `values`。各项含 `price`、`remark`、`observedAt`、`updatedAt` 和 `operator`。缺少项目键表示该小时未录该项目，真实零作为价格返回。`columns` 始终含启用项目及查询范围内有记录的停用项目，独立于分页与空结果。API 时间统一固定偏移 `+08:00`。
 
-ARCH-ENERGY-006 r1 清退旧固定三价三个路由。客户端使用本合同的动态项目接口。采用条件见[后端模块](../../../../backend/app/energy/README.zh-CN.md)。
+ARCH-ENERGY-006 r1 清退旧固定三价三个路由。客户端使用本合同的动态项目接口。采用条件见[后端模块](../../../../platform-world/backend-python/app/energy/README.zh-CN.md)。
 
-[OpenAPI](openapi.json) · [新增项目示例](examples/item.json) · [单项录价示例](examples/price.json) · [English](README.md)
+[旧版 OpenAPI](openapi.json) · [新增项目示例](examples/item.json) · [单项录价示例](examples/price.json) · [English](README.md)

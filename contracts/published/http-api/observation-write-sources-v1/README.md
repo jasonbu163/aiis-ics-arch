@@ -1,8 +1,26 @@
 # Registered observation writes and latest values
 
-[中文](README.zh-CN.md) · [OpenAPI](openapi.json) · [Synthetic vectors](vectors.json) · [User guide](../../../../docs/equipment-status-process-monitoring-guide.md#registered-write-sources)
+[OpenAPI](openapi-be016-r1.json) · [Synthetic discovery and write](example-be016-r1.json) · [Earlier snapshot](openapi-pw-api-r2.json)
 
-Configure the database target and private observation profile before using these endpoints. The profile must identify the MySQL 8.4 server, schema and revision `e9f3b5d7c021`. Use `OBSERVATION_ENABLED=true` and an external `OBSERVATION_PROFILE_FILE`. A registered source needs no profile device or producer. The profile's `devices` and `producers` arrays can be empty. The [v2 machine contract](../equipment-observation-v2/README.md) retains its Bearer token, scope checks and original receipt semantics.
+## Discover writable metrics
+
+`GET /api/v1/integration/observations/metric-definitions?sourceKey=demo&target=history`
+
+Use only on a controlled network. All shown parameters are required. No token is needed. The copyable `sourceKey` checks enabled registration in this domain only. Identical filters return the same definitions across enabled sources. Credentials do not change results.
+
+Set `target` to latest or history. Metrics must belong to an enabled group and have an enabled binding for this target. Rows are sorted by `groupKey` then `metricKey`. Types are number, boolean or string. No equipment ID is required.
+
+Read `data.definitions`. No matches yield an empty array. Units may be null. Writes recheck configuration. Missing, duplicate, unknown or invalid parameters return 422. Unknown, deleted or disabled sources return 403. Unavailability returns 503.
+
+**Machine endpoints retired.** Stop old deliveries, reconcile outstanding receipts, register observation and energy sources separately, refresh SMA or third-party catalogs and rebuild payloads. Do not replay events across contracts. Existing data and receipts are retained.
+
+## Registration and ingest
+
+GET `/api/v1/integration/observations/latest/by-taskno/{taskNo}`. Supply the task number in the path. Repeating `taskNo` in the query returns 422. Other filters and access scopes are unchanged.
+
+[中文](README.zh-CN.md) · [Previous OpenAPI](openapi.json) · [Synthetic vectors](vectors.json) · [User guide](../../../../docs/equipment-status-process-monitoring-guide.md#registered-write-sources)
+
+Enable `OBSERVATION_ENABLED=true` and point `OBSERVATION_PROFILE_FILE` at the external private profile. Registered ingest permits empty `devices` and `producers` arrays.
 
 `sourceKey` is a case-sensitive name, 1–64 ASCII letters, digits, underscores, periods or hyphens. Use a stable key for each sender. The key can be copied and does not establish identity. Deploy the token-free endpoints within an access-controlled network.
 

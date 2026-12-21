@@ -6,6 +6,8 @@ Handoff: Human Owner 已验收隔离测试候选
 
 # QA1 独立验证（历史结论 qa_failed）
 
+> 终验后按授权清退 `.local/ARCH-ENERGY-013/` 临时材料。文中路径仅供追溯，验收以本目录的正式记录为准。
+
 以 fresh context 在独立克隆 `.local/ARCH-ENERGY-013/qa/` 检出 `72c4a20`，按顺序用 `git apply` 应用两批补丁。Node v22.19.0，pnpm 11.11.0，复用现有依赖与模拟 API。
 
 | 验收项 | 实测结果 |
@@ -19,7 +21,7 @@ Handoff: Human Owner 已验收隔离测试候选
 
 #45 的真实模拟 403 路径触发目录重取，独立竞争场景覆盖旧目录不能覆盖新权限或清除共享请求。#46 在失败目录结束后重取，并验证挂起曲线列表的成功和失败分支均保留手动零值。价格三项包含默认 20 条、草稿不提交、重置分页、部分提交、零值与空备注、上海日期读回及双语提示。
 
-全量命令为 `pnpm --config.verify-deps-before-run=ignore test:modules`。聚焦使用 `pnpm --config.verify-deps-before-run=ignore exec node --test` 后接第一批两份文件或第二批价格文件。原失败名称及映射见 [开发交接](tasks.md)。[基线](../../.local/ARCH-ENERGY-013/qa/baseline.log) · [第一批聚焦](../../.local/ARCH-ENERGY-013/qa/focus2.log) · [第一批全量](../../.local/ARCH-ENERGY-013/qa/batch1.log) · [第二批聚焦](../../.local/ARCH-ENERGY-013/qa/focus1.log) · [最终全量](../../.local/ARCH-ENERGY-013/qa/final.log)。
+全量命令为 `pnpm --config.verify-deps-before-run=ignore test:modules`。聚焦使用 `pnpm --config.verify-deps-before-run=ignore exec node --test` 后接第一批两份文件或第二批价格文件。原失败名称及映射见 [开发交接](tasks.md)。基线 `.local/ARCH-ENERGY-013/qa/baseline.log` · 第一批聚焦 `.local/ARCH-ENERGY-013/qa/focus2.log` · 第一批全量 `.local/ARCH-ENERGY-013/qa/batch1.log` · 第二批聚焦 `.local/ARCH-ENERGY-013/qa/focus1.log` · 最终全量 `.local/ARCH-ENERGY-013/qa/final.log`。
 
 正式源码未整合，本轮未操作真实服务、数据库或环境配置。无环境阻塞。保留上述 QA 克隆、摘要核查工具及运行日志供 Development 复核及 Owner 审阅；验收并持久化证据后清退。本轮未回收临时资源。
 
@@ -29,7 +31,7 @@ Handoff: Human Owner 已验收隔离测试候选
 
 AC01、AC04 通过。逐文件对比 QA1，采样与价格测试逐字节相同，设备观察测试全部差异位于 #45 测试体。基线、三文件范围、其他 123 项及未变业务断言沿用上文 QA1 证据。F-013-01 已关闭。#45 重试前两请求均挂起，重试后各只请求一次，曲线列表请求两次。单独兑现选项时仍在加载且没有统计请求。兑现原定义后表计与定义均为 A，统计使用 A。权限变化与过期响应的原断言保留。
 
-AC02、AC03 通过。复用既有 Node 依赖与模拟端点，按 QA1 所列 pnpm 命令独立运行。第一批两文件 32/32（退出 0），第一批全量 134/137（退出 1），仅价格 #92、#94、#99 失败。第二批价格 9/9（退出 0），最终全量 137/137（退出 0）。所有阶段取消、跳过、todo 均为 0。四份日志依次为 [第一批聚焦](../../.local/ARCH-ENERGY-013/qa2/focus1.log)、[第一批全量](../../.local/ARCH-ENERGY-013/qa2/batch1.log)、[价格聚焦](../../.local/ARCH-ENERGY-013/qa2/focus2.log)、[最终全量](../../.local/ARCH-ENERGY-013/qa2/final.log)。
+AC02、AC03 通过。复用既有 Node 依赖与模拟端点，按 QA1 所列 pnpm 命令独立运行。第一批两文件 32/32（退出 0），第一批全量 134/137（退出 1），仅价格 #92、#94、#99 失败。第二批价格 9/9（退出 0），最终全量 137/137（退出 0）。所有阶段取消、跳过、todo 均为 0。四份日志依次为 第一批聚焦 `.local/ARCH-ENERGY-013/qa2/focus1.log`、第一批全量 `.local/ARCH-ENERGY-013/qa2/batch1.log`、价格聚焦 `.local/ARCH-ENERGY-013/qa2/focus2.log`、最终全量 `.local/ARCH-ENERGY-013/qa2/final.log`。
 
 无阻塞。交 Human Owner 最终验收。交付为隔离测试补丁，正式源码未整合，真实 dev、服务、数据库及配置未操作。QA2 未回收临时资源，保留上述 qa2 克隆与日志至 Owner 验收且证据持久化后清理。
 

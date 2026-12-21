@@ -9,7 +9,7 @@
 """
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Body, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.user.models.user import User
@@ -29,7 +29,7 @@ from core.jwt import create_access_token, create_refresh_token, decode_token
 from database import get_db
 from settings import settings
 
-auth_router = APIRouter(prefix="/auth", tags=["User - Auth"])
+auth_router = APIRouter(prefix="/auth", tags=["User - Authentication"])
 
 
 def _expires_at_from_payload(payload: dict, fallback_hours: int = 2) -> datetime:
@@ -41,6 +41,7 @@ def _expires_at_from_payload(payload: dict, fallback_hours: int = 2) -> datetime
 
 @auth_router.post("/login", response_model=SuccessResponse)
 async def login(
+    request: Request,
     login_data: LoginRequest,
     db: AsyncSession = Depends(get_db),
 ):
@@ -78,6 +79,7 @@ async def login(
                 "username": user.username,
                 "name": user.name,
                 "role": user.role,
+                "capabilities": request.app.state.capabilities.get(user.role, ()),
             },
         },
     )
@@ -119,7 +121,7 @@ async def logout(
 
 
 @auth_router.get("/me", response_model=SuccessResponse)
-async def get_current_user_info(current_user: UserResponse = Depends(get_current_user)):
+async def get_current_user_info(request: Request, current_user: UserResponse = Depends(get_current_user)):
     """获取当前用户信息"""
     return SuccessResponse(
         message="获取成功",
@@ -128,6 +130,7 @@ async def get_current_user_info(current_user: UserResponse = Depends(get_current
             "username": current_user.username,
             "name": current_user.name,
             "role": current_user.role,
+            "capabilities": request.app.state.capabilities.get(current_user.role, ()),
             "phone": current_user.phone,
             "email": current_user.email,
             "is_active": current_user.is_active,

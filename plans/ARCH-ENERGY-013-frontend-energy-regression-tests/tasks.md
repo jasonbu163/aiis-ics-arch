@@ -9,7 +9,7 @@ Acceptance Chain Reference: ../../.codex/workflows/development-lifecycle-workflo
 
 # ARCH-ENERGY-013 r1 Development
 
-> 终验清退后，未保留的临时材料以行内代码标注原路径，仅供追溯。
+> 本文中的 `.local/ARCH-ENERGY-*` 临时路径已退役，仅供追溯。正式验收证据见 [checklist.md](checklist.md)。数据库备份及校验材料单独存放于仓库外。
 
 ## 批准、基线与候选
 
@@ -78,9 +78,9 @@ Human Owner 于 2026-12-11（Asia/Shanghai）批准只改测试，按两批实�
 | 项目 | 身份及证据 |
 | --- | --- |
 | 共同基线与两批候选 | 基线仍为 `72c4a2070d23224b0ca5aeabc2171b44e5d3a1bf`，rework1 第一批 `3c612912a50a3203b66f325c34bac7325d4ad78e`，最终 `f1a0b41af1efc9ba5e76bcd2ee0a793704b82a6a`，候选工作树干净。 |
-| 第一批补丁 | [batch1-rework1.patch](../../.local/ARCH-ENERGY-013/batch1-rework1.patch)，SHA-256 `380de2bcd9ecfb57d52bd90a156428afb3910b15c922856b878a6061fae87d31`。 |
-| 第二批补丁 | [batch2-rework1.patch](../../.local/ARCH-ENERGY-013/batch2-rework1.patch)，SHA-256 `7144e98976d049410c51f667916d38e1287834b2a5f6513b21f9f2b9492ca023`，逐字节等于 QA1 第二批。 |
-| 完整补丁与清单 | [candidate-r1-rework1.patch](../../.local/ARCH-ENERGY-013/candidate-r1-rework1.patch) SHA-256 `59ff6dfe5ef90802dea4c1529165432afd25fc8a487de6fc5cd469e8685b754e`；[candidate-r1-rework1-manifest.json](../../.local/ARCH-ENERGY-013/candidate-r1-rework1-manifest.json) SHA-256 `fcbf17650296b7be84e4bbc23fba41ea56e2d2214f6a02b2fda7428823bf61ed`。只有上述测试文件的后像相对 QA1 变化，新 SHA-256 为 `5257ca28e6195eab89b99e436cb36aac0fa055dff6a39fc71a0b058d4605192a`。 |
+| 第一批补丁 | batch1-rework1.patch（`../../.local/ARCH-ENERGY-013/batch1-rework1.patch`），SHA-256 `380de2bcd9ecfb57d52bd90a156428afb3910b15c922856b878a6061fae87d31`。 |
+| 第二批补丁 | batch2-rework1.patch（`../../.local/ARCH-ENERGY-013/batch2-rework1.patch`），SHA-256 `7144e98976d049410c51f667916d38e1287834b2a5f6513b21f9f2b9492ca023`，逐字节等于 QA1 第二批。 |
+| 完整补丁与清单 | candidate-r1-rework1.patch（`../../.local/ARCH-ENERGY-013/candidate-r1-rework1.patch`） SHA-256 `59ff6dfe5ef90802dea4c1529165432afd25fc8a487de6fc5cd469e8685b754e`；candidate-r1-rework1-manifest.json（`../../.local/ARCH-ENERGY-013/candidate-r1-rework1-manifest.json`） SHA-256 `fcbf17650296b7be84e4bbc23fba41ea56e2d2214f6a02b2fda7428823bf61ed`。只有上述测试文件的后像相对 QA1 变化，新 SHA-256 为 `5257ca28e6195eab89b99e436cb36aac0fa055dff6a39fc71a0b058d4605192a`。 |
 | QA1 证据保留 | 补丁、文件清单、日志及原交接快照（`../../.local/ARCH-ENERGY-013/qa1-handoff/`）。原规格和已封存的 QA1 checklist 保持原记录。 |
 
 | rework1 DEV self-check | 结果 |
@@ -88,8 +88,8 @@ Human Owner 于 2026-12-11（Asia/Shanghai）批准只改测试，按两批实�
 | 第一批聚焦 | `pnpm --config.verify-deps-before-run=ignore exec node --test tests/module-registry/energy-sampling-groups.test.mjs tests/module-registry/equipment-observation-columns.test.mjs` 退出 0，32 通过。日志（`../../.local/ARCH-ENERGY-013/rework1/batch1-focused.log`） |
 | 第一批全量 | `pnpm --config.verify-deps-before-run=ignore test:modules` 退出 1，134 通过、3 失败，仍仅 #92、#94、#99。日志（`../../.local/ARCH-ENERGY-013/rework1/batch1-modules.log`） |
 | 第二批聚焦 | `pnpm --config.verify-deps-before-run=ignore exec node --test tests/module-registry/price-page.test.mjs` 退出 0，9 通过。日志（`../../.local/ARCH-ENERGY-013/rework1/batch2-focused.log`） |
-| 合并后全量 | `pnpm --config.verify-deps-before-run=ignore test:modules` 退出 0，137 通过，失败、取消、跳过、待实现均 0。[日志](../../.local/ARCH-ENERGY-013/rework1/final-modules.log) |
-| 反向对照 #45 | 在任务临时测试副本中，仅在编译 Vue 组件后的字符串中绕过目录共享。用 `node --test --test-name-pattern='initialization and retry share'` 运行该副本，按预期退出 1。测试观察到表计选项和指标定义各请求 2 次，分别违反只应发 1 次的断言。正式与候选生产文件均未改写。[日志](../../.local/ARCH-ENERGY-013/rework1/non-coalescing-control.log) |
+| 合并后全量 | `pnpm --config.verify-deps-before-run=ignore test:modules` 退出 0，137 通过，失败、取消、跳过、待实现均 0。日志（`../../.local/ARCH-ENERGY-013/rework1/final-modules.log`） |
+| 反向对照 #45 | 在任务临时测试副本中，仅在编译 Vue 组件后的字符串中绕过目录共享。用 `node --test --test-name-pattern='initialization and retry share'` 运行该副本，按预期退出 1。测试观察到表计选项和指标定义各请求 2 次，分别违反只应发 1 次的断言。正式与候选生产文件均未改写。日志（`../../.local/ARCH-ENERGY-013/rework1/non-coalescing-control.log`） |
 | 候选检查 | `git diff --check`、逐批应用与完整补丁复演、`node verify-cases.mjs`、`python3 verify-surfaces-rework1.py` 和相对链接核对均退出 0。1037 条非目标隔离路径仍与 012 逐字节一致，244 条正式前端生产及工具路径的摘要与原快照相同。文件核对脚本（`../../.local/ARCH-ENERGY-013/verify-surfaces-rework1.py`） |
 
 协调者接收上述 rework1 候选，供 fresh-context Verification 复验 F-013-01。隔离全量结果随候选交接，真实 dev 继续运行当前版本。
@@ -102,9 +102,9 @@ Human Owner 于 2026-12-11（Asia/Shanghai）批准只改测试，按两批实�
 
 ## 本机 dev 正式整合与采用记录（2026-12-11，Asia/Shanghai）
 
-Human Owner 在同一维护窗口明确批准 012 r2 rework2 和 013 r1 rework1 的本机 dev 采用。协调者在核对 3307 目标库、备份与迁移结果后执行正式整合和服务切换。[012 本机采用记录](../ARCH-ENERGY-012-multi-meter-energy-charts/tasks.md) · [采用校验摘要](../../.local/ARCH-ENERGY-012/adoption-dev-r2/adoption-verification.json)
+Human Owner 在同一维护窗口明确批准 012 r2 rework2 和 013 r1 rework1 的本机 dev 采用。协调者在核对 3307 目标库、备份与迁移结果后执行正式整合和服务切换。[012 本机采用记录](../ARCH-ENERGY-012-multi-meter-energy-charts/tasks.md) · 采用校验摘要（`../../.local/ARCH-ENERGY-012/adoption-dev-r2/adoption-verification.json`）
 
 - 013 r1 rework1 完整测试补丁 SHA-256 为 `59ff6dfe5ef90802dea4c1529165432afd25fc8a487de6fc5cd469e8685b754e`。批准的 3 份测试文件已合入正式工作树，后像全部匹配。与同期 012 补丁合计核对 30 个文件，`git diff --check` 通过，保留原有并行改动。013 补丁只含测试变更。
-- 正式前端目录执行 `pnpm --config.verify-deps-before-run=ignore test:modules`，退出 0。137 项全部通过，失败、取消、跳过和待实现各 0。8000 和 5190 已在原 Terminal 标签页恢复，本轮运行核验覆盖接口装配、代理及未登录访问。[正式前端测试日志](../../.local/ARCH-ENERGY-012/adoption-dev-r2/formal-frontend-tests.log) · [采用校验摘要](../../.local/ARCH-ENERGY-012/adoption-dev-r2/adoption-verification.json)
+- 正式前端目录执行 `pnpm --config.verify-deps-before-run=ignore test:modules`，退出 0。137 项全部通过，失败、取消、跳过和待实现各 0。8000 和 5190 已在原 Terminal 标签页恢复，本轮运行核验覆盖接口装配、代理及未登录访问。正式前端测试日志（`../../.local/ARCH-ENERGY-012/adoption-dev-r2/formal-frontend-tests.log`） · 采用校验摘要（`../../.local/ARCH-ENERGY-012/adoption-dev-r2/adoption-verification.json`）
 
 013 的获批测试已进入正式开发工作树。此记录补充随后发生的本机采用事实。隔离验收及先前记录的待采用状态留作历史。本轮未执行登录后验收或真实业务写入。

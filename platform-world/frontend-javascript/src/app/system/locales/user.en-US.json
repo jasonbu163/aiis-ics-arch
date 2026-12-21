@@ -19,6 +19,7 @@
   "passwordMismatch": "The two new passwords do not match",
   "passwordLength": "Length between 6 and 20 characters",
   "invalidEmail": "Please input a valid email",
+  "capabilitiesUnavailable": "Unable to confirm permissions. Restricted actions are hidden. Refresh the page to retry.",
   "profileLoadFailed": "Failed to load profile",
   "profileSaveSuccess": "Profile saved",
   "profileSaveFailed": "Failed to save profile",

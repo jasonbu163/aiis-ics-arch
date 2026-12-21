@@ -1,0 +1,36 @@
+{
+  "get": "/api/v1/integration/energy/consumption/metric-definitions?sourceKey=demo&meterId=m1&groupKey=power",
+  "response": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "definitions": [
+        {
+          "metricKey": "kwh",
+          "valueType": "number",
+          "quantityKey": "electricity",
+          "measurementMode": "interval",
+          "unit": "kWh"
+        }
+      ]
+    }
+  },
+  "post": "/api/v1/integration/energy/consumption/registered-samples",
+  "body": {
+    "sourceKey": "demo",
+    "target": "energy",
+    "observedAt": "2026-11-18T10:15:00+08:00",
+    "taskNo": "TEST-01",
+    "items": {
+      "power": {
+        "m1": {
+          "values": {
+            "kwh": 2.5
+          },
+          "intervalStartAt": "2026-11-18T10:00:00+08:00",
+          "intervalEndAt": "2026-11-18T10:15:00+08:00"
+        }
+      }
+    }
+  }
+}

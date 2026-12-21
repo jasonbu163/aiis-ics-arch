@@ -15,7 +15,7 @@ An administrator uses **Energy Management → Configuration → Write registrati
 | PATCH | `/energy/write-sources/{sourceKey}` | `name` and/or `enabled` |
 | DELETE | `/energy/write-sources/{sourceKey}` | Retires the key and preserves existing samples and receipts |
 
-Administrators separately configure meter metrics. Existing meter configuration and role-based meter reads continue to apply. No producer token or per-source meter assignment is required. The existing [Bearer v2 API](../equipment-observation-v2/README.md) retains its separate producer permissions.
+Administrators separately configure meter metrics. Existing meter configuration and role-based meter reads continue to apply. No producer token or per-source meter assignment is required.
 
 ## Send a batch
 

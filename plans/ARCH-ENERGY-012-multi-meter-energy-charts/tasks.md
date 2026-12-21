@@ -9,7 +9,7 @@ Acceptance Chain Reference: ../../.codex/workflows/development-lifecycle-workflo
 
 # ARCH-ENERGY-012 r2 Development
 
-> 终验清退后，未保留的临时材料以行内代码标注原路径，仅供追溯。
+> 本文中的 `.local/ARCH-ENERGY-*` 临时路径已退役，仅供追溯。正式验收证据见 [checklist.md](checklist.md)。数据库备份及校验材料单独存放于仓库外。
 
 ## 批准与实施范围
 
@@ -39,8 +39,8 @@ Human Owner 于 2026-12-11（Asia/Shanghai）批准 r2。[批准规格](spec.md)
 | --- | --- |
 | 前驱及头 | 写入前 `uv run --no-sync python -m alembic heads` 返回 `63ee9a7124d0 (head)`，退出 0。写入后同命令返回唯一 `e8c6b2a4d019 (head)`，退出 0。 |
 | 后端聚焦 | `uv run --no-sync python -m pytest -q -m no_db tests/test_energy_curve_groups.py tests/test_energy_sampling_groups.py tests/test_energy_public_reads.py tests/test_schema_maintenance.py`，15 passed，退出 0。日志（`../../.local/ARCH-ENERGY-012/backend-focused.log`） |
-| 专用 MySQL | `uv run --no-sync python -m pytest -q -x --tb=short tests_mysql/test_energy_curve_groups_mysql.py`，1 passed，退出 0。覆盖错库、异常结构、回填输入异常、证据缺失／冲突、升级与降级的 DDL 中断续跑、元数据锁等待、真实 revision 推进、空表、多表降级拒绝、并发 PATCH、无关后继后的 API 与样本／回执保留。[日志](../../.local/ARCH-ENERGY-012/mysql-final.log) · [测试证据目录](../../.local/ARCH-ENERGY-012/pytest-mysql-final/) |
-| 原版 v1 回归 | `uv run --no-sync python "$TASK_ROOT/predecessor-http-check.py"` 的隔离脚本通过真正的前驱应用 v1 HTTP 创建两组，包含有序多指标及停用组，同时建立一条样本。升级后用候选 v1 HTTP 读回相同响应，降级后再次用前驱应用 v1 HTTP 读回并核对样本。脚本及各子进程均退出 0。[命令及回读](../../.local/ARCH-ENERGY-012/predecessor-http.log) |
+| 专用 MySQL | `uv run --no-sync python -m pytest -q -x --tb=short tests_mysql/test_energy_curve_groups_mysql.py`，1 passed，退出 0。覆盖错库、异常结构、回填输入异常、证据缺失／冲突、升级与降级的 DDL 中断续跑、元数据锁等待、真实 revision 推进、空表、多表降级拒绝、并发 PATCH、无关后继后的 API 与样本／回执保留。日志（`../../.local/ARCH-ENERGY-012/mysql-final.log`） · 测试证据目录（`../../.local/ARCH-ENERGY-012/pytest-mysql-final/`） |
+| 原版 v1 回归 | `uv run --no-sync python "$TASK_ROOT/predecessor-http-check.py"` 的隔离脚本通过真正的前驱应用 v1 HTTP 创建两组，包含有序多指标及停用组，同时建立一条样本。升级后用候选 v1 HTTP 读回相同响应，降级后再次用前驱应用 v1 HTTP 读回并核对样本。脚本及各子进程均退出 0。命令及回读（`../../.local/ARCH-ENERGY-012/predecessor-http.log`） |
 | 前端聚焦及共享过程图 | `pnpm --config.verify-deps-before-run=ignore exec node --test tests/module-registry/energy-curve-groups.test.mjs`，4 passed，退出 0。通过 `--test-name-pattern='actual ECharts time axis'` 单独运行 `equipment-observation-columns.test.mjs` 的共享 ECharts 时间轴用例，1 passed，退出 0。聚焦（`../../.local/ARCH-ENERGY-012/frontend-focused.log`） · 过程图绘图回归（`../../.local/ARCH-ENERGY-012/frontend-process-regression.log`） |
 | 正式入口构建 | `VITE_SUPERVISOR_PAGE_ACCESS_JSON='[]' VITE_OPERATOR_PAGE_ACCESS_JSON='[]' VITE_VIEWER_PAGE_ACCESS_JSON='[]' VITE_PROXY_TARGET=http://127.0.0.1:55374 pnpm --config.verify-deps-before-run=ignore build`，模块合同 34 路由通过，生产构建退出 0。Vite 保留现有大 chunk 告警。日志（`../../.local/ARCH-ENERGY-012/build.log`） |
 | 双语 | Node 断言两个能耗 locale 的完整键树一致，统计页新增静态文案键可解析，退出 0。Chrome 切换中文和平板暗色后核对卡片标题、状态及图例。 |
@@ -50,7 +50,7 @@ Human Owner 于 2026-12-11（Asia/Shanghai）批准 r2。[批准规格](spec.md)
 
 ### 前端全量回归限制
 
-`pnpm --config.verify-deps-before-run=ignore test:modules` 在候选退出 1，123 passed、14 failed，基线同命令退出 1，132 passed、3 failed。候选日志（`../../.local/ARCH-ENERGY-012/frontend-tests.log`） · [基线日志](../../.local/ARCH-ENERGY-012/frontend-baseline.log)
+`pnpm --config.verify-deps-before-run=ignore test:modules` 在候选退出 1，123 passed、14 failed，基线同命令退出 1，132 passed、3 failed。候选日志（`../../.local/ARCH-ENERGY-012/frontend-tests.log`） · 基线日志（`../../.local/ARCH-ENERGY-012/frontend-baseline.log`）
 
 - 3 项能耗价格测试在隔离基线与候选均失败。用例检查历史查询与复位、部分录价与备注／时钟、空单位及已填单位的名称显示。对应价格源码属于基线已有改动。
 - 1 项 `energy-sampling-groups.test.mjs` 断言曲线组原顶层表计比较表达式，r2 改为在当前采样组按逐条绑定判断旧表计。该用例属于已退出的源码断言。
@@ -95,18 +95,18 @@ rework2 仅改动统计页 `consumption.vue`。在页面内共享尚未完成的
 
 | 项目 | rework2 证据 |
 | --- | --- |
-| 完整候选 | 隔离工作树 `.local/ARCH-ENERGY-012/dev/`，基线 `4c143632653e67f9d3d866752229c700bc287a81`；[完整补丁](../../.local/ARCH-ENERGY-012/candidate-r2-rework2.patch) SHA-256 `4cca832b89ec970adbe8757002c94bae6a0154da091c1a3064f76e3f106763ca`；[前后像清单](../../.local/ARCH-ENERGY-012/candidate-r2-rework2-manifest.json) SHA-256 `92b0d369decfb514cfef3e4b04e32a7e22efb77adbb40973cc05f4538e262c4d`。 |
+| 完整候选 | 隔离工作树 `.local/ARCH-ENERGY-012/dev/`，基线 `4c143632653e67f9d3d866752229c700bc287a81`；完整补丁（`../../.local/ARCH-ENERGY-012/candidate-r2-rework2.patch`） SHA-256 `4cca832b89ec970adbe8757002c94bae6a0154da091c1a3064f76e3f106763ca`；前后像清单（`../../.local/ARCH-ENERGY-012/candidate-r2-rework2-manifest.json`） SHA-256 `92b0d369decfb514cfef3e4b04e32a7e22efb77adbb40973cc05f4538e262c4d`。 |
 | QA2 → rework2 差异 | 27 个路径和正式前像一致，只有统计页后像从 `cdfcfa2059f81838c88376c16a9f227cb40dba82d8b1c7f4369b47a9485b8adf` 更新为 `e7717138e22dbe2f9ab79fd3e7982cf12896c716873b8b718576b0d06a7ca8c3`。QA2 的 补丁（`../../.local/ARCH-ENERGY-012/qa2-handoff/candidate-r2-rework1.patch`）、清单（`../../.local/ARCH-ENERGY-012/qa2-handoff/candidate-r2-rework1-manifest.json`）、交接快照（`../../.local/ARCH-ENERGY-012/qa2-handoff/tasks.snapshot.md`） 单独保留。 |
-| Chrome #45 | `node rework2/catalog-retry.mjs` 退出 0。目录首次挂起时配置列表报错，单击重试后配置列表请求 2 次，表计选项及指标定义各请求 1 次。释放原目录请求后出现 1 次最近表计查询、1 次样本请求、1 张卡，搜索可用且无目录错误。脚本（`../../.local/ARCH-ENERGY-012/rework2/catalog-retry.mjs`） · [日志](../../.local/ARCH-ENERGY-012/rework2/catalog-retry.log) |
-| Chrome #46 与乱序 | `node qa/retry-probe.mjs`、`node rework1/retry-regression.mjs` 对此次构建均退出 0。首个目录请求已失败时，重试仍发起第 2 次请求。配置列表保持挂起时有 1 张图，之后过期样本和配置响应不覆盖当前手动模式、表计或授权列表。[原探针日志](../../.local/ARCH-ENERGY-012/rework2/qa-retry-probe.log) · [乱序日志](../../.local/ARCH-ENERGY-012/rework2/retry-regression.log) |
-| 目录授权竞态 | `node rework2/catalog-authorization.cjs` 退出 0。以候选 Vue 组件模拟权限变化，确认旧目录被新的请求替代，旧结果未提交且不会清除新在途请求，后续重试复用新请求，最终只显示新授权表计。脚本（`../../.local/ARCH-ENERGY-012/rework2/catalog-authorization.cjs`） · [日志](../../.local/ARCH-ENERGY-012/rework2/catalog-authorization.log) |
-| 主浏览器回归 | `node rework2/browser-check.mjs`、`node rework2/browser-points-check.mjs`、`node rework2/browser-refresh-check.mjs` 均退出 0。覆盖五图与双水表、中文暗色平板、权限失败后的刷新、单卡重试、七表 12 次分页与 5 次汇总且并行峰值为 4、115 个绘图读数、非法时间、五秒刷新与批次无重叠。[主回归](../../.local/ARCH-ENERGY-012/rework2/browser.log) · [绘图](../../.local/ARCH-ENERGY-012/rework2/points.log) · [刷新](../../.local/ARCH-ENERGY-012/rework2/refresh.log) |
-| 构建与交付核对 | 沿用 QA2 的合成页面权限和 `pnpm --config.verify-deps-before-run=ignore build`，34 条模块路由合同通过且退出 0。`git diff --cached --check` 和 `python3 verify-candidate-rework2.py` 退出 0，含 27 条前后像、文档链接、正式树正向与候选反向补丁检查。[构建日志](../../.local/ARCH-ENERGY-012/rework2/build.log) · 核对脚本（`../../.local/ARCH-ENERGY-012/verify-candidate-rework2.py`） |
-| 测试结果 | `node --test` 聚焦能耗 4 passed、过程图 1 passed，均退出 0。全量模块测试退出 1，123 passed、14 failed，失败名称与 QA2 一致。旧测试文件按本次范围保留。[聚焦](../../.local/ARCH-ENERGY-012/rework2/frontend-focused.log) · [过程图](../../.local/ARCH-ENERGY-012/rework2/frontend-process.log) · [全量](../../.local/ARCH-ENERGY-012/rework2/frontend-modules.log) |
+| Chrome #45 | `node rework2/catalog-retry.mjs` 退出 0。目录首次挂起时配置列表报错，单击重试后配置列表请求 2 次，表计选项及指标定义各请求 1 次。释放原目录请求后出现 1 次最近表计查询、1 次样本请求、1 张卡，搜索可用且无目录错误。脚本（`../../.local/ARCH-ENERGY-012/rework2/catalog-retry.mjs`） · 日志（`../../.local/ARCH-ENERGY-012/rework2/catalog-retry.log`） |
+| Chrome #46 与乱序 | `node qa/retry-probe.mjs`、`node rework1/retry-regression.mjs` 对此次构建均退出 0。首个目录请求已失败时，重试仍发起第 2 次请求。配置列表保持挂起时有 1 张图，之后过期样本和配置响应不覆盖当前手动模式、表计或授权列表。原探针日志（`../../.local/ARCH-ENERGY-012/rework2/qa-retry-probe.log`） · 乱序日志（`../../.local/ARCH-ENERGY-012/rework2/retry-regression.log`） |
+| 目录授权竞态 | `node rework2/catalog-authorization.cjs` 退出 0。以候选 Vue 组件模拟权限变化，确认旧目录被新的请求替代，旧结果未提交且不会清除新在途请求，后续重试复用新请求，最终只显示新授权表计。脚本（`../../.local/ARCH-ENERGY-012/rework2/catalog-authorization.cjs`） · 日志（`../../.local/ARCH-ENERGY-012/rework2/catalog-authorization.log`） |
+| 主浏览器回归 | `node rework2/browser-check.mjs`、`node rework2/browser-points-check.mjs`、`node rework2/browser-refresh-check.mjs` 均退出 0。覆盖五图与双水表、中文暗色平板、权限失败后的刷新、单卡重试、七表 12 次分页与 5 次汇总且并行峰值为 4、115 个绘图读数、非法时间、五秒刷新与批次无重叠。主回归（`../../.local/ARCH-ENERGY-012/rework2/browser.log`） · 绘图（`../../.local/ARCH-ENERGY-012/rework2/points.log`） · 刷新（`../../.local/ARCH-ENERGY-012/rework2/refresh.log`） |
+| 构建与交付核对 | 沿用 QA2 的合成页面权限和 `pnpm --config.verify-deps-before-run=ignore build`，34 条模块路由合同通过且退出 0。`git diff --cached --check` 和 `python3 verify-candidate-rework2.py` 退出 0，含 27 条前后像、文档链接、正式树正向与候选反向补丁检查。构建日志（`../../.local/ARCH-ENERGY-012/rework2/build.log`） · 核对脚本（`../../.local/ARCH-ENERGY-012/verify-candidate-rework2.py`） |
+| 测试结果 | `node --test` 聚焦能耗 4 passed、过程图 1 passed，均退出 0。全量模块测试退出 1，123 passed、14 failed，失败名称与 QA2 一致。旧测试文件按本次范围保留。聚焦（`../../.local/ARCH-ENERGY-012/rework2/frontend-focused.log`） · 过程图（`../../.local/ARCH-ENERGY-012/rework2/frontend-process.log`） · 全量（`../../.local/ARCH-ENERGY-012/rework2/frontend-modules.log`） |
 
 ### 旧测试收尾建议
 
-- 将 #24、#41–50 的现有业务断言迁至 r2 的配置控件和统计入口。保留采样组停用规则、上海时间校验、最近可读表、零值、轮询、离页及乱序保护等断言。#45 要保留「复用在途目录」与「新配置列表重取」两个断言，#46 要保留「已失败目录必须重新请求」及「无需等待配置列表」两个断言。对照此次 Chrome 探针和现有 [行为审计](../../.local/ARCH-ENERGY-012/rework2/remaining-tests-audit.log) 收敛测试入口。现有正式 #45 测试仍报旧内部方法 `state.retry` 不存在。
+- 将 #24、#41–50 的现有业务断言迁至 r2 的配置控件和统计入口。保留采样组停用规则、上海时间校验、最近可读表、零值、轮询、离页及乱序保护等断言。#45 要保留「复用在途目录」与「新配置列表重取」两个断言，#46 要保留「已失败目录必须重新请求」及「无需等待配置列表」两个断言。对照此次 Chrome 探针和现有 行为审计（`../../.local/ARCH-ENERGY-012/rework2/remaining-tests-audit.log`） 收敛测试入口。现有正式 #45 测试仍报旧内部方法 `state.retry` 不存在。
 - 3 项价格页失败（#92、#94、#99）在初始基线已出现，单列价格页测试任务。迁移曲线相关用例后再跑前端全量，价格用例按各自的界面合同核对。
 
 ### rework2 Developer handoff
@@ -129,10 +129,10 @@ Human Owner 明确批准下列本机采用操作。协调者执行，Development
 
 > 批准本机 dev 采用 012 r2 rework2 和 013 r1 rework1。先核对 3307 目标库及前驱并备份，验证回填后再删列，随后整合补丁并切换 8000、5190。关键检查不符时停止。
 
-- 在 `127.0.0.1:3307` 核对 MySQL 8.4.6、目标库身份和精确前驱 `63ee9a7124d0`。首次备份使用的 9.3 客户端依赖目标库未提供的 `INFORMATION_SCHEMA.LIBRARIES`，备份失败。切换到容器内匹配版本的客户端后，生成并校验了完整压缩备份，备份留存在任务私有目录。备份校验完成前未执行迁移。原 8000 和 5190 进程已正常停止，迁移前确认目标库经 TCP 的会话数为 0。[备份完整性记录](../../.local/ARCH-ENERGY-012/adoption-dev-r2/backup-integrity.json)
-- 执行已批准的 Alembic 后继 `e8c6b2a4d019`。核对备份记录与表结构前像后，迁移先逐条核验回填的 `series.meterId`，再删除旧 `meter_id` 列和其索引。迁移后复核一条存量曲线组的全部绑定，8 张受保护的能耗表数据摘要一致。[迁移日志](../../.local/ARCH-ENERGY-012/adoption-dev-r2/migration.log) · [采用校验摘要](../../.local/ARCH-ENERGY-012/adoption-dev-r2/adoption-verification.json)
+- 在 `127.0.0.1:3307` 核对 MySQL 8.4.6、目标库身份和精确前驱 `63ee9a7124d0`。首次备份使用的 9.3 客户端依赖目标库未提供的 `INFORMATION_SCHEMA.LIBRARIES`，备份失败。切换到容器内匹配版本的客户端后，生成并校验了完整压缩备份，备份留存在任务私有目录。备份校验完成前未执行迁移。原 8000 和 5190 进程已正常停止，迁移前确认目标库经 TCP 的会话数为 0。备份完整性记录（`../../.local/ARCH-ENERGY-012/adoption-dev-r2/backup-integrity.json`）
+- 执行已批准的 Alembic 后继 `e8c6b2a4d019`。核对备份记录与表结构前像后，迁移先逐条核验回填的 `series.meterId`，再删除旧 `meter_id` 列和其索引。迁移后复核一条存量曲线组的全部绑定，8 张受保护的能耗表数据摘要一致。迁移日志（`../../.local/ARCH-ENERGY-012/adoption-dev-r2/migration.log`） · 采用校验摘要（`../../.local/ARCH-ENERGY-012/adoption-dev-r2/adoption-verification.json`）
 - 将 012 r2 rework2 补丁 `4cca832b89ec970adbe8757002c94bae6a0154da091c1a3064f76e3f106763ca` 与 013 r1 rework1 补丁 `59ff6dfe5ef90802dea4c1529165432afd25fc8a487de6fc5cd469e8685b754e` 合入正式工作树。两份补丁共 30 个文件的后像全部匹配，`git diff --check` 通过，保留原有并行改动。整合以工作树变更记录。
-- 后端在原 Terminal 标签页 `ttys000` 恢复 8000，前端在 `ttys001` 恢复 5190。8000 的运行时 OpenAPI 有 8 个相关 v1/v2 操作，两版曲线读取在未登录时均返回 401，5190 实际代理也返回 401。5190 上的已整合前端源码与统计概览入口返回 HTTP 200。正式工作树前端模块测试 137 项通过，失败、取消、跳过和待实现各 0。[采用校验摘要](../../.local/ARCH-ENERGY-012/adoption-dev-r2/adoption-verification.json) · [正式前端测试](../../.local/ARCH-ENERGY-012/adoption-dev-r2/formal-frontend-tests.log)
+- 后端在原 Terminal 标签页 `ttys000` 恢复 8000，前端在 `ttys001` 恢复 5190。8000 的运行时 OpenAPI 有 8 个相关 v1/v2 操作，两版曲线读取在未登录时均返回 401，5190 实际代理也返回 401。5190 上的已整合前端源码与统计概览入口返回 HTTP 200。正式工作树前端模块测试 137 项通过，失败、取消、跳过和待实现各 0。采用校验摘要（`../../.local/ARCH-ENERGY-012/adoption-dev-r2/adoption-verification.json`） · 正式前端测试（`../../.local/ARCH-ENERGY-012/adoption-dev-r2/formal-frontend-tests.log`）
 
 本机 dev 已采用上述精确补丁和迁移版本。本轮运行核验覆盖接口装配、未登录鉴权、代理及页面加载。未执行真实业务写入、创建五图配置或登录后验收。此前隔离验收及当时的待采用记录继续留作历史证据。
 

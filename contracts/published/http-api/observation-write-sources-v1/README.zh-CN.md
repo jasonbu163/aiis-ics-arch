@@ -1,8 +1,26 @@
 # 观测写入登记与最新值
 
-[English](README.md) · [OpenAPI](openapi.json) · [合成向量](vectors.json) · [使用说明](../../../../docs/equipment-status-process-monitoring-guide.zh-CN.md#写入登记来源)
+[OpenAPI](openapi-be016-r1.json) · [合成查询与写入](example-be016-r1.json) · [历史快照](openapi-pw-api-r2.json)
 
-使用接口前配置数据库目标和仓库外私有 profile。profile 必须匹配 MySQL 8.4 的服务标识、库名与 revision `e9f3b5d7c021`，并通过 `OBSERVATION_ENABLED=true` 和 `OBSERVATION_PROFILE_FILE` 启用。登记来源无需在 profile 中配置设备或生产者，`devices` 和 `producers` 可为空数组。[原 v2 机器接口](../equipment-observation-v2/README.zh-CN.md) 保留 Bearer、授权范围和原回执语义。
+## 查询可写指标
+
+`GET /api/v1/integration/observations/metric-definitions?sourceKey=demo&target=history`
+
+仅限受控内网，无需 Token。示例参数均必填。`sourceKey` 可复制，仅检查本域登记启用状态。同域来源在相同筛选下看到相同定义。附带凭据不改变结果。
+
+`target` 为 latest 或 history。只返回启用组中归属该组且对应目标绑定已启用的指标，按 `groupKey`、`metricKey` 排序，类型为 number、boolean 或 string。无需设备编号。
+
+成功读取 `data.definitions`，无匹配返回空数组，单位可为 null。写入重新校验。参数缺失、重复、未知或非法返回 422，来源未知、已删除或停用返回 403，服务不可用返回 503。
+
+**旧机器接口已退役。** 停止原有投递，核清未确认回执，分别登记观测与能耗来源，刷新 SMA 或第三方目录，按新合同重新组包。旧事件不自动转换，不要跨合同重放。保留已有数据和回执。
+
+## 登记与上报
+
+GET `/api/v1/integration/observations/latest/by-taskno/{taskNo}`。使用路径任务号，重复传查询参数 `taskNo` 返回 422。其他参数、访问范围与原查询一致。
+
+[English](README.md) · [旧版 OpenAPI](openapi.json) · [合成向量](vectors.json) · [使用说明](../../../../docs/equipment-status-process-monitoring-guide.zh-CN.md#写入登记来源)
+
+启用 `OBSERVATION_ENABLED=true`，用 `OBSERVATION_PROFILE_FILE` 指向仓库外私有配置。登记上报允许 `devices` 和 `producers` 为空数组。
 
 `sourceKey` 是大小写敏感的来源标识，可使用 1–64 个 ASCII 字母、数字、下划线、点或连字符。每个发送系统应使用稳定的标识。它可以被复制，不能证明身份；无需 token 的路由应部署在访问已受控的内网。
 

@@ -1,0 +1,5 @@
+# 与 compose.yml 合用，仅启动 backend，显式限制监听接口。
+services:
+  backend:
+    ports:
+      - "${PW_BACKEND_IP:?Set PW_BACKEND_IP}:${PW_BACKEND_PORT:?Set PW_BACKEND_PORT}:8000"

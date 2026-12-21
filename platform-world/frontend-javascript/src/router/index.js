@@ -27,10 +27,21 @@ const routes = [
 
 const router = createRouter({ history: createWebHistory(), routes })
 
-router.beforeEach((to, from, next) => {
+router.beforeEach(async (to, from, next) => {
   if (to.name === 'Login') return next()
   const access = useUserStore()
   if (!access.isLoggedIn) return next('/login')
+  if (!from.matched.length) {
+    try {
+      await access.refreshSession()
+    } catch (error) {
+      if (error.response?.status === 401 || error.code === 401) {
+        access.clearSession()
+        return next('/login')
+      }
+      // 临时网络故障保留原页面入口，未确认能力时隐藏受控操作。
+    }
+  }
   // 必须匹配活动 Registry；未知/已删除 URL 和残留 pageId grant 均不能重建页面。
   const matched = to.matched.at(-1)
   const canonical = matched?.aliasOf || matched

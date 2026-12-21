@@ -14,10 +14,9 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app.equipment_observation.api import routes
-from app.equipment_observation.profile import authenticate
 from app.equipment_observation.models import CardConfig, CurveGroup, EnergyMetric, EnergyReceipt, EnergySample, HistorySample, LatestSnapshot, MetricConfig, MetricGroup, Receipt, SlotBinding, WriteSource
 from app.equipment_observation.services import (energy_meters, energy_registered_ingest, energy_write_sources,
-                                               ingest_v2, reads, registered_ingest, write_sources)
+                                               async_metric_definitions, reads, registered_ingest, write_sources)
 from core.deps import get_current_user
 from database import get_db
 
@@ -91,12 +90,11 @@ def app_and_db(monkeypatch):
                'meterReadScopes':{'admin':['meter1','meter2']}}
     async def now(db, target): return datetime(2026,11,17,12,30)
     async def business_now(db): return datetime(2026,11,17,12,30,0,123456)
-    for module in (ingest_v2, reads, registered_ingest, write_sources, routes, energy_registered_ingest, energy_write_sources, energy_meters):
+    for module in (reads, registered_ingest, write_sources, routes, energy_registered_ingest, energy_write_sources, energy_meters):
         monkeypatch.setattr(module, 'current_clock', business_now)
-    for module in (energy_meters, routes, ingest_v2, energy_registered_ingest):
+    for module in (energy_meters, routes, async_metric_definitions, energy_registered_ingest):
         monkeypatch.setattr(module, 'verify_energy_target', now)
     monkeypatch.setattr(routes, 'get_profile', lambda: profile)
-    monkeypatch.setattr(routes, 'authenticate', lambda _profile, _header: producer)
     app = FastAPI()
     app.include_router(routes.router, prefix='/api/v1')
     app.dependency_overrides[get_db] = lambda: AsyncSQLite(session)
@@ -140,6 +138,8 @@ async def test_registered_observation_ignores_revision_and_keeps_business_contra
             assert changed.status_code == 409
             observed = await client.get(get_path, params={'sourceKey': 'Fixture', 'target': target, 'taskNo': '0123'})
             assert observed.status_code == 200
+            by_task = await client.get(get_path + '/by-taskno/0123', params={'sourceKey': 'Fixture', 'target': target})
+            assert by_task.json() == observed.json()
             assert observed.json()['data']['items'] == payload['items']
             assert observed.json()['data']['observedAt'] == '2026-11-17T12:00:00.123456+08:00'
             assert session.execute(select(model)).scalar_one().created_at == datetime(2026, 11, 17, 12, 30, 0, 123456)
@@ -179,95 +179,24 @@ async def test_database_error_routing_uses_template_not_group_key(app_and_db, mo
         assert failed.json()['errorCode'] == 'equipment_observation.not_ready'
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize('kind', ['sma', 'external', 'other'])
-async def test_discovery_and_two_paths_use_admin_groups_without_legacy_settings(app_and_db, kind):
-    app, session, profile, producer = app_and_db
-    producer['kind'] = kind
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1',
-                                 headers={'Authorization':'Bearer fixture'}) as client:
-        found = await client.get('/integration/metric-definitions', params={'equipmentId':'line'})
-        assert found.status_code == 200
-        groups = {g['groupKey']:g['metrics'] for g in found.json()['data']['groups']}
-        assert {'production','heatZone1','washTank1','driveRoll1'} == set(groups)
-        assert groups['washTank1'] == [] and groups['heatZone1'][0]['historyEnabled'] is True
-        latest = await client.post('/integration/equipment/latest-snapshots', json=document())
-        history = await client.post('/integration/monitor/history-samples', json=document())
-        assert latest.status_code == history.status_code == 200
-        assert latest.json()['data']['outcome'] == history.json()['data']['outcome'] == 'stored'
-        assert {item['metricKey'] for item in history.json()['data']['skipped']} == {'coil','ready'}
-        one = session.execute(select(LatestSnapshot)).scalar_one()
-        historical = session.execute(select(HistorySample)).scalar_one()
-        assert one.local_values == {'production':{'01':''}, 'heatZone1':{'01':0}, 'driveRoll1':{'01':False}}
-        assert historical.local_values == {'heatZone1':{'07':0}}
-        assert (await client.post('/integration/equipment/latest-snapshots', json=document())).json()['data'] == latest.json()['data']
-        changed = document(); changed['data']['groups'].pop('washTank1')
-        assert (await client.post('/integration/equipment/latest-snapshots', json=changed)).status_code == 409
-        cards = await client.get('/equipment/latest-cards', params={'equipmentId':'line','pageKey':'temperature'})
-        assert cards.status_code == 200 and cards.json()['data']['cards'][0]['items'][0]['value'] == 0
-        assert cards.json()['data']['taskNo'] == '000042'
-        unknown = document('unknown'); unknown['data']['groups']['notRegistered'] = {}
-        assert (await client.post('/integration/equipment/latest-snapshots', json=unknown)).status_code == 422
-        assert session.execute(select(Receipt).where(Receipt.event_id=='unknown')).scalar_one_or_none() is None
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize('kind', ['sma', 'external', 'other'])
-@pytest.mark.parametrize('target,path,model', [
-    ('latest', '/integration/equipment/latest-snapshots', LatestSnapshot),
-    ('history', '/integration/monitor/history-samples', HistorySample),
-])
-async def test_receipt_replay_requires_current_group_and_metric_authority(app_and_db, monkeypatch, target, path, model, kind):
-    app, session, profile, producer = app_and_db
-    producer.update(tokenSha256=hashlib.sha256(b'fixture').hexdigest(), enabled=True, kind=kind)
-    monkeypatch.setattr(routes, 'authenticate', authenticate)
-    original_grants = [dict(grant) for grant in producer['grants']]
-    body = document('permission-replay')
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1',
-                                 headers={'Authorization':'Bearer fixture'}) as client:
-        first = await client.post(path, json=body)
-        assert first.status_code == 200
-        assert (await client.post(path, json=body)).json() == first.json()
-        changed = document('permission-replay')
-        changed['data']['groups']['heatZone1']['actual'] = 1
-        assert (await client.post(path, json=changed)).status_code == 409
-        original_rows = len(session.execute(select(model)).scalars().all())
-        original_receipts = len(session.execute(select(Receipt)).scalars().all())
-        producer['grants'] = [grant for grant in original_grants if grant['groupKey'] != 'production']
-        assert (await client.post(path, json=body)).status_code == 403
-        producer['grants'] = [dict(grant, metricKeys=[]) if grant['target'] == target and grant['groupKey'] == 'heatZone1'
-                              else dict(grant) for grant in original_grants]
-        assert (await client.post(path, json=body)).status_code == 403
-        producer['grants'] = original_grants
-        producer['enabled'] = False
-        assert (await client.post(path, json=body)).status_code == 403
-        producer['enabled'] = True
-        assert (await client.post(path, json=body)).json() == first.json()
-        assert len(session.execute(select(model)).scalars().all()) == original_rows
-        assert len(session.execute(select(Receipt)).scalars().all()) == original_receipts
-        if target == 'history':
-            producer['grants'] = [grant for grant in original_grants
-                                  if grant['target'] == 'history' and grant['groupKey'] == 'heatZone1']
-            permitted_body = document('permission-narrow-new')
-            permitted_body['data']['groups'] = {'heatZone1': {'actual': 0}}
-            assert (await client.post(path, json=permitted_body)).status_code == 200
-            assert len(session.execute(select(model)).scalars().all()) == original_rows + 1
-
-
-@pytest.mark.asyncio
-async def test_latest_replay_requires_current_authority_for_the_full_replacement_scope(app_and_db):
-    app, session, profile, producer = app_and_db
-    profile['producers']['other'] = {'producerId':'other', 'grants':[
-        {'equipmentId':'line', 'groupKey':'production', 'target':'latest', 'metricKeys':['coil']}]}
-    body = document('permission-sparse')
-    body['data']['groups'] = {'heatZone1': {'actual': 0}}
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1',
-                                 headers={'Authorization':'Bearer fixture'}) as client:
-        first = await client.post('/integration/equipment/latest-snapshots', json=body)
-        assert first.status_code == 200
-        producer['grants'] = [grant for grant in producer['grants'] if grant['groupKey'] != 'production']
-        assert (await client.post('/integration/equipment/latest-snapshots', json=body)).status_code == 403
-        assert len(session.execute(select(Receipt)).scalars().all()) == 1
+def historical_sample(session, target, body):
+    """直接构造已入库的机器 v2 样本，继续验证授权读取和曲线。"""
+    event, data = body['eventId'], body['data']
+    stamp = datetime.fromisoformat(data['observedAt']).replace(tzinfo=None)
+    receipt = Receipt(target=target, producer_id='writer', event_id=event, request_digest=bytes(32),
+                      outcome='stored', processed_at=stamp, contract_version='aiis.metric-ingest/v2', result_version='r10')
+    session.add(receipt)
+    session.flush()
+    model = LatestSnapshot if target == 'latest' else HistorySample
+    slot = '01' if target == 'latest' else '07'
+    values = {'heatZone1': {slot: data['groups']['heatZone1']['actual']}} if data['groups'] else {}
+    row = model(equipment_id=data['equipmentId'], task_no=data['taskNo'], observed_at=stamp, quality='good',
+                source_sample_key=hashlib.sha256(json.dumps(['writer', event], separators=(',', ':')).encode()).digest(),
+                ingest_receipt_id=receipt.id, local_values=values, created_at=stamp, updated_at=stamp)
+    session.add(row)
+    session.flush()
+    receipt.result_record_id = row.id
+    session.commit()
 
 
 @pytest.mark.asyncio
@@ -298,7 +227,7 @@ async def test_missing_history_events_make_real_breaks_and_late_samples_keep_obs
         t0 = document('t0','2026-11-17T12:00:00+08:00')
         t1 = document('t1','2026-11-17T12:00:01+08:00'); t1['data']['groups'] = {}
         for body in (t2,t0,t1):
-            assert (await client.post('/integration/monitor/history-samples', json=body)).status_code == 200
+            historical_sample(session, "history", body)
         older = session.execute(select(HistorySample).where(HistorySample.observed_at == datetime(2026,11,17,12,0,0))).scalar_one()
         changed = await client.patch(f'/monitor/admin/history-samples/{older.id}', json={'remark':'late management change'})
         assert changed.status_code == 200, changed.text
@@ -317,53 +246,23 @@ async def test_missing_history_events_make_real_breaks_and_late_samples_keep_obs
 
 
 @pytest.mark.asyncio
-async def test_bundle_stale_same_time_conflict_and_empty_replacement(app_and_db):
-    app, session, profile, producer = app_and_db
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1',
-                                 headers={'Authorization':'Bearer fixture'}) as client:
-        assert (await client.post('/integration/equipment/latest-snapshots', json=document())).status_code == 200
-        old = document('old','2026-11-17T11:59:00+08:00')
-        stale = await client.post('/integration/equipment/latest-snapshots', json=old)
-        assert stale.status_code == 200 and stale.json()['data']['outcome'] == 'stale'
-        same = document('conflict'); same['data']['groups']['heatZone1']['actual'] = 42
-        assert (await client.post('/integration/equipment/latest-snapshots', json=same)).status_code == 409
-        assert session.execute(select(Receipt).where(Receipt.event_id=='conflict')).scalar_one_or_none() is None
-        empty = document('empty','2026-11-17T12:00:01+08:00'); empty['data']['groups'] = {}
-        result = await client.post('/integration/equipment/latest-snapshots', json=empty)
-        assert result.status_code == 200 and session.execute(select(LatestSnapshot)).scalar_one().local_values == {}
-
-
-@pytest.mark.asyncio
 async def test_two_distinct_history_events_at_the_same_instant_are_retained(app_and_db):
     app, session, profile, producer = app_and_db
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1',
                                  headers={'Authorization':'Bearer fixture'}) as client:
         first, second = document('a'), document('b')
         second['data']['groups']['heatZone1']['actual'] = 12
-        assert (await client.post('/integration/monitor/history-samples', json=first)).status_code == 200
-        assert (await client.post('/integration/monitor/history-samples', json=second)).status_code == 200
+        historical_sample(session, "history", first)
+        historical_sample(session, "history", second)
         rows = session.execute(select(HistorySample)).scalars().all()
         assert len(rows) == 2 and rows[0].observed_at == rows[1].observed_at and rows[0].id != rows[1].id
 
 
 @pytest.mark.asyncio
-async def test_no_enabled_history_returns_idempotent_receipt_without_row(app_and_db):
-    app, session, profile, producer = app_and_db
-    binding = session.get(SlotBinding, ('history','heatZone1',7)); binding.enabled = False; session.commit()
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1',
-                                 headers={'Authorization':'Bearer fixture'}) as client:
-        first = await client.post('/integration/monitor/history-samples', json=document())
-        assert first.status_code == 200 and first.json()['data']['outcome'] == 'no_history_metrics'
-        assert (await client.post('/integration/monitor/history-samples', json=document())).json() == first.json()
-        assert session.execute(select(HistorySample)).scalars().all() == []
-
-
-@pytest.mark.asyncio
-async def test_v1_receipt_is_never_replayed_and_scope_still_applies(app_and_db, monkeypatch):
+async def test_retired_route_never_replays_v1_receipt(app_and_db):
     app, session, profile, producer = app_and_db
     producer["enabled"] = True
     producer["tokenSha256"] = hashlib.sha256(b"fixture").hexdigest()
-    monkeypatch.setattr(routes, "authenticate", authenticate)
     old = {'contractVersion': 'aiis.metric-ingest/v1', 'eventId': 'historical-event',
            'data': {'equipmentId': 'line', 'groupKey': 'heatZone1',
                     'sampledAt': '2026-11-17T12:00:00+08:00', 'values': {'actual': 0}}}
@@ -373,36 +272,10 @@ async def test_v1_receipt_is_never_replayed_and_scope_still_applies(app_and_db, 
     session.commit()
     path = '/integration/equipment/latest-snapshots'
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1') as client:
-        assert (await client.post(path, json=old)).status_code == 401
-        headers = {'Authorization': 'Bearer fixture'}
-        response = await client.post(path, headers=headers, json=old)
-        assert response.status_code == 409
-        assert response.json()['errorCode'] == 'equipment_observation.contract_version'
-        assert response.json()['data'] is None
-        assert session.execute(select(LatestSnapshot)).scalars().all() == []
-        assert len(session.execute(select(Receipt)).scalars().all()) == 1
-        for grant in producer['grants']:
-            if grant['groupKey'] == 'heatZone1':
-                grant['metricKeys'] = []
-        assert (await client.post(path, headers=headers, json=old)).status_code == 403
-
-
-@pytest.mark.asyncio
-async def test_replacement_cannot_clear_another_writers_group(app_and_db, monkeypatch):
-    app, session, profile, producer = app_and_db
-    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1',
-                                 headers={'Authorization':'Bearer fixture'}) as client:
-        assert (await client.post('/integration/equipment/latest-snapshots', json=document())).status_code == 200
-        limited = {'producerId':'limited','kind':'other','grants':[{'equipmentId':'line','groupKey':'heatZone1',
-                   'target':'latest','metricKeys':['actual']}]}
-        profile['producers']['limited'] = limited
-        monkeypatch.setattr(routes, 'authenticate', lambda _profile, _header: limited)
-        limited_doc = document('narrow','2026-11-17T12:00:03+08:00'); limited_doc['data']['groups'] = {'heatZone1':{'actual':3}}
-        result = await client.post('/integration/equipment/latest-snapshots', json=limited_doc)
-        assert result.status_code == 403
-        assert session.execute(select(Receipt).where(Receipt.event_id=='narrow')).scalar_one_or_none() is None
-        row = session.execute(select(LatestSnapshot)).scalar_one()
-        assert row.local_values['production']['01'] == '' and row.local_values['driveRoll1']['01'] is False
+        for headers in ({}, {"Authorization": "Bearer fixture"}):
+            assert (await client.post(path, headers=headers, json=old)).status_code == 404
+        assert session.query(LatestSnapshot).count() == 0
+        assert session.query(Receipt).one().event_id == "historical-event"
 
 
 @pytest.mark.asyncio
@@ -417,28 +290,32 @@ async def test_meter_configuration_ingest_and_separate_statistics(app_and_db):
                     'valueType':'number','quantityKey':quantity,'measurementMode':mode,'unit':unit,'enabled':True,
                     'rules':{'continuityConfirmed':True,'maxGapSeconds':3600}}
             assert (await client.post('/energy/metric-configs', json=data)).status_code == 200
-        found = await client.get('/integration/energy/metric-definitions', params={'meterId':'meter2','groupKey':'electricity'})
+        for meter in ("meter1", "meter2"):
+            assert (await client.post('/energy/write-sources', json={'sourceKey': meter})).status_code == 200
+        found = await client.get('/integration/energy/consumption/metric-definitions',
+                                 params={'sourceKey':'meter2','meterId':'meter2','groupKey':'electricity'})
         assert found.status_code == 200 and found.json()['data']['definitions'][0]['measurementMode'] == 'interval'
-        def energy(event, meter, time, values, start=None, end=None):
-            data = {'meterId':meter,'groupKey':'electricity','observedAt':f'2026-11-17T{time}+08:00','quality':'good','values':values}
+        def energy(meter, time, values, start=None, end=None):
+            data = {'quality':'good','values':values}
             if start is not None:
                 data.update(intervalStartAt=f'2026-11-17T{start}+08:00', intervalEndAt=f'2026-11-17T{end}+08:00')
-            return {'eventId':event,'data':data}
-        samples = [energy('m1-0','meter1','08:00:00',{'reading':1000,'power':10}),
-                   energy('m1-1','meter1','08:30:00',{'reading':1003,'interval':2},'08:00:00','08:30:00'),
-                   energy('m1-2','meter1','09:00:00',{'reading':1006,'interval':3},'08:30:00','09:00:00'),
-                   energy('m2-1','meter2','08:30:00',{'reading':2},'08:00:00','08:30:00'),
-                   energy('m2-2','meter2','09:00:00',{'reading':3},'08:30:00','09:00:00')]
+            return {'sourceKey':meter, 'target':'energy', 'observedAt':f'2026-11-17T{time}+08:00',
+                    'items':{'electricity':{meter:data}}}
+        samples = [energy('meter1','08:00:00',{'reading':1000,'power':10}),
+                   energy('meter1','08:30:00',{'reading':1003,'interval':2},'08:00:00','08:30:00'),
+                   energy('meter1','09:00:00',{'reading':1006,'interval':3},'08:30:00','09:00:00'),
+                   energy('meter2','08:30:00',{'reading':2},'08:00:00','08:30:00'),
+                   energy('meter2','09:00:00',{'reading':3},'08:30:00','09:00:00')]
         receipts = []
         for sample in samples:
-            result = await client.post('/integration/energy/samples', json=sample)
+            result = await client.post('/integration/energy/consumption/registered-samples', json=sample)
             assert result.status_code == 200, result.text
             receipts.append(result.json()['data'])
-        assert (await client.post('/integration/energy/samples', json=samples[-1])).json()['data'] == receipts[-1]
+        assert (await client.post('/integration/energy/consumption/registered-samples', json=samples[-1])).json()['data'] == receipts[-1]
         assert session.execute(select(Receipt)).scalars().all() == []
         assert {row.target for row in session.execute(select(EnergyReceipt)).scalars()} == {'energy'}
-        changed = energy('m2-2','meter2','09:00:00',{'reading':4},'08:30:00','09:00:00')
-        assert (await client.post('/integration/energy/samples', json=changed)).status_code == 409
+        changed = energy('meter2','09:00:00',{'reading':4},'08:30:00','09:00:00')
+        assert (await client.post('/integration/energy/consumption/registered-samples', json=changed)).status_code == 409
         params = {'groupKey':'electricity','metricKey':'reading','from':'2026-11-17T08:00:00+08:00',
                   'to':'2026-11-17T09:00:00+08:00'}
         first = await client.get('/energy/consumption/summary', params={**params, 'meterId':'meter1'})
@@ -554,14 +431,14 @@ async def test_energy_latest_target_uses_capture_time_filters_and_the_readable_m
 
 
 @pytest.mark.asyncio
-async def test_disabling_group_hides_cards_and_curves_without_stopping_history(app_and_db):
+async def test_disabled_group_hides_but_preserves_historical_cards_and_curves(app_and_db):
     app, session, profile, producer = app_and_db
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1',
                                  headers={'Authorization':'Bearer fixture'}) as client:
         disabled = await client.patch('/equipment/metric-groups/heatZone1', json={'enabled':False})
         assert disabled.status_code == 200
-        assert (await client.post('/integration/equipment/latest-snapshots', json=document())).status_code == 200
-        assert (await client.post('/integration/monitor/history-samples', json=document())).status_code == 200
+        historical_sample(session, "latest", document())
+        historical_sample(session, "history", document())
         assert session.execute(select(HistorySample)).scalar_one().local_values['heatZone1'] == {'07':0}
         cards = (await client.get('/equipment/latest-cards', params={'equipmentId':'line','pageKey':'temperature'})).json()['data']
         query = {'equipmentId':'line','category':'temperature','taskNo':'000042',
@@ -828,3 +705,33 @@ async def test_curve_line_style_defaults_projects_and_survives_legacy_patch(app_
         created = await client.post(path, json={'curveGroupKey': 'new-curve', 'category': 'temperature',
             'titleZh': '新曲线', 'titleEn': 'New curve', 'enabled': True, 'sortOrder': 5, 'series': legacy})
         assert [item['lineStyle'] for item in created.json()['data']['series']] == ['solid', 'solid']
+
+
+@pytest.mark.asyncio
+async def test_observation_task_paths_keep_filters_and_scope(app_and_db):
+    app, session, _, _ = app_and_db
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1') as client:
+        for target in ("latest", "history"):
+            historical_sample(session, target, document())
+        for path, params in (
+            ('/equipment/latest-cards', {'equipmentId': 'line', 'pageKey': 'temperature'}),
+            ('/equipment/admin/latest-snapshots', {'pageSize': 1}),
+            ('/monitor/history-samples', {'pageSize': 1}),
+            ('/monitor/admin/history-samples', {'pageSize': 1}),
+            ('/monitor/history-default-context', {'category': 'temperature'}),
+            ('/monitor/history-curves', {'category': 'temperature', 'equipmentId': 'line',
+                                         'from': '2026-11-17T11:00:00+08:00', 'to': '2026-11-17T13:00:00+08:00'}),
+        ):
+            url = path + '/by-taskno/000042'
+            query = {**params, 'taskNo': '000042'}
+            expected = await client.get(path, params=query)
+            actual = await client.get(url, params=params)
+            assert actual.status_code == expected.status_code == 200, (path, actual.text)
+            assert actual.json() == expected.json()
+            assert (await client.get(url, params=query)).status_code == 422
+        for source in ('/integration/observations/latest', '/integration/energy/consumption/task-usage'):
+            assert (await client.get(source + '/by-taskno/X?taskNo=X')).status_code == 422
+        assert (await client.get('/integration/observations/latest/by-taskno/X')).status_code == 422
+        hidden = await client.get('/monitor/history-default-context/by-taskno/X',
+                                  params={'equipmentId': 'other', 'category': 'temperature'})
+        assert hidden.status_code == 403

@@ -3,6 +3,7 @@
 - [计划与实绩操作手册](generic-plan-performance-guide.zh-CN.md)
 - [能耗管理操作手册](energy-management-guide.zh-CN.md)
 - [排班管理操作手册](scheduling-management-guide.zh-CN.md)
+- [维保管理操作手册](maintenance-management-guide.zh-CN.md)
 - [设备状态与过程监控操作手册](../../docs/equipment-status-process-monitoring-guide.zh-CN.md)
 - [采集数据指南](../../docs/acquisition-data-guide.zh-CN.md)
 - [通用任务流程讨论](../../docs/generic-task-workflow-discussion.zh-CN.md)

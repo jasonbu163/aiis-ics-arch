@@ -1,5 +1,7 @@
 # Business integration v1 provider
 
+For current Plan and Performance lookups by task number, see the [task contract](../generic-task-workflow-v2/README.md). This historical write snapshot does not describe current route registration.
+
 Chinese: [README.zh-CN.md](README.zh-CN.md).
 
 [openapi.json](openapi.json) contains exactly eight anonymous POST operations and their closed component-reference set, extracted from normal backend module registration. [examples.json](examples.json) contains the eight normative requests, request/business digests, complete success/error examples and frozen `bi-json/v1` normalization vectors. The wire version stays `aiis.business-integration/v1`; r2 is the implementation-task revision.

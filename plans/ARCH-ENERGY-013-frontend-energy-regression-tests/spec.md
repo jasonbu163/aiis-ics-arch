@@ -17,7 +17,7 @@ Related Task: ARCH-ENERGY-012 r2
 
 ## 1. 目标与基线
 
-分两批更新当前能耗前端的 14 项旧用例，保留原业务断言并让隔离候选的前端模块测试全量通过。2026-12-11（Asia/Shanghai）根据 Human Owner 的要求起草本规格。测试基线固定为 ARCH-ENERGY-012 r2 rework2，源码基线为 `4c143632653e67f9d3d866752229c700bc287a81`，完整补丁 SHA-256 为 `4cca832b89ec970adbe8757002c94bae6a0154da091c1a3064f76e3f106763ca`，逐文件前后像清单 SHA-256 为 `92b0d369decfb514cfef3e4b04e32a7e22efb77adbb40973cc05f4538e262c4d`。其前端模块测试为 137 项，123 通过、14 失败，退出码为 1。原基线同套测试为 132 通过、3 失败，三项均在价格页。# 编号用于识别基线结果，以文件和案例名定位，不依赖测试执行顺序。[012 开发交接](../ARCH-ENERGY-012-multi-meter-energy-charts/tasks.md) · [012 独立 QA3](../ARCH-ENERGY-012-multi-meter-energy-charts/checklist.md) · [rework2 全量日志](../../.local/ARCH-ENERGY-012/rework2/frontend-modules.log) · [原基线全量日志](../../.local/ARCH-ENERGY-012/frontend-baseline.log)
+分两批更新当前能耗前端的 14 项旧用例，保留原业务断言并让隔离候选的前端模块测试全量通过。2026-12-11（Asia/Shanghai）根据 Human Owner 的要求起草本规格。测试基线固定为 ARCH-ENERGY-012 r2 rework2，源码基线为 `4c143632653e67f9d3d866752229c700bc287a81`，完整补丁 SHA-256 为 `4cca832b89ec970adbe8757002c94bae6a0154da091c1a3064f76e3f106763ca`，逐文件前后像清单 SHA-256 为 `92b0d369decfb514cfef3e4b04e32a7e22efb77adbb40973cc05f4538e262c4d`。其前端模块测试为 137 项，123 通过、14 失败，退出码为 1。原基线同套测试为 132 通过、3 失败，三项均在价格页。# 编号用于识别基线结果，以文件和案例名定位，不依赖测试执行顺序。[012 开发交接](../ARCH-ENERGY-012-multi-meter-energy-charts/tasks.md) · [012 独立 QA3](../ARCH-ENERGY-012-multi-meter-energy-charts/checklist.md) · rework2 全量日志（历史路径 `.local/ARCH-ENERGY-012/rework2/frontend-modules.log`，已清退） · 原基线全量日志（历史路径 `.local/ARCH-ENERGY-012/frontend-baseline.log`，已清退）
 
 ## 2. 两批范围与断言
 

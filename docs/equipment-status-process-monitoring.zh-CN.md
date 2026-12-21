@@ -2,15 +2,17 @@
 
 [English](equipment-status-process-monitoring.md) · [项目文档目录](README.zh-CN.md) · [ARCH-OBS-001 规格](../plans/ARCH-OBS-001-configuration-driven-equipment-monitoring/spec.md)
 
-当前设备、过程和能耗由 `equipment_observation` 注册，分别使用 `equipment_main`、`monitor_main` 和 `energy_consumption_main`。原有两条设备观测写入 v2 与后续登记写入入口并存；能耗日常请求按已配置 MySQL 身份及能耗自身结构运行。旧 collector 状态、常规旧设备／过程／能耗路由和 r8 归档查询已退出源码。真实目标采用状态由任务记录维护。 「能耗管理」下的能耗统计沿用地址 `/monitor/consumption` 和页面授权键 `monitor.energy`。能耗单价沿用地址 `/auxiliary/price` 和页面授权键 `auxiliary.price`。旧直链 `/monitor/energy` 已退出。已有 `monitor.consumption` 的部署须由负责人审查并显式处理，页面权限不会增加 `energy-consumption-read`、表计范围或管理权限。 [清退规格](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
+当前设备、过程和能耗由 `equipment_observation` 注册，分别使用 `equipment_main`、`monitor_main` 和 `energy_consumption_main`。能耗日常请求按已配置 MySQL 身份及能耗自身结构运行。旧 collector 状态、常规旧设备／过程／能耗路由和 r8 归档查询已退出源码。真实目标采用状态由任务记录维护。 「能耗管理」下的能耗统计沿用地址 `/monitor/consumption` 和页面授权键 `monitor.energy`。能耗单价沿用地址 `/auxiliary/price` 和页面授权键 `auxiliary.price`。旧直链 `/monitor/energy` 已退出。已有 `monitor.consumption` 的部署须由负责人审查并显式处理，页面权限不会增加 `energy-consumption-read`、表计范围或管理权限。 [清退规格](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
 
-2026-11-17（Asia/Shanghai）。当前合同为 r10；既往章节作为历史保留。独立核验、Human Owner 最终验收、现场联调及生产部署分别记录。
+**旧机器接口已退役。** 停止原有投递，核清未确认回执，分别登记观测与能耗来源，刷新 SMA 或第三方目录，按新合同重新组包。旧事件不自动转换，不要跨合同重放。保留已有数据和回执。
+
+[登记观测](../contracts/published/http-api/observation-write-sources-v1/README.zh-CN.md) · [登记能耗](../contracts/published/http-api/energy-registered-ingest/README.zh-CN.md)
 
 <a id="r10-guide"></a>
 
 设备和过程共用 `observation_metric_*` 配置表，写入回执保存到 `observation_ingest_receipts`。表计样本独立使用 `energy_ingest_receipts`。迁移保留原 ID 和重试结果。
 
-## r10 当前方案与操作
+## r10 历史方案（下列机器命令已失效）
 
 r10 是来源无关的多区域整包：机器按稳定 `metricKey` 报单值，设备两路使用相同数据结构、各自确认；能耗按表计独立上报，不关联 `taskNo`。下方原 r6–r8 内容保留为历史讨论，其中按组快照、任务点证据、`sampledAt` 和 SMA 必须携带来源的表述不适用于 r10。r10 [机器合同、字段和示例](../contracts/published/http-api/equipment-observation-v2/README.zh-CN.md) 与 [spec §12](../plans/ARCH-OBS-001-configuration-driven-equipment-monitoring/spec.md#r10-source-independent-energy) 是本节的细节依据；代码或合成测试不代表 SMA 产品、真实 PLC、生产部署或 Human Owner 最终验收。
 
@@ -303,4 +305,4 @@ SMA 每次发送完整信封，包括版本、写入方、投递事件、映射�
 
 ## 能耗公有查询
 
-在受控内网使用 `GET /api/v1/integration/energy/latest` 读取各表计和采样组的最新样本，使用 `GET /api/v1/integration/energy/samples` 按采集时间分页查询。两条 GET 均免 Token，同路径的旧写入 POST 继续使用机器 Bearer。[查询参数、回包与接入示例](../contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md)
+在受控内网使用 `GET /api/v1/integration/energy/consumption/latest` 读取各表计和采样组的最新样本，使用 `GET /api/v1/integration/energy/consumption/samples` 按采集时间分页查询。两条 GET 均免 Token，同路径的旧写入 POST 返回 405。[查询参数、回包与接入示例](../contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md)

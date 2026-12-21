@@ -20,8 +20,8 @@ from app.equipment_observation.services.energy_registered_ingest import normaliz
 pytestmark = pytest.mark.no_db
 BASE = datetime(2026, 11, 27, 11)
 CONTRACTS = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api"
-TASK_USAGE = "/integration/energy/task-usage"
-REGISTERED = "/integration/energy/registered-samples"
+TASK_USAGE = "/integration/energy/consumption/task-usage"
+REGISTERED = "/integration/energy/consumption/registered-samples"
 
 
 def stamp(minute):
@@ -120,11 +120,11 @@ def test_published_runtime_contracts_and_vectors():
     paths = app.openapi()["paths"]
     for contract, path, method in (("energy-public-reads-v1", TASK_USAGE, "get"),
                                    ("energy-registered-ingest", REGISTERED, "post")):
-        published = json.loads((CONTRACTS / contract / "openapi.json").read_text())
+        published = json.loads((CONTRACTS / contract / "openapi-pw-api-r2.json").read_text())
         operation = paths["/api/v1" + path][method]
         snapshot = published["paths"][path][method]
         assert snapshot == operation
-        assert operation["tags"] == ["Energy"]
+        assert operation["tags"] == ["Energy - Consumption - Integration"]
         if method == "get":
             assert operation["security"] == []
             vectors = json.loads((CONTRACTS / contract / "examples/task-usage.json").read_text())

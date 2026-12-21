@@ -2,6 +2,7 @@
 from app.module_registry import ModuleManifest
 
 manifest = ModuleManifest(
+    action_permissions=('scheduling.read', 'scheduling.write', 'scheduling.config'),
     name="scheduling",
     core_contract="aiis.backend-module/v1",
     order=65,

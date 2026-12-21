@@ -1,5 +1,7 @@
 # 业务集成v1 provider
 
+当前计划与实绩按任务号查询见[任务合同](../generic-task-workflow-v2/README.zh-CN.md)。本页历史写入快照不代表当前挂载入口。
+
 English: [README.md](README.md)。
 
 [openapi.json](openapi.json)从backend正常模块注册应用提取精确八路匿名POST及闭合组件引用；[examples.json](examples.json)保存八份规范请求、请求/业务摘要、完整成功/错误例与冻结bi-json/v1向量。wire仍为aiis.business-integration/v1，r2只是任务Revision。

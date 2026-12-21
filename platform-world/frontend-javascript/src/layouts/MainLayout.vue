@@ -209,7 +209,6 @@ import { moduleRegistry } from '@/app/moduleRegistry'
 import { accessibleNavigation } from '@/app/moduleManifest'
 import {
   changeCurrentUserPassword,
-  getCurrentUser,
   updateCurrentUserProfile
 } from '@/api/auth'
 
@@ -249,6 +248,7 @@ const contentScroll = ref(null)
 const contentScrollbarWidth = ref(0)
 let layoutObserver
 onMounted(() => {
+  if (!Array.isArray(userStore.userInfo.capabilities)) notify.warning(t('user.capabilitiesUnavailable'))
   const update = () => {
     headerHeight.value = headerFrame.value.offsetHeight
     floatingSidebarTop.value = headerShell.value.getBoundingClientRect().bottom + 10
@@ -533,8 +533,8 @@ const openProfileDialog = async () => {
   profileLoading.value = true
 
   try {
-    const currentUser = await getCurrentUser()
-    userStore.setUserInfo(currentUser)
+    const currentUser = await userStore.refreshSession()
+    if (!currentUser) return
     if (current === profileDialogGeneration) fillProfileForm(currentUser)
   } catch (error) {
     if (current === profileDialogGeneration) notify.error(getAccountErrorMessage(error, t('user.profileLoadFailed')))

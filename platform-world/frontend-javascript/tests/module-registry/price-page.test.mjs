@@ -35,6 +35,7 @@ function page(api = {}, locale = 'en-US') {
   const hooks = [], unmounts = []
   const i18n = createI18n({ legacy: false, locale, messages: registry.messages })
   const component = makeComponent({
+    '@/store/user': { useUserStore: () => ({ hasCapability: key => key === 'energy.pricing.write' }) },
     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
     '@/utils/useFittedTableColumns': { useFittedTableColumns },
     '@/components/common/PwPagination.vue': {},

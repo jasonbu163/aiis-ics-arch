@@ -74,6 +74,26 @@ main.py 是禁用 reload 的应用入口；run.py 是本地开发入口；build.
 
 ## 角色 API 权限
 
+缺省 `API_PERMISSION_MODE=legacy`。两个模式都使用下述两个数组。登录返回 `data.user.capabilities`，GET `/api/v1/auth/me` 返回 `data.capabilities`。数组只反映已启用模块内的角色操作上限，页面 pageId、行与字段限制、设备范围、排班 canWrite、机器凭据和管理员检查继续独立执行。登录态刷新后重新读取。两个模式均保留原有接口别名的鉴权。
+
+### actions 模式
+
+显式设置 `API_PERMISSION_MODE=actions` 后，两个权限数组只接受下表动作。普通模块在 manifest 的 `action_permissions` 声明新版键，用户和控制代理仍显式注册。仅限同域 write 或 config 含 read，write 和 config 不互含。先展开，再校验 Operator 是 Supervisor 的子集，然后过滤禁用模块。未知模式、混入旧键、大小写不符或通配符均阻止启动。空数组不授予业务动作。
+
+| legacy 键 | actions 键或域 |
+| --- | --- |
+| plan、performance、quality、project | 同名域分别使用 .read 和 .write。计划写入只限 Admin 和有权 Supervisor。任务字段读取按 module 区分。 |
+| system、system-dict | user、system.dictionary 各有 .read 和 .write。用户管理写入仅 Admin 和有权 Supervisor，后者只管理 Operator，保留本人及目标限制。 |
+| auxiliary、maintenance | maintenance.stop_records 和 maintenance.records 各有 .read 和 .write，后者只含故障与保养。 |
+| scheduling.read、scheduling.write、scheduling.config | 键名不变。查看版次仍需要 config。 |
+| energy-price-read、energy-price-manage | energy.pricing.read、energy.pricing.write。单价项目维护仍限 Admin。 |
+| equipment-observation-read、monitor-observation-read、energy-consumption-read | equipment.read、monitor.read、energy.consumption.read。energy-consumption-manage 无对应普通写入。 |
+| control-agent-read | control_agent.scopes.read。control-agent 单独配置不自动获得目录读取，签发仍限 Admin。 |
+
+迁移前逐角色比较。仅有 energy-price-manage、scheduling.write 或 scheduling.config 时，改用对应动作会新增同域读取。不要自动转换。回退时同时恢复 legacy 和原两数组，再重启。两模式都不修改数据库。
+
+### legacy 模式
+
 `SUPERVISOR_API_PERMISSIONS_JSON` 为 supervisor 账号授予 API permission；
 `OPERATOR_API_PERMISSIONS_JSON` 为 operator 账号授予 API permission。两者均为非空白字符串的
 JSON 数组，缺省 `[]`（不授予配置型权限）。key 精确、区分大小写匹配，是后端 permission，
@@ -191,6 +211,7 @@ Bootstrap 继续是显式账号维护动作：数组不会创建/删除账号或
 | `JWT_ALGORITHM` | JWT 签发与验证算法，通常 HS256。 (str) | 必填，无源码缺省 | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token 有效期，分钟。 (int) | 必填，无源码缺省 | `120` |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh token 有效期，天。 (int) | 必填，无源码缺省 | `7` |
+| `API_PERMISSION_MODE` | 权限模式 legacy 或 actions。 | `legacy` | `legacy` |
 | `SUPERVISOR_API_PERMISSIONS_JSON` | Supervisor API permission 字符串数组；缺省 [] 不授权。 (str) | `'[]'` | `[]` |
 | `OPERATOR_API_PERMISSIONS_JSON` | Operator API permission 字符串数组；必须是 supervisor 子集。 (str) | `'[]'` | `[]` |
 
@@ -398,7 +419,9 @@ Numeric保持声明的小数位；FLOAT采用有界binary32规范化，相对误
 
 ## 设备、过程与能耗的当前入口
 
-当前设备、过程和能耗由 `equipment_observation` 注册，分别使用 `equipment_main`、`monitor_main` 和 `energy_consumption_main`。清退后的观测源码要求目标 revision `d8f2a4c6b915`，两条设备观测写入仅接受 v2，旧 collector 状态、常规旧设备／过程／能耗路由和 r8 归档查询已退出源码。真实目标采用状态由任务记录维护。 [清退规格](../../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
+当前设备、过程和能耗由 `equipment_observation` 注册，分别使用 `equipment_main`、`monitor_main` 和 `energy_consumption_main`。旧 collector 状态、常规旧设备／过程／能耗路由和 r8 归档查询已退出源码。真实目标采用状态由任务记录维护。 [清退规格](../../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
+
+**旧机器接口已退役。** 停止原有投递，核清未确认回执，分别登记观测与能耗来源，刷新 SMA 或第三方目录，按新合同重新组包。旧事件不自动转换，不要跨合同重放。保留已有数据和回执。 [登记观测](../../contracts/published/http-api/observation-write-sources-v1/README.zh-CN.md) · [登记能耗](../../contracts/published/http-api/energy-registered-ingest/README.zh-CN.md)
 
 设备和过程共用 `observation_metric_*` 配置表，写入回执保存到 `observation_ingest_receipts`。表计样本独立使用 `energy_ingest_receipts`。迁移保留原 ID 和重试结果。
 

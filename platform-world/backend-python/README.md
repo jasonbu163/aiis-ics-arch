@@ -75,6 +75,26 @@ The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docke
 
 ## Role API permissions
 
+The default is `API_PERMISSION_MODE=legacy`. Both modes use the two arrays below. Login returns `data.user.capabilities` and GET `/api/v1/auth/me` returns `data.capabilities`. These actions reflect role limits on enabled modules. Page IDs, row and field rules, equipment scopes, scheduling canWrite, machine credentials and admin checks still apply independently. Reload capabilities on session refresh. Aliases retain the same authorization in either mode.
+
+### Actions mode
+
+Set `API_PERMISSION_MODE=actions` explicitly. Both arrays accept only the actions below. Ordinary manifests declare `action_permissions`. User and Control Agent remain explicitly registered. Write and config each imply read within the same domain, independently of each other. Expand both sets, check that Operator is a subset of Supervisor, then filter disabled modules. Unknown modes, mixed legacy keys, case mismatches and wildcards stop startup. Empty arrays grant no business actions.
+
+| Legacy key | Actions key or domain |
+| --- | --- |
+| plan, performance, quality, project | Same domains with .read and .write. Plan writes require Admin or an authorized Supervisor. Task field reads follow module. |
+| system, system-dict | user and system.dictionary each have .read and .write. User management writes require Admin or an authorized Supervisor. Supervisors manage Operators only. Self and target restrictions remain. |
+| auxiliary, maintenance | maintenance.stop_records and maintenance.records each have .read and .write. The latter covers only faults and logs. |
+| scheduling.read, scheduling.write, scheduling.config | Same keys. Viewing versions still requires config. |
+| energy-price-read, energy-price-manage | energy.pricing.read, energy.pricing.write. Pricing item management remains admin-only. |
+| equipment-observation-read, monitor-observation-read, energy-consumption-read | equipment.read, monitor.read, energy.consumption.read. There is no ordinary write action for energy-consumption-manage. |
+| control-agent-read | control_agent.scopes.read. A legacy control-agent grant alone confers no scope read. Token issuance remains admin-only. |
+
+Compare each role before migrating. Migrating energy-price-manage, scheduling.write or scheduling.config without the matching read grant adds domain reads. Avoid automatic conversion. To roll back, restore legacy and both original arrays together and restart. Neither mode requires database changes.
+
+### Legacy mode
+
 `SUPERVISOR_API_PERMISSIONS_JSON` grants API permission keys to supervisor accounts;
 `OPERATOR_API_PERMISSIONS_JSON` grants them to operator accounts. Each is a JSON array of non-blank
 strings and defaults to `[]` (no configured grants). Keys match exactly and are case-sensitive: they are
@@ -197,6 +217,7 @@ These tables describe the historical 69-key BE003 configuration surface. Public 
 | `JWT_ALGORITHM` | JWT signing and verification algorithm, normally HS256. (str) | Required; no source default | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime in minutes. (int) | Required; no source default | `120` |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh-token lifetime in days. (int) | Required; no source default | `7` |
+| `API_PERMISSION_MODE` | Permission mode, legacy or actions. | `legacy` | `legacy` |
 | `SUPERVISOR_API_PERMISSIONS_JSON` | Supervisor API permission keys as a JSON string array; default [] grants none. (str) | `'[]'` | `[]` |
 | `OPERATOR_API_PERMISSIONS_JSON` | Operator API permission keys as a JSON string array; must be a supervisor subset. (str) | `'[]'` | `[]` |
 
@@ -417,7 +438,9 @@ The successor `4e6a8b0d2f14` renames the two facts tables and adds nullable hist
 
 ## Current equipment, process and energy entry points
 
-The `equipment_observation` module serves current device, process and meter observations via `equipment_main`, `monitor_main` and `energy_consumption_main`. The retired archive queries, collector status and old device/process/energy routes are absent from current source. The post-retirement observation profile requires schema revision `d8f2a4c6b915`; the two device observation writes accept only v2. Target adoption is recorded in the task. [Retirement specification](../../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
+The `equipment_observation` module serves current device, process and meter observations via `equipment_main`, `monitor_main` and `energy_consumption_main`. The retired archive queries, collector status and old device/process/energy routes are absent from current source. Target adoption is recorded in the task. [Retirement specification](../../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
+
+**Machine endpoints retired.** Stop old deliveries, reconcile outstanding receipts, register observation and energy sources separately, refresh SMA or third-party catalogs and rebuild payloads. Do not replay events across contracts. Existing data and receipts are retained. [Registered observations](../../contracts/published/http-api/observation-write-sources-v1/README.md) · [Registered energy](../../contracts/published/http-api/energy-registered-ingest/README.md)
 
 Equipment and process observations share the `observation_metric_*` configuration tables and write receipts to `observation_ingest_receipts`. Meter samples use `energy_ingest_receipts` independently. The migration preserves existing IDs and retry results.
 

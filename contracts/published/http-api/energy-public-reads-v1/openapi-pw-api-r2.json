@@ -1,0 +1,1035 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AIIS Public Energy Reads",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "/api/v1"
+    }
+  ],
+  "paths": {
+    "/integration/energy/consumption/latest": {
+      "get": {
+        "tags": [
+          "Energy - Consumption - Integration"
+        ],
+        "summary": "Public — Get latest energy samples",
+        "operationId": "public_energy_latest_api_v1_integration_energy_latest_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest stored sample for each matching meter and group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "items"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "observedAt",
+                              "quality",
+                              "values"
+                            ],
+                            "dependentRequired": {
+                              "intervalStartAt": [
+                                "intervalEndAt"
+                              ],
+                              "intervalEndAt": [
+                                "intervalStartAt"
+                              ]
+                            },
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "observedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "quality": {
+                                "enum": [
+                                  "good",
+                                  "bad",
+                                  "unknown"
+                                ]
+                              },
+                              "intervalStartAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "intervalEndAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "values": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid sample query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 422
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 503
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "const": "equipment_observation.not_ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/integration/energy/consumption/samples": {
+      "get": {
+        "tags": [
+          "Energy - Consumption - Integration"
+        ],
+        "summary": "Public — Get historical energy samples",
+        "operationId": "public_energy_history_api_v1_integration_energy_samples_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "To"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored samples and pagination metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "items",
+                        "total",
+                        "page",
+                        "pageSize",
+                        "totalPages"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "observedAt",
+                              "quality",
+                              "values"
+                            ],
+                            "dependentRequired": {
+                              "intervalStartAt": [
+                                "intervalEndAt"
+                              ],
+                              "intervalEndAt": [
+                                "intervalStartAt"
+                              ]
+                            },
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "observedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "quality": {
+                                "enum": [
+                                  "good",
+                                  "bad",
+                                  "unknown"
+                                ]
+                              },
+                              "intervalStartAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "intervalEndAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "values": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid sample query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 422
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 503
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "const": "equipment_observation.not_ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/integration/energy/consumption/task-usage": {
+      "get": {
+        "tags": [
+          "Energy - Consumption - Integration"
+        ],
+        "summary": "Public — Get observed energy usage by task",
+        "operationId": "public_energy_task_usage_api_v1_integration_energy_task_usage_get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "metricKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metrickey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Observed energy usage by task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "taskNo",
+                        "items"
+                      ],
+                      "properties": {
+                        "taskNo": {
+                          "type": "string",
+                          "pattern": "^[A-Z0-9_.-]{1,50}$"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "metricKey",
+                              "measurementMode",
+                              "unit",
+                              "state",
+                              "reason",
+                              "amount",
+                              "from",
+                              "to",
+                              "latest",
+                              "latestObservedAt"
+                            ],
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "metricKey": {
+                                "type": "string"
+                              },
+                              "measurementMode": {
+                                "enum": [
+                                  "cumulative",
+                                  "interval",
+                                  "instantaneous"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "enum": [
+                                  "observed",
+                                  "incomplete",
+                                  "reading"
+                                ]
+                              },
+                              "reason": {
+                                "enum": [
+                                  null,
+                                  "instantaneous_not_usage",
+                                  "unit_unknown",
+                                  "insufficient_samples",
+                                  "task_boundary",
+                                  "continuity_unknown",
+                                  "gap_rule_unknown",
+                                  "bad_or_missing_sample",
+                                  "same_time_conflict",
+                                  "sample_gap",
+                                  "counter_decreased",
+                                  "interval_overlap",
+                                  "interval_gap",
+                                  "amount_out_of_range"
+                                ]
+                              },
+                              "amount": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "from": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "to": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "latest": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "latestObservedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid task usage query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 422
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "enum": [
+                        "equipment_observation.invalid_request",
+                        "equipment_observation.invalid_task"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 503
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "const": "equipment_observation.not_ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/integration/energy/consumption/task-usage/by-taskno/{taskNo}": {
+      "get": {
+        "tags": [
+          "Energy - Consumption - Integration"
+        ],
+        "summary": "Public — Get observed energy usage by task",
+        "operationId": "public_energy_task_usage_api_v1_integration_energy_consumption_task_usage_by_taskno__taskNo__get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "metricKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metrickey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Observed energy usage by task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 200
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "taskNo",
+                        "items"
+                      ],
+                      "properties": {
+                        "taskNo": {
+                          "type": "string",
+                          "pattern": "^[A-Z0-9_.-]{1,50}$"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "metricKey",
+                              "measurementMode",
+                              "unit",
+                              "state",
+                              "reason",
+                              "amount",
+                              "from",
+                              "to",
+                              "latest",
+                              "latestObservedAt"
+                            ],
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "metricKey": {
+                                "type": "string"
+                              },
+                              "measurementMode": {
+                                "enum": [
+                                  "cumulative",
+                                  "interval",
+                                  "instantaneous"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "enum": [
+                                  "observed",
+                                  "incomplete",
+                                  "reading"
+                                ]
+                              },
+                              "reason": {
+                                "enum": [
+                                  null,
+                                  "instantaneous_not_usage",
+                                  "unit_unknown",
+                                  "insufficient_samples",
+                                  "task_boundary",
+                                  "continuity_unknown",
+                                  "gap_rule_unknown",
+                                  "bad_or_missing_sample",
+                                  "same_time_conflict",
+                                  "sample_gap",
+                                  "counter_decreased",
+                                  "interval_overlap",
+                                  "interval_gap",
+                                  "amount_out_of_range"
+                                ]
+                              },
+                              "amount": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "from": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "to": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "latest": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "latestObservedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid task usage query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 422
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "enum": [
+                        "equipment_observation.invalid_request",
+                        "equipment_observation.invalid_task"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "const": 503
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "const": "equipment_observation.not_ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    }
+  }
+}

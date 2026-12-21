@@ -41,6 +41,7 @@ class ModuleManifest:
     model_requires: tuple[str, ...] = ()
     exports: tuple[str, ...] = ()
     error_codes: tuple[str, ...] = ()
+    action_permissions: tuple[str, ...] = ()
 
 
 class ModuleRegistryError(RuntimeError):

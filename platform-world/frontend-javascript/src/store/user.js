@@ -9,7 +9,7 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { login as loginApi, logout as logoutApi } from '@/api/auth'
+import { getCurrentUser, login as loginApi, logout as logoutApi } from '@/api/auth'
 import { ROLE_PAGE_ACCESS } from '@/config/permissions'
 
 export const useUserStore = defineStore('user', () => {
@@ -27,7 +27,11 @@ export const useUserStore = defineStore('user', () => {
     localStorage.removeItem('userInfo')
   }
 
+  // 本地缓存仅用于恢复身份，操作能力由当前会话重新确认。
+  delete parsedUserInfo.capabilities
   const userInfo = ref(parsedUserInfo)
+  const hasCapability = action => !!token.value && Array.isArray(userInfo.value.capabilities)
+    && userInfo.value.capabilities.includes(action)
 
   const username = computed(() => userInfo.value.username || '')
   // A missing or unknown role must not inherit operator page access.
@@ -92,6 +96,15 @@ export const useUserStore = defineStore('user', () => {
     localStorage.setItem('userInfo', JSON.stringify(userInfo.value))
   }
 
+  const refreshSession = async () => {
+    const currentToken = token.value
+    if (!currentToken) return
+    const user = await getCurrentUser()
+    if (token.value !== currentToken) return
+    setUserInfo({ ...user, capabilities: user.capabilities })
+    return user
+  }
+
   const clearSession = () => {
     token.value = ''
     userInfo.value = {}
@@ -118,6 +131,8 @@ export const useUserStore = defineStore('user', () => {
     isAdmin,
     isLoggedIn,
     pageAccess,
+    hasCapability,
+    refreshSession,
     hasPageAccess,
     hasAnyPageAccess,
     login,

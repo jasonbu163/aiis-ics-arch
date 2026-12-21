@@ -1,6 +1,5 @@
-"""ARCH-OBS-003 使用明确专用 MySQL 实例，从真实旧接口写入并验证迁移后的重放。"""
+"""ARCH-OBS-003 使用明确专用 MySQL 实例，从 c9 旧接口写入并验证迁移后的保留与旧入口退役。"""
 import asyncio
-from copy import deepcopy
 from datetime import datetime, timedelta
 from hashlib import sha256
 import json
@@ -467,16 +466,16 @@ def test_populated_c9_acq_and_observation_chain(schema, tmp_path, collation):
          WHERE TABLE_SCHEMA=DATABASE() AND COLUMN_NAME='ingest_receipt_id' ORDER BY TABLE_NAME
     """) == (("energy_consumption_main", ENERGY_RECEIPTS, "id"), ("equipment_main", OBS_RECEIPTS, "id"),
              ("monitor_main", OBS_RECEIPTS, "id"))
+    receipts = row_snapshot(schema, (OBS_RECEIPTS, ENERGY_RECEIPTS))
     assert_success(run_http(schema, "after", state))
-    assert sql(schema, f"SELECT MIN(id) FROM {OBS_RECEIPTS} WHERE event_id='new'") == ((1000,),)
-    assert sql(schema, f"SELECT MIN(id) FROM {ENERGY_RECEIPTS} WHERE event_id='new'") == ((1000,),)
-    assert sql(schema, f"SELECT COUNT(*) FROM {OBS_RECEIPTS} WHERE event_id='parallel'") == ((1,),)
-    assert sql(schema, f"SELECT COUNT(*) FROM {ENERGY_RECEIPTS} WHERE event_id='parallel'") == ((1,),)
+    assert row_snapshot(schema, (OBS_RECEIPTS, ENERGY_RECEIPTS)) == receipts
+    for table in (OBS_RECEIPTS, ENERGY_RECEIPTS):
+        assert sql(schema, """SELECT AUTO_INCREMENT FROM information_schema.TABLES
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s""", (table,)) == ((1000,),)
 
 
 async def http_run(step, state):
     from app.user.models.user import User
-    from app.equipment_observation.profile import get_profile
     from core.registrar import create_app
     from core.security import hash_password
     from database import async_engine, async_session_maker
@@ -642,56 +641,16 @@ async def http_run(step, state):
             state.write_text(json.dumps(evidence))
             state.chmod(0o600)
         else:
-            for target, body, producer, reply in evidence["posts"]:
-                assert await post(target, body, producer) == reply
-                changed = deepcopy(body)
-                changed["data"]["observedAt"] = stamp(now - timedelta(seconds=1))
-                await post(target, changed, producer, code=409)
-                await send("POST", WRITES[target], 401, json=body, headers={"Authorization": "Bearer invalid"})
-                scope = "energyGrants" if target == "energy" else "grants"
-                writer = get_profile()["producers"][producer]
-                grants = writer[scope]
-                writer[scope] = []
-                try:
-                    await post(target, changed, producer, code=403)
-                finally:
-                    writer[scope] = grants
+            # 前驱快照仅用于核对现存记录。新应用不得处理、重放或追加机器事件。
+            for target, body, producer, _ in evidence["posts"]:
+                status = 405 if target == "energy" else 404
+                await post(target, body, producer, code=status)
+                await send("POST", WRITES[target], status, json=body, headers={"Authorization": "Bearer invalid"})
             for route, params, expected in evidence["reads"]:
                 assert await send("GET", route, params=params) == expected, route
             machine = {"Authorization": "Bearer " + keys["obs-writer"]}
-            for route, params, expected in evidence["machine_reads"]:
-                assert await send("GET", route, params=params, headers=machine) == expected, route
-            for target in WRITES:
-                body = meter_payload("new", now) if target == "energy" else payload("new", now, 2)
-                assert (await post(target, body))["outcome"] == "stored"
-            for target in ("history", "energy"):
-                body = meter_payload("parallel", now) if target == "energy" else payload("parallel", now)
-                assert (await concurrent(target, body))["outcome"] == "stored"
-
-            from sqlalchemy.ext.asyncio import AsyncSession
-            original_commit = AsyncSession.commit
-            for target, committed in (("history", False), ("energy", True)):
-                event = "commit-lost" if committed else "commit-rolled-back"
-                body = meter_payload(event, now) if target == "energy" else payload(event, now)
-
-                async def interrupt_commit(session):
-                    AsyncSession.commit = original_commit
-                    if committed:
-                        await original_commit(session)
-                    raise OSError("synthetic commit fault")
-
-                AsyncSession.commit = interrupt_commit
-                try:
-                    await post(target, body, code=503)
-                finally:
-                    AsyncSession.commit = original_commit
-                async with async_session_maker() as session:
-                    table = ENERGY_RECEIPTS if target == "energy" else OBS_RECEIPTS
-                    count = (await session.execute(text(f"SELECT COUNT(*) FROM {table} WHERE event_id=:id"),
-                                                   {"id": event})).scalar_one()
-                    assert count == int(committed)
-                reply = await post(target, body)
-                assert reply["outcome"] == "stored" and await post(target, body) == reply
+            for route, params, _ in evidence["machine_reads"]:
+                await send("GET", route, 404, params=params, headers=machine)
     await async_engine.dispose()
 
 

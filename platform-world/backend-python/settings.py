@@ -184,6 +184,7 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int
     # Only non-admin role grants are deployment configuration. Administrator
     # privilege is fixed in core.deps and never sourced from this setting.
+    API_PERMISSION_MODE: str = "legacy"
     SUPERVISOR_API_PERMISSIONS_JSON: str = '[]'
     OPERATOR_API_PERMISSIONS_JSON: str = '[]'
     legacy_role_api_permissions_present: bool = Field(default=False, exclude=True, repr=False)

@@ -1,5 +1,7 @@
 # ARCH-ENERGY-012 r2 独立 Verification
 
+> 终验后按授权清退 `.local/ARCH-ENERGY-012/` 临时材料。文中路径仅供追溯，验收以本目录的正式记录为准。
+
 **qa_failed · F-QA1-001 · 交回 Development。** 2026-12-11，macOS，fresh context。正式树尚未整合；本轮隔离验证不构成 Human Owner 验收。
 
 | 身份 | 已复核值 |
@@ -15,7 +17,7 @@
 2. 点击错误提示中的 Retry。第二次目录请求成功，Search 恢复可用。此时手动统计应继续查询最近可读表计。
 3. 实测目录请求 2 次、latest-target 请求 0 次、卡片 0 张。旧页面 retry 在手动模式下只等待目录，即继续 load。候选 consumption.vue 第 316 行仅在 manualChosen 且无草稿时提前执行，第 332 行等待两个请求；首次目录失败后直接重试不满足提前条件。列表一直挂起时结果一直不出现。单独点击 Search 可以查询。
 
-[可重复 Chrome 探针](../../.local/ARCH-ENERGY-012/qa/retry-probe.mjs) · [实际结果](../../.local/ARCH-ENERGY-012/qa/retry.log)。运行 `node retry-probe.mjs`，退出 0 表示探针成功采集观测值。修复后需独立复验 Retry 单击恢复、保留手动选择、晚到列表与晚到旧查询均不覆盖当前结果。
+可重复 Chrome 探针 `.local/ARCH-ENERGY-012/qa/retry-probe.mjs` · 实际结果 `.local/ARCH-ENERGY-012/qa/retry.log`。运行 `node retry-probe.mjs`，退出 0 表示探针成功采集观测值。修复后需独立复验 Retry 单击恢复、保留手动选择、晚到列表与晚到旧查询均不覆盖当前结果。
 
 ## 验收核对
 
@@ -34,7 +36,7 @@
 - `python -m pytest -p no:cacheprovider -q --basetemp=<qa>/mysql-retry tests_mysql/test_energy_curve_groups_mysql.py` 退出 0，1 passed；`python -m pytest -p no:cacheprovider -q -m no_db tests/test_energy_curve_groups.py tests/test_energy_sampling_groups.py tests/test_energy_public_reads.py tests/test_schema_maintenance.py` 退出 0，15 passed。
 - `node --test tests/module-registry/energy-curve-groups.test.mjs` 通过 4 项。`node browser-check.mjs`、`node browser-points-check.mjs`、`node browser-refresh-check.mjs` 在 QA 目录顺序退出 0。`python3 verify-candidate.py` 核对 27 个文件成功。
 - Development 的前端全量候选为 123 passed、14 failed；基线为 132 passed、3 failed。三项价格失败已存在，一项采样组源码断言引用旧结构，十项统计页用例包含已退出的内部状态或装载时序。第 46 项关联的重试行为已通过正常界面重现；不能将全部新增失败归于旧测试。本轮未逐项重新运行全部旧测试，也未据此推断所有其余断言均有等价覆盖。Development 生产构建退出 0。
-- [QA 运行日志与截图](../../.local/ARCH-ENERGY-012/qa/)；[Development 原版 v1 HTTP 日志](../../.local/ARCH-ENERGY-012/predecessor-http.log)。
+- QA 运行日志与截图 `.local/ARCH-ENERGY-012/qa/`；Development 原版 v1 HTTP 日志 `.local/ARCH-ENERGY-012/predecessor-http.log`。
 
 Development 修复后以新候选摘要交接 fresh Verification。正式源码、真实服务、数据库采用及 Owner 验收均待后续。QA 的浏览器进程已退出；保留上述 QA 目录及任务原有候选、合成预览与数据库资源供修复、复验及 Owner 检查，验收并持久化证据后按任务范围回收。
 
@@ -51,7 +53,7 @@ Development 修复后以新候选摘要交接 fresh Verification。正式源码�
 | AC04 | 浏览器按表计核对 115 个值与时间，12 处断点和 12 个同刻记录。七表历史查询 12 次样本分页、5 次汇总，最高并行 4。双水表加第六组时分别为 14、6、4。 |
 | AC05、F-QA1-001 | 原封运行 QA1 的 qa/retry-probe.mjs，首次指标目录返回 503，配置请求持续挂起。单击 Retry 后 2 次目录请求、1 次 latest-target、1 张卡、Search 可用。再运行 rework1/retry-regression.mjs，两次配置请求同时挂起也能绘图。切换至 meter-02 后依次释放旧样本、新配置及旧配置，最终仍为手动、图例只含 meter-02，仅最新配置可选。两条错误提示的重试按钮共用同一处理函数。Chrome 主回归及刷新脚本另核对单组、慢列表、手动筛选、上海跨日、非法及相等时间、五秒轮询、在途防重叠、历史暂停与重置恢复、英文桌面和中文暗色平板。 |
 
-在候选前端执行 `pnpm --config.verify-deps-before-run=ignore build --outDir <qa2>/dist`（交接中的合成 Vite 变量），34 条路由合同通过，退出 0；`diff -qr` 独立构建与 55373 预览所服务的 dist 相同。能耗聚焦 `node --test tests/module-registry/energy-curve-groups.test.mjs` 4 passed，共享过程图时间轴用例 1 passed。原探针沙箱内启动 Chrome 失败，授权重试后，两套重试探针及 QA2 的 browser-check、browser-points-check、browser-refresh-check 依次退出 0。[浏览器、构建、测试日志及截图](../../.local/ARCH-ENERGY-012/qa2/)
+在候选前端执行 `pnpm --config.verify-deps-before-run=ignore build --outDir <qa2>/dist`（交接中的合成 Vite 变量），34 条路由合同通过，退出 0；`diff -qr` 独立构建与 55373 预览所服务的 dist 相同。能耗聚焦 `node --test tests/module-registry/energy-curve-groups.test.mjs` 4 passed，共享过程图时间轴用例 1 passed。原探针沙箱内启动 Chrome 失败，授权重试后，两套重试探针及 QA2 的 browser-check、browser-points-check、browser-refresh-check 依次退出 0。浏览器、构建、测试日志及截图 `.local/ARCH-ENERGY-012/qa2/`
 
 全量 `pnpm --config.verify-deps-before-run=ignore test:modules` 独立复跑退出 1，123 passed、14 failed。与 QA1 候选逐行比较失败测试编号及名称完全一致。三项价格用例在基线也失败，另有一项采样组源码断言和十项基于旧统计状态或装载时序的用例。QA2 已在正常界面复核其中导致 QA1 失败的重试情形，未逐条重写或证明所有旧断言等价。全量测试结果仍为失败。
 
@@ -79,7 +81,7 @@ Development 修复后以新候选摘要交接 fresh Verification。正式源码�
 - 94 - only entered prices are submitted and unset remarks and server clock remain distinguishable
 - 99 - localized names support blank units and filled units display as saved
 
-[QA3 构建、浏览器与全量日志](../../.local/ARCH-ENERGY-012/qa3/)。本轮 Chrome 已退出，qa3/ 独立构建及日志留供 Owner 核验；任务原预览、数据库与候选沿用前述登记，正式整合、验收及证据持久化后清退。
+QA3 构建、浏览器与全量日志 `.local/ARCH-ENERGY-012/qa3/`。本轮 Chrome 已退出，qa3/ 独立构建及日志留供 Owner 核验；任务原预览、数据库与候选沿用前述登记，正式整合、验收及证据持久化后清退。
 
 ## Human Owner 隔离候选验收 · 2026-12-11（Asia/Shanghai）
 

@@ -16,7 +16,7 @@ from common.response import SuccessResponse
 from core.deps import require_permissions
 from database import get_db
 
-users_router = APIRouter(prefix="/users", tags=["User - Users"])
+users_router = APIRouter(prefix="/users", tags=["User - Management"])
 
 
 @users_router.get("", response_model=SuccessResponse)

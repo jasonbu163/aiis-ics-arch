@@ -47,7 +47,7 @@ class V2Route(APIRoute):
         return wrapped
 
 
-router = APIRouter(route_class=V2Route, tags=['plc-facts-v2'])
+router = APIRouter(route_class=V2Route)
 ERROR_RESPONSES = {status: {'model': FailureOut, 'description': 'PLC facts v2 failure'}
                    for status in (403, 409, 410, 413, 415, 422, 503)}
 READ_RESPONSES = {403: {'description': 'PLC is not registered'},
@@ -89,7 +89,7 @@ async def body_bytes(request):
     return bytes(result)
 
 
-@router.post('/integration/plc-facts/samples', operation_id='plc_facts_v2_sample', response_model=ReceiptOut, responses=ERROR_RESPONSES)
+@router.post("/integration/plc-facts/samples", tags=["Acquisition - Data - Integration"], operation_id='plc_facts_v2_sample', response_model=ReceiptOut, responses=ERROR_RESPONSES)
 async def create_sample(request: Request, body: SampleV2In):
     from .consumption import target_headers
 
@@ -105,7 +105,7 @@ async def create_sample(request: Request, body: SampleV2In):
         await db.close()
 
 
-@router.get('/acquisition-data/options', operation_id='plc_facts_v2_options', response_model=OptionsOut, responses=READ_RESPONSES)
+@router.get("/acquisition-data/options", tags=["Acquisition - Data"], operation_id='plc_facts_v2_options', response_model=OptionsOut, responses=READ_RESPONSES)
 async def options(view: Literal['history'] | None = Query(None)):
     profile = get_profile()
     db = await get_db_session()
@@ -115,7 +115,7 @@ async def options(view: Literal['history'] | None = Query(None)):
         await db.close()
 
 
-@router.get('/acquisition-data/latest', operation_id='plc_facts_v2_latest', response_model=LatestOut, responses=READ_RESPONSES)
+@router.get("/acquisition-data/latest", tags=["Acquisition - Data"], operation_id='plc_facts_v2_latest', response_model=LatestOut, responses=READ_RESPONSES)
 async def latest(plc_id: str = Query(alias='plcId'), db_number: int = Query(alias='dbNumber', ge=1, le=65535),
                  point_id: str | None = Query(None, alias='pointId')):
     profile = get_profile()
@@ -130,7 +130,7 @@ async def latest(plc_id: str = Query(alias='plcId'), db_number: int = Query(alia
         await db.close()
 
 
-@router.get('/acquisition-data/latest/browse', operation_id='plc_facts_v2_latest_browse',
+@router.get("/acquisition-data/latest/browse", tags=["Acquisition - Data"], operation_id='plc_facts_v2_latest_browse',
             response_model=LatestBrowseOut, responses=READ_RESPONSES)
 async def latest_browse(plc_id: str | None = Query(None, alias='plcId'),
                         db_number: int | None = Query(None, alias='dbNumber', ge=1, le=65535),
@@ -150,7 +150,7 @@ async def latest_browse(plc_id: str | None = Query(None, alias='plcId'),
         await db.close()
 
 
-@router.get('/acquisition-data/history', operation_id='plc_facts_v2_history', response_model=HistoryOut, responses=HISTORY_RESPONSES)
+@router.get("/acquisition-data/history", tags=["Acquisition - Data"], operation_id='plc_facts_v2_history', response_model=HistoryOut, responses=HISTORY_RESPONSES)
 async def history(start: str | None = Query(None, alias='from'), end: str | None = Query(None, alias='to'),
                   plc_id: str | None = Query(None, alias='plcId'),
                   db_number: int | None = Query(None, alias='dbNumber', ge=1, le=65535), page: int = Query(1, ge=1),
@@ -170,7 +170,7 @@ async def history(start: str | None = Query(None, alias='from'), end: str | None
         await db.close()
 
 
-@router.get('/acquisition-data/history/{id}', operation_id='plc_facts_v2_history_detail', response_model=DetailOut, responses=HISTORY_RESPONSES, response_model_exclude_unset=True)
+@router.get("/acquisition-data/history/{id}", tags=["Acquisition - Data"], operation_id='plc_facts_v2_history_detail', response_model=DetailOut, responses=HISTORY_RESPONSES, response_model_exclude_unset=True)
 async def detail(id: str):
     if not id.isascii() or not id.isdigit() or id.startswith('0') or len(id) > 19 or int(id) > 9223372036854775807:
         raise V2Error('not_found', 404)

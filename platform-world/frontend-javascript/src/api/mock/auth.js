@@ -12,6 +12,13 @@ import {
   createMockMutation
 } from './_diagnostic'
 
+const capabilities = [
+  'plan', 'performance', 'quality', 'project', 'user', 'system.dictionary',
+  'maintenance.stop_records', 'maintenance.records', 'scheduling', 'energy.pricing'
+].flatMap(domain => [domain + '.read', domain + '.write']).concat([
+  'scheduling.config', 'equipment.read', 'monitor.read', 'energy.consumption.read', 'control_agent.scopes.read'
+])
+
 export async function login(data = {}) {
   const apiName = 'auth.login'
   return {
@@ -23,6 +30,7 @@ export async function login(data = {}) {
       username: data.username || 'frontend_mock_admin',
       name: MOCK_LABEL,
       role: 'admin',
+      capabilities,
       sourceType: MOCK_SOURCE_TYPE
     }
   }
@@ -40,6 +48,7 @@ export async function getCurrentUser() {
     username: 'frontend_mock_admin',
     name: MOCK_LABEL,
     role: 'admin',
+    capabilities,
     phone: '19900000001',
     email: 'frontend-mock-admin@example.invalid',
     status: 'active',

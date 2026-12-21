@@ -8,6 +8,7 @@
 
 | 文档 | 用途 |
 | --- | --- |
+| [多平台自动构建与版本交付设计](multiplatform-build-and-delivery.zh-CN.md) · [English](multiplatform-build-and-delivery.md) | 规划 SMA 三平台试点、发布条件与现场升级检查。 |
 | [多项目开发指南](multi-project-pm.md) | Core、复用模块仓和项目仓之间的长期边界与治理指引。 |
 | [采集数据模块原理与使用](acquisition-data-guide.zh-CN.md) · [English](acquisition-data-guide.md) | Web 来源登记、样本上报、后端存储及实时历史读取，适用于 DAA 与第三方。 |
 | [计划与实绩交互手册](../platform-world/docs/generic-plan-performance-guide.zh-CN.md) · [English](../platform-world/docs/generic-plan-performance-guide.md) | 字段管理、停用与删除、页面操作，以及用 Swagger 模拟下单和实绩回写。 |

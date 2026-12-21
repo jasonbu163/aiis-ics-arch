@@ -1,5 +1,7 @@
 # 能源单价外部接口 v1
 
+[当前源码 OpenAPI](openapi-pw-api-r2.json)。旧快照保留用于版本对照。
+
 [English](README.md)
 
 三个接口供既有可信内网中的 SMA 和第三方调用，均免 Bearer、免写入登记。部署时将入口限制在可信内网。项目目录和价格记录与[需登录的 Web 单价 API](../energy-pricing-v1/README.zh-CN.md)共享。
@@ -28,4 +30,4 @@
 
 启用 `electric` 和 `industrial_water`，确保服务端时钟晚于示例记录时间，依次提交 [09:05 电价和水价](examples/write-0905.json)、[09:25 更新电价](examples/write-0925.json)和 [10:10 更新电价](examples/write-1010.json)。现价分别为 10:10 的电价 0.85 和 09:05 的水价 3.60。09:00 历史行保留原水价并显示新的电价 0.82，10:00 历史行只含电价。
 
-[OpenAPI](openapi.json) · [ARCH-ENERGY-011 r1](../../../../plans/ARCH-ENERGY-011-external-energy-pricing/spec.md)
+[旧版 OpenAPI](openapi.json) · [ARCH-ENERGY-011 r1](../../../../plans/ARCH-ENERGY-011-external-energy-pricing/spec.md)

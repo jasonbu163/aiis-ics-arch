@@ -25,10 +25,12 @@ from common.response import SuccessResponse
 from core.deps import require_permissions
 from database import get_db
 
-router = APIRouter(prefix="/sys-dict", tags=["System - Dictionary"])
+router = APIRouter(tags=["System - Dictionary"])
 
 
-@router.get("", response_model=SuccessResponse)
+@router.get("/sys-dict", include_in_schema=False, response_model=SuccessResponse)
+@router.get("/system/dictionaries",
+             operation_id="list_dicts_api_v1_sys_dict_get", response_model=SuccessResponse)
 async def list_dicts(
     dict_type: str = None,
     page: int = 1,
@@ -49,7 +51,9 @@ async def list_dicts(
     )
 
 
-@router.get("/type/{dict_type}", response_model=SuccessResponse)
+@router.get("/sys-dict/type/{dict_type}", include_in_schema=False, response_model=SuccessResponse)
+@router.get("/system/dictionaries/type/{dict_type}",
+             operation_id="get_dict_by_type_api_v1_sys_dict_type__dict_type__get", response_model=SuccessResponse)
 async def get_dict_by_type(
     dict_type: str,
     db: AsyncSession = Depends(get_db),
@@ -73,7 +77,9 @@ async def get_dict_by_type(
     )
 
 
-@router.post("", response_model=SysDictResponse)
+@router.post("/sys-dict", include_in_schema=False, response_model=SysDictResponse)
+@router.post("/system/dictionaries",
+             operation_id="create_dict_api_v1_sys_dict_post", response_model=SysDictResponse)
 async def create_dict(
     data: SysDictCreate,
     db: AsyncSession = Depends(get_db),
@@ -84,7 +90,9 @@ async def create_dict(
     return SysDictResponse.model_validate(item)
 
 
-@router.put("/{id}", response_model=SysDictResponse)
+@router.put("/sys-dict/{id}", include_in_schema=False, response_model=SysDictResponse)
+@router.put("/system/dictionaries/{id}",
+             operation_id="update_dict_api_v1_sys_dict__id__put", response_model=SysDictResponse)
 async def update_dict(
     id: int,
     data: SysDictUpdate,
@@ -98,7 +106,9 @@ async def update_dict(
     return SysDictResponse.model_validate(item)
 
 
-@router.delete("/{id}", response_model=SuccessResponse)
+@router.delete("/sys-dict/{id}", include_in_schema=False, response_model=SuccessResponse)
+@router.delete("/system/dictionaries/{id}",
+             operation_id="delete_dict_api_v1_sys_dict__id__delete", response_model=SuccessResponse)
 async def delete_dict(
     id: int,
     db: AsyncSession = Depends(get_db),
@@ -111,10 +121,12 @@ async def delete_dict(
     return SuccessResponse(message="删除成功")
 
 
-dict_item_router = APIRouter(prefix="/sys-dict-items", tags=["System - Dictionary Items"])
+dict_item_router = APIRouter(tags=["System - Dictionary Items"])
 
 
-@dict_item_router.get("", response_model=SuccessResponse)
+@dict_item_router.get("/sys-dict-items", include_in_schema=False, response_model=SuccessResponse)
+@dict_item_router.get("/system/dictionary-items",
+             operation_id="list_dict_items_api_v1_sys_dict_items_get", response_model=SuccessResponse)
 async def list_dict_items(
     dict_id: int = None,
     dict_type: str = None,
@@ -138,7 +150,9 @@ async def list_dict_items(
     return SuccessResponse(data={"items": [], "total": 0})
 
 
-@dict_item_router.post("", response_model=SysDictItemResponse)
+@dict_item_router.post("/sys-dict-items", include_in_schema=False, response_model=SysDictItemResponse)
+@dict_item_router.post("/system/dictionary-items",
+             operation_id="create_dict_item_api_v1_sys_dict_items_post", response_model=SysDictItemResponse)
 async def create_dict_item(
     data: SysDictItemCreate,
     db: AsyncSession = Depends(get_db),
@@ -149,7 +163,9 @@ async def create_dict_item(
     return SysDictItemResponse.model_validate(item)
 
 
-@dict_item_router.put("/{id}", response_model=SysDictItemResponse)
+@dict_item_router.put("/sys-dict-items/{id}", include_in_schema=False, response_model=SysDictItemResponse)
+@dict_item_router.put("/system/dictionary-items/{id}",
+             operation_id="update_dict_item_api_v1_sys_dict_items__id__put", response_model=SysDictItemResponse)
 async def update_dict_item(
     id: int,
     data: SysDictItemUpdate,
@@ -163,7 +179,9 @@ async def update_dict_item(
     return SysDictItemResponse.model_validate(item)
 
 
-@dict_item_router.delete("/{id}", response_model=SuccessResponse)
+@dict_item_router.delete("/sys-dict-items/{id}", include_in_schema=False, response_model=SuccessResponse)
+@dict_item_router.delete("/system/dictionary-items/{id}",
+             operation_id="delete_dict_item_api_v1_sys_dict_items__id__delete", response_model=SuccessResponse)
 async def delete_dict_item(
     id: int,
     db: AsyncSession = Depends(get_db),

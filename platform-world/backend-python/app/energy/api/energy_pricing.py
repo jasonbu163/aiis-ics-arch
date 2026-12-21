@@ -59,10 +59,10 @@ class PricingRoute(energy_price.PriceRoute):
 
 
 router = APIRouter(
-    prefix="/energy/pricing", tags=["Energy"], route_class=PricingRoute,
+    prefix="/energy/pricing", tags=["Energy - Pricing"], route_class=PricingRoute,
     responses={401: {"description": "Authentication required"}, 403: {"description": "Permission denied"}},
 )
-integration_router = APIRouter(prefix="/integration/energy/pricing", tags=["Energy"], route_class=PricingRoute)
+integration_router = APIRouter(prefix="/integration/energy/pricing", tags=["Energy - Pricing - Integration"], route_class=PricingRoute)
 
 PriceReader = Annotated[User, Depends(require_permissions("energy-price-read"))]
 PriceWriter = Annotated[User, Depends(require_permissions("energy-price-manage"))]

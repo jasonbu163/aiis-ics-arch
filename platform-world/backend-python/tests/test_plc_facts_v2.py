@@ -891,7 +891,12 @@ def test_published_contract_matches_runtime_models():
     app = FastAPI(title='PLC Facts v2', version='2')
     app.include_router(api.router, prefix='/api/v1')
     successor = json.loads((contract / 'openapi-acquisition-dev-r6.json').read_text())
-    assert successor == app.openapi()
+    current = app.openapi()
+    for path, methods in current['paths'].items():
+        for operation in methods.values():
+            assert operation['tags'] == ['Acquisition - Data' + (' - Integration' if '/integration/' in path else '')]
+            operation['tags'] = ['plc-facts-v2']
+    assert successor == current
     params = successor['paths']['/api/v1/acquisition-data/history']['get']['parameters']
     [flag] = [p for p in params if p['name'] == 'endInclusive']
     assert flag['in'] == 'query' and flag['required'] is False and flag['description']

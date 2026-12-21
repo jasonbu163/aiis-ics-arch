@@ -12,17 +12,60 @@ from core.registrar import create_app
 pytestmark = pytest.mark.no_db
 
 EXPECTED_TAGS = {
-    "Energy",
-    "Auxiliary - Shift Teams", "Auxiliary - Shifts", "Auxiliary - Shift Rules",
-    "Equipment observation", "Maintenance - Type Configs", "Maintenance - Logs",
-    "Maintenance - Stop Records", "Maintenance - Fault Logs", "Maintenance - Field Configs",
-    "Performance", "Plan", "Task fields", "Project", "Quality", "Quality - Defects",
-    "User - Auth",
-    "User - Users",
+    "Acquisition - Consumers",
+    "Acquisition - Data",
+    "Acquisition - Data - Integration",
+    "Acquisition - Sources",
     "Control Agent",
+    "Energy - Configuration",
+    "Energy - Configuration - Integration",
+    "Energy - Consumption",
+    "Energy - Consumption - Integration",
+    "Energy - Pricing",
+    "Energy - Pricing - Integration",
+    "Equipment - Observation",
+    "Maintenance - Fault Logs",
+    "Maintenance - Fault Logs - Integration",
+    "Maintenance - Field Configs",
+    "Maintenance - Field Configs - Integration",
+    "Maintenance - Logs",
+    "Maintenance - Logs - Integration",
+    "Maintenance - Stop Records",
+    "Maintenance - Stop Records - Integration",
+    "Maintenance - Type Configs",
+    "Maintenance - Type Configs - Integration",
+    "Monitor - Observation",
+    "Observation - Metrics - Integration",
+    "Observation - Samples - Integration",
+    "Performance",
+    "Performance - Integration",
+    "Plan",
+    "Plan - Integration",
+    "Project",
+    "Quality - Fields",
+    "Quality - Fields - Integration",
+    "Quality - Results",
+    "Quality - Results - Integration",
+    "Quality - SPC",
+    "Scheduling - Calendar",
+    "Scheduling - Configuration",
+    "Scheduling - Configuration - Integration",
+    "Scheduling - Fields",
+    "Scheduling - Records",
+    "Scheduling - Records - Integration",
+    "Scheduling - Shifts",
+    "Scheduling - Shifts - Integration",
+    "Scheduling - Teams",
+    "Scheduling - Teams - Integration",
+    "Scheduling - Versions",
+    "Schema Maintenance",
+    "Service",
     "System - Dictionary",
     "System - Dictionary Items",
-    "Schema Maintenance",
+    "Task - Fields",
+    "Task - Fields - Integration",
+    "User - Authentication",
+    "User - Management",
 }
 
 
@@ -34,7 +77,12 @@ def test_openapi_contains_only_public_core_operation_tags():
         for operation in methods.values()
         for tag in operation.get("tags", [])
     }
-    assert not EXPECTED_TAGS - tags, EXPECTED_TAGS - tags
+    assert tags == EXPECTED_TAGS
+    assert [item["name"] for item in schema["tags"]] == sorted(tags)
+    operations = [op for methods in schema["paths"].values() for op in methods.values()]
+    assert len(operations) == len({op["operationId"] for op in operations}) == 238
+    assert all(len(op["tags"]) == 1 for op in operations)
+    assert sum(len(ms) for path, ms in schema["paths"].items() if "/integration/" in path) == 49
     assert not {"Dashboard", "Performance - Split", "Performance - Lineage", "Reports", "Auxiliary - Stop Records", "Maintenance - Items"}.intersection(tags)
 
 
@@ -68,15 +116,17 @@ def test_public_energy_slice_exposes_only_approved_methods():
 def test_energy_swagger_group_and_authentication_labels():
     paths = create_app(testing=True).openapi()["paths"]
     public = {
-        ("/api/v1/integration/energy/latest", "get"),
-        ("/api/v1/integration/energy/samples", "get"),
-        ("/api/v1/integration/energy/task-usage", "get"),
-        ("/api/v1/integration/energy/registered-samples", "post"),
+        ("/api/v1/integration/energy/consumption/metric-definitions", "get"),
+        ("/api/v1/integration/energy/consumption/latest", "get"),
+        ("/api/v1/integration/energy/consumption/samples", "get"),
+        ("/api/v1/integration/energy/consumption/task-usage", "get"),
+        ("/api/v1/integration/energy/consumption/task-usage/by-taskno/{taskNo}", "get"),
+        ("/api/v1/integration/energy/consumption/registered-samples", "post"),
         ("/api/v1/integration/energy/pricing/current", "get"),
         ("/api/v1/integration/energy/pricing/hours", "get"),
         ("/api/v1/integration/energy/pricing/hours", "post"),
     }
-    assert "/api/v1/integration/energy/registered-samples/v2" not in paths
+    assert "/api/v1/integration/energy/consumption/registered-samples/v2" not in paths
     assert public <= {(path, method) for path, methods in paths.items() for method in methods}
     for path, methods in paths.items():
         is_energy = path == "/api/v1/energy" or path.startswith(("/api/v1/energy/", "/api/v1/integration/energy/"))
@@ -88,19 +138,22 @@ def test_energy_swagger_group_and_authentication_labels():
             if not is_energy:
                 assert "Energy" not in tags
                 continue
-            assert tags == ["Energy"]
+            section = "Pricing" if "/pricing/" in path else (
+                "Consumption" if ("/consumption/" in path and not path.endswith("/metric-definitions")) or "/admin/consumption-samples" in path else "Configuration"
+            )
+            assert tags == ["Energy - " + section + (" - Integration" if "/integration/" in path else "")]
             if (path, method) in public:
                 assert operation["summary"].startswith("Public — ")
                 assert not operation.get("security")
             else:
-                scheme = "ObservationMachineBearer" if path.startswith("/api/v1/integration/energy/") else "HTTPBearer"
-                assert operation["security"] == [{scheme: []}]
+                assert not path.startswith("/api/v1/integration/energy/")
+                assert operation["security"] == [{"HTTPBearer": []}]
                 assert operation["summary"].startswith("Management — ") == is_management
 
 
 def test_public_energy_pricing_openapi_matches_published_contract():
     root = repository_root(Path(__file__).resolve().parents[1])
-    published = root / "contracts/published/http-api/energy-pricing-integration-v1/openapi.json"
+    published = root / "contracts/published/http-api/energy-pricing-integration-v1/openapi-pw-api-r2.json"
     contract = json.loads(published.read_text())
     runtime = create_app(testing=True).openapi()
     prefix = "/api/v1/integration/energy/pricing/"
@@ -112,9 +165,44 @@ def test_public_energy_pricing_openapi_matches_published_contract():
     assert contract["paths"] == paths
     for methods in paths.values():
         for operation in methods.values():
-            assert operation["tags"] == ["Energy"]
+            assert operation["tags"] == ["Energy - Pricing - Integration"]
             assert operation["summary"].startswith("Public — ")
             assert operation["security"] == []
     assert set(contract["components"]) == {"schemas"}
     for name, schema in contract["components"]["schemas"].items():
         assert runtime["components"]["schemas"][name] == schema
+
+
+def test_hidden_aliases_reuse_the_registered_handler_and_guards():
+    roots = {
+        "/sys-dict": "/system/dictionaries",
+        "/sys-dict-items": "/system/dictionary-items",
+        "/quality/results/by-task/{taskNo}": "/quality/results/by-taskno/{taskNo}",
+        "/integration/quality": "/integration/quality/results",
+        "/integration/quality/upsert": "/integration/quality/results/upsert",
+        "/integration/quality/by-task/{taskNo}": "/integration/quality/results/by-taskno/{taskNo}",
+    }
+    for suffix in ("/{id}", "/type/{dict_type}"):
+        roots["/sys-dict" + suffix] = "/system/dictionaries" + suffix
+    roots["/sys-dict-items/{id}"] = "/system/dictionary-items/{id}"
+    for resource in ("plans", "performances"):
+        path = "/integration/" + resource + "/by-task/{taskNo}"
+        roots[path] = path.replace("by-task", "by-taskno")
+    for resource in ("samples", "registered-samples", "latest", "task-usage"):
+        roots["/integration/energy/" + resource] = "/integration/energy/consumption/" + resource
+    app = create_app(testing=True)
+    paths = app.openapi()["paths"]
+    routes = {(route.path, method): route for route in app.routes for method in getattr(route, "methods", ())}
+    checked = 0
+    for old, new in roots.items():
+        old, new = "/api/v1" + old, "/api/v1" + new
+        assert old not in paths
+        for method in paths[new]:
+            legacy = routes[old, method.upper()]
+            current = routes[new, method.upper()]
+            assert not legacy.include_in_schema and current.include_in_schema
+            assert legacy.endpoint is current.endpoint
+            assert type(legacy) is type(current)
+            assert legacy.dependencies == current.dependencies
+            checked += 1
+    assert checked == 19

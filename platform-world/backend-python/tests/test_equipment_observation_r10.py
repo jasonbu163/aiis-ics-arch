@@ -12,7 +12,7 @@ from app.equipment_observation.domain import ObservationError
 from app.equipment_observation.services import v2_domain
 from app.equipment_observation.services.energy_statistics import summarize
 from app.equipment_observation.api import routes
-from app.equipment_observation.services import ingest_v2
+from app.equipment_observation.services import registered_ingest
 from app.equipment_observation.profile import parse_profile
 from database import get_db
 
@@ -107,22 +107,23 @@ def test_same_time_latest_values_are_not_ordered_by_arrival_or_id():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("path", ["/integration/equipment/latest-snapshots", "/integration/monitor/history-samples"])
-async def test_http_preserves_raw_number_until_admission(monkeypatch, path):
-    producer = {"producerId": "fixture"}
+@pytest.mark.parametrize("target", ["latest", "history"])
+async def test_http_preserves_raw_number_until_admission(monkeypatch, target):
+    path = "/integration/observations"
     monkeypatch.setattr(routes, "get_profile", lambda: {"target": {}})
-    monkeypatch.setattr(routes, "authenticate", lambda _profile, _header: producer)
-    async def admission(_db, _profile, _producer, target, _parsed, original):
-        event = v2_domain.device_event(original, producer, target)
-        return {"value": v2_domain.scalar(event["groups"]["temperature"]["actual"], "number")}
-    monkeypatch.setattr(ingest_v2, "device", admission)
+
+    async def admission(_db, _profile, original):
+        return {"value": v2_domain.scalar(original["items"]["temperature"]["actual"], "number"),
+                "sourceKey": "demo", "target": target, "outcome": "stored"}
+
+    monkeypatch.setattr(registered_ingest, "submit", admission)
     app = FastAPI()
     app.include_router(routes.router)
     app.dependency_overrides[get_db] = lambda: object()
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-        template = ('{"eventId":"one","data":{"equipmentId":"line","taskNo":"000042",'
-                    '"observedAt":"2026-11-17T10:30:00+08:00","quality":"good",'
-                    '"groups":{"temperature":{"actual":NUMBER}}}}')
+        template = ('{"sourceKey":"demo","target":"TARGET","taskNo":"000042",'
+                    '"observedAt":"2026-11-17T10:30:00+08:00",'
+                    '"items":{"temperature":{"actual":NUMBER}}}').replace("TARGET", target)
         headers = {"Authorization": "Bearer fixture", "Content-Type": "application/json"}
         accepted = await client.post(path, content=template.replace("NUMBER", "0.1"), headers=headers)
         rejected = await client.post(path, content=template.replace("NUMBER", "0.1234567890123456789"), headers=headers)
@@ -145,17 +146,8 @@ def test_new_areas_do_not_need_legacy_group_settings_or_plc_binding():
     assert parsed["meterReadScopes"]["admin"] == ["meter"]
 
 
-@pytest.mark.asyncio
-async def test_empty_bundle_requires_explicit_target_grant():
-    producer = {"producerId": "fixture", "grants": []}
-    profile = {"devices": {"line-1": {}}, "groupSettings": {}, "producers": {}}
-    with pytest.raises(ObservationError) as error:
-        await ingest_v2.device(None, profile, producer, "latest", device())
-    assert error.value.status == 403 and error.value.reason == "forbidden"
-
-
-def test_runtime_openapi_matches_published_v2_machine_request_schemas():
-    """Swagger 和公开合同必须展示同一正文，而原始 JSON 仍由边界校验。"""
+def test_archived_v2_schemas_remain_historical():
+    """保留历史合同原报文断言，运行面不得再暴露这些写入操作。"""
     import json
     from pathlib import Path
 
@@ -164,15 +156,13 @@ def test_runtime_openapi_matches_published_v2_machine_request_schemas():
     app = FastAPI()
     app.include_router(router, prefix='/api/v1')
     published = json.loads((repository_root(Path(__file__).resolve().parents[1]) /
-        'contracts/published/http-api/equipment-observation-v2/openapi.json').read_text())
+        'contracts/published/http-api/equipment-observation-v2/openapi-pw-api-r2.json').read_text())
     runtime = app.openapi()
     for path in ('/api/v1/integration/equipment/latest-snapshots',
-                 '/api/v1/integration/monitor/history-samples', '/api/v1/integration/energy/samples'):
-        actual = runtime['paths'][path]['post']['requestBody']['content']['application/json']['schema']
-        expected = published['paths'][path]['post']['requestBody']['content']['application/json']['schema']
-        actual = {key: value for key, value in actual.items() if key != 'title'}
-        assert actual == expected, path
-    latest = runtime['paths']['/api/v1/integration/equipment/latest-snapshots']['post']['requestBody']['content']['application/json']['schema']
-    history = runtime['paths']['/api/v1/integration/monitor/history-samples']['post']['requestBody']['content']['application/json']['schema']
+                 '/api/v1/integration/monitor/history-samples', '/api/v1/integration/energy/consumption/samples'):
+        assert "post" not in runtime["paths"].get(path, {})
+        assert "post" in published["paths"][path]
+    latest = published['paths']['/api/v1/integration/equipment/latest-snapshots']['post']['requestBody']['content']['application/json']['schema']
+    history = published['paths']['/api/v1/integration/monitor/history-samples']['post']['requestBody']['content']['application/json']['schema']
     assert 'quality' not in latest['properties']['data']['required']
     assert history['properties']['data']['properties']['quality']['const'] == 'good'

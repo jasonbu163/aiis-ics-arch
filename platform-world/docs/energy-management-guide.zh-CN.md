@@ -103,7 +103,11 @@ flowchart LR
 
 ## 3. 写入和查询
 
-在受控内网向 `POST /api/v1/integration/energy/registered-samples` 提交 JSON。登记来源须已启用，接口免 Bearer。样本写入必须提供 `observedAt`。一个批次表示同一来源在同一时刻的读数，允许包含多个采样组和表计。任务号可省略，用于按任务查看用量。
+先在受控内网按表计和组查询当前可写指标。使用下方示例的已启用能耗来源，逐表核对 `data.definitions` 中的指标键和计量方式。
+
+`GET /api/v1/integration/energy/consumption/metric-definitions?sourceKey=training-collector&meterId=meter-01&groupKey=electricity`
+
+在受控内网向 `POST /api/v1/integration/energy/consumption/registered-samples` 提交 JSON。登记来源须已启用，接口免 Bearer。样本写入必须提供 `observedAt`。一个批次表示同一来源在同一时刻的读数，允许包含多个采样组和表计。任务号可省略，用于按任务查看用量。
 
 ```json
 {
@@ -135,9 +139,9 @@ flowchart LR
 外部读取示例使用受控内网接口。
 
 ```http
-GET /api/v1/integration/energy/latest?meterId=argon-01&groupKey=argon
-GET /api/v1/integration/energy/samples?meterId=argon-01&groupKey=argon&from=2026-11-30T15%3A00%3A00%2B08%3A00&to=2026-11-30T15%3A30%3A00%2B08%3A00&page=1&pageSize=20
-GET /api/v1/integration/energy/task-usage?taskNo=ENERGY-TRAINING-01&meterId=argon-01&groupKey=argon&metricKey=totalVolume
+GET /api/v1/integration/energy/consumption/latest?meterId=argon-01&groupKey=argon
+GET /api/v1/integration/energy/consumption/samples?meterId=argon-01&groupKey=argon&from=2026-11-30T15%3A00%3A00%2B08%3A00&to=2026-11-30T15%3A30%3A00%2B08%3A00&page=1&pageSize=20
+GET /api/v1/integration/energy/consumption/task-usage?taskNo=ENERGY-TRAINING-01&meterId=argon-01&groupKey=argon&metricKey=totalVolume
 ```
 
 历史接口含两个时间边界。任务用量按任务样本的范围、连续性和归属计算。同一窗口包含其他任务或未归属样本时，结果可能标记为 `task_boundary`。数值 0 是有效读数，空数组、缺失指标和空值应按相应接口的缺失语义处理。[对外读取合同](../../contracts/published/http-api/energy-public-reads-v1/README.zh-CN.md)

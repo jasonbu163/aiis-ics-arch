@@ -30,7 +30,7 @@ def validate_manifests(manifests, *, check_dependencies=True):
     """验证纯声明；runtime有向图与metadata闭包分别处理，保持原order。"""
     manifests = tuple(manifests)
     by_name = {}
-    claimed = {field: {} for field in ("routers", "models_package", "permissions", "error_codes")}
+    claimed = {field: {} for field in ("routers", "models_package", "permissions", "action_permissions", "error_codes")}
     for manifest in manifests:
         name = manifest.name
         if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", name):
@@ -42,7 +42,7 @@ def validate_manifests(manifests, *, check_dependencies=True):
             _fail("contract", name, str(manifest.core_contract), f"app/{name}/manifest.py")
         if type(manifest.enabled) is not bool or type(manifest.order) is not int:
             _fail("manifest-type", name, "enabled/order")
-        for field in ("requires", "model_requires", "routers", "permissions", "exports", "error_codes"):
+        for field in ("requires", "model_requires", "routers", "permissions", "action_permissions", "exports", "error_codes"):
             values = getattr(manifest, field)
             if not isinstance(values, tuple) or any(not isinstance(v, str) or not v.strip() for v in values):
                 _fail("manifest-type", name, field)
@@ -66,6 +66,8 @@ def validate_manifests(manifests, *, check_dependencies=True):
             if field == "models_package" and not manifest.models_package:
                 entries = ()
             for entry in entries:
+                if field == "action_permissions" and entry in {"user.read", "user.write", "control_agent.scopes.read"}:
+                    _fail("permission", name, entry, other="user/control_agent")
                 if field == "permissions" and entry in {"control-agent", "control-agent-read"}:
                     _fail("permission", name, entry, other="control_agent")
                 if field == "permissions" and entry == "system" and name != "system":
@@ -104,7 +106,7 @@ def validate_manifests(manifests, *, check_dependencies=True):
             visit(manifest.name)
 
 
-_DEFAULTS = dict(enabled=True, order=100, routers=(), models_package=None, permissions=(),
+_DEFAULTS = dict(enabled=True, order=100, routers=(), models_package=None, permissions=(), action_permissions=(),
                  core_contract=CORE_CONTRACT, requires=(), model_requires=(), exports=(), error_codes=())
 
 

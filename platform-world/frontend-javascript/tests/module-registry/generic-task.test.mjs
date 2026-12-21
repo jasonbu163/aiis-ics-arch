@@ -66,7 +66,7 @@ function mount(component, kind, options = {}) {
     'vue-router': { onBeforeRouteLeave: hook => leaveHooks.push(hook), useRouter: () => ({ push: path => calls.push(['navigate', path]) }) },
     '@/components/common/pwFeedback': { useDialogReturnFocus: () => ({ capture() {}, restore() {} }), captureDialogFocus: () => () => {}, notify: { error: message => notices.push(message), success: message => notices.push(message), warning() {}, info: message => notices.push(message) } },
     '@ant-design/icons-vue': { Setting: {}, QuestionCircleOutlined: {} },
-    '@/store/user': { useUserStore: () => ({ role, isAdmin: role === 'admin', hasPageAccess: () => options.planAccess ?? true, username: 'fixture' }) },
+    '@/store/user': { useUserStore: () => ({ role, hasCapability: key => options.capabilities?.includes(key) ?? true, isAdmin: role === 'admin', hasPageAccess: () => options.planAccess ?? true, username: 'fixture' }) },
     '@/utils/tableColumnWidths': { useTableColumnWidths },
     './useTaskPagePadding': { useTaskPagePadding: () => ({ pageRoot: vue.ref(null), pagePadding: vue.ref(0) }) },
     '../../components/useTaskPagePadding': { useTaskPagePadding: () => ({ pageRoot: vue.ref(null), pagePadding: vue.ref(0) }) },
@@ -968,5 +968,23 @@ test('task editor validates original number input before submitting changed valu
     await p.state.newPlan()
     assert.equal(p.state.form.value.items.constructor, undefined)
     assert.deepEqual(p.state.changedValues(), { taskNo: '' })
+  } finally { p.close() }
+})
+
+test('plan write and performance write are independent, including supplement access', async () => {
+  for (const capabilities of [[], ['performance.write'], ['plan.write']]) {
+    const p = mount(page, 'performance', { role: 'supervisor', capabilities })
+    try {
+      assert.equal(p.state.canEditRecord.value, capabilities.includes('performance.write'))
+      await p.state.openDetail(details)
+      assert.equal(Boolean(p.state.canSupplement.value), capabilities.includes('plan.write'))
+      assert.equal(p.calls.some(([key, module]) => key === 'config' && module === 'plan'), capabilities.includes('plan.write'))
+    } finally { p.close() }
+  }
+  const p = mount(page, 'plan', { role: 'admin', capabilities: [] })
+  try {
+    await p.state.newPlan()
+    assert.equal(p.state.canEditRecord.value, false)
+    assert.equal(p.state.detailOpen.value, false)
   } finally { p.close() }
 })

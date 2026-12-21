@@ -1,0 +1,56 @@
+# 独立现场模板。镜像预载，MySQL 外置，默认仅发布 Web。
+name: pw-standalone
+x-logging: &bounded
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  backend:
+    image: ${PW_BACKEND_IMAGE:?Set PW_BACKEND_IMAGE}
+    pull_policy: never
+    restart: unless-stopped
+    logging: *bounded
+    volumes:
+      - type: bind
+        source: ./backend/.env
+        target: /app/.env
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./logs/backend
+        target: /app/logs
+        bind:
+          create_host_path: false
+
+  frontend:
+    image: ${PW_WEB_IMAGE:?Set PW_WEB_IMAGE}
+    pull_policy: never
+    restart: unless-stopped
+    logging: *bounded
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${PW_WEB_IP:?Set PW_WEB_IP}:${PW_WEB_PORT:?Set PW_WEB_PORT}:80"
+    volumes:
+      - type: bind
+        source: ./wwwroot
+        target: /usr/share/nginx/html/current
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./nginx/nginx.conf
+        target: /etc/nginx/conf.d/default.conf
+        read_only: true
+        bind:
+          create_host_path: false
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        test -s /usr/share/nginx/html/current/index.html || { echo 'Missing wwwroot/index.html' >&2; exit 1; }
+        exec nginx -g 'daemon off;'

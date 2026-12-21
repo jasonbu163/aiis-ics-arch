@@ -1,5 +1,7 @@
 # SMA Operator Guide
 
+Swagger uses `by-taskno/{taskNo}`. The previous `by-task/{taskNo}` URLs still work as hidden aliases.
+
 [简体中文](USER_GUIDE.zh-CN.md) · [Module overview](README.md)
 
 Use a dedicated dev environment to try a furnace-temperature report. Check the original upstream sample, send once in SMA, and read back the plan and performance. Then run scheduled acquisition and delivery and switch task numbers while both are running.
@@ -35,7 +37,7 @@ flowchart LR
    pnpm tauri dev
    ```
 
-2. Go to **Workbench → Connection**. Choose the **Protocol**, enter the dev backend host in **Backend IP / host name** and its port in **Port**, and check **Backend Base URL**. Select **Test OpenAPI** and check that the deployment exposes `GET /api/v1/acquisition-data/options`, `GET /api/v1/acquisition-data/latest`, `POST /api/v1/integration/performances/upsert` and both by-task lookups. Select **Save connection** and look for **Local connection saved**. The OpenAPI test loads the API definition only. If it fails, check the address, port and deployed API.
+2. Go to **Workbench → Connection**. Choose the **Protocol**, enter the dev backend host in **Backend IP / host name** and its port in **Port**, and check **Backend Base URL**. Select **Test OpenAPI** and check that the deployment exposes `GET /api/v1/acquisition-data/options`, `GET /api/v1/acquisition-data/latest`, `POST /api/v1/integration/performances/upsert` and both task-number lookups. Select **Save connection** and look for **Local connection saved**. The OpenAPI test loads the API definition only. If it fails, check the address, port and deployed API.
 
 ## 3. Create the GET source and configure three points
 
@@ -114,8 +116,8 @@ All three inputs are required in this example. An invalid input blocks that requ
 
    | Check | Read path | Expected |
    | --- | --- | --- |
-   | Performance | `GET /api/v1/integration/performances/by-task/{taskNo}` | Same task number, `running`, `items.qaTempActual1` and `lastObservedAt` matching the sample |
-   | Matching plan | `GET /api/v1/integration/plans/by-task/{taskNo}` | Same task number, `running` and written-back `items.qaTempActual1` |
+   | Performance | `GET /api/v1/integration/performances/by-taskno/{taskNo}` | Same task number, `running`, `items.qaTempActual1` and `lastObservedAt` matching the sample |
+   | Matching plan | `GET /api/v1/integration/plans/by-taskno/{taskNo}` | Same task number, `running` and written-back `items.qaTempActual1` |
 
    Compare the temperature using the target contract's rounding rules. The plan and performance should use the same stored value.
 
@@ -124,7 +126,7 @@ All three inputs are required in this example. An invalid input blocks that requ
 1. After verifying the single delivery, return to **Mapping execution** and check the other enabled mappings. They may send requests too. Make sure every enabled mapping in this profile is authorized to run. If you stopped GET, select **Start acquisition**. Check again that all three points in the latest snapshot are from the same sample and have good quality, then select **Start delivery**. Both sides should show **Running**.
 2. In **Fact points**, watch the snapshot version advance. In **Mapping execution → Latest mapping results**, find the mapping row and select its result status to see the HTTP status and diagnostic. Read back the current temperature, status and performance `lastObservedAt` for A and compare with the input or its acquisition history sample.
 3. Keep both sides running. In **DS → Online values**, choose the loaded test instance and DB. Select **Ordinary write** on the task-number point. In the DS confirmation dialog, check the old value, revision, runtime epoch and point sequence. Enter B's actual task number and confirm the write. Verify that the string holds at B in Online values. Use this action only if the point's existing policy allows an ordinary write.
-4. Trace B through the same chain. Find the new DAA sample and reporting record, check the same sample in the web app's **Realtime Data** and **Acquisition History**, then verify SMA's latest snapshot and mapping result. Use both by-task GETs to check B's performance and matching plan. Verify its temperature, `running` and performance `lastObservedAt`. Read back A again and verify that it still shows the last temperature and observation time successfully delivered for A before the switch. Requests for A may still be in flight during the change. Use the sample times and readback to confirm which reading belongs to which task. If the three inputs mix samples or have bad quality, stop delivery first and check the source.
+4. Trace B through the same chain. Find the new DAA sample and reporting record, check the same sample in the web app's **Realtime Data** and **Acquisition History**, then verify SMA's latest snapshot and mapping result. Use both task-number GETs to check B's performance and matching plan. Verify its temperature, `running` and performance `lastObservedAt`. Read back A again and verify that it still shows the last temperature and observation time successfully delivered for A before the switch. Requests for A may still be in flight during the change. Use the sample times and readback to confirm which reading belongs to which task. If the three inputs mix samples or have bad quality, stop delivery first and check the source.
 5. To finish, select **Stop delivery** and let admitted POST requests finish or settle. Check that POST shows **Stopped** and **HTTP in flight** is 0. Then select **Stop acquisition** and let admitted GET requests settle. Confirm that both sides show **Stopped** and both in-flight counts are 0. Reconcile unknown POST outcomes by reading back the affected task numbers.
 
 ### Set the next launch

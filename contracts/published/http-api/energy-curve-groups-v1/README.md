@@ -1,5 +1,7 @@
 # Energy curve groups v1
 
+[Current source OpenAPI](openapi-pw-api-r2.json). Earlier snapshots remain available for comparison.
+
 Administrators configure one chart per meter and sampling group under **Energy Management → Configuration → Curve settings**. Energy Statistics can display a saved group or query directly by meter.
 
 | Method and path | Authorization | Successful data |
@@ -33,4 +35,4 @@ Each series refers to an existing numeric metric in the selected meter and group
 
 Missing or invalid authentication returns 401. Permission or meter scope denial returns 403. Unknown groups on PATCH return 404. Duplicate keys return 409. Invalid fields, metric references and unit combinations return 422. An unavailable database or incompatible schema returns 503. Errors use `{code, message, data, errorCode}`.
 
-[OpenAPI](openapi.json) · [中文](README.zh-CN.md)
+[Previous OpenAPI](openapi.json) · [中文](README.zh-CN.md)

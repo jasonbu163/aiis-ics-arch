@@ -901,7 +901,7 @@ async def test_presentation_only_revision_and_protected_field_uniqueness(client)
 
 
 async def test_candidate_examples_match_registered_openapi_and_actual_responses(client):
-    http, _, _, app = client
+    http, _, _, _ = client
     candidate = repository_root(Path(__file__).resolve().parents[1]) / 'contracts/published/http-api/generic-task-workflow-v2'
     requests = json.loads((candidate / 'examples/requests.json').read_text())
     schema = json.loads((candidate / 'openapi-pw-time-ranges-r1.json').read_text())
@@ -914,18 +914,17 @@ async def test_candidate_examples_match_registered_openapi_and_actual_responses(
         params = prior_projection['paths'][path]['get']['parameters']
         params[:] = [p for p in params if p['name'] != 'endInclusive']
     assert prior_projection == json.loads((candidate / 'openapi.json').read_text())
-    assert len(schema['paths']) == 16
-    runtime = app.openapi()
+    schema = json.loads((candidate / 'openapi-pw-api-r2.json').read_text())
+    assert len(schema['paths']) == 18
+    from core.registrar import create_app
+    runtime = create_app(testing=True).openapi()
     for path, methods in schema['paths'].items():
-        assert set(methods) == set(runtime['paths'][path.removeprefix('/api/v1')])
-        for method, operation in methods.items():
-            current = runtime['paths'][path.removeprefix('/api/v1')][method]
-            assert operation['responses'] == current['responses']
-            assert operation.get('requestBody') == current.get('requestBody')
-            assert operation.get('security') == current.get('security')
-            assert operation.get('parameters') == current.get('parameters')
-    for name, shape in schema['components']['schemas'].items():
-        assert runtime['components']['schemas'][name] == shape
+        assert methods == runtime['paths'][path]
+    # Python 可复用先导入的等价 Literal 联合类型。枚举值排序不影响合同。
+    for doc in (schema, runtime):
+        doc['components']['schemas']['FieldChange']['properties']['type']['anyOf'][0]['enum'].sort()
+    for section, entries in schema['components'].items():
+        assert entries == {name: runtime['components'][section][name] for name in entries}
     results = {}
     for example in requests:
         kwargs = {'json':example['body']} if 'body' in example else {'params':example['query']}
@@ -1186,3 +1185,26 @@ async def test_local_batch_delete_keeps_every_definition_on_protection(client, m
         rejection(response, 409, 'field_in_use', f'fields.{used_index}.name', 'referenced_by_task_or_dispatch')
     assert data(await http.get(CONFIG, params={'module': module})) == cfg
     assert counts() == before
+
+
+async def test_task_number_details_and_public_discovery(client):
+    http, _, identity, _ = client
+    await fields(http)
+    for module, route in [('plan', PLAN), ('performance', PERF)]:
+        config = data(await http.get('/integration/task-field-configs', params={'module': module}))
+        definitions = {item['name']: item for item in config['fields']}
+        assert config['configVersion'] and config['configRevision']
+        length = definitions['length']
+        assert length['enabled'] and length['isNullable'] and length['syncEnabled']
+        assert length['type'] == 'number' and length['performanceOwner'] == 'automated'
+        detail = '/' + module + 's/by-taskno/'
+        rejection(await http.get(detail + 'missing'), 404, 'not_found')
+        rejection(await http.get(detail + 'a!'), 422, 'invalid_request')
+        rejection(await http.get(detail + 'job', params={'taskNo': 'job'}), 422, 'invalid_request')
+        await put(http, route, 'job', items={'length': 12})
+        expected = await get(http, route, 'job')
+        assert data(await http.get(route + '/by-taskno/job')) == expected
+        assert data(await http.get(detail + 'job')) == expected
+        assert data(await http.get('/' + module + 's/' + str(expected['id']))) == expected
+    identity.role = 'operator'
+    rejection(await http.get('/plans/by-taskno/job'), 403, 'forbidden')

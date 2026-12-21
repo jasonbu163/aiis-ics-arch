@@ -77,7 +77,7 @@ class QualityRoute(APIRoute):
         return dispatch
 
 
-router = APIRouter(route_class=QualityRoute, tags=['Quality Results'],
+router = APIRouter(route_class=QualityRoute,
                    responses={code: {'model': ErrorEnvelope} for code in (401, 403, 404, 409, 422, 503)})
 quality_user = require_permissions('quality')
 
@@ -100,12 +100,12 @@ async def _commit(db):
         raise QualityError(QualityErrorCode.COMMIT_UNKNOWN, 503) from None
 
 
-@router.get('/quality/results', response_model=Envelope[ReadPage])
+@router.get("/quality/results", tags=["Quality - Results"], response_model=Envelope[ReadPage])
 async def quality_page(filters: Annotated[PWQueryFilters, Query()], _user=Depends(quality_user), db=Depends(get_db)):
     return _response(await results.list_results(db, filters, include_fields=True, end_inclusive=filters.endInclusive))
 
 
-@router.post('/quality/results', status_code=201, response_model=Envelope[CreatedResult])
+@router.post("/quality/results", tags=["Quality - Results"], status_code=201, response_model=Envelope[CreatedResult])
 async def quality_create(body: IntegrationUpsert, user=Depends(quality_user), db=Depends(get_db)):
     if user.role not in {'admin', 'supervisor', 'operator'}:
         raise QualityError(QualityErrorCode.FORBIDDEN, 403)
@@ -116,12 +116,14 @@ async def quality_create(body: IntegrationUpsert, user=Depends(quality_user), db
     return _response(result)
 
 
-@router.get('/quality/results/by-task/{taskNo}', response_model=Envelope[Result])
+@router.get("/quality/results/by-task/{taskNo}", include_in_schema=False, response_model=Envelope[Result])
+@router.get("/quality/results/by-taskno/{taskNo}", tags=["Quality - Results"],
+             operation_id="quality_by_task_api_v1_quality_results_by_task__taskNo__get", response_model=Envelope[Result])
 async def quality_by_task(taskNo: TaskNo, _user=Depends(quality_user), db=Depends(get_db)):
     return _response(await results.get_result(db, taskNo))
 
 
-@router.post('/quality/results/upsert', response_model=Envelope[SaveResult])
+@router.post("/quality/results/upsert", tags=["Quality - Results"], response_model=Envelope[SaveResult])
 async def quality_edit(body: Upsert, user=Depends(quality_user), db=Depends(get_db)):
     if user.role not in {'admin', 'supervisor', 'operator'}:
         raise QualityError(QualityErrorCode.FORBIDDEN, 403)
@@ -132,12 +134,12 @@ async def quality_edit(body: Upsert, user=Depends(quality_user), db=Depends(get_
     return _response(result)
 
 
-@router.get('/quality/field-config', response_model=Envelope[ConfigSnapshot])
+@router.get("/quality/field-config", tags=["Quality - Fields"], response_model=Envelope[ConfigSnapshot])
 async def quality_config(_user=Depends(admin), db=Depends(get_db)):
     return _response(await results.get_config(db))
 
 
-@router.put('/quality/field-config', response_model=Envelope[ConfigSnapshot])
+@router.put("/quality/field-config", tags=["Quality - Fields"], response_model=Envelope[ConfigSnapshot])
 async def quality_config_save(body: ConfigSnapshot, user=Depends(admin), db=Depends(get_db)):
     result = await results.save_config(db, body)
     await _commit(db)
@@ -145,17 +147,23 @@ async def quality_config_save(body: ConfigSnapshot, user=Depends(admin), db=Depe
     return _response(result)
 
 
-@router.get('/integration/quality', response_model=Envelope[Page])
+@router.get("/integration/quality", include_in_schema=False, response_model=Envelope[Page])
+@router.get("/integration/quality/results", tags=["Quality - Results - Integration"],
+             operation_id="integrated_quality_page_api_v1_integration_quality_get", response_model=Envelope[Page])
 async def integrated_quality_page(filters: Annotated[QueryFilters, Query()], db=Depends(get_db)):
     return _response(await results.list_results(db, filters))
 
 
-@router.get('/integration/quality/by-task/{taskNo}', response_model=Envelope[Result])
+@router.get("/integration/quality/by-task/{taskNo}", include_in_schema=False, response_model=Envelope[Result])
+@router.get("/integration/quality/results/by-taskno/{taskNo}", tags=["Quality - Results - Integration"],
+             operation_id="integrated_quality_by_task_api_v1_integration_quality_by_task__taskNo__get", response_model=Envelope[Result])
 async def integrated_quality_by_task(taskNo: TaskNo, db=Depends(get_db)):
     return _response(await results.get_result(db, taskNo))
 
 
-@router.post('/integration/quality/upsert', response_model=Envelope[SaveResult])
+@router.post("/integration/quality/upsert", include_in_schema=False, response_model=Envelope[SaveResult])
+@router.post("/integration/quality/results/upsert", tags=["Quality - Results - Integration"],
+             operation_id="integrated_quality_upsert_api_v1_integration_quality_upsert_post", response_model=Envelope[SaveResult])
 async def integrated_quality_upsert(body: IntegrationUpsert, db=Depends(get_db)):
     result = await results.save_result(db, body, human=False)
     await _commit(db)
@@ -164,6 +172,6 @@ async def integrated_quality_upsert(body: IntegrationUpsert, db=Depends(get_db))
     return _response(result)
 
 
-@router.get('/integration/quality/field-config', response_model=Envelope[ConfigSnapshot])
+@router.get("/integration/quality/field-config", tags=["Quality - Fields - Integration"], response_model=Envelope[ConfigSnapshot])
 async def integrated_quality_config(db=Depends(get_db)):
     return _response(await results.get_config(db, enabled_only=True))

@@ -10,6 +10,7 @@ from app.module_registry import ModuleManifest
 
 
 manifest = ModuleManifest(
+    action_permissions=('system.dictionary.read', 'system.dictionary.write'),
     name="system",
     core_contract="aiis.backend-module/v1",
     requires=(),

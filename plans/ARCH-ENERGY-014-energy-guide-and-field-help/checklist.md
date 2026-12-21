@@ -7,6 +7,8 @@ Handoff: Human Owner 已验收 r1，交协调者收尾
 
 # ARCH-ENERGY-014 r1 独立验证
 
+> 终验后按授权清退 `.local/ARCH-ENERGY-014/` 临时材料。文中路径仅供追溯，验收以本目录的正式记录为准。
+
 2026-12-14 上海时间，STD，fresh-context Verification。独立读取批准规格、开发交接、工作树差异、实现、测试及开发日志。正式工作树含并行变更，验证以交接清单为界。用 `shasum -a 256` 复核以下输入，再运行 `shasum -a 256 -c .local/ARCH-ENERGY-014/source.sha256`，14 项均匹配，退出 0。
 
 - [spec.md](spec.md) `1b225f301942c13485d60fff270c7fa75c648daf07efdbfffd8eb9cf4442f917`

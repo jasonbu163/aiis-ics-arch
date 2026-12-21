@@ -2,7 +2,7 @@
   {
     "name": "latest_one_group",
     "method": "GET",
-    "path": "/integration/energy/latest",
+    "path": "/integration/energy/consumption/latest",
     "query": {
       "meterId": "meter-02",
       "groupKey": "electricity"
@@ -29,7 +29,7 @@
   {
     "name": "samples_event_range",
     "method": "GET",
-    "path": "/integration/energy/samples",
+    "path": "/integration/energy/consumption/samples",
     "query": {
       "meterId": "meter-02",
       "groupKey": "electricity",

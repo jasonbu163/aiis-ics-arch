@@ -14,6 +14,7 @@ from sqlalchemy.future import select
 
 from settings import settings
 from core.security import verify_password
+from core.role_permissions import action_for
 from database import get_db
 from app.user.models.user import User
 
@@ -43,11 +44,13 @@ def require_permissions(*required_permissions: str):
 
         user_permissions = get_role_permissions(current_user.role, request)
 
+        actions = getattr(request.app.state, "api_permission_mode", "legacy") == "actions"
         for perm in required_permissions:
-            if perm not in user_permissions:
+            required = action_for(perm, request.method) if actions else perm
+            if required is None or required not in user_permissions:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
-                    detail=f"权限不足，需要 {perm} 权限"
+                    detail=f"权限不足，需要 {required or perm} 权限"
                 )
         return current_user
     

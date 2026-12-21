@@ -10,6 +10,7 @@ from app.module_registry import ModuleManifest
 
 
 manifest = ModuleManifest(
+    action_permissions=('project.read', 'project.write'),
     core_contract="aiis.backend-module/v1",
     requires=(),
     model_requires=(),

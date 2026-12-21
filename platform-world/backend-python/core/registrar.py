@@ -89,7 +89,7 @@ async def cleanup() -> None:
 def register_health_endpoints(app: FastAPI) -> None:
     """注册健康检查端点"""
     
-    @app.get("/health")
+    @app.get("/health", tags=["Service"])
     async def health_check():
         return {
             "status": "healthy",
@@ -97,7 +97,7 @@ def register_health_endpoints(app: FastAPI) -> None:
             "version": settings.APP_VERSION
         }
     
-    @app.get("/")
+    @app.get("/", tags=["Service"])
     async def root():
         return {
             "name": settings.APP_NAME,
@@ -111,12 +111,14 @@ def register_health_endpoints(app: FastAPI) -> None:
 def create_app(testing: bool | None = None) -> FastAPI:
     """创建 FastAPI 应用"""
     from app.module_registry import get_module_manifests
-    from core.role_permissions import build_role_api_permissions
+    from core.role_permissions import build_capabilities, build_role_api_permissions
 
+    manifests = get_module_manifests()
     policy = build_role_api_permissions(
         settings.SUPERVISOR_API_PERMISSIONS_JSON,
         settings.OPERATOR_API_PERMISSIONS_JSON,
-        get_module_manifests(),
+        manifests,
+        mode=settings.API_PERMISSION_MODE,
         legacy_present=settings.legacy_role_api_permissions_present,
         warn=lambda **fields: log_event("WARNING", "backend.role_api_permission_ignored", **fields),
     )
@@ -129,6 +131,8 @@ def create_app(testing: bool | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.role_api_permissions = policy
+    app.state.api_permission_mode = settings.API_PERMISSION_MODE
+    app.state.capabilities = build_capabilities(policy, manifests, settings.API_PERMISSION_MODE)
     app.state.testing = is_testing
     register_middleware(app)
     register_exception_handlers(app)
@@ -136,5 +140,9 @@ def create_app(testing: bool | None = None) -> FastAPI:
     register_health_endpoints(app)
     from app.module_preflight import check_routes
     check_routes(app)
+    # 仅为已装配的正式操作排序，集成组紧跟所属业务组。
+    tags = {tag for route in app.routes if getattr(route, "include_in_schema", False)
+            for tag in getattr(route, "tags", [])}
+    app.openapi_tags = [{"name": tag} for tag in sorted(tags)]
     
     return app

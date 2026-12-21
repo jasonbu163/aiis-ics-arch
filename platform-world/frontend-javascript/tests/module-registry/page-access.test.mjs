@@ -7,6 +7,8 @@ import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { loadEnv } from 'vite'
+import { createPinia, defineStore } from 'pinia'
+import { ref, computed } from 'vue'
 import { parseRolePageAccess } from '../../src/config/pageAccess.js'
 import { loadRegistry } from '../../scripts/check-module-manifests.mjs'
 import { checkPageAccess } from '../../scripts/check-page-access.mjs'
@@ -200,4 +202,36 @@ test('public new-page grants align menu, route and default; parameter details st
     assert.deepEqual(accessibleNavigation(registry, denied), [])
     assert.equal(defaultAuthenticatedPath(registry, denied), '/login')
   }
+})
+
+test('action grants follow the authenticated session independently from cached page access', async () => {
+  const saved = new Map([['token', 'old'], ['userInfo', JSON.stringify({ role: 'supervisor', capabilities: ['plan.write'] })]])
+  const storage = {
+    getItem: key => saved.get(key), setItem: (key, value) => saved.set(key, value), removeItem: key => saved.delete(key)
+  }
+  const source = await readFile(join(root, 'src/store/user.js'), 'utf8')
+  const createStore = new Function('defineStore', 'ref', 'computed', 'localStorage', 'ROLE_PAGE_ACCESS',
+    'getCurrentUser', 'loginApi', 'logoutApi', source.replace(/^import .*$/gm, '').replace('export const useUserStore =', 'return'))
+  const user = { role: 'supervisor', capabilities: ['plan.write'] }
+  let current = user
+  const store = createStore(defineStore, ref, computed, storage, { supervisor: ['plan.list'] },
+    async () => current, async () => ({ user, access_token: 'new' }), async () => {})(createPinia())
+  assert.equal(store.hasCapability('plan.write'), false)
+  await store.refreshSession()
+  assert.equal(store.hasCapability('plan.write'), true)
+  assert.equal(store.hasCapability('plan.read'), false)
+  current = { role: 'supervisor' }
+  await store.refreshSession()
+  assert.equal(store.hasCapability('plan.write'), false)
+  assert.equal(store.hasPageAccess('plan.list'), true)
+  await store.login({})
+  assert.equal(store.hasCapability('plan.write'), true)
+  let finish
+  current = new Promise(resolve => { finish = resolve })
+  const pending = store.refreshSession()
+  await store.logout()
+  finish(user)
+  await pending
+  assert.equal(store.hasCapability('plan.write'), false)
+  assert.equal(saved.size, 0)
 })

@@ -4,11 +4,11 @@ from types import SimpleNamespace
 import pytest
 from httpx import ASGITransport, AsyncClient
 from core.registrar import create_app
-from core.deps import get_current_user
+from core.deps import get_current_active_admin, get_current_user
 from database import get_db
 
 pytestmark=pytest.mark.no_db
-PATHS=('/energy/current','/maintenance/logs','/performances','/plans','/task-field-configs?module=plan','/project/list','/quality/results')
+PATHS=('/energy/pricing/current','/maintenance/logs','/performances','/plans','/task-field-configs?module=plan','/project/list','/quality/results')
 
 
 @pytest.mark.asyncio
@@ -43,7 +43,11 @@ def test_each_other_registered_business_method_has_declared_owner_guard():
             assert any(dep.call is quality_config_admin and any(child.call is get_current_user
                        for child in dep.dependencies) for dep in route.dependant.dependencies)
             continue
-        owner=parts[1];keys=set()
+        if route.path.startswith(('/api/v1/maintenance/type-configs', '/api/v1/maintenance/field-configs')):
+            assert any(dep.call is get_current_active_admin for dep in route.dependant.dependencies)
+            continue
+        owner = 'auxiliary' if '/stop-records' in route.path else parts[1]
+        keys = set()
         def visit(dep):
             call=dep.call
             for cell in getattr(call,'__closure__',()) or ():

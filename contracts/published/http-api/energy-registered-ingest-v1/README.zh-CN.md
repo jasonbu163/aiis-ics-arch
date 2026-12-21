@@ -15,7 +15,7 @@
 | PATCH | `/energy/write-sources/{sourceKey}` | 修改 `name`、`enabled` 或两者 |
 | DELETE | `/energy/write-sources/{sourceKey}` | 删除登记并保留原样本及回执 |
 
-管理员另行维护表计指标。现有表计配置和角色读取范围继续适用。登记无需机器 token，也无需逐个绑定表计。既有 [Bearer v2](../equipment-observation-v2/README.zh-CN.md) 入库合同继续按其生产者权限执行。
+管理员另行维护表计指标。现有表计配置和角色读取范围继续适用。登记无需机器 token，也无需逐个绑定表计。
 
 ## 发送样本
 

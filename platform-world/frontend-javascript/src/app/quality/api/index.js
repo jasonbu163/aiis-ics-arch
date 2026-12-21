@@ -29,7 +29,7 @@ export const listQualityResults = params => callApi(
 )
 export const getQualityResult = taskNo => callApi(
   () => mockApi.getQualityResult(taskNo),
-  () => request.get(`/quality/results/by-task/${encodeURIComponent(taskNo)}`, qualityResultOptions),
+  () => request.get(`/quality/results/by-taskno/${encodeURIComponent(taskNo)}`, qualityResultOptions),
   'quality.getQualityResult'
 )
 

@@ -1,7 +1,5 @@
-"""独立业务机器身份及设备范围，私有 profile 默认关闭。"""
+"""保留旧生产者身份以校验登记冲突，并限制设备与表计的读取范围。"""
 from functools import lru_cache
-import hashlib
-import hmac
 import json
 from pathlib import Path
 import re
@@ -204,32 +202,6 @@ def require_energy_target(profile):
     return profile
 
 
-def authenticate(profile, authorization):
-    scheme, separator, token = (authorization or "").partition(" ")
-    if not separator or scheme.lower() != "bearer" or not token or " " in token:
-        raise ObservationError(401, "unauthenticated")
-    try:
-        actual = hashlib.sha256(token.encode("ascii")).hexdigest()
-    except UnicodeError:
-        raise ObservationError(401, "unauthenticated") from None
-    matched = None
-    for producer in profile["producers"].values():
-        if hmac.compare_digest(actual, producer["tokenSha256"]):
-            matched = producer
-    if matched is None:
-        raise ObservationError(401, "unauthenticated")
-    if not matched["enabled"]:
-        raise ObservationError(403, "forbidden")
-    return matched
-
-
-def permitted(producer, equipment, group, target):
-    for grant in producer["grants"]:
-        if (grant["equipmentId"], grant["groupKey"], grant["target"]) == (equipment, group, target):
-            return frozenset(grant["metricKeys"])
-    raise ObservationError(403, "forbidden")
-
-
 def allowed_devices(profile, user):
     return frozenset(profile["readScopes"].get(user.role, []))
 
@@ -244,10 +216,3 @@ def allowed_meter(profile, user, meter):
     if meter not in profile.get("meterReadScopes", {}).get(user.role, []):
         raise ObservationError(403, "forbidden")
     return profile["meters"][meter]
-
-
-def permitted_energy(producer, meter, group):
-    for grant in producer.get("energyGrants", []):
-        if (grant["meterId"], grant["groupKey"]) == (meter, group):
-            return frozenset(grant["metricKeys"])
-    raise ObservationError(403, "forbidden")

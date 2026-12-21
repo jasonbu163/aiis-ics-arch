@@ -1,5 +1,6 @@
 """在明确隔离的 MySQL 和回环 HTTP 上验证能耗公有读取。"""
 import asyncio
+from datetime import datetime
 from contextlib import redirect_stdout
 from io import StringIO
 import re
@@ -21,7 +22,7 @@ from tests.test_energy_public_reads import CONTRACT, HISTORY, HISTORY_QUERY, LAT
 from tests.test_energy_registered_ingest import MANAGE, WRITE, batch, metrics
 from tests.test_equipment_observation_r10_flow import document
 from tests_mysql.test_energy_registered_ingest_mysql import (
-    LEGACY_ROUTE, MACHINE, METER_REVISION, STAMP, SUCCESSOR, fixture_profile, jwt_header, query, snapshot, target,  # noqa: F401
+    LEGACY_ROUTE, MACHINE, METER_REVISION, STAMP, SUCCESSOR, fixture_profile, jwt_header, query, seed_machine_energy, snapshot, target,  # noqa: F401
 )
 
 @pytest.mark.asyncio
@@ -66,12 +67,15 @@ async def test_public_reads_on_mysql_and_loopback_http(target, monkeypatch):
             await check_latest(client)
             await check_history(client)
             assert snapshot(engine) == baseline
-            assert (await client.post(LEGACY_ROUTE, json=legacy)).status_code == 401
-            assert (await client.post(LEGACY_ROUTE, headers={"Authorization": "Bearer invalid"}, json=legacy)).status_code == 401
+            assert (await client.post(LEGACY_ROUTE, json=legacy)).status_code == 405
+            assert (await client.post(LEGACY_ROUTE, headers={"Authorization": "Bearer invalid"}, json=legacy)).status_code == 405
             assert (await client.get("/energy/consumption/samples", params={"meterId": "meter2"})).status_code == 401
             assert (await client.get("/energy/metric-configs")).status_code == 401
             assert (await client.get(MANAGE)).status_code == 401
-            assert (await client.post(LEGACY_ROUTE, headers=MACHINE, json=legacy)).status_code == 200
+            assert (await client.post(LEGACY_ROUTE, headers=MACHINE, json=legacy)).status_code == 405
+            assert snapshot(engine) == baseline
+            with Session(engine) as session:
+                seed_machine_energy(session, datetime(2026, 11, 24, 11))
             old = (await data(client, LATEST, {"meterId": "meter2"}))["items"]
             assert old[0]["values"] == {"activePower": 1}
 
@@ -85,8 +89,8 @@ async def test_public_reads_on_mysql_and_loopback_http(target, monkeypatch):
             assert (await client.get("/energy/consumption/samples", headers=admin, params={"meterId": "meter2"})).status_code == 200
             for name in ("/integration/equipment/latest-snapshots", "/integration/monitor/history-samples"):
                 previous = await client.post(name, headers=MACHINE, json=observation)
-                assert previous.status_code == 200, previous.text
-                assert (await client.post(name, headers=MACHINE, json=observation)).json() == previous.json()
+                assert previous.status_code == 404, previous.text
+                assert (await client.post(name, headers=MACHINE, json=observation)).status_code == 404
 
             before = snapshot(engine)
             code, log = migrate(SUCCESSOR)

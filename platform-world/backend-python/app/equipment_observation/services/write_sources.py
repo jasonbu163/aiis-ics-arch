@@ -3,7 +3,7 @@ from contextlib import suppress
 import hashlib
 import re
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from ..domain import ObservationError, reject, wire_time
@@ -28,20 +28,10 @@ def profile_identities(profile):
     return {key for kind in ("devices", "producers") for key in profile.get(kind, {}) if _STORAGE_ID.fullmatch(key)}
 
 
-async def check_profile(db, profile, *, writing_as=()):
+async def check_profile(db, profile):
     identities = profile_identities(profile)
-    active = identities.intersection(writing_as)
-    if active:
-        isolation = (await db.execute(text("SELECT @@transaction_isolation"))).scalar_one()
-        if isolation not in ("REPEATABLE-READ", "SERIALIZABLE"):
-            reject("not_ready", 503)
-        # 锁住参与旧写入的精确映射或其唯一索引间隙，避免并发登记先于旧写入提交。
-        for identity in sorted(active):
-            query = select(WriteSource.source_key).where(WriteSource.storage_identity == identity)
-            if (await db.execute(query.with_for_update(read=True))).first():
-                reject("configuration_conflict", 503)
-    if identities - active:
-        query = select(WriteSource.source_key).where(WriteSource.storage_identity.in_(identities - active)).limit(1)
+    if identities:
+        query = select(WriteSource.source_key).where(WriteSource.storage_identity.in_(identities)).limit(1)
         if (await db.execute(query)).first():
             reject("configuration_conflict", 503)
 

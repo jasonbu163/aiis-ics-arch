@@ -16,7 +16,7 @@ from common.response import SuccessResponse
 from core.deps import require_permissions
 from database import get_db
 
-router = APIRouter(prefix="/quality", tags=["Quality"])
+router = APIRouter(prefix="/quality", tags=["Quality - SPC"])
 # 兼容包级导出。旧缺陷路由已退役，此对象不再注册。
 defect_router = APIRouter(prefix="/defects", tags=["Quality - Defects"])
 

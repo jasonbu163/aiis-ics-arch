@@ -187,7 +187,7 @@ const props = defineProps({ kind: { type: String, required: true }, api: { type:
 const { t, te, locale } = useI18n()
 const tr = (key, params = {}) => t(`${props.kind}.workflow.${key}`, params)
 const user = useUserStore()
-const canManage = computed(() => user.isAdmin || user.role === 'supervisor')
+const canManage = computed(() => (user.isAdmin || user.role === 'supervisor') && user.hasCapability('plan.write'))
 const productionStates = ['new', 'running', 'completed', 'error']
 const defaults = { page: 1, pageSize: 20, taskNo: '', targetKey: '', productionStatus: '', createdFrom: '', createdTo: '', sortOrder: 'desc' }
 const filterKey = `aiis-ics:task-filters:${props.kind}:${user.username}`
@@ -242,8 +242,10 @@ const canEditOrders = computed(() => canManage.value && (props.kind === 'plan' |
 const canEditTarget = computed(() => canEditOrders.value && (mode.value !== 'edit' || !record.value?.targetKey))
 const canEditRecord = computed(() => props.kind === 'plan'
   ? canManage.value
-  : ['admin', 'supervisor', 'operator'].includes(user.role))
-const canEditRemark = computed(() => !!form.value && (canEditOrders.value || canEditRecord.value))
+  : ['admin', 'supervisor', 'operator'].includes(user.role) && user.hasCapability('performance.write'))
+const canEditRemark = computed(() => !!form.value && (mode.value === 'supplement'
+  ? canEditOrders.value && user.hasPageAccess('plan.list')
+  : canEditRecord.value))
 const canSupplement = computed(() => props.kind === 'performance' && canManage.value && user.hasPageAccess('plan.list') && record.value && !record.value.hasPlan && planFields.value)
 const basicKeys = computed(() => ['taskNo', 'targetKey', 'productionStatus', props.kind === 'plan' ? 'priority' : 'hasPlan'])
 const timeKeys = computed(() => props.kind === 'performance'
@@ -345,6 +347,7 @@ function closeDetail() {
   detailLoading.value = false
 }
 async function newPlan(event) {
+  if (!canManage.value) return
   focus.capture(event?.currentTarget)
   const id = resetDetail('new')
   detailOpen.value = false

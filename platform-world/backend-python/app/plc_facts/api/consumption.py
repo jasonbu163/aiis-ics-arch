@@ -80,7 +80,7 @@ class ConsumptionRoute(APIRoute):
         return wrapped
 
 
-router = APIRouter(prefix='/acquisition-consumers', tags=['acquisition-consumers'], route_class=ConsumptionRoute,
+router = APIRouter(prefix='/acquisition-consumers', tags=['Acquisition - Consumers'], route_class=ConsumptionRoute,
                    dependencies=[Depends(HTTPBearer(auto_error=False, scheme_name='AcquisitionConsumerBearer'))],
                    responses={code: {'model': schema.FailureOut, 'description': 'Acquisition consumer failure'}
                               for code in (401, 403, 404, 409, 410, 422, 503)})

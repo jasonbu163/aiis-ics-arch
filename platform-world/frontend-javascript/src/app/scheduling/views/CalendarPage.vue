@@ -48,7 +48,7 @@
         <div class="schedule-calendar-footer" aria-hidden="true" />
       </div>
     </BaseCard>
-    <RecordDialog v-if="createDate" mode="new" :date="createDate" :definitions="[]"
+    <RecordDialog v-if="createDate && canAdd" mode="new" :date="createDate" :definitions="[]"
       @close="createDate = ''" @saved="refreshCalendar" />
   </div>
 </template>
@@ -80,7 +80,7 @@ const createDate = ref('')
 const timeHelpOpen = ref(false)
 const canWrite = ref(false)
 const canOpenRecords = computed(() => user.hasPageAccess('scheduling.records'))
-const canAdd = computed(() => canOpenRecords.value && canWrite.value)
+const canAdd = computed(() => canOpenRecords.value && canWrite.value && user.hasCapability('scheduling.write'))
 const calendarProvider = computed(() => {
   const chinese = locale.value === 'zh-CN'
   const source = chinese ? zhCN : enUS

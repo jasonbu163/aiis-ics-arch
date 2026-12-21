@@ -187,5 +187,5 @@ def test_legacy_routes_absent_and_v2_business_routes_present():
     for path in ('/api/v1/integration/plc-facts/samples', '/api/v1/acquisition-data/options',
                  '/api/v1/acquisition-data/latest', '/api/v1/acquisition-data/history',
                  '/api/v1/acquisition-data/history/{id}',
-                 '/api/v1/sys-dict', '/api/v1/auth/login'):
+                 '/api/v1/system/dictionaries', '/api/v1/auth/login'):
         assert path in paths

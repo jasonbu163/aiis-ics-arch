@@ -103,7 +103,11 @@ Create and enable the charts and their series in this order. All metrics use cum
 
 ## 3. Write and query readings
 
-From the controlled internal network, submit JSON to `POST /api/v1/integration/energy/registered-samples`. The registered source must be enabled. This endpoint does not require a Bearer token. Sample writes require `observedAt`. Each batch carries one source’s readings at one capture time and can include several groups and meters. The optional task number enables querying usage by task.
+First check writable metrics on the controlled network. Use the enabled energy source below and check metric keys and measurement modes in `data.definitions` for each meter and group.
+
+`GET /api/v1/integration/energy/consumption/metric-definitions?sourceKey=training-collector&meterId=meter-01&groupKey=electricity`
+
+From the controlled internal network, submit JSON to `POST /api/v1/integration/energy/consumption/registered-samples`. The registered source must be enabled. This endpoint does not require a Bearer token. Sample writes require `observedAt`. Each batch carries one source’s readings at one capture time and can include several groups and meters. The optional task number enables querying usage by task.
 
 ```json
 {
@@ -135,9 +139,9 @@ Replaying the same normalized request for the same source and time returns the o
 Read from the controlled internal network using queries like the following.
 
 ```http
-GET /api/v1/integration/energy/latest?meterId=argon-01&groupKey=argon
-GET /api/v1/integration/energy/samples?meterId=argon-01&groupKey=argon&from=2026-11-30T15%3A00%3A00%2B08%3A00&to=2026-11-30T15%3A30%3A00%2B08%3A00&page=1&pageSize=20
-GET /api/v1/integration/energy/task-usage?taskNo=ENERGY-TRAINING-01&meterId=argon-01&groupKey=argon&metricKey=totalVolume
+GET /api/v1/integration/energy/consumption/latest?meterId=argon-01&groupKey=argon
+GET /api/v1/integration/energy/consumption/samples?meterId=argon-01&groupKey=argon&from=2026-11-30T15%3A00%3A00%2B08%3A00&to=2026-11-30T15%3A30%3A00%2B08%3A00&page=1&pageSize=20
+GET /api/v1/integration/energy/consumption/task-usage?taskNo=ENERGY-TRAINING-01&meterId=argon-01&groupKey=argon&metricKey=totalVolume
 ```
 
 Sample history includes both time boundaries. Task usage checks the range, continuity, and assignment of the samples. A different task or an unassigned sample within that range may yield `task_boundary`. Zero is a valid reading. Use the response contract to interpret empty arrays, missing metrics, and null values. [Public read contract](../../contracts/published/http-api/energy-public-reads-v1/README.md)

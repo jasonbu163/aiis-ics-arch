@@ -1,5 +1,7 @@
 # SMA 语义映射操作手册
 
+当前 Swagger 使用 `by-taskno/{taskNo}`。旧版 `by-task/{taskNo}` 为隐藏兼容地址，仍可直接调用。
+
 [English](USER_GUIDE.md) · [模块说明](README.zh-CN.md)
 
 用专用 dev 环境试一次炉温上报。先核对上游原始样本，在 SMA 里只发一次，读回计划和实绩后，再运行周期采集与上报，并在运行中切换任务号。
@@ -114,8 +116,8 @@ flowchart LR
 
    | 核对 | 读取路径 | 应看到 |
    | --- | --- | --- |
-   | 实绩 | `GET /api/v1/integration/performances/by-task/{taskNo}` | 同一任务号、`running`、`items.qaTempActual1`、与样本相符的 `lastObservedAt` |
-   | 同号计划 | `GET /api/v1/integration/plans/by-task/{taskNo}` | 同一任务号、`running`、回写的 `items.qaTempActual1` |
+   | 实绩 | `GET /api/v1/integration/performances/by-taskno/{taskNo}` | 同一任务号、`running`、`items.qaTempActual1`、与样本相符的 `lastObservedAt` |
+   | 同号计划 | `GET /api/v1/integration/plans/by-taskno/{taskNo}` | 同一任务号、`running`、回写的 `items.qaTempActual1` |
 
    比较时按目标合同核对可能由后端舍入的炉温，计划与实绩应使用相同的保存值。
 

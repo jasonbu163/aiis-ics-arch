@@ -144,6 +144,21 @@ def snapshot(engine):
     return {table: query(engine, f"SELECT * FROM `{table}` ORDER BY 1,2") for table in PROTECTED}
 
 
+def seed_machine_energy(session, stamp):
+    """退役后直接造同名历史机器样本，覆盖跨合同身份隔离。"""
+    receipt = EnergyReceipt(target="energy", producer_id="Line.A", event_id=LEGACY_EVENT,
+                            request_digest=bytes(32), outcome="stored", processed_at=stamp,
+                            contract_version="aiis.metric-ingest/v2", result_version="r10")
+    session.add(receipt)
+    session.flush()
+    row = EnergySample(meter_id="meter2", group_key="electricity", observed_at=stamp, quality="good",
+                       local_values={"02": 1}, ingest_receipt_id=receipt.id, created_at=stamp, updated_at=stamp)
+    session.add(row)
+    session.flush()
+    receipt.result_record_id = row.id
+    session.commit()
+
+
 def test_mysql_migration_batch_atomicity_replay_and_operational_compatibility(target, monkeypatch):
     from sqlalchemy.orm import Session
     from app.equipment_observation.models import MetricConfig, MetricGroup, SlotBinding, WriteSource
@@ -166,6 +181,7 @@ def test_mysql_migration_batch_atomicity_replay_and_operational_compatibility(ta
         for kind in ("latest", "history"):
             session.add(SlotBinding(target=kind, group_key="heatZone1", slot_no=1, metric_key="actual", enabled=True))
         metrics(session)
+        seed_machine_energy(session, now)
 
     async def run():
         async_engine = create_async_engine(async_url)
@@ -197,14 +213,12 @@ def test_mysql_migration_batch_atomicity_replay_and_operational_compatibility(ta
         legacy_observation_paths = ("/integration/equipment/latest-snapshots", "/integration/monitor/history-samples")
         try:
             async with httpx.AsyncClient(transport=transport, base_url="http://fixture/api/v1") as client:
-                old = await client.post(LEGACY_ROUTE, headers=MACHINE, json=legacy)
-                assert old.status_code == 200, old.text
-                previous = []
+                old_rows = snapshot(engine)
+                assert (await client.post(LEGACY_ROUTE, headers=MACHINE, json=legacy)).status_code == 405
                 for path in legacy_observation_paths:
                     response = await client.post(path, headers=MACHINE, json=obs)
-                    assert response.status_code == 200, response.text
-                    previous.append(response.json())
-                old_rows = snapshot(engine)
+                    assert response.status_code == 404, response.text
+                assert snapshot(engine) == old_rows
                 code, log = migrate(REVISION, expected_server=str(uuid4()))
                 assert code != 0 and "target mismatch" in log
                 assert snapshot(engine) == old_rows
@@ -219,7 +233,7 @@ def test_mysql_migration_batch_atomicity_replay_and_operational_compatibility(ta
                 assert (await client.post(MANAGE, headers=operator, json={"sourceKey": "Line.A"})).status_code == 403
                 assert (await client.post(MANAGE, headers=admin, json={"sourceKey": "Line.A"})).status_code == 200
                 assert (await client.post(MANAGE, headers=admin, json={"sourceKey": "line.a"})).status_code == 200
-                assert (await client.post(LEGACY_ROUTE, headers=MACHINE, json=legacy)).json() == old.json()
+                assert (await client.post(LEGACY_ROUTE, headers=MACHINE, json=legacy)).status_code == 405
                 request = batch()
                 changed = deepcopy(request)
                 changed["items"]["electricity"]["meter2"]["values"]["activePower"] = 2
@@ -248,7 +262,7 @@ def test_mysql_migration_batch_atomicity_replay_and_operational_compatibility(ta
                 new_legacy["data"]["observedAt"] = request["observedAt"]
                 results = await asyncio.gather(client.post(WRITE, json=request),
                     client.post(LEGACY_ROUTE, headers=MACHINE, json=new_legacy))
-                assert [result.status_code for result in results] == [200, 200], [r.text for r in results]
+                assert [result.status_code for result in results] == [200, 405], [r.text for r in results]
 
                 request["observedAt"] = "2026-11-24T12:03:00+08:00"
                 baseline = snapshot(engine)
@@ -285,12 +299,14 @@ def test_mysql_migration_batch_atomicity_replay_and_operational_compatibility(ta
                 assert (await client.get("/energy/consumption/samples", headers=operator, params={"meterId":"meter2"})).status_code == 403
                 assert (await client.get("/energy/consumption/samples", headers=operator, params={"meterId":"meter1"})).status_code == 200
                 assert (await client.get("/integration/energy/metric-definitions", headers=MACHINE,
-                                         params={"meterId":"meter2","groupKey":"electricity"})).status_code == 200
-                assert (await client.post(LEGACY_ROUTE, headers=MACHINE, json=legacy)).json() == old.json()
+                                         params={"meterId":"meter2","groupKey":"electricity"})).status_code == 404
+                assert (await client.get("/integration/energy/consumption/metric-definitions",
+                                         params={"sourceKey":"line.a","meterId":"meter2","groupKey":"electricity"})).status_code == 200
+                assert (await client.post(LEGACY_ROUTE, headers=MACHINE, json=legacy)).status_code == 405
                 request["sourceKey"] = "line.a"
                 assert (await client.post(WRITE, json=request)).status_code == 200
-                for path, expected in zip(legacy_observation_paths, previous):
-                    assert (await client.post(path, headers=MACHINE, json=obs)).json() == expected
+                for path in legacy_observation_paths:
+                    assert (await client.post(path, headers=MACHINE, json=obs)).status_code == 404
                 baseline = snapshot(engine)
                 code, log = migrate(PREDECESSOR, "downgrade")
                 assert code != 0 and "retain energy registrations" in log

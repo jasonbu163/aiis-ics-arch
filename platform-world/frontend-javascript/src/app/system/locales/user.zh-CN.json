@@ -19,6 +19,7 @@
   "passwordMismatch": "两次输入的新密码不一致",
   "passwordLength": "长度在 6 到 20 个字符",
   "invalidEmail": "请输入有效邮箱",
+  "capabilitiesUnavailable": "未能确认操作权限，已隐藏受限操作。请刷新页面重试。",
   "profileLoadFailed": "加载个人资料失败",
   "profileSaveSuccess": "个人资料已保存",
   "profileSaveFailed": "保存个人资料失败",

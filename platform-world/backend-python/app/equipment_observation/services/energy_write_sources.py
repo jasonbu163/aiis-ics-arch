@@ -15,9 +15,11 @@ def storage_identity(key):
     return "\ue000" + hashlib.sha256(key.encode("ascii")).hexdigest()[:63]
 
 
-async def source_row(db, key):
+async def source_row(db, key, *, lock=True):
     query = select(EnergyWriteSource).where(EnergyWriteSource.source_key == source_key(key))
-    return (await db.execute(query.with_for_update())).scalar_one_or_none()
+    if lock:
+        query = query.with_for_update()
+    return (await db.execute(query)).scalar_one_or_none()
 
 
 async def list_sources(db):

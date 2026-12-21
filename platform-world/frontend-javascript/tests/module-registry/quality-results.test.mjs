@@ -11,7 +11,7 @@ import { useTableColumnWidths } from '../../src/utils/tableColumnWidths.js'
 const root = '../../src/app/quality/'
 const source = file => readFile(new URL(root + file, import.meta.url), 'utf8')
 
-async function mount(file, api, role = 'admin') {
+async function mount(file, api, role = 'admin', capabilities = ['quality.write']) {
   const { descriptor } = parse(await source(file))
   const executable = compileScript(descriptor, { id: file }).content
     .replace(/^import\s+(.+?)\s+from\s+['"](.+?)['"];?$/gm, (_line, binding, key) => {
@@ -31,7 +31,7 @@ async function mount(file, api, role = 'admin') {
     vue: { ...vue, onMounted: hook => hooks.push(hook), onBeforeUnmount: () => {} },
     '@ant-design/icons-vue': { QuestionCircleOutlined: {} },
     'vue-i18n': { useI18n: () => ({ t: key => key, locale: vue.ref('en-US') }) },
-    '@/store/user': { useUserStore: () => ({ role }) },
+    '@/store/user': { useUserStore: () => ({ role, hasCapability: key => capabilities.includes(key) }) },
     '@/utils/tableColumnWidths': { useTableColumnWidths },
     '@/components/common/ActionButton.vue': {},
     '@/components/common/BaseCard.vue': {},
@@ -274,5 +274,18 @@ test('a structured save rejection identifies the specific editable field and lea
     await state.submit()
     assert.equal(state.dialogOpen.value, false)
     assert.deepEqual(writes.map(item => item.items.defect_count), [5, 4])
+  } finally { component.close() }
+})
+
+test('quality read alone never opens create or enables editing', async () => {
+  const component = await mount('views/results/QualityList.vue', {
+    listQualityResults: async () => ({ items: [row], total: 1, fields })
+  }, 'supervisor', ['quality.read'])
+  try {
+    await component.start()
+    const { state } = component
+    state.openCreate({ currentTarget: null })
+    assert.equal(state.dialogOpen.value, false)
+    assert.equal(state.canEdit.value, false)
   } finally { component.close() }
 })

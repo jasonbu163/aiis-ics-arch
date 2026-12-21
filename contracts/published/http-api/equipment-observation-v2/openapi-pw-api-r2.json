@@ -1,0 +1,1319 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Equipment observation and energy machine ingest",
+    "version": "aiis.metric-ingest/v2",
+    "description": "R10 machine endpoints. Runtime checks additionally enforce grants, stable configuration, number fidelity, paired mapping fields, interval rules and retry semantics; see README and approved spec. Existing v1 receipts may replay under the old rules."
+  },
+  "paths": {
+    "/api/v1/integration/metric-definitions": {
+      "get": {
+        "tags": [
+          "Observation - Metrics - Integration"
+        ],
+        "summary": "Definitions",
+        "operationId": "definitions_api_v1_integration_metric_definitions_get",
+        "security": [
+          {
+            "ObservationMachineBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "equipmentId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Equipmentid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/equipment/latest-snapshots": {
+      "post": {
+        "tags": [
+          "Equipment - Observation - Integration"
+        ],
+        "summary": "Write Latest",
+        "operationId": "write_latest_api_v1_integration_equipment_latest_snapshots_post",
+        "security": [
+          {
+            "ObservationMachineBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "title": "Payload",
+                "required": [
+                  "eventId",
+                  "data"
+                ],
+                "dependentRequired": {
+                  "mappingId": [
+                    "mappingRevision"
+                  ],
+                  "mappingRevision": [
+                    "mappingId"
+                  ]
+                },
+                "properties": {
+                  "contractVersion": {
+                    "type": "string",
+                    "enum": [
+                      "aiis.metric-ingest/v2"
+                    ],
+                    "default": "aiis.metric-ingest/v2"
+                  },
+                  "producerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "eventId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "mappingId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "mappingRevision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "sourceRefs": {
+                    "type": "array",
+                    "maxItems": 128,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      },
+                      "additionalProperties": true
+                    }
+                  },
+                  "data": {
+                    "type": "object",
+                    "required": [
+                      "equipmentId",
+                      "taskNo",
+                      "observedAt",
+                      "groups"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "equipmentId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "taskNo": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50
+                      },
+                      "observedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Original observed time, explicit offset required, losslessly storable in DATETIME(6); converted to Asia/Shanghai."
+                      },
+                      "quality": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "good",
+                          "bad",
+                          "unknown",
+                          null
+                        ]
+                      },
+                      "groups": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "maxProperties": 100,
+                          "additionalProperties": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 4096
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/monitor/history-samples": {
+      "post": {
+        "tags": [
+          "Monitor - Observation - Integration"
+        ],
+        "summary": "Write History",
+        "operationId": "write_history_api_v1_integration_monitor_history_samples_post",
+        "security": [
+          {
+            "ObservationMachineBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "title": "Payload",
+                "required": [
+                  "eventId",
+                  "data"
+                ],
+                "dependentRequired": {
+                  "mappingId": [
+                    "mappingRevision"
+                  ],
+                  "mappingRevision": [
+                    "mappingId"
+                  ]
+                },
+                "properties": {
+                  "contractVersion": {
+                    "type": "string",
+                    "enum": [
+                      "aiis.metric-ingest/v2"
+                    ],
+                    "default": "aiis.metric-ingest/v2"
+                  },
+                  "producerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "eventId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "mappingId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "mappingRevision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "sourceRefs": {
+                    "type": "array",
+                    "maxItems": 128,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      },
+                      "additionalProperties": true
+                    }
+                  },
+                  "data": {
+                    "type": "object",
+                    "required": [
+                      "equipmentId",
+                      "taskNo",
+                      "observedAt",
+                      "groups",
+                      "quality"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "equipmentId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "taskNo": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 50
+                      },
+                      "observedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Original observed time, explicit offset required, losslessly storable in DATETIME(6); converted to Asia/Shanghai."
+                      },
+                      "quality": {
+                        "type": "string",
+                        "const": "good"
+                      },
+                      "groups": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "maxProperties": 100,
+                          "additionalProperties": {
+                            "oneOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "string",
+                                "maxLength": 4096
+                              },
+                              {
+                                "type": "boolean"
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/energy/metric-definitions": {
+      "get": {
+        "tags": [
+          "Energy - Configuration - Integration"
+        ],
+        "summary": "Energy Definitions",
+        "operationId": "energy_definitions_api_v1_integration_energy_metric_definitions_get",
+        "security": [
+          {
+            "ObservationMachineBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Groupkey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/energy/consumption/samples": {
+      "post": {
+        "tags": [
+          "Energy - Consumption - Integration"
+        ],
+        "summary": "Write Energy",
+        "operationId": "write_energy_api_v1_integration_energy_samples_post",
+        "security": [
+          {
+            "ObservationMachineBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "title": "Payload",
+                "required": [
+                  "eventId",
+                  "data"
+                ],
+                "dependentRequired": {
+                  "mappingId": [
+                    "mappingRevision"
+                  ],
+                  "mappingRevision": [
+                    "mappingId"
+                  ]
+                },
+                "properties": {
+                  "contractVersion": {
+                    "type": "string",
+                    "enum": [
+                      "aiis.metric-ingest/v2"
+                    ],
+                    "default": "aiis.metric-ingest/v2"
+                  },
+                  "producerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "eventId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "mappingId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  },
+                  "mappingRevision": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "sourceRefs": {
+                    "type": "array",
+                    "maxItems": 128,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "kind"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 128
+                        }
+                      },
+                      "additionalProperties": true
+                    }
+                  },
+                  "data": {
+                    "type": "object",
+                    "required": [
+                      "meterId",
+                      "groupKey",
+                      "observedAt",
+                      "values"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "meterId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "groupKey": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64
+                      },
+                      "observedAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Original observed time, explicit offset required, losslessly storable in DATETIME(6); converted to Asia/Shanghai."
+                      },
+                      "quality": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "good",
+                          "bad",
+                          "unknown",
+                          null
+                        ]
+                      },
+                      "intervalStartAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Original observed time, explicit offset required, losslessly storable in DATETIME(6); converted to Asia/Shanghai."
+                      },
+                      "intervalEndAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "Original observed time, explicit offset required, losslessly storable in DATETIME(6); converted to Asia/Shanghai."
+                      },
+                      "values": {
+                        "type": "object",
+                        "minProperties": 1,
+                        "maxProperties": 100,
+                        "additionalProperties": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/equipment/latest-cards/by-taskno/{taskNo}": {
+      "get": {
+        "tags": [
+          "Equipment - Observation"
+        ],
+        "summary": "Latest Cards",
+        "operationId": "latest_cards_api_v1_equipment_latest_cards_by_taskno__taskNo__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "equipmentId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Equipmentid"
+            }
+          },
+          {
+            "name": "pageKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Pagekey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/equipment/admin/latest-snapshots/by-taskno/{taskNo}": {
+      "get": {
+        "tags": [
+          "Equipment - Observation"
+        ],
+        "summary": "Latest List",
+        "operationId": "latest_list_api_v1_equipment_admin_latest_snapshots_by_taskno__taskNo__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "equipmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/history-samples/by-taskno/{taskNo}": {
+      "get": {
+        "tags": [
+          "Monitor - Observation"
+        ],
+        "summary": "History Samples",
+        "operationId": "history_samples_api_v1_monitor_history_samples_by_taskno__taskNo__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "equipmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "metricKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metrickey"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/history-default-context/by-taskno/{taskNo}": {
+      "get": {
+        "tags": [
+          "Monitor - Observation"
+        ],
+        "summary": "History Default Context",
+        "operationId": "history_default_context_api_v1_monitor_history_default_context_by_taskno__taskNo__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "temperature",
+                "drive",
+                "cleaning"
+              ],
+              "type": "string",
+              "title": "Category"
+            }
+          },
+          {
+            "name": "equipmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/history-curves/by-taskno/{taskNo}": {
+      "get": {
+        "tags": [
+          "Monitor - Observation"
+        ],
+        "summary": "History Curves",
+        "operationId": "history_curves_api_v1_monitor_history_curves_by_taskno__taskNo__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "equipmentId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Equipmentid"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Category"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/monitor/admin/history-samples/by-taskno/{taskNo}": {
+      "get": {
+        "tags": [
+          "Monitor - Observation"
+        ],
+        "summary": "History List",
+        "operationId": "history_list_api_v1_monitor_admin_history_samples_by_taskno__taskNo__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "equipmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "ObservationMachineBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      },
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

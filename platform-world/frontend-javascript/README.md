@@ -74,6 +74,10 @@ Use pnpm only. Vite reads .env at process start; restart the process after envir
 
 ## Project page configuration
 
+Page access and action permissions are separate. Login returns `user.capabilities`. Restored sessions fetch `GET /auth/me` before entering a protected page. The client never grants actions from cached capabilities, and logout clears the session. If capabilities are missing, controlled write actions stay hidden. The backend checks each request.
+
+Creating a missing plan from performance details requires both `plan.list` and `plan.write`. Scheduling changes require both `scheduling.write` and the records response’s `canWrite`. Configuration uses `scheduling.config`. Row, role and field restrictions still apply. Dictionary requests use `/system/dictionaries` and `/system/dictionary-items`. Quality details use `/quality/results/by-taskno/{taskNo}` under the configured API root.
+
 Host `pnpm dev` and `pnpm build` share the Git-ignored `.env`; `.env.production` is not required.
 Docker dev keeps `.env.docker.dev`; copy the matching example and adjust project values. Vite reads `.env`,
 `.env.local`, `.env.[mode]`, `.env.[mode].local` at startup (later files override earlier ones); existing

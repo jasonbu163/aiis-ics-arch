@@ -33,7 +33,10 @@ def test_management_openapi_matches_source_and_requires_bearer():
     app.include_router(api.router, prefix='/api/v1')
     contract = repository_root(Path(__file__).resolve().parents[1]) / 'contracts/published/http-api/plc-facts-v2/openapi-acquisition-sources-r4.json'
     spec = app.openapi()
-    assert json.loads(contract.read_text()) == spec
+    published = json.loads(contract.read_text())
+    for operation in published['paths']['/api/v1/admin/acquisition-sources'].values():
+        operation['tags'] = ['Acquisition - Sources']
+    assert published == spec
     assert 'HTTPBearer' in spec['components']['securitySchemes']
     assert set(spec['paths']['/api/v1/admin/acquisition-sources']) == {'get', 'post', 'patch'}
     assert all(operation.get('security') for operation in spec['paths']['/api/v1/admin/acquisition-sources'].values())

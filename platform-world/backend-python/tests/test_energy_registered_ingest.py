@@ -188,3 +188,34 @@ def test_canonical_keys_offsets_and_exact_decimal():
     equivalent["observedAt"] = "2026-11-24T04:00:00Z"
     assert energy_registered_ingest.normalize(equivalent, group_first=True)[2:4] == (digest, event_id)
     assert result["observedAt"].endswith(".000000+08:00")
+
+
+@pytest.mark.asyncio
+async def test_energy_task_path_reuses_registered_samples(app_and_db, monkeypatch):
+    from app.equipment_observation.services import async_energy_task_usage
+
+    async def fixture_target(_db, _target):
+        pass
+
+    monkeypatch.setattr(async_energy_task_usage, "verify_energy_target", fixture_target)
+    app, session, _, _ = app_and_db
+    install_auth(app)
+    metrics(session)
+    async with client_for(app) as client:
+        assert (await client.post(MANAGE, headers=ADMIN, json={"sourceKey": "Line.A"})).status_code == 200
+        body = dict(batch(), taskNo="A-01")
+        root = "/integration/energy/consumption"
+        first = await client.post(root + "/registered-samples", json=body)
+        assert first.status_code == 200, first.text
+        assert (await client.post(WRITE, json=body)).json() == first.json()
+        assert session.query(EnergyReceipt).count() == 1
+        assert session.query(EnergySample).count() == 2
+        path = root + "/task-usage"
+        filters = {"meterId": "meter1", "groupKey": "electricity"}
+        expected = await client.get(path, params={**filters, "taskNo": "A-01"})
+        actual = await client.get(path + "/by-taskno/a-01", params=filters)
+        assert actual.status_code == expected.status_code == 200, actual.text
+        assert actual.json() == expected.json()
+        assert actual.json()["data"]["items"]
+        assert (await client.get(path + "/by-taskno/bad!")).status_code == 422
+        assert (await client.get(path + "/by-taskno/unknown")).json()["data"]["items"] == []

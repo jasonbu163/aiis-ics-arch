@@ -1,6 +1,6 @@
 {
   "method": "POST",
-  "path": "/api/v1/integration/energy/registered-samples",
+  "path": "/api/v1/integration/energy/consumption/registered-samples",
   "status": 200,
   "request": {
     "sourceKey": "energy008-manual",

@@ -53,7 +53,7 @@ class RegistryRoute(APIRoute):
         return wrapped
 
 
-router = APIRouter(route_class=RegistryRoute, tags=['acquisition-sources'],
+router = APIRouter(route_class=RegistryRoute, tags=['Acquisition - Sources'],
                    responses={code: {'model': FailureOut, 'description': 'Source registry failure'}
                               for code in (404, 409, 422, 503)})
 

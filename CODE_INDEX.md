@@ -32,17 +32,18 @@ source topology or important entrypoints change.
 - `platform-world/backend-python/app/energy/crud/async_energy_price.py` — transactional dynamic item-hour queries and writes.
 - `platform-world/backend-python/alembic/versions/20261013_1200_a6c8e0f2b4d6_add_public_energy_prices.py` — one-table successor to the unchanged Core root.
 - `platform-world/backend-python/tests/test_energy_price_api.py` / `test_energy_price_service.py` / `test_energy_price_migration.py` — no-DB HTTP, transaction, SQL and metadata checks.
-- `platform-world/backend-python/app/equipment_observation/` — configurable equipment cards, multi-region history, independent energy statistics, administration and source-independent ingest.
+- `platform-world/backend-python/app/equipment_observation/` — configurable equipment cards, multi-region history, independent energy statistics, administration and registered-source ingest.
 - `platform-world/backend-python/app/equipment_observation/services/write_sources.py` — write registration, legacy identity collision guard and source mapping.
 - `platform-world/backend-python/app/equipment_observation/services/registered_ingest.py` — canonical sample identity and transactional registered-source writes.
+- `platform-world/backend-python/app/equipment_observation/services/async_metric_definitions.py` — writable metric discovery for enabled observation and energy sources.
 - `platform-world/backend-python/alembic/versions/20261120_1600_e9f3b5d7c021_observation_write_sources.py` — guarded single-table source registration.
 - `contracts/published/http-api/observation-write-sources-v1/` — token-free observation API and admin registration contract.
 - `platform-world/backend-python/app/equipment_observation/models/energy_write_source.py` / `services/energy_write_sources.py` — independent energy registration and source lifecycle.
 - `platform-world/backend-python/app/equipment_observation/services/energy_registered_ingest.py` — same-capture-time batch identity, receipt replay and atomic meter samples.
 - `platform-world/backend-python/alembic/versions/20261124_2300_b52e9c416a07_energy_write_sources.py` — additive energy registration successor.
 - `platform-world/frontend-javascript/src/app/energy/components/EnergyWriteSources.vue` — energy configuration write registration tab.
-- `contracts/published/http-api/energy-registered-ingest/` — current group-first registered batch contract on the original path.
-- `contracts/published/http-api/energy-registered-ingest-v1/` — historical meter-first write contract and current Bearer registration reference.
+- `contracts/published/http-api/energy-registered-ingest/` — current group-first registered batch contract and metric discovery.
+- `contracts/published/http-api/energy-registered-ingest-v1/` — historical meter-first write contract and current administrator registration reference.
 - `contracts/published/http-api/energy-registered-ingest-v2/` — historical `/v2` group-first write contract and shared receipt vectors.
 - `platform-world/backend-python/app/equipment_observation/models/energy_sampling_group.py` / `services/energy_sampling_groups.py` — shared bilingual catalog and locked reference validation.
 - `platform-world/backend-python/app/equipment_observation/api/energy_sampling_group_contract.py` — strict administrator catalog schema and error responses.
@@ -71,7 +72,7 @@ source topology or important entrypoints change.
 - `platform-world/backend-python/alembic/versions/20261211_1200_e8c6b2a4d019_energy_curve_meter_bindings.py` — guarded curve binding backfill, reconciliation and reversible single-meter conversion.
 - `contracts/published/http-api/energy-curve-groups-v2/` — same-sampling-group multi-meter configuration and statistics reads.
 - `contracts/published/http-api/energy-curve-groups-v1/` — energy curve configuration and statistics read contract.
-- `platform-world/backend-python/app/equipment_observation/machine_openapi.py` — v2 machine request schemas shared by the live OpenAPI routes.
+- `platform-world/backend-python/tests/test_machine_api_retirement.py` — retired endpoints, source checks, read-only discovery and registered writes.
 - `platform-world/backend-python/app/plc_facts/services/observation_evidence.py` — retained r8 task attribution helper; r10 observation ingest does not require PLC evidence.
 - `platform-world/backend-python/alembic/versions/20261116_1800_8c0e2a4d6f18_add_equipment_observation.py` — explicit seven-table r8 successor.
 - `platform-world/backend-python/alembic/versions/20261117_1200_9d1f3a5c7e20_observation_bundles.py` — guarded r10 bundle, archive and independent energy successor.
@@ -80,7 +81,7 @@ source topology or important entrypoints change.
 - `platform-world/backend-python/tests/test_observation_receipt_separation.py` / `platform-world/backend-python/tests_mysql/test_observation_receipt_separation_mysql.py` — migration graph, database structure and three-route retry proofs.
 - `platform-world/backend-python/tests/test_observation_retirement.py` — source graph, metadata and the 22 retired operations.
 - [Historical observation regressions](platform-world/backend-python/tests/historical_observation/README.md) — exact pre-retirement tests and pinned reproduction source.
-- `contracts/published/http-api/equipment-observation-v2/` — source-independent machine discovery, ingest, synthetic examples and private-profile template.
+- `contracts/published/http-api/equipment-observation-v2/` — retired machine discovery and ingest contracts, historical examples and private-profile template.
 - `platform-world/backend-python/app/plc_facts/api/v2.py` — sample upload, exact point reads, scoped realtime browsing and sample history.
 - `platform-world/backend-python/app/plc_facts/{api,schemas,models}/consumption.py` and `{crud,services}/async_consumption.py` — committed sample stream, fenced consumers, pending deliveries and atomic ACK.
 - `platform-world/backend-python/alembic/versions/20261119_1500_da6c32f8a701_acquisition_consumption.py` — guarded forward migration and retained-history indexing.
@@ -147,6 +148,8 @@ Manifest-driven navigation shares the Registry and consumer-supplied page access
   one-shot migration and an opt-in, default-off bootstrap profile.
 - `platform-world/deployment/docker-compose.database-only.yml` — isolated MySQL 8.4.6 volume for host-source or prod use.
 - `platform-world/deployment/python-javascript/docker-compose.prod.yml` — image-built backend and Nginx with prebuilt host dist and external MySQL.
+- [Standalone Compose](platform-world/deployment/standalone/python-javascript/compose.yml), [backend port override](platform-world/deployment/standalone/python-javascript/compose.backend-port.yml) and [interpolation example](platform-world/deployment/standalone/python-javascript/.env.example) — offline image delivery.
+- [Native Nginx](platform-world/deployment/frontend/nginx/nginx-native.conf) and [IIS](platform-world/deployment/frontend/iis/web.config) — standalone Web adapters.
 
 ## Field Flow Studio entrypoints
 

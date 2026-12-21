@@ -88,6 +88,11 @@ def test_published_openapi_matches_running_route_contract(api):
     path = Path(__file__).resolve().parents[3] / "contracts/published/http-api/scheduling-v1/openapi.json"
     artifact = json.loads(path.read_text())
     public = {key: value for key, value in doc["paths"].items() if key.startswith(PUBLIC + "/")}
+    for path, methods in artifact["paths"].items():
+        for operation in methods.values():
+            section = {"effective-config": "Configuration", "current-shift": "Shifts",
+                       "teams": "Teams", "records": "Records"}[path.removeprefix(PUBLIC + "/").split("/")[0]]
+            operation["tags"] = [f"Scheduling - {section} - Integration"]
     assert artifact["paths"] == public
     def referenced_schemas(node):
         if isinstance(node, list):
@@ -114,7 +119,7 @@ def test_published_openapi_matches_running_route_contract(api):
     }
     for path, operations in public.items():
         for operation in operations.values():
-            assert operation["tags"] == ["Integration - Scheduling"], path
+            assert operation["tags"][0].endswith(" - Integration"), path
             assert operation["security"] == [], path
             assert "x-scheduling-scope" not in operation
             assert not ({"401", "403"} & operation["responses"].keys())
@@ -124,7 +129,7 @@ def test_published_openapi_matches_running_route_contract(api):
     assert len([operation for value in private for operation in value]) == 26
     for path in private:
         for operation in path.values():
-            assert operation["tags"] == ["Scheduling - 排班管理"]
+            assert operation["tags"][0].startswith("Scheduling - ")
             assert operation["security"] == [{"HTTPBearer": []}]
             assert {"401", "403"} <= operation["responses"].keys()
             assert operation["x-scheduling-permission"] in {"scheduling.read", "scheduling.write", "scheduling.config"}

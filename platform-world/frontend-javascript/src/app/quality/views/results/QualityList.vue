@@ -195,7 +195,7 @@
       <template #footer>
         <PwFormErrorSummary v-if="editing" :issues="issues" :message="saveError ? label(saveError) : ''" @locate="locate" />
         <Button :disabled="saving" @click="closeDialog">{{ label(editing ? 'cancel' : 'close') }}</Button>
-        <Button v-if="editing" type="primary" html-type="submit" form="quality-result-form"
+        <Button v-if="editing && canWrite" type="primary" html-type="submit" form="quality-result-form"
           :loading="saving" :disabled="detailLoading || (!record && !creating)">{{ label('save') }}</Button>
       </template>
     </Modal>
@@ -269,7 +269,7 @@ const fieldKey = field => `item.${field.name}`
 const visibleFields = computed(() => fields.value.filter(field => field.visible))
 const editableFields = computed(() => fields.value.filter(field => field.enabled !== false && field.editable))
 const user = useUserStore()
-const canWrite = computed(() => ['admin', 'supervisor', 'operator'].includes(user.role))
+const canWrite = computed(() => ['admin', 'supervisor', 'operator'].includes(user.role) && user.hasCapability('quality.write'))
 const canEdit = computed(() => canWrite.value && editableFields.value.length > 0)
 const columnLayout = computed(() => Object.fromEntries([
   ...fixedKeys.map(key => [key, {
@@ -512,6 +512,7 @@ const identity = reactive({ taskNo: '', targetKey: '' })
 const draft = ref({})
 let detailRequest = 0
 function openCreate(event) {
+  if (!canWrite.value) return
   returnFocus = event.currentTarget
   activePopup.value = ''
   ++detailRequest

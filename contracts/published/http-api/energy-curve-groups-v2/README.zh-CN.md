@@ -1,6 +1,8 @@
 # 能耗曲线组 v2
 
-[English](README.md) · [OpenAPI](openapi.json) · [v1 合同](../energy-curve-groups-v1/README.zh-CN.md)
+[当前源码 OpenAPI](openapi-pw-api-r2.json)。旧快照保留用于版本对照。
+
+[English](README.md) · [旧版 OpenAPI](openapi.json) · [v1 合同](../energy-curve-groups-v1/README.zh-CN.md)
 
 使用现有登录用户 Bearer。管理员在 `/api/v1/energy/curve-configs-v2` 读取、创建和更新曲线组。拥有 `energy-consumption-read` 的用户在 `/api/v1/energy/consumption/curve-configs-v2` 读取已启用的组。两条列表都可用 `meterId` 筛选，先按 `sortOrder`、再按 `curveGroupKey` 升序。调用者须能访问整组所有绑定的表计，停用曲线也计入。
 

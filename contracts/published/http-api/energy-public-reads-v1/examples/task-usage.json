@@ -1,6 +1,6 @@
 [
   {
-    "path": "/integration/energy/task-usage",
+    "path": "/integration/energy/consumption/task-usage",
     "query": {
       "taskNo": " task-0042 ",
       "meterId": "meter-01",
@@ -34,7 +34,7 @@
     "method": "GET"
   },
   {
-    "path": "/integration/energy/task-usage",
+    "path": "/integration/energy/consumption/task-usage",
     "query": {
       "taskNo": "TASK-0042",
       "meterId": "meter-01",
@@ -68,7 +68,7 @@
     "method": "GET"
   },
   {
-    "path": "/integration/energy/task-usage",
+    "path": "/integration/energy/consumption/task-usage",
     "query": {
       "taskNo": "UNSEEN-1"
     },
@@ -84,7 +84,7 @@
     "method": "GET"
   },
   {
-    "path": "/integration/energy/task-usage",
+    "path": "/integration/energy/consumption/task-usage",
     "query": {
       "taskNo": "?"
     },
@@ -98,7 +98,7 @@
     "method": "GET"
   },
   {
-    "path": "/integration/energy/task-usage",
+    "path": "/integration/energy/consumption/task-usage",
     "query": {
       "taskNo": "TASK-0042"
     },

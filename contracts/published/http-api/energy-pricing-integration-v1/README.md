@@ -1,5 +1,7 @@
 # External energy pricing v1
 
+[Current source OpenAPI](openapi-pw-api-r2.json). Earlier snapshots remain available for comparison.
+
 [中文](README.zh-CN.md)
 
 These operations are for SMA and third-party callers inside an existing trusted network. All three accept requests without a Bearer token or write-source registration. Restrict access to the trusted network at deployment. The catalog and stored prices are shared with the [authenticated Web pricing API](../energy-pricing-v1/README.md).
@@ -28,4 +30,4 @@ Hours are sorted newest first. The optional `date` filters one Shanghai calendar
 
 With `electric` and `industrial_water` enabled and the server clock later than the observations, send the [09:05 electric and water write](examples/write-0905.json), the [09:25 electric update](examples/write-0925.json), and the [10:10 electric write](examples/write-1010.json) in order. Current prices are 0.85 from 10:10 for electricity and 3.60 from 09:05 for water. The 09:00 history row retains water and contains the new electricity price of 0.82. The 10:00 row contains only electricity.
 
-[OpenAPI](openapi.json) · [ARCH-ENERGY-011 r1](../../../../plans/ARCH-ENERGY-011-external-energy-pricing/spec.md)
+[Previous OpenAPI](openapi.json) · [ARCH-ENERGY-011 r1](../../../../plans/ARCH-ENERGY-011-external-energy-pricing/spec.md)

@@ -4,7 +4,7 @@
     <BaseCard class="price-main-card" :title="t('energy.price.title')">
       <template #actions>
         <div class="table-actions">
-          <ActionButton variant="primary" :disabled="!current.length || currentLoading || currentError" @click="openAdd">{{ t('energy.price.add') }}</ActionButton>
+          <ActionButton v-if="canWrite" variant="primary" :disabled="!current.length || currentLoading || currentError" @click="openAdd">{{ t('energy.price.add') }}</ActionButton>
           <ActionButton variant="refresh" :loading="currentLoading" @click="loadCurrent">{{ t('common.refresh') }}</ActionButton>
         </div>
       </template>
@@ -68,7 +68,7 @@
       </template>
     </PwListCard>
 
-    <a-modal :title="t('energy.price.add')" width="min(720px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog" :open="dialogVisible" :mask-closable="true" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialogVisible = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
+    <a-modal :title="t('energy.price.add')" width="min(720px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog" :open="dialogVisible && canWrite" :mask-closable="true" :keyboard="!saving" :closable="false" centered @cancel="beforeClose(() => { dialogVisible = false })" :focus-trigger-after-close="false" :after-close="focus.restore">
       <a-form :disabled="saving" @submit.prevent="save" layout="vertical">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ tr('recordInfo') }}</h3>
@@ -127,6 +127,7 @@
 </template>
 
 <script setup>
+import { useUserStore } from '@/store/user'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useDialogReturnFocus, notify } from '@/components/common/pwFeedback'
 import { useI18n } from 'vue-i18n'
@@ -143,6 +144,8 @@ import { currentPrices, hourlyPrices, pricingItems, saveHourlyPrices } from '../
 import { businessDate, businessDateTime, encodeObservedAt, priceItemName, validPrice } from '../components/energyPricing'
 
 const { t, locale } = useI18n()
+const user = useUserStore()
+const canWrite = computed(() => user.hasCapability('energy.pricing.write'))
 const tr = (key, args = {}) => t(`energy.pricing.${key}`, args)
 const name = item => priceItemName(item, locale.value)
 const label = item => item.unit ? `${name(item)} (${item.unit})` : name(item)
@@ -301,6 +304,7 @@ function beforeClose(done) {
 }
 
 async function save() {
+  if (!canWrite.value) return
   if (!dialogVisible.value || saving.value) return
   const entered = formItems.value.filter(item => item.price.trim())
   if (!entered.length) {

@@ -150,8 +150,21 @@ def isolated(request):
 ADMIN = {"x-test-role": "admin"}
 
 
-def test_three_types_and_field_contract(isolated):
-    client, engine = isolated
+@pytest.fixture(params=["legacy", "actions"])
+def ledger(request, isolated):
+    """以等价的单域权限分别复验台账。这里注入守卫输入，子集校验由启动测试覆盖。"""
+    client, _ = isolated
+    client.app.state.api_permission_mode = request.param
+    if request.param == "actions":
+        client.app.state.role_api_permissions = {
+            "operator": {"maintenance.records.read", "maintenance.records.write"},
+            "supervisor": {"maintenance.stop_records.read", "maintenance.stop_records.write"},
+        }
+    return isolated
+
+
+def test_three_types_and_field_contract(ledger):
+    client, engine = ledger
     assert LegacyStopRecord is StopRecord
     for kind, value_type in zip(KINDS, ("number", "boolean", "string")):
         params = {"recordType": kind}
@@ -343,8 +356,8 @@ def test_stop_status_is_derived_from_effective_end_and_only_persisted_on_write(i
     assert client.get(path, params={"status": "active"}, headers=ADMIN).json()["data"]["total"] == 1
 
 
-def test_type_config_permissions_defaults_and_lifecycle(isolated):
-    client, _ = isolated
+def test_type_config_permissions_defaults_and_lifecycle(ledger):
+    client, _ = ledger
     types = "/api/v1/maintenance/type-configs"
     log = {"recordType": "maintenance-logs"}
     stop = {"recordType": "stop-records"}
@@ -382,8 +395,8 @@ def test_type_config_permissions_defaults_and_lifecycle(isolated):
     assert [item["code"] for item in options[:2]] == ["equipment", "PartnerType"]
 
 
-def test_configured_and_historical_record_types(isolated):
-    client, engine = isolated
+def test_configured_and_historical_record_types(ledger):
+    client, engine = ledger
     configs = "/api/v1/maintenance/type-configs"
     stop_path = "/api/v1/stop-records"
     log_path = "/api/v1/maintenance-logs"
@@ -520,8 +533,8 @@ def test_new_private_temporal_inputs_require_contract_strings(isolated):
     ("fault-logs", {"equipmentCode": "12", "faultName": "Test", "occurredAt": "2026-12-16T08:00:00+08:00"}),
     ("logs", {"equipmentCode": "FEED", "lastDate": "2026-12-16"}),
 ])
-def test_business_codes(isolated, kind, payload):
-    client, _ = isolated
+def test_business_codes(ledger, kind, payload):
+    client, _ = ledger
     public = f"{PUBLIC}/{kind}"
     private = f"/api/v1/maintenance/{kind}"
     legacy = "/api/v1/" + ("maintenance-logs" if kind == "logs" else kind)
@@ -668,8 +681,8 @@ def test_integration_examples_match_ledger_contract(isolated):
     assert count == 19
 
 
-def test_log_equipment_inputs_and_legacy(isolated):
-    client, engine = isolated
+def test_log_equipment_inputs_and_legacy(ledger):
+    client, engine = ledger
     private = "/api/v1/maintenance/logs"
     public = PUBLIC + "/logs"
     for path, headers in ((private, ADMIN), (public, {})):
@@ -828,10 +841,10 @@ def test_unsafe_original_reference(action, expected):
         assert "equipment_code" not in {c["name"] for c in inspect(conn).get_columns("maintenance_logs")}
 
 
-def test_quick_log_and_manual_fault_examples(isolated):
+def test_quick_log_and_manual_fault_examples(ledger):
     import json
 
-    client, _ = isolated
+    client, _ = ledger
     examples = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/maintenance-records-v1/examples"
     quick = json.loads((examples / "maintenance.json").read_text())
     assert set(quick) == {"equipmentCode", "maintenanceType", "lastDate", "operator"}
@@ -863,7 +876,10 @@ def test_quick_log_and_manual_fault_examples(isolated):
     assert client.get(PUBLIC + "/stop-records").json()["data"]["total"] == 1
 
 
-def test_retired_items_and_manifest():
+@pytest.mark.parametrize("mode", ["legacy", "actions"])
+def test_retired_items_and_manifest(monkeypatch, mode):
+    from settings import settings
+    monkeypatch.setattr(settings, "API_PERMISSION_MODE", mode)
     from dataclasses import replace
     from app.maintenance.manifest import manifest
     from app.module_registry import include_module_routers
@@ -882,8 +898,8 @@ def test_retired_items_and_manifest():
         assert client.get(prefix + "/18").status_code == 404
 
 
-def test_retired_log_keys(isolated):
-    client, _ = isolated
+def test_retired_log_keys(ledger):
+    client, _ = ledger
     for path in ("/api/v1/maintenance/logs", "/api/v1/maintenance-logs", PUBLIC + "/logs", PUBLIC + "/maintenance-logs"):
         private = not path.startswith(PUBLIC)
         headers = ADMIN if private else {}
@@ -910,10 +926,10 @@ def test_retired_log_keys(isolated):
 
 
 @pytest.mark.parametrize("kind", ["logs", "fault-logs"])
-def test_public_ledger_pages_and_web_readback(isolated, kind):
+def test_public_ledger_pages_and_web_readback(ledger, kind):
     import json
 
-    client, _ = isolated
+    client, _ = ledger
     examples = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/maintenance-records-v1/examples"
     logs = kind == "logs"
     public = PUBLIC + "/" + kind
@@ -1196,3 +1212,49 @@ def test_dependency_scope_for_stored_sql():
                  "UPDATE non_target.maintenance_logs SET status='normal'", "SELECT id FROM target.maintenance_logstash"):
         assert not migration.possible_dependency(body, "other", "target")
     assert not migration.possible_dependency("SELECT code FROM maintenance_type_definitions", "target", "target")
+
+
+def test_ledger_method_matrix_and_aliases(ledger):
+    """逐个入口检查授权及别名的单次写入。"""
+    client, _ = ledger
+    routes = [r for r in client.app.routes if r.path.startswith("/api/v1/")]
+    visible = [r for r in routes if r.include_in_schema]
+    assert len(routes) == 57 and len(visible) == 39
+    assert len({r.tags[0] for r in visible}) == 10
+    assert sum("/by-" in r.path for r in visible) == 8
+    for route in routes:
+        path = route.path
+        for param in route.param_convertors:
+            path = path.replace("{" + param + "}", "1")
+        method, = route.methods
+        public = path.startswith(PUBLIC)
+        result = client.request(method, path, json={})
+        if public:
+            assert result.status_code in (200, 404, 422), (method, path, result.text)
+        else:
+            assert result.status_code == 401
+            denied = "operator" if "stop-records" in path else "supervisor"
+            assert client.request(method, path, headers={"x-test-role": denied}, json={}).status_code == 403
+    if client.app.state.api_permission_mode == "actions":
+        client.app.state.role_api_permissions = {"operator": {"maintenance.records.read", "maintenance.stop_records.read"}}
+    for group, old, payload in [
+        ("logs", "maintenance-logs", {"equipmentCode": "TEST", "maintenanceType": "daily"}),
+        ("fault-logs", "fault-logs", {"equipmentCode": "TEST", "faultName": "Trip", "occurredAt": "2026-12-01T08:00:00+08:00"}),
+        ("stop-records", "stop-records", {"lineCode": "L1", "startTime": "2026-12-01T08:00:00+08:00"}),
+    ]:
+        listing = PUBLIC + "/" + group
+        paths = ["/api/v1/" + old, "/api/v1/maintenance/" + group, listing]
+        if group == "logs":
+            paths.append(PUBLIC + "/maintenance-logs")
+        for path in paths:
+            public = path.startswith(PUBLIC)
+            before = client.get(listing).json()["data"]["total"]
+            if not public and client.app.state.api_permission_mode == "actions":
+                reader = {"x-test-role": "operator"}
+                assert client.get(path, headers=reader).status_code == 200
+                assert client.post(path, headers=reader, json=payload).status_code == 403
+                for method in ("PUT", "DELETE"):
+                    assert client.request(method, path + "/1", headers=reader, json={}).status_code == 403
+            created = client.post(path, headers={} if public else ADMIN, json=payload)
+            assert created.status_code == 200, created.text
+            assert client.get(listing).json()["data"]["total"] == before + 1

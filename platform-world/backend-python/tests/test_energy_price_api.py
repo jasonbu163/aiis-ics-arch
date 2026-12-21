@@ -162,14 +162,14 @@ def test_published_pricing_openapi_matches_live_routes_and_bearer():
     from pathlib import Path
 
 
-    published = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/energy-pricing-v1/openapi.json"
+    published = repository_root(Path(__file__).resolve().parents[1]) / "contracts/published/http-api/energy-pricing-v1/openapi-pw-api-r2.json"
     contract = json.loads(published.read_text())
     runtime = create_app(testing=True).openapi()
     paths = {path: ops for path, ops in runtime["paths"].items() if path.startswith("/api/v1/energy/pricing/")}
     assert contract["paths"] == paths
     operations = [operation for methods in paths.values() for operation in methods.values()]
     assert len(operations) == 6
-    assert all(operation["tags"] == ["Energy"] and operation["security"] for operation in operations)
+    assert all(operation["tags"] == ["Energy - Pricing"] and operation["security"] for operation in operations)
     for kind, components in contract["components"].items():
         assert components == {name: runtime["components"][kind][name] for name in components}
 

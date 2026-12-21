@@ -17,7 +17,7 @@
           <a-select v-if="workspace === 'slots'" v-model:value="versionId" size="large" class="config-version" :aria-label="t('scheduling.version')">
             <a-select-option v-for="row in versions" :key="row.id" :value="row.id">{{ versionName(row) }}</a-select-option>
           </a-select>
-          <ActionButton variant="primary" :disabled="workspace === 'slots' && (!version || !!version.effectiveFrom)"
+          <ActionButton v-if="canConfigure" variant="primary" :disabled="workspace === 'slots' && (!version || !!version.effectiveFrom)"
             @click="open(workspaceEditors[workspace])">
             {{ t('common.add') }}
           </ActionButton>
@@ -54,7 +54,7 @@
               <a-tag v-else-if="key === 'status'" :color="row.status === 'active' ? 'success' : 'default'">
                 {{ t('scheduling.teamStatuses.' + row.status) }}
               </a-tag>
-              <a-switch v-else-if="key === 'enabled' && workspace === 'slots'" :checked="row.enabled" :disabled="!!version?.effectiveFrom" @change="setShiftEnabled(row, $event)" :aria-label="row.shiftName" />
+              <a-switch v-else-if="canConfigure && key === 'enabled' && workspace === 'slots'" :checked="row.enabled" :disabled="!!version?.effectiveFrom" @change="setShiftEnabled(row, $event)" :aria-label="row.shiftName" />
               <a-tooltip v-else-if="key === 'versionCode'" :title="row.versionCode" :trigger="['hover', 'focus']">
                 <span class="schedule-version-code" tabindex="0"
                   :style="{ '--version-column-width': columns.widths.versionCode + 'px' }">{{ row.versionCode }}</span>
@@ -65,7 +65,7 @@
           <a-table-column :title="t('common.actions')" :width="actionWidth(workspace)" fixed="right" align="right" class-name="pw-action-column">
             <template #default="{ record: row }">
               <div v-measure-action="workspace" class="pw-action-cell"><div class="row-actions">
-                <template v-if="workspace === 'versions'">
+                <template v-if="canConfigure && workspace === 'versions'">
                   <ActionButton variant="secondary" size="small" @click="showSlots(row)">{{ t('scheduling.' + (row.effectiveFrom ? 'viewSlots' : 'configureSlots')) }}</ActionButton>
                   <ActionButton v-if="row.effectiveFrom" variant="secondary" size="small" @click="open('copy', row)">{{ t('scheduling.copyDraft') }}</ActionButton>
                   <ActionButton v-else variant="row" @click="open('version', row)">{{ t('common.edit') }}</ActionButton>
@@ -74,7 +74,7 @@
                   </ActionButton>
                   <ActionButton v-if="canStop(row)" variant="danger" size="small" @click="open('stop', row)">{{ t('scheduling.stop') }}</ActionButton>
                 </template>
-                <ActionButton v-else-if="workspace !== 'slots' || !version?.effectiveFrom" variant="row"
+                <ActionButton v-else-if="canConfigure && (workspace !== 'slots' || !version?.effectiveFrom)" variant="row"
                   @click="open(workspaceEditors[workspace], row)">{{ t('common.edit') }}</ActionButton>
               </div></div>
             </template>
@@ -83,7 +83,7 @@
       </ClientPaginatedTable>
     </PwListCard>
 
-    <a-modal :open="dialog" @cancel="close" :title="dialogTitle" :closable="false" centered destroy-on-close
+    <a-modal :open="dialog && canConfigure" @cancel="close" :title="dialogTitle" :closable="false" centered destroy-on-close
       width="min(650px, calc(100vw - 24px))" class="standard-form-dialog compact-form-dialog schedule-dialog"
       :mask-closable="!saving" :keyboard="!saving">
       <a-alert v-if="error" :message="t('scheduling.error.' + error)" show-icon type="error" :closable="false" />
@@ -155,6 +155,7 @@
 </template>
 
 <script setup>
+import { useUserStore } from '@/store/user'
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import BaseCard from '@/components/common/BaseCard.vue'
@@ -171,6 +172,8 @@ import {
 } from '../api'
 
 const { t, locale } = useI18n()
+const user = useUserStore()
+const canConfigure = computed(() => user.hasCapability('scheduling.config'))
 const { actionWidth, vMeasureAction } = useTableActionColumn()
 const workspaceEditors = { versions: 'version', slots: 'slot', teams: 'team', fields: 'field' }
 const workspaces = Object.keys(workspaceEditors)
@@ -312,6 +315,7 @@ function close() {
 }
 
 async function setShiftEnabled(row, enabled) {
+  if (!canConfigure.value) return
   try {
     await toggleShift(row.id, enabled)
     refresh.value++
@@ -357,6 +361,7 @@ async function send(input, row) {
 }
 
 async function save() {
+  if (!canConfigure.value) return
   if (saving.value) return
   const input = draft.value
   const row = editing.value

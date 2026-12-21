@@ -11,7 +11,7 @@
   <div class="system-user-page page-layout">
     <PwListCard :title="$t('system.user')">
       <template #actions>
-        <ActionButton variant="primary" @click="handleAdd">
+        <ActionButton v-if="canWrite" variant="primary" @click="handleAdd">
           <span class="pw-icon"><Plus /></span>
           {{ $t('system.userManage.addUser') }}
         </ActionButton>
@@ -78,7 +78,7 @@
         </a-table-column>
         <a-table-column :title="$t('common.operation')" fixed="right" align="right" class-name="pw-action-column" :width="actionWidth(1)">
           <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
-            <div class="row-actions">
+            <div v-if="canWrite" class="row-actions">
               <ActionButton variant="row" size="small" :disabled="!canEditTarget(row)" @click="handleEdit(row, $event)">{{ $t('common.edit') }}</ActionButton>
               <ActionButton
                 :variant="row.status === 'active' ? 'warning' : 'success'"
@@ -101,7 +101,7 @@
       </template>
     </PwListCard>
 
-    <a-modal :title="dialogTitle" width="min(680px, calc(100vw - 24px))" centered class="standard-form-dialog compact-form-dialog" destroy-on-close :open="dialogVisible" :mask-closable="!submitLoading" :keyboard="!submitLoading" :closable="false" @cancel="!submitLoading && closeUserDialog()" :focus-trigger-after-close="false" :after-close="handleDialogClose">
+    <a-modal :title="dialogTitle" width="min(680px, calc(100vw - 24px))" centered class="standard-form-dialog compact-form-dialog" destroy-on-close :open="dialogVisible && canWrite" :mask-closable="!submitLoading" :keyboard="!submitLoading" :closable="false" @cancel="!submitLoading && closeUserDialog()" :focus-trigger-after-close="false" :after-close="handleDialogClose">
       <a-form :key="userDialogGeneration" ref="formRef" :model="form" :rules="rules" class="standard-dialog-form" layout="vertical">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ $t('common.basicInfo') }}</h3>
@@ -139,7 +139,7 @@
       </template>
     </a-modal>
 
-    <a-modal :title="$t('system.userManage.resetPassword')" width="min(520px, calc(100vw - 24px))" centered class="standard-form-dialog compact-form-dialog" destroy-on-close :open="resetPasswordDialogVisible" :mask-closable="!resetPasswordSubmitLoading" :keyboard="!resetPasswordSubmitLoading" :closable="false" @cancel="!resetPasswordSubmitLoading && closeResetPasswordDialog()" :focus-trigger-after-close="false" :after-close="handleResetPasswordDialogClose">
+    <a-modal :title="$t('system.userManage.resetPassword')" width="min(520px, calc(100vw - 24px))" centered class="standard-form-dialog compact-form-dialog" destroy-on-close :open="resetPasswordDialogVisible && canWrite" :mask-closable="!resetPasswordSubmitLoading" :keyboard="!resetPasswordSubmitLoading" :closable="false" @cancel="!resetPasswordSubmitLoading && closeResetPasswordDialog()" :focus-trigger-after-close="false" :after-close="handleResetPasswordDialogClose">
       <a-form :key="resetPasswordDialogGeneration" ref="resetPasswordFormRef" :model="resetPasswordForm" :rules="resetPasswordRules" class="standard-dialog-form" layout="vertical">
         <section class="dialog-section">
           <h3 class="dialog-section__title">{{ $t('system.userManage.targetAccount') }}</h3>
@@ -223,6 +223,8 @@ const normalizeRole = (role) => {
 }
 
 const currentActorRole = computed(() => normalizeRole(userStore.role))
+const canWrite = computed(() => userStore.hasCapability('user.write')
+  && (userStore.isAdmin || currentActorRole.value === 'supervisor'))
 const currentUserId = computed(() => Number(userStore.userInfo?.id))
 const showRoleField = computed(() => userStore.isAdmin)
 const roleFilterOptions = computed(() => {
@@ -263,7 +265,7 @@ const isSelfTarget = (row) => Number(row.id) === currentUserId.value
 const canManageTarget = (row) => {
   const targetRole = normalizeRole(row.role)
 
-  if (isSelfTarget(row)) {
+  if (!canWrite.value || isSelfTarget(row)) {
     return false
   }
 

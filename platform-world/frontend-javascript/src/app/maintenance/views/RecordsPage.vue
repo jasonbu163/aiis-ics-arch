@@ -14,7 +14,7 @@
       </template>
       <template #actions>
         <div class="table-actions">
-          <ActionButton variant="primary" :disabled="loading || !!loadError" @click="open('new', undefined, $event)">{{ t('common.add') }}</ActionButton>
+          <ActionButton v-if="canWrite" variant="primary" :disabled="loading || !!loadError" @click="open('new', undefined, $event)">{{ t('common.add') }}</ActionButton>
           <ActionButton :loading="loading" @click="load">{{ label('refresh') }}</ActionButton>
         </div>
       </template>
@@ -76,8 +76,8 @@
             <template #default="{ record: row }"><div v-measure-action="1" class="pw-action-cell">
               <div class="row-actions">
                 <ActionButton variant="secondary" size="small" @click="open('view', row, $event)">{{ label('view') }}</ActionButton>
-                <ActionButton variant="row" @click="open('edit', row, $event)">{{ label('edit') }}</ActionButton>
-                <ActionButton variant="danger" size="small" @click="open('delete', row, $event)">{{ label('delete') }}</ActionButton>
+                <ActionButton v-if="canWrite" variant="row" @click="open('edit', row, $event)">{{ label('edit') }}</ActionButton>
+                <ActionButton v-if="canWrite" variant="danger" size="small" @click="open('delete', row, $event)">{{ label('delete') }}</ActionButton>
               </div>
             </div></template>
           </a-table-column>
@@ -150,7 +150,7 @@
         <PwFormErrorSummary v-if="mode !== 'view' && mode !== 'delete'" :issues="issues" :message="saveError" @locate="locate" />
         <div class="core-dialog-footer" v-focus-confirm-cancel="dialog && mode === 'delete'">
           <ActionButton :disabled="saving" @click="dialog = false">{{ mode === 'view' ? label('close') : t('common.cancel') }}</ActionButton>
-          <ActionButton v-if="mode !== 'view'" :variant="mode === 'delete' ? 'danger' : 'primary'" :loading="saving"
+          <ActionButton v-if="canWrite && mode !== 'view'" :variant="mode === 'delete' ? 'danger' : 'primary'" :loading="saving"
             :disabled="detailLoading || !detailReady" @click="submit">
             {{ mode === 'delete' ? label('delete') : t('common.save') }}
           </ActionButton>
@@ -182,6 +182,9 @@ import { previewSchedule, recordKinds } from '../records'
 const { t, locale } = useI18n()
 const user = useUserStore()
 const props = defineProps({ kind: { type: String, required: true } })
+const canWrite = computed(() => user.hasCapability(
+  props.kind === 'stop-records' ? 'maintenance.stop_records.write' : 'maintenance.records.write'
+))
 const config = computed(() => recordKinds[props.kind])
 const isLog = computed(() => props.kind === 'maintenance-logs')
 const title = computed(() => t('maintenance.' + (isLog.value ? 'log.title' : config.value.title)))
@@ -448,6 +451,7 @@ const issues = computed(() => {
 })
 const { errorRoot, field: errorField, control, locate } = usePwFormErrorFocus(issues)
 async function submit() {
+  if (!canWrite.value) return
   if (!dialog.value || saving.value || !detailReady.value || mode.value === 'view') return
   const generation = dialogGeneration
   const kind = props.kind

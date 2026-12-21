@@ -2,13 +2,15 @@
 
 [中文](equipment-status-process-monitoring.zh-CN.md) · [Project documentation](README.md) · [ARCH-OBS-001 specification](../plans/ARCH-OBS-001-configuration-driven-equipment-monitoring/spec.md)
 
-The `equipment_observation` module serves current device, process and meter observations via `equipment_status_main`, `process_monitor_main` and `energy_consumption_main`. The retired archive queries, collector status and old device/process/energy routes are absent from current source. The original v2 device writes remain available alongside the registered write APIs. Routine energy requests verify the configured MySQL identity and use the energy schema directly. Target adoption is recorded in the task. Energy statistics appear under **Energy Management** at `/monitor/consumption` with the existing page grant `monitor.energy`. Energy prices remain at `/auxiliary/price` with the existing page grant `auxiliary.price`. The old `/monitor/energy` URL is retired. A deployment still using `monitor.consumption` requires explicit owner review and grant migration. The page grant adds no API permission, meter scope or management access. [Retirement specification](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
+The `equipment_observation` module serves current device, process and meter observations via `equipment_main`, `monitor_main` and `energy_consumption_main`. The retired archive queries, collector status and old device/process/energy routes are absent from current source. Routine energy requests verify the configured MySQL identity and use the energy schema directly. Target adoption is recorded in the task. Energy statistics appear under **Energy Management** at `/monitor/consumption` with the existing page grant `monitor.energy`. Energy prices remain at `/auxiliary/price` with the existing page grant `auxiliary.price`. The old `/monitor/energy` URL is retired. A deployment still using `monitor.consumption` requires explicit owner review and grant migration. The page grant adds no API permission, meter scope or management access. [Retirement specification](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
 
-2026-11-17 (Asia/Shanghai). R10 is the current contract; prior sections remain historical. Independent verification, Human Owner final acceptance, field integration and production deployment are separate.
+**Machine endpoints retired.** Stop old deliveries, reconcile outstanding receipts, register observation and energy sources separately, refresh SMA or third-party catalogs and rebuild payloads. Do not replay events across contracts. Existing data and receipts are retained.
+
+[Registered observations](../contracts/published/http-api/observation-write-sources-v1/README.md) · [Registered energy](../contracts/published/http-api/energy-registered-ingest/README.md)
 
 <a id="r10-guide"></a>
 
-## Current r10 design and operations
+## Archived r10 design (machine commands below are obsolete)
 
 R10 accepts source-independent, multi-region bundles using stable `metricKey` scalar values. Equipment latest and history use the same body and independent receipts; energy is recorded per meter without `taskNo`. The older r6–r8 sections below are historical: their per-group snapshot, task-point evidence, `sampledAt` and mandatory SMA source statements do not describe r10. The [machine contract](../contracts/published/http-api/equipment-observation-v2/README.md) and [approved spec §12](../plans/ARCH-OBS-001-configuration-driven-equipment-monitoring/spec.md#r10-source-independent-energy) provide details. Code and synthetic tests do not establish SMA product, real PLC, production deployment or Human Owner final acceptance.
 
@@ -279,4 +281,4 @@ Administrators enable a sender under **Energy Management → Configuration → W
 
 ## Public energy queries
 
-On the controlled internal network, use `GET /api/v1/integration/energy/latest` for the latest sample per meter and group, or `GET /api/v1/integration/energy/samples` for history by collection time. Neither GET uses a token. The older write POST on the same history path retains its machine Bearer token. [Query parameters, responses, and integration examples](../contracts/published/http-api/energy-public-reads-v1/README.md)
+On the controlled internal network, use `GET /api/v1/integration/energy/consumption/latest` for the latest sample per meter and group, or `GET /api/v1/integration/energy/consumption/samples` for history by collection time. Neither GET uses a token. POST on the history path returns 405. [Query parameters, responses, and integration examples](../contracts/published/http-api/energy-public-reads-v1/README.md)

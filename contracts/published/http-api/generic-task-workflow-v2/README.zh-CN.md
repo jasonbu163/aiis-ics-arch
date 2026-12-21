@@ -1,5 +1,9 @@
 # 通用计划与实绩 HTTP API v2 候选
 
+[当前源码 OpenAPI](openapi-pw-api-r2.json)。旧快照保留用于版本对照。原地址继续调用同一处理逻辑，不重定向。旧地址不在 Swagger 列出。
+
+GET `/api/v1/performances/by-taskno/{taskNo}`、GET `/api/v1/plans/by-taskno/{taskNo}`。使用路径任务号，重复传查询参数 `taskNo` 返回 422。其他参数、访问范围与原查询一致。
+
 [English](README.md) · [含 PW 时间筛选的 OpenAPI](openapi-pw-time-ranges-r1.json) · [原 OpenAPI](openapi.json) · [合成请求](examples/requests.json)
 
 候选属于 ARCH-TASK-001 r3。接入前请核对目标环境实际合同。示例按顺序用于初始配置修订为 `1` 的临时数据夹具；实际采用环境先读取当前修订并登记合适的字段身份。
@@ -14,7 +18,7 @@
 2. 向 `POST /api/v1/integration/plans/upsert` 提交计划，最少填规范化任务号。业务值放在以稳定字段键索引的 `items`。
 3. 通过 `GET /api/v1/integration/plans?productionStatus=new` 筛选并分页读取计划。现场处理由调用方决定。
 4. 向 `POST /api/v1/integration/performances/upsert` 提交同号实绩。有同号计划时，实绩当前状态和本次提交且允许回写的共享值在同一事务更新计划。无计划时也可保存实绩。
-5. 通过对应的 `/by-task/{taskNo}` 获取记录。收到 `task.commit_unknown` 时先按任务号 GET 对账，再决定是否重发。
+5. 通过对应的 `/by-taskno/{taskNo}` 获取记录。收到 `task.commit_unknown` 时先按任务号 GET 对账，再决定是否重发。
 
 实绩集成 POST 在创建和更新时都将省略的 `productionStatus` 设为 `running`，只带 `taskNo` 也一样。显式传入时只接受 `new`、`running`、`completed` 和 `error`。非法值（包括 `null`）返回 `422`，整包不写入。状态按成功处理顺序更新，迟到的省略状态上报也会把已完成的任务切回生产中。
 

@@ -2,6 +2,7 @@
 from app.module_registry import ModuleManifest
 
 manifest = ModuleManifest(
+    action_permissions=('equipment.read', 'monitor.read', 'energy.consumption.read'),
     name="equipment_observation",
     enabled=True,
     order=37,

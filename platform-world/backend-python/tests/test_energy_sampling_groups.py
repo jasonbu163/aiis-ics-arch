@@ -54,7 +54,7 @@ async def test_catalog_permissions_exact_key_and_order(app_and_db):
         assert_error(await client.patch(GROUPS, headers=ADMIN, params={"groupKey": "missing"}, json={"enabled": True}),
                      404, "not_found")
         schema = app.openapi()["paths"]["/api/v1" + GROUPS]
-        assert {op["tags"][0] for op in schema.values()} == {"Energy"}
+        assert {op["tags"][0] for op in schema.values()} == {"Energy - Configuration"}
         assert all(op["security"] == [{"HTTPBearer": []}] for op in schema.values())
         assert schema["patch"]["parameters"][0]["in"] == "query"
 

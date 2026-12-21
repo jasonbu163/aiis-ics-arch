@@ -147,7 +147,7 @@ def test_unknown_profile_revision_and_disabled_facts_stay_rejected(monkeypatch, 
     assert observation.require_energy_target(observed) is observed
 
 
-def test_new_observation_revision_keeps_machine_and_user_scopes():
+def test_new_observation_revision_preserves_profile_and_user_scopes():
     from hashlib import sha256
 
     document = observation_document(SUCCESSOR)
@@ -156,13 +156,6 @@ def test_new_observation_revision_keeps_machine_and_user_scopes():
         'grants':[{'equipmentId':'line','groupKey':'drive','target':'latest','metricKeys':['speed']}]}]
     profile = observation.parse_profile(document)
     assert observation.allowed_device(profile,SimpleNamespace(role='operator'),'line')['equipmentId'] == 'line'
-    producer = observation.authenticate(profile,'Bearer fixture-secret')
-    assert observation.permitted(producer,'line','drive','latest') == {'speed'}
-    for header in (None, 'Bearer wrong-token'):
-        with pytest.raises(ObservationError):
-            observation.authenticate(profile,header)
-    for args in (('other','drive','latest'), ('line','other','latest'), ('line','drive','history')):
-        with pytest.raises(ObservationError):
-            observation.permitted(producer,*args)
+    assert profile['producers']['fixture']['grants'] == document['producers'][0]['grants']
     with pytest.raises(ObservationError):
         observation.allowed_device(profile,SimpleNamespace(role='ungranted'),'line')

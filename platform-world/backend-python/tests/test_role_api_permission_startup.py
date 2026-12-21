@@ -183,3 +183,55 @@ def test_derived_legacy_fact_does_not_change_grant_precedence(tmp_path, monkeypa
     configuration = Settings(_env_file=fixture, SUPERVISOR_API_PERMISSIONS_JSON='["control-agent-read"]')
     assert configuration.SUPERVISOR_API_PERMISSIONS_JSON == '["control-agent-read"]'
     assert not configuration.legacy_role_api_permissions_present
+
+
+@pytest.mark.parametrize("mode", ["legacy", "actions"])
+def test_capabilities_and_denied_requests(monkeypatch, mode):
+    from fastapi.testclient import TestClient
+    from app.user.services.async_user import UserService
+    from database import get_db
+    from app.scheduling.config import scheduling_settings
+
+    monkeypatch.setattr(scheduling_settings, "SCHEDULING_ADOPTED", True)
+    monkeypatch.setattr(settings, "API_PERMISSION_MODE", mode)
+    raw = ('["plan","system","energy-price-manage","scheduling.config"]' if mode == "legacy" else
+           '["plan.write","user.write","energy.pricing.write","scheduling.config","control_agent.scopes.read"]')
+    for key in ("SUPERVISOR_API_PERMISSIONS_JSON", "OPERATOR_API_PERMISSIONS_JSON"):
+        monkeypatch.setattr(settings, key, raw)
+    app = registrar.create_app(testing=True)
+    app.dependency_overrides[get_db] = lambda: None
+    actor = SimpleNamespace(role="operator", id=1, username="fixture", name="Fixture", phone=None,
+                            email=None, is_active=True, created_at=None)
+
+    async def authenticate(*args):
+        return actor
+
+    monkeypatch.setattr(UserService, "authenticate", authenticate)
+    client = TestClient(app)
+    login = client.post("/api/v1/auth/login", json={"username": actor.username, "password": "fixture"})
+    assert client.get("/api/v1/auth/me").status_code == 401
+    app.dependency_overrides[get_current_user] = lambda: actor
+    caps = client.get("/api/v1/auth/me").json()["data"]["capabilities"]
+    assert login.json()["data"]["user"]["capabilities"] == caps
+    expected = {"plan.read", "user.read", "energy.pricing.write", "scheduling.config"}
+    if mode == "actions":
+        expected.update({"energy.pricing.read", "scheduling.read", "control_agent.scopes.read"})
+    assert set(caps) == expected
+    client.headers["Authorization"] = "Bearer fixture"
+    for path in ("/sys-dict", "/system/dictionaries", "/sys-dict-items", "/system/dictionary-items",
+                 "/quality/results/by-task/X", "/quality/results/by-taskno/X", "/performances/by-taskno/X",
+                 "/task-field-configs?module=performance", "/quality/field-config", "/maintenance/type-configs"):
+        response = client.get("/api/v1" + path)
+        assert response.status_code == 403, (path, response.text)
+    for path in ("/system/dictionaries", "/sys-dict", "/scheduling/records", "/energy/pricing/items"):
+        response = client.post("/api/v1" + path, json={})
+        assert response.status_code == 403, (path, response.text)
+    for path in ("/plans/upsert", "/performances/upsert"):
+        response = client.post("/api/v1" + path, json={"taskNo": "DENIED"})
+        assert response.status_code == 403, (path, response.text)
+    client.headers.pop("Authorization")
+    verify = client.post("/api/v1/control-agent/authorization/verify", json={
+        "operatorUserId": 1, "operatorUsername": "fixture", "actionScope": "test",
+        "resourceId": "synthetic", "payloadHash": "synthetic",
+    })
+    assert verify.status_code == 401

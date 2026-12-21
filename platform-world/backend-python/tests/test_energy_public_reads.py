@@ -16,8 +16,8 @@ from tests.test_energy_registered_ingest import client_for
 from tests.test_equipment_observation_r10_flow import app_and_db  # noqa: F401
 
 pytestmark = pytest.mark.no_db
-LATEST = "/integration/energy/latest"
-HISTORY = "/integration/energy/samples"
+LATEST = "/integration/energy/consumption/latest"
+HISTORY = "/integration/energy/consumption/samples"
 HISTORY_QUERY = {"meterId": "meter-02", "groupKey": "electricity",
                  "from": "2026-11-24T04:00:00Z", "to": "2026-11-24T13:00:00+08:00"}
 STAMP = datetime(2026, 11, 24, 12)
@@ -101,7 +101,10 @@ async def check_history(client):
     assert [item["values"] for item in result["items"]] == [
         {"activePower": 0}, {"activePower": 21.5}, {"totalEnergy": 9820, "activePower": 21.3},
     ]
-    assert (await data(client, HISTORY, HISTORY_QUERY, headers={"Authorization": "malformed"})) == result
+    for path in (HISTORY, "/integration/energy/samples"):
+        for auth in (None, "Bearer fixture", "Bearer admin-fixture", "malformed"):
+            headers = {"Authorization": auth} if auth else {}
+            assert await data(client, path, HISTORY_QUERY, headers=headers) == result
     assert (await data(client, HISTORY, {**HISTORY_QUERY, "page": 2, "pageSize": 2})) == {
         "items": result["items"][2:], "page": 2, "pageSize": 2, "total": 3, "totalPages": 2,
     }
@@ -128,6 +131,8 @@ async def test_public_read_filters_and_values(app_and_db, monkeypatch):
     async with client_for(app) as client:
         await check_latest(client)
         await check_history(client)
+        for path, params in ((LATEST, {}), (HISTORY, HISTORY_QUERY)):
+            assert await data(client, path, params) == await data(client, path.replace("/consumption", ""), params)
 
 
 @pytest.mark.asyncio
@@ -156,16 +161,17 @@ def test_public_openapi_snapshot_and_sample_vectors():
     app = FastAPI()
     app.include_router(router, prefix="/api/v1")
     runtime = app.openapi()["paths"]
-    published = json.loads((CONTRACT / "openapi.json").read_text(encoding="utf-8"))
+    published = json.loads((CONTRACT / "openapi-pw-api-r2.json").read_text(encoding="utf-8"))
     assert published["servers"] == [{"url": "/api/v1"}]
-    assert set(published["paths"]) == {LATEST, HISTORY, "/integration/energy/task-usage"}
+    assert set(published["paths"]) == {LATEST, HISTORY, "/integration/energy/consumption/task-usage",
+                                         "/integration/energy/consumption/task-usage/by-taskno/{taskNo}"}
     for path in (LATEST, HISTORY):
         operation = runtime["/api/v1" + path]["get"]
         assert published["paths"][path] == {"get": operation}
         assert operation["security"] == []
         assert set(operation["responses"]) == {"200", "422", "503"}
         assert "$ref" not in json.dumps(operation)
-    assert runtime["/api/v1" + HISTORY]["post"]["security"] == [{"ObservationMachineBearer": []}]
+    assert "post" not in runtime["/api/v1" + HISTORY]
     assert runtime["/api/v1" + "/energy/consumption/samples"]["get"]["security"] == [{"HTTPBearer": []}]
     vectors = json.loads((CONTRACT / "examples/reads.json").read_text(encoding="utf-8"))
     assert {vector["path"] for vector in vectors} == {LATEST, HISTORY}

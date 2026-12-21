@@ -2,6 +2,7 @@
 from app.module_registry import ModuleManifest
 
 manifest = ModuleManifest(
+    action_permissions=('plan.read', 'plan.write'),
     name='plan', enabled=True, order=30, core_contract='aiis.backend-module/v1',
     requires=('task',), model_requires=('performance',),
     exports=('app.plan.models:Plan', 'app.plan.services.async_workflow:lock_plan',

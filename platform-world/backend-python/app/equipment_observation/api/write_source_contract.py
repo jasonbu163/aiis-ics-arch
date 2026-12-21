@@ -1,5 +1,5 @@
-"""登记管理输入与匿名写入的 OpenAPI 请求形状。"""
-from typing import Annotated
+"""登记管理、免 Token 写入与可写指标发现的 HTTP 合同。"""
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -131,4 +131,53 @@ ENERGY_WRITE_REQUEST["responses"]["200"]["content"]["application/json"]["example
             {"meterId": "water-01", "groupKey": "industrial_water", "recordId": "7"},
         ],
     },
+}
+
+
+class ObservationDefinition(Input):
+    group_key: str
+    metric_key: str
+    value_type: Literal["number", "boolean", "string"]
+    unit: str | None
+
+
+class EnergyDefinition(Input):
+    metric_key: str
+    value_type: Literal["number"]
+    quantity_key: str
+    measurement_mode: Literal["cumulative", "instantaneous", "interval"]
+    unit: str | None
+
+
+class ObservationDefinitions(Input):
+    definitions: list[ObservationDefinition]
+
+
+class EnergyDefinitions(Input):
+    definitions: list[EnergyDefinition]
+
+
+class ObservationDefinitionResponse(Input):
+    code: Literal[200]
+    message: Literal["success"]
+    data: ObservationDefinitions
+
+
+class EnergyDefinitionResponse(Input):
+    code: Literal[200]
+    message: Literal["success"]
+    data: EnergyDefinitions
+
+
+class DefinitionError(Input):
+    code: int
+    message: str
+    data: None
+    error_code: str
+
+
+DEFINITION_ERRORS = {
+    403: {"description": "Write source not enabled", "model": DefinitionError},
+    422: {"description": "Invalid query", "model": DefinitionError},
+    503: {"description": "Configuration or storage unavailable", "model": DefinitionError},
 }

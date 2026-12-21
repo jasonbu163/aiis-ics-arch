@@ -1,5 +1,9 @@
 # Generic Plan and Performance HTTP API v2 candidate
 
+[Current source OpenAPI](openapi-pw-api-r2.json). Earlier snapshots remain available for comparison. Previous URLs still invoke the same handler without a redirect and are hidden in Swagger.
+
+GET `/api/v1/performances/by-taskno/{taskNo}`, GET `/api/v1/plans/by-taskno/{taskNo}`. Supply the task number in the path. Repeating `taskNo` in the query returns 422. Other filters and access scopes are unchanged.
+
 [中文](README.zh-CN.md) · [OpenAPI with PW time filters](openapi-pw-time-ranges-r1.json) · [Earlier OpenAPI](openapi.json) · [Synthetic requests](examples/requests.json)
 
 This source candidate belongs to ARCH-TASK-001 r3. Confirm the deployed contract before using it on an environment. The examples run in order on a disposable fixture with configuration revision `1`; read the current revision and register suitable field identities in an adopted environment.
@@ -14,7 +18,7 @@ This source candidate belongs to ARCH-TASK-001 r3. Confirm the deployed contract
 2. Submit a plan to `POST /api/v1/integration/plans/upsert`. A normalized task number is sufficient. Use `items` keyed by stable field names to send values.
 3. Query plans with `GET /api/v1/integration/plans?productionStatus=new`. The list filters and paginates without claiming work. The caller owns field execution.
 4. Submit actual production to `POST /api/v1/integration/performances/upsert` with the same task number. A plan may be absent. If present, the performance status and eligible submitted shared items update the plan in the same transaction.
-5. Read either record from the corresponding `/by-task/{taskNo}` route. If the response says `task.commit_unknown`, reconcile with these GETs before deciding to submit again.
+5. Read either record from the corresponding `/by-taskno/{taskNo}` route. If the response says `task.commit_unknown`, reconcile with these GETs before deciding to submit again.
 
 The Performance integration POST defaults an omitted `productionStatus` to `running` on both creates and updates, including requests with only `taskNo`. Explicit statuses must be `new`, `running`, `completed`, or `error`. Invalid statuses, including `null`, return `422` and write nothing. Processing order determines the status, so a late report that omits status can move a completed task back to running.
 
