@@ -150,19 +150,32 @@ function mountLocalScript(t, fixture, path = 'app/plc/views/points/index.vue') {
     t.after(unmount);
     return { ...state, unmount };
 }
+test('search, DB and PLC selection replace scope without selecting another PLC or writing',async t=>{
+    const {local}=await fixture(t);
+    const before=clone(local.draft);
+    local.selectedDb='DB71';local.query='field0';
+    local.selectScope('filtered');assert.deepEqual([...local.selectedNameIds],['p0']);
+    local.selectScope('db');assert.equal(local.query,'');assert.equal(local.selectedPoints.length,2);
+    local.query='absent';local.selectScope('plc');
+    assert.equal(local.selectedDb,'');assert.equal(local.query,'');assert.equal(local.hiddenSelection,0);
+    assert.deepEqual([...local.selectedNameIds],['p0','p1','p2','p3','p4','p5']);
+    local.query='field3';local.selectScope('filtered');assert.deepEqual([...local.selectedNameIds],['p3']);
+    local.selectedPlc='B';assert.equal(local.selectedPoints.length,0);
+    assert.deepEqual(clone(local.draft),before);
+});
 test('whole DB selection spans pages, blocks hidden rows, split groups and unconfirmed moves',async t=>{
     const {local,server}=await fixture(t);
     local.selectedDb='DB71';
     const base=local.draft.points[0];
     local.draft.points.push(...Array.from({length:776},(_,i)=>({...base,id:'extra'+i,enabled:false,groupId:null})));
-    local.selectDb();
+    local.selectScope('db');
     assert.equal(local.selectedPoints.length,778);
     local.pointPageSize=10;local.pointPage=78;
     assert.equal(local.pagedPoints.length,8);
     local.toggleNamePoint('p1',false);
     await local.bulk('slow',true);
     assert.equal(local.error,'db_group_split');
-    local.selectDb();local.query='no visible rows';
+    local.selectScope('db');local.query='no visible rows';
     assert.equal(local.hiddenSelection,778);
     await local.bulk('slow',true);await local.bulk(null,false);
     assert.equal(base.groupId,'fast');
@@ -175,7 +188,7 @@ test('whole DB selection spans pages, blocks hidden rows, split groups and uncon
     assert.equal(server.view.draft.points[0].groupId,'fast');
     assert.ok(local.draft.points.filter(p=>p.dbId!=='DB71').every(p=>p.groupId==='fast'));
     local.selectedDb='DB88';assert.equal(local.selectedPoints.length,0);
-    local.selectDb();local.clearSelection();assert.equal(local.selectedPoints.length,0);
+    local.selectScope('db');local.clearSelection();assert.equal(local.selectedPoints.length,0);
 });
 test('point names are edited independently and an absent address stays absent',async t=>{
     const f=await fixture(t), {local,server}=f, script=mountLocalScript(t,f);

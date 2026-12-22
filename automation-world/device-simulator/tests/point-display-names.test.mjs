@@ -130,6 +130,30 @@ async function mountPointPage() {
     return {app,local,root,walk,textOf,locale,draft,point,modules,get saves(){return saves;},get compared(){return compared;}};
 }
 
+test('point toolbar searches all pages, expands to PLC, then returns to a single DB', async () => {
+    const {app,local,root,walk,point,draft}=await mountPointPage();
+    const button=id=>walk(root).find(n=>n.props['data-testid']===id).props;
+    const click=async id=>{button(id).onClick();await Vue.nextTick();};
+    const db=local.selectedDb;
+    db.points=Array.from({length:21},(_,i)=>point('aa'+i,{}));
+    local.selected.dbs.push({...db,id:'second',number:72,points:[point('z',{})]});
+    draft.instances.push({id:'other',dbs:[{id:'other',points:[point('outside',{})]}]});
+    let ids;
+    local.save=selected=>{ids=selected;};
+    await Vue.nextTick();
+    await click('point-page');await click('points-confirm-initial');assert.equal(ids.length,10);
+    button('point-search')['onUpdate:modelValue']('AA1');await Vue.nextTick();
+    assert.ok(button('points-confirm-initial').disabled);
+    await click('point-filtered');await click('points-confirm-initial');assert.equal(ids.length,11);
+    await click('point-select-db');await click('points-confirm-initial');assert.equal(ids.length,21);
+    await click('point-plc');await click('points-confirm-initial');
+    assert.equal(ids.length,22);assert.ok(ids.includes('z'));assert.ok(!ids.includes('outside'));
+    assert.equal(button('point-select-db').disabled,true);
+    button('points-db').onChange('db');await Vue.nextTick();
+    assert.ok(button('points-confirm-initial').disabled);
+    app.unmount();
+});
+
 test('whole DB selection includes disabled rows, clears on scope changes and uses saved DB for name fill', async () => {
     const {app,local,root,walk,point,modules}=await mountPointPage();
     const button=id=>walk(root).find(n=>n.props['data-testid']===id).props;

@@ -111,6 +111,11 @@ export function effectivePolicy(instance: Instance, db: Db, point: Point): Effec
     const initialError = scalarError(point.dataType, policy.initial); if (initialError) errors.push(initialError);
     return { policy, sources, errors: [...new Set(errors)] };
 }
+export function pointMatches(point: Point, query: string): boolean {
+    const needle = query.trim().toLowerCase();
+    return !needle || [point.name, point.sourcePath, point.dataType, point.displayNames?.['zh-CN'], point.displayNames?.['en-US']]
+        .some(value => value?.toLowerCase().includes(needle));
+}
 export function draftRows(instance: Instance | null, dbIds: string[]): DraftRow[] {
     return instance ? [...instance.dbs].filter(db => !dbIds.length || dbIds.includes(db.id)).sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity) || a.id.localeCompare(b.id)).flatMap(db => [...db.points].sort((a, b) => (a.byte ?? Infinity) - (b.byte ?? Infinity) || (a.bit ?? 0) - (b.bit ?? 0) || a.id.localeCompare(b.id)).map(point => ({ db, point }))) : [];
 }

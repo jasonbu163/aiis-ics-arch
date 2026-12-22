@@ -73,13 +73,15 @@
         <el-select v-model="local.instanceId" data-testid="points-instance" :disabled="local.busy" :placeholder="t('simulator.instance')">
           <el-option v-for="i in local.draft?.instances" :key="i.id" :value="i.id" :label="i.name" />
         </el-select>
-        <el-select v-model="local.dbId" data-testid="points-db" :disabled="local.busy" :placeholder="t('simulator.db')">
+        <el-select :model-value="allDbs ? '__all__' : local.dbId" @change="chooseDb" data-testid="points-db" :disabled="local.busy" :placeholder="t('simulator.db')">
+          <el-option :label="t('simulator.bulk.all')" value="__all__" />
           <el-option v-for="d in local.selected?.dbs" :key="d.id" :value="d.id" :label="d.name+' · DB'+(d.number??'—')" />
         </el-select>
         <ConsoleActionButton label-key="simulator.newDb" data-testid="db-add" :disabled="!local.selected || catalogBound" @click="addDb" />
       </div>
       <el-alert v-if="catalogBound" :title="t('simulator.catalogDetach.structureHint')" type="info" :closable="false" />
       <div v-if="db" class="console-stack">
+        <template v-if="!allDbs">
         <el-alert v-if="hasTheory && !db.addressConfirmation" :title="t('simulator.theoreticalAddresses')" type="warning" :closable="false" />
         <el-form label-position="top" class="ds-form-grid">
           <el-form-item :label="t('simulator.name')">
@@ -113,17 +115,24 @@
           <ConsoleActionButton label-key="simulator.manualLayout" data-testid="layout-open" :disabled="blocked" @click="openLayout('manual')" />
         </div>
         <p class="ds-import-note" v-if="!local.dirty">{{ t('simulator.bulk.status', { total:db.points.length, named:db.points.length-missingCount, state:t(db.addressConfirmation?'simulator.confirmed':'simulator.pending') }) }}</p>
+        </template>
         <el-alert v-if="saved && !local.dirty" :title="t('simulator.bulk.saved')" type="success" :closable="false" />
+        <el-input v-model="query" data-testid="point-search" clearable :placeholder="t('simulator.bulk.search')" :aria-label="t('simulator.bulk.search')" :disabled="local.busy" />
         <div class="ds-actions">
-          <ConsoleActionButton data-testid="point-select-db" :title="t('simulator.bulk.selectionHelp')" :disabled="local.busy || !db.points.length" @click="selectDb">
-            {{ t('simulator.bulk.select', { count:db.points.length }) }}
+          <ConsoleActionButton size="small" data-testid="point-page" label-key="simulator.bulk.page" :title="t('simulator.bulk.pageHelp')" :disabled="local.busy || !rows.length" @click="selectPage(true)" />
+          <ConsoleActionButton size="small" data-testid="point-filtered" label-key="simulator.bulk.filtered" :title="t('simulator.bulk.filteredHelp')" :disabled="local.busy || !filtered.length" @click="selectScope('filtered')" />
+          <ConsoleActionButton size="small" data-testid="point-select-db" :title="t('simulator.bulk.selectionHelp')" :disabled="local.busy || allDbs || !db.points.length" @click="selectScope('db')">
+            {{ t('simulator.bulk.select', { count:allDbs ? 0 : db.points.length }) }}
           </ConsoleActionButton>
-          <ConsoleActionButton label-key="simulator.bulk.clear" data-testid="point-clear" :disabled="local.busy || !selected.size" @click="selected=new Set()" />
-          <span data-testid="point-selection-count">{{ t('simulator.bulk.selected',{count:selected.size}) }}</span>
+          <ConsoleActionButton size="small" data-testid="point-plc" label-key="simulator.bulk.plc" :title="t('simulator.bulk.plcHelp',{count:plcPoints.length})" :disabled="local.busy || !plcPoints.length" @click="selectScope('plc')" />
+          <ConsoleActionButton size="small" label-key="simulator.bulk.clear" :title="t('simulator.bulk.clearHelp')" data-testid="point-clear" :disabled="local.busy || !selected.size" @click="selected=new Set()" />
+        </div>
+        <div class="ds-actions">
+          <strong data-testid="point-selection-count" aria-live="polite">{{ t('simulator.bulk.selected',{count:selected.size,total:plcPoints.length,matches:filtered.length}) }}</strong>
           <ConsoleActionButton label-key="simulator.previewNames" data-testid="names-open" :disabled="blocked || !selected.size" @click="previewNames" />
           <ConsoleActionButton label-key="simulator.confirmInitialPolicy" data-testid="points-confirm-initial" :disabled="local.busy||!selected.size" @click="local.save(Array.from(selected))" />
         </div>
-        <ConsoleTableShell v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10,20,50]" :total="db.points.length">
+        <ConsoleTableShell v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10,20,50]" :total="filtered.length">
           <ConsoleDataTable table-id="configuration.points" :data="rows" row-key="id" data-testid="points-table">
             <el-table-column column-key="selection" width="48" :resizable="false" :show-overflow-tooltip="false" fixed="left">
               <template #header>
@@ -133,6 +142,9 @@
               <template #default="{row}">
                 <el-checkbox :disabled="local.busy" :aria-label="row.sourcePath || row.name" :model-value="selected.has(row.id)" :data-testid="'point-select-'+row.id" @change="toggle(row.id)" />
               </template>
+            </el-table-column>
+            <el-table-column v-if="allDbs" column-key="db" min-width="180" :label="t('simulator.db')">
+              <template #default="{row}">{{ dbLabels.get(row.id) }}</template>
             </el-table-column>
             <el-table-column column-key="name" min-width="200" prop="name" :label="t('simulator.name')" />
             <el-table-column column-key="displayName" min-width="200" :label="t('simulator.currentDisplayName')">
@@ -146,7 +158,7 @@
             <el-table-column column-key="confirmation" min-width="120" :label="t('simulator.confirmation')">
               <template #default="{row}">{{ t(row.confirmations.initial&&row.confirmations.policy?'simulator.confirmed':'simulator.pending') }}</template>
             </el-table-column>
-            <el-table-column column-key="actions" width="200" :resizable="false" :show-overflow-tooltip="false" fixed="right" :label="t('simulator.action')">
+            <el-table-column v-if="!allDbs" column-key="actions" width="200" :resizable="false" :show-overflow-tooltip="false" fixed="right" :label="t('simulator.action')">
               <template #default="{row}">
                 <div class="ds-actions">
                 <ConsoleActionButton label-key="simulator.edit" size="small" data-testid="point-edit" @click="edit(row)" />
@@ -190,11 +202,15 @@ import ConsoleOperationDialog from '../../../../components/console/ConsoleOperat
 import ConfigRevisionBar from '../../../../components/console/ConfigRevisionBar.vue';
 import SourceImportPanel from '../../components/SourceImportPanel.vue';
 import { ElMessageBox } from 'element-plus';
-import { width } from '../../policyEditing';
+import { pointMatches, width } from '../../policyEditing';
 import PointEditor from '../../components/PointEditor.vue';
 import PointNamePreviewDialog from '../../components/PointNamePreviewDialog.vue';
 const local = inject(simulatorKey)!, { t, te, locale } = useI18n(), db = computed(() => local.selectedDb), page = ref(1), pageSize = ref(10), selected = ref(new Set<string>()), editorOpen = ref(false), editor = ref<ipc.Point | null>(null), deleting = ref<ipc.Point | null>(null), candidate = ref<ipc.Preview | null>(null), layoutOpen = ref(false), reason = ref(''), manualOpen = ref(false), deleteDbOpen = ref(false);
-const rows = computed(() => db.value?.points.slice((page.value - 1) * pageSize.value, page.value * pageSize.value) || []);
+const query = ref(''), allDbs = ref(false);
+const plcPoints = computed(() => local.selected?.dbs.flatMap(d => d.points) ?? []);
+const dbLabels = computed(() => new Map(local.selected?.dbs.flatMap(d => d.points.map(p => [p.id, d.name+' · DB'+(d.number??'—')] as const))));
+const filtered = computed(() => (allDbs.value ? plcPoints.value : db.value?.points ?? []).filter(p => pointMatches(p, query.value)));
+const rows = computed(() => filtered.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value));
 const catalogBound = computed(() => !!local.selected?.catalog);
 const reviewedDb = computed(() => local.saveReview?.configuration.workspace.instances.find(i => i.id === local.instanceId)?.dbs.find(d => d.id === local.dbId));
 const reviewedInstance = computed(() => local.saveReview?.configuration.workspace.instances.find(i => i.id === local.instanceId));
@@ -229,6 +245,8 @@ function cancelPreview() {
 }
 function resetScope() {
     epoch++;
+    allDbs.value = false;
+    query.value = '';
     saved.value = false;
     layoutOpen.value = false;
     selected.value = new Set();
@@ -238,8 +256,17 @@ function resetScope() {
 watch(() => local.instanceId, () => { local.dbId = local.selected?.dbs[0]?.id || ''; });
 watch([() => local.instanceId, () => local.dbId, () => local.configuration], resetScope);
 onBeforeUnmount(resetScope);
-function selectDb() {
-    if (db.value && !local.busy) selected.value = new Set(db.value.points.map(p => p.id));
+watch(query, () => { page.value = 1; selected.value.clear(); }, { flush: 'sync' });
+function chooseDb(id: string) {
+    resetScope();
+    if (id !== '__all__') local.dbId = id;
+    else allDbs.value = true;
+}
+function selectScope(scope: 'filtered' | 'db' | 'plc') {
+    if (local.busy || !db.value || (scope === 'db' && allDbs.value)) return;
+    if (scope === 'plc') chooseDb('__all__');
+    if (scope !== 'filtered') query.value = '';
+    selected.value = new Set(filtered.value.map(p => p.id));
 }
 function toggle(id: string) { const next = new Set(selected.value); next.has(id) ? next.delete(id) : next.add(id); selected.value = next; }
 function selectPage(value: unknown) { const next = new Set(selected.value); rows.value.forEach(p => value ? next.add(p.id) : next.delete(p.id)); selected.value = next; }

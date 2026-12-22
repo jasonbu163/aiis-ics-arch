@@ -23,21 +23,25 @@
       <ElAlert v-if="local.error && !pointEditor" :title="local.label(local.error)" type="error" :closable="false" />
       <ElAlert v-if="local.notice === 'saved' && !local.dirty" :title="local.label('saved')" type="success" :closable="false" />
       <div class="console-action-group daa-name-tools">
-        <ConsoleActionButton :title="t('plc.review.selectHelp')" :disabled="local.busy || local.editing || local.mutationUnknown || !local.selectedDb || !!local.query || !local.points.length" @click="local.selectDb">
+        <ConsoleActionButton size="small" label-key="plc.review.page" :title="t('plc.review.pageHelp')" :disabled="selectionBlocked || !local.pagedPoints.length" @click="selectPageNames(true)" />
+        <ConsoleActionButton size="small" label-key="plc.review.filtered" :title="t('plc.review.filteredHelp')" :disabled="selectionBlocked || !local.points.length" @click="local.selectScope('filtered')" />
+        <ConsoleActionButton size="small" :title="t('plc.review.selectHelp')" :disabled="selectionBlocked || !dbPoints.length" @click="local.selectScope('db')">
           {{ t('plc.review.select', { count: dbPoints.length }) }}
         </ConsoleActionButton>
-        <ConsoleActionButton label-key="plc.review.clear" :disabled="local.busy || !local.selectedNameIds.length" @click="local.clearSelection" />
-        <span>{{ t('plc.naming.selected', { count: local.selectedPoints.length }) }}</span>
+        <ConsoleActionButton size="small" label-key="plc.review.plc" :title="t('plc.review.plcHelp', { count:local.plcPoints.length })" :disabled="selectionBlocked || !local.plcPoints.length" @click="local.selectScope('plc')" />
+        <ConsoleActionButton size="small" label-key="plc.review.clear" :title="t('plc.review.clearHelp')" :disabled="local.busy || !local.selectedNameIds.length" @click="local.clearSelection" />
+      </div>
+      <div class="console-action-group daa-selection-status">
+        <strong aria-live="polite">{{ t('plc.naming.selected', { count: local.selectedPoints.length, total: local.plcPoints.length, matches: local.points.length }) }}</strong>
         <ConsoleActionButton label-key="plc.naming.preview" :disabled="local.busy || local.dirty || local.editing || local.mutationUnknown || !!local.hiddenSelection || !local.selectedPoints.length" @click="local.previewNames" />
       </div>
-      <p v-if="!local.selectedDb || local.query" class="daa-capability-note">{{ t('plc.review.selectHelp') }}</p>
       <ElAlert v-if="local.hiddenSelection" :title="t('plc.review.hidden', { count: local.hiddenSelection })" type="warning" :closable="false" />
       <DbReviewDialog v-if="local.review" :local="local" :review="local.review" />
       <PointNamePreviewDialog :local="local" />
       <ConsoleTableShell v-model:current-page="local.pointPage" v-model:page-size="local.pointPageSize" :page-sizes="[10,20,50]" :total="local.points.length" layout="total, sizes, prev, pager, next">
         <el-table :key="tableVersion" border :data="local.pagedPoints" row-key="id" :empty-text="t(local.draft ? 'common.local.emptyPoints' : 'common.feedback.notLoaded')" :tooltip-options="{ appendTo: '#daa-feedback' }" @header-dragend="resizePointColumn">
           <el-table-column :label="t('plc.naming.select')" width="92" :resizable="false">
-            <template #header><ElCheckbox :model-value="pageSelection.checked" :indeterminate="pageSelection.indeterminate" :disabled="local.busy || local.editing || !local.pagedPoints.length" :aria-label="t('plc.naming.selectPage')" :title="t('plc.naming.selectPage')" @change="selectPageNames(!!$event)" /></template>
+            <template #header><ElCheckbox :model-value="pageSelection.checked" :indeterminate="pageSelection.indeterminate" :disabled="selectionBlocked || !local.pagedPoints.length" :aria-label="t('plc.naming.selectPage')" :title="t('plc.naming.selectPage')" @change="selectPageNames(!!$event)" /></template>
             <template #default="{ row }"><ElCheckbox :model-value="local.selectedNameIds.includes(row.id)" :disabled="local.busy || local.editing" :aria-label="t('plc.naming.selectPoint', { path: row.sourcePath })" @change="local.toggleNamePoint(row.id, !!$event)" /></template>
           </el-table-column>
           <el-table-column column-key="name" :label="t('plc.naming.technicalName')" :width="widths.name" :min-width="160">
@@ -238,13 +242,14 @@ function budget(id: string) {
 }
 function resizePointColumn(width: number, _old: number, column: { columnKey?: string }) { widths.value = saveWidth(storage, widthsKey, columns, widths.value, column.columnKey ?? '', width); tableVersion.value++; }
 function resetPointWidths() { widths.value = resetWidths(storage, widthsKey, columns); tableVersion.value++; }
+const selectionBlocked = computed(() => !local?.selectedPlc || local.busy || local.editing || local.mutationUnknown);
 const pageSelection = computed(() => {
     const points = local?.pagedPoints ?? [];
     const count = points.filter(p => local?.selectedNameIds.includes(p.id)).length;
     return { checked: points.length > 0 && count === points.length, indeterminate: count > 0 && count < points.length };
 });
 function selectPageNames(selected: boolean) {
-    if (!local || local.busy || local.editing) return;
+    if (!local || selectionBlocked.value) return;
     for (const point of local.pagedPoints) local.toggleNamePoint(point.id, selected);
 }
 async function removeLocalGroup(id: string) {

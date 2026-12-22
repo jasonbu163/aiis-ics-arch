@@ -13,16 +13,25 @@
       </div>
       <el-alert :title="t('simulator.editing.draftHint')" type="info" :closable="false" />
       <el-alert v-if="message" :title="t('simulator.editing.'+message)" type="warning" :closable="false" />
+      <el-input v-model="query" clearable data-testid="policy-search" :placeholder="t('simulator.bulk.search')" :aria-label="t('simulator.bulk.search')" :disabled="local.busy || local.editing" />
       <div class="ds-actions">
-        <strong>{{ t('simulator.editing.selectedCount',{count:ids.length,total:allRows.length}) }}</strong>
+        <ConsoleActionButton size="small" label-key="simulator.bulk.page" :title="t('simulator.bulk.pageHelp')" :disabled="local.busy || local.editing || !rows.length" @click="selectPage" />
+        <ConsoleActionButton size="small" label-key="simulator.bulk.filtered" :title="t('simulator.bulk.filteredHelp')" :disabled="local.busy || local.editing || !allRows.length" @click="selectAll(true)" />
+        <ConsoleActionButton size="small" :title="t('simulator.bulk.selectionHelp')" :disabled="local.busy || local.editing || !singleDb?.points.length" @click="selectScope('db')">
+          {{ t('simulator.bulk.select', {count:singleDb?.points.length ?? 0}) }}
+        </ConsoleActionButton>
+        <ConsoleActionButton size="small" label-key="simulator.bulk.plc" :title="t('simulator.bulk.plcHelp',{count:total})" :disabled="local.busy || local.editing || !total" @click="selectScope('plc')" />
+        <ConsoleActionButton size="small" label-key="simulator.bulk.clear" :title="t('simulator.bulk.clearHelp')" :disabled="local.busy || !ids.length" @click="selected.clear()" />
+      </div>
+      <div class="ds-actions">
+        <strong aria-live="polite">{{ t('simulator.bulk.selected',{count:ids.length,total,matches:allRows.length}) }}</strong>
         <ConsoleActionButton label-key="simulator.editing.batch" :disabled="!ids.length||local.busy||local.editing" @click="batchOpen=true" />
         <ConsoleActionButton label-key="simulator.confirmInitialPolicy" :disabled="!ids.length||local.busy||local.editing" @click="local.save(ids)" />
-        <ConsoleActionButton label-key="simulator.editing.clearSelection" :disabled="!ids.length" @click="selected=new Set()" />
       </div>
       <ConsoleTableShell v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10,20,50]" :total="allRows.length">
         <ConsoleDataTable table-id="configuration.policies" :data="rows" row-key="point.id" class="ds-technical-table" data-testid="policy-table">
           <el-table-column column-key="selection" width="48" :resizable="false" :show-overflow-tooltip="false" fixed="left">
-            <template #header><el-checkbox :model-value="!!allRows.length&&ids.length===allRows.length" :indeterminate="ids.length>0&&ids.length<allRows.length" :aria-label="t('simulator.editing.selectAll')" @change="selectAll" /></template>
+            <template #header><el-checkbox :title="t('simulator.editing.selectAll')" :disabled="local.busy || local.editing || !allRows.length" :model-value="!!allRows.length&&ids.length===allRows.length" :indeterminate="ids.length>0&&ids.length<allRows.length" :aria-label="t('simulator.editing.selectAll')" @change="selectAll" /></template>
             <template #default="{row}"><el-checkbox :model-value="selected.has(row.point.id)" :aria-label="row.point.name||row.point.id" @change="toggle(row.point.id)" /></template>
           </el-table-column>
           <el-table-column column-key="db" min-width="180" :label="t('simulator.db')"><template #default="{row}"><span :title="row.db.id">DB{{ row.db.number??'—' }} · {{ row.db.name }}</span></template></el-table-column>
@@ -90,10 +99,13 @@ import ConsoleTableShell from '../../../../components/console/ConsoleTableShell.
 import ConfigRevisionBar from '../../../../components/console/ConfigRevisionBar.vue';
 import PolicyEditor from '../../components/PolicyEditor.vue';
 import PolicyBatchDialog from '../../components/PolicyBatchDialog.vue';
-import { clone, draftBaseline, draftRows, effectivePolicy, invalidateConfirmations, policyFields, selectedIds } from '../../policyEditing';
+import { clone, draftBaseline, draftRows, pointMatches, effectivePolicy, invalidateConfirmations, policyFields, selectedIds } from '../../policyEditing';
 const local=inject(simulatorKey)!, {t}=useI18n();
 const dbFilters=ref<string[]>([]), selected=ref(new Set<string>()), page=ref(1), pageSize=ref(10), level=ref('instance'), regionId=ref(''), batchOpen=ref(false), message=ref('');
-const allRows=computed(()=>draftRows(local.selected,dbFilters.value));
+const query=ref('');
+const singleDb=computed(()=>dbFilters.value.length===1 ? local.selected?.dbs.find(d=>d.id===dbFilters.value[0]) : undefined);
+const total=computed(()=>local.selected?.dbs.reduce((n,d)=>n+d.points.length,0) ?? 0);
+const allRows=computed(()=>draftRows(local.selected,dbFilters.value).filter(row=>pointMatches(row.point,query.value)));
 const rows=computed(()=>allRows.value.slice((page.value-1)*pageSize.value,page.value*pageSize.value).map(row=>({...row,effective:effectivePolicy(local.selected!,row.db,row.point)})));
 const ids=computed(()=>selectedIds(allRows.value,selected.value));
 const baseline=computed(()=>draftBaseline(local.selected,dbFilters.value,local.configuration?.etag)+'|'+JSON.stringify(ids.value));
@@ -116,12 +128,18 @@ function source(value:string){return value.startsWith('region:')?t('simulator.re
 function display(field:string,value:unknown){return value===null||value===undefined?t('simulator.inherit'):field==='mode'?t('simulator.modes.'+value):field==='owner'?t('simulator.owners.'+value):JSON.stringify(value);}
 function ruleSummary(policy:Policy){const r=policy.rule;if(!r)return '—';if(r.kind==='fixed')return t('simulator.fixedValue')+': '+JSON.stringify(r.fixedValue);if(r.kind==='toggle')return t('simulator.halfPeriodMs')+': '+r.halfPeriodMs;return r.min+' … '+r.max+' · '+t('simulator.periodMs')+': '+r.periodMs+(r.kind==='sine'?' · '+t('simulator.phase')+': '+r.phase:r.kind==='random'?' · '+t('simulator.seed')+': '+r.seed:'');}
 function toggle(id:string){const next=new Set(selected.value);next.has(id)?next.delete(id):next.add(id);selected.value=next;}
+function selectPage(){for(const row of rows.value)selected.value.add(row.point.id);}
+function selectScope(scope:'db'|'plc'){
+    if(scope==='plc')dbFilters.value=[];
+    query.value='';
+    selectAll(true);
+}
 function selectAll(value:unknown){selected.value=value?new Set(allRows.value.map(row=>row.point.id)):new Set();}
 function cleanup(){local.editing=false;local.finishEditor=null;local.discardEditor=null;}
 function cancelEditor(){editorOpen.value=false;editInstance.value=null;cleanup();}
 function resetScope(){if(editorOpen.value||batchOpen.value)message.value='staleSelection';selected.value=new Set();page.value=1;batchOpen.value=false;cancelEditor();}
 watch(()=>local.instanceId,()=>{dbFilters.value=[];local.dbId=local.selected?.dbs[0]?.id||'';resetScope();},{flush:'sync'});
-watch(dbFilters,resetScope,{deep:true,flush:'sync'});
+watch([dbFilters,query,()=>local.configuration?.etag],resetScope,{deep:true,flush:'sync'});
 watch(()=>local.dbId,()=>regionId.value=local.selectedDb?.regions[0]?.id||'',{immediate:true});
 watch(()=>allRows.value.length,()=>{page.value=Math.min(page.value,Math.max(1,Math.ceil(allRows.value.length/pageSize.value)));});
 function openEditor(value:Context){if(!local.selected)return;context.value=value;editInstance.value=clone(local.selected);editBaseline.value=baseline.value;originalPolicy.value=clone(editTarget.value!.policy);valid.value=true;editorOpen.value=true;local.editing=true;local.finishEditor=keepEditor;local.discardEditor=cancelEditor;}

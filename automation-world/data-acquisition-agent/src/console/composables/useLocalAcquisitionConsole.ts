@@ -308,7 +308,8 @@ export function useLocalAcquisitionConsole() {
         return te(catalogKey) ? t(catalogKey) : te(key) ? t(key) : t('common.local.code', { code });
     };
     const plcs = computed(() => draft.value?.plcs ?? []), dbs = computed(() => draft.value?.dbs.filter(d => !selectedPlc.value || d.plcId === selectedPlc.value) ?? []), groups = computed(() => draft.value?.groups.filter(g => g.plcId === selectedPlc.value) ?? []);
-    const points = computed(() => draft.value?.points.filter(p => (!selectedPlc.value || p.plcId === selectedPlc.value) && (!selectedDb.value || p.dbId === selectedDb.value) && [p.sourcePath, p.name, p.dataType, p.comment].some(v => v.toLowerCase().includes(query.value.toLowerCase()))) ?? []);
+    const plcPoints = computed(() => draft.value?.points.filter(p => p.plcId === selectedPlc.value) ?? []);
+    const points = computed(() => plcPoints.value.filter(p => (!selectedDb.value || p.dbId === selectedDb.value) && [p.sourcePath, p.name, p.dataType, p.comment].some(v => v.toLowerCase().includes(query.value.toLowerCase()))) ?? []);
     // 翻页保留选择。搜索隐藏的勾选必须先显式清除或恢复可见。
     const selectedPoints = computed(() => {
         const ids = new Set(selectedNameIds.value);
@@ -319,9 +320,15 @@ export function useLocalAcquisitionConsole() {
         return selectedNameIds.value.filter(id => !visible.has(id)).length;
     });
     function clearSelection() { selectedNameIds.value = []; invalidateNames(); }
-    function selectDb() {
-        if (busy.value || editing.value || mutationUnknown.value || query.value || !selectedPlc.value
-            || !dbs.value.some(db => db.id === selectedDb.value)) return;
+    function selectScope(scope: 'filtered' | 'db' | 'plc') {
+        if (busy.value || editing.value || mutationUnknown.value || !selectedPlc.value) return;
+        if (scope === 'db' && !dbs.value.some(db => db.id === selectedDb.value)) return;
+        // 先展开目标范围，避免批量操作带上不可见的点位。
+        if (scope !== 'filtered') {
+            if (scope === 'plc') selectedDb.value = '';
+            query.value = '';
+            pointPage.value = 1;
+        }
         invalidateNames();
         selectedNameIds.value = points.value.map(p => p.id);
     }
@@ -888,5 +895,5 @@ export function useLocalAcquisitionConsole() {
         if (nameTimer) clearTimeout(nameTimer);
         closeDiagnostic();
     });
-    return reactive({ review, reviewAction, reviewDb, closeReview, confirmReview, selectDb, clearSelection, hiddenSelection, startup, startupBusy, startupError, startupSaved, loadStartup, saveStartup, factsReadMode, factsReadFrom, factsReadTo, factsReadPage, factsReadError, openFactsRead, deliveryKind, deliveryState, deliverySaveError, deliverySnapshotError, delivery, deliverySettings, deliveryPage, deliveryPageSize, deliveryPageNumber, deliveryCursors, deliveryDialog, deliveryDetail, sourceMaterial, loadDeliveries, deliveryControl, editDelivery, saveDelivery, inspectDelivery, rebindDelivery, showSourceMaterial, previewFacts, testFacts, selectedPoints, preparePointEdit, finishPointEdit, selectedNameIds, namePreview, namePreviewOpen, namePreviewBusy, pointEditUnknown, catalogUnknown, manualPointUnknown, manualPointDifferences, manualPointRowError, mutationUnknown, saveManualPoints, catalogDialogOpen, catalogPreview, catalogTarget, catalogConfirmed, catalogAsNew, openCatalog, closeCatalog, readCatalogFile, previewCatalog, confirmCatalog, namePage, namePageSize, pagedNames, pointPageSize, closeNames, invalidateNames, toggleNamePoint, previewNames, stagePointEdit, confirmNames, sourcePreviewOpen, offsetPreviewOpen, sourceStructureOpen, identification, typeSources, reopenSource, mappings, importPage, importPageSize, importRows, pagedImportRows, invalidateImport, changeImportTarget, available, editing, dirty, confirmAction, conflictVersion, snapshotError, selectedTargets, bootstrap, view, draft, snapshot, busy, error, notice, selectedPlc, selectedDb, query, pointPage, preview, offsets, sources, history, historyFilter, historyPage, historyPageSize, historyPreviousAvailable, historyNextAvailable, historyPreviousBounded, raw, rawSampleId, logs, label, plcs, dbs, groups, points, pagedPoints, perform, refresh, reload, save, saveCandidate, activate, addPlc, removePlc, addGroup, removeGroup, plcDiagnostic, startDiagnostic, closeDiagnostic, control, readFiles, importSources, infer, address, manual, bulk, loadHistory, inspect, loadLogs, state, formatBytes });
+    return reactive({ review, reviewAction, reviewDb, closeReview, confirmReview, selectScope, plcPoints, clearSelection, hiddenSelection, startup, startupBusy, startupError, startupSaved, loadStartup, saveStartup, factsReadMode, factsReadFrom, factsReadTo, factsReadPage, factsReadError, openFactsRead, deliveryKind, deliveryState, deliverySaveError, deliverySnapshotError, delivery, deliverySettings, deliveryPage, deliveryPageSize, deliveryPageNumber, deliveryCursors, deliveryDialog, deliveryDetail, sourceMaterial, loadDeliveries, deliveryControl, editDelivery, saveDelivery, inspectDelivery, rebindDelivery, showSourceMaterial, previewFacts, testFacts, selectedPoints, preparePointEdit, finishPointEdit, selectedNameIds, namePreview, namePreviewOpen, namePreviewBusy, pointEditUnknown, catalogUnknown, manualPointUnknown, manualPointDifferences, manualPointRowError, mutationUnknown, saveManualPoints, catalogDialogOpen, catalogPreview, catalogTarget, catalogConfirmed, catalogAsNew, openCatalog, closeCatalog, readCatalogFile, previewCatalog, confirmCatalog, namePage, namePageSize, pagedNames, pointPageSize, closeNames, invalidateNames, toggleNamePoint, previewNames, stagePointEdit, confirmNames, sourcePreviewOpen, offsetPreviewOpen, sourceStructureOpen, identification, typeSources, reopenSource, mappings, importPage, importPageSize, importRows, pagedImportRows, invalidateImport, changeImportTarget, available, editing, dirty, confirmAction, conflictVersion, snapshotError, selectedTargets, bootstrap, view, draft, snapshot, busy, error, notice, selectedPlc, selectedDb, query, pointPage, preview, offsets, sources, history, historyFilter, historyPage, historyPageSize, historyPreviousAvailable, historyNextAvailable, historyPreviousBounded, raw, rawSampleId, logs, label, plcs, dbs, groups, points, pagedPoints, perform, refresh, reload, save, saveCandidate, activate, addPlc, removePlc, addGroup, removeGroup, plcDiagnostic, startDiagnostic, closeDiagnostic, control, readFiles, importSources, infer, address, manual, bulk, loadHistory, inspect, loadLogs, state, formatBytes });
 }
