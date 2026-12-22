@@ -1,10 +1,12 @@
 # AIIS ICS Architecture 后端
 
+默认 v2 每份样本最多 512 点。显式选用[整 DB 上报 v3](../../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)时，每份样本含 1–1024 点，含空白的 UTF-8 请求原文最多 1,048,576 字节。
+
 [HTTP 规范](../../contracts/pw-api-standard.zh-CN.md) · [操作索引](../../contracts/pw-api-index.zh-CN.md) · [接入指南](../../contracts/pw-api-integration-guide.zh-CN.md)
 
 English version: [README.md](README.md)
 
-本目录是可复用的 FastAPI/SQLAlchemy Core。它负责认证、系统管理、模块发现、Schema maintenance、collector 状态和项目无关的业务 API。使用方项目只需按约定增加业务模块，不修改 Core 组合根。
+本目录是可复用的 FastAPI/SQLAlchemy Core。它负责认证、系统管理、模块发现、Schema maintenance和项目无关的业务 API。使用方项目只需按约定增加业务模块，不修改 Core 组合根。
 
 ## Core 模块
 
@@ -14,7 +16,7 @@ app/
 ├── system/           # 字典 API
 ├── control_agent/    # 后端侧 CA 授权合同
 ├── schema_maintenance/
-├── monitor/          # collector 状态及自身业务集成
+├── equipment_observation/  # 设备状态、过程历史与表计数据
 ├── plc_facts/        # 采集与消费者
 ├── auxiliary/        # 旧兼容。班组和班次归 scheduling
 ├── maintenance/      # 停机、故障与保养记录
@@ -25,12 +27,12 @@ app/
 
 普通模块通过 app/<module>/manifest.py opt-in。enabled=False 会隐藏模块 API；Registry 不会创建数据表。新增表必须走显式 Alembic revision 或获批的 schema-maintenance 动作。user 与 control_agent 是安全/运行时边界，继续在 app/router.py 显式挂载。
 
-monitor Core 保留 collector 健康状态，旧 PLC DB-block raw/latest 接口已退役。公共monitor历史查询使用独立monitor-business-read权限；客户专属HMI、规则与真实数据仍归消费项目。公共模块允许包含可复用领域 Model / Schema / Service / CRUD 与业务 API；[energy](app/energy/README.zh-CN.md) 唯一归属能源价，scheduling 归属班组和班次，maintenance归属停机、故障与保养记录，不包含客户数据或独有规则。
+旧采集器状态、monitor 历史及 PLC DB-block raw/latest 接口均已退役。过程历史改由 [equipment_observation](app/equipment_observation/README.zh-CN.md) 提供，需 `monitor-observation-read` 和对应设备范围。客户专属HMI、规则与真实数据仍归消费项目。公共模块允许包含可复用领域 Model / Schema / Service / CRUD 与业务 API；[energy](app/energy/README.zh-CN.md) 唯一归属能源价，scheduling 归属班组和班次，maintenance归属停机、故障与保养记录，不包含客户数据或独有规则。
 
 ## 运行边界
 
 - FastAPI handler 调用 async Service/CRUD，不能轮询 PLC。
-- DAA承接新本地PLC采集，HTTP上传器尚未接通；冻结 control-agent 保持原样，但其旧直库快照路径与升级后的 schema 不兼容。Field Flow为按自身范围交付的独立现场流程runtime。
+- DAA 负责本地 PLC 采集。后续 DAA-010 r8 已验收预建配置目录条件下的 macOS 受控 v2 上报。Windows 原生、完整阶段 C 和现场采用仍需另验。 冻结 control-agent 保持原样，但其旧直库快照路径与升级后的 schema 不兼容。Field Flow为按自身范围交付的独立现场流程runtime。
 - Celery、Redis、Beat、Flower 和 Python Worker runtime 不是 Core 依赖。
 - Core baseline 现在是只包含十四张 Core 表的单一 `d4e6f8a0b2c4` Alembic root。其 upgrade 实际操作与十四表
   SQLAlchemy metadata 子集由 `tests/test_core_migration_baseline.py` 机械核对；私有项目仓继续保留自己的历史
@@ -38,11 +40,11 @@ monitor Core 保留 collector 健康状态，旧 PLC DB-block raw/latest 接口�
 
 后继 `a6c8e0f2b4d6` 仅增加 `energy_prices`，`b8d0f2a4c6e8` 后继仅增加 `energy_price_hours`，价格独立fixture为十六表；回迁及样本后继见下方说明，运行采用前须显式准备schema。
 
-## 事实与typed业务集成 — 2026-11-05
+## 事实与业务集成现状（2026-12-22）
 
-[BE-009事实](../../contracts/published/http-api/plc-facts-v1/README.zh-CN.md)和[BE-010 typed业务集成](../../contracts/published/http-api/business-integration-v1/README.zh-CN.md)已通过独立获批的隔离MySQL A+B验证。Owner终验、实际目标采用及DAA/SMA接线待定，默认关闭/空scope/未采用准入保持；匿名新路由不删除既有接口认证或权限。
+[BE-009事实](../../contracts/published/http-api/plc-facts-v1/README.zh-CN.md)和[BE-010 typed业务集成](../../contracts/published/http-api/business-integration-v1/README.zh-CN.md)均于 2026-11-05 终验（r1、r2），隔离 MySQL 验证不代表目标采用。原入口已退役。
 
-API-only `plc_facts` owner 提供 v2 样本写入与采集查询。源码后继 `3d5f7a9c1e23` 清退 v1 七表和旧快照两表，保留 v2 与 Projection 元数据。BE-010新增四张所属业务/回执表及有限13表41时间列兼容，源码接链`f6a8c0e2b4d6`→`0a2c4e6f8b10`→`1b3d5f7a9c20`。表存在不等于目标采用，隔离合成时间采用没有转换真实历史。操作说明归[事实维护手册](scripts/plc_facts_maintenance/README.zh-CN.md)、[业务时间采用手册](scripts/business_time_adoption/README.zh-CN.md)及所属任务；本README不授权执行这些操作。
+API-only `plc_facts` owner 提供 v2 和 v3 样本写入与采集查询。源码后继 `3d5f7a9c1e23` 清退 v1 七表和旧快照两表，保留 v2 与 Projection 元数据。BE-010新增四张所属业务/回执表及有限13表41时间列兼容，源码接链`f6a8c0e2b4d6`→`0a2c4e6f8b10`→`1b3d5f7a9c20`。表存在不等于目标采用，隔离合成时间采用没有转换真实历史。操作说明归[事实维护手册](scripts/plc_facts_maintenance/README.zh-CN.md)、[业务时间采用手册](scripts/business_time_adoption/README.zh-CN.md)及所属任务；本README不授权执行这些操作。
 
 ## 本地检查
 
@@ -118,13 +120,13 @@ admin-only guard；授予一个 key 不会自动授予另一个 key。
 | --- | --- |
 | `system` | 显式用户管理查询与写入；actor/目标用户限制仍独立执行，不等于整个 system 模块权限。 |
 | `system-dict` | 系统字典查询**和维护**共用该 key。 |
-| `monitor` | collector 状态；不包含客户业务曲线或前端 monitor 页面授权。 |
+| `monitor-observation-read` | 读取配置设备范围内的过程历史，原 `monitor` 权限已退役。 |
 | `control-agent-read` | CA action-scope 目录查询。 |
 | `control-agent` | gate-token 签发 permission guard；不会远程执行设备动作，仍有独立角色限制。 |
 | `energy-price-read` | 单价项目、现价和历史 GET。 |
 | `energy-price-manage` | 能源单价写入，配置项目另需管理员。 |
-| `equipment-temperature-read` | 仅新完整样本GET；所有caller另须唯一配置设备scope。 |
-| `equipment-temperature-ingest` | 仅新完整样本POST；admin-only且设备scope约束，不隐含read。 |
+| `equipment-temperature-read` | 历史权限，原温度样本接口已退役。 |
+| `equipment-temperature-ingest` | 历史权限，原温度样本接口已退役。 |
 | `aiis_demo` | 默认关闭示例 manifest；配置后告警并忽略，数组不会启用该模块。 |
 
 `schema_maintenance` 没有配置型 permission，使用 admin-only guard；CA authorization verify
@@ -397,7 +399,7 @@ Numeric保持声明的小数位；FLOAT采用有界binary32规范化，相对误
 
 历史记录。下列入口、配置和表结构仅对应原实现时点。
 
-[ARCH-BE-010 r2](../../plans/ARCH-BE-010-anonymous-business-integration/spec.md)把八路typed匿名POST接入owner本地async Service/CRUD及既有业务表。[闭合provider](../../contracts/published/http-api/business-integration-v1/README.zh-CN.md)定义严格JSON number、typed成功/错误壳、双摘要、存在集合/单位与永久最小回执。旧 JWT/admin/permission/scope 及 owner 本地业务时间边界保留。producer/source只是准入声明，不是身份认证。
+以下为已退役八路入口的历史说明。[ARCH-BE-010 r2](../../plans/ARCH-BE-010-anonymous-business-integration/spec.md)曾把八路typed匿名POST接入owner本地async Service/CRUD及既有业务表。[闭合provider](../../contracts/published/http-api/business-integration-v1/README.zh-CN.md)定义严格JSON number、typed成功/错误壳、双摘要、存在集合/单位与永久最小回执。旧 JWT/admin/permission/scope 及 owner 本地业务时间边界保留。producer/source只是准入声明，不是身份认证。
 
 三个开关默认关闭、设备/producer列表默认空、storage profile默认unadopted。默认旧入口直接使用原时间路径，不读取凭据或探库；新入口通过scope后仍在数据库依赖前503。shanghai-v1同时要求显式外部adopted凭据及每事务匹配UUID/schema/revision/时钟。未知profile、unadopted残留非空路径、缺失/非法凭据、错目标均拒绝写入，单改profile不能就绪。
 

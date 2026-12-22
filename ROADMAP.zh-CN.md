@@ -1,5 +1,15 @@
 # AIIS ICS Architecture 发展路线
 
+## 快照后的变化 · 2026-12-22
+
+Python 提供计划、实绩、登记观测、能耗与质量结果接口。Python 在 `02791c4` 的基线为 238 项操作，计入 v3 探测和上报后为 240 项。默认 v2（512 点），确认目标就绪与来源登记后可显式选择 v3（1024 点）。 已验收结构化质量结果、手工新增与旧检验退役（ARCH-QUALITY-001/002），以及动态单价、按任务汇总用量和沿用原路径的分组优先表计上报（ARCH-ENERGY-001–010）。后续已验收外部单价接口、同类能源多表同图、前端回归测试及字段提示与操作手册（ARCH-ENERGY-011–014）。
+
+C# 的 BE-007 r2 设计获批，BE-008 r1 通过 QA2，BE-011 r3 原生配置和 BE-019 r1 Swagger UI 已验收。BE-020 r1 dotenv 与启动地址通过无库 QA2，待终验。BE-017 Windows、BE-021 Docker、BE-022 接口清单和 BE-023 认证仍为草案。 [PW](platform-world/PLAN.zh-CN.md)
+
+ARCH-PLC-003 r1 仅验收 A/B 导入识别，保留 QA1、QA3 失败与全范围 QA4 阻塞。ARCH-PLC-004 r1 C0 已验收，r2 C1–C3 独立 QA 通过，待终验，真实迁移另审，D 未纳入。 FFS 负责流程编辑，Field Flow 各运行时独立执行。旧 CA 直库入口仅供兼容参考。FF-007 导出、Rust S7 执行和回导联验仍是草案。 受控 Mac 向 dev 上报和 SMA 在专用 dev 的同号计划回写均不能证明 Windows 原生、长稳、真实设备或生产就绪。 [AW](automation-world/PLAN.zh-CN.md)
+
+ARCH-PW-003 r2 仅 AC01 通过静态 QA。外置配置只读挂载。当前镜像中四个加载器把 `/app` 的父目录 `/` 当作仓库边界，可能拒绝所有绝对路径。任务、观测和 PLC 的 profile 及消费凭据路径保持留空，相应功能关闭。ARCH-REL-002 r1 仅设计 QA 通过，CI 执行、产物发布和目标部署各需另证。
+
 English version: [ROADMAP.md](ROADMAP.md)
 
 ## 1. 定位与当前基线

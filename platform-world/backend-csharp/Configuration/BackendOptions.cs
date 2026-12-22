@@ -1,7 +1,7 @@
 // typed 配置只从显式配置源读取；连接错误不包含原始字符串。
+using System.Data.Common;
 using Microsoft.Extensions.Options;
 using MySql.Data.MySqlClient;
-using AIIS.Backend.Common.Time;
 namespace AIIS.Backend.Configuration;
 
 public sealed class DatabaseOptions
@@ -14,6 +14,9 @@ public sealed class DatabaseOptions
         try
         {
             var cs = new MySqlConnectionStringBuilder(options.ConnectionString);
+            // 驱动将 Port=; 视为省略。只在解析副本预置键，显式空值会删除它。
+            var fields = new DbConnectionStringBuilder { ConnectionString = "Port=3306;" + options.ConnectionString };
+            if (!fields.ContainsKey("Port") || cs.Port is 0 or > 65535) return false;
             return !string.IsNullOrWhiteSpace(cs.Server) && !string.IsNullOrWhiteSpace(cs.Database) && !string.IsNullOrWhiteSpace(cs.UserID) && !string.IsNullOrWhiteSpace(cs.Password) && options.CommandTimeoutSeconds == 5 && options.ConnectionTimeoutSeconds == 5;
         }
         catch { return false; }
@@ -33,8 +36,5 @@ public static class BackendConfiguration
         services.AddOptions<DatabaseOptions>().Bind(config.GetSection("Database")).Validate(DatabaseOptions.Valid, "database_configuration_invalid").ValidateOnStart();
         services.AddOptions<LoggingOptions>().Bind(config.GetSection("LoggingOptions")).Validate(x => !string.IsNullOrWhiteSpace(x.Directory), "log_directory_invalid").ValidateOnStart();
         services.AddOptions<PlanModuleOptions>().Bind(config.GetSection("Modules:Plan"));
-        if (config["BusinessTimeZone"] != BusinessTime.Zone) throw new InvalidOperationException("business_timezone_invalid");
-        var urls = (config["Urls"] ?? "http://127.0.0.1:18108").Split(';');
-        if (urls.Any(x => !Uri.TryCreate(x, UriKind.Absolute, out var uri) || uri.Scheme != "http" || uri.Host != "127.0.0.1")) throw new InvalidOperationException("loopback_binding_required");
     }
 }

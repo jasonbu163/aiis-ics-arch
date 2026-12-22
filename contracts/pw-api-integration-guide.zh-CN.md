@@ -6,7 +6,13 @@
 
 ## DAA
 
-目标须已采用并启用 PLC_FACTS_V2_ENABLED。在 Swagger 的 Acquisition - Sources 用管理员用户 Bearer 登记 plcId、instanceId 和新 sourceGeneration。sourceType 留在登记行，dbNumber 随样本。Acquisition - Data - Integration 每次接收一个 PLC/DB 的完整样本（1–512 点）。普通上报和 Acquisition - Data 五个 GET 免 Bearer。
+默认 v2 每份样本最多 512 点。显式选用[整 DB 上报 v3](published/http-api/plc-facts-v3/README.zh-CN.md)时，每份样本含 1–1024 点，含空白的 UTF-8 请求原文最多 1,048,576 字节。
+
+先按批准的停写迁移增加历史表可空列 `acq_plc_facts_history.ingest_contract`，升级全部读服务，再启用 v3 写入。启动、重启、换目标或重连后，首发前同源调用 `GET /api/v1/integration/plc-facts/v3/capabilities`，核对 HTTP 200、code 200 和四项能力。ready 仅说明服务和结构就绪，普通来源仍需登记，消费者绑定目标拒绝普通写入。探测失败时暂停并保留队列，禁止拆分或降版。
+
+历史详情和授权的 next 读取 v3 须传 `fullSample=true`，否则返回 409 `full_sample_required`，游标不动。协商响应必须含 `ingestContract`，null 表示未记录。核对单轮用历史 ID，latest 可跨轮合并，超过 512 点。v3 使用 `POST /api/v1/integration/plc-facts/v3/samples` 和 `contractVersion=plc-facts/v3`。下文示例沿用 v2。
+
+以下 v2 示例的目标须已采用并启用 PLC_FACTS_V2_ENABLED。在 Swagger 的 Acquisition - Sources 用管理员用户 Bearer 登记 plcId、instanceId 和新 sourceGeneration。sourceType 留在登记行，dbNumber 随样本。Acquisition - Data - Integration 每次接收一个 PLC/DB 的完整样本（1–512 点）。普通上报和 Acquisition - Data 五个 GET 免 Bearer。
 
 `POST /api/v1/integration/plc-facts/samples`
 

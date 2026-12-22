@@ -11,6 +11,7 @@ This index identifies the DAA catalog-import and catalog-export slices and their
 | [local_configuration.rs service](src-tauri/src/services/local_configuration.rs) | Draft CAS, atomic mixed-type manual entry in a saved DB, and source and catalog identity protection. |
 | [plc_layout.rs](src-tauri/src/infrastructure/plc_layout.rs) | Standard source layout and manual point address reservations. |
 | [reconcile.rs](src-tauri/src/infrastructure/tia_source/reconcile.rs) | Archived DB/UDT verification and source updates that preserve manual points. |
+| [local_db_review.rs](src-tauri/src/services/local_db_review.rs) | DB-wide manual layout review, protected addresses, missing names and atomic draft confirmation. |
 | [local_point_naming.rs](src-tauri/src/services/local_point_naming.rs) | Point editor preview and confirmation, including the floating-point reporting setting and catalog edit restrictions. |
 | [local_sample.rs](src-tauri/src/domain/local_sample.rs) | Captured sample structure and PLC-type round-trip display for REAL and LREAL. |
 | [full_db_tests.rs](src-tauri/src/infrastructure/local_store/full_db_tests.rs) | Synthetic S7 layouts, monotonic deadline, per-point SQLite recovery and capacity checks. |
@@ -19,6 +20,7 @@ This index identifies the DAA catalog-import and catalog-export slices and their
 | [sample_upload.rs](src-tauri/src/domain/sample_upload.rs) | Revision-bound v2/v3 POST body construction with REAL/LREAL formatting and decimal limits from the collection revision, plus receipt validation. |
 | [configuration.rs](src-tauri/src/infrastructure/local_store/configuration.rs) | Configuration and archive transactions, historical identity checks and catalog archive verification. |
 | [local_acquisition.rs](src-tauri/src/commands/local_acquisition.rs) | Named local Tauri IPC adapters, including batch `daa_add_manual_points` and the single-point compatibility command. |
+| [DbReviewDialog.vue](src/app/plc/components/DbReviewDialog.vue) | Paginated address and name differences, verification reference and explicit confirmation. |
 | [ManualPointDialog.vue](src/app/plc/components/ManualPointDialog.vue) | Single or mixed-type manual point entry, reserved address display, and row diagnostics. |
 | [catalog_export.rs command](src-tauri/src/commands/catalog_export.rs) | Export IPC adapters and native directory selection bound to the preview token. |
 | [CatalogImportDialog.vue](src/app/plc/components/CatalogImportDialog.vue) | File selection, complete catalog preview and explicit target confirmation. |

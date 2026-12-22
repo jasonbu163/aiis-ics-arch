@@ -1,10 +1,12 @@
 # AIIS ICS Architecture Backend
 
+Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](../../contracts/published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.
+
 [HTTP conventions](../../contracts/pw-api-standard.md) · [Operation index](../../contracts/pw-api-index.md) · [Integration guide](../../contracts/pw-api-integration-guide.md)
 
 Chinese version: [README.zh-CN.md](README.zh-CN.md)
 
-This directory is the reusable FastAPI/SQLAlchemy Core. It owns authentication, system administration, module discovery, schema maintenance, collector status and project-neutral business APIs. Consuming projects add business modules without editing the Core composition root.
+This directory is the reusable FastAPI/SQLAlchemy Core. It owns authentication, system administration, module discovery, schema maintenance and project-neutral business APIs. Consuming projects add business modules without editing the Core composition root.
 
 ## Core modules
 
@@ -14,7 +16,7 @@ app/
 ├── system/           # dictionary APIs
 ├── control_agent/    # backend-side CA authorization contract
 ├── schema_maintenance/
-├── monitor/          # collector status plus owned business integrations
+├── equipment_observation/  # device status, process history and meter data
 ├── plc_facts/        # acquisition and consumers
 ├── auxiliary/        # legacy compatibility. Teams and shifts belong to scheduling
 ├── maintenance/      # stop, fault and maintenance records
@@ -25,23 +27,23 @@ app/
 
 Every ordinary module opts in with app/<module>/manifest.py. enabled=False hides its API routes; Registry discovery never creates tables. New tables require an explicit Alembic revision or approved schema-maintenance action. user and control_agent remain explicit security/runtime boundaries in app/router.py.
 
-The monitor Core surface returns collector health; the old PLC DB-block raw/latest endpoint is retired. The public monitor history queries require the separate monitor-business-read key; HMI and customer-specific rules/data remain in consuming projects. Public modules may own reusable domain Models / Schemas / Services / CRUD and business APIs; [energy](app/energy/README.md) owns prices and scheduling owns teams and shifts and maintenance owns stop, fault and maintenance records, without customer data or rules.
+The old collector status, monitor history and PLC DB-block raw/latest endpoints have retired. For process history, use [equipment_observation](app/equipment_observation/README.md) with `monitor-observation-read` and the configured device scope. HMI and customer-specific rules/data remain in consuming projects. Public modules may own reusable domain Models / Schemas / Services / CRUD and business APIs; [energy](app/energy/README.md) owns prices and scheduling owns teams and shifts and maintenance owns stop, fault and maintenance records, without customer data or rules.
 
 ## Runtime boundaries
 
 - FastAPI request handlers call async Service/CRUD layers and never poll a PLC.
-- DAA owns new local PLC acquisition; its HTTP uploader is not connected yet. The frozen control-agent remains unchanged but its old direct-database snapshot path is incompatible with an upgraded schema. Field Flow is an independent field-process runtime under its own scope.
+- DAA owns local PLC acquisition. DAA-010 r8 subsequently covered controlled v2 reporting on macOS with a pre-created profile directory. Native Windows, full Stage C and field adoption remain separate. The frozen control-agent remains unchanged but its old direct-database snapshot path is incompatible with an upgraded schema. Field Flow is an independent field-process runtime under its own scope.
 - Celery, Redis, Beat, Flower and Python Worker runtime are not dependencies of this Core.
 - The Core baseline is the single `d4e6f8a0b2c4` Alembic root for fourteen Core tables. Its upgrade operations and
   fourteen-table SQLAlchemy metadata subset are mechanically checked by `tests/test_core_migration_baseline.py`; private project
   repositories retain their own historical migration graphs. The `a6c8e0f2b4d6` successor adds only `energy_prices`;
   `b8d0f2a4c6e8` adds only `energy_price_hours`, bringing the price-only fixture to sixteen tables. The reintegration and sample successors are described below. Prepare schema explicitly before runtime adoption.
 
-## Facts and typed business integration — 2026-11-05
+## Facts and business integration as of 2026-12-22
 
-[BE-009 facts](../../contracts/published/http-api/plc-facts-v1/README.md) and [BE-010 typed business integration](../../contracts/published/http-api/business-integration-v1/README.md) have passed independently approved isolated MySQL A+B verification. Owner final acceptance, actual target adoption and DAA/SMA wiring remain pending. Normal default-off/empty-scope/unadopted admission remains; anonymous routes do not remove existing route authentication or permissions.
+[BE-009 facts](../../contracts/published/http-api/plc-facts-v1/README.md) and [BE-010 typed business integration](../../contracts/published/http-api/business-integration-v1/README.md) received Owner acceptance on 2026-11-05 (r1 and r2). The routes have since retired. Isolated MySQL checks do not establish target adoption.
 
-The API-only `plc_facts` owner exposes v2 sample ingestion and acquisition reads. The source successor `3d5f7a9c1e23` retires the seven v1 facts and two old snapshot tables; it preserves v2 and Projection metadata. BE-010 adds four owner business/receipt tables and bounded 13-table/41-column time compatibility, with the source order `f6a8c0e2b4d6` → `0a2c4e6f8b10` → `1b3d5f7a9c20`. Schema existence is not target adoption. Isolated synthetic time adoption did not convert real history. See the [facts maintenance guide](scripts/plc_facts_maintenance/README.md), [business-time adoption guide](scripts/business_time_adoption/README.md) and owning task records; this README does not authorize running those operations.
+The API-only `plc_facts` owner exposes v2 and v3 sample ingestion and acquisition reads. The source successor `3d5f7a9c1e23` retires the seven v1 facts and two old snapshot tables; it preserves v2 and Projection metadata. BE-010 adds four owner business/receipt tables and bounded 13-table/41-column time compatibility, with the source order `f6a8c0e2b4d6` → `0a2c4e6f8b10` → `1b3d5f7a9c20`. Schema existence is not target adoption. Isolated synthetic time adoption did not convert real history. See the [facts maintenance guide](scripts/plc_facts_maintenance/README.md), [business-time adoption guide](scripts/business_time_adoption/README.md) and owning task records; this README does not authorize running those operations.
 
 ## Local checks
 
@@ -119,13 +121,13 @@ do not change authenticated-only APIs or admin-only guards. Granting one key nev
 | --- | --- |
 | `system` | Explicit user-management reads and writes; independent actor/target restrictions remain. It is not all system-module access. |
 | `system-dict` | System dictionary queries **and maintenance** share this key. |
-| `monitor` | Collector status; excludes customer business curves and frontend monitor-page access. |
+| `monitor-observation-read` | Process history within the configured device scope. The old `monitor` grant has retired. |
 | `control-agent-read` | CA action-scope catalog queries. |
 | `control-agent` | Gate-token issuance permission guard; does not remotely execute device actions and retains independent role restrictions. |
 | `energy-price-read` | Energy price project, current and history GET. |
 | `energy-price-manage` | Energy price writes. Project configuration also requires admin. |
-| `equipment-temperature-read` | New complete sample GET only; every caller also needs the one configured equipment scope. |
-| `equipment-temperature-ingest` | New complete sample POST only; admin-only and equipment-scoped, with no implicit read grant. |
+| `equipment-temperature-read` | Historical permission for retired temperature sample routes. |
+| `equipment-temperature-ingest` | Historical permission for retired temperature sample routes. |
 | `aiis_demo` | Default-disabled reference manifest; a configured grant warns and is ignored. The array does not enable it. |
 
 `schema_maintenance` has no configurable permission key: it uses an admin-only guard. CA authorization verify
@@ -416,7 +418,7 @@ recovery. Unknown commits return retryable failure; retry the same sampleId. No 
 
 Historical record of the earlier implementation. The routes, configuration and table layouts below describe that release.
 
-[ARCH-BE-010 r2](../../plans/ARCH-BE-010-anonymous-business-integration/spec.md) wires eight typed anonymous POST routes to owner-local async Service/CRUD and existing business tables. [The closed provider](../../contracts/published/http-api/business-integration-v1/README.md) defines strict JSON numbers, typed success/failure envelopes, both digests, presence/units and permanent minimal receipts. Existing JWT/admin/permission/scope and owner-local business time boundaries stay intact. Producer/source declarations are admission claims, not authentication.
+Historical description of the eight retired operations. [ARCH-BE-010 r2](../../plans/ARCH-BE-010-anonymous-business-integration/spec.md) originally wired eight typed anonymous POST routes to owner-local async Service/CRUD and existing business tables. [The closed provider](../../contracts/published/http-api/business-integration-v1/README.md) defines strict JSON numbers, typed success/failure envelopes, both digests, presence/units and permanent minimal receipts. Existing JWT/admin/permission/scope and owner-local business time boundaries stay intact. Producer/source declarations are admission claims, not authentication.
 
 All module switches default off, device/producer scopes empty and storage profiles `unadopted`. Default old entrypoints use the original time path without reading adoption evidence or probing a target; admitted new requests return 503 before the database dependency. `shanghai-v1` requires an explicit valid external adopted manifest plus a matching per-transaction UUID/schema/revision/clock probe. Unknown profiles, retained file paths with unadopted, missing/invalid evidence or wrong targets reject writes. A profile string alone never enables writing.
 
@@ -440,7 +442,7 @@ The successor `4e6a8b0d2f14` renames the two facts tables and adds nullable hist
 
 ## Current equipment, process and energy entry points
 
-The `equipment_observation` module serves current device, process and meter observations via `equipment_main`, `monitor_main` and `energy_consumption_main`. The retired archive queries, collector status and old device/process/energy routes are absent from current source. Target adoption is recorded in the task. [Retirement specification](../../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
+The `equipment_observation` module serves current device, process and meter observations via `equipment_main`, `monitor_main` and `energy_consumption_main`. The retired archive queries and old device/process/energy routes are absent from current source. Target adoption is recorded in the task. [Retirement specification](../../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
 
 **Machine endpoints retired.** Stop old deliveries, reconcile outstanding receipts, register observation and energy sources separately, refresh SMA or third-party catalogs and rebuild payloads. Do not replay events across contracts. Existing data and receipts are retained. [Registered observations](../../contracts/published/http-api/observation-write-sources-v1/README.md) · [Registered energy](../../contracts/published/http-api/energy-registered-ingest/README.md)
 

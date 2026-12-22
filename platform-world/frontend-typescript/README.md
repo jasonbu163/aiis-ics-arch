@@ -1,3 +1,40 @@
-# TypeScript frontend
+# PW TypeScript frontend
 
-Reserved for a future TypeScript frontend. The [JavaScript frontend](../frontend-javascript/README.md) is the current platform UI.
+[中文](README.zh-CN.md) · [Module handbook](src/app/README.md) · [Source index](CODE_INDEX.md) · [Plan](PLAN.md)
+
+An independent Vue 3, TypeScript, Vite and Ant Design Vue client. Development uses the existing Python API. The frontend needs no database settings. The JavaScript client and current deployment keep their existing entrypoints.
+
+## First run
+
+Use Node 22.19.0 and pnpm 11.11.0 from this directory. Preserve existing local settings.
+
+```sh
+pnpm install --frozen-lockfile
+test -f .env || cp .env.example .env
+pnpm dev --host 127.0.0.1 --strictPort
+```
+
+Open [login](http://127.0.0.1:5191/login) with an authorized backend account. The default `VITE_API_BASE_URL=/api/v1` uses the Vite proxy for `/api` to `VITE_PROXY_TARGET=http://127.0.0.1:8000`. The page can load without the backend, but login and business requests need it. Real edits, saves and deletions affect that service. Browser login state is separate per port.
+
+## Project page configuration
+
+- Both `VITE_SUPERVISOR_PAGE_ACCESS_JSON` and `VITE_OPERATOR_PAGE_ACCESS_JSON` require JSON arrays of valid page IDs. The sample grants no pages to non-admin users. To grant the plan list to both roles, use `'["plan.list"]'` for each. Operator grants must be a subset of supervisor grants. Admin-only pages are excluded. API authorization still applies.
+- Enable `VITE_SCHEDULING_ADOPTED=true` only when backend support and permissions are ready. The legacy shift entry and quality detail bookmarks preserve access checks and redirects. The old dashboard and example module remain disabled.
+- The [environment sample](.env.example) documents port, timeout, names, subtitles, logo and glow settings. Place logos under `src/assets/brand/`. Never expose secrets in Vite variables. Restart or rebuild after changes.
+- Only use `VITE_FRONTEND_MOCK_ENABLED=true` in isolation. It affects selected API facades, and other requests can still reach real services. `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED=true` separately enables development login hints. Keep both disabled for delivery.
+- The UI supports English and Chinese, light and dark themes, and Shanghai business time. Collapse the sidebar on small screens. Wide tables scroll within their panels.
+
+## Validation and delivery
+
+```sh
+pnpm typecheck
+pnpm check:modules
+pnpm check:access --mode development
+pnpm check:access --mode production
+pnpm test:modules
+pnpm build
+```
+
+The module tests also compile [invalid calls and Vue listeners](tests/type-contract/invalid.vue) separately. Each marked line must produce a type error. Run `node --test tests/type-contract.test.mjs` to check only this contract.
+
+The Node registry check includes candidate scheduling routes. The runtime flag controls registration. The build verifies modules, TypeScript and Vue templates before producing `dist/`. Serve its contents at the site root. Fall back to `/index.html` for SPA routes, return 404 for missing assets and proxy `/api/v1/` unchanged to Python. The Vite proxy only applies in development. Adapt the `backend` hostname in the [Nginx example](nginx.conf) to the target. Dockerfiles are standalone examples. Existing Compose entrypoints remain unchanged. A static preview only verifies the client.

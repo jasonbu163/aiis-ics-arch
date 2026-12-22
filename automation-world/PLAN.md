@@ -1,5 +1,7 @@
 # Automation World Plan
 
+ARCH-PLC-003 r1 acceptance covers A/B import recognition only. QA1 and QA3 failures and the full QA4 block remain on record. ARCH-PLC-004 r1 C0 was accepted. Independent QA passed r2 C1–C3, with Owner acceptance and live migration pending. D is excluded. DAA-022 r1 remains a draft. Separate DIRECT changes carry no STD verdict.
+
 [中文](PLAN.zh-CN.md) · [AW engineering documentation](docs/README.md)
 
 | Task ID | Status | Spec | Latest fact / next gate |

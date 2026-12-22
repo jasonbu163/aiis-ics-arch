@@ -1,5 +1,7 @@
 # Project Documentation
 
+Use these current guides alongside the historical designs. [AW](../automation-world/README.md) · [HTTP](../contracts/README.md) · [DAA](../automation-world/data-acquisition-agent/USER_GUIDE.md) · [DS](../automation-world/device-simulator/USER_GUIDE.md) · [SMA](../automation-world/semantic-mapping-agent/USER_GUIDE.md)
+
 [中文](README.zh-CN.md)
 
 `docs/` is README-only structural support for durable cross-repository and process documentation. Its lifecycle and status are owned by the root [PLAN](../PLAN.md); this directory does not carry a separate PLAN or task registry.

@@ -1,5 +1,7 @@
 # Automation World 计划
 
+ARCH-PLC-003 r1 仅验收 A/B 导入识别，保留 QA1、QA3 失败与全范围 QA4 阻塞。ARCH-PLC-004 r1 C0 已验收，r2 C1–C3 独立 QA 通过，待终验，真实迁移另审，D 未纳入。 DAA-022 r1 仍为草案，另行 DIRECT 的改动无 STD 结论。
+
 [English](PLAN.md) · [AW 工程文档](docs/README.zh-CN.md)
 
 | Task ID | 状态 | 规格 | 最新事实 / 下一 gate |

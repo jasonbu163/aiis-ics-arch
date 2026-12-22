@@ -1,11 +1,14 @@
 # Data Acquisition Agent Plan
 
+Reporting defaults to v2 (512 points). Explicit v3 (1024 points) needs upgraded readers and a successful probe. Confirm target registration separately. [ARCH-PLC-004 r2](../../plans/ARCH-PLC-004-full-db-acquisition/checklist.md) · [HTTP](../../contracts/published/http-api/plc-facts-v3/README.md)
+
 [中文](PLAN.zh-CN.md)
 
 This PLAN owns DAA implementation tasks. The [AW PLAN](../PLAN.md) owns cross-project stages and dependencies. Historical foundation and accepted design bundles remain at their existing root paths.
 
 | Task ID | Status | Spec | Latest fact / next gate |
 | --- | --- | --- | --- |
+| DAA-022 | `draft` (r1) | [DB-wide address confirmation, naming and group assignment](plans/DAA-022-bulk-point-confirmation/spec.md) | The r1 design remains an unapproved STD draft. The owner switched implementation to DIRECT, recorded in the current session. |
 | DAA-021 | `owner_accepted` (r1) | [macOS Profile Reopen](plans/DAA-021-macos-profile-device-drift/spec.md) | The Human Owner confirmed startup with the existing profile and accepted r1 on 2026-12-02 after independent Verification passed. [Acceptance record](plans/DAA-021-macos-profile-device-drift/checklist.md#human-owner-最终验收daa-021-r1) |
 | DAA-020 | `qa_passed` (r2) · `qa_passed` (r1) | [Manual Entry of DS Points](plans/DAA-020-manual-lreal-point/spec.md) | Independent Verification passed. Human Owner acceptance pending. [Independent Verification](plans/DAA-020-manual-lreal-point/checklist.md) |
 | DAA-019 | `qa_passed` (r3 docs); r2 `qa_blocked` | [r3 bidirectional JSON (closeout)](plans/DAA-019-plc-json-bidirectional/spec.md) | QA2 blocked on historical and same-import evidence; [checklist](plans/DAA-019-plc-json-bidirectional/checklist.md). Closeout document review passed; Human Owner final acceptance pending. |
@@ -18,6 +21,7 @@ This PLAN owns DAA implementation tasks. The [AW PLAN](../PLAN.md) owns cross-pr
 | DAA-012 | `owner_accepted` (r1) | [r1 spec](plans/DAA-012-startup-warning-cleanup/spec.md) | Human Owner accepted the [independently verified](plans/DAA-012-startup-warning-cleanup/checklist.md) macOS development startup and 49 targeted regressions; Windows native verification remains separate. |
 | DAA-011 | `archived` (r1; historical guide superseded) | [r1 spec and historical disposition](plans/DAA-011-dev-manual-refresh/spec.md#daa011-historical-disposition) | Independent document QA passed; no separate final acceptance was recorded for the old guide. Accepted DAA-014/016 documentation now provides the current guide. [Tasks](plans/DAA-011-dev-manual-refresh/tasks.md) · [Checklist](plans/DAA-011-dev-manual-refresh/checklist.md) |
 | DAA-010 | `qa_failed` (r5); r8 `owner_accepted` for controlled Mac use | [r5 and r8 spec](plans/DAA-010-sample-facts-upload/spec.md) | r8 adds relative and absolute profile paths, retains the pre-created directory condition and reuses existing Mac/dev evidence. The first-directory-creation race remains unfixed; Windows native verification remains separate. [Tasks](plans/DAA-010-sample-facts-upload/tasks.md) · [Checklist](plans/DAA-010-sample-facts-upload/checklist.md) |
+| DAA-009 Point diagnosis feedback | `draft` (r1) | [spec](plans/DAA-009-point-diagnosis-feedback/spec.md) | Pending approval |
 | DAA-008 | `archived` (r4; old v1 path discontinued) | [r4 spec and historical disposition](plans/DAA-008-reliable-facts-upload/spec.md#daa008-historical-disposition) | Old B-RUN-01 will not be continued; unfinished B/AC18–20 and original QA results remain recorded, not accepted retroactively. Current v2 reporting continues under DAA-010. [Tasks](plans/DAA-008-reliable-facts-upload/tasks.md) · [Checklist](plans/DAA-008-reliable-facts-upload/checklist.md) |
 | DAA-001 | owner_accepted | [r1](plans/DAA-001-cu-layout-migration/spec.md) | Human Owner accepted r1 on 2026-10-17 after new fresh Verification passed; F-001/F-002 closed, prior failure history retained. Acceptance covers Stage A layout and existing behavior only; B/C require separate implementation approval. |
 | DAA-002 | `owner_accepted` | [r2](plans/DAA-002-local-acquisition-loop/spec.md) | Human Owner accepted r2 on 2026-10-30 after QA4 passed AC01–AC20 and closed F-001–F-004. Local acquisition, dual SQLite, capacity/recovery and controlled native work are accepted. Failure history and historical-raw availability limits remain recorded; later startup retirement/DS integration belong to DAA-003/007. |

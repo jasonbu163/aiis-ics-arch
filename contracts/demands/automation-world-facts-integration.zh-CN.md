@@ -9,11 +9,13 @@ Owner Task: ARCH-AW-008 r1
 
 [English](automation-world-facts-integration.md)
 
+> 第 1 节及温度示例等处的“当前”均指 ARCH-AW-008 r1 起草时。现行入口见[PW API](../pw-api-index.zh-CN.md) · [AW](../../automation-world/README.zh-CN.md)
+
 ## 1. 效力、当前基线与责任
 
 本需求依据 [ARCH-AW-008 r1](../../plans/ARCH-AW-008-stage-c-facts-contract/spec.md) 的精确文档范围批准整理。`proposed` 表示消费者需求已成文，尚不表示 Backend provider 已承诺、实现或验证任何候选 endpoint。后续 Backend 自有 spec 固定正式 schema／参数／算法，并在 published 合同、Pydantic/OpenAPI、Model/Alembic 中对齐；本 Markdown 不是可执行 schema，不授权软件、数据库、设备或实际联调。
 
-[DAA 阶段B](../../automation-world/data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2)已在受控DS范围验收；DAA 当前本地保存，事实上传仍未接通。当前 Backend 有 [raw/latest Model](../../backend/app/monitor/models/monitor.py) 和[受保护 latest GET](../../backend/app/monitor/api/realtime.py)，没有因此具备本需求的新接收与安全游标。旧 CA 的直库 writer 是冻结兼容参考。SMA 保留 TSS 派生／Backend-held 配置基线，不因本需求立即迁入本地 SQLite。
+[DAA 阶段B](../../automation-world/data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2)已在受控DS范围验收；DAA 当前本地保存，事实上传仍未接通。当前 Backend 有 raw/latest Model (`../../backend/app/monitor/models/monitor.py`, [退役记录](../../plans/ARCH-ACQ-002-legacy-projection-retirement/tasks.md)) 和受保护 latest GET (`../../backend/app/monitor/api/realtime.py`, [退役记录](../../plans/ARCH-ACQ-002-legacy-projection-retirement/tasks.md))，没有因此具备本需求的新接收与安全游标。旧 CA 的直库 writer 是冻结兼容参考。SMA 保留 TSS 派生／Backend-held 配置基线，不因本需求立即迁入本地 SQLite。
 
 ```text
 DS/PLC → DAA本地完整提交 → 匿名事实API → raw/latest
@@ -38,7 +40,7 @@ DAA 事实回执与 SMA 业务回执是两个独立持久边界；前者不证�
 
 这些路径均是候选，不可据此调用实际服务。匿名规则按路由明确，不按User-Agent、调用方自称DAA/SMA或前端来源动态绕过；不追加隐式白名单、Token或身份平台作为本阶段前置。匿名入口仍检查版本、必填、类型、大小、时间、幂等、顺序与保留，不能接收表名＋任意列直接写SQL；维护、账号、DDL和设备控制不在此通道内。
 
-instanceId／producerId／plcId／sourceGeneration是客户端声明，不证明真实身份或设备所有权。可达客户端能够冒用声明是当前阶段的明确取舍；来源资格／切换是协议和配置约束，不伪称认证安全。现有业务 [温控 POST](../../backend/app/equipment/api/temperature_samples.py) 的认证、完整字段及 [actor参与幂等](../../backend/app/equipment/services/async_temperature_sample.py)仍需模块另行适配；不能伪造admin／用户ID复用。
+instanceId／producerId／plcId／sourceGeneration是客户端声明，不证明真实身份或设备所有权。可达客户端能够冒用声明是当前阶段的明确取舍；来源资格／切换是协议和配置约束，不伪称认证安全。现有业务 温控 POST (`../../backend/app/equipment/api/temperature_samples.py`, [退役记录](../../plans/ARCH-OBS-002-legacy-observation-retirement/tasks.md)) 的认证、完整字段及 actor参与幂等 (`../../backend/app/equipment/services/async_temperature_sample.py`, [退役记录](../../plans/ARCH-OBS-002-legacy-observation-retirement/tasks.md))仍需模块另行适配；不能伪造admin／用户ID复用。
 
 <a id="identity"></a>
 ## 3. 身份、类型与现有本地v2的无损关系
@@ -52,7 +54,7 @@ instanceId／producerId／plcId／sourceGeneration是客户端声明，不证明
 | sourceGeneration＋sourceSeq | 同PLC有效来源代次内的持久顺序；示例序号为十进制字符串，跨PLC不比较 |
 | configRevision／定义签名 | 解释当时定义；opaque值不按字符串排新旧，回退不重写历史 |
 
-points字典键保留原pointId字节；[共享响应序列化](../../backend/common/response.py)当前递归改键，后续适配必须区分字段名与数据键。managed点沿用已有ASCII技术命名，sourcePath保留原路径／中文；未显式转换的legacy名字和旧定义无损传输，不强制改名，不当作Rust变量、SQL标识符或脚本执行。
+points字典键保留原pointId字节；[共享响应序列化](../../platform-world/backend-python/common/response.py)当前递归改键，后续适配必须区分字段名与数据键。managed点沿用已有ASCII技术命名，sourcePath保留原路径／中文；未显式转换的legacy名字和旧定义无损传输，不强制改名，不当作Rust变量、SQL标识符或脚本执行。
 
 成功值保留JSON数值／布尔等类型；坏质量保留定义、原时间、缺值与reason，不补0／旧值、不省略预期失败点。正式PLC→JSON类型、范围、非有限浮点、整数精度和null矩阵由provider spec固定。本例的精简definition不是当前Point结构的全部字段，不能作为丢弃其他原定义内容的许可。
 

@@ -70,10 +70,10 @@
     </ConsoleCard>
     <ConsoleCard title-key="simulator.dbPoints">
       <div class="ds-selection-toolbar">
-        <el-select v-model="local.instanceId" data-testid="points-instance" :placeholder="t('simulator.instance')">
+        <el-select v-model="local.instanceId" data-testid="points-instance" :disabled="local.busy" :placeholder="t('simulator.instance')">
           <el-option v-for="i in local.draft?.instances" :key="i.id" :value="i.id" :label="i.name" />
         </el-select>
-        <el-select v-model="local.dbId" data-testid="points-db" :placeholder="t('simulator.db')">
+        <el-select v-model="local.dbId" data-testid="points-db" :disabled="local.busy" :placeholder="t('simulator.db')">
           <el-option v-for="d in local.selected?.dbs" :key="d.id" :value="d.id" :label="d.name+' · DB'+(d.number??'—')" />
         </el-select>
         <ConsoleActionButton label-key="simulator.newDb" data-testid="db-add" :disabled="!local.selected || catalogBound" @click="addDb" />
@@ -102,19 +102,36 @@
           <ConsoleActionButton label-key="simulator.addPoint" data-testid="point-add" :disabled="catalogBound || !db.manual" @click="addPoint" />
           <ConsoleActionButton label-key="simulator.toManual" :disabled="catalogBound || db.manual" @click="manualOpen=true" />
           <ConsoleActionButton label-key="simulator.removeDb" tone="danger" :disabled="catalogBound" @click="deleteDbOpen=true" />
-          <ConsoleActionButton label-key="simulator.standardLayout" data-testid="standard-layout" :disabled="catalogBound || local.dirty||local.busy||db.manual" @click="previewLayout('standard')" />
-          <ConsoleActionButton label-key="simulator.manualLayout" data-testid="layout-open" :disabled="local.dirty||local.busy" @click="layoutOpen=true" />
-          <ConsoleActionButton label-key="simulator.previewNames" data-testid="names-open" :disabled="local.dirty||local.busy||!selected.size" @click="previewNames" />
+        </div>
+        <p v-if="db.binding && !catalogBound" class="ds-import-note">{{ t('simulator.bulk.help') }}</p>
+        <div class="ds-actions">
+          <ConsoleActionButton v-if="db.binding && !catalogBound" label-key="simulator.bulk.review" tone="primary" data-testid="db-review"
+            :title="t('simulator.bulk.warning')" :disabled="blocked || !db.number || !db.points.length || !!db.addressConfirmation" @click="openLayout('review')" />
+          <ConsoleActionButton v-if="db.binding && !catalogBound" label-key="simulator.bulk.names" data-testid="db-fill-names"
+            :title="t('simulator.bulk.namesHelp')" :disabled="blocked || !db.addressConfirmation || !db.number || !missingCount" @click="previewLayout('missing_names')" />
+          <ConsoleActionButton label-key="simulator.standardLayout" data-testid="standard-layout" :disabled="catalogBound || blocked || db.manual" @click="previewLayout('standard')" />
+          <ConsoleActionButton label-key="simulator.manualLayout" data-testid="layout-open" :disabled="blocked" @click="openLayout('manual')" />
+        </div>
+        <p class="ds-import-note" v-if="!local.dirty">{{ t('simulator.bulk.status', { total:db.points.length, named:db.points.length-missingCount, state:t(db.addressConfirmation?'simulator.confirmed':'simulator.pending') }) }}</p>
+        <el-alert v-if="saved && !local.dirty" :title="t('simulator.bulk.saved')" type="success" :closable="false" />
+        <div class="ds-actions">
+          <ConsoleActionButton data-testid="point-select-db" :title="t('simulator.bulk.selectionHelp')" :disabled="local.busy || !db.points.length" @click="selectDb">
+            {{ t('simulator.bulk.select', { count:db.points.length }) }}
+          </ConsoleActionButton>
+          <ConsoleActionButton label-key="simulator.bulk.clear" data-testid="point-clear" :disabled="local.busy || !selected.size" @click="selected=new Set()" />
+          <span data-testid="point-selection-count">{{ t('simulator.bulk.selected',{count:selected.size}) }}</span>
+          <ConsoleActionButton label-key="simulator.previewNames" data-testid="names-open" :disabled="blocked || !selected.size" @click="previewNames" />
           <ConsoleActionButton label-key="simulator.confirmInitialPolicy" data-testid="points-confirm-initial" :disabled="local.busy||!selected.size" @click="local.save(Array.from(selected))" />
         </div>
         <ConsoleTableShell v-model:current-page="page" v-model:page-size="pageSize" :page-sizes="[10,20,50]" :total="db.points.length">
           <ConsoleDataTable table-id="configuration.points" :data="rows" row-key="id" data-testid="points-table">
             <el-table-column column-key="selection" width="48" :resizable="false" :show-overflow-tooltip="false" fixed="left">
               <template #header>
-                <el-checkbox data-testid="point-select-page" :model-value="rows.length>0&&rows.every(p=>selected.has(p.id))" @change="selectPage" />
+                <el-checkbox data-testid="point-select-page" :disabled="local.busy || !rows.length" :aria-label="t('simulator.bulk.page')" :title="t('simulator.bulk.page')"
+                  :indeterminate="rows.some(p=>selected.has(p.id)) && !rows.every(p=>selected.has(p.id))" :model-value="rows.length>0&&rows.every(p=>selected.has(p.id))" @change="selectPage" />
               </template>
               <template #default="{row}">
-                <el-checkbox :model-value="selected.has(row.id)" :data-testid="'point-select-'+row.id" @change="toggle(row.id)" />
+                <el-checkbox :disabled="local.busy" :aria-label="row.sourcePath || row.name" :model-value="selected.has(row.id)" :data-testid="'point-select-'+row.id" @change="toggle(row.id)" />
               </template>
             </el-table-column>
             <el-table-column column-key="name" min-width="200" prop="name" :label="t('simulator.name')" />
@@ -144,12 +161,15 @@
     </ConsoleCard>
     <SourceImportPanel v-if="!catalogBound" />
     <PointEditor v-model="editorOpen" :point="editor" :structure-locked="catalogBound" @confirm="keep" />
-    <PointNamePreviewDialog :preview="candidate" :busy="local.busy" @cancel="candidate=null" @confirm="confirmPreview" />
-    <el-dialog v-model="layoutOpen" :title="t('simulator.manualLayout')" :append-to-body="false">
-      <el-input v-model="reason" data-testid="layout-reason" :placeholder="t('simulator.manualReason')" maxlength="1000" />
+    <PointNamePreviewDialog :preview="candidate" :busy="local.busy" @cancel="cancelPreview" @confirm="confirmPreview" />
+    <el-dialog v-model="layoutOpen" :title="t(layoutMethod==='review'?'simulator.bulk.review':'simulator.manualLayout')" :append-to-body="false"
+      :close-on-click-modal="false" :show-close="!local.busy" :close-on-press-escape="!local.busy">
+      <p v-if="layoutMethod==='review'">{{ t('simulator.bulk.warning') }}</p>
+      <el-alert v-if="previewError" type="error" :closable="false" :title="te('simulator.errors.'+previewError) ? t('simulator.errors.'+previewError) : t('simulator.operationFailedWithCode', {code:previewError})" />
+      <el-input v-model="reason" :disabled="local.busy" data-testid="layout-reason" :placeholder="t('simulator.manualReason')" maxlength="1000" />
       <template #footer>
-        <ConsoleActionButton label-key="simulator.cancel" @click="layoutOpen=false" />
-        <ConsoleActionButton label-key="simulator.preview" data-testid="layout-preview" :disabled="!reason.trim()" @click="previewLayout('manual')" />
+        <ConsoleActionButton label-key="simulator.cancel" :disabled="local.busy" @click="layoutOpen=false" />
+        <ConsoleActionButton label-key="simulator.preview" data-testid="layout-preview" :disabled="blocked || !reason.trim()" @click="previewLayout(layoutMethod)" />
       </template>
     </el-dialog>
     <ConsoleOperationDialog v-model="manualOpen" title-key="simulator.toManual" message-key="simulator.toManualHint" cancel-label-key="simulator.cancel" confirm-label-key="simulator.confirm" @confirm="convertManual" />
@@ -159,7 +179,7 @@
 </template>
 <script setup lang="ts">
 import ConsoleDataTable from '../../../../components/console/ConsoleDataTable.vue';
-import { computed, inject, ref, watch } from 'vue';
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { simulatorKey } from '../../../../console/composables/useDeviceSimulator';
 import * as ipc from '../../../../services/deviceSimulator';
@@ -173,7 +193,7 @@ import { ElMessageBox } from 'element-plus';
 import { width } from '../../policyEditing';
 import PointEditor from '../../components/PointEditor.vue';
 import PointNamePreviewDialog from '../../components/PointNamePreviewDialog.vue';
-const local = inject(simulatorKey)!, { t, locale } = useI18n(), db = computed(() => local.selectedDb), page = ref(1), pageSize = ref(10), selected = ref(new Set<string>()), editorOpen = ref(false), editor = ref<ipc.Point | null>(null), deleting = ref<ipc.Point | null>(null), candidate = ref<ipc.Preview | null>(null), layoutOpen = ref(false), reason = ref(''), manualOpen = ref(false), deleteDbOpen = ref(false);
+const local = inject(simulatorKey)!, { t, te, locale } = useI18n(), db = computed(() => local.selectedDb), page = ref(1), pageSize = ref(10), selected = ref(new Set<string>()), editorOpen = ref(false), editor = ref<ipc.Point | null>(null), deleting = ref<ipc.Point | null>(null), candidate = ref<ipc.Preview | null>(null), layoutOpen = ref(false), reason = ref(''), manualOpen = ref(false), deleteDbOpen = ref(false);
 const rows = computed(() => db.value?.points.slice((page.value - 1) * pageSize.value, page.value * pageSize.value) || []);
 const catalogBound = computed(() => !!local.selected?.catalog);
 const reviewedDb = computed(() => local.saveReview?.configuration.workspace.instances.find(i => i.id === local.instanceId)?.dbs.find(d => d.id === local.dbId));
@@ -196,8 +216,31 @@ const differences = computed(() => { const result: Difference[] = []; if (diffOp
 const differencePage = computed(() => differences.value.slice((differencePageNumber.value - 1) * 50, differencePageNumber.value * 50));
 function showDifferences() { diffOpen.value = true; differencePageNumber.value = 1; local.noteSaveDifferences(); }
 watch(() => local.saveReview?.configuration.etag, () => { diffOpen.value = false; });
-watch(() => local.instanceId, () => { local.dbId = local.selected?.dbs[0]?.id || ''; selected.value = new Set(); page.value = 1; });
-watch(() => local.dbId, () => { selected.value = new Set(); page.value = 1; });
+const layoutMethod = ref<'manual' | 'review'>('manual');
+const missingCount = computed(() => db.value?.points.filter(p => !p.name).length ?? 0);
+const blocked = computed(() => local.dirty || local.busy || local.editing || local.unknown || !!local.uncertainSave);
+const saved = ref(false);
+const previewError = ref<string | null>(null);
+let epoch = 0;
+function cancelPreview() {
+    const previous = candidate.value;
+    candidate.value = null;
+    if (previous) void local.releasePreview(previous);
+}
+function resetScope() {
+    epoch++;
+    saved.value = false;
+    layoutOpen.value = false;
+    selected.value = new Set();
+    page.value = 1;
+    cancelPreview();
+}
+watch(() => local.instanceId, () => { local.dbId = local.selected?.dbs[0]?.id || ''; });
+watch([() => local.instanceId, () => local.dbId, () => local.configuration], resetScope);
+onBeforeUnmount(resetScope);
+function selectDb() {
+    if (db.value && !local.busy) selected.value = new Set(db.value.points.map(p => p.id));
+}
 function toggle(id: string) { const next = new Set(selected.value); next.has(id) ? next.delete(id) : next.add(id); selected.value = next; }
 function selectPage(value: unknown) { const next = new Set(selected.value); rows.value.forEach(p => value ? next.add(p.id) : next.delete(p.id)); selected.value = next; }
 const numberEdit=ref(0), lengthEdit=ref(0);
@@ -228,8 +271,12 @@ function keep(p: ipc.Point) { if (!db.value)
     db.value.points.push(p);
 else
     db.value.points[at] = p; }
-function removePoint() { if (db.value && deleting.value)
-    db.value.points = db.value.points.filter(p => p.id !== deleting.value!.id); deleting.value = null; }
+function removePoint() {
+    if (!db.value || !deleting.value) return;
+    selected.value.delete(deleting.value.id);
+    db.value.points = db.value.points.filter(p => p.id !== deleting.value!.id);
+    deleting.value = null;
+}
 function removeDb() { if (local.selected)
     local.selected.dbs = local.selected.dbs.filter(d => d.id !== local.dbId); local.dbId = local.selected?.dbs[0]?.id || ''; deleteDbOpen.value = false; }
 function convertManual() { if (db.value) {
@@ -237,14 +284,41 @@ function convertManual() { if (db.value) {
     db.value.binding = null;
     db.value.points.forEach(p => p.manual = true);
 } manualOpen.value = false; }
-async function previewLayout(method: string) { if (!db.value)
-    return; const p = await local.action(() => ipc.previewLayout({ expectedEtag: local.configuration!.etag, instanceId: local.instanceId, dbId: db.value!.id, method, reason: reason.value })); if (p) {
-    candidate.value = p;
+function openLayout(method: 'manual' | 'review') {
+    layoutMethod.value = method;
+    previewError.value = null;
+    reason.value = '';
+    layoutOpen.value = true;
+}
+async function showPreview(request: () => Promise<ipc.Preview>) {
+    if (blocked.value || candidate.value) return;
+    saved.value = false;
+    const context = epoch;
+    const p = await local.action(request);
+    if (!p) { previewError.value = local.error; return; }
+    if (context !== epoch || local.dirty || p.expectedEtag !== local.configuration?.etag) {
+        await local.releasePreview(p);
+        return;
+    }
     layoutOpen.value = false;
-} }
-async function previewNames() { const p = await local.action(() => ipc.previewNames({ expectedEtag: local.configuration!.etag, instanceId: local.instanceId, pointIds: Array.from(selected.value), addressOnly: false })); if (p)
-    candidate.value = p; }
-async function confirmPreview() { if (!candidate.value)
-    return; const p = candidate.value; const result = await local.action(() => ipc.confirmPreview(p.kind as 'layout' | 'names', p), true); if (result !== undefined)
-    candidate.value = null; }
+    candidate.value = p;
+}
+function previewLayout(method: string) {
+    if (!db.value || !local.configuration) return;
+    const input = { expectedEtag: local.configuration.etag, instanceId: local.instanceId, dbId: db.value.id, method,
+        reason: method === 'manual' || method === 'review' ? reason.value.trim() : '' };
+    return showPreview(() => ipc.previewLayout(input));
+}
+function previewNames() {
+    if (!selected.value.size || !local.configuration) return;
+    const input = { expectedEtag: local.configuration.etag, instanceId: local.instanceId, pointIds: Array.from(selected.value), addressOnly: false };
+    return showPreview(() => ipc.previewNames(input));
+}
+async function confirmPreview() {
+    const p = candidate.value;
+    if (!p || blocked.value) return;
+    candidate.value = null;
+    if (await local.commitPointPreview(p)) saved.value = true;
+    else if (!local.uncertainSave) await local.releasePreview(p);
+}
 </script>

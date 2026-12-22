@@ -2,7 +2,7 @@
 import { computed, h, watch, onMounted, onUnmounted, reactive, ref, type InjectionKey } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { useI18n } from 'vue-i18n';
-import { bootstrap, localCall, LocalCommandError, type Configuration, type ConfigurationView, type Snapshot, type StartupState, type ImportPreview, type Source, type Offset, type Point, type PointDisplayNames, type Operation, type History, type RawSample, type LogRow, type Identification, type BlockMapping, type NameRequest, type NamePreview, type CatalogConnection, type CatalogInput, type CatalogPreview, previewPointNames, confirmPointNames } from '../../services/localAcquisition';
+import { bootstrap, localCall, LocalCommandError, type Configuration, type ConfigurationView, type Snapshot, type StartupState, type DbReview, type ImportPreview, type Source, type Offset, type Point, type PointDisplayNames, type Operation, type History, type RawSample, type LogRow, type Identification, type BlockMapping, type NameRequest, type NamePreview, type CatalogConnection, type CatalogInput, type CatalogPreview, previewPointNames, confirmPointNames } from '../../services/localAcquisition';
 import * as facts from '../../services/factsDelivery';
 import { addManualPoints, type ManualPointsInput } from '../../services/localAcquisition';
 import { historyBoundary } from '../time';
@@ -257,7 +257,7 @@ export function useLocalAcquisitionConsole() {
     function closeNames() { namePreviewOpen.value = false; invalidateNames(); }
     function toggleNamePoint(id: string, selected: boolean) { invalidateNames(); selectedNameIds.value = selected ? [...new Set([...selectedNameIds.value, id])] : selectedNameIds.value.filter(p => p !== id); }
     async function previewNames() {
-        if (mutationUnknown.value) return;
+        if (mutationUnknown.value || hiddenSelection.value || !selectedPoints.value.length) return;
         await perform(async () => {
             invalidateNames(); if (!view.value || dirty.value || editing.value) throw new Error('unsaved_changes');
             const input: NameRequest = { expectedEtag: view.value.etag, plcId: selectedPlc.value, pointIds: [...selectedNameIds.value], intent: 'generate', patch: null };
@@ -285,7 +285,7 @@ export function useLocalAcquisitionConsole() {
                 invalidateNames(); namePreviewOpen.value = false; accept(result); notice.value = 'saved'; saved = true;
             } catch (e) {
                 invalidateNames();
-                if (!(e instanceof LocalCommandError) || e.commitUnknown || ['storage_pending', 'local_operation_failed'].includes(e.message)) pointEditUnknown.value = true;
+                checkWriteError(e);
                 throw e;
             }
         });
@@ -309,11 +309,22 @@ export function useLocalAcquisitionConsole() {
     };
     const plcs = computed(() => draft.value?.plcs ?? []), dbs = computed(() => draft.value?.dbs.filter(d => !selectedPlc.value || d.plcId === selectedPlc.value) ?? []), groups = computed(() => draft.value?.groups.filter(g => g.plcId === selectedPlc.value) ?? []);
     const points = computed(() => draft.value?.points.filter(p => (!selectedPlc.value || p.plcId === selectedPlc.value) && (!selectedDb.value || p.dbId === selectedDb.value) && [p.sourcePath, p.name, p.dataType, p.comment].some(v => v.toLowerCase().includes(query.value.toLowerCase()))) ?? []);
-    // 勾选跨分页/DB筛选保留，但批量动作始终限定当前PLC，绝不退回整份筛选结果。
+    // 翻页保留选择。搜索隐藏的勾选必须先显式清除或恢复可见。
     const selectedPoints = computed(() => {
         const ids = new Set(selectedNameIds.value);
         return draft.value?.points.filter(p => p.plcId === selectedPlc.value && ids.has(p.id)) ?? [];
     });
+    const hiddenSelection = computed(() => {
+        const visible = new Set(points.value.map(p => p.id));
+        return selectedNameIds.value.filter(id => !visible.has(id)).length;
+    });
+    function clearSelection() { selectedNameIds.value = []; invalidateNames(); }
+    function selectDb() {
+        if (busy.value || editing.value || mutationUnknown.value || query.value || !selectedPlc.value
+            || !dbs.value.some(db => db.id === selectedDb.value)) return;
+        invalidateNames();
+        selectedNameIds.value = points.value.map(p => p.id);
+    }
     const dirty = computed(() => !!draft.value && !!view.value && JSON.stringify(draft.value) !== JSON.stringify(view.value.draft));
     // 上报确认直接展示已读取的结构化来源，避免把合法标识拼接后再解析。
     async function confirmDelivery(action: 'start' | 'resume' | 'rebind', target: string, material: facts.SourceMaterial, oldUrl = '') {
@@ -395,7 +406,7 @@ export function useLocalAcquisitionConsole() {
             selectedPlc.value = plcs.value[0]?.id ?? '';
         if (selectedDb.value && !dbs.value.some(d => d.id === selectedDb.value))
             selectedDb.value = '';
-        selectedNameIds.value = selectedNameIds.value.filter(id => v.draft.points.some(p => p.id === id && p.plcId === selectedPlc.value));
+        clearSelection();
     }
     let refreshing = false;
     async function refresh() {
@@ -503,13 +514,49 @@ export function useLocalAcquisitionConsole() {
         return saved;
     }
     // Candidate stays detached until Rust/CAS returns a committed configuration.
+    function checkWriteError(e: unknown) {
+        if (!(e instanceof LocalCommandError) || e.commitUnknown || ['storage_pending', 'local_operation_failed'].includes(e.message)) pointEditUnknown.value = true;
+    }
+    const review = ref<DbReview | null>(null);
+    const reviewAction = ref<'addresses' | 'names'>('addresses');
+    let reviewEpoch = 0;
+    function closeReview() { reviewEpoch++; review.value = null; }
+    watch([selectedPlc, selectedDb, dirty, editing, view, mutationUnknown], closeReview);
+    const reviewInput = () => ({ expectedEtag: view.value?.etag, plcId: selectedPlc.value, dbId: selectedDb.value, action: reviewAction.value });
+    async function reviewDb(action: 'addresses' | 'names') {
+        if (!view.value || !selectedDb.value || busy.value || dirty.value || editing.value || mutationUnknown.value) return;
+        closeReview();
+        invalidateNames(); offsets.value = []; preview.value = null;
+        reviewAction.value = action;
+        const epoch = reviewEpoch;
+        await perform(async () => {
+            const result = await localCall<DbReview>('daa_preview_db_points', reviewInput());
+            if (epoch === reviewEpoch) review.value = result;
+        });
+    }
+    async function confirmReview(reviewed: boolean, reason: string) {
+        const token = review.value?.token;
+        if (busy.value || !token || dirty.value || editing.value || mutationUnknown.value
+            || (reviewAction.value === 'addresses' && (!reviewed || !reason.trim()))) return;
+        await perform(async () => {
+            try {
+                const result = await localCall<ConfigurationView>('daa_confirm_db_points', { input: reviewInput(), token, reviewed, reason });
+                accept(result);
+                notice.value = 'saved';
+            } catch (e) {
+                checkWriteError(e);
+                throw e;
+            } finally { closeReview(); }
+        });
+    }
     async function saveCandidate(candidate: Configuration) {
         invalidateNames();
         if (mutationUnknown.value) return false;
         let saved = false;
         await perform(async () => {
             if (!view.value) return;
-            const result = await localCall<ConfigurationView>('daa_save_draft', { draft: clone(candidate), expectedEtag: view.value.etag });
+            const result = await localCall<ConfigurationView>('daa_save_draft', { draft: clone(candidate), expectedEtag: view.value.etag })
+                .catch(e => { checkWriteError(e); throw e; });
             accept(result);
             preview.value = null;
             offsets.value = [];
@@ -732,6 +779,7 @@ export function useLocalAcquisitionConsole() {
         });
     }
     watch(pointPageSize, () => { pointPage.value = 1; });
+    watch([selectedPlc, selectedDb], clearSelection, { flush: 'sync' });
     watch(selectedPlc, () => {
         selectedNameIds.value = []; invalidateNames(); identification.value = null; mappings.value = []; sources.value = [];
     });
@@ -746,10 +794,28 @@ export function useLocalAcquisitionConsole() {
         return p.address;
     }
     function manual(p: Point) { address(p).origin = 'manual'; address(p).confirmed = false; }
-    function bulk(groupId: string | null, enabled: boolean) {
-        if (busy.value || editing.value) return;
-        if (groupId !== null && !groups.value.some(g => g.id === groupId)) return;
-        for (const p of selectedPoints.value) {
+    async function bulk(groupId: string | null, enabled: boolean) {
+        if (busy.value || editing.value || mutationUnknown.value || hiddenSelection.value || !selectedPoints.value.length) return;
+        const group = groups.value.find(g => g.id === groupId);
+        if (enabled ? !group : groupId !== null) return;
+        const rows = selectedPoints.value;
+        const ids = new Set(rows.map(p => p.id));
+        const dbIds = new Set(rows.map(p => p.dbId));
+        error.value = ''; notice.value = '';
+        if (group && draft.value?.points.some(p => dbIds.has(p.dbId) && p.enabled && !ids.has(p.id) && p.groupId !== groupId)) {
+            error.value = 'db_group_split';
+            return;
+        }
+        const moving = rows.filter(p => p.groupId && p.groupId !== groupId);
+        if (group && moving.length) {
+            const from = [...new Set(moving.map(p => groups.value.find(g => g.id === p.groupId)?.name ?? p.groupId))].join(', ');
+            busy.value = true;
+            try {
+                if (!await confirmAction('plc.review.move', { from, to: group.name, count: moving.length })) return;
+            } finally { busy.value = false; }
+            if (rows !== selectedPoints.value || hiddenSelection.value || !groups.value.includes(group)) return;
+        }
+        for (const p of rows) {
             p.groupId = groupId;
             p.enabled = enabled;
         }
@@ -822,5 +888,5 @@ export function useLocalAcquisitionConsole() {
         if (nameTimer) clearTimeout(nameTimer);
         closeDiagnostic();
     });
-    return reactive({ startup, startupBusy, startupError, startupSaved, loadStartup, saveStartup, factsReadMode, factsReadFrom, factsReadTo, factsReadPage, factsReadError, openFactsRead, deliveryKind, deliveryState, deliverySaveError, deliverySnapshotError, delivery, deliverySettings, deliveryPage, deliveryPageSize, deliveryPageNumber, deliveryCursors, deliveryDialog, deliveryDetail, sourceMaterial, loadDeliveries, deliveryControl, editDelivery, saveDelivery, inspectDelivery, rebindDelivery, showSourceMaterial, previewFacts, testFacts, selectedPoints, preparePointEdit, finishPointEdit, selectedNameIds, namePreview, namePreviewOpen, namePreviewBusy, pointEditUnknown, catalogUnknown, manualPointUnknown, manualPointDifferences, manualPointRowError, mutationUnknown, saveManualPoints, catalogDialogOpen, catalogPreview, catalogTarget, catalogConfirmed, catalogAsNew, openCatalog, closeCatalog, readCatalogFile, previewCatalog, confirmCatalog, namePage, namePageSize, pagedNames, pointPageSize, closeNames, invalidateNames, toggleNamePoint, previewNames, stagePointEdit, confirmNames, sourcePreviewOpen, offsetPreviewOpen, sourceStructureOpen, identification, typeSources, reopenSource, mappings, importPage, importPageSize, importRows, pagedImportRows, invalidateImport, changeImportTarget, available, editing, dirty, confirmAction, conflictVersion, snapshotError, selectedTargets, bootstrap, view, draft, snapshot, busy, error, notice, selectedPlc, selectedDb, query, pointPage, preview, offsets, sources, history, historyFilter, historyPage, historyPageSize, historyPreviousAvailable, historyNextAvailable, historyPreviousBounded, raw, rawSampleId, logs, label, plcs, dbs, groups, points, pagedPoints, perform, refresh, reload, save, saveCandidate, activate, addPlc, removePlc, addGroup, removeGroup, plcDiagnostic, startDiagnostic, closeDiagnostic, control, readFiles, importSources, infer, address, manual, bulk, loadHistory, inspect, loadLogs, state, formatBytes });
+    return reactive({ review, reviewAction, reviewDb, closeReview, confirmReview, selectDb, clearSelection, hiddenSelection, startup, startupBusy, startupError, startupSaved, loadStartup, saveStartup, factsReadMode, factsReadFrom, factsReadTo, factsReadPage, factsReadError, openFactsRead, deliveryKind, deliveryState, deliverySaveError, deliverySnapshotError, delivery, deliverySettings, deliveryPage, deliveryPageSize, deliveryPageNumber, deliveryCursors, deliveryDialog, deliveryDetail, sourceMaterial, loadDeliveries, deliveryControl, editDelivery, saveDelivery, inspectDelivery, rebindDelivery, showSourceMaterial, previewFacts, testFacts, selectedPoints, preparePointEdit, finishPointEdit, selectedNameIds, namePreview, namePreviewOpen, namePreviewBusy, pointEditUnknown, catalogUnknown, manualPointUnknown, manualPointDifferences, manualPointRowError, mutationUnknown, saveManualPoints, catalogDialogOpen, catalogPreview, catalogTarget, catalogConfirmed, catalogAsNew, openCatalog, closeCatalog, readCatalogFile, previewCatalog, confirmCatalog, namePage, namePageSize, pagedNames, pointPageSize, closeNames, invalidateNames, toggleNamePoint, previewNames, stagePointEdit, confirmNames, sourcePreviewOpen, offsetPreviewOpen, sourceStructureOpen, identification, typeSources, reopenSource, mappings, importPage, importPageSize, importRows, pagedImportRows, invalidateImport, changeImportTarget, available, editing, dirty, confirmAction, conflictVersion, snapshotError, selectedTargets, bootstrap, view, draft, snapshot, busy, error, notice, selectedPlc, selectedDb, query, pointPage, preview, offsets, sources, history, historyFilter, historyPage, historyPageSize, historyPreviousAvailable, historyNextAvailable, historyPreviousBounded, raw, rawSampleId, logs, label, plcs, dbs, groups, points, pagedPoints, perform, refresh, reload, save, saveCandidate, activate, addPlc, removePlc, addGroup, removeGroup, plcDiagnostic, startDiagnostic, closeDiagnostic, control, readFiles, importSources, infer, address, manual, bulk, loadHistory, inspect, loadLogs, state, formatBytes });
 }

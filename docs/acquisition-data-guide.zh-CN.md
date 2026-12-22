@@ -1,5 +1,11 @@
 # 采集数据模块原理与使用
 
+默认 v2 每份样本最多 512 点。显式选用[整 DB 上报 v3](../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)时，每份样本含 1–1024 点，含空白的 UTF-8 请求原文最多 1,048,576 字节。
+
+先按批准的停写迁移增加历史表可空列 `acq_plc_facts_history.ingest_contract`，升级全部读服务，再启用 v3 写入。启动、重启、换目标或重连后，首发前同源调用 `GET /api/v1/integration/plc-facts/v3/capabilities`，核对 HTTP 200、code 200 和四项能力。ready 仅说明服务和结构就绪，普通来源仍需登记，消费者绑定目标拒绝普通写入。探测失败时暂停并保留队列，禁止拆分或降版。
+
+历史详情和授权的 next 读取 v3 须传 `fullSample=true`，否则返回 409 `full_sample_required`，游标不动。协商响应必须含 `ingestContract`，null 表示未记录。核对单轮用历史 ID，latest 可跨轮合并，超过 512 点。v3 使用 `POST /api/v1/integration/plc-facts/v3/samples` 和 `contractVersion=plc-facts/v3`。下文示例沿用 v2。
+
 [English](acquisition-data-guide.md)
 
 本文介绍 PLC 数据从来源登记、采集、上报到查询的流程，适合 DAA、第三方采集程序及读取原值的程序使用。具体字段和错误码以[采集数据接口合同](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md)及[来源管理 API 合同](../contracts/published/http-api/plc-facts-v2/openapi-acquisition-sources-r4.json)为准。
@@ -28,7 +34,7 @@ flowchart LR
 1. 管理员登录 Web，进入「采集数据 → 来源配置」，新建 DAA 或第三方来源，填写来源类型、实例 ID、逻辑 PLC ID 和来源代次。DB 不在登记中配置。Web 使用需要管理员权限的 `GET/POST/PATCH /api/v1/admin/acquisition-sources` 管理登记。
 2. 后端把本次登记在一个数据库事务中提交。成功后，连接同一已采用目标的后端进程立即使用新登记，日常新增或编辑来源不需要重启。
 3. 管理员在列表点「接入参数」并复制三项标识，交给对应发送方。发送方按该环境的目标地址与合同填写；DAA 的逐台配置见[使用手册](../automation-world/data-acquisition-agent/USER_GUIDE.zh-CN.md#3-登记来源并配置上报)。
-4. 采集程序读取一个 PLC 的一个 DB，形成一份包含该 DB 本次完整点集的样本。一次采了两个 DB，就分别发送两次 `POST /api/v1/integration/plc-facts/samples` 并分别确认。实时上报和补传使用同一个接口；开始或继续上报会处理当前可发送的队列，队列中的样本逐份发送，并非只发送一条。
+4. 采集程序读取一个 PLC 的一个 DB，形成一份包含该 DB 本次完整点集的样本。以 v2 为例，一次采了两个 DB，就分别发送两次 `POST /api/v1/integration/plc-facts/samples` 并分别确认。实时上报和补传使用同一个接口；开始或继续上报会处理当前可发送的队列，队列中的样本逐份发送，并非只发送一条。
 5. 后端核对登记，将一份样本写入历史表，并按点更新最新值表；两表在同一事务提交后才返回对应回执。发送方收到并核对与原样本匹配的 `committed` 回执后，才能标记确认。实时 GET 按当前登记读取，历史 GET 独立于登记读取未过期事实。
 
 当前开发合同中，样本 POST 和五个采集 GET 不要求 Bearer；来源管理 API 则要求登录且为 active admin。来源登记控制准入，不等同于设备身份认证。实际部署的网络与认证策略应另行确认。
@@ -118,7 +124,7 @@ flowchart LR
 
 | 字段 | 怎么用 |
 | --- | --- |
-| `contractVersion` | 固定填 `plc-facts/v2`，标明请求使用的合同版本。 |
+| `contractVersion` | 按上报路径填 `plc-facts/v2` 或 `plc-facts/v3`。 |
 | `instanceId` | 采集程序实例 ID，填写后端登记的值。 |
 | `sampleId` | 本次 DB 样本 ID，每份新样本产生一个，重试沿用。 |
 | `plcId` | 采集来源的 PLC ID，填写后端登记的值。 |
@@ -249,6 +255,6 @@ curl 'http://127.0.0.1:8000/api/v1/acquisition-data/history/123'
 | 获取一个点或一个 DB 的最新值 | `GET /api/v1/acquisition-data/latest` |
 | 分页浏览最新值，可按点位搜索 | `GET /api/v1/acquisition-data/latest/browse` |
 | 查最近 50 条未过期历史样本，或指定采集时段 | `GET /api/v1/acquisition-data/history`，指定时段时同时传 `from` 和 `to` |
-| 用历史列表的 `id` 取完整样本 | `GET /api/v1/acquisition-data/history/{id}` |
+| 用历史列表的 `id` 取完整样本 | `GET /api/v1/acquisition-data/history/{id}` (v3: `?fullSample=true`) |
 
 历史摘要中，`id` 是详情查询 ID，`sampledAt` 是样本采集时间，`storedAt` 是保存时间，`pointCount` 是样本点数。读取程序需要知道来源时，可查看 `instanceId`、`sourceType`、`sourceGeneration` 和 `sourceSeq`。 [完整读接口](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md#读取接口)

@@ -1,5 +1,7 @@
 # AIIS ICS Architecture
 
+Python serves Plan and Performance, registered observations, energy and quality results. The API index records 238 Python operations at `02791c4` and 240 with the v3 probe and upload. Use v2 by default (512 points) or explicitly select v3 (1024 points) after checking target readiness and registration. [PW API](contracts/pw-api-index.md) · [DAA](docs/acquisition-data-guide.md)
+
 Chinese version: [README.zh-CN.md](README.zh-CN.md)
 
 AIIS ICS Architecture is the public source baseline for reusable industrial information-system architecture. It contains framework code and sanitized examples, not a customer project and not a prebuilt release artifact.
@@ -31,7 +33,7 @@ AIIS ICS Architecture is the public source baseline for reusable industrial info
 └── plans/
 ```
 
-- [Platform World (PW)](platform-world/README.md) contains the Python business backend, the independent C# Plan learning slice, the JavaScript frontend and deployment configuration. TypeScript is a documentation placeholder.
+- [Platform World (PW)](platform-world/README.md) contains the Python business backend, the independent C# Plan learning slice, the JavaScript frontend and deployment configuration. The independent [TypeScript frontend](platform-world/frontend-typescript/README.md) also targets the Python API and uses port 5191 in development.
 - [Automation World (AW)](automation-world/README.md) maintains acquisition, mapping, the device simulator, shared UI and libraries, Field Flow Studio and the runtime projects. Rust, Python and C# have source projects. C++ has planning documentation.
 - [AI World (AIW)](ai-world/README.md) currently contains planning documents. Its [PLAN](ai-world/PLAN.md) describes the Python analysis and workflow direction.
 
@@ -54,14 +56,14 @@ See the [architecture overview](ROADMAP.md#21-three-world-architecture-overview)
 
 ```text
 frontend-javascript -> FastAPI business API -> owning business database
-PLC or DS -> DAA -> local SQLite -> PW acquisition API (v2)
+PLC or DS -> DAA -> local SQLite -> PW acquisition API (default v2, optional v3)
 HTTP GET sources -> SMA mapping -> HTTP POST target API
 Field Flow Studio -> workflow JSON -> selected Field Flow runtime (joint verification pending)
 ```
 
 [Device Simulator](automation-world/device-simulator/README.md) provides supported simulation scenarios. Its use in place of a DAA test scenario is verified separately. The [root PLAN](PLAN.md#world-plans) records the controlled scope of reporting and delivery in the diagram.
 
-The current source contracts include [PLC facts v2](contracts/published/http-api/plc-facts-v2/README.md) · [Registered observations](contracts/published/http-api/observation-write-sources-v1/README.md) · [Registered energy](contracts/published/http-api/energy-registered-ingest/README.md). The [PLC facts v1 contract](contracts/published/http-api/plc-facts-v1/README.md) records the retired provider and its historical scope. The [Automation World README](automation-world/README.md) links to DAA's controlled macOS reporting evidence, SMA's dedicated dev GET-to-POST acceptance, and the remaining Field Flow verification.
+The current source contracts include [PLC facts v2](contracts/published/http-api/plc-facts-v2/README.md) · [v3](contracts/published/http-api/plc-facts-v3/README.md) · [Registered observations](contracts/published/http-api/observation-write-sources-v1/README.md) · [Registered energy](contracts/published/http-api/energy-registered-ingest/README.md). The [PLC facts v1 contract](contracts/published/http-api/plc-facts-v1/README.md) records the retired provider and its historical scope. The [Automation World README](automation-world/README.md) links to DAA's controlled macOS reporting evidence, SMA's dedicated dev GET-to-POST acceptance, and the remaining Field Flow verification.
 
 The backend module registry discovers only modules that provide an enabled manifest. Registry discovery exposes routes and metadata; it does not create database tables. Schema changes require an explicit migration task. Field Flow Studio and the Field Flow runtimes are independent AW projects.
 
@@ -87,7 +89,7 @@ Read [AGENTS.md](AGENTS.md) before making changes. The [root PLAN](PLAN.md) trac
 
 See [PW single-host deployment](platform-world/deployment/README.md#single-host-deployment) for setup, explicit migrations, account initialization, restart and troubleshooting. Configuration parsing provides static evidence. Deployment is verified against its target.
 
-See [C# Plan learning slice](platform-world/backend-csharp/README.md) for the independent, direct-MySQL three-API prototype. It has no login and does not replace Python; QA2 has passed; actual evidence and the pending Human Owner final acceptance belong to [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/tasks.md).
+[C# Plan](platform-world/backend-csharp/README.md) accesses MySQL independently. It exposes three anonymous Plan operations and an anonymous process liveness check at `GET /health`. Swagger UI is available only in Development. The slice passed QA2 and awaits Owner acceptance. [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/checklist.md)
 
 ## Automation World
 

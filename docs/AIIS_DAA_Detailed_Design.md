@@ -1,5 +1,7 @@
 # DAA 多 PLC 采集与持久补传详细设计
 
+> 以下设计保留原阶段的假设和目标。核对现行工程、合同与操作步骤请查阅 [AW](../automation-world/README.zh-CN.md) · [HTTP](../contracts/README.zh-CN.md) · [DAA](../automation-world/data-acquisition-agent/USER_GUIDE.zh-CN.md) · [DS](../automation-world/device-simulator/USER_GUIDE.zh-CN.md) · [SMA](../automation-world/semantic-mapping-agent/USER_GUIDE.zh-CN.md)。
+
 **文档阶段快照：2026-11-05 · ARCH-DOC-001 r1；事实合同修订：2026-11-04 · ARCH-AW-008 r1；原设计：ARCH-AW-003 r3**
 **效力：阶段 C 目标设计与共同需求；正式 provider schema 和软件实施仍另批。**
 

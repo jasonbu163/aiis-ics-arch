@@ -1,5 +1,7 @@
 # Automation World
 
+FFS edits flows. Field Flow runtimes execute independently. Legacy CA direct database access is a compatibility reference only. The FF-007 export, Rust S7 execution and reimport test remains a draft. [FF-007](plans/FF-007-ffs-s7-flow-roundtrip/spec.md)
+
 [中文](README.zh-CN.md) · [Engineering documentation](docs/README.md) · [AW Plan](PLAN.md)
 
 Automation World (AW) covers field acquisition, device simulation, HTTP semantic mapping, and workflow design and execution.

@@ -2,7 +2,7 @@
 use super::local_configuration::*;
 use aiis_tia_import_core as core;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum NameMode {
@@ -155,6 +155,7 @@ pub(crate) fn generated(
         .collect();
     for plc in plcs {
         let mut entries = vec![];
+        let mut paths = BTreeMap::new();
         for p in c.points.iter().filter(|p| p.plc_id == plc) {
             let Some(d) = c.dbs.iter().find(|d| d.id == p.db_id) else {
                 return Err(vec![issue("db_missing", &p.id)]);
@@ -166,10 +167,16 @@ pub(crate) fn generated(
                 continue;
             }
             let path = if proven.contains(&d.id) {
-                core::structured_leaves(&tree_to_core(&d.tree))
-                    .into_iter()
-                    .find(|l| l.path == p.source_path && l.data_type == p.data_type)
-                    .map(|l| l.segments)
+                paths
+                    .entry(&d.id)
+                    .or_insert_with(|| {
+                        core::structured_leaves(&tree_to_core(&d.tree))
+                            .into_iter()
+                            .map(|l| ((l.path, l.data_type), l.segments))
+                            .collect::<BTreeMap<_, _>>()
+                    })
+                    .get(&(p.source_path.clone(), p.data_type.clone()))
+                    .cloned()
             } else {
                 None
             };

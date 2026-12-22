@@ -1,5 +1,7 @@
 # DS 设备模拟器详细设计
 
+> 以下设计保留原阶段的假设和目标。核对现行工程、合同与操作步骤请查阅 [AW](../automation-world/README.zh-CN.md) · [HTTP](../contracts/README.zh-CN.md) · [DAA](../automation-world/data-acquisition-agent/USER_GUIDE.zh-CN.md) · [DS](../automation-world/device-simulator/USER_GUIDE.zh-CN.md) · [SMA](../automation-world/semantic-mapping-agent/USER_GUIDE.zh-CN.md)。
+
 内容修订：2026-10-27（Asia/Shanghai）· Human Owner已最终接受`DS-001 r1`、`ARCH-AW-005 r5`及DS当前版本（旧技术QA保持精确候选；初值/纯文字手册由DS-001接续，新增截图及DS-001独立QA已按Owner指令取消，当前真实验收见各自记录）；原`ARCH-AW-004 r2`已验收快照SHA `0eb3c149bf7093bbdce2f0b7a07af71e769fe24cb04a542c7f4dc43e6979eecb`保持历史效力。005范围与实现/验证归[005 spec](../plans/ARCH-AW-005-ds-g0-prototype-validation/spec.md)及[005 tasks](../plans/ARCH-AW-005-ds-g0-prototype-validation/tasks.md)，不倒记为004旧QA。本文件交付首版目标设计；范围批准见 [spec](../plans/ARCH-AW-004-ds-detailed-design/spec.md)，实施核对与文档自检见 [Development 记录](../plans/ARCH-AW-004-ds-detailed-design/tasks.md)。本文不记录本r2独立QA verdict或Human Owner最终验收。r1原正文367行SHA-256为`77216e4233c0b3c0a06fe624d93fee7f826a1a26e5f0bf497f58498aff4bd94c`，其交付/独立文档qa_passed与终验pending保留在任务角色历史；r2重新核验整版R1–R23/AC1–AC29，不继承r1结论。此次已采纳一次性hold维护写和preserve_compatible_hold推荐，所有连接/负载/时延/资源数值都是已批准设计目标，尚非实测能力。
 
 <a id="boundary"></a>

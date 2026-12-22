@@ -1,5 +1,7 @@
 # PW 计划
 
+ARCH-PW-003 r2 仅 AC01 通过静态 QA。宿主机 `backend/.env` 只读挂载至 `/app/.env`，已批准的实绩采用文件可单独挂载至 `/run/pw/adoption.json`。当前镜像中四个加载器把 `/app` 的父目录 `/` 当作仓库边界，可能拒绝所有绝对路径。任务、观测和 PLC 的 profile 及消费凭据路径保持留空，相应功能关闭。ARCH-REL-002 r1 仅设计 QA 通过，CI 执行、产物发布和目标部署各需另证。 [部署](deployment/README.zh-CN.md)
+
 [English](PLAN.md)
 
 角色记录见 [PW 任务目录](plans/README.zh-CN.md)。
@@ -32,6 +34,7 @@
 | PW 日期控件与侧栏正式整合 | `owner_accepted`（ARCH-FE-013 r1） | [r1 规格](plans/ARCH-FE-013-pw-date-ui-formal-integration/spec.md) | 25 个获批路径已整合至本地 main。AC01–AC06 在正式 5190 独立验证通过，Human Owner 于 2026-12-10 最终验收。 [独立验证与最终验收](plans/ARCH-FE-013-pw-date-ui-formal-integration/checklist.md) [开发交接](plans/ARCH-FE-013-pw-date-ui-formal-integration/tasks.md) |
 | ARCH-FE-014 清退 PW JavaScript 双语 DESIGN | `owner_accepted`（r2） | [r2 规格与批准](plans/ARCH-FE-014-pw-frontend-guidance-routing/spec.md) | 本地双语 DESIGN 已清退。根契约保留一条前端按需入口，PW 特有约定收录于前端双语 README。AC01–AC05 通过独立验证，Human Owner 于 2026-12-10 最终验收。 |
 | ARCH-FE-015 表单保存失败提示与定位 | `owner_accepted` (r3) | [r3 规格](plans/ARCH-FE-015-pw-form-error-visibility/spec.md) · [r2](plans/ARCH-FE-015-pw-form-error-visibility/evidence/r2/spec.md) · [r1](plans/ARCH-FE-015-pw-form-error-visibility/evidence/r1/spec.md) | [开发交接](plans/ARCH-FE-015-pw-form-error-visibility/tasks.md) · [独立复验](plans/ARCH-FE-015-pw-form-error-visibility/checklist.md)，2026-12-15 终验通过，已清退临时环境，保留 5190 |
+| ARCH-FE-016 PW TypeScript 完整前端 | r1 `developer_handoff` | [r1 规格](plans/ARCH-FE-016-pw-frontend-typescript/spec.md) | [QA2](plans/ARCH-FE-016-pw-frontend-typescript/checklist.md) 发现的 5 个设备配置场景已返工，163 项测试通过，待独立复验。 |
 | 旧 Projection 与采集旧表清退 | `qa_passed`（ARCH-ACQ-002 r2） | [r2 spec](../plans/ARCH-ACQ-002-legacy-projection-retirement/spec.md) · [QA 记录](../plans/ARCH-ACQ-002-legacy-projection-retirement/checklist.md) | 独立 QA 通过。Alembic 已清退指定 3307 dev 库的九张空表，v2 数据对账一致。两个测试容器已回收，待 Human Owner 最终验收。 |
 | PLC 来源删除与独立历史查询 | `owner_accepted`（ARCH-ACQ-005 r1） | [r1 规格](../plans/ARCH-ACQ-005-acquisition-source-deletion/spec.md) | Human Owner 于 2026-12-10 验收正式源码及 dev 合成数据 API 和页面验证范围。 |
 | ARCH-OBS-004 设备状态与过程监控配置管理调整 | `owner_accepted`（r1） | [r1 规格](../plans/ARCH-OBS-004-configuration-management-layout/spec.md) | 双卡片布局、槽位与授权表计指标默认全量及可选筛选，正式源码已合入并经独立核对，Human Owner 已于 2026-12-10 最终验收 r1。联机验证限制见[独立验证](../plans/ARCH-OBS-004-configuration-management-layout/checklist.md)。 |
@@ -42,7 +45,11 @@
 | ARCH-ENERGY-013 能耗前端回归测试 | r1 `owner_accepted` (2026-12-14) | [spec.md](../plans/ARCH-ENERGY-013-frontend-energy-regression-tests/spec.md) · [tasks.md](../plans/ARCH-ENERGY-013-frontend-energy-regression-tests/tasks.md) | 采用时正式工作树 137 项模块测试全部通过。 [checklist.md](../plans/ARCH-ENERGY-013-frontend-energy-regression-tests/checklist.md) |
 | ARCH-ENERGY-014 能耗配置提示与操作手册 | r1 `owner_accepted` (2026-12-14) | [spec.md](../plans/ARCH-ENERGY-014-energy-guide-and-field-help/spec.md) · [tasks.md](../plans/ARCH-ENERGY-014-energy-guide-and-field-help/tasks.md) | 六项配置弹窗双语提示和中英文操作手册。 [checklist.md](../plans/ARCH-ENERGY-014-energy-guide-and-field-help/checklist.md) |
 | C# 原生开发配置 | `owner_accepted`（ARCH-BE-011 r3） | [r3 spec](../plans/ARCH-BE-011-dotnet-local-environment-loading/spec.md) | 2026-12-21 已终验原生配置、开发启动与日志的隔离无库范围，临时资源已清退。 |
-| C# Swagger UI 与 Python 开发体验对齐 | `qa_passed`（ARCH-BE-019 r1） | [r1 spec](plans/ARCH-BE-019-csharp-swagger-ui/spec.md) | Swagger UI、双入口与模块开关通过独立无库验证，Chrome 实测 422，待 Human Owner 终验。 |
+| C# Swagger UI 与 Python 开发体验对齐 | `owner_accepted`（ARCH-BE-019 r1） | [r1 spec](plans/ARCH-BE-019-csharp-swagger-ui/spec.md) | 2026-12-22 已终验 Swagger UI、双入口与无库浏览器验证，临时资源已清退。 |
+| C# 原生配置、开发体验与启动地址 | `owner_accepted`（ARCH-BE-020 r2） | [r2 spec](plans/ARCH-BE-020-csharp-dotenv-startup/spec.md) | 2026-12-22 用户终验，QA2 通过 42 项无库测试和 105 项进程验证。任务临时资源已回收。 |
+| C# Docker 开发与生产模式 | `draft`（ARCH-BE-021 r2） | [r2 spec](plans/ARCH-BE-021-csharp-docker-delivery/spec.md) | 原生配置，开发与生产共用镜像。020 r2 已终验，待本规格批准，Docker 操作另批。 |
+| C# 全量 API 迁移清单 | `owner_accepted`（ARCH-BE-022 r2） | [r2 spec](plans/ARCH-BE-022-csharp-api-migration-inventory/spec.md) | 2026-12-22 用户终验，确认 12 批 240 项操作及依赖。临时资源已回收。 |
+| C# 首批认证与 JS 联调 | `qa_passed`（ARCH-BE-023 r2） | [r2 spec](plans/ARCH-BE-023-csharp-auth-js-integration/spec.md) | 52 项无库测试、四项认证和原版 JS 浏览器联调通过，待用户终验。5190 未切换。 |
 | C# Windows EXE 交付 | `draft`（ARCH-BE-017 r1） | [r1 spec](plans/ARCH-BE-017-csharp-windows-delivery/spec.md) | Windows x64 自包含目录、ZIP、双语教程及原生无库启动验证。标签自动构建另批。待批准。 |
 | C# 后端首期 Plan 切片 | `qa_passed`（ARCH-BE-008 r1，QA2） | [ARCH-BE-008 r1 spec](../plans/ARCH-BE-008-csharp-backend-plan-slice/spec.md) | 新 fresh QA2 独立 A11、可丢弃 MySQL B 及 291 正式 HTTP 检查通过，F-QA1-001 已关闭，QA1 失败历史保留。`platform-world/backend-csharp/` 已实现计划创建/详情/列表，无登录认证；待 Human Owner 最终验收，未进入生产采用。 |
 | C# 后端架构设计 | ARCH-BE-007 r2 `owner_approved` | [r2 已批准设计](../plans/ARCH-BE-007-csharp-backend-architecture/spec.md) · [r1 已批准设计](../plans/ARCH-BE-007-csharp-backend-architecture/evidence/spec-r1-approved.md) | 对照 PW 共用规范，明确模块分层、开发体验和 Swagger UI。2026-12-21 已批准 r2 设计，软件实施另批。 |

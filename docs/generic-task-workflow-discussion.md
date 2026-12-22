@@ -287,7 +287,7 @@ Exception details show the attempt, sequence, submission stage, reason and evide
 | Current Python model | `plans` maps 25 columns for coils, products and materials, tension targets and management. | `performance_main` maps 44 columns for coils, output and quality, manual corrections, acquisition sources and `plan_id`. |
 | Generic task target | `plan_main` saves order values, dispatch state and feedback written back to the Plan. | `performance_main` saves the order snapshot, actual values, production state and report ordering. |
 
-Module business tables follow `xx_main`, where `xx` is the module name. Plan uses `plan_main` and Performance uses `performance_main`. Field definitions, configuration state, dispatch attempts and operator action tables use names based on their purpose. Match by project and `taskNo`, with each record holding its own values. Section 10.2 records the dev database inventory and proposed legacy cutover. [Current Plan model](../backend/app/plan/models/plan.py) · [Current Performance model](../backend/app/performance/models/performance.py)
+Module business tables follow `xx_main`, where `xx` is the module name. Plan uses `plan_main` and Performance uses `performance_main`. Field definitions, configuration state, dispatch attempts and operator action tables use names based on their purpose. Match by project and `taskNo`, with each record holding its own values. Section 10.2 records the dev database inventory and proposed legacy cutover. [Current Plan model](../platform-world/backend-python/app/plan/models/plan.py) · [Current Performance model](../platform-world/backend-python/app/performance/models/performance.py)
 
 ### 6.2 Shared definitions with values on each task record
 
@@ -673,7 +673,7 @@ Line-specific claim or dispatch requires the actual target; an untargeted Plan d
 
 Whether or not the request includes a version, the backend identifies submitted `items` using currently enabled fields. Unknown, disabled or mistyped fields produce a specific error and reject the whole write, with no partial update to other fields or production state. Omitted business values remain unchanged.
 
-**Difference from current implementation.** The current Performance interface requires all three fields, checks against the task-bound version and validates target / reporter configuration. Current Plan creation also requires a target, version and integration reporter. Both main tables currently require `target_key`, and Performance `record_source` permits only `sma` or `ca_ff`. Supporting this direction requires later changes to request validation, source and target handling, configuration reads and table constraints; merely omitting fields from the request is insufficient. [Performance write logic](../backend/app/performance/services/async_workflow.py) · [Plan write logic](../backend/app/plan/services/async_workflow.py)
+**Difference from current implementation.** The current Performance interface requires all three fields, checks against the task-bound version and validates target / reporter configuration. Current Plan creation also requires a target, version and integration reporter. Both main tables currently require `target_key`, and Performance `record_source` permits only `sma` or `ca_ff`. Supporting this direction requires later changes to request validation, source and target handling, configuration reads and table constraints; merely omitting fields from the request is insufficient. [Performance write logic](../platform-world/backend-python/app/performance/services/async_workflow.py) · [Plan write logic](../platform-world/backend-python/app/plan/services/async_workflow.py)
 
 ### 8.2 Interface list
 
@@ -1096,9 +1096,9 @@ These scenarios cover first-version business outcomes. See section 10.3 for veri
 | Legacy production dashboard | Retire the dashboard page and API. Open the Plan list by default. | Pending counts use legacy `Plan.status`. Recent plans also use the legacy model. |
 
 1. Connect Plan and Performance lists and details to the generic APIs. Retire legacy pages, direct routes, API registrations, manual coil Performance creation and deletion entrypoints, and services that use old fields. Provide edits for manual values and remarks under the generic rules.
-2. Update manifest and ORM registration. Remove the legacy `plan_id` relationship and retired model, service and Performance integration exports. The current registry can load models of disabled modules. [Performance API registration](../backend/app/performance/manifest.py) · [Model loading](../backend/app/module_registry.py) · [Legacy dashboard queries](../backend/app/dashboard/crud/async_dashboard.py)
+2. Update manifest and ORM registration. Remove the legacy `plan_id` relationship and retired model, service and Performance integration exports. The current registry can load models of disabled modules. [Performance API registration](../platform-world/backend-python/app/performance/manifest.py) · [Model loading](../platform-world/backend-python/app/module_registry.py) · [Legacy dashboard queries](../platform-world/backend-python/app/dashboard/crud/async_dashboard.py)
 3. Add a successor migration after the dev database's revision at implementation time. Recheck the affected tables, references and empty-table premise before execution. Retire dependent receipts, defect and lineage tables before their process, quality and transform parents and the legacy Performance and Plan tables. Create `plan_main`, the new `performance_main` and the supporting tables in section 6.7. Follow the full foreign-key order during execution.
-4. Update the target revision registration and configuration for the active acquisition service. Use test-prefixed task numbers in the same dev database. Check the retired entrypoints, generic task flow, sign-in, acquisition writes and acquisition pages. [Acquisition target revision check](../backend/app/plc_facts/v2_config.py)
+4. Update the target revision registration and configuration for the active acquisition service. Use test-prefixed task numbers in the same dev database. Check the retired entrypoints, generic task flow, sign-in, acquisition writes and acquisition pages. [Acquisition target revision check](../platform-world/backend-python/app/plc_facts/v2_config.py)
 
 <a id="first-version-acceptance"></a>
 
@@ -1122,7 +1122,7 @@ Check HTTP status and response bodies, actual database results and browser actio
 ## 11. Source and contracts
 
 - Repository rules, time semantics and table preferences are documented in the [repository contract](../AGENTS.md).
-- The current models show legacy tables, fields and constraints. [Plan model](../backend/app/plan/models/plan.py) · [Performance model](../backend/app/performance/models/performance.py)
-- Check existing entrypoints before page changes. [Plan list](../frontend-js/src/app/plan/views/list/index.vue) · [Performance list](../frontend-js/src/app/performance/views/list/index.vue)
+- The current models show legacy tables, fields and constraints. [Plan model](../platform-world/backend-python/app/plan/models/plan.py) · [Performance model](../platform-world/backend-python/app/performance/models/performance.py)
+- Check existing entrypoints before page changes. [Plan list](../platform-world/frontend-javascript/src/app/plan/views/list/index.vue) · [Performance list](../platform-world/frontend-javascript/src/app/performance/views/list/index.vue)
 - Field roles, device acknowledgement and unknown-outcome recovery are covered in the [AW runtime design](AIIS_AW_Runtime_Design.md).
 - Facts and existing business integration have published contracts. [Facts interface](../contracts/published/http-api/plc-facts-v2/README.md) · [Business interface](../contracts/published/http-api/business-integration-v1/README.md)

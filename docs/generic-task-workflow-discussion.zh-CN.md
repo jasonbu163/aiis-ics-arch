@@ -287,7 +287,7 @@ stateDiagram-v2
 | 当前 Python 模型 | `plans` 有 25 个映射列，包含卷号、产品材料、张力目标和管理字段。 | `performance_main` 有 44 个映射列，包含卷材、产量质量、人工修正、采集来源和 `plan_id`。 |
 | 通用任务目标 | `plan_main` 保存每张计划的订单值、下发状态和已回写反馈。 | `performance_main` 保存每张实绩的订单快照、实际值、生产状态和上报顺序。 |
 
-模块主业务表沿用 `xx_main` 命名，`xx` 为模块名。计划主表为 `plan_main`，实绩主表为 `performance_main`。字段定义、配置状态、下发批次和人工动作表按用途命名。通用机制按同项目、同 `taskNo` 匹配，计划和实绩分别保存自己的值。dev 库盘点和旧表切换建议见第 10.2 节。[现有计划模型](../backend/app/plan/models/plan.py) · [现有实绩模型](../backend/app/performance/models/performance.py)
+模块主业务表沿用 `xx_main` 命名，`xx` 为模块名。计划主表为 `plan_main`，实绩主表为 `performance_main`。字段定义、配置状态、下发批次和人工动作表按用途命名。通用机制按同项目、同 `taskNo` 匹配，计划和实绩分别保存自己的值。dev 库盘点和旧表切换建议见第 10.2 节。[现有计划模型](../platform-world/backend-python/app/plan/models/plan.py) · [现有实绩模型](../platform-world/backend-python/app/performance/models/performance.py)
 
 ### 6.2 共享的是字段定义，每张单各有自己的值
 
@@ -673,7 +673,7 @@ A 单建在 V1，第一次实绩即使在 V2 上线后才收到，也沿用 A �
 
 不论请求是否携带版本，后端都用当前启用字段识别本次提交的 `items`。字段不存在、已停用或类型不符合时，提示具体原因并拒绝整次写入，其他字段和生产状态不做部分更新。更新时没有提交的业务值保留。
 
-**与当前实现的差异。** 现有实绩接口要求这三个字段，按任务绑定版本校验并检查目标／上报方配置；现有计划接口建单时也要求目标、版本和集成上报方。两张主表的 `target_key` 当前都不允许 `NULL`，实绩的 `record_source` 当前只允许 `sma` 或 `ca_ff`。要支持本节方向，接口校验、来源及目标处理、配置读取和相应表约束都需要后续改造，不能只在请求里省略字段。[实绩写入逻辑](../backend/app/performance/services/async_workflow.py) · [计划写入逻辑](../backend/app/plan/services/async_workflow.py)
+**与当前实现的差异。** 现有实绩接口要求这三个字段，按任务绑定版本校验并检查目标／上报方配置；现有计划接口建单时也要求目标、版本和集成上报方。两张主表的 `target_key` 当前都不允许 `NULL`，实绩的 `record_source` 当前只允许 `sma` 或 `ca_ff`。要支持本节方向，接口校验、来源及目标处理、配置读取和相应表约束都需要后续改造，不能只在请求里省略字段。[实绩写入逻辑](../platform-world/backend-python/app/performance/services/async_workflow.py) · [计划写入逻辑](../platform-world/backend-python/app/plan/services/async_workflow.py)
 
 ### 8.2 入口一览
 
@@ -1096,9 +1096,9 @@ A 单的 `targetLength` 是 1,200 米，`completedLength` 是 300 米。两个�
 | 旧生产首页 | 停用旧看板页面和 API，默认进入计划列表。 | 待产统计使用旧 `Plan.status`，最近计划也读取旧计划模型。 |
 
 1. 将计划、实绩列表和详情接到通用接口。同步清退旧页面、直接访问路由、API 注册、旧卷材人工建实绩和删除入口，以及依赖旧字段的 Service。按通用设计保留人工值和备注编辑。
-2. 调整 manifest 和 ORM 注册，拆掉旧 `plan_id` 关系及被清退的模型、服务引用和实绩集成导出。模块关闭后，当前注册器仍可加载其模型。[实绩接口注册](../backend/app/performance/manifest.py) · [模型加载规则](../backend/app/module_registry.py) · [旧首页查询](../backend/app/dashboard/crud/async_dashboard.py)
+2. 调整 manifest 和 ORM 注册，拆掉旧 `plan_id` 关系及被清退的模型、服务引用和实绩集成导出。模块关闭后，当前注册器仍可加载其模型。[实绩接口注册](../platform-world/backend-python/app/performance/manifest.py) · [模型加载规则](../platform-world/backend-python/app/module_registry.py) · [旧首页查询](../platform-world/backend-python/app/dashboard/crud/async_dashboard.py)
 3. 按实施时 dev 库的实际 Alembic 版本追加一条后继迁移。执行前复查相关表及引用并核对空表前提。先清退回执、缺陷、追溯等子表，再清退它们引用的旧过程、质检、变换表以及旧实绩、旧计划，随后创建 `plan_main`、新版 `performance_main` 和第 6.7 节的配套表。执行时以完整外键依赖顺序为准。
-4. 同步正在使用的采集服务目标版本登记及配置，再在同一 dev 库用带测试前缀的任务验收。核对旧入口的停用结果、通用计划实绩链路、登录、采集写入和采集数据页面。[采集目标版本校验](../backend/app/plc_facts/v2_config.py)
+4. 同步正在使用的采集服务目标版本登记及配置，再在同一 dev 库用带测试前缀的任务验收。核对旧入口的停用结果、通用计划实绩链路、登录、采集写入和采集数据页面。[采集目标版本校验](../platform-world/backend-python/app/plc_facts/v2_config.py)
 
 <a id="first-version-acceptance"></a>
 
@@ -1122,7 +1122,7 @@ A 单的 `targetLength` 是 1,200 米，`completedLength` 是 300 米。两个�
 ## 11. 源码与合同入口
 
 - 仓库规则、时间口径和表格偏好见[项目工程契约](../AGENTS.md)。
-- 当前计划和实绩模型可用于核对旧表、字段与约束。[计划模型](../backend/app/plan/models/plan.py) · [实绩模型](../backend/app/performance/models/performance.py)
-- 页面改造从现有列表入口核对。[计划列表](../frontend-js/src/app/plan/views/list/index.vue) · [实绩列表](../frontend-js/src/app/performance/views/list/index.vue)
+- 当前计划和实绩模型可用于核对旧表、字段与约束。[计划模型](../platform-world/backend-python/app/plan/models/plan.py) · [实绩模型](../platform-world/backend-python/app/performance/models/performance.py)
+- 页面改造从现有列表入口核对。[计划列表](../platform-world/frontend-javascript/src/app/plan/views/list/index.vue) · [实绩列表](../platform-world/frontend-javascript/src/app/performance/views/list/index.vue)
 - 现场角色、设备确认与结果不明的恢复边界见[AW 运行设计](AIIS_AW_Runtime_Design.md)。
 - 事实与既有业务集成各有发布合同。[事实接口](../contracts/published/http-api/plc-facts-v2/README.zh-CN.md) · [业务接口](../contracts/published/http-api/business-integration-v1/README.zh-CN.md)

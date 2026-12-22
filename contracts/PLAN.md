@@ -7,19 +7,23 @@
 -->
 # Contract Hub Plan
 
+Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.
+
 [中文版本](PLAN.zh-CN.md)
 
 This plan tracks the rollout of the project-level contract hub.
 
-## Current evidence — 2026-11-05
+## Evidence reviewed on 2026-12-22
+
+The Owner accepted BE-009 r1 and BE-010 r2 on 2026-11-05. The table includes later registration and retirement changes.
 
 | Contract line | Actual scope and next gate |
 | --- | --- |
 | [ARCH-ACQ-003 r2](../plans/ARCH-ACQ-003-acquisition-data-optional-filters/spec.md) | `owner_accepted` on 2026-11-11. DAA-010 uses the current development upload contract without Bearer. [Development OpenAPI](published/http-api/plc-facts-v2/openapi-acquisition-dev.json) |
-| [PLC facts v2](published/http-api/plc-facts-v2/README.md) | ARCH-BE-012 r4 source implementation and isolated verification in progress. |
-| [PLC facts provider](published/http-api/plc-facts-v1/README.md) | BE-009 source and isolated MySQL A+B QA passed; Owner final/provider-ready and real adoption pending. |
-| [Typed business provider](published/http-api/business-integration-v1/README.md) | BE-010 r2 eight operations and isolated A+B QA passed; real schema/time adoption and final acceptance pending. |
-| [Retirement specification](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md) | Current equipment, process and meter observations use v2. The old device/process writes and v1 replay are retired. Published history is preserved. |
+| [PLC facts v2](published/http-api/plc-facts-v2/README.md) | BE-012 r4 passed source and dev functional checks. |
+| [PLC facts provider](published/http-api/plc-facts-v1/README.md) | BE-009 r1 accepted. Routes retired. |
+| [Typed business provider](published/http-api/business-integration-v1/README.md) | BE-010 r2 accepted. Routes retired. |
+| [Retirement specification](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md) | Equipment, process and meter writes now use registered sources. The old device/process writes and v1 replay are retired. Published history is preserved. |
 | [AW demand](demands/automation-world-facts-integration.md) | Proposed document; AW008 document QA2 passed, Owner document acceptance pending. Provider evidence is separate. |
 | Old CA authorization | Original demand/provider/preflight records remain historical inputs, not proof of new CA field readiness. |
 

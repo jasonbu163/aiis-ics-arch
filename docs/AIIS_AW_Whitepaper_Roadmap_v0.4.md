@@ -1,4 +1,6 @@
 # AIIS 工业自动化运行时白皮书与演进路线
+
+> 以下设计保留原阶段的假设和目标。核对现行工程、合同与操作步骤请查阅 [AW](../automation-world/README.zh-CN.md) · [HTTP](../contracts/README.zh-CN.md) · [DAA](../automation-world/data-acquisition-agent/USER_GUIDE.zh-CN.md) · [DS](../automation-world/device-simulator/USER_GUIDE.zh-CN.md) · [SMA](../automation-world/semantic-mapping-agent/USER_GUIDE.zh-CN.md)。
 ## 从冻结参考工程到独立采集、映射与控制执行
 
 **文档版本：v0.4 · AW 范围收敛版**  

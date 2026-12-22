@@ -1,0 +1,68 @@
+{
+  "title": "Auxiliary Management",
+  "shift": {
+    "title": "Team Management"
+  },
+  "stop": {
+    "title": "Stop Performance",
+    "subTitle": "Stop Performance Record (Duration > 2 min)",
+    "search": {
+      "dateRange": "Date Range",
+      "shift": "Shift",
+      "startPlaceholder": "Start Date",
+      "endPlaceholder": "End Date",
+      "rangeSeparator": "To",
+      "shiftPlaceholder": "Select Shift"
+    },
+    "table": {
+      "startTime": "Start Time",
+      "endTime": "End Time",
+      "duration": "Duration",
+      "shift": "Shift",
+      "operator": "Operator",
+      "stopType": "Stop Type",
+      "reason": "Reason",
+      "toBeAdded": "To be added"
+    },
+    "dialog": {
+      "addTitle": "Add Stop Record",
+      "editTitle": "Edit Stop Record",
+      "startTime": "Start Time",
+      "endTime": "End Time",
+      "shift": "Shift",
+      "operator": "Operator",
+      "stopType": "Stop Type",
+      "reason": "Reason",
+      "placeholder": {
+        "startTime": "Select start time",
+        "endTime": "Select end time",
+        "shift": "Select shift",
+        "operator": "Enter operator",
+        "stopType": "Select stop type",
+        "reason": "Enter reason"
+      },
+      "rules": {
+        "startTime": "Please select start time",
+        "shift": "Please select shift",
+        "operator": "Please enter operator"
+      }
+    },
+    "types": {
+      "fault": "Equipment Fault",
+      "roll": "Roll Change",
+      "material": "Material Shortage",
+      "planned": "Planned Stop",
+      "quality": "Quality Issue",
+      "other": "Other"
+    },
+    "messages": {
+      "confirmDelete": "Are you sure you want to delete this record?",
+      "deleteSuccess": "Deleted successfully",
+      "deleteError": "Delete failed",
+      "updateSuccess": "Updated successfully",
+      "createSuccess": "Created successfully",
+      "loadError": "Failed to load data",
+      "actionError": "Operation failed"
+    }
+  }
+}

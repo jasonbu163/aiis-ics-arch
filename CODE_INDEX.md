@@ -11,7 +11,7 @@ source topology or important entrypoints change.
 - `automation-world/field-flow-studio/` — Tauri workflow editor, versioning, selected-node tests and JSON exchange, with legacy CA compatibility entries.
 - `automation-world/field-flow-{rust,python,csharp}/` — independent runtime projects. [C++](automation-world/field-flow-cpp/README.md) is planned.
 - [PW deployment](platform-world/deployment/README.md) — host-source development and three Compose modes.
-- [PW TypeScript frontend placeholder](platform-world/frontend-typescript/README.md) — documentation only.
+- [PW TypeScript frontend](platform-world/frontend-typescript/CODE_INDEX.md) — Vue application, typed registry, module APIs and standalone build.
 - [AI World](ai-world/README.md) — planning documentation only.
 - `contracts/` — root Core hub for cross-runtime public contracts; source truth remains in code.
 - `docs/` — root-PLAN-owned durable cross-repository and process documentation, indexed by a bilingual README pair.
@@ -27,8 +27,8 @@ source topology or important entrypoints change.
 - `platform-world/backend-python/app/module_registry.py` — manifest-based module discovery and router/model registration.
 - `platform-world/backend-python/app/router.py` — explicit Core/user/control-agent route boundary.
 - `platform-world/backend-python/app/energy/manifest.py` — unique price owner and independent read/manage permissions.
-- `platform-world/backend-python/app/energy/api/energy_price.py` — current/date-filtered history/hourly upsert HTTP APIs.
-- `platform-world/backend-python/app/energy/models/energy_price.py` / `schemas/energy_price.py` — constrained snapshot persistence and local JSON number contract.
+- `platform-world/backend-python/app/energy/api/energy_pricing.py` — current prices, hourly history and writes through private and integration routers mounted by `platform-world/backend-python/app/energy/api/routes.py`.
+- `platform-world/backend-python/app/energy/models/energy_pricing.py` / `schemas/energy_price.py` — EnergyPriceItem, EnergyPriceHourMeta and EnergyPriceItemHour persistence and local JSON number contract.
 - `platform-world/backend-python/app/energy/crud/async_energy_price.py` — transactional dynamic item-hour queries and writes.
 - `platform-world/backend-python/alembic/versions/20261013_1200_a6c8e0f2b4d6_add_public_energy_prices.py` — one-table successor to the unchanged Core root.
 - `platform-world/backend-python/tests/test_energy_price_api.py` / `test_energy_price_service.py` / `test_energy_price_migration.py` — no-DB HTTP, transaction, SQL and metadata checks.
@@ -204,7 +204,7 @@ documentation initialization in this repository.
 
 ## ARCH-BE-004 hourly price entries
 
-- `platform-world/backend-python/app/energy/models/energy_price_hour.py` — UTC observedAt/hourStart hourly snapshots with a unique hour key.
+- `platform-world/backend-python/app/energy/models/energy_pricing.py` — EnergyPriceHourMeta and EnergyPriceItemHour replace the legacy hourly snapshot model.
 - `platform-world/backend-python/alembic/versions/20261013_1600_b8d0f2a4c6e8_add_energy_price_hours.py` — explicit hours-table successor; preserves the append archive.
 - `platform-world/frontend-javascript/src/app/energy/views/price.vue` — dynamic current cards, Shanghai daily history and partial entry.
 

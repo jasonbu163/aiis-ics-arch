@@ -151,6 +151,8 @@ pub(crate) fn dispatch(
             *engine.catalog_preview.lock().unwrap() = None;
             Ok(json!({}))
         }
+        "daa_preview_db_points" => value(engine.preview_db_points(parse(request)?)?),
+        "daa_confirm_db_points" => value(engine.confirm_db_points(parse(request)?)?),
         "daa_preview_offsets" => {
             let r: Offsets = parse(request)?;
             value(engine.offsets_at(r.db_id, r.expected_etag)?)
@@ -392,6 +394,20 @@ pub(crate) async fn daa_cancel_catalog(
     request: Value,
 ) -> IpcResult {
     invoke(state, "daa_cancel_catalog", request).await
+}
+#[tauri::command]
+pub(crate) async fn daa_preview_db_points(
+    state: tauri::State<'_, LocalState>,
+    request: Value,
+) -> IpcResult {
+    invoke(state, "daa_preview_db_points", request).await
+}
+#[tauri::command]
+pub(crate) async fn daa_confirm_db_points(
+    state: tauri::State<'_, LocalState>,
+    request: Value,
+) -> IpcResult {
+    invoke(state, "daa_confirm_db_points", request).await
 }
 #[tauri::command]
 pub(crate) async fn daa_preview_offsets(

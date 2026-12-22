@@ -7,19 +7,23 @@
 -->
 # 契约中枢计划
 
+默认 v2 每份样本最多 512 点。显式选用[整 DB 上报 v3](published/http-api/plc-facts-v3/README.zh-CN.md)时，每份样本含 1–1024 点，含空白的 UTF-8 请求原文最多 1,048,576 字节。
+
 [English Version](PLAN.md)
 
 本计划跟踪项目级契约中枢的落地。
 
-## 当前证据 — 2026-11-05
+## 证据复核截点 · 2026-12-22
+
+2026-11-05 是 BE-009 r1 与 BE-010 r2 的终验日期。下表也包含此后登记写入和接口退役的变化。
 
 | 合同线索 | 实际范围与下一gate |
 | --- | --- |
 | [ARCH-ACQ-003 r2](../plans/ARCH-ACQ-003-acquisition-data-optional-filters/spec.md) | 2026-11-11 `owner_accepted`。DAA-010 使用当前开发阶段免 Bearer 的上报合同。 [开发 OpenAPI](published/http-api/plc-facts-v2/openapi-acquisition-dev.json) |
-| [PLC facts v2](published/http-api/plc-facts-v2/README.zh-CN.md) | ARCH-BE-012 r4 源码实施与隔离验证进行中。 |
-| [PLC事实provider](published/http-api/plc-facts-v1/README.zh-CN.md) | BE-009源码及隔离MySQL A+B QA通过，Owner终验/provider-ready及真实采用待定。 |
-| [typed业务provider](published/http-api/business-integration-v1/README.zh-CN.md) | BE-010 r2八路及隔离A+B QA通过，真实schema/时间采用及终验待定。 |
-| [清退规格](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md) | 当前设备／过程和表计使用 v2；设备／过程旧写入和 v1 重放退出。历史合同保留。 |
+| [PLC facts v2](published/http-api/plc-facts-v2/README.zh-CN.md) | BE-012 r4 源码验证与 dev 功能检查通过。 |
+| [PLC事实provider](published/http-api/plc-facts-v1/README.zh-CN.md) | BE-009 r1 已终验，入口已退役。 |
+| [typed业务provider](published/http-api/business-integration-v1/README.zh-CN.md) | BE-010 r2 已终验，入口已退役。 |
+| [清退规格](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md) | 当前设备、过程和表计改用登记来源写入；设备／过程旧写入和 v1 重放退出。历史合同保留。 |
 | [AW需求](demands/automation-world-facts-integration.zh-CN.md) | 文档仍proposed；AW008文档QA2通过、Owner文档终验待定，provider证据独立。 |
 | 旧CA授权 | 原需求/provider/前置gate保留为历史输入，不证明新CA现场就绪。 |
 

@@ -1,5 +1,7 @@
 # 项目文档
 
+阅读历史设计时，请对照现行工程与操作手册。[AW](../automation-world/README.zh-CN.md) · [HTTP](../contracts/README.zh-CN.md) · [DAA](../automation-world/data-acquisition-agent/USER_GUIDE.zh-CN.md) · [DS](../automation-world/device-simulator/USER_GUIDE.zh-CN.md) · [SMA](../automation-world/semantic-mapping-agent/USER_GUIDE.zh-CN.md)
+
 [English](README.md)
 
 `docs/` 仅作为跨仓库与流程类长期文档的 README 结构支撑。其生命周期和状态由根目录 [PLAN](../PLAN.zh-CN.md) 管理；本目录不建立独立 PLAN 或任务登记表。

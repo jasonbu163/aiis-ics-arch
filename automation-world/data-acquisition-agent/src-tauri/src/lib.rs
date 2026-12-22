@@ -128,6 +128,8 @@ pub fn run() {
             commands::catalog_export::daa_catalog_export_directory,
             commands::catalog_export::daa_catalog_export_commit,
             commands::catalog_export::daa_catalog_export_cancel,
+            commands::local_acquisition::daa_preview_db_points,
+            commands::local_acquisition::daa_confirm_db_points,
             commands::local_acquisition::daa_preview_offsets,
             commands::local_acquisition::daa_confirm_offsets,
             commands::local_acquisition::daa_activate_configuration,

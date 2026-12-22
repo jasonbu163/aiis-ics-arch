@@ -14,7 +14,24 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder builder;
+try { builder = WebApplication.CreateBuilder(args); }
+catch (Exception error) when (error is InvalidDataException or FormatException or IOException or UnauthorizedAccessException)
+{
+    // 原生 JSON 和 User Secrets 解析可能早于宿主、日志和环境就绪。
+    BackendLogging.InvalidBootstrap();
+    return 1;
+}
+string databaseSource;
+try
+{
+    databaseSource = StartupConfiguration.Apply(builder);
+}
+catch (ConfigurationFailure error)
+{
+    BackendLogging.Invalid(builder, error);
+    return 1;
+}
 builder.Services.AddBackendOptions(builder.Configuration);
 builder.Host.UseSerilog((context, _, logger) => BackendLogging.Configure(logger, context.Configuration["LoggingOptions:Directory"] ?? "logs", context.HostingEnvironment.IsDevelopment()));
 builder.Services.AddDbContext<PlanDbContext>((sp, options) =>
@@ -27,12 +44,12 @@ builder.Services.AddScoped<PlanService>();
 builder.Services.AddFastEndpoints();
 builder.Services.OpenApiDocument(options => { options.DocumentName = "v1"; options.Title = "AIIS Plan learning slice"; options.Version = "v1"; options.EnableJWTBearerAuth = false; options.ConfigureOpenApi = PlanOpenApi.Configure; });
 var app = builder.Build();
+// 缺项时直接指定服务器回环地址，避免 HTTP_PORTS 回退为通配监听。
+if (app.Configuration["Urls"] is null) app.Urls.Add("http://127.0.0.1:18108");
 // 在端点实例化之前触发既有 Options 校验，避免输出驱动异常或堆栈。
 if (StartupConfiguration.InvalidKey(app) is { } key)
 {
-    app.Logger.LogError("{event} {errorKey} {configurationKey} {environment} {source}",
-        "configuration_invalid", "database_configuration_invalid", key,
-        app.Environment.EnvironmentName, app.Environment.IsDevelopment() ? "UserSecrets" : "EnvironmentVariables");
+    BackendLogging.Invalid(builder, new ConfigurationFailure("database_configuration_invalid", key, databaseSource));
     await app.DisposeAsync();
     return 1;
 }
@@ -65,9 +82,14 @@ app.UseFastEndpoints(options =>
 });
 app.MapGet("/health", () => Results.Ok(new { status = "alive" })).WithName("GetServiceHealth").WithTags("Service");
 app.MapOpenApi("/openapi/{documentName}.json");
-app.Lifetime.ApplicationStarted.Register(() => app.Logger.LogInformation("{event}", "backend_started"));
+app.Lifetime.ApplicationStarted.Register(() => BackendLogging.Started(app, databaseSource));
 app.Lifetime.ApplicationStopped.Register(() => app.Logger.LogInformation("{event}", "backend_stopped"));
-await app.RunAsync();
+try { await app.RunAsync(); }
+catch (IOException)
+{
+    BackendLogging.Invalid(builder, new ConfigurationFailure("binding_failed", "Urls", "Listener"));
+    return 1;
+}
 return 0;
 
 public partial class Program { }

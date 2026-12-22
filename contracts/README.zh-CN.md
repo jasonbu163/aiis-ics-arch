@@ -7,6 +7,8 @@
 -->
 # 契约中枢
 
+[接口索引](pw-api-index.zh-CN.md)以 `02791c4` 的 Python 238 项操作为基线，加入 v3 探测和上报后工作树共 240 项。已验收 BE-015 r2 命名与权限、BE-016 r1 机器接口退役及 BE-018 r1 双语文档。观测和能耗退役五个公开机器操作及一个隐藏 POST。启用的登记来源可免 Token 调用 `GET /api/v1/integration/observations/metric-definitions` 和 `GET /api/v1/integration/energy/consumption/metric-definitions`。
+
 [English Version](README.md)
 
 [HTTP 规范](pw-api-standard.zh-CN.md) · [操作索引](pw-api-index.zh-CN.md) · [接入指南](pw-api-integration-guide.zh-CN.md)
@@ -66,14 +68,14 @@
 
 PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读取。合同包含字段用途、请求和回执 JSON，以及 Swagger 手工测试步骤。 [PLC 事实 v2](published/http-api/plc-facts-v2/README.zh-CN.md) · [手工测试](published/http-api/plc-facts-v2/README.zh-CN.md#swagger-手工测试) · [开发 OpenAPI](published/http-api/plc-facts-v2/openapi-acquisition-dev-r6.json)
 
-[PLC v3](published/http-api/plc-facts-v3/README.zh-CN.md) 提供只读能力探测与整 DB 上报，最多 1024 点、1048576 字节。
+默认 v2 每份样本最多 512 点。显式选用[整 DB 上报 v3](published/http-api/plc-facts-v3/README.zh-CN.md)时，每份样本含 1–1024 点，含空白的 UTF-8 请求原文最多 1,048,576 字节。
 
 ## PLC事实provider v1
 
-[PLC facts v1](published/http-api/plc-facts-v1/README.zh-CN.md)是已退役匿名 batch/latest/history 源码的历史合同，固定严格Decimal JSON、可靠结果、安全发布游标及有限保留。固定源码合同及获批隔离MySQL A+B验证归[BE-009](../plans/ARCH-BE-009-backend-facts-integration/checklist.md)。Owner终验/provider-ready、实际数据库采用、DAA联调和部署分别保留。
+[PLC facts v1](published/http-api/plc-facts-v1/README.zh-CN.md)是已退役匿名 batch/latest/history 源码的历史合同，固定严格Decimal JSON、可靠结果、安全发布游标及有限保留。固定源码合同及获批隔离MySQL A+B验证归[BE-009](../plans/ARCH-BE-009-backend-facts-integration/checklist.md)。r1 已终验，目标采用另核。
 
 
-[业务集成v1](published/http-api/business-integration-v1/README.zh-CN.md)发布八路typed匿名业务入口、闭合schema、样例和摘要向量。[BE-010 r2](../plans/ARCH-BE-010-anonymous-business-integration/checklist.md)已通过获批隔离A+B验证；Owner终验、真实目标/时间采用及DAA/SMA接线待定，默认仍关闭/未采用。AW需求保留自身proposed状态，不据此声称这些provider不存在。
+[业务集成v1](published/http-api/business-integration-v1/README.zh-CN.md)发布八路typed匿名业务入口、闭合schema、样例和摘要向量。[BE-010 r2](../plans/ARCH-BE-010-anonymous-business-integration/checklist.md)已通过获批隔离A+B验证；r2 已终验，目标采用另核。AW需求保留自身proposed状态，不据此声称这些provider不存在。
 
 八路业务集成合同保留为历史。设备／过程四条旧写入及观测 v1 重放已退出，当前设备、过程和独立表计见下方登记合同。 [清退规格](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
 
@@ -83,7 +85,7 @@ PLC 事实 v2 定义 DAA 和外部程序的原值上报及按 PLC/DB 范围读�
 
 ## 通用任务流程候选合同
 
-[通用任务流程 v1](published/http-api/generic-task-workflow-v1/README.zh-CN.md)保存 ARCH-TASK-001 r1 实际注册的计划/实绩源码合同和 A/B 合成样例。业务集成 v1 的四条历史实绩操作随本候选退出，设备和监控操作保留。部署、独立验证和 Human Owner 终验分别进行。
+[通用任务流程 v1](published/http-api/generic-task-workflow-v1/README.zh-CN.md)保存 ARCH-TASK-001 r1 实际注册的计划/实绩源码合同和 A/B 合成样例。业务集成 v1 的四条历史实绩操作随本候选退出，当时保留的设备和监控操作后来也已退役。部署、独立验证和 Human Owner 终验分别进行。
 
 [通用任务流程 v2 候选](published/http-api/generic-task-workflow-v2/README.zh-CN.md)提供部分更新、当前字段定义、普通计划查询、可选回填和同事务实绩同步。切换前需适配 v1 调用方。候选保留 v1 工件和历史，并列明退役入口及环境采用条件。
 

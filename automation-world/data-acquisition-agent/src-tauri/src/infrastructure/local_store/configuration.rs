@@ -537,7 +537,11 @@ impl Stores {
             }
         }
         tx.commit().map_err(sql_error)?;
-        self.configuration()
+        let saved = self.configuration().map_err(|_| "draft_readback_unknown")?;
+        if saved.draft != *c {
+            return Err("draft_readback_unknown".into());
+        }
+        Ok(saved)
     }
     pub fn revision(&self, id: &str) -> LocalResult<Configuration> {
         let (payload, hash): (String, String) = self

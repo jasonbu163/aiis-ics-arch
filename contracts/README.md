@@ -7,6 +7,8 @@
 -->
 # Contract Hub
 
+The [API index](pw-api-index.md) counts 238 Python operations at `02791c4` and 240 in the working tree including v3 probing and ingestion. The Owner accepted BE-015 r2 naming and permissions, BE-016 r1 machine API retirement and BE-018 r1 bilingual documentation. Five public machine operations and one hidden POST retired. Enabled registered sources can discover metrics without tokens via `GET /api/v1/integration/observations/metric-definitions` and `GET /api/v1/integration/energy/consumption/metric-definitions`.
+
 [中文版本](README.zh-CN.md)
 
 [HTTP conventions](pw-api-standard.md) · [Operation index](pw-api-index.md) · [Integration guide](pw-api-integration-guide.md)
@@ -66,14 +68,14 @@ Each contract should use one of these statuses:
 
 PLC facts v2 defines the raw sample intake for DAA and external producers and the PLC/DB-scoped acquisition reads. The contract explains required fields and includes a Swagger workflow with request and receipt JSON. [PLC facts v2](published/http-api/plc-facts-v2/README.md) · [Manual test](published/http-api/plc-facts-v2/README.md#manual-test-in-swagger) · [Development OpenAPI](published/http-api/plc-facts-v2/openapi-acquisition-dev-r6.json)
 
-[PLC v3](published/http-api/plc-facts-v3/README.md) provides a read-only capability probe and full DB upload for up to 1024 points and 1048576 bytes.
+Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.
 
 ## PLC facts provider v1
 
-[PLC facts v1](published/http-api/plc-facts-v1/README.md) is a historical contract for the retired anonymous batch/latest/history source; it fixes strict Decimal JSON, durable outcomes, publication cursors and finite retention. The fixed source contract and approved isolated MySQL A+B verification are recorded in [BE-009](../plans/ARCH-BE-009-backend-facts-integration/checklist.md). Owner acceptance/provider-ready, actual database adoption, DAA integration and deployment remain separate.
+[PLC facts v1](published/http-api/plc-facts-v1/README.md) is a historical contract for the retired anonymous batch/latest/history source; it fixes strict Decimal JSON, durable outcomes, publication cursors and finite retention. The fixed source contract and approved isolated MySQL A+B verification are recorded in [BE-009](../plans/ARCH-BE-009-backend-facts-integration/checklist.md). The Owner accepted r1. Check target adoption separately.
 
 
-[Business integration v1](published/http-api/business-integration-v1/README.md) publishes the eight typed anonymous business operations, closed schemas, examples and digest vectors. [BE-010 r2](../plans/ARCH-BE-010-anonymous-business-integration/checklist.md) passed approved isolated A+B verification; Owner acceptance, real target/time adoption and DAA/SMA wiring remain pending. Defaults stay closed/unadopted. The AW demand remains proposed as its own document status; it is not a claim that these providers do not exist.
+[Business integration v1](published/http-api/business-integration-v1/README.md) publishes the eight typed anonymous business operations, closed schemas, examples and digest vectors. [BE-010 r2](../plans/ARCH-BE-010-anonymous-business-integration/checklist.md) passed approved isolated A+B verification; the Owner accepted r2. Verify target adoption separately. The AW demand remains proposed as its own document status; it is not a claim that these providers do not exist.
 
 The eight-operation business integration contract is historical. The four old device/process writes and observation v1 replay are retired. Use the registered observation and energy contracts below. [Retirement specification](../plans/ARCH-OBS-002-legacy-observation-retirement/spec.md)
 
@@ -83,7 +85,7 @@ The eight-operation business integration contract is historical. The four old de
 
 ## Generic task workflow candidate
 
-[Generic task workflow v1](published/http-api/generic-task-workflow-v1/README.md) contains the registered Plan/Performance source contract and synthetic A/B examples for ARCH-TASK-001 r1. The four historical performance operations in business integration v1 retire with this candidate; equipment and monitor operations remain. Deployment, verification and Owner acceptance are separate.
+[Generic task workflow v1](published/http-api/generic-task-workflow-v1/README.md) contains the registered Plan/Performance source contract and synthetic A/B examples for ARCH-TASK-001 r1. The four historical performance operations in business integration v1 retire with this candidate; the equipment and monitor operations retained at that stage have since retired. Deployment, verification and Owner acceptance are separate.
 
 [Generic task workflow v2 candidate](published/http-api/generic-task-workflow-v2/README.md) adds partial updates, current field definitions, ordinary plan GET, optional backfill and atomic performance feedback. Switching requires updating v1 callers. The candidate preserves v1 artifacts and documents the retired paths and target-adoption gates.
 

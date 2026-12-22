@@ -1,5 +1,11 @@
 # 后端计划
 
+已验收结构化质量结果、手工新增与旧检验退役（ARCH-QUALITY-001/002），以及动态单价、按任务汇总用量和沿用原路径的分组优先表计上报（ARCH-ENERGY-001–010）。外部单价接口（ARCH-ENERGY-011 r1）已完成本机 dev 写入、读回和页面核对并获验收。 [PLAN](../../PLAN.zh-CN.md)
+
+[接口索引](../../contracts/pw-api-index.zh-CN.md)以 `02791c4` 的 Python 238 项操作为基线，加入 v3 探测和上报后工作树共 240 项。已验收 BE-015 r2 命名与权限、BE-016 r1 机器接口退役及 BE-018 r1 双语文档。观测和能耗退役五个公开机器操作及一个隐藏 POST。启用的登记来源可免 Token 调用 `GET /api/v1/integration/observations/metric-definitions` 和 `GET /api/v1/integration/energy/consumption/metric-definitions`。
+
+默认 v2 每份样本最多 512 点。显式选用[整 DB 上报 v3](../../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)时，每份样本含 1–1024 点，含空白的 UTF-8 请求原文最多 1,048,576 字节。
+
 English version: [PLAN.md](PLAN.md)
 
 ## 当前基线
@@ -22,9 +28,9 @@ English version: [PLAN.md](PLAN.md)
 - [ARCH-BE-002 r3](../../plans/ARCH-BE-002-energy-price-api/spec.md)：`owner_accepted`；在本仓库新增可复用 auxiliary 价格切片、三个 API 与后继迁移；独立 QA 通过，Human Owner 已于 2026-10-13 验收 r3，真实数据库/运行验证另行授权。
 - [ARCH-BE-003 r3](../../plans/ARCH-BE-003-mapping-service-api-pilot/spec.md)：`qa_passed`; r3 A/B 独立通过：当前源码 483 通过/30 未选及编译通过，两轮 MySQL 各三场景全部通过；F-001/B-001 关闭，专用资源和测试口令已清理，待 Human Owner 最终验收.
 
-- Core 模块：user、system、control_agent、schema_maintenance、monitor、aiis_demo。
+- Core 模块：user、system、control_agent、schema_maintenance、equipment_observation、aiis_demo。
 - 普通模块通过 manifest opt-in；安全/运行时边界模块保持显式挂载。
-- monitor Core 提供采集器状态。旧 raw/latest 快照表及对应 Core 查询已清退。
+- 旧采集器状态接口已退役。设备、过程与表计查询由 equipment_observation 提供。旧 raw/latest 快照表及对应 Core 查询已清退。
 - `ARCH-MIG-001 r1` 已替换为仅含十四张 Core 表的单一 `d4e6f8a0b2c4` root；operation/metadata parity、
   downgrade 与 single-head 证据已通过 fresh-context Verification，并获得 Human Owner 最终验收。
 - `ARCH-DOCKER-001 r1` 空 volume runtime 证明已获 Human Owner 接受。`ARCH-001 r3` Development 已恢复
@@ -32,6 +38,6 @@ English version: [PLAN.md](PLAN.md)
 
 详细工作记录归根目录架构任务三文件和单独获批的 backend 任务；本索引不承载项目业务 backlog。
 
-API-only `plc_facts` owner 写入 v2 样本，通过样本历史和逐点最新值两张表提供授权查询。历史迁移链包含 BE-009 `0a2c4e6f8b10` → BE-010 `1b3d5f7a9c20`。BE-010 拥有四张业务集成表及有限时间兼容。Human Owner 于 2026-11-05 验收 BE-009、BE-010 两项获批源码与隔离 A+B 交付。两项的实际目标采用及 DAA/SMA 联调仍单独处理。
+API-only `plc_facts` owner 写入 v2 和 v3 样本，通过样本历史和逐点最新值两张表提供授权查询。历史迁移链包含 BE-009 `0a2c4e6f8b10` → BE-010 `1b3d5f7a9c20`。BE-010 拥有四张业务集成表及有限时间兼容。Human Owner 于 2026-11-05 验收 BE-009、BE-010 两项获批源码与隔离 A+B 交付。两项的实际目标采用及 DAA/SMA 联调仍单独处理。
 
 在办任务汇总见 [PW PLAN](../PLAN.zh-CN.md).

@@ -1,5 +1,7 @@
 # Automation World
 
+FFS 负责流程编辑，Field Flow 各运行时独立执行。旧 CA 直库入口仅供兼容参考。FF-007 导出、Rust S7 执行和回导联验仍是草案。 [FF-007](plans/FF-007-ffs-s7-flow-roundtrip/spec.md)
+
 [English](README.md) · [工程文档](docs/README.zh-CN.md) · [AW 计划](PLAN.zh-CN.md)
 
 Automation World（AW）负责现场采集、设备模拟、HTTP 语义映射以及流程设计与执行。

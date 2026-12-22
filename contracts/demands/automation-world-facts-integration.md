@@ -9,11 +9,13 @@ Owner Task: ARCH-AW-008 r1
 
 [中文](automation-world-facts-integration.zh-CN.md)
 
+> “Current” in section 1 and the temperature examples refers to ARCH-AW-008 r1. For active routes see the [PW API](../pw-api-index.md) · [AW](../../automation-world/README.md)
+
 ## 1. Authority, current baseline and responsibilities
 
 This demand implements the approved document scope of [ARCH-AW-008 r1](../../plans/ARCH-AW-008-stage-c-facts-contract/spec.md). `proposed` describes a consumer demand, not a Backend provider commitment, implementation or verification. A separately approved Backend specification must freeze the executable schema, parameters and algorithms, aligning its published contract with Pydantic/OpenAPI and Model/Alembic. This Markdown is not an executable schema and authorizes no software, database, device or live integration operation.
 
-[DAA Stage B](../../automation-world/data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2) is accepted within the controlled DS scope. DAA currently persists locally; fact upload is not connected. Backend has [raw/latest models](../../backend/app/monitor/models/monitor.py) and an [authenticated latest GET](../../backend/app/monitor/api/realtime.py), which do not establish the new receiver or safe cursor. The old CA direct writer is a frozen compatibility reference. SMA keeps its TSS-derived, Backend-held configuration baseline; this demand does not require immediate SQLite migration.
+[DAA Stage B](../../automation-world/data-acquisition-agent/plans/DAA-007-ds-joint-validation-and-time-contract/checklist.md#owner-acceptance-r2) is accepted within the controlled DS scope. DAA currently persists locally; fact upload is not connected. Backend has raw/latest models (`../../backend/app/monitor/models/monitor.py`, [retirement record](../../plans/ARCH-ACQ-002-legacy-projection-retirement/tasks.md)) and an authenticated latest GET (`../../backend/app/monitor/api/realtime.py`, [retirement record](../../plans/ARCH-ACQ-002-legacy-projection-retirement/tasks.md)), which do not establish the new receiver or safe cursor. The old CA direct writer is a frozen compatibility reference. SMA keeps its TSS-derived, Backend-held configuration baseline; this demand does not require immediate SQLite migration.
 
 ```text
 DS/PLC -> DAA complete local commit -> anonymous facts API -> raw/latest
@@ -40,7 +42,7 @@ DAA fact acknowledgement and SMA business acknowledgement are separate durable b
 
 All paths are candidates, not callable implemented endpoints. Authentication is a route property; User-Agent, a self-claimed DAA/SMA identity or a frontend origin must not bypass an existing guard. Do not add an implicit allowlist, token or identity platform as a prerequisite. Anonymous input still undergoes version, required-field, type, size, time, idempotency, order and retention checks. It is not a table-name/arbitrary-column SQL writer; maintenance, accounts, DDL and device control are excluded.
 
-instanceId, producerId, plcId and sourceGeneration are client declarations, not authenticated identity or device ownership. A reachable client can impersonate a declaration: this is the explicit current-stage tradeoff. Source eligibility and handover are protocol/configuration constraints, not an authentication guarantee. The existing [temperature POST](../../backend/app/equipment/api/temperature_samples.py), its full schema and [actor-scoped idempotency](../../backend/app/equipment/services/async_temperature_sample.py) require a separate module adaptation; never invent an admin/user actor to reuse them.
+instanceId, producerId, plcId and sourceGeneration are client declarations, not authenticated identity or device ownership. A reachable client can impersonate a declaration: this is the explicit current-stage tradeoff. Source eligibility and handover are protocol/configuration constraints, not an authentication guarantee. The existing temperature POST (`../../backend/app/equipment/api/temperature_samples.py`, [retirement record](../../plans/ARCH-OBS-002-legacy-observation-retirement/tasks.md)), its full schema and actor-scoped idempotency (`../../backend/app/equipment/services/async_temperature_sample.py`, [retirement record](../../plans/ARCH-OBS-002-legacy-observation-retirement/tasks.md)) require a separate module adaptation; never invent an admin/user actor to reuse them.
 
 <a id="identity"></a>
 ## 3. Identity, types and lossless local-v2 compatibility
@@ -54,7 +56,7 @@ instanceId, producerId, plcId and sourceGeneration are client declarations, not 
 | sourceGeneration + sourceSeq | Durable order within one effective generation of one PLC; examples use decimal strings without precision loss; never compare across PLCs |
 | configRevision / definition signature | Interpretation at observation time; opaque strings do not establish order and rollback does not rewrite history |
 
-Preserve points dictionary keys byte-for-byte. The current [common serializer](../../backend/common/response.py) recursively converts keys, so the future adapter must distinguish field names from data identities. Managed points retain existing ASCII technical naming and sourcePath retains original paths/Chinese text. Unconverted legacy names and historical definitions travel losslessly; do not rename them for upload or execute names as Rust identifiers, SQL identifiers or scripts.
+Preserve points dictionary keys byte-for-byte. The current [common serializer](../../platform-world/backend-python/common/response.py) recursively converts keys, so the future adapter must distinguish field names from data identities. Managed points retain existing ASCII technical naming and sourcePath retains original paths/Chinese text. Unconverted legacy names and historical definitions travel losslessly; do not rename them for upload or execute names as Rust identifiers, SQL identifiers or scripts.
 
 Values retain JSON number/boolean types. Bad-quality results retain definition, original time, missing value and reason; do not replace them with zero/old success or omit expected failures. The provider must freeze the PLC-to-JSON type, range, non-finite float, integer precision and null matrix. The concise definition in these examples is not the entire current Point structure and permits no loss of other original definition fields.
 

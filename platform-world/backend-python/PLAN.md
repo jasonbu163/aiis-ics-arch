@@ -1,5 +1,11 @@
 # Backend Plan
 
+Owner acceptance covers structured quality results and manual entry with legacy inspection retirement (ARCH-QUALITY-001/002), dynamic pricing, task usage and group-first meter ingestion on the original path (ARCH-ENERGY-001–010). The Owner also accepted the external pricing API after local dev write, readback and UI checks (ARCH-ENERGY-011 r1). [PLAN](../../PLAN.md)
+
+The [API index](../../contracts/pw-api-index.md) counts 238 Python operations at `02791c4` and 240 in the working tree including v3 probing and ingestion. The Owner accepted BE-015 r2 naming and permissions, BE-016 r1 machine API retirement and BE-018 r1 bilingual documentation. Five public machine operations and one hidden POST retired. Enabled registered sources can discover metrics without tokens via `GET /api/v1/integration/observations/metric-definitions` and `GET /api/v1/integration/energy/consumption/metric-definitions`.
+
+Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](../../contracts/published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.
+
 Chinese version: [PLAN.zh-CN.md](PLAN.zh-CN.md)
 
 ## Current baseline
@@ -22,9 +28,9 @@ Chinese version: [PLAN.zh-CN.md](PLAN.zh-CN.md)
 - [ARCH-BE-002 r3](../../plans/ARCH-BE-002-energy-price-api/spec.md): `owner_accepted`; reusable auxiliary energy-price slice in this repository, three APIs and a successor migration; Independent QA passed; Human Owner accepted r3 on 2026-10-13, real database/runtime validation deferred.
 - [ARCH-BE-003 r3](../../plans/ARCH-BE-003-mapping-service-api-pilot/spec.md): `qa_passed`; r3 A/B independently passed: current source 483 passed/30 deselected and compileall; all three MySQL scenarios in both rounds passed; F-001/B-001 closed, dedicated resources and test secrets cleaned; Human Owner final acceptance pending.
 
-- Core modules: user, system, control_agent, schema_maintenance, monitor and aiis_demo.
+- Core modules: user, system, control_agent, schema_maintenance, equipment_observation and aiis_demo.
 - Module route discovery is manifest opt-in; security/runtime boundary modules remain explicit.
-- Monitor Core exposes collector status. The old raw/latest snapshot tables and their Core query are retired.
+- Collector status has retired. The equipment_observation module serves device, process and meter reads. The old raw/latest snapshot tables and their Core query are retired.
 - `ARCH-MIG-001 r1` now has a single `d4e6f8a0b2c4` Core root for fourteen tables; the operation/metadata parity,
   downgrade and single-head evidence passed fresh-context Verification and received Human Owner final acceptance.
 - `ARCH-DOCKER-001 r1` empty-volume runtime proof is owner-accepted. `ARCH-001 r3` Development restored the
@@ -33,6 +39,6 @@ Chinese version: [PLAN.zh-CN.md](PLAN.zh-CN.md)
 
 Detailed work records live in the root architecture task bundle and in any separately approved backend task. This index does not carry project business backlog.
 
-The API-only `plc_facts` owner writes v2 samples and serves scoped queries from the history and latest-point tables. The historical migration order includes BE-009 `0a2c4e6f8b10` → BE-010 `1b3d5f7a9c20`. BE-010 owns four business-integration tables and bounded time compatibility. Human Owner accepted the approved BE-009 and BE-010 source and isolated A+B delivery scopes on 2026-11-05. Their target adoption and DAA/SMA integration remain separate.
+The API-only `plc_facts` owner writes v2 and v3 samples and serves scoped queries from the history and latest-point tables. The historical migration order includes BE-009 `0a2c4e6f8b10` → BE-010 `1b3d5f7a9c20`. BE-010 owns four business-integration tables and bounded time compatibility. Human Owner accepted the approved BE-009 and BE-010 source and isolated A+B delivery scopes on 2026-11-05. Their target adoption and DAA/SMA integration remain separate.
 
 The current platform task index is in the [PW PLAN](../PLAN.md).

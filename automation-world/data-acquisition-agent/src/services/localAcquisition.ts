@@ -257,6 +257,13 @@ export interface ImportPreview {
     readiness: Issue[]; deltas: DbDelta[]; canConfirm: boolean; unchanged: boolean; previewToken: string | null; inputDigest: string; etag: string;
     issues: Issue[];
 }
+export interface DbReview {
+    token: string | null;
+    dbLength: number;
+    issues: Issue[];
+    rows: Array<{ pointId: string; offset: number | null; bit: number | null; confirmAddress: boolean;
+        proposedName: string | null; proposedMode: NameMode | null }>;
+}
 export interface Offset {
     pointId: string;
     old: Address | null;
@@ -289,7 +296,7 @@ export function localCall<T>(command: string, request: unknown = {}): Promise<T>
         const error = new LocalCommandError(body?.errorCode ?? String(reason));
         error.currentEtag = body?.currentEtag;
         error.currentActiveRevision = body?.currentActiveRevision;
-        error.commitUnknown = !body?.errorCode;
+        error.commitUnknown = !body?.errorCode || body.errorCode === 'draft_readback_unknown';
         error.row = body?.row;
         error.requiredLength = body?.requiredLength;
         error.conflictRow = body?.conflictRow;

@@ -1,5 +1,7 @@
 # Automation World 运行原理与详细设计
 
+> 以下设计保留原阶段的假设和目标。核对现行工程、合同与操作步骤请查阅 [AW](../automation-world/README.zh-CN.md) · [HTTP](../contracts/README.zh-CN.md) · [DAA](../automation-world/data-acquisition-agent/USER_GUIDE.zh-CN.md) · [DS](../automation-world/device-simulator/USER_GUIDE.zh-CN.md) · [SMA](../automation-world/semantic-mapping-agent/USER_GUIDE.zh-CN.md)。
+
 **现行工程概览更新于 2026-12-02。原运行设计归 ARCH-AW-002 r2/r3，事实合同修订归 ARCH-AW-008 r1。**
 **效力：设计依据与合同草案；未实施能力、依赖与现场操作仍需精确任务批准。**
 

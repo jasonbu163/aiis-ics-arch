@@ -10,6 +10,7 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 
 ## Configuration
 
+- [Configuration/ConfigurationSources.cs](Configuration/ConfigurationSources.cs) — 原生来源识别、环境与回环地址校验。
 - [Configuration/StartupConfiguration.cs](Configuration/StartupConfiguration.cs) — 定位已知配置错误，不回显原值。
 
 - [Configuration/BackendOptions.cs](Configuration/BackendOptions.cs) — typed 配置只从显式配置源读取；连接错误不包含原始字符串。
@@ -52,6 +53,7 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 
 ## tests
 
+- [tests/AIIS.Backend.Tests/Configuration/StartupAddressTests.cs](tests/AIIS.Backend.Tests/Configuration/StartupAddressTests.cs) — 回环监听与地址校验。
 - [tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj](tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj) — MSTest HTTP/MySQL tests.
 - [tests/AIIS.Backend.Tests/Contracts/HttpTests.cs](tests/AIIS.Backend.Tests/Contracts/HttpTests.cs) — 真实路由宿主的无库输入失败、模块开关与 OpenAPI 测试。
 - [tests/AIIS.Backend.Tests/Contracts/SwaggerUiTests.cs](tests/AIIS.Backend.Tests/Contracts/SwaggerUiTests.cs) — 双入口、匿名操作、请求示例与分页错误测试。
@@ -81,3 +83,18 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 - [packages.lock.json](packages.lock.json) — Exact resolved dependency graph.
 - [plans/README.md](plans/README.md) — Module documentation / root task index.
 - [plans/README.zh-CN.md](plans/README.zh-CN.md) — Module documentation / root task index.
+
+## Isolated authentication
+
+- [app/User/ModuleManifest.cs](app/User/ModuleManifest.cs) — 静态注册、Bearer 校验与拒绝响应。
+- [app/User/Contracts.cs](app/User/Contracts.cs) — 用户、存储接口与 HTTP 对象。
+- [app/User/Endpoints.cs](app/User/Endpoints.cs) — 四项 FastEndpoints 与 JSON 校验。
+- [app/User/AuthService.cs](app/User/AuthService.cs) — 口令核验、当前身份、换发与退出。
+- [Common/Auth/UserPermissions.cs](Common/Auth/UserPermissions.cs) — user 域两种权限模式。
+- [Infrastructure/Auth/SessionTokens.cs](Infrastructure/Auth/SessionTokens.cs) — JWT 签发、校验与撤销。
+- [tests/AIIS.Backend.AuthHost/AIIS.Backend.AuthHost.csproj](tests/AIIS.Backend.AuthHost/AIIS.Backend.AuthHost.csproj) — 独立无库宿主。
+- [tests/AIIS.Backend.AuthHost/packages.lock.json](tests/AIIS.Backend.AuthHost/packages.lock.json) — 宿主依赖锁。
+- [tests/AIIS.Backend.AuthHost/Program.cs](tests/AIIS.Backend.AuthHost/Program.cs) — 回环测试入口。
+- [tests/AIIS.Backend.AuthHost/MemoryStores.cs](tests/AIIS.Backend.AuthHost/MemoryStores.cs) — 合成用户和内存撤销记录。
+- [tests/AIIS.Backend.Tests/Auth/SessionTests.cs](tests/AIIS.Backend.Tests/Auth/SessionTests.cs) — 时钟、用户变化与角色规则回归。
+- [tests/scripts/auth-check.mjs](tests/scripts/auth-check.mjs) — 独立 HTTP、正式入口与浏览器验证。

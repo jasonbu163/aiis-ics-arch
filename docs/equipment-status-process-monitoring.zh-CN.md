@@ -251,7 +251,7 @@ SMA 每次发送完整信封，包括版本、写入方、投递事件、映射�
 5. **核对库和页面。** 例如 SMA 实时样本实际值 `812.2`、设定值 `815.0` 会保存为快照 `local_values={"01":812.2,"02":815.0,"03":false}`；同源历史为 `{"07":812.2,"08":815.0}`，分别有回执和 task evidence。设备状态四页复用配置化卡片，当前任务 `000042` 的温控卡显示“加热区 1”、两项名称及数值；名称旁带单位，值区只显示值。温度、传动、清洗三个过程页面复用曲线，按 `taskNo`、设备和时段筛选，同单位纵轴标一次，缺采样间隔断线。每组陈旧判断使用自身阈值和原采集时间。
 6. **查询及管理权限。** 登录用户的设备卡片、设备选项需要 `equipment-observation-read`，历史、曲线和过程选项需要 `monitor-observation-read`，服务端再次限制该角色的设备范围。机器 Bearer 只用于指标发现及写入。管理员从 Web 的 `/equipment/observations/admin` 和 `/monitor/observations/admin` 进入，列表接口分别为 `GET /api/v1/equipment/admin/latest-snapshots` 和 `GET /api/v1/monitor/admin/history-samples`，并可查看详情；实时仅可改备注，历史可改备注和 `abnormal`／`reviewed` 标记，不修改原始值。指标、槽位、卡片和曲线组是全局配置，要求 admin；涉及设备的记录列表、详情和编辑仍校验该 admin 的设备范围。空设备范围可配置全局项目，但记录列表为空。
 
-七张表的职责如下，完整列、索引和约束以 [r8 迁移](../backend/alembic/versions/20261116_1800_8c0e2a4d6f18_add_equipment_observation.py)及[规格 §10.2](../plans/ARCH-OBS-001-configuration-driven-equipment-monitoring/spec.md#r8-dev-integration)为准：
+七张表的职责如下，完整列、索引和约束以 [r8 迁移](../platform-world/backend-python/alembic/versions/20261116_1800_8c0e2a4d6f18_add_equipment_observation.py)及[规格 §10.2](../plans/ARCH-OBS-001-configuration-driven-equipment-monitoring/spec.md#r8-dev-integration)为准：
 
 | 表 | 职责 |
 | --- | --- |

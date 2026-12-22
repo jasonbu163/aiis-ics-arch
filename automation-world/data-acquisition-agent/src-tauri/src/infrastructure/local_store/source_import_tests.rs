@@ -1117,3 +1117,200 @@ fn v2_single_and_split_778_are_equivalent() {
     assert_eq!(one, run(&[("block.db", db), ("types.udt", types)]));
     assert_eq!(one, run(&[("types.udt", types), ("block.db", db)]));
 }
+
+#[test]
+fn db_review_778_atomic_confirm_and_group_reload() {
+    let root = profile("review");
+    let e = engine(&root);
+    let v = e.configuration().unwrap();
+    let mut c = v.draft;
+    c.plcs = vec![plc(1)];
+    let v = e.save(c, v.etag).unwrap();
+    // 每单元 2 + 98 + 96 + 256 B，十单元后跟 20 B 标量和两个 256 B 字符串。
+    let source = r#"TYPE Unit
+STRUCT
+  b : ARRAY[0..2] OF BOOL;
+  i : ARRAY[0..48] OF INT;
+  r : ARRAY[0..23] OF REAL;
+  s : STRING[254];
+END_STRUCT;
+END_TYPE
+DATA_BLOCK Bulk
+{ S7_Optimized_Access := 'FALSE' }
+VAR
+  "单元" : ARRAY[1..10] OF Unit;
+  a : REAL; b : REAL; c : REAL; "丁" : REAL; "戊" : INT; "己" : INT;
+  "甲" : STRING[254]; "乙" : STRING[254];
+END_VAR
+BEGIN
+END_DATA_BLOCK"#;
+    let mut r = req(&v.draft, &v.etag, &[("test.db", source)]);
+    r.v2_type_sources = Some(BTreeMap::new());
+    r.mappings[0].db_number = Some(40);
+    let saved = confirm(&e, r);
+    let c = saved.configuration;
+    let d = &c.dbs[0];
+    assert_eq!((c.points.len(), d.length), (778, 5052));
+    assert_eq!(c.points.iter().filter(|p| p.name.is_empty()).count(), 775);
+    assert_eq!(
+        plc_layout::preview(&c, &d.id).err().unwrap(),
+        "layout_review_required"
+    );
+    let input =
+        json!({"expectedEtag":saved.etag,"plcId":d.plc_id,"dbId":d.id,"action":"addresses"});
+    let preview = || {
+        e.preview_db_points(serde_json::from_value(input.clone()).unwrap())
+            .unwrap()
+    };
+    let commit = |token: &str, reviewed: bool, reason: &str| {
+        e.confirm_db_points(
+            serde_json::from_value(
+                json!({"input":input,"token":token,"reviewed":reviewed,"reason":reason}),
+            )
+            .unwrap(),
+        )
+    };
+    assert!(commit("fake", true, "test").is_err());
+    for (reviewed, reason) in [(false, "test"), (true, "  ")] {
+        let p = preview();
+        assert!(p.issues.is_empty(), "{:?}", p.issues.first());
+        assert!(commit(&p.token.unwrap(), reviewed, reason).is_err());
+    }
+    assert_eq!(e.configuration().unwrap().draft, c);
+    let p = preview();
+    let token = p.token.unwrap();
+    let v = commit(&token, true, "synthetic review").unwrap();
+    assert!(commit(&token, true, "synthetic review").is_err());
+    let mut next = v.draft;
+    for (old, new) in c.points.iter().zip(&next.points) {
+        let a = new.address.as_ref().unwrap();
+        assert!(a.confirmed && a.origin == "manual" && a.reason == "synthetic review");
+        assert_eq!(old.id, new.id);
+        assert!(!new.name.is_empty() && !new.enabled);
+        if !old.name.is_empty() {
+            assert_eq!(new.name, old.name);
+        }
+    }
+    for (i, offset, bit) in [
+        (0, 0, Some(0)),
+        (2, 0, Some(2)),
+        (76, 196, None),
+        (77, 452, Some(0)),
+        (770, 4520, None),
+        (777, 4796, None),
+    ] {
+        let a = next.points[i].address.as_ref().unwrap();
+        assert_eq!((a.offset, a.bit), (offset, bit));
+    }
+    let mut updated = input.clone();
+    updated["expectedEtag"] = json!(v.etag);
+    assert!(e
+        .preview_db_points(serde_json::from_value(updated).unwrap())
+        .unwrap()
+        .token
+        .is_none());
+    let g = Group {
+        upload_contract: Some("plc-facts/v3".into()),
+        id: id(),
+        plc_id: d.plc_id.clone(),
+        name: "Full".into(),
+        enabled: true,
+        interval_ms: 1000,
+    };
+    for p in &mut next.points {
+        p.enabled = true;
+        p.group_id = Some(g.id.clone());
+    }
+    next.groups.push(g);
+    assert!(
+        validate_for_runtime(&next, 4).is_empty(),
+        "{:?}",
+        validate_for_runtime(&next, 4)
+    );
+    e.save(next.clone(), v.etag).unwrap();
+    e.shutdown();
+    drop(e);
+    let e = engine(&root);
+    assert_eq!(e.configuration().unwrap().draft, next);
+    e.shutdown();
+}
+
+#[test]
+fn db_review_preserves_one_edit_and_names_only_skips_unconfirmed() {
+    use crate::domain::point_naming::{NameConfirmation, NameMode, NameRequest};
+    let root = profile("review-edit");
+    let e = engine(&root);
+    let v = e.configuration().unwrap();
+    let mut c = v.draft;
+    c.plcs = vec![plc(1)];
+    let v = e.save(c, v.etag).unwrap();
+    let source = r#"DATA_BLOCK Review { S7_Optimized_Access := 'FALSE' } VAR "试验" : ARRAY[1..3] OF REAL; END_VAR BEGIN END_DATA_BLOCK"#;
+    let mut r = req(&v.draft, &v.etag, &[("review.db", source)]);
+    r.v2_type_sources = Some(BTreeMap::new());
+    let saved = confirm(&e, r);
+    let c = saved.configuration;
+    let d = &c.dbs[0];
+    let input:NameRequest=serde_json::from_value(json!({"expectedEtag":saved.etag,"plcId":d.plc_id,
+        "pointIds":[c.points[0].id],"intent":"edit","patch":{"address":{"origin":"manual","offset":0,"bit":null,"confirmed":true,"reason":"first edit"}}})).unwrap();
+    let p = e.preview_point_names(input.clone()).unwrap();
+    let first = e
+        .confirm_point_names(NameConfirmation {
+            input,
+            preview_token: p.preview_token,
+            input_digest: p.input_digest,
+        })
+        .unwrap();
+    e.shutdown();
+    drop(e);
+    let e = engine(&root);
+    let mut c = e.configuration().unwrap().draft;
+    assert_eq!(c, first.draft);
+    // 合成旧草稿，第二点已有人工地址但缺名。
+    let mut a = c.points[0].address.clone().unwrap();
+    a.offset = 4;
+    c.points[1].address = Some(a);
+    let v = e
+        .storage
+        .call(false, move |s| s.save_draft(&c, &first.etag))
+        .unwrap();
+    let review = |action: &str, etag: &str| {
+        let input = json!({"action":action,"expectedEtag":etag,"plcId":d.plc_id,"dbId":d.id});
+        let p = e
+            .preview_db_points(serde_json::from_value(input.clone()).unwrap())
+            .unwrap();
+        (p, input)
+    };
+    let apply = |p: crate::services::local_db_review::Review, input: Value| {
+        e.confirm_db_points(
+            serde_json::from_value(
+                json!({"input":input,"token":p.token,"reviewed":true,"reason":"bulk"}),
+            )
+            .unwrap(),
+        )
+    };
+    let (p, input) = review("names", &v.etag);
+    let named = apply(p, input).unwrap();
+    assert_eq!(named.draft.points[0], v.draft.points[0]);
+    assert_eq!(named.draft.points[1].address, v.draft.points[1].address);
+    assert_eq!(named.draft.points[1].name_mode, Some(NameMode::AutoAddress));
+    assert_eq!(named.draft.points[2], v.draft.points[2]);
+    let (p, input) = review("addresses", &named.etag);
+    let all = apply(p, input).unwrap();
+    assert_eq!(all.draft.points[..2], named.draft.points[..2]);
+    assert_eq!(all.draft.points[2].address.as_ref().unwrap().reason, "bulk");
+    let mut conflict = all.draft;
+    conflict.points[0].address.as_mut().unwrap().offset = 4;
+    let v = e
+        .storage
+        .call(false, move |s| s.save_draft(&conflict, &all.etag))
+        .unwrap();
+    let (p, _) = review("addresses", &v.etag);
+    assert!(
+        p.token.is_none()
+            && p.issues
+                .iter()
+                .any(|i| i.code == "manual_address_protected")
+    );
+    assert_eq!(e.configuration().unwrap().draft, v.draft);
+    e.shutdown();
+}

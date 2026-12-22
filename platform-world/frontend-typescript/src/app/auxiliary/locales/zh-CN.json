@@ -1,0 +1,68 @@
+{
+  "title": "辅助管理",
+  "shift": {
+    "title": "班组管理"
+  },
+  "stop": {
+    "title": "停机实绩",
+    "subTitle": "停机实绩记录（停机时间 > 2分钟）",
+    "search": {
+      "dateRange": "日期范围",
+      "shift": "班次",
+      "startPlaceholder": "开始日期",
+      "endPlaceholder": "结束日期",
+      "rangeSeparator": "至",
+      "shiftPlaceholder": "请选择班次"
+    },
+    "table": {
+      "startTime": "开始时间",
+      "endTime": "结束时间",
+      "duration": "停机时长",
+      "shift": "班次",
+      "operator": "操作员",
+      "stopType": "停机类型",
+      "reason": "停机原因",
+      "toBeAdded": "待补充"
+    },
+    "dialog": {
+      "addTitle": "新增停机记录",
+      "editTitle": "编辑停机记录",
+      "startTime": "开始时间",
+      "endTime": "结束时间",
+      "shift": "班次",
+      "operator": "操作员",
+      "stopType": "停机类型",
+      "reason": "停机原因",
+      "placeholder": {
+        "startTime": "选择开始时间",
+        "endTime": "选择结束时间",
+        "shift": "请选择班次",
+        "operator": "请输入操作员",
+        "stopType": "请选择停机类型",
+        "reason": "请输入停机原因"
+      },
+      "rules": {
+        "startTime": "请选择开始时间",
+        "shift": "请选择班次",
+        "operator": "请输入操作员"
+      }
+    },
+    "types": {
+      "fault": "设备故障",
+      "roll": "换辊",
+      "material": "待料",
+      "planned": "计划停机",
+      "quality": "质量问题",
+      "other": "其他"
+    },
+    "messages": {
+      "confirmDelete": "确认删除该记录吗？",
+      "deleteSuccess": "删除成功",
+      "deleteError": "删除失败",
+      "updateSuccess": "更新成功",
+      "createSuccess": "创建成功",
+      "loadError": "加载数据失败",
+      "actionError": "操作失败"
+    }
+  }
+}

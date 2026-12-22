@@ -6,7 +6,13 @@ Python only. Verify module adoption, data structures, time and trusted-network r
 
 ## DAA
 
-Enable PLC_FACTS_V2_ENABLED in the adopted environment. In Swagger use Acquisition - Sources (admin user Bearer) to register plcId, instanceId and a fresh sourceGeneration. Keep sourceType on the registration and dbNumber on the sample. Acquisition - Data - Integration accepts one complete PLC/DB sample (1–512 points). Ordinary ingestion and the five Acquisition - Data GETs need no Bearer.
+Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.
+
+Under an approved write pause, add nullable `acq_plc_facts_history.ingest_contract`, upgrade all readers, then enable v3 writes. Before sending after start, restart, target change or reconnect, call same-origin `GET /api/v1/integration/plc-facts/v3/capabilities`. Check HTTP 200, code 200 and all four capabilities. Ready confirms service and schema readiness only. Ordinary producers still need registration and cannot write to consumer-bound targets. On probe failure pause and retain the queue without splitting or downgrading samples.
+
+History detail and authorized next require `fullSample=true` for v3. Otherwise expect 409 `full_sample_required` with no cursor movement. Negotiated responses must include `ingestContract`, null if unrecorded. Reconcile one round by history ID. Latest can merge rounds and exceed 512 points. Use `POST /api/v1/integration/plc-facts/v3/samples` with `contractVersion=plc-facts/v3` for v3. Examples below use v2.
+
+For the v2 example, enable PLC_FACTS_V2_ENABLED in the adopted environment. In Swagger use Acquisition - Sources (admin user Bearer) to register plcId, instanceId and a fresh sourceGeneration. Keep sourceType on the registration and dbNumber on the sample. Acquisition - Data - Integration accepts one complete PLC/DB sample (1–512 points). Ordinary ingestion and the five Acquisition - Data GETs need no Bearer.
 
 `POST /api/v1/integration/plc-facts/samples`
 

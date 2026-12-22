@@ -6,6 +6,7 @@ DAA 实施任务各有唯一的本地 bundle。这里只链接已存在的角色
 
 | 任务 | 状态 | PM 范围 | Development | Verification |
 | --- | --- | --- | --- | --- |
+| DAA-022 点位批量操作 | `draft`（r1） | [整 DB 地址确认、技术命名与跨页分组](DAA-022-bulk-point-confirmation/spec.md) | DIRECT，未创建 STD 开发记录 | 未创建 STD 验证记录 |
 | DAA-021 macOS 原数据目录重开 | `owner_accepted`（r1） | [macOS 原数据目录重开](DAA-021-macos-profile-device-drift/spec.md) | [开发交接](DAA-021-macos-profile-device-drift/tasks.md) | 独立验证通过，Human Owner 确认使用原数据目录启动成功，于 2026-12-02 最终验收 r1。 [验收记录](DAA-021-macos-profile-device-drift/checklist.md#human-owner-最终验收daa-021-r1) |
 | DAA-020 手工录入 DS 点位 | `qa_passed`（r2） · `qa_passed`（r1） | [手工录入 DS 点位](DAA-020-manual-lreal-point/spec.md) | [开发交接](DAA-020-manual-lreal-point/tasks.md) | 独立验证通过，待 Human Owner 最终验收。 [独立验证](DAA-020-manual-lreal-point/checklist.md) |
 | DAA-019 双向 PLC JSON | `qa_passed`（r3 文档）；r2 `qa_blocked` | [r3 规格（收尾）](DAA-019-plc-json-bidirectional/spec.md) | [tasks](DAA-019-plc-json-bidirectional/tasks.md)；`developer_handoff` | [QA2](DAA-019-plc-json-bidirectional/checklist.md)；`qa_blocked`；r3 文档复核 `qa_passed`，待 Human Owner 验收 |
@@ -18,6 +19,7 @@ DAA 实施任务各有唯一的本地 bundle。这里只链接已存在的角色
 | DAA-012 启动告警清理 | `owner_accepted`（r1） | [spec.md](DAA-012-startup-warning-cleanup/spec.md) | [tasks.md](DAA-012-startup-warning-cleanup/tasks.md) | [checklist.md](DAA-012-startup-warning-cleanup/checklist.md)，macOS 开发启动及定向回归通过并已验收，Windows 原生验证另行跟踪 |
 | DAA-011 项目 dev 手动操作指南校正 | `archived`（r1；旧指南已接替） | [spec.md 与历史决定](DAA-011-dev-manual-refresh/spec.md#daa011-historical-disposition) | [tasks.md](DAA-011-dev-manual-refresh/tasks.md)，保留历史交付；现行指南由 DAA-014/016 接续 | [checklist.md](DAA-011-dev-manual-refresh/checklist.md)，文档 QA 通过，当时未单独记录旧指南的最终验收 |
 | DAA-010 按完整 DB 样本上报 | `qa_failed`（r5）；r8 Mac 受控范围 `owner_accepted` | [spec.md](DAA-010-sample-facts-upload/spec.md) | [tasks.md](DAA-010-sample-facts-upload/tasks.md) · r8 兼容相对与绝对路径、预建目录并复用已有 Mac/dev 证据 | [checklist.md](DAA-010-sample-facts-upload/checklist.md) · r5 QA2 发现保留，r8 QA2 通过并已验收 Mac 受控范围 |
+| DAA-009 点位诊断反馈 | `draft` (r1) | [spec](DAA-009-point-diagnosis-feedback/spec.md) | 待批准 | — |
 | DAA-008 可靠事实上报与阶段C验收 | `archived`（r4；旧 v1 方案停止） | [spec.md 与历史决定](DAA-008-reliable-facts-upload/spec.md#daa008-historical-disposition)；现行 v2 上报由 DAA-010 接续 | [tasks.md](DAA-008-reliable-facts-upload/tasks.md)，保留 B-RUN-01 历史及未完成项目 | [checklist.md](DAA-008-reliable-facts-upload/checklist.md)，保留 r2 A0/A1 QA3 与失败历史，未完成的 B/AC18–AC20 不追认通过 |
 | DAA-001 CU 布局与既有页面迁移 | owner_accepted | [spec.md](DAA-001-cu-layout-migration/spec.md)；Human Owner 于 2026-10-17 精确批准 r1 | [tasks.md](DAA-001-cu-layout-migration/tasks.md) 第7节；最新阶段 A 精确交接及定向返工自检 | [checklist.md](DAA-001-cu-layout-migration/checklist.md)；新的 fresh Verification qa_passed，F-001/F-002 关闭且失败历史保留；Human Owner 于 2026-10-17 验收 r1，见第7节 |
 | DAA-002 本地采集闭环 | `owner_accepted` | [spec.md](DAA-002-local-acquisition-loop/spec.md)；r2精确范围批准保持 | [tasks.md](DAA-002-local-acquisition-loop/tasks.md)；精确r2开发及文档返工已交接，历史实施与原raw引用按bundle保留 | [checklist.md](DAA-002-local-acquisition-loop/checklist.md#owner-acceptance-r2); Human Owner于2026-10-30验收r2，QA4通过AC01–AC20、F-001–F-004解除。本地采集、双SQLite、容量恢复及受控原生基线已接受。失败历史和历史raw当前可用性限制保留；后续入口退役/DS联调归DAA-003/007。 |

@@ -4,8 +4,8 @@
     <template #actions>
       <el-tag type="warning" effect="plain" :title="t('common.local.origin')">{{ local.bootstrap.origin }}</el-tag>
       <el-tag :type="local.dirty ? 'warning' : 'info'" effect="plain">{{ t(local.draft ? (local.dirty ? 'common.local.draftDirty' : 'common.local.draftSaved') : 'common.local.draftLoading') }}</el-tag>
-      <ConsoleActionButton label-key="common.local.save" :disabled="local.busy || local.editing || !local.draft" :tone="local.dirty ? 'primary' : 'secondary'" @click="local.save" />
-      <ConsoleActionButton label-key="common.local.activate" :disabled="local.busy || local.editing || local.dirty || !local.view || !!local.view.issues.length" @click="activate(false)" />
+      <ConsoleActionButton label-key="common.local.save" :disabled="local.busy || local.editing || local.mutationUnknown || !local.draft" :tone="local.dirty ? 'primary' : 'secondary'" @click="local.save" />
+      <ConsoleActionButton label-key="common.local.activate" :disabled="local.busy || local.editing || local.mutationUnknown || local.dirty || !local.view || !!local.view.issues.length" @click="activate(false)" />
     </template>
     <div class="console-stack">
       <el-alert v-if="local.error" :title="local.label(local.error)" type="error" :closable="false" show-icon />

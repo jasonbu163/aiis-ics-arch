@@ -83,6 +83,59 @@ pub fn preview(service: &Configuration, intent: NamesIntent) -> Result<Preview, 
     )
 }
 
+pub(super) fn confirmed(db: &crate::domain::configuration::DbConfig) -> bool {
+    db.address_confirmation.as_ref().is_some_and(|c| {
+        c.layout_sha256 == layout::layout_signature(db)
+            && c.structure_sha256 == layout::structure_signature(db)
+    })
+}
+
+// 只补当前 DB 的空名。冲突仍按整个实例判定，保留已有名称和其它 DB。
+pub(super) fn fill_missing(
+    instance: &mut crate::domain::configuration::InstanceConfig,
+    db_id: &str,
+) -> Result<serde_json::Value, String> {
+    let db = instance
+        .dbs
+        .iter()
+        .find(|d| d.id == db_id)
+        .ok_or("db_not_found")?;
+    let selected = db
+        .points
+        .iter()
+        .filter(|p| p.name.is_empty() && !p.manual && !p.manual_name)
+        .map(|p| &p.id)
+        .collect();
+    let mut changes = std::collections::BTreeMap::new();
+    for row in plan_rows(instance, &selected, false)? {
+        let NameResolution::Resolved { name, mode } = row.resolution else {
+            return Err("point_name_invalid_or_duplicate".into());
+        };
+        changes.insert(row.key, (name, mode));
+    }
+    let mut modes = serde_json::Map::new();
+    let mut names = BTreeSet::new();
+    let mut complete = true;
+    for db in &mut instance.dbs {
+        complete &= confirmed(db) && db.number.is_some();
+        for p in &mut db.points {
+            if let Some((name, mode)) = changes.remove(&p.id) {
+                p.name = name;
+                modes.insert(p.id.clone(), json!(mode));
+            }
+            if p.name.is_empty() && db.id != db_id {
+                complete = false;
+            } else if aiis_tia_import_core::validate_manual_name(&p.name).is_err()
+                || !names.insert(&p.name)
+            {
+                return Err("point_name_invalid_or_duplicate".into());
+            }
+        }
+    }
+    instance.names_confirmation = complete.then(|| layout::names_signature(instance));
+    Ok(serde_json::Value::Object(modes))
+}
+
 fn plan_rows(
     i: &crate::domain::configuration::InstanceConfig,
     selected: &BTreeSet<&String>,
@@ -93,11 +146,7 @@ fn plan_rows(
         .iter()
         .filter(|d| d.number.is_some())
         .flat_map(|d| {
-            let valid = d.address_confirmation.as_ref().is_some_and(|c| {
-                c.layout_sha256 == layout::layout_signature(d)
-                    && c.structure_sha256 == layout::structure_signature(d)
-            });
-
+            let valid = confirmed(d);
             d.points
                 .iter()
                 .map(move |p| aiis_tia_import_core::NameEntry {

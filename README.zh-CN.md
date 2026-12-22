@@ -1,5 +1,7 @@
 # AIIS ICS Architecture
 
+Python 提供计划、实绩、登记观测、能耗与质量结果接口。Python 在 `02791c4` 的基线为 238 项操作，计入 v3 探测和上报后为 240 项。默认 v2（512 点），确认目标就绪与来源登记后可显式选择 v3（1024 点）。 [PW API](contracts/pw-api-index.zh-CN.md) · [DAA](docs/acquisition-data-guide.zh-CN.md)
+
 English version: [README.md](README.md)
 
 AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线。仓库只保存框架代码和脱敏示例，不是客户项目，也不提交预构建运行产物。
@@ -31,7 +33,7 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 └── plans/
 ```
 
-- [Platform World（PW）](platform-world/README.zh-CN.md)有 Python 业务后端、独立的 C# Plan 学习切片、JavaScript 前端和部署配置。TypeScript 目录是文档占位。
+- [Platform World（PW）](platform-world/README.zh-CN.md)有 Python 业务后端、独立的 C# Plan 学习切片、JavaScript 前端和部署配置。[TypeScript 前端](platform-world/frontend-typescript/README.zh-CN.md)独立运行，开发端口为 5191，默认对接同一 Python API。
 - [Automation World（AW）](automation-world/README.zh-CN.md)维护采集、映射、设备模拟器、共享 UI 与库、Field Flow Studio 和各运行时。Rust、Python、C# 有源码工程，C++ 只有规划文档。
 - [AI World（AIW）](ai-world/README.zh-CN.md)目前只有规划文档，Python 分析与流程方向见其 [PLAN](ai-world/PLAN.zh-CN.md)。
 
@@ -53,14 +55,14 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 
 ```text
 frontend-javascript -> FastAPI 业务 API -> 所属业务数据库
-PLC 或 DS -> DAA -> 本机 SQLite -> PW 采集 API（v2）
+PLC 或 DS -> DAA -> 本机 SQLite -> PW 采集 API（默认 v2，可选 v3）
 HTTP GET 来源 -> SMA 语义映射 -> HTTP POST 目标 API
 Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验待进行）
 ```
 
 [Device Simulator](automation-world/device-simulator/README.zh-CN.md)提供受支持的模拟工况。它能否接替某个 DAA 联调工况，按该工况独立验证。图中上报和投递的受控范围见[根 PLAN](PLAN.zh-CN.md#三界计划)。
 
-当前源码合同包括 [PLC 事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md)、[登记观测](contracts/published/http-api/observation-write-sources-v1/README.zh-CN.md) · [登记能耗](contracts/published/http-api/energy-registered-ingest/README.zh-CN.md)。[PLC 事实 v1 合同](contracts/published/http-api/plc-facts-v1/README.zh-CN.md)记录已退役的 provider 及其历史范围。[Automation World README](automation-world/README.zh-CN.md)汇总 DAA 的 macOS 受控上报、SMA 的专用 dev GET→POST 验收及 Field Flow 的待验事项。
+当前源码合同包括 [PLC 事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md) · [v3](contracts/published/http-api/plc-facts-v3/README.zh-CN.md)、[登记观测](contracts/published/http-api/observation-write-sources-v1/README.zh-CN.md) · [登记能耗](contracts/published/http-api/energy-registered-ingest/README.zh-CN.md)。[PLC 事实 v1 合同](contracts/published/http-api/plc-facts-v1/README.zh-CN.md)记录已退役的 provider 及其历史范围。[Automation World README](automation-world/README.zh-CN.md)汇总 DAA 的 macOS 受控上报、SMA 的专用 dev GET→POST 验收及 Field Flow 的待验事项。
 
 后端 Registry 只发现声明了启用 manifest 的模块。Registry 负责暴露路由和 metadata，不负责创建数据表；表结构变化必须走显式迁移任务。Field Flow Studio 和各 Field Flow 运行时均为 AW 的独立工程。
 
@@ -86,7 +88,7 @@ Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验�
 
 环境准备、显式迁移、账号初始化、重启与排障见 [PW 单机部署](platform-world/deployment/README.zh-CN.md#单机部署)。配置解析为静态证据，部署结果按实际目标验证。
 
-独立的 [C# Plan 首期学习切片](platform-world/backend-csharp/README.zh-CN.md)直接写 MySQL，仅三个 API、无登录，不替代 Python；QA2已通过，实际证据与待Human Owner最终验收的状态归 [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/tasks.md)。
+[C# Plan](platform-world/backend-csharp/README.zh-CN.md) 独立访问 MySQL，提供三个匿名计划操作和匿名进程存活检查 `GET /health`，仅 Development 开放 Swagger UI。切片通过 QA2，待终验。[ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/checklist.md)
 
 ## Automation World
 

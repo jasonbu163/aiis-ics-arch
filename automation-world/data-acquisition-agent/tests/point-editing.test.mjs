@@ -31,6 +31,8 @@ async function fixture(t) {
     const service={bootstrap:{localStorage:true,origin:'fixture',manualPointAvailable:true},LocalCommandError,
         async localCall(command,request) {
             server.calls.push({command,request:clone(request??null)});
+            if(command==='daa_preview_db_points') return server.previewDb(request);
+            if(command==='daa_confirm_db_points') return server.confirmDb(request);
             if(command==='daa_get_configuration') {
                 if(server.failReload) { const error=server.failReload;server.failReload=null;throw error; }
                 return clone(server.view);
@@ -91,7 +93,7 @@ async function fixture(t) {
     const module={exports:{}};
     const imports=id=>{
         if(id==='vue') return {...vue,onMounted(){},onUnmounted(){}};
-        if(id==='element-plus') return {ElMessageBox:{confirm:async()=>{}}};
+        if(id==='element-plus') return {ElMessageBox:{confirm:async()=>{if(server.cancelMove) throw Error("cancel")}}};
         if(id==='vue-i18n') return {useI18n:()=>({t:key=>key,te:()=>false})};
         if(id.endsWith('/services/localAcquisition')) return service;
         if(id.endsWith('/services/factsDelivery')) return {
@@ -104,7 +106,7 @@ async function fixture(t) {
         if(id==='../time') return time;
         throw Error('unexpected test import: '+id);
     };
-    new Function('require','module','exports',compiled)(imports,module,module.exports);
+    new Function('require','module','exports','document',compiled)(imports,module,module.exports,{querySelector:()=>null});
     const scope=vue.effectScope();
     const local=scope.run(()=>module.exports.useLocalAcquisitionConsole());
     t.after(()=>{local.finishPointEdit();scope.stop();});
@@ -148,15 +150,32 @@ function mountLocalScript(t, fixture, path = 'app/plc/views/points/index.vue') {
     t.after(unmount);
     return { ...state, unmount };
 }
-test('batch grouping uses checked IDs across filters/pages and excludes another PLC',async t=>{
-    const {local}=await fixture(t);
-    local.selectedNameIds=['p0','p2','other','missing'];
-    local.selectedDb='DB71';local.query='no visible rows';local.pointPage=2;
-    assert.equal(local.points.length,0);assert.equal(local.selectedPoints.length,2);
-    local.bulk('slow',true);
-    for(const p of local.draft.points) assert.equal(p.groupId,['p0','p2'].includes(p.id)?'slow':'fast',p.id);
-    local.bulk(null,false);
-    for(const p of local.draft.points) assert.equal(p.enabled,!['p0','p2'].includes(p.id),p.id);
+test('whole DB selection spans pages, blocks hidden rows, split groups and unconfirmed moves',async t=>{
+    const {local,server}=await fixture(t);
+    local.selectedDb='DB71';
+    const base=local.draft.points[0];
+    local.draft.points.push(...Array.from({length:776},(_,i)=>({...base,id:'extra'+i,enabled:false,groupId:null})));
+    local.selectDb();
+    assert.equal(local.selectedPoints.length,778);
+    local.pointPageSize=10;local.pointPage=78;
+    assert.equal(local.pagedPoints.length,8);
+    local.toggleNamePoint('p1',false);
+    await local.bulk('slow',true);
+    assert.equal(local.error,'db_group_split');
+    local.selectDb();local.query='no visible rows';
+    assert.equal(local.hiddenSelection,778);
+    await local.bulk('slow',true);await local.bulk(null,false);
+    assert.equal(base.groupId,'fast');
+    local.query='';server.cancelMove=true;
+    await local.bulk('slow',true);
+    assert.equal(base.groupId,'fast');
+    server.cancelMove=false;
+    await local.bulk('slow',true);
+    assert.equal(local.selectedPoints.filter(p=>p.enabled && p.groupId==='slow').length,778);
+    assert.equal(server.view.draft.points[0].groupId,'fast');
+    assert.ok(local.draft.points.filter(p=>p.dbId!=='DB71').every(p=>p.groupId==='fast'));
+    local.selectedDb='DB88';assert.equal(local.selectedPoints.length,0);
+    local.selectDb();local.clearSelection();assert.equal(local.selectedPoints.length,0);
 });
 test('point names are edited independently and an absent address stays absent',async t=>{
     const f=await fixture(t), {local,server}=f, script=mountLocalScript(t,f);
@@ -249,7 +268,7 @@ test('empty selection, invalid group, busy state and open editor cannot mutate g
 });
 test('save-and-edit preserves pending group edits and previews a point with the new ETag',async t=>{
     const {local,server}=await fixture(t);
-    local.groups[0].intervalMs=750;local.selectedNameIds=['p0'];local.bulk('slow',true);
+    local.groups[0].intervalMs=750;local.selectedNameIds=['p0','p1'];await local.bulk('slow',true);
     const point=await local.preparePointEdit('p1');
     assert.equal(server.view.draft.groups[0].intervalMs,750);
     assert.equal(server.view.draft.points[0].groupId,'slow');
@@ -285,12 +304,12 @@ test('clean editor changes remain detached until confirmation and cancellation r
     assert.equal(server.calls.filter(c=>c.command==='daa_save_draft').length,0);
     assert.ok(await local.preparePointEdit('p1'));
 });
-test('accepting reload clears stale editing and later saves retain valid checked IDs',async t=>{
+test('accepting reload clears stale editing and later saves clear checked IDs',async t=>{
     const {local}=await fixture(t);
     local.editing=true;await local.reload();await vue.nextTick();assert.equal(local.editing,false);
     local.selectedNameIds=['p0','other','missing'];local.groups[0].intervalMs=900;
     assert.equal(await local.save(),true);assert.equal(local.dirty,false);assert.equal(local.busy,false);
-    assert.deepEqual(local.selectedNameIds,['p0']);
+    assert.deepEqual(local.selectedNameIds,[]);
     assert.ok(await local.preparePointEdit('p0'));
 });
 test('saving preserves the all-DB scope and a valid single-DB filter',async t=>{
@@ -681,4 +700,35 @@ test('draft segment estimates join overlaps, preserve gaps and separate DBs', ()
     assert.equal(draftReads(compact, full).exceeded, false);
     assert.equal(draftReads([...compact, point(6400)], full).exceeded, true);
     assert.equal(draftReads([point(0, 'UNKNOWN')], group), null);
+});
+
+test('DB review rejects stale responses, dirty drafts and missing evidence, and blocks retries after lost receipt',async t=>{
+    const {local,server}=await fixture(t);
+    local.selectedDb='DB71';
+    let release;
+    server.previewDb=()=>new Promise(resolve=>{release=resolve;});
+    const preview=local.reviewDb('addresses');
+    local.selectedDb='DB88';
+    release({token:'old'});await preview;
+    assert.equal(local.review,null);
+    local.groups[0].intervalMs=600;
+    await local.reviewDb('addresses');
+    assert.equal(server.calls.filter(c=>c.command==='daa_preview_db_points').length,1);
+    await local.reload();
+    server.previewDb=input=>({token:input.action,rows:[],issues:[]});
+    await local.reviewDb('addresses');
+    assert.equal(local.review.token,'addresses');
+    await local.confirmReview(false,'reference');await local.confirmReview(true,'   ');
+    assert.ok(!server.calls.some(c=>c.command==='daa_confirm_db_points'));
+    server.confirmDb=()=>{throw new Error('lost');};
+    await local.confirmReview(true,'checked');
+    assert.ok(local.mutationUnknown);assert.equal(local.review,null);
+    await local.reviewDb('names');assert.equal(local.review,null);
+    await local.reload();await local.reviewDb('names');
+    server.confirmDb=req=>{
+        assert.equal(req.input.dbId,'DB88');assert.equal(req.token,'names');
+        return clone(server.view);
+    };
+    await local.confirmReview(false,'');
+    assert.equal(local.notice,'saved');assert.equal(local.review,null);
 });

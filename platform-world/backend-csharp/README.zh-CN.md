@@ -6,20 +6,30 @@ English：[README.md](README.md)。范围权威：[ARCH-BE-008 r1](../../plans/A
 
 ## 固定工具链
 
-SDK **10.0.403** / net10.0 / runtime **10.0.14**；FastEndpoints/OpenApi8.3.0、FluentValidation12.1.1、EF Core/Relational10.0.14、Oracle MySql.EntityFrameworkCore10.0.12 / MySql.Data26.10.0、Serilog.AspNetCore10.0.0 / File7.0.0 / Compact3.0.0。测试使用 Test SDK18.11.0、MSTest4.5.2、MVC Testing10.0.14。精确直接版本归 [Directory.Packages.props](Directory.Packages.props)，两个项目分别保留锁文件；global.json 禁止 roll-forward/preview，NuGet.Config 清除继承源、仅官方 nuget.org。
+SDK **10.0.403** / net10.0 / runtime **10.0.14**；FastEndpoints/OpenApi8.3.0、FluentValidation12.1.1、EF Core/Relational10.0.14、Oracle MySql.EntityFrameworkCore10.0.12 / MySql.Data26.10.0、Serilog.AspNetCore10.0.0 / File7.0.0 / Compact3.0.0。测试使用 Test SDK18.11.0、MSTest4.5.2、MVC Testing10.0.14。精确直接版本归 [Directory.Packages.props](Directory.Packages.props)，三个项目分别保留锁文件；global.json 禁止 roll-forward/preview，NuGet.Config 清除继承源、仅官方 nuget.org。
 
 ## 一次配置与开发启动
 
+完成下方锁定还原后，在 `platform-world/backend-csharp/` 确认 127.0.0.1:65534 空闲。以下 macOS zsh 示例使用合成凭据，仅供无库查看 Swagger。一次性启动不会写入 User Secrets。
+
+```sh
+Database__ConnectionString='Server=127.0.0.1;Port=65534;Database=docs_demo;User ID=demo;Password=demo_only' dotnet run
+```
+
+若原来只用 .env，请改用上述进程变量或下方一次性保存方式。服务忽略旧文件和 Python 专用键，不迁移或删除已有配置。已有有效 User Secrets 可直接 `dotnet run`。仅在没有需保留的同名键时保存演示值。
+
 在 `platform-world/backend-csharp/` 使用已安装的固定 SDK。工程 ID 为 `aiis-ics-arch-backend-dotnet-dev`，不需要 init。仅为已获授权的隔离开发库替换模板。
 
-```bash
-dotnet user-secrets set 'Database:ConnectionString' '<MySql.Data 格式的开发连接串>' --project AIIS.Backend.Api.csproj
+```sh
+dotnet user-secrets set 'Database:ConnectionString' 'Server=127.0.0.1;Port=65534;Database=docs_demo;User ID=demo;Password=demo_only' --project AIIS.Backend.Api.csproj
 dotnet run
 ```
 
+一次性启动显示 EnvironmentVariables，保存后显示 UserSecrets。按日志打开 /docs。若端口冲突，保留原服务，已有连接配置时用 `dotnet run -- --urls http://127.0.0.1:28108` 或 `URLS=http://127.0.0.1:28108 dotnet run`。应用 Urls 可覆盖宿主 ASPNETCORE_URLS。仅允许 HTTP 127.0.0.1，端口 1–65535。后续 Docker 由部署侧注入 DOTNET_ENVIRONMENT、URLS、Database__ConnectionString，不打包密钥或挂载开发 Secrets。容器监听另行交付。
+
 按 MySql.Data 规则引用包含分号、引号等特殊字符的值。命令行可能留下历史，真实值优先通过本机安全输入工具将 JSON 经标准输入送给 `dotnet user-secrets set --project AIIS.Backend.Api.csproj`。不要分享或用 list 打印秘密。用户级工程存储未加密，不进入源码或部署包。只需保存一次，新终端直接 `dotnet run`，首次须让它重新编译以嵌入 ID。
 
-唯一 HTTP profile 将 DOTNET_ENVIRONMENT 和 ASPNETCORE_ENVIRONMENT 都覆盖为 Development。使用 `dotnet run --no-launch-profile` 或直接运行 DLL 保留外部环境，未指定时默认 Production。Production 和 Staging 不自动读取开发 secrets，部署凭据由部署环境管理。应用优先级从高到低为命令行、环境变量（`Database__ConnectionString`）、Development User Secrets、appsettings.{Environment}.json、appsettings.json、宿主回退。不读 .env。显式空值不会回退。
+唯一 HTTP profile 将 DOTNET_ENVIRONMENT 和 ASPNETCORE_ENVIRONMENT 都覆盖为 Development。使用 `dotnet run --no-launch-profile` 或直接运行 DLL 保留外部环境，未指定时默认 Production。Production 和 Staging 不自动读取开发 secrets，部署凭据由部署环境管理。应用优先级从高到低为命令行、环境变量（`Database__ConnectionString`）、Development User Secrets、appsettings.{Environment}.json、appsettings.json、宿主回退。显式空值不会回退。
 
 默认连接为空。`configuration_invalid` / `database_configuration_invalid` 退出 1 时，按提示检查配置键、当前环境、覆盖来源、Server、Database、User ID 和 Password，连接和命令超时均须为 5 秒。仅绑定 HTTP 回环，默认 `http://127.0.0.1:18108`。启动及下列检查均不能证明数据库连通性。
 
@@ -39,7 +49,9 @@ Development 终端为简洁单行文本，其他环境 stdout 与 `logs/backend-
 ```bash
 dotnet restore AIIS.Backend.Api.csproj --configfile NuGet.Config --locked-mode
 dotnet restore tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj --configfile NuGet.Config --locked-mode
+dotnet restore tests/AIIS.Backend.AuthHost/AIIS.Backend.AuthHost.csproj --configfile NuGet.Config --locked-mode
 dotnet build AIIS.Backend.Api.csproj --no-restore
+dotnet build tests/AIIS.Backend.AuthHost/AIIS.Backend.AuthHost.csproj --no-restore
 dotnet test tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj --no-restore --filter 'TestCategory!=MySQL'
 ```
 
@@ -131,3 +143,17 @@ tests/scripts/run-mysql-tests.sh test --run-root "$BE008_RUN_ROOT"
 裸脚本仅帮助。prepare要求新空owned0700目录，生成0600随机凭据，核对固定资源、版本、空schema、时区后，仅应用plans fixture并授app INSERT/SELECT；独立fixture账号仅用于本库合成测试安排，不读根env。test再核对manifest/labels，执行真实MySQL category并保留独立SELECT；测试含明确stop/start恢复，不用全局prune/build或他项目。
 
 证据持久化后，由主协调核对归属及API/PID/端口依赖，带 `BE008_COORDINATOR_CLEANUP_CONFIRMED=<manifest-runId>` 显式运行cleanup，验证三资源消失。Verification只核对记录，交协调回收；fresh QA另起新空实例。SDK/缓存/日志/秘密目录逐一列明用途与后续依赖，无依赖后再回收。实际失败历史、资源和handoff归根tasks；源码/构建/测试不代表QA、Owner最终验收或生产就绪。
+
+## 独立认证验证
+
+[ARCH-BE-023 r2](../plans/ARCH-BE-023-csharp-auth-js-integration/spec.md) 只在 [测试宿主](tests/AIIS.Backend.AuthHost/Program.cs) 启用登录、当前身份、换发、退出。正式 `dotnet run` 保留匿名 Plan，不能通过修改前端 env 获得登录服务。禁止切换 5190、共库或混接 Python。宿主使用内存账号、标准 bcrypt、每次随机 HS256 密钥，access 有效 15 分钟，refresh 有效 1 天。旧 refresh 可重复使用，原版 JS 退出只撤销当前 access。重启会清空账号及撤销记录，不支持持久化、跨实例或用户库互认。
+
+在仓根 `.local/ARCH-BE-023/` 内准备两个独立副本。C# 仅复制源码、工程、锁、NuGet.Config、global.json、默认空连接 appsettings.json 和启动 profile。原版 JS 使用 pnpm 及原锁安装，排除 .env 和用户配置。用隔离 HOME、DOTNET_CLI_HOME、TMPDIR、NUGET_PACKAGES 和最小 PATH，在 C# 副本执行上方还原、编译和无库测试。macOS 另需 Node 22、lsof、Playwright 和 Chrome。将 AUTH_JS 指向 JS 副本，AUTH_PLAYWRIGHT 指向已安装的 Playwright 模块目录，AUTH_CHROME 指向 Chrome 可执行文件。不要在项目中安装自动化依赖。
+
+```sh
+node tests/scripts/auth-check.mjs
+node tests/scripts/auth-check.mjs formal
+node tests/scripts/auth-check.mjs browser
+```
+
+[脚本](tests/scripts/auth-check.mjs) 分别检查 HTTP 合同、正式入口无库边界和原版浏览器。它选择空闲回环端口，以匿名管道传入四个随机口令，设置独立的 legacy 或 actions 权限，并在结束时关闭所属服务。浏览器轮只放行温度曲线页面，禁用 mock 与演示账号。设备选项未迁移时曲线无法加载。只验证认证交互，不应记录 HAR、令牌或口令。

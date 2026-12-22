@@ -1229,3 +1229,189 @@ fn qa1_scan_and_preview_locate_overflow_and_allow_clean_sibling() {
         assert_eq!(p.workspace.instances[0].dbs[0].name, "B");
     }
 }
+
+#[test]
+fn whole_db_review_fills_only_missing_names_and_reopens_atomically() {
+    use ds_runtime::services::layout::{preview, LayoutIntent};
+    let root =
+        PathBuf::from(std::env::var_os("DS_TEST_RUN_ROOT").unwrap()).join(configuration::uuid());
+    let open = || Configuration::new(Arc::new(Store::open(&root).unwrap()));
+    let service = open();
+    let mut state = service.get().unwrap();
+    let id = configuration::uuid();
+    state
+        .workspace
+        .instances
+        .push(serde_json::from_value(json!({"id":id,"name":"Review","port":30102})).unwrap());
+    service.store.save(&state.etag, state.workspace).unwrap();
+    let input = r#"TYPE Unit
+STRUCT
+  b : ARRAY[0..2] OF BOOL;
+  i : ARRAY[0..48] OF INT;
+  r : ARRAY[0..23] OF REAL;
+  s : STRING[254];
+END_STRUCT;
+END_TYPE
+DATA_BLOCK Bulk
+{ S7_Optimized_Access := 'FALSE' }
+VAR
+  "单元" : ARRAY[1..10] OF Unit;
+  a : REAL; b : REAL; c : REAL; "丁" : REAL; "戊" : INT; "己" : INT;
+  "甲" : STRING[254]; "乙" : STRING[254];
+END_VAR
+BEGIN
+END_DATA_BLOCK"#;
+    let imported = source_import::preview(
+        &service,
+        ImportIntent {
+            instance_id: id.clone(),
+            expected_etag: service.get().unwrap().etag,
+            files: vec![ImportFile {
+                input_id: "batch".into(),
+                name: "review.db".into(),
+                bytes: input.as_bytes().to_vec(),
+                lineage_id: None,
+            }],
+            bindings: vec![BindingIntent {
+                number: None,
+                ..binding(None, 1, 40)
+            }],
+        },
+    )
+    .unwrap()
+    .preview
+    .unwrap();
+    service
+        .confirm(
+            "import",
+            &imported.token,
+            &imported.expected_etag,
+            &imported.candidate_sha256,
+        )
+        .unwrap();
+    let mut numbered = service.get().unwrap();
+    numbered.workspace.instances[0].dbs[0].number = Some(40);
+    service
+        .save(SaveIntent {
+            expected_etag: numbered.etag,
+            workspace: numbered.workspace,
+            confirm_points: vec![],
+        })
+        .unwrap();
+    let original = service.get().unwrap();
+    let db = &original.workspace.instances[0].dbs[0];
+    assert_eq!((db.length, db.points.len()), (5052, 778));
+    assert_eq!(db.points.iter().filter(|p| p.name.is_empty()).count(), 775);
+    let intent = |etag: &str, method: &str, reason: &str| LayoutIntent {
+        expected_etag: etag.into(),
+        instance_id: id.clone(),
+        db_id: db.id.clone(),
+        method: method.into(),
+        reason: reason.into(),
+    };
+    for method in ["standard", "missing_names", "review"] {
+        assert!(preview(&service, intent(&original.etag, method, " ")).is_err());
+    }
+    let p = preview(&service, intent(&original.etag, "review", "fixture")).unwrap();
+    assert_eq!(p.details["generated"].as_object().unwrap().len(), 775);
+    assert_eq!(p.details["theoreticalLength"], 5052);
+    assert_eq!(service.get().unwrap().workspace, original.workspace);
+    let instance = &p.workspace.instances[0];
+    assert!(instance.names_confirmation.is_some());
+    let after = &instance.dbs[0];
+    let mut names = std::collections::BTreeSet::new();
+    for (old, new) in db.points.iter().zip(&after.points) {
+        let mut expected = old.clone();
+        if old.name.is_empty() {
+            let suffix = match old.data_type.as_str() {
+                "BOOL" => "Bool",
+                "INT" => "Int",
+                "REAL" => "Real",
+                "STRING[254]" => "String",
+                _ => unreachable!(),
+            };
+            let bit = old.bit.map(|n| format!("_{n}")).unwrap_or_default();
+            expected.name = format!("DB40_B{}{bit}_{suffix}", old.byte.unwrap());
+        }
+        assert_eq!(new, &expected);
+        assert!(names.insert(&new.name));
+    }
+    assert_eq!(
+        after.address_confirmation.as_ref().unwrap().reason,
+        "fixture"
+    );
+    assert!(service
+        .confirm("layout", &p.token, &p.expected_etag, "wrong")
+        .is_err());
+    service
+        .confirm("layout", &p.token, &p.expected_etag, &p.candidate_sha256)
+        .unwrap();
+    assert!(service
+        .confirm("layout", &p.token, &p.expected_etag, &p.candidate_sha256)
+        .is_err());
+    service.store.shutdown().unwrap();
+    drop(service);
+    let service = open();
+    let mut v = service.get().unwrap();
+    assert_eq!(v.workspace, p.workspace);
+    assert!(preview(&service, intent(&v.etag, "review", "again")).is_err());
+    assert!(preview(&service, intent(&v.etag, "missing_names", "")).is_err());
+    // 从旧的人工确认入口进入，仅补名也必须得到相同点表和原始核对依据。
+    service
+        .store
+        .save(&v.etag, original.workspace.clone())
+        .unwrap();
+    let manual = preview(
+        &service,
+        intent(&service.get().unwrap().etag, "manual", "fixture"),
+    )
+    .unwrap();
+    service
+        .confirm(
+            "layout",
+            &manual.token,
+            &manual.expected_etag,
+            &manual.candidate_sha256,
+        )
+        .unwrap();
+    let fill = preview(
+        &service,
+        intent(&service.get().unwrap().etag, "missing_names", ""),
+    )
+    .unwrap();
+    assert_eq!(fill.details["generated"].as_object().unwrap().len(), 775);
+    assert_eq!(fill.workspace, p.workspace);
+    service
+        .confirm(
+            "layout",
+            &fill.token,
+            &fill.expected_etag,
+            &fill.candidate_sha256,
+        )
+        .unwrap();
+    v = service.get().unwrap();
+    assert_eq!(v.workspace, p.workspace);
+    // 已走旧版整块人工确认的导入草稿，独立补名不重写地址、原依据或人工名。
+    let i = &mut v.workspace.instances[0];
+    i.names_confirmation = None;
+    let pts = &mut i.dbs[0].points;
+    pts[0].name.clear();
+    pts[1].name = "RetainedName".into();
+    pts[1].manual_name = true;
+    service.store.save(&v.etag, v.workspace).unwrap();
+    let v = service.get().unwrap();
+    let p = preview(&service, intent(&v.etag, "missing_names", "")).unwrap();
+    let mut expected = v.workspace.instances[0].dbs[0].clone();
+    expected.points[0].name = after.points[0].name.clone();
+    assert_eq!(p.workspace.instances[0].dbs[0], expected);
+    let mut conflict = v.workspace.clone();
+    conflict.instances[0].dbs[0].points[1].name = after.points[0].name.clone();
+    service.store.save(&v.etag, conflict).unwrap();
+    assert!(service
+        .confirm("layout", &p.token, &p.expected_etag, &p.candidate_sha256)
+        .is_err());
+    let saved = service.get().unwrap();
+    assert!(preview(&service, intent(&saved.etag, "missing_names", "")).is_err());
+    assert_eq!(service.get().unwrap().etag, saved.etag);
+    service.store.shutdown().unwrap();
+}

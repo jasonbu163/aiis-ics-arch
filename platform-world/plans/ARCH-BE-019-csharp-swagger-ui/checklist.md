@@ -1,16 +1,16 @@
 Task ID: ARCH-BE-019
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: 2026-12-21 独立 Verification 通过，交 Human Owner 最终验收本版无库范围。
+Handoff: 2026-12-21 独立 Verification 通过，2026-12-22 Human Owner 已终验 ARCH-BE-019 r1 的无库范围。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
 
 # 独立验收记录
 
-**qa_passed**。AC1–6 全部通过，无阻塞、返工或延期验收项。Human Owner 最终验收待定。仅覆盖 macOS 上 C# 开发文档和无库交互。未验证成功业务读写、真实数据库或跨后端兼容性、Windows 打包、部署或发布。008 的终验状态不变。
+**qa_passed**。AC1–6 全部通过，无阻塞、返工或延期验收项。仅覆盖 macOS 上 C# 开发文档和无库交互。未验证成功业务读写、真实数据库或跨后端兼容性、Windows 打包、部署或发布。008 的终验状态不变。
 
 2026-12-21 上海时间，qa019 以 fresh context 独立复核 [批准规格](spec.md) 和 [开发交接](tasks.md)。正式工作树 HEAD 为 `02791c400e42283d85a4cc9cba2d37a1e203aaa0`，包含未提交的 019 交付及其他并行工作。前后核对 SHA-256，规格为 `b64cc42aff0cc4011127385b90a1b10b14aafc1b6ff10053f13285fb02aeebc7`，交接为 `0445ae3ea74ec499cd24ce991d74afef0cae757fdb608346780124df0108c4e5`。另读开发构建、测试、网络和响应记录。以下结果来自独立运行。
 
@@ -78,8 +78,16 @@ Node 22.19.0、Playwright、本机 Google Chrome 159 无头模式，1440×940，
 
 ## Human Owner 最终验收
 
-待 Human Owner 对 ARCH-BE-019 r1 作出决定。
+2026-12-22（上海时间），Human Owner 明确回复“验收 ARCH-BE-019 r1。”据此登记 `owner_accepted`，仅限上述 r1 范围。后续配置对齐、Docker、启动日志、其他模块 API 迁移与 JS 前端联调另行审阅。
+
+本次由 Verification（accept019）依主协调转交的原话登记，未重测。原 qa019 的独立结论和证据保留。登记前核对提交 `73643694d1ea3593cb93cd471f38ada4eb8f2008` 中的任务三文件与工作树一致，原 checklist.md 的 SHA-256 为 `3bb11cdd0bda4f0a5a9af21d2d2d1a4568c74bfbc4150db5517b22990d92b144`。
 
 ## 资源收尾
 
+### 2026-12-21 QA 交接时
+
 五个服务进程均记录 backend_stopped 并退出 0，测试宿主与三个 Chrome 上下文已结束。无常驻预览、容器或数据库。Q 下隔离副本、缓存、临时脚本、配置目录、浏览器资料、日志、JSON、截图，以及同任务 dev-HDfwu4、baseline、official 目录保留供终验核对。终验后由主协调确认正式树整合、证据持久化及无其他依赖后定向清退。
+
+### 2026-12-22 终验后
+
+据主协调交接，正式工程与开发、QA 两个候选的 47 项文件逐字节一致，三文件证据已持久化。主协调以 `lsof` 确认临时目录内无打开文件、10 个测试端口无监听后，定向回收 `.local/ARCH-BE-019/` 下的 `dev-HDfwu4`、`qa-qesTyn`、`baseline`、`official`、`notifier` 及空根目录。用户的 18108 进程未动。登记时复核任务临时目录已不存在，三文件仍在，无本任务临时资源留存。

@@ -5,6 +5,8 @@ This index covers the bounded DS editing, version-management, table preference a
 | File | Responsibility |
 | --- | --- |
 | [SourceImportPanel.vue](src/app/simulator/components/SourceImportPanel.vue) | Automatic source scan, dependency choices, optional scalar preview and draft confirmation. |
+| [layout.rs](runtime/src/services/layout.rs) and [naming.rs](runtime/src/services/naming.rs) | Full DB review, protected manual layouts and filling missing names with instance-wide collision checks. |
+| [DB points](src/app/simulator/views/points/index.vue) and [point preview](src/app/simulator/components/PointNamePreviewDialog.vue) | Current DB selection across pages, paginated address and naming review, and explicit draft confirmation. |
 | [source_import.rs](runtime/src/services/source_import.rs) | Versioned source bindings, stable identities, shared layout and initializer import. |
 | [source_import tests](runtime/tests/source_import.rs) | Draft reopening, pending numbers, bounded lengths and simulated initial bytes. |
 | [export tests](runtime/tests/plc_catalog_export.rs) | Saved revision handoff including the synthetic 778-point catalog. |

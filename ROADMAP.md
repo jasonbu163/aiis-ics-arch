@@ -1,5 +1,15 @@
 # AIIS ICS Architecture Roadmap
 
+## Changes since the snapshot · 2026-12-22
+
+Python serves Plan and Performance, registered observations, energy and quality results. The API index records 238 Python operations at `02791c4` and 240 with the v3 probe and upload. Use v2 by default (512 points) or explicitly select v3 (1024 points) after checking target readiness and registration. Owner acceptance covers structured quality results and manual entry with legacy inspection retirement (ARCH-QUALITY-001/002), dynamic pricing, task usage and group-first meter ingestion on the original path (ARCH-ENERGY-001–010). Subsequent accepted work covers external pricing APIs, same-energy multi-meter charts, frontend regression tests and field help with a user guide (ARCH-ENERGY-011–014).
+
+BE-007 r2 is an approved C# design. BE-008 r1 passed QA2. BE-011 r3 native configuration and BE-019 r1 Swagger UI were accepted. BE-020 r1 dotenv and startup URLs passed database-free QA2 and await Owner acceptance. BE-017 Windows, BE-021 Docker, BE-022 API inventory and BE-023 authentication remain drafts. [PW](platform-world/PLAN.md)
+
+ARCH-PLC-003 r1 acceptance covers A/B import recognition only. QA1 and QA3 failures and the full QA4 block remain on record. ARCH-PLC-004 r1 C0 was accepted. Independent QA passed r2 C1–C3, with Owner acceptance and live migration pending. D is excluded. FFS edits flows. Field Flow runtimes execute independently. Legacy CA direct database access is a compatibility reference only. The FF-007 export, Rust S7 execution and reimport test remains a draft. Controlled Mac reporting to dev and SMA same-task Plan writeback in dedicated dev do not establish native Windows operation, endurance or production device readiness. [AW](automation-world/PLAN.md)
+
+ARCH-PW-003 r2 passed static QA for AC01 only. Mount external settings read-only. In the current image, four loaders resolve the parent of `/app` to `/` and may reject every absolute path. Keep task, observation and PLC profile files and consumer credentials unset and those features off. ARCH-REL-002 r1 passed design QA only. CI execution, artifact publication and target deployment require separate evidence.
+
 Chinese version: [ROADMAP.zh-CN.md](ROADMAP.zh-CN.md)
 
 ## 1. Purpose and baseline

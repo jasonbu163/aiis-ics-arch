@@ -16,7 +16,10 @@ impl LocalEngine {
         self.storage.call(true, |s| Ok(s.runtime_version()? == 4))
     }
     pub fn configuration(&self) -> LocalResult<ConfigurationView> {
-        let mut view = self.storage.call(true, |s| s.configuration())?;
+        let view = self.storage.call(true, |s| s.configuration())?;
+        Ok(self.with_runtime_state(view))
+    }
+    fn with_runtime_state(&self, mut view: ConfigurationView) -> ConfigurationView {
         view.loaded = self
             .loaded
             .lock()
@@ -29,7 +32,7 @@ impl LocalEngine {
             "loaded"
         }
         .into();
-        Ok(view)
+        view
     }
     pub fn save(&self, mut draft: Configuration, etag: String) -> LocalResult<ConfigurationView> {
         self.invalidate_previews();
@@ -313,7 +316,7 @@ impl LocalEngine {
             .unwrap()
             .as_ref()
             .map(|l| l.configuration.clone());
-        self.storage.call(false, move |s| {
+        let saved = self.storage.call(false, move |s| {
             for source_id in &new_sources {
                 let source = draft
                     .sources
@@ -325,11 +328,12 @@ impl LocalEngine {
             s.save_draft(&draft, &etag)
         })?;
         self.event("draft_saved", "configuration", "committed");
-        self.configuration()
+        Ok(self.with_runtime_state(saved))
     }
     pub fn invalidate_previews(&self) {
         *self.import_preview.lock().unwrap() = None;
         *self.offset_preview.lock().unwrap() = None;
+        *self.db_review.lock().unwrap() = None;
         *self.name_preview.lock().unwrap() = None;
         *self.catalog_preview.lock().unwrap() = None;
     }
@@ -361,6 +365,7 @@ impl LocalEngine {
         })
     }
     pub fn import_selected(&self, r: ImportRequest) -> LocalResult<ImportPreview> {
+        *self.db_review.lock().unwrap() = None;
         *self.name_preview.lock().unwrap() = None;
         let outcome = (|| -> LocalResult<ImportPreview> {
             if r.stage.is_none()
@@ -466,6 +471,7 @@ impl LocalEngine {
         db: String,
         etag: Option<String>,
     ) -> LocalResult<Vec<plc_layout::OffsetChange>> {
+        *self.db_review.lock().unwrap() = None;
         *self.name_preview.lock().unwrap() = None;
         *self.offset_preview.lock().unwrap() = None;
         let c = self.configuration()?;

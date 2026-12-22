@@ -100,7 +100,7 @@ test('locale files remain symmetric and table uses the shared column sizing wrap
     assert.match(page, /row\.displayNames\?\.\[locale === 'zh-CN' \? 'zh-CN' : 'en-US'\] \?\? ''/);
 });
 
-test('real point-page render switches language without editing or saving the draft', async () => {
+async function mountPointPage() {
     const pageSource = fs.readFileSync(new URL('../src/app/simulator/views/points/index.vue', import.meta.url), 'utf8');
     const pageScript = compileScript(parse(pageSource, {filename:'points.vue'}).descriptor, {id:'ds4-page', inlineTemplate:true}).content;
     const compiled = ts.transpileModule(pageScript, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText;
@@ -115,7 +115,7 @@ test('real point-page render switches language without editing or saving the dra
     let compared=0;
     const local = Vue.reactive({selectedDb:db,selected:instance,draft,instanceId:'i',dbId:'db',dirty:false,busy:false,saveCanResolve:true,configuration:{etag:'unchanged'},save:()=>{saves++;},noteSaveDifferences:()=>{compared++;}});
     const modules = {'element-plus':{},'../../policyEditing':policy,vue:Vue,'vue-i18n':{useI18n:()=>({t:value=>value,locale})},
-        '../../../../console/composables/useDeviceSimulator':{simulatorKey:key}, '../../../../services/deviceSimulator':{}};
+        '../../../../console/composables/useDeviceSimulator':{simulatorKey:key}, '../../../../services/deviceSimulator':{__esModule:true}};
     for (const name of ['ConsoleCard','ConsoleActionButton','ConsoleTableShell','ConsoleOperationDialog','ConfigRevisionBar']) modules['../../../../components/console/'+name+'.vue'] = {default:wrapper,__esModule:true};
     modules['../../../../components/console/ConsoleDataTable.vue'] = {default:table,__esModule:true};
     for (const name of ['SourceImportPanel','PointEditor','PointNamePreviewDialog']) modules['../../components/'+name+'.vue'] = {default:wrapper,__esModule:true};
@@ -127,12 +127,49 @@ test('real point-page render switches language without editing or saving the dra
     for(const name of ['el-select','el-option','el-form','el-form-item','el-input','el-input-number','el-switch','el-checkbox','el-empty','el-dialog','el-alert','el-pagination']) app.component(name,wrapper);
     app.component('el-table-column',column); app.mount(root); await Vue.nextTick();
     const walk = n => [n,...n.children.flatMap(walk)], textOf = n => n.text + n.children.map(textOf).join('');
+    return {app,local,root,walk,textOf,locale,draft,point,modules,get saves(){return saves;},get compared(){return compared;}};
+}
+
+test('whole DB selection includes disabled rows, clears on scope changes and uses saved DB for name fill', async () => {
+    const {app,local,root,walk,point,modules}=await mountPointPage();
+    const button=id=>walk(root).find(n=>n.props['data-testid']===id).props;
+    const db=local.selectedDb;
+    db.manual=false;db.binding={theoreticalLength:5052};db.length=5052;
+    db.points=Array.from({length:778},(_,i)=>({...point('p'+i,{}),manual:false,enabled:i%2===0,name:''}));
+    let ids;
+    local.save=selected=>{ids=selected;};
+    await Vue.nextTick();
+    button('point-select-db').onClick();await Vue.nextTick();
+    button('points-confirm-initial').onClick();
+    assert.deepEqual(ids,db.points.map(p=>p.id));
+    button('point-select-p2').onChange();await Vue.nextTick();
+    button('points-confirm-initial').onClick();
+    assert.equal(ids.length,777);assert.ok(!ids.includes('p2'));
+    button('point-clear').onClick();await Vue.nextTick();
+    assert.ok(button('points-confirm-initial').disabled);
+    button('point-select-db').onClick();local.dbId='second';await Vue.nextTick();
+    assert.ok(button('points-confirm-initial').disabled);
+    assert.ok(button('db-fill-names').disabled);
+    db.addressConfirmation={method:'manual'};local.dbId=db.id;await Vue.nextTick();
+    assert.ok(button('db-review').disabled);
+    assert.equal(button('db-fill-names').disabled,false);
+    local.action=fn=>fn();
+    let request;
+    modules['../../../../services/deviceSimulator'].previewLayout=input=>{request=input;};
+    await button('db-fill-names').onClick();
+    assert.deepEqual(request,{instanceId:'i',dbId:'db',method:'missing_names',expectedEtag:'unchanged',reason:''});
+    app.unmount();
+});
+
+test('real point-page render switches language without editing or saving the draft', async () => {
+    const host=await mountPointPage();
+    const {app,local,root,walk,textOf,locale,draft}=host;
     const cells = () => walk(root).find(n=>n.type==='column' && n.props.field==='displayName').children.map(textOf);
     const before = JSON.stringify(local.draft);
     assert.deepEqual(cells(), ['中文甲','']);
     locale.value='en-US'; await Vue.nextTick(); assert.deepEqual(cells(), ['', 'English B']);
     locale.value='zh-CN'; await Vue.nextTick(); assert.deepEqual(cells(), ['中文甲','']);
-    assert.equal(JSON.stringify(local.draft),before); assert.equal(local.configuration.etag,'unchanged'); assert.equal(saves,0);
+    assert.equal(JSON.stringify(local.draft),before); assert.equal(local.configuration.etag,'unchanged'); assert.equal(host.saves,0);
     local.uncertainSave = {expectedEtag:'before-save',submitted:draft,confirmPoints:[],reason:'save_receipt_unknown',cleanupUnproven:false};
     const saved=structuredClone(draft); saved.instances[0].dbs[0].points[0].description='saved description'; saved.instances[0].dbs[0].points[0].confirmations.initial='saved-confirmation';
     local.saveReview = {configuration:{etag:'readback',latestRevision:'revision-1',selections:[],workspace:saved},matchesSubmitted:false};
@@ -141,7 +178,7 @@ test('real point-page render switches language without editing or saving the dra
     assert.ok(textOf(walk(root).find(n=>n.props['data-testid']==='save-unknown-saved-points')).includes('中文甲'));
     const compare=walk(root).find(n=>n.props['data-testid']==='save-unknown-compare'); assert.ok(compare); compare.props.onClick(); await Vue.nextTick();
     const differences=textOf(walk(root).find(n=>n.props['data-testid']==='save-unknown-differences'));
-    assert.ok(differences.includes('saved description')); assert.ok(differences.includes('saved-confirmation')); assert.equal(compared,1);
+    assert.ok(differences.includes('saved description')); assert.ok(differences.includes('saved-confirmation')); assert.equal(host.compared,1);
     local.uncertainControls = [{id:1,instanceId:'i',command:'stop',code:'runtime_task_receipt_unknown',epoch:'7',loadedRevision:'r1'}];
     local.controlReview = {facts:[{instanceId:'i',name:'fixture',state:'stopped',epoch:'7',loadedRevision:'r1'}],generation:1};
     await Vue.nextTick();

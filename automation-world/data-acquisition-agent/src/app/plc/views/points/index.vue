@@ -9,8 +9,8 @@
       </template>
       <template #tools>
         <ElForm label-position="top" class="daa-local-filters" @submit.prevent>
-          <ElFormItem :label="t('common.local.plc')"><ElSelect v-model="local.selectedPlc" :disabled="!!pointEditor" append-to="#daa-feedback" @change="changePointScope"><ElOption v-for="p in local.plcs" :key="p.id" :label="p.name" :value="p.id" /></ElSelect></ElFormItem>
-          <ElFormItem :label="t('common.local.db')"><ElSelect v-model="local.selectedDb" :disabled="!!pointEditor" append-to="#daa-feedback" @change="local.pointPage = 1; local.offsets = []"><ElOption :label="t('common.local.all')" value="" /><ElOption v-for="d in local.dbs" :key="d.id" :label="d.name + ' · DB' + (d.number ?? t('plc.sourceImport.pending'))" :value="d.id" /></ElSelect></ElFormItem>
+          <ElFormItem :label="t('common.local.plc')"><ElSelect v-model="local.selectedPlc" :disabled="!!pointEditor || local.busy" append-to="#daa-feedback" @change="changePointScope"><ElOption v-for="p in local.plcs" :key="p.id" :label="p.name" :value="p.id" /></ElSelect></ElFormItem>
+          <ElFormItem :label="t('common.local.db')"><ElSelect v-model="local.selectedDb" :disabled="!!pointEditor || local.busy" append-to="#daa-feedback" @change="local.pointPage = 1; local.offsets = []"><ElOption :label="t('common.local.all')" value="" /><ElOption v-for="d in local.dbs" :key="d.id" :label="d.name + ' · DB' + (d.number ?? t('plc.sourceImport.pending'))" :value="d.id" /></ElSelect></ElFormItem>
           <ElFormItem :label="t('common.local.filter')"><ElInput v-model="local.query" clearable @input="local.pointPage = 1" /></ElFormItem>
         </ElForm>
       </template>
@@ -20,7 +20,19 @@
       <el-alert v-if="local.pointEditUnknown" :title="t('plc.naming.editResultUnknown')" type="warning" :closable="false" show-icon><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
       <el-alert v-if="local.catalogUnknown" :title="t('plc.catalog.unknown')" type="warning" :closable="false" show-icon><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
       <el-alert v-if="local.manualPointUnknown && !manualEditor" :title="t('plc.manualPoint.unknown')" type="warning" :closable="false" show-icon><p v-if="local.manualPointDifferences.length">{{ t('plc.manualPoint.differences', { rows: local.manualPointDifferences.join(', ') }) }}</p><ConsoleActionButton label-key="plc.naming.reloadAfterUnknown" :disabled="local.busy" @click="local.reload" /></el-alert>
-      <div class="console-action-group daa-name-tools"><span>{{ t('plc.naming.selected', { count: local.selectedPoints.length }) }}</span><ConsoleActionButton label-key="plc.naming.preview" :disabled="local.busy || local.dirty || local.editing || local.mutationUnknown || !local.selectedPoints.length" @click="local.previewNames" /></div>
+      <ElAlert v-if="local.error && !pointEditor" :title="local.label(local.error)" type="error" :closable="false" />
+      <ElAlert v-if="local.notice === 'saved' && !local.dirty" :title="local.label('saved')" type="success" :closable="false" />
+      <div class="console-action-group daa-name-tools">
+        <ConsoleActionButton :title="t('plc.review.selectHelp')" :disabled="local.busy || local.editing || local.mutationUnknown || !local.selectedDb || !!local.query || !local.points.length" @click="local.selectDb">
+          {{ t('plc.review.select', { count: dbPoints.length }) }}
+        </ConsoleActionButton>
+        <ConsoleActionButton label-key="plc.review.clear" :disabled="local.busy || !local.selectedNameIds.length" @click="local.clearSelection" />
+        <span>{{ t('plc.naming.selected', { count: local.selectedPoints.length }) }}</span>
+        <ConsoleActionButton label-key="plc.naming.preview" :disabled="local.busy || local.dirty || local.editing || local.mutationUnknown || !!local.hiddenSelection || !local.selectedPoints.length" @click="local.previewNames" />
+      </div>
+      <p v-if="!local.selectedDb || local.query" class="daa-capability-note">{{ t('plc.review.selectHelp') }}</p>
+      <ElAlert v-if="local.hiddenSelection" :title="t('plc.review.hidden', { count: local.hiddenSelection })" type="warning" :closable="false" />
+      <DbReviewDialog v-if="local.review" :local="local" :review="local.review" />
       <PointNamePreviewDialog :local="local" />
       <ConsoleTableShell v-model:current-page="local.pointPage" v-model:page-size="local.pointPageSize" :page-sizes="[10,20,50]" :total="local.points.length" layout="total, sizes, prev, pager, next">
         <el-table :key="tableVersion" border :data="local.pagedPoints" row-key="id" :empty-text="t(local.draft ? 'common.local.emptyPoints' : 'common.feedback.notLoaded')" :tooltip-options="{ appendTo: '#daa-feedback' }" @header-dragend="resizePointColumn">
@@ -116,7 +128,13 @@
         <ElCollapseItem name="offsets" :title="t('common.local.offsetTools')">
           <div class="console-stack">
           <p class="daa-capability-note">{{ t('common.local.pointLimits') }}</p><p v-if="local.offsets.length" class="daa-capability-note">{{ t('plc.sourceImport.layoutProfile', { profile: local.offsets[0]?.profile }) }}</p><el-alert v-if="local.dirty || local.editing" :title="t('common.local.saveBeforeTools')" type="warning" :closable="false" />
-          <div class="console-action-group"><ConsoleActionButton label-key="common.local.previewOffsets" :disabled="local.busy || local.dirty || local.editing || !local.selectedDb || selectedDbIsCatalog" @click="local.infer(false)" /></div>
+          <p class="daa-capability-note">{{ t('plc.review.help') }}</p>
+          <div class="console-action-group">
+            <ConsoleActionButton label-key="plc.review.addresses" tone="primary" :title="t('plc.review.warning')" :disabled="reviewDisabled" @click="local.reviewDb('addresses')" />
+            <ConsoleActionButton label-key="plc.review.names" :title="t('plc.review.nameHelp')" :disabled="reviewDisabled" @click="local.reviewDb('names')" />
+            <ConsoleActionButton label-key="common.local.previewOffsets" :disabled="reviewDisabled" @click="local.infer(false)" />
+          </div>
+          <p v-if="local.error" role="alert">{{ local.label(local.error) }}</p>
           </div>
           <Teleport to="#daa-feedback"><ElDialog v-model="local.offsetPreviewOpen" :title="t('common.local.previewOffsets')" :append-to-body="false" :close-on-click-modal="false" :show-close="!local.busy" :close-on-press-escape="!local.busy" width="min(1000px, calc(100vw - 32px))" class="daa-import-dialog">
             <p class="daa-capability-note">{{ t('plc.sourceImport.layoutProfile', { profile: local.offsets[0]?.profile ?? '' }) }}</p>
@@ -126,8 +144,11 @@
           </ElDialog></Teleport>
         </ElCollapseItem>
         <ElCollapseItem name="groups" :title="t('common.local.groupTools')">
-          <div class="console-action-group"><ConsoleActionButton label-key="common.local.disableSelected" :disabled="local.busy || local.editing || !local.selectedPoints.length" @click="local.bulk(null, false)" /><ConsoleActionButton label-key="common.local.addGroup" :disabled="local.busy || local.editing || !local.selectedPlc || local.groups.length >= 8" @click="local.addGroup" /></div>
+          <div class="console-action-group"><ConsoleActionButton label-key="common.local.disableSelected" :disabled="local.busy || local.editing || local.mutationUnknown || !!local.hiddenSelection || !local.selectedPoints.length" @click="local.bulk(null, false)" /><ConsoleActionButton label-key="common.local.addGroup" :disabled="local.busy || local.editing || !local.selectedPlc || local.groups.length >= 8" @click="local.addGroup" /></div>
           <p class="daa-capability-note">{{ t('common.local.selectedGroupHint', { count: local.selectedPoints.length }) }}</p>
+          <p v-if="local.hiddenSelection">{{ t('plc.review.hidden', { count: local.hiddenSelection }) }}</p>
+          <p v-if="local.dirty">{{ t('plc.review.unsaved') }}</p>
+          <p v-if="local.error" role="alert">{{ local.label(local.error) }}</p>
           <section v-for="g in local.groups" :key="g.id" class="daa-local-edit-section"><ElForm inline label-position="top" :disabled="local.busy || local.editing" @submit.prevent><ElFormItem :label="t('common.local.name')"><ElInput v-model="g.name" /></ElFormItem>
               <ElFormItem v-if="local.bootstrap.manualPointAvailable" :label="t('plc.upload.mode')">
                 <template #label="{ label }">
@@ -152,7 +173,7 @@
               </ElFormItem>
               <ElFormItem :label="t('common.local.enabled')"><ElSwitch v-model="g.enabled" /></ElFormItem></ElForm>
             <p class="daa-capability-note">{{ groupBudget(g) }}</p>
-            <div class="console-action-group"><ConsoleActionButton size="small" label-key="common.local.assignSelected" :disabled="local.busy || local.editing || !local.selectedPoints.length" @click="local.bulk(g.id, true)" /><ConsoleActionButton size="small" label-key="common.local.remove" tone="danger" :disabled="local.busy || local.editing" @click="removeLocalGroup(g.id)" /></div></section>
+            <div class="console-action-group"><ConsoleActionButton size="small" label-key="common.local.assignSelected" :disabled="local.busy || local.editing || local.mutationUnknown || !!local.hiddenSelection || !local.selectedPoints.length" @click="local.bulk(g.id, true)" /><ConsoleActionButton size="small" label-key="common.local.remove" tone="danger" :disabled="local.busy || local.editing" @click="removeLocalGroup(g.id)" /></div></section>
         </ElCollapseItem>
       </ElCollapse>
     </ConsoleCard>
@@ -163,6 +184,7 @@
 import { ref, watch, onUnmounted, nextTick } from 'vue';
 import { ElAlert, ElCheckbox, ElDialog, ElForm, ElFormItem, ElInput, ElInputNumber, ElSelect, ElOption, ElSwitch, ElCollapse, ElCollapseItem, ElTree, ElTooltip } from 'element-plus';
 import SourceImportPanel from '../../components/SourceImportPanel.vue';
+import DbReviewDialog from '../../components/DbReviewDialog.vue';
 import PointNamePreviewDialog from '../../components/PointNamePreviewDialog.vue';
 import { draftReads, type Group, type Point, type PointDisplayNames } from '../../../../services/localAcquisition';
 import { loadWidths, saveWidth, resetWidths, widthKey } from '../../../../console/tableWidths';
@@ -192,6 +214,12 @@ function setContract(group: Group, value: string) {
 function groupBudget(group: Group) {
     const reads = draftReads(local?.draft?.points ?? [], group);
     const parts = [reads ? t('plc.upload.reads', reads) : t('plc.upload.incomplete')];
+    const members = local?.draft?.points.filter(p => p.enabled && p.groupId === group.id) ?? [];
+    parts.unshift(t('plc.review.members', { count: members.length }));
+    if (!group.enabled || !local?.plcs.find(p => p.id === group.plcId)?.enabled) parts.push(t('plc.review.disabled'));
+    const counts = new Map<string, number>();
+    for (const p of members) counts.set(p.dbId, (counts.get(p.dbId) ?? 0) + 1);
+    if (Math.max(0, ...counts.values()) > (group.uploadContract === 'plc-facts/v3' ? 1024 : 512)) parts.push(local!.label('db_point_limits'));
     if (reads?.exceeded) parts.push(local!.label('read_budget'));
     const current = local?.state(group.plcId)?.groups.find(row => row.groupId === group.id);
     parts.push(t('plc.upload.running', { mode: current?.uploadContract ?? '—' }));
@@ -205,7 +233,8 @@ function budget(id: string) {
     const limit = group?.uploadContract === 'plc-facts/v3' ? 1024 : 512;
     const errors = local?.dirty ? [t('plc.upload.unsaved')] : local?.view?.issues.filter(i => i.path === id || groups.has(i.path)).map(i => local.label(i.code)) ?? [];
     if (group && enabled.length > limit) errors.push(local!.label('db_point_limits'));
-    return [t('plc.sourceImport.budget', { count: rows.length, enabled: enabled.length, groups: groups.size, mode: group ? group.uploadContract ?? 'plc-facts/v2' : '—' }), ...new Set(errors)].join(' · ');
+    const progress = t('plc.review.progress', { confirmed: rows.filter(p => p.address?.confirmed).length, named: rows.filter(p => p.name).length });
+    return [t('plc.sourceImport.budget', { count: rows.length, enabled: enabled.length, groups: groups.size, mode: group ? group.uploadContract ?? 'plc-facts/v2' : '—' }), progress, ...new Set(errors)].join(' · ');
 }
 function resizePointColumn(width: number, _old: number, column: { columnKey?: string }) { widths.value = saveWidth(storage, widthsKey, columns, widths.value, column.columnKey ?? '', width); tableVersion.value++; }
 function resetPointWidths() { widths.value = resetWidths(storage, widthsKey, columns); tableVersion.value++; }
@@ -224,6 +253,9 @@ async function removeLocalGroup(id: string) {
 
 const pointEditor = ref<Point | null>(null);
 const catalogPoint = computed(() => pointEditor.value?.address?.origin === 'catalog');
+const dbPoints = computed(() => local?.draft?.points.filter(p => p.dbId === local.selectedDb) ?? []);
+const reviewDisabled = computed(() => !local || local.busy || local.dirty || local.editing || local.mutationUnknown
+    || !local.dbs.find(d => d.id === local.selectedDb)?.number || selectedDbIsCatalog.value);
 const selectedDbIsCatalog = computed(() => !!local?.draft?.catalogBindings?.some(binding => binding.localDbId === local.selectedDb));
 const manualDb = computed(() => {
     if (!local?.bootstrap.manualPointAvailable || !local.selectedPlc || selectedDbIsCatalog.value) return undefined;
@@ -340,6 +372,8 @@ watch([pointEditor, pointEditorNames, pointEditorUploadPlaces, addressTouched], 
     local.stagePointEdit(displayNamesValid.value ? candidate : null, names, uploadPlaces === 'unrestricted' ? null : uploadPlaces);
 }, { deep: true, flush: 'sync' });
 onUnmounted(() => {
+    local?.closeReview();
+    local?.clearSelection();
     closePointDiagnosis();
     cancelLocalPoint();
     cancelManualPoint();

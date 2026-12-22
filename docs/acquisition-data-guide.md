@@ -1,5 +1,11 @@
 # Acquisition Data: Principles and Usage
 
+Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](../contracts/published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.
+
+Under an approved write pause, add nullable `acq_plc_facts_history.ingest_contract`, upgrade all readers, then enable v3 writes. Before sending after start, restart, target change or reconnect, call same-origin `GET /api/v1/integration/plc-facts/v3/capabilities`. Check HTTP 200, code 200 and all four capabilities. Ready confirms service and schema readiness only. Ordinary producers still need registration and cannot write to consumer-bound targets. On probe failure pause and retain the queue without splitting or downgrading samples.
+
+History detail and authorized next require `fullSample=true` for v3. Otherwise expect 409 `full_sample_required` with no cursor movement. Negotiated responses must include `ingestContract`, null if unrecorded. Reconcile one round by history ID. Latest can merge rounds and exceed 512 points. Use `POST /api/v1/integration/plc-facts/v3/samples` with `contractVersion=plc-facts/v3` for v3. Examples below use v2.
+
 [中文](acquisition-data-guide.zh-CN.md)
 
 This guide follows PLC data from source registration and acquisition through reporting and reads. It is for DAA, third-party collectors and applications that consume raw values. The [acquisition data contract](../contracts/published/http-api/plc-facts-v2/README.md) and [source management API contract](../contracts/published/http-api/plc-facts-v2/openapi-acquisition-sources-r4.json) define the exact fields and errors.
@@ -28,7 +34,7 @@ flowchart LR
 1. An administrator signs in to Web, opens **Acquisition Data → Source Configuration**, and creates a DAA or third-party source with source type, instance ID, logical PLC ID and source generation. DBs are not configured in the registration. Web uses administrator-only `GET/POST/PATCH /api/v1/admin/acquisition-sources` to manage registrations.
 2. The backend commits the registration in a database transaction. Once committed, backend processes connected to the same adopted target use it immediately; routine additions and edits do not require a restart.
 3. On the saved row, the administrator opens **Connection parameters** and chooses **Copy parameters** to give the three identifiers to the sender. The sender uses the target address and contract for that environment; see the [DAA per-PLC setup](../automation-world/data-acquisition-agent/USER_GUIDE.md#3-register-the-source-and-configure-reporting).
-4. A collector reads one DB on one PLC and creates a sample containing that DB's complete point set for the cycle. If it reads two DBs, it sends two separate `POST /api/v1/integration/plc-facts/samples` requests and confirms each. Live delivery and backlog use the same endpoint. Starting or resuming reporting processes the eligible queue one sample at a time and may send more than one sample.
+4. A collector reads one DB on one PLC and creates a sample containing that DB's complete point set for the cycle. In v2, if it reads two DBs, it sends two separate `POST /api/v1/integration/plc-facts/samples` requests and confirms each. Live delivery and backlog use the same endpoint. Starting or resuming reporting processes the eligible queue one sample at a time and may send more than one sample.
 5. The backend checks registration, writes the complete sample to history and updates latest values per point. Both tables commit in one transaction before a corresponding receipt is returned. The sender confirms only after checking a `committed` receipt matching the original sample. Realtime GET uses current registration; history GET reads unexpired facts independently of registration.
 
 In the current development contract, sample POST and the five acquisition GETs require no Bearer token; the source management API requires a logged-in active admin. Source registration controls admission; it is not device authentication. Network and authentication policy for an actual deployment must be confirmed separately.
@@ -118,7 +124,7 @@ These tables explain the fields. The [API contract](../contracts/published/http-
 
 | Field | Use |
 | --- | --- |
-| `contractVersion` | Set to `plc-facts/v2` to identify the contract. |
+| `contractVersion` | Match the upload path with `plc-facts/v2` or `plc-facts/v3`. |
 | `instanceId` | Collector instance ID, as registered in the backend. |
 | `sampleId` | ID of this DB sample; create a new one for a new sample and retain it for retry. |
 | `plcId` | PLC ID, as registered in the backend. |
@@ -247,6 +253,6 @@ curl 'http://127.0.0.1:8000/api/v1/acquisition-data/history/123'
 | Latest value for one point or one DB | `GET /api/v1/acquisition-data/latest` |
 | Browse latest values by page, optionally search points | `GET /api/v1/acquisition-data/latest/browse` |
 | Find up to 50 recent unexpired samples or query a time range | `GET /api/v1/acquisition-data/history`; supply both `from` and `to` for a time range |
-| Read a complete sample using a history list `id` | `GET /api/v1/acquisition-data/history/{id}` |
+| Read a complete sample using a history list `id` | `GET /api/v1/acquisition-data/history/{id}` (v3: `?fullSample=true`) |
 
 In a history summary, `id` identifies detail, `sampledAt` is sample time, `storedAt` is save time and `pointCount` is the number of points. To inspect provenance, use `instanceId`, `sourceType`, `sourceGeneration` and `sourceSeq`. [Complete read API](../contracts/published/http-api/plc-facts-v2/README.md#read-operations)
