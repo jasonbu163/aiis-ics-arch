@@ -221,6 +221,24 @@ The [DAA manual check](../automation-world/data-acquisition-agent/USER_GUIDE.md#
 | Management commit outcome unknown | On `acquisition_sources.commit_outcome_unknown`, GET the registration list before deciding whether to retry unchanged; do not assume success. |
 | Missing sample receipt or `503 plc_facts_v2.commit_outcome_unknown` | Retain the local record and frozen original body, check the target and current source, then retry under the original identity and bytes as appropriate. Do not rewrite the sample or fabricate a receipt. |
 
+### Web recovery
+
+These steps apply to the TS and JS acquisition pages. Keep source registration separate from the sender's sample retry procedure above.
+
+| What you see | What to do |
+| --- | --- |
+| Realtime Data or Acquisition History cannot load options | Retry the failed read with the same filters. Check the history selector separately. Failed options do not establish that the PLC list is empty. |
+| The history list works but a detail returns 503 | Keep the list and retry the detail. Ask the operator to check [read dependencies](../platform-world/backend-python/app/plc_facts/README.md#read-dependencies), including `ingest_contract`. Do not change the profile revision to fix a missing column. |
+| Invalid response or incomplete sample | Check the service version, count and point quality. Missing or unknown quality cannot establish a good point. An older successful detail may omit `ingestContract` or return null for up to 512 points. More than 512 requires explicit v3, up to 1024. |
+| Source Configuration cannot refresh or reports a conflict | Wait for a successful reload. Compare current registration and version before editing. Do not overwrite a concurrent change. |
+| Save succeeded but the list failed to refresh | Keep the successful receipt and refresh the list only. |
+
+**Submission unconfirmed.** After a timeout, disconnection, `acquisition_sources.commit_outcome_unknown` or a conflicting receipt, keep the draft open. Do not resubmit.
+
+1. Select **Check registry** in the editor, or refresh the source list after deletion. This only reads the registry. If that fails, retry the read.
+2. Compare PLC, source type, instance, generation and registration revision. A takeover or changed type needs a new revision. An unchanged edit keeps its original revision. For deletion, absence from one page is inconclusive unless that page covers the entire registry.
+3. If the current state still cannot be confirmed, keep the input and ask an administrator to check the complete registration. Do not bypass the lock by reopening the form. See [operations](../platform-world/docs/python-typescript-operations.md) for log checks.
+
 ## 8. Reading values from SMA, CA, FF or another application
 
 For a single point, call `GET /api/v1/acquisition-data/latest` with `plcId`, `dbNumber` and `pointId`. This example uses the synthetic identifiers above; before use, replace the PLC with one registered and readable in the current environment.

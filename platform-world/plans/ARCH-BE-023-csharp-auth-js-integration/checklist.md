@@ -1,9 +1,9 @@
 Task ID: ARCH-BE-023
 Revision: r2
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: AC1–AC5 独立验证通过，交 Human Owner 终验本次隔离无库范围
+Handoff: Human Owner 已终验 ARCH-BE-023 r2 隔离无库范围，交协调者同步索引并按归属清退资源
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 
@@ -67,3 +67,11 @@ node tests/scripts/auth-check.mjs browser
 交 Human Owner 决定本次无库范围是否接受。旧 refresh 可复用，JS 退出只撤销 access。未证明持久化、跨实例、与 Python 互认、正式授权或完整 Plan 联调。正式启用及 5190 切换须另批。
 
 已关闭 QA 专属浏览器、上下文、Vite、Kestrel，内存会话销毁。逐项 `lsof -nP -iTCP:<port> -sTCP:LISTEN` 复查上述七个 QA 端口均无监听。保留 `.local/ARCH-BE-023/qa-r2/` 的隔离源码、私有 HOME、临时目录、包缓存、构建与日志供复核。未清理开发、协调或 Owner 资源。由协调者在终验、必要证据持久化且无依赖后按任务定向清退。无数据库、容器、卷。
+
+## Human Owner 最终验收 · 2026-12-22
+
+**owner_accepted**。Human Owner 原话「验收 ARCH-BE-023 r2。接下来推进 C# 独立开发数据库、用户持久化与正式认证入口，先给我看一下 spec。」主会话转达，Verification 据此代录。以上为验收前的 QA1 原始记录，原清单 SHA-256 为 `3cac1a5d6994c2ddc7b00626bf45464eec94e084d6b5b50c3de56ca9f539bda3`。本次未重跑测试。
+
+终验限 r2 的四项认证、user 域权限及原版 JS 隔离无库浏览器联调。保留上述 refresh 重用、退出范围、曲线接口缺失及 NuGet 审计快照限制。正式入口仍为匿名 Plan，5190 未切换。后续独立开发库、用户持久化与正式认证入口仅进入规格审阅，未获实施、数据库写入、发布或部署批准。
+
+协调者已核对正式树 19 项交付与 61 项 QA 源码清单一致。验收依据、命令、结果与限制已保存在任务三文件，源码及复跑脚本已整合。归档证据不依赖 `.local/ARCH-BE-023/`，QA 无需继续保留临时资源。由协调者核对其他使用依赖并定向清退，本次代录未创建或清退资源。

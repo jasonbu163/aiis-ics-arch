@@ -152,7 +152,7 @@ async def test_registered_source_and_exact_point_without_credentials(monkeypatch
     async def latest(_db, plc, number, source, _now, point_id):
         calls.append((plc, number, source, point_id))
         return [row] if point_id == 'point-0' else []
-    monkeypatch.setattr(crud, 'target_now', now)
+    monkeypatch.setattr(crud, 'read_now', now)
     monkeypatch.setattr(crud, 'latest', latest)
     actual = await service.latest(object(), value, 'PLC-A', 21, 'point-0')
     assert actual['items'][0]['sourceType'] == 'daa'
@@ -181,7 +181,7 @@ async def test_http_default_optional_filters_limits_and_nullable_history(monkeyp
         calls.append((plc, number, start, end))
         return 1, [(old, 1)]
     monkeypatch.setattr(api, 'get_db_session', session)
-    monkeypatch.setattr(crud, 'target_now', now)
+    monkeypatch.setattr(crud, 'read_now', now)
     monkeypatch.setattr(crud, 'browse_latest', browse)
     monkeypatch.setattr(crud, 'history', history)
     async def options(_db, _now, view=None):
@@ -276,12 +276,12 @@ async def test_history_time_ranges_use_exact_sample_instant(monkeypatch):
     async def session():
         return HistorySession()
 
-    async def db_now(_db, _target):
+    async def db_now(_db, _target, _operation):
         return now
 
     monkeypatch.setattr(api, 'get_profile', lambda: {'target': {}})
     monkeypatch.setattr(api, 'get_db_session', session)
-    monkeypatch.setattr(crud, 'target_now', db_now)
+    monkeypatch.setattr(crud, 'read_now', db_now)
     app = FastAPI()
     app.include_router(api.router, prefix='/api/v1')
     path = '/api/v1/acquisition-data/history'
@@ -623,7 +623,7 @@ async def test_http_huge_page_retains_count_and_page_for_both_lists(monkeypatch)
         return session
     async def now(*_): return NOW
     monkeypatch.setattr(api, 'get_db_session', get_session)
-    monkeypatch.setattr(crud, 'target_now', now)
+    monkeypatch.setattr(crud, 'read_now', now)
     app = FastAPI()
     app.include_router(api.router, prefix='/api/v1')
     huge = 10**24

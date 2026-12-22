@@ -1,0 +1,2121 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Task contracts",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/task-field-configs": {
+      "get": {
+        "summary": "Get Fields",
+        "operationId": "get_fields_api_v1_task_field_configs_get",
+        "parameters": [
+          {
+            "name": "module",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "plan",
+                "performance"
+              ],
+              "type": "string",
+              "title": "Module"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FieldConfigResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      },
+      "put": {
+        "summary": "Put Fields",
+        "operationId": "put_fields_api_v1_task_field_configs_put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfigSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FieldConfigResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/task-field-configs/delete": {
+      "post": {
+        "summary": "Drop Field",
+        "operationId": "drop_field_api_v1_task_field_configs_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FieldDeleteResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/task-field-configs/batch-delete": {
+      "post": {
+        "summary": "Drop Shared Fields",
+        "operationId": "drop_shared_fields_api_v1_task_field_configs_batch_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FieldBatchDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FieldBatchDeleteResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/task-field-configs/local/batch-delete": {
+      "post": {
+        "summary": "Drop Local Fields",
+        "operationId": "drop_local_fields_api_v1_task_field_configs_local_batch_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LocalFieldBatchDelete"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_LocalFieldBatchDeleteResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/integration/task-field-configs": {
+      "get": {
+        "summary": "Integration Fields",
+        "operationId": "integration_fields_api_v1_integration_task_field_configs_get",
+        "parameters": [
+          {
+            "name": "module",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "plan",
+                "performance"
+              ],
+              "type": "string",
+              "title": "Module"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_FieldConfigResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/plans": {
+      "get": {
+        "summary": "Plans",
+        "operationId": "plans_api_v1_plans_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "targetKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Targetkey"
+            }
+          },
+          {
+            "name": "productionStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "running",
+                    "completed",
+                    "error"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Productionstatus"
+            }
+          },
+          {
+            "name": "createdFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Createdfrom"
+            }
+          },
+          {
+            "name": "createdTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Createdto"
+            }
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Sortorder"
+            }
+          },
+          {
+            "name": "endInclusive",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Include the exact createdTo instant in the time filter.",
+              "default": false,
+              "title": "Endinclusive"
+            },
+            "description": "Include the exact createdTo instant in the time filter."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Page_PlanRecord__"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/plans/upsert": {
+      "post": {
+        "summary": "Save Plan",
+        "operationId": "save_plan_api_v1_plans_upsert_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanUpsert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PlanResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/plans/{id}": {
+      "get": {
+        "summary": "Plan Detail",
+        "operationId": "plan_detail_api_v1_plans__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PlanRecord_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/plans/by-taskno/{taskNo}": {
+      "get": {
+        "summary": "Plan By Task",
+        "operationId": "plan_by_task_api_v1_plans_by_taskno__taskNo__get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taskno"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PlanRecord_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/integration/plans": {
+      "get": {
+        "summary": "Integration Plans",
+        "operationId": "integration_plans_api_v1_integration_plans_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "targetKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Targetkey"
+            }
+          },
+          {
+            "name": "productionStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "new",
+                    "running",
+                    "completed",
+                    "error"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Productionstatus"
+            }
+          },
+          {
+            "name": "createdFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Createdfrom"
+            }
+          },
+          {
+            "name": "createdTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Createdto"
+            }
+          },
+          {
+            "name": "sortOrder",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string",
+              "default": "desc",
+              "title": "Sortorder"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_Page_PlanRecord__"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/integration/plans/upsert": {
+      "post": {
+        "summary": "Integration Upsert",
+        "operationId": "integration_upsert_api_v1_integration_plans_upsert_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanUpsert"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PlanResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    },
+    "/api/v1/integration/plans/by-taskno/{taskNo}": {
+      "get": {
+        "summary": "Integration Plan",
+        "operationId": "integration_plan_api_v1_integration_plans_by_task__taskNo__get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taskno"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_PlanRecord_"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/401"
+          },
+          "403": {
+            "$ref": "#/components/responses/403"
+          },
+          "404": {
+            "$ref": "#/components/responses/404"
+          },
+          "409": {
+            "$ref": "#/components/responses/409"
+          },
+          "422": {
+            "$ref": "#/components/responses/422"
+          },
+          "503": {
+            "$ref": "#/components/responses/503"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Envelope_FieldConfigResult_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FieldConfigResult"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "timestamp"
+        ],
+        "title": "Envelope[FieldConfigResult]"
+      },
+      "FieldConfigResult": {
+        "properties": {
+          "configVersion": {
+            "type": "integer",
+            "title": "Configversion"
+          },
+          "configRevision": {
+            "type": "string",
+            "title": "Configrevision"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/FieldDefinitionResult"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configVersion",
+          "configRevision",
+          "fields"
+        ],
+        "title": "FieldConfigResult"
+      },
+      "FieldDefinitionResult": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "shared_sync",
+              "plan_local",
+              "performance_local"
+            ],
+            "title": "Scope"
+          },
+          "slotNo": {
+            "type": "integer",
+            "title": "Slotno"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "boolean"
+            ],
+            "title": "Type"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "enum": [
+                "zh-CN",
+                "en-US"
+              ]
+            },
+            "type": "object",
+            "title": "Labels"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "isNullable": {
+            "type": "boolean",
+            "title": "Isnullable"
+          },
+          "syncEnabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Syncenabled"
+          },
+          "performanceOwner": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "order_snapshot",
+                  "automated",
+                  "manual",
+                  "snapshot_auto"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performanceowner"
+          },
+          "planEditable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planeditable"
+          },
+          "performanceEditable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performanceeditable"
+          },
+          "planVisible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planvisible"
+          },
+          "performanceVisible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performancevisible"
+          },
+          "planOrder": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planorder"
+          },
+          "performanceOrder": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performanceorder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scope",
+          "slotNo",
+          "name",
+          "type",
+          "labels",
+          "unit",
+          "enabled",
+          "isNullable",
+          "syncEnabled",
+          "performanceOwner",
+          "planEditable",
+          "performanceEditable",
+          "planVisible",
+          "performanceVisible",
+          "planOrder",
+          "performanceOrder"
+        ],
+        "title": "FieldDefinitionResult"
+      },
+      "app__task__schemas__fields__ErrorEnvelope": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          },
+          "errorCode": {
+            "$ref": "#/components/schemas/TaskErrorCode"
+          },
+          "details": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Details"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "errorCode",
+          "details",
+          "timestamp"
+        ],
+        "title": "ErrorEnvelope",
+        "description": "任务接口的 HTTP 错误信封。"
+      },
+      "TaskErrorCode": {
+        "type": "string",
+        "enum": [
+          "task.unauthenticated",
+          "task.forbidden",
+          "task.not_found",
+          "task.target_conflict",
+          "task.field_in_use",
+          "task.endpoint_retired",
+          "task.config_revision_conflict",
+          "task.invalid_request",
+          "task.unavailable",
+          "task.commit_unknown"
+        ],
+        "title": "TaskErrorCode"
+      },
+      "ConfigSave": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "performance",
+              "shared"
+            ],
+            "title": "Module"
+          },
+          "configRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "title": "Configrevision"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/FieldChange"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Changes"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "module",
+          "configRevision",
+          "changes"
+        ],
+        "title": "ConfigSave"
+      },
+      "FieldChange": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "shared_sync",
+              "plan_local",
+              "performance_local"
+            ],
+            "title": "Scope"
+          },
+          "slotNo": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Slotno"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "string",
+                  "number",
+                  "boolean"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "isNullable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isnullable"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "syncEnabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Syncenabled"
+          },
+          "performanceOwner": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "order_snapshot",
+                  "automated",
+                  "manual",
+                  "snapshot_auto"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performanceowner"
+          },
+          "planEditable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planeditable"
+          },
+          "performanceEditable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performanceeditable"
+          },
+          "planVisible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planvisible"
+          },
+          "performanceVisible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performancevisible"
+          },
+          "planOrder": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Planorder"
+          },
+          "performanceOrder": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Performanceorder"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope",
+          "slotNo"
+        ],
+        "title": "FieldChange"
+      },
+      "FieldDelete": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "shared_sync",
+              "plan_local",
+              "performance_local"
+            ],
+            "title": "Scope"
+          },
+          "slotNo": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Slotno"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9_]{0,63}$",
+            "title": "Name"
+          },
+          "configRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "title": "Configrevision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope",
+          "slotNo",
+          "name",
+          "configRevision"
+        ],
+        "title": "FieldDelete"
+      },
+      "Envelope_FieldDeleteResult_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FieldDeleteResult"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "timestamp"
+        ],
+        "title": "Envelope[FieldDeleteResult]"
+      },
+      "FieldDeleteResult": {
+        "properties": {
+          "configVersion": {
+            "type": "integer",
+            "title": "Configversion"
+          },
+          "configRevision": {
+            "type": "string",
+            "title": "Configrevision"
+          },
+          "outcome": {
+            "type": "string",
+            "const": "deleted",
+            "title": "Outcome"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "shared_sync",
+              "plan_local",
+              "performance_local"
+            ],
+            "title": "Scope"
+          },
+          "slotNo": {
+            "type": "integer",
+            "title": "Slotno"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "configVersion",
+          "configRevision",
+          "outcome",
+          "scope",
+          "slotNo",
+          "name"
+        ],
+        "title": "FieldDeleteResult"
+      },
+      "FieldBatchDelete": {
+        "properties": {
+          "configRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "title": "Configrevision"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/SharedFieldIdentity"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "configRevision",
+          "fields"
+        ],
+        "title": "FieldBatchDelete"
+      },
+      "SharedFieldIdentity": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "const": "shared_sync",
+            "title": "Scope"
+          },
+          "slotNo": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Slotno"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9_]{0,63}$",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope",
+          "slotNo",
+          "name"
+        ],
+        "title": "SharedFieldIdentity"
+      },
+      "Envelope_FieldBatchDeleteResult_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/FieldBatchDeleteResult"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "timestamp"
+        ],
+        "title": "Envelope[FieldBatchDeleteResult]"
+      },
+      "FieldBatchDeleteResult": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "const": "deleted",
+            "title": "Outcome"
+          },
+          "deleted": {
+            "items": {
+              "$ref": "#/components/schemas/SharedFieldIdentity"
+            },
+            "type": "array",
+            "title": "Deleted"
+          },
+          "configVersion": {
+            "type": "integer",
+            "title": "Configversion"
+          },
+          "configRevision": {
+            "type": "string",
+            "title": "Configrevision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "deleted",
+          "configVersion",
+          "configRevision"
+        ],
+        "title": "FieldBatchDeleteResult"
+      },
+      "LocalFieldBatchDelete": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "enum": [
+              "plan",
+              "performance"
+            ],
+            "title": "Module"
+          },
+          "configRevision": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,19}$",
+            "title": "Configrevision"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/LocalFieldIdentity"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "module",
+          "configRevision",
+          "fields"
+        ],
+        "title": "LocalFieldBatchDelete"
+      },
+      "LocalFieldIdentity": {
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "plan_local",
+              "performance_local"
+            ],
+            "title": "Scope"
+          },
+          "slotNo": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Slotno"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9_]{0,63}$",
+            "title": "Name"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scope",
+          "slotNo",
+          "name"
+        ],
+        "title": "LocalFieldIdentity"
+      },
+      "Envelope_LocalFieldBatchDeleteResult_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LocalFieldBatchDeleteResult"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "timestamp"
+        ],
+        "title": "Envelope[LocalFieldBatchDeleteResult]"
+      },
+      "LocalFieldBatchDeleteResult": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "const": "deleted",
+            "title": "Outcome"
+          },
+          "deleted": {
+            "items": {
+              "$ref": "#/components/schemas/LocalFieldIdentity"
+            },
+            "type": "array",
+            "title": "Deleted"
+          },
+          "configVersion": {
+            "type": "integer",
+            "title": "Configversion"
+          },
+          "configRevision": {
+            "type": "string",
+            "title": "Configrevision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "deleted",
+          "configVersion",
+          "configRevision"
+        ],
+        "title": "LocalFieldBatchDeleteResult"
+      },
+      "Envelope_Page_PlanRecord__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Page_PlanRecord_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "timestamp"
+        ],
+        "title": "Envelope[Page[PlanRecord]]"
+      },
+      "Page_PlanRecord_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlanRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "totalPages": {
+            "type": "integer",
+            "title": "Totalpages"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize",
+          "totalPages"
+        ],
+        "title": "Page[PlanRecord]"
+      },
+      "PlanRecord": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "taskNo": {
+            "type": "string",
+            "title": "Taskno"
+          },
+          "targetKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetkey"
+          },
+          "productionStatus": {
+            "type": "string",
+            "enum": [
+              "new",
+              "running",
+              "completed",
+              "error"
+            ],
+            "title": "Productionstatus"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          },
+          "items": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "priority": {
+            "type": "integer",
+            "title": "Priority"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "taskNo",
+          "targetKey",
+          "productionStatus",
+          "remark",
+          "createdAt",
+          "updatedAt",
+          "items",
+          "priority"
+        ],
+        "title": "PlanRecord"
+      },
+      "PlanUpsert": {
+        "properties": {
+          "taskNo": {
+            "type": "string",
+            "title": "Taskno"
+          },
+          "targetKey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targetkey"
+          },
+          "producerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Producerid"
+          },
+          "fieldConfigVersion": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fieldconfigversion"
+          },
+          "items": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Items"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "productionStatus": {
+            "type": "string",
+            "enum": [
+              "new",
+              "running",
+              "completed",
+              "error"
+            ],
+            "title": "Productionstatus",
+            "default": "new"
+          },
+          "priority": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Priority",
+            "default": 5
+          },
+          "backfillExisting": {
+            "type": "boolean",
+            "title": "Backfillexisting",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "taskNo"
+        ],
+        "title": "PlanUpsert"
+      },
+      "Envelope_PlanResult_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlanResult"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "timestamp"
+        ],
+        "title": "Envelope[PlanResult]"
+      },
+      "PlanResult": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "created",
+              "updated",
+              "unchanged"
+            ],
+            "title": "Outcome"
+          },
+          "configVersion": {
+            "type": "integer",
+            "title": "Configversion"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanRecord"
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "configVersion",
+          "plan"
+        ],
+        "title": "PlanResult"
+      },
+      "Envelope_PlanRecord_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PlanRecord"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "timestamp"
+        ],
+        "title": "Envelope[PlanRecord]"
+      }
+    },
+    "responses": {
+      "401": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/app__task__schemas__fields__ErrorEnvelope"
+            }
+          }
+        },
+        "description": "Unauthorized"
+      },
+      "403": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/app__task__schemas__fields__ErrorEnvelope"
+            }
+          }
+        },
+        "description": "Forbidden"
+      },
+      "404": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/app__task__schemas__fields__ErrorEnvelope"
+            }
+          }
+        },
+        "description": "Not Found"
+      },
+      "409": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/app__task__schemas__fields__ErrorEnvelope"
+            }
+          }
+        },
+        "description": "Conflict"
+      },
+      "422": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/app__task__schemas__fields__ErrorEnvelope"
+            }
+          }
+        },
+        "description": "Unprocessable Content"
+      },
+      "503": {
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/app__task__schemas__fields__ErrorEnvelope"
+            }
+          }
+        },
+        "description": "Service Unavailable"
+      }
+    }
+  }
+}

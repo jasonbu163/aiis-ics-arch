@@ -2,8 +2,13 @@
 namespace AIIS.Backend.app.User;
 
 public sealed class Account(int id, string username, string name, string role, bool active, string hash,
-    DateTime? createdAt = null, string? phone = null, string? email = null)
+    DateTime? createdAt = null, string? phone = null, string? email = null, string? identity = null, string? sharedBinding = null)
 {
+    internal string? SharedBinding => sharedBinding;
+    internal string? Identity => identity;
+    // 仅 AuthHost 的内存身份省略 UUID。持久行的 identity_id 为 NOT NULL。
+    internal bool ValidIdentity => id > 0 && (identity == null || identity.Length == 36 &&
+        Guid.TryParseExact(identity, "D", out var uid) && uid != Guid.Empty);
     public int Id => id;
     public string Username => username;
     public string Name => name;
@@ -17,13 +22,13 @@ public sealed class Account(int id, string username, string name, string role, b
 
 public interface IAccountStore
 {
-    Account? Find(string username);
+    Task<Account?> Find(string username, CancellationToken ct);
 }
 
 public interface IRevocations
 {
-    bool Contains(string jti);
-    void Revoke(string jti, DateTime expiresUtc);
+    Task<bool> Contains(string jti, CancellationToken ct);
+    Task Revoke(string jti, DateTime expiresUtc, CancellationToken ct);
 }
 
 public record Identity(int Id, string Username, string Name, string Role, string[] Capabilities);

@@ -51,18 +51,18 @@
         </a-form>
       </div>
       <div class="pw-list-toolbar acquisition-table-toolbar">
-        <span v-if="recent && optionsState === 'ready' && options.length && !['invalid', 'error', 'forbidden'].includes(state)" class="pw-list-toolbar__start recent-hint">{{ $t('acquisition-data.recentHistory') }}</span>
+        <span v-if="recent && optionsState === 'ready' && options.length && state === 'ready'" class="pw-list-toolbar__start recent-hint">{{ $t('acquisition-data.recentHistory') }}</span>
         <a-tooltip placement="top" :trigger="['hover', 'focus']" :title="$t('acquisition-data.resetWidthsHint')">
           <ActionButton size="small" @click="columns.reset">{{ $t('acquisition-data.resetWidths') }}</ActionButton>
         </a-tooltip>
       </div>
       <div v-if="optionsState !== 'ready'" class="message" role="status">
-        {{ $t(`acquisition-data.${optionsState === 'empty' ? 'emptyOptions' : optionsState}`) }}
-        <ActionButton v-if="['error', 'forbidden'].includes(optionsState)" size="small" @click="loadOptions">{{ $t('acquisition-data.retry') }}</ActionButton>
+        {{ $t(optionsState.startsWith('common.') ? optionsState : `acquisition-data.${optionsState === 'empty' ? 'emptyOptions' : optionsState}`) }}
+        <ActionButton v-if="optionsState.startsWith('common.')" size="small" @click="loadOptions">{{ $t('acquisition-data.retry') }}</ActionButton>
       </div>
       <div v-else-if="state === 'invalid'" class="message" role="alert">{{ $t('acquisition-data.invalidRange') }}</div>
-      <div v-else-if="['error', 'forbidden'].includes(state)" class="message" role="alert">
-        {{ $t(`acquisition-data.${state}`) }}
+      <div v-else-if="state.startsWith('common.')" class="message" role="alert">
+        {{ $t(state?.startsWith('common.') ? state : `acquisition-data.${state}`) }}
         <ActionButton size="small" @click="loadHistory">{{ $t('acquisition-data.retry') }}</ActionButton>
       </div>
       <div v-else-if="!options.length && state === 'ready'" class="message" role="status">{{ $t('acquisition-data.emptyOptions') }}</div>
@@ -265,14 +265,14 @@ async function openDetail(id) {
     detailState.value = 'ready'
   } catch (error) {
     if (current !== detailSequence) return
-    const status = error?.response?.status ?? error?.code
-    if (status === 401 || status === 403) {
+    const status = requestStatus(error)
+    if (status === 'common.request.unauthorized' || status === 'common.request.forbidden') {
       rows.value = []
       total.value = 0
       state.value = requestStatus(error)
       clearDetail()
     } else {
-      detailState.value = status === 404 ? 'unavailable' : status === 409 ? 'invalidSample' : requestStatus(error)
+      detailState.value = status === 'common.request.notFound' ? 'unavailable' : status === 'common.request.conflict' ? 'invalidSample' : requestStatus(error)
     }
   }
 }

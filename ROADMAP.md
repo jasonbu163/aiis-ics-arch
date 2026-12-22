@@ -4,7 +4,7 @@
 
 Python serves Plan and Performance, registered observations, energy and quality results. The API index records 238 Python operations at `02791c4` and 240 with the v3 probe and upload. Use v2 by default (512 points) or explicitly select v3 (1024 points) after checking target readiness and registration. Owner acceptance covers structured quality results and manual entry with legacy inspection retirement (ARCH-QUALITY-001/002), dynamic pricing, task usage and group-first meter ingestion on the original path (ARCH-ENERGY-001–010). Subsequent accepted work covers external pricing APIs, same-energy multi-meter charts, frontend regression tests and field help with a user guide (ARCH-ENERGY-011–014).
 
-BE-007 r2 is an approved C# design. BE-008 r1 passed QA2. BE-011 r3 native configuration and BE-019 r1 Swagger UI were accepted. BE-020 r1 dotenv and startup URLs passed database-free QA2 and await Owner acceptance. BE-017 Windows, BE-021 Docker, BE-022 API inventory and BE-023 authentication remain drafts. [PW](platform-world/PLAN.md)
+BE-007 r2 is an approved C# design. BE-008 r1 passed QA2. BE-011 r3 native configuration and BE-019 r1 Swagger UI were accepted. BE-017 Windows remains a draft. FE-016 r1 was accepted. TS 5191 and JS 5190 still default to Python 8000. JS + C# is the target pairing. No switch has occurred. BE-020 r2 native configuration, the BE-022 r2 inventory and BE-023 r2 isolated database-free authentication integration were accepted. BE-021 r2 Docker remains a draft. Only A+B of BE-024 r1 were accepted. C is paused. Only A+B of BE-025 r1 are approved and underway with two isolated test databases. These tests do not establish actual dev access, writes or full compatibility. [PW progress](platform-world/PLAN.md)
 
 ARCH-PLC-003 r1 acceptance covers A/B import recognition only. QA1 and QA3 failures and the full QA4 block remain on record. ARCH-PLC-004 r1 C0 was accepted. Independent QA passed r2 C1–C3, with Owner acceptance and live migration pending. D is excluded. FFS edits flows. Field Flow runtimes execute independently. Legacy CA direct database access is a compatibility reference only. The FF-007 export, Rust S7 execution and reimport test remains a draft. Controlled Mac reporting to dev and SMA same-task Plan writeback in dedicated dev do not establish native Windows operation, endurance or production device readiness. [AW](automation-world/PLAN.md)
 
@@ -18,7 +18,7 @@ This roadmap describes the responsibilities and capability milestones of Platfor
 
 | Directory | Source and planning status |
 | --- | --- |
-| [platform-world/](platform-world/README.md) | FastAPI business backend (`backend-python/`), Vue frontend (`frontend-javascript/`), an independent C# Plan learning slice, deployment configuration and a TypeScript documentation placeholder. |
+| [platform-world/](platform-world/README.md) | Vue frontends (TS and JS), Python and C# backends, and deployment configuration. |
 | [automation-world/](automation-world/README.md) | DAA, SMA, Device Simulator, shared Console UI, Field Flow Studio and the Rust, Python and C# Field Flow runtime projects. C++ has planning documents. |
 | [ai-world/](ai-world/README.md) | Planning documentation for AIW. Development of the Python analysis services and workflows is pending. |
 | [contracts/](contracts/README.md) | Shared hub for versioned cross-world and cross-application contracts. |
@@ -42,7 +42,7 @@ The future direction replaces r1's interchangeable-backend/default-stack roadmap
 
 | World | Owns | Current transition and target |
 | --- | --- | --- |
-| PW | Business models, users and permissions, business rules, transactions and business APIs | FastAPI and Vue are the current platform stack. An independent C# Plan learning slice exists. C#/.NET/ASP.NET Core with FastEndpoints is a longer-term direction. |
+| PW | Business models, users and permissions, business rules, transactions and business APIs | Verify TS + Python first, then reproduce independently in JS + C#. Python Alembic maintains shared MySQL tables mapped by EF Core. |
 | AW | Acquisition, field facts, semantic mapping and controlled field execution, with archiving as needed | DAA and SMA use local SQLite configuration. AW owns Field Flow Studio and runtime source. The AW facts API is currently implemented in PW's FastAPI backend. AWB/Axum and AWC are planned. |
 | AIW | Model integration, retrieval, analysis, reasoning and recommendations | Development is pending. Python is the planned language, with FastAPI for an HTTP service when needed. PW validates and authorizes the use of AIW outputs. |
 
@@ -59,7 +59,8 @@ Solid lines show relationships in source. Dotted lines and their labels distingu
 ```mermaid
 flowchart TB
     subgraph PW["Human world · PW / Platform World"]
-        WEB["Business UI · Vue / modules / roles"] --> BIZ["Business API / Service · FastAPI<br/>Rules / transactions / business state / authorization"] --> BDB[("PW business database")]
+        WEB["Vue · TS 5191 / JS 5190"] --> BIZ["Business API / Service · FastAPI 8000<br/>Rules / transactions / business state / authorization"] --> BDB[("PW business database")]
+        WEB -. "JS target only, requires approval" .-> CS["C# · EF Core"] -. "same tables upon approval" .-> BDB
         FACT["AW field facts API · Served by PW FastAPI"]
         PWFF["PW FF instance · Optional"] -. "Platform workflows" .-> BIZ
     end
@@ -103,7 +104,7 @@ flowchart TB
     classDef planned fill:#f5f0fa,stroke:#9875b4,color:#52376a,stroke-dasharray:5 4;
     class WEB,BIZ,BDB,FACT,CU existing;
     class DAA,SMA,FFS,FFSRC,FF developing;
-    class AI,AIFF,PWFF,MGMT,CPP planned;
+    class AI,AIFF,PWFF,MGMT,CPP,CS planned;
 ```
 
 ### 2.2 Capability snapshot (2026-11-05)

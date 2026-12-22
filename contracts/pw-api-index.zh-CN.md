@@ -125,28 +125,27 @@
 | GET | `/api/v1/integration/scheduling/teams` | Scheduling - Teams - Integration | SCHEDULING_ADOPTED=true | [scheduling-v1](published/http-api/scheduling-v1/README.zh-CN.md) |
 | GET | `/api/v1/integration/task-field-configs` | Task - Fields - Integration | 可信内网 | [generic-task-workflow-v2](published/http-api/generic-task-workflow-v2/README.zh-CN.md) |
 
-## C# · Plan
+## C# · Task / Plan
 
-仅这三条业务操作，均匿名。对照列为需用户 Bearer 和计划权限的 Python 私有 Plan 组。C# 切片未提供其他 Python 能力。同路径不保证报文兼容或共享存储。
+正式入口要求显式启用 User。Task 可在专属 SharedDev 回环环境提供 6 项字段操作，依赖它的 PlanWorkflow 增加 7 项计划操作。旧匿名 Plan 仅保留测试夹具。没有切换前端或真实库。
 
-| C# | Python | 差异 |
-| --- | --- | --- |
-| POST `/api/v1/plans` | POST `/api/v1/plans/upsert` | 按 coilNo 新建，重复 409，data 为 PlanOut。Python 限管理员或主管，按 taskNo 合并 items，返回 outcome/configVersion/plan。 |
-| GET `/api/v1/plans/{id}` | GET `/api/v1/plans/{id}` | 正 Int32 返回 PlanOut。Python 整数路径返回含字符串 id 和 taskNo 的 PlanRecord，另有 by-taskno。 |
-| GET `/api/v1/plans` | GET `/api/v1/plans` | 均用 page/pageSize 默认 1/20，容量 1–100，返回 items/total/page/pageSize/totalPages。C# 按 coilNo (LIKE)、grade/materialStatus/status 筛选，固定 createdAt、id 倒序，偏移限 Int32。Python 用 taskNo/targetKey/productionStatus、createdFrom/createdTo/endInclusive 和控制创建时间及 id 顺序的 sortOrder。 |
-
-均用上海偏移。C# 返回整秒和定点小数字符串，Python 支持微秒边界及数值自定义字段。见[规范](pw-api-standard.zh-CN.md)。设 `Modules__Plan__Enabled=false` 重启后，路由与 JSON 均移除三项。GET `/health` 仅表示进程存活。
-
-C# 仅在 Development 提供 [Swagger UI](http://127.0.0.1:18108/docs)。所有环境的 `GET /openapi.json` 与 `GET /openapi/v1.json` 返回同一份 v1 文档。以下操作均匿名，关闭 Plan 并重启后仅保留 Service。
+字段管理限 admin，计划写限 admin 和获权 supervisor。内部读要求用户会话及对应模块权限。Integration 仅限可信隔离回环，免票。GET /health 仅存活。见[C#](../platform-world/backend-csharp/README.zh-CN.md) · [Swagger](http://127.0.0.1:18108/docs)
 
 | Tag | HTTP | operationId |
 | --- | --- | --- |
-| Plan | GET `/api/v1/plans` | `AIISBackendappPlanEndpointsListPlansEndpoint` |
-| Plan | GET `/api/v1/plans/{id}` | `AIISBackendappPlanEndpointsGetPlanEndpoint` |
-| Plan | POST `/api/v1/plans` | `AIISBackendappPlanEndpointsCreatePlanEndpoint` |
-| Service | GET `/health` | `GetServiceHealth` |
-
-[Manifest](../platform-world/backend-csharp/app/Plan/ModuleManifest.cs) · [Program](../platform-world/backend-csharp/Program.cs) · [Endpoints](../platform-world/backend-csharp/app/Plan/Endpoints/) · [Python](../platform-world/backend-python/app/plan/api/routes.py)
+| Task - Fields | GET `/api/v1/task-field-configs` | `get_fields_api_v1_task_field_configs_get` |
+| Task - Fields | PUT `/api/v1/task-field-configs` | `put_fields_api_v1_task_field_configs_put` |
+| Task - Fields | POST `/api/v1/task-field-configs/delete` | `drop_field_api_v1_task_field_configs_delete_post` |
+| Task - Fields | POST `/api/v1/task-field-configs/batch-delete` | `drop_shared_fields_api_v1_task_field_configs_batch_delete_post` |
+| Task - Fields | POST `/api/v1/task-field-configs/local/batch-delete` | `drop_local_fields_api_v1_task_field_configs_local_batch_delete_post` |
+| Task - Fields - Integration | GET `/api/v1/integration/task-field-configs` | `integration_fields_api_v1_integration_task_field_configs_get` |
+| Plan | GET `/api/v1/plans` | `plans_api_v1_plans_get` |
+| Plan | POST `/api/v1/plans/upsert` | `save_plan_api_v1_plans_upsert_post` |
+| Plan | GET `/api/v1/plans/{id}` | `plan_detail_api_v1_plans__id__get` |
+| Plan | GET `/api/v1/plans/by-taskno/{taskNo}` | `plan_by_task_api_v1_plans_by_taskno__taskNo__get` |
+| Plan - Integration | GET `/api/v1/integration/plans` | `integration_plans_api_v1_integration_plans_get` |
+| Plan - Integration | POST `/api/v1/integration/plans/upsert` | `integration_upsert_api_v1_integration_plans_upsert_post` |
+| Plan - Integration | GET `/api/v1/integration/plans/by-taskno/{taskNo}` | `integration_plan_api_v1_integration_plans_by_task__taskNo__get` |
 
 ## 复核方法
 

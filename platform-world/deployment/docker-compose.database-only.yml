@@ -1,5 +1,5 @@
-# 独立 MySQL，供宿主机源码或 prod 通过宿主机发布端口访问。
-# 默认与 dev 共用宿主机 3307 端口，切换前停止另一模式，保留各自数据卷。
+# 单独使用时保持原开发库和卷。生产库叠加 docker-compose.database-only.prod.yml，
+# 用 --env-file 指定生产配置，并为同机并行的实例分配不同的宿主机端口。
 name: aiis-ics-arch-database-only
 
 services:

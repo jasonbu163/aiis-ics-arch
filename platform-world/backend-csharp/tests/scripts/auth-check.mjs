@@ -1,6 +1,6 @@
 // 在隔离的 backend-csharp 副本运行。一次一宿主，随机凭据只经过匿名管道。
 import { spawn, execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { createInterface } from 'node:readline'
@@ -252,10 +252,11 @@ async function browser({p,keys,call,logs}) {
 
 async function formal() {
   const p = await port()
-  const unused = await port()
   const child = spawn('dotnet',['bin/Debug/net10.0/AIIS.Backend.Api.dll'],{
     detached:true,env:{...process.env, DOTNET_ENVIRONMENT:'Development', URLS:local(p),
-      Database__ConnectionString:'Server=127.0.0.1;Port='+unused+';Database=isolated;User ID=fixture;Password='+randomBytes(12).toString('hex')}
+      Modules__User__Enabled:'true', Modules__Plan__Enabled:'false',
+      UserDatabase__ConnectionString:'Server=127.0.0.1;Port=3310;Database=aiis_csharp_auth_check_dev;User ID=be024_dev_web;Password='+randomBytes(12).toString('hex'),
+      UserDatabase__InstanceId:randomUUID(), Auth__SigningKeyBase64:randomBytes(32).toString('base64')}
   })
   try {
     for (let i=0; i<100; i++) {
@@ -267,13 +268,12 @@ async function formal() {
     const get = async path => (await fetch(local(p)+path)).json()
     const doc = await get('/openapi.json')
     check(JSON.stringify(doc)===JSON.stringify(await get('/openapi/v1.json')), 'openapi alias')
-    check(Object.keys(doc.paths).length===3 && doc.paths['/api/v1/plans'].get && doc.paths['/api/v1/plans'].post &&
-      doc.paths['/api/v1/plans/{id}'].get && doc.paths['/health'].get && !doc.components.securitySchemes,'formal paths')
+    check(Object.keys(doc.paths).length===5 && doc.paths[base+'me'].get && doc.paths['/health'].get &&
+      doc.components.securitySchemes && !doc.paths['/api/v1/plans'],'formal paths')
     check((await fetch(local(p)+'/docs/index.html')).status===200,'docs')
-    for (const op of ['me','login','refresh','logout',probe]) {
-      const method = ['me',probe].includes(op)?'GET':'POST'
-      check((await fetch(local(p)+(op===probe?op:base+op),{method})).status===404,'formal '+op)
-    }
-    console.log('formal',local(p),'health, docs, Plan OpenAPI aliases, no auth/probe OK')
+    check((await fetch(local(p)+base+'me')).status===401,'formal me')
+    check((await fetch(local(p)+probe)).status===404,'formal probe')
+    check((await fetch(local(p)+'/api/v1/plans',{method:'POST'})).status===404,'formal anonymous plan')
+    console.log('formal',local(p),'health, docs, auth OpenAPI aliases, no Plan/probe OK')
   } finally { await stop(child) }
 }

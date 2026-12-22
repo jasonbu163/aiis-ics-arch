@@ -10,7 +10,8 @@ source topology or important entrypoints change.
 - `platform-world/frontend-javascript/` — JavaScript Core web shell, route/locale discovery and system UI.
 - `automation-world/field-flow-studio/` — Tauri workflow editor, versioning, selected-node tests and JSON exchange, with legacy CA compatibility entries.
 - `automation-world/field-flow-{rust,python,csharp}/` — independent runtime projects. [C++](automation-world/field-flow-cpp/README.md) is planned.
-- [PW deployment](platform-world/deployment/README.md) — host-source development and three Compose modes.
+- [PW deployment](platform-world/deployment/README.md) — host-source development, database-only and Python + JavaScript deployments.
+- [Python + TypeScript](platform-world/deployment/README.md#python-and-typescript) — [shared development database](platform-world/deployment/python-typescript/docker-compose.dev.yml), [production dist](platform-world/deployment/python-typescript/docker-compose.prod.yml) and [standalone site](platform-world/deployment/standalone/python-typescript/compose.yml).
 - [PW TypeScript frontend](platform-world/frontend-typescript/CODE_INDEX.md) — Vue application, typed registry, module APIs and standalone build.
 - [AI World](ai-world/README.md) — planning documentation only.
 - `contracts/` — root Core hub for cross-runtime public contracts; source truth remains in code.
@@ -146,7 +147,8 @@ Manifest-driven navigation shares the Registry and consumer-supplied page access
 
 - `platform-world/deployment/python-javascript/docker-compose.dev.yml` — fixed-name MySQL `8.4.6` development stack with backend/frontend source hot reload,
   one-shot migration and an opt-in, default-off bootstrap profile.
-- `platform-world/deployment/docker-compose.database-only.yml` — isolated MySQL 8.4.6 volume for host-source or prod use.
+- `platform-world/deployment/docker-compose.database-only.yml` — base MySQL 8.4.6 service and original development volume.
+- [Production database-only override](platform-world/deployment/docker-compose.database-only.prod.yml) — separate project, MySQL settings and persistent volume for [Python + TS production](platform-world/deployment/README.md#production-and-standalone-delivery).
 - `platform-world/deployment/python-javascript/docker-compose.prod.yml` — image-built backend and Nginx with prebuilt host dist and external MySQL.
 - [Standalone Compose](platform-world/deployment/standalone/python-javascript/compose.yml), [backend port override](platform-world/deployment/standalone/python-javascript/compose.backend-port.yml) and [interpolation example](platform-world/deployment/standalone/python-javascript/.env.example) — offline image delivery.
 - [Native Nginx](platform-world/deployment/frontend/nginx/nginx-native.conf) and [IIS](platform-world/deployment/frontend/iis/web.config) — standalone Web adapters.

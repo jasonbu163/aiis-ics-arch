@@ -4,7 +4,7 @@
 
 The runtime profile contains only `target`, with the existing `schemaRevision` field retained for diagnostics. An active administrator registers one row per PLC with `plcId`, `instanceId`, `sourceGeneration` and the display label `sourceType`. Samples match only the three identifiers; DB is supplied with each sample. Realtime reads require current registration; unexpired history remains readable independently. [Management OpenAPI](../../../../contracts/published/http-api/plc-facts-v2/openapi-acquisition-sources-r4.json) · [Migration and recovery](../../scripts/plc_facts_maintenance/README.md#r3-single-table-migration-and-recovery)
 
-The observation r8 successor additionally supports `8c0e2a4d6f18`. The private profile must still match the actual target revision exactly; the previous revision remains supported and unknown or mismatched revisions are rejected. Observation reads source evidence internally without changing the public acquisition contract.
+The exact revision rule for older releases applied to those cutovers. Current runtime reads use the [dependencies below](#read-dependencies). Explicit maintenance can still require an exact revision. Observation reads evidence internally under its own safeguards.
 
 The sample POST and five GETs require no Bearer in development; management requires an active administrator. Registration is not device authentication. Web copies the three identifiers from the saved row. A takeover needs version checking, explicit confirmation and a new generation for that PLC. Reconcile the old queue first; history is not rewritten.
 
@@ -41,10 +41,25 @@ The successor migration requires an inspected maintenance target. Pause writes a
 
 ## ARCH-ACQ-007 runtime layout
 
-After the approved table-name cutover, the source uses `acq_plc_source_registry`, `acq_plc_facts_history` and `acq_plc_facts_latest` plus the six existing consumption tables. Access verifies the selected MySQL 8.4 instance, schema and Shanghai clock, the nine InnoDB table layouts, and active consumption. A stale profile revision or an unrelated later database migration leaves compatible layouts available. Writes and successful duplicate receipts require a matching consumption event. Explicit cleanup confirms the actual Alembic revision. [Cutover and recovery](../../scripts/plc_facts_maintenance/README.md#arch-acq-007-table-name-cutover)
+After the approved table-name cutover, the source uses `acq_plc_source_registry`, `acq_plc_facts_history` and `acq_plc_facts_latest` plus the six existing consumption tables. Sample writes, source changes, v3 capability checks, consumption and evidence keep full checks for all nine InnoDB tables, key constraints and active consumption. A stale profile revision or an unrelated later database migration leaves compatible layouts available. Writes and successful duplicate receipts require a matching consumption event. Explicit cleanup confirms the actual Alembic revision. [Cutover and recovery](../../scripts/plc_facts_maintenance/README.md#arch-acq-007-table-name-cutover)
+
+## Read dependencies
+
+The [runtime guard](crud/sync_v2_maintenance.py) verifies the configured instance UUID, schema, MySQL 8.4 and UTC+08:00 clock. Each read checks the required InnoDB tables, columns and primary keys. A global Alembic revision alone cannot establish compatibility. Routes below are relative to `/api/v1`.
+
+| GET | Required data |
+| --- | --- |
+| `/admin/acquisition-sources` | Registration fields and revision. Requires an active administrator. |
+| `/acquisition-data/options` | Current registrations and both the history and latest branches. A failed branch cannot yield a partial list. |
+| `/acquisition-data/options?view=history` | Unexpired history only. |
+| `/acquisition-data/latest` and `/acquisition-data/latest/browse` | Current registration and latest points within the current instance and generation. |
+| `/acquisition-data/history` | Unexpired summaries and `points_json` for counts. |
+| `/acquisition-data/history/{id}?fullSample=true` | Full history including `ingest_contract`. |
+
+If only `ingest_contract` is missing, the detail, v3 capability probe and protected writes reject the request. The other reads can still succeed. Check `operation`, `stage` and `reason` in sanitized logs and use the [recovery guide](../../../docs/python-typescript-operations.md). Never infer write readiness from a list response.
 
 ## Complete v3 samples
 
-Follow the [maintenance steps](../../scripts/plc_facts_maintenance/README.md#history-contract-column) first. Replace all read services before enabling [v3 discovery and writes](../../../../contracts/published/http-api/plc-facts-v3/README.md). Runtime checks the actual layout, target and Shanghai clock independently of unrelated migrations. Missing or incompatible columns return 503. v2 keeps 512 points and 524288 bytes. v3 allows 1024 points and 1048576 bytes. Both share identities, events and transaction boundaries. Consumer targets require authorized v2 writes.
+Follow the [maintenance steps](../../scripts/plc_facts_maintenance/README.md#history-contract-column) first. Replace all read services before enabling [v3 discovery and writes](../../../../contracts/published/http-api/plc-facts-v3/README.md). Runtime checks the actual layout, target and Shanghai clock independently of unrelated migrations. A missing required column returns 503 for the operations that depend on it. v2 keeps 512 points and 524288 bytes. v3 allows 1024 points and 1048576 bytes. Both share identities, events and transaction boundaries. Consumer targets require authorized v2 writes.
 
 History detail and authorized next require `fullSample=true` for v3 or return 409. Explicit requests include `ingestContract`, with null for unrecorded versions. Latest merges unexpired points from the active source and generation and can exceed the per-sample limit. Use a history ID to reconcile a complete sample.

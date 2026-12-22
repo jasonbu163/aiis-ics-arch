@@ -98,3 +98,53 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 - [tests/AIIS.Backend.AuthHost/MemoryStores.cs](tests/AIIS.Backend.AuthHost/MemoryStores.cs) — 合成用户和内存撤销记录。
 - [tests/AIIS.Backend.Tests/Auth/SessionTests.cs](tests/AIIS.Backend.Tests/Auth/SessionTests.cs) — 时钟、用户变化与角色规则回归。
 - [tests/scripts/auth-check.mjs](tests/scripts/auth-check.mjs) — 独立 HTTP、正式入口与浏览器验证。
+
+## Persistent User
+
+- [Configuration/UserStartup.cs](Configuration/UserStartup.cs) — 独立配置校验与持久服务装配。
+- [Common/Errors/AuthenticationBoundary.cs](Common/Errors/AuthenticationBoundary.cs) — 认证故障脱敏和请求事件。
+- [Infrastructure/Persistence/AuthDatabase.cs](Infrastructure/Persistence/AuthDatabase.cs) — 目标防护与 scoped Context。
+- [app/User/PersistentAccounts.cs](app/User/PersistentAccounts.cs) — 当前身份映射、撤销查询与独立提交。
+- [Maintenance/Auth/AuthMaintenance.cs](Maintenance/Auth/AuthMaintenance.cs) — 维护子命令及交互。
+- [Maintenance/Auth/001.sql](Maintenance/Auth/001.sql) — 首版认证结构。
+- [tests/AIIS.Backend.Tests/Auth/PersistentTests.cs](tests/AIIS.Backend.Tests/Auth/PersistentTests.cs) — 无库故障验证。
+- [tests/scripts/persistent-auth-check.mjs](tests/scripts/persistent-auth-check.mjs) — 专库 JS 与 Swagger 浏览器验证。
+
+## SharedDev
+
+- [Configuration/SharedDevStartup.cs](Configuration/SharedDevStartup.cs) — 原生来源、模式隔离与共享认证注册。
+- [Infrastructure/Persistence/SharedDatabase.cs](Infrastructure/Persistence/SharedDatabase.cs) — 连接校验、身份绑定及请求级 Context。
+- [Infrastructure/Persistence/SharedSchema.cs](Infrastructure/Persistence/SharedSchema.cs) — 依赖列、表和唯一索引校验。
+- [app/User/SharedAccounts.cs](app/User/SharedAccounts.cs) — 共享用户查询与退出撤销。
+- [tests/AIIS.Backend.Tests/Auth/SharedDevTests.cs](tests/AIIS.Backend.Tests/Auth/SharedDevTests.cs) — 无库配置、绑定、命名空间回归。
+
+## Task and PlanWorkflow
+
+- [Configuration/TaskModules.cs](Configuration/TaskModules.cs) — 仅在启动时选择正式模块。配置文件热更新不能更换路由、存储或授权模式。
+- [Common/Auth/TaskAccess.cs](Common/Auth/TaskAccess.cs) — 已校验的会话来自本次请求。业务授权晚于模型校验，集成与退役操作不读取会话。
+- [Common/Errors/TaskFailure.cs](Common/Errors/TaskFailure.cs) — TaskRoute 对齐。无请求体与显式 null 区分，JSON 语法错误先于会话检查。
+- [Common/Serialization/TaskOpenApi.cs](Common/Serialization/TaskOpenApi.cs) — 手动 JSON 绑定的 schema 与参数由本地合同提供。路由、标签、安全策略仍取自已装配的 FastEndpoints。
+- [Common/Contracts/TaskSchemas.json](Common/Contracts/TaskSchemas.json) — 字段与计划的 OpenAPI 参数和请求、响应模型。
+- [tests/AIIS.Backend.Tests/Contracts/TaskHostTests.cs](tests/AIIS.Backend.Tests/Contracts/TaskHostTests.cs) — 正式宿主独立进程，随机密钥、独占 APPDATA。仅探测连接之前可判定的请求。
+- [app/Plan/Workflow/Contracts.cs](app/Plan/Workflow/Contracts.cs) — 正式计划合同。保留原始 JSON 数值和属性存在性，区分省略与显式清空。
+- [app/Plan/Workflow/Domain.cs](app/Plan/Workflow/Domain.cs) — 动态槽使用字符串持久化。十进制先核有效位和指数，最后才量化，避免二进制浮点及 decimal 预舍入。
+- [app/Plan/Workflow/Endpoints.cs](app/Plan/Workflow/Endpoints.cs) — 仅正式读写检查会话。旧号查询直接复用集成行为，退役动作在解析前终止。
+- [app/Plan/Workflow/ModuleManifest.cs](app/Plan/Workflow/ModuleManifest.cs) — 业务计划只依赖正式认证和任务字段。不装配旧匿名切片。
+- [app/Plan/Workflow/Persistence.cs](app/Plan/Workflow/Persistence.cs) — 复用当前 SharedContext 连接。SQL 仅拼接内部列名和固定排序，所有请求值一律绑定。
+- [app/Plan/Workflow/PlanSchema.cs](app/Plan/Workflow/PlanSchema.cs) — 核对写入和加锁依赖。无全库迁移版本限制，不依赖非业务索引名。
+- [app/Plan/Workflow/Services.cs](app/Plan/Workflow/Services.cs) — 配置、同号计划与同号实绩按固定顺序锁定。只在提交成功后发出业务审计。
+- [app/Plan/Workflow/Validators.cs](app/Plan/Workflow/Validators.cs) — FastAPI 结构校验先于角色权限，字段与目标等领域规则在权限通过后执行。
+- [app/Task/Contracts/Fields.cs](app/Task/Contracts/Fields.cs) — 与业务表保持无符号版本号。对外修订号始终为十进制字符串。
+- [app/Task/Endpoints/Fields.cs](app/Task/Endpoints/Fields.cs) — FastEndpoints 显式注册。模型校验先于角色授权，身份在认证中间件核验。
+- [app/Task/ModuleManifest.cs](app/Task/ModuleManifest.cs) — 仅共享认证宿主显式启用，Integration 只开放配置读取。
+- [app/Task/Persistence/FieldHistory.cs](app/Task/Persistence/FieldHistory.cs) — 删除前逐项锁核历史，主体记录及其版本使用凭据缺一不可。缺表或读异常交由宿主返回 503。
+- [app/Task/Persistence/FieldSchema.cs](app/Task/Persistence/FieldSchema.cs) — 核验配置读写所依赖的列、精度及唯一键，允许无关模块和迁移独立演进。
+- [app/Task/Persistence/FieldStore.cs](app/Task/Persistence/FieldStore.cs) — 配置读用一次外联。所有写操作在调用方事务内先锁单例，再按作用域、槽号锁当前定义。
+- [app/Task/Services/FieldRules.cs](app/Task/Services/FieldRules.cs) — 业务属性改变发布完整版本，纯展示调整只更新当前行。
+- [app/Task/Services/FieldService.cs](app/Task/Services/FieldService.cs) — 配置变更、历史检查与发布共用一个请求级连接及事务。只有确认提交后才记审计。
+- [app/Task/Validators/FieldInput.cs](app/Task/Validators/FieldInput.cs) — 按 Python 请求结构的声明顺序报告首错，保留省略、显式 null 与原始大小写。
+- [tests/AIIS.Backend.Tests/PlanWorkflow/WorkflowTests.cs](tests/AIIS.Backend.Tests/PlanWorkflow/WorkflowTests.cs) — 正式计划无库合同。事务、跨端与运行路由另验。
+- [tests/AIIS.Backend.Tests/TaskFields/FieldTests.cs](tests/AIIS.Backend.Tests/TaskFields/FieldTests.cs) — 无库验证字段请求、版本发布和响应投影，真实锁与回滚在隔离环境验证。
+- [tests/scripts/be026_http.py](tests/scripts/be026_http.py) — 双端 HTTP、SQL、授权、历史和并发隔离自检。
+- [tests/scripts/be026-browser.cjs](tests/scripts/be026-browser.cjs) — 四组浏览器和 Swagger UI 检查。
+- [tests/fixtures/BE026.md](tests/fixtures/BE026.md) — 两轮隔离目标、九表夹具和顺序。

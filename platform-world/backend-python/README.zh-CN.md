@@ -25,7 +25,9 @@ app/
 └── module_registry.py
 ~~~
 
-普通模块通过 app/<module>/manifest.py opt-in。enabled=False 会隐藏模块 API；Registry 不会创建数据表。新增表必须走显式 Alembic revision 或获批的 schema-maintenance 动作。user 与 control_agent 是安全/运行时边界，继续在 app/router.py 显式挂载。
+普通模块通过 app/<module>/manifest.py opt-in。enabled=False 会隐藏模块 API；Registry 不会创建数据表。user 与 control_agent 是安全/运行时边界，继续在 app/router.py 显式挂载。
+
+同一环境两端共用一个 MySQL 业务库和同一组表，不设常驻第二库。共享库结构变更只走显式获批的 Python Alembic 迁移链。C# EF Core 仅映射既有结构，不自动建表、迁移或另建迁移链。现有 schema-maintenance 的 `initialize` 和 `upgrade` 直接按 SQLAlchemy metadata 补建缺失整表，不调用 Alembic，不得替代共享库迁移。已授权的隔离场景和非 DDL 维护范围不变。
 
 旧采集器状态、monitor 历史及 PLC DB-block raw/latest 接口均已退役。过程历史改由 [equipment_observation](app/equipment_observation/README.zh-CN.md) 提供，需 `monitor-observation-read` 和对应设备范围。客户专属HMI、规则与真实数据仍归消费项目。公共模块允许包含可复用领域 Model / Schema / Service / CRUD 与业务 API；[energy](app/energy/README.zh-CN.md) 唯一归属能源价，scheduling 归属班组和班次，maintenance归属停机、故障与保养记录，不包含客户数据或独有规则。
 
@@ -63,7 +65,11 @@ API 服务复用。它只连接同一 Compose 的 `mysql:3306`，使用可丢弃
 
 ## 宿主机源码启动
 
-宿主机源码开发请按[database-only 与账号初始化教程](../deployment/README.zh-CN.md#宿主机源码开发与-database-only)操作。完成迁移并在 `platform-world/backend-python/.env` 配置所需 bootstrap 账号后，在本目录执行 `uv run python main.py --maintenance bootstrap-users`，再执行 `uv run python run.py`。Alembic 和 API 启动都不会创建登录账号；ENABLED 开关只在维护命令执行时生效。
+[日常启动](../docs/python-typescript-development.zh-CN.md) · [Docker 部署](../deployment/python-typescript/README.zh-CN.md) · [独立打包](../deployment/standalone/python-typescript/README.zh-CN.md) · [故障排查](../docs/python-typescript-operations.zh-CN.md)
+
+Python + TS 已有开发库时，核对 `.env` 后在本目录执行 `uv run run.py`。新库和账号按[开发手册](../docs/python-typescript-development.zh-CN.md)准备。Alembic 和普通 API 启动都不会创建登录账号。初始化开关仅用于显式维护。
+
+进程健康时，个别读取仍可能失败。采集页面报 503 时先查[读取依赖](app/plc_facts/README.zh-CN.md#读取依赖)，核对生效配置、目标、时钟和必要结构。无关迁移推进全库版本时，无需同步修改 profile。涉及业务表的迁移须先备份并确认授权。
 
 `uv run run.py` 保留热重载，终端显示简洁文本。API 日志仍以 JSON Lines 写入 `LOG_DIR` 下的
 `api.log` 和 `api-error.log`，默认目录为 `logs/`。设置 `LOG_LEVEL=DEBUG` 可查看逐模块的加载和跳过明细。
@@ -74,7 +80,9 @@ main.py 是禁用 reload 的应用入口；run.py 是本地开发入口；build.
 
 ## 单机 Docker 入口
 
-部署目录的 [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) 复用本目录 Dockerfile，只读挂载 `.env.docker.prod` 到 `/app/.env`，日志写到 `platform-world/backend-python/logs/production/`；源码保留在镜像内。database-only 读取本目录 `.env`，其 MySQL 数据卷与 dev 独立。bootstrap 默认保持关闭，需要初始化账号时再显式启用。操作步骤见[部署说明](../deployment/README.zh-CN.md#单机部署)。
+[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) 与 [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) 复用本目录 Dockerfile，只读挂载 `.env.docker.prod` 到 `/app/.env`，日志写到 `logs/production/`。后端源码保留在镜像内。默认关闭账号初始化开关。
+
+宿主机开发使用 `.env` 和 `127.0.0.1:3307`。TS Docker 开发通过 `host.docker.internal` 访问同一开发库。生产使用[独立项目和数据卷](../deployment/README.zh-CN.md#生产和独立现场)，基础 database-only 文件须配合[生产覆盖文件](../deployment/docker-compose.database-only.prod.yml)和 `--env-file ../backend-python/.env.docker.prod` 使用。生产 `MYSQL_PORT` 同时控制 MySQL 的宿主机发布端口和 Python 连接端口，默认 3307，与开发并行时用 13307。已有外部 MySQL 时填写实际主机和端口并跳过本地建库。JS 操作步骤见[单机部署](../deployment/README.zh-CN.md#单机部署)。
 
 ## 角色 API 权限
 
@@ -180,7 +188,7 @@ key 同时存在；不兼容合并、不选择新旧优先级。三份公开示�
 直接脚本或 Alembic CLI 都执行相同 API 校验；维护/数据库动作仍需要独立授权。
 
 Bootstrap 继续是显式账号维护动作：数组不会创建/删除账号或修改密码。继续按
-[宿主机源码初始化教程](../deployment/README.zh-CN.md#宿主机源码开发与-database-only)操作。
+[宿主机源码初始化教程](../docs/python-typescript-development.zh-CN.md)操作。
 
 ## 配置逐项说明
 
@@ -278,10 +286,12 @@ logger.bind(event="task.saved", task_no=task_no, result="success").info(
 
 ### 数据库连接
 
+下表 `MYSQL_HOST` 和 `MYSQL_PORT` 依次对应 `.env.example`、`.env.docker.dev.example`（Python + JS）、`.env.docker.prod.example`。[TS 开发组合](../deployment/python-typescript/docker-compose.dev.yml)读取宿主机开发文件，并将地址覆盖为 `host.docker.internal` 和开发库发布端口。
+
 | key | 用途/类型 | 源码缺省 | 公开模板值 |
 | --- | --- | --- | --- |
-| `MYSQL_HOST` | 应用和 root 维护连接共用的 MySQL 主机。 (str) | 必填，无源码缺省 | `127.0.0.1` / `mysql` / `replace-with-external-mysql-host` |
-| `MYSQL_PORT` | 应用和 root 维护连接共用的 MySQL TCP 端口。 (int) | 必填，无源码缺省 | `3307` / `3306` |
+| `MYSQL_HOST` | 应用和 root 维护连接共用的 MySQL 主机。 (str) | 必填，无源码缺省 | `127.0.0.1` / `mysql` / `host.docker.internal` |
+| `MYSQL_PORT` | 应用和 root 维护连接共用的 MySQL TCP 端口。 (int) | 必填，无源码缺省 | `3307` / `3306` / `3307` |
 | `MYSQL_USER` | MySQL 应用账号。 (str) | 必填，无源码缺省 | `devuser` / `appuser` |
 | `MYSQL_PASSWORD` | MySQL 应用口令；保密。 (str) | 必填，无源码缺省 | placeholder |
 | `MYSQL_DATABASE` | MySQL 主应用数据库名。 (str) | 必填，无源码缺省 | `aiis_ics_architecture` |

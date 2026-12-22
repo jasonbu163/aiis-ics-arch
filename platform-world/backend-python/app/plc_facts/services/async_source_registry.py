@@ -1,7 +1,8 @@
 """PLC 来源登记事务、冲突仲裁和提交结果。"""
 from uuid import uuid4
 
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from common.log import log_event
 
 from ..crud import async_source_registry as crud
 from ..crud import async_v2
@@ -20,9 +21,11 @@ async def ensure_ready(db, profile):
 
 async def list_sources(db, profile, page, page_size):
     try:
-        await ensure_ready(db, profile)
+        await async_v2.read_now(db, profile['target'], 'sources')
         return await crud.page(db, page, page_size)
-    except Exception:
+    except Exception as error:
+        log_event('WARNING', 'acquisition_read_failed', operation='sources', stage='list',
+                  reason='query' if isinstance(error, SQLAlchemyError) else 'unknown')
         raise RegistryError('not_ready', 503) from None
 
 

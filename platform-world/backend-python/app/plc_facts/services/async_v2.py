@@ -136,7 +136,7 @@ def summary(row, count):
 
 
 async def options(db, profile, view=None):
-    now = await crud.target_now(db, profile['target'])
+    now = await crud.read_now(db, profile['target'], 'options' if view != 'history' else 'history_options')
     rows = await crud.options(db, now, view)
     grouped = {}
     for plc, number in rows:
@@ -158,7 +158,7 @@ def latest_item(row, source_type):
 
 
 async def latest(db, profile, plc, number, point_id=None):
-    now = await crud.target_now(db, profile['target'])
+    now = await crud.read_now(db, profile['target'], 'latest')
     profile = await registry.read_profile(db, profile['target'])
     allowed_scope(profile, plc, number)
     source = profile['sources'].get(plc)
@@ -174,7 +174,7 @@ def page_result(items, total, page, page_size):
 
 
 async def browse_latest(db, profile, plc, number, search, page, page_size):
-    now = await crud.target_now(db, profile['target'])
+    now = await crud.read_now(db, profile['target'], 'browse')
     profile = await registry.read_profile(db, profile['target'])
     scope = matching_scope(profile, plc, number)
     total, rows = await crud.browse_latest(db, scope, profile['sources'], search, page, page_size, now)
@@ -192,14 +192,14 @@ async def history(db, profile, plc, number, start, end, page, page_size, *, end_
     if start is not None and (end < start or (end == start and not end_inclusive)
                               or end - start > timedelta(days=7)):
         raise V2Error('invalid_request', 422)
-    now = await crud.target_now(db, profile['target'])
+    now = await crud.read_now(db, profile['target'], 'history')
     total, rows = await crud.history(db, plc, number, start, end, page, page_size, now,
                                     end_inclusive=end_inclusive)
     return page_result([summary(row, count) for row, count in rows], total, page, page_size)
 
 
 async def detail(db, profile, identity, full_sample=False):
-    now = await crud.target_now(db, profile['target'])
+    now = await crud.read_now(db, profile['target'], 'detail')
     row = await crud.detail(db, identity, now)
     if row is None:
         raise V2Error('not_found', 404)

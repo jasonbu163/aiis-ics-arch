@@ -1,5 +1,6 @@
 """PLC 事实 v2 的样本写入与按 PLC/DB 范围读取入口。"""
 from typing import Literal
+from sqlalchemy.exc import SQLAlchemyError
 
 from fastapi import APIRouter, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -45,7 +46,10 @@ class V2Route(APIRoute):
                 status, code = 422, 'plc_facts_v2.invalid_request'
             except HTTPException:
                 raise
-            except Exception:
+            except Exception as failure:
+                if request.method == 'GET' and not v3:
+                    emit('acquisition_read_failed', operation=self.operation_id, stage='request',
+                         reason='query' if isinstance(failure, SQLAlchemyError) else 'unknown')
                 status = 503
                 code = ('plc_facts_v2.commit_outcome_unknown'
                         if request.state.plc_facts_v2.get('commit_attempted') else 'plc_facts_v2.not_ready')
@@ -140,9 +144,17 @@ async def submit(request, body):
         await db.close()
 
 
+def read_profile(operation):
+    try:
+        return get_profile()
+    except Exception:
+        emit('acquisition_read_failed', operation=operation, stage='configuration', reason='unavailable')
+        raise
+
+
 @router.get("/acquisition-data/options", tags=["Acquisition - Data"], operation_id='plc_facts_v2_options', response_model=OptionsOut, responses=READ_RESPONSES)
 async def options(view: Literal['history'] | None = Query(None)):
-    profile = get_profile()
+    profile = read_profile('options')
     db = await get_db_session()
     try:
         return success(await service.options(db, profile, view))
@@ -153,7 +165,7 @@ async def options(view: Literal['history'] | None = Query(None)):
 @router.get("/acquisition-data/latest", tags=["Acquisition - Data"], operation_id='plc_facts_v2_latest', response_model=LatestOut, responses=READ_RESPONSES)
 async def latest(plc_id: str = Query(alias='plcId'), db_number: int = Query(alias='dbNumber', ge=1, le=65535),
                  point_id: str | None = Query(None, alias='pointId')):
-    profile = get_profile()
+    profile = read_profile('latest')
     identifier(plc_id)
     if point_id is not None:
         identifier(point_id)
@@ -171,7 +183,7 @@ async def latest_browse(plc_id: str | None = Query(None, alias='plcId'),
                         db_number: int | None = Query(None, alias='dbNumber', ge=1, le=65535),
                         point_search: str | None = Query(None, alias='pointSearch'),
                         page: int = Query(1, ge=1), page_size: int = Query(50, alias='pageSize', ge=1, le=100)):
-    profile = get_profile()
+    profile = read_profile('browse')
     if plc_id is not None:
         identifier(plc_id)
     search = point_search.strip() if point_search is not None else ''
@@ -192,7 +204,7 @@ async def history(start: str | None = Query(None, alias='from'), end: str | None
                   page_size: int = Query(50, alias='pageSize', ge=1, le=100),
                   end_inclusive: bool = Query(False, alias='endInclusive',
                                               description='Include the exact to instant in the time filter.')):
-    profile = get_profile()
+    profile = read_profile('history')
     if plc_id is not None:
         identifier(plc_id)
     start_time = parse_time(start) if start is not None else None
@@ -209,7 +221,7 @@ async def history(start: str | None = Query(None, alias='from'), end: str | None
 async def detail(id: str, full_sample: Literal['true', 'false'] = Query('false', alias='fullSample')):
     if not id.isascii() or not id.isdigit() or id.startswith('0') or len(id) > 19 or int(id) > 9223372036854775807:
         raise V2Error('not_found', 404)
-    profile = get_profile()
+    profile = read_profile('detail')
     db = await get_db_session()
     try:
         return Response(json_bytes(success(await service.detail(db, profile, int(id), full_sample == 'true'))),

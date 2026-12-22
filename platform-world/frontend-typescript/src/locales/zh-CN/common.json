@@ -1,4 +1,19 @@
 {
+  "request": {
+    "unauthorized": "请重新登录。",
+    "forbidden": "请检查权限或 PLC 范围。",
+    "notFound": "记录不存在，请刷新。",
+    "conflict": "记录已变化，请重新查询。",
+    "invalidInput": "请检查输入字段。",
+    "notReady": "依赖暂不可用，请稍后重试。",
+    "notAdopted": "此功能尚未启用。",
+    "server": "服务异常，请稍后重试。",
+    "offline": "连接中断，请检查网络。",
+    "timeout": "请求超时，请重试。",
+    "malformed": "响应格式异常，请重新查询。",
+    "unknown": "请求异常，请稍后重试。",
+    "cancelled": "请求已取消。"
+  },
   "formErrors": "请检查 {count} 项",
   "systemTitle": "AIIS ICS Architecture",
   "confirm": "确认",

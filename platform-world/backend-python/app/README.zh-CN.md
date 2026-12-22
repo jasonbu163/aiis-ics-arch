@@ -23,7 +23,7 @@
 - 没有 `manifest.py` 的 package 会被跳过，不提供 route 或 model；manifest 内部 import、导出类型错误和名称错误都会显式失败。
 - [router.py](router.py) 继续集中负责 router 创建和路由汇总。
 - enabled manifest 进入普通 router；disabled manifest 不进入 router，但仍导入其 model package 供 SQLAlchemy metadata 与 migration 检查。
-- Alembic 与显式 schema-maintenance action 仍是唯一 Schema 变更入口；model import 不执行 DDL 或 migration。
+- 导入 model 不执行 DDL 或迁移。共享 MySQL 表的变更须提交显式获批的 Python Alembic revision，EF Core 只映射已有表。补建缺表的 [schema-maintenance](../README.zh-CN.md) 不适用于共享库迁移。
 
 安全与现场 runtime 边界保持显式：
 

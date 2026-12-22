@@ -33,7 +33,7 @@ AIIS ICS Architecture is the public source baseline for reusable industrial info
 └── plans/
 ```
 
-- [Platform World (PW)](platform-world/README.md) contains the Python business backend, the independent C# Plan learning slice, the JavaScript frontend and deployment configuration. The independent [TypeScript frontend](platform-world/frontend-typescript/README.md) also targets the Python API and uses port 5191 in development.
+- [Platform World (PW)](platform-world/README.md) verifies new features with the [TypeScript frontend](platform-world/frontend-typescript/README.md) and Python first, then reproduces them independently in JS + C# using the same MySQL tables per environment. TS 5191 and JS 5190 still default to Python 8000. JS + C# is the target pairing. No switch has occurred.
 - [Automation World (AW)](automation-world/README.md) maintains acquisition, mapping, the device simulator, shared UI and libraries, Field Flow Studio and the runtime projects. Rust, Python and C# have source projects. C++ has planning documentation.
 - [AI World (AIW)](ai-world/README.md) currently contains planning documents. Its [PLAN](ai-world/PLAN.md) describes the Python analysis and workflow direction.
 
@@ -55,7 +55,7 @@ deployment, or production readiness. Publication of those Git refs is a separate
 See the [architecture overview](ROADMAP.md#21-three-world-architecture-overview) for world responsibilities, workflow instances and exchanges.
 
 ```text
-frontend-javascript -> FastAPI business API -> owning business database
+frontend-typescript / frontend-javascript -> FastAPI business API -> owning business database
 PLC or DS -> DAA -> local SQLite -> PW acquisition API (default v2, optional v3)
 HTTP GET sources -> SMA mapping -> HTTP POST target API
 Field Flow Studio -> workflow JSON -> selected Field Flow runtime (joint verification pending)
@@ -67,19 +67,19 @@ The current source contracts include [PLC facts v2](contracts/published/http-api
 
 The backend module registry discovers only modules that provide an enabled manifest. Registry discovery exposes routes and metadata; it does not create database tables. Schema changes require an explicit migration task. Field Flow Studio and the Field Flow runtimes are independent AW projects.
 
-Frontend route and locale discovery are part of the JavaScript template. [ARCH-FE-001 r3](plans/ARCH-FE-001-frontend-module-auto-assembly/spec.md) established the accepted baseline for manifest-driven route, menu, and page access assembly. Packaged database settings and YAML upload are tracked separately in [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md).
+The TS and JS clients both discover routes and locales. [ARCH-FE-001 r3](plans/ARCH-FE-001-frontend-module-auto-assembly/spec.md) established the accepted baseline for manifest-driven route, menu, and page access assembly. Packaged database settings and YAML upload are tracked separately in [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md).
 
 ## Local validation
 
-Follow the [PW source validation sequence](platform-world/deployment/README.md#sequence) for Python and JavaScript checks. For AW validation and operation, use each [AW project entrypoint](automation-world/README.md#independent-projects-and-configuration). AIW currently contains documents only.
+Follow the [PW source validation sequence](platform-world/deployment/README.md#sequence) for Python and JavaScript checks. See [TS validation](platform-world/frontend-typescript/README.md#validation-and-delivery) for TypeScript. For AW validation and operation, use each [AW project entrypoint](automation-world/README.md#independent-projects-and-configuration). AIW currently contains documents only.
 
 ## Host-source startup
 
-Follow [PW host-source development](platform-world/deployment/README.md#host-source-development-with-database-only) with the source entrypoints in the [Python backend](platform-world/backend-python/README.md) and [JavaScript frontend](platform-world/frontend-javascript/README.md).
+For Python + TS, see [local development on 5191 and 8000](platform-world/deployment/README.md#python-and-typescript) and [production with independent MySQL](platform-world/deployment/README.md#production-and-standalone-delivery). For JS, follow [PW host-source development](platform-world/deployment/README.md#host-source-development-with-database-only) with the source entrypoints in the [Python backend](platform-world/backend-python/README.md) and [JavaScript frontend](platform-world/frontend-javascript/README.md).
 
 ## Docker surfaces
 
-See [PW deployment](platform-world/deployment/README.md) for the three Compose modes, working directories and environment files.
+See [PW deployment](platform-world/deployment/README.md) for Compose modes, working directories and environment files.
 
 ## Governance
 
@@ -87,9 +87,9 @@ Read [AGENTS.md](AGENTS.md) before making changes. The [root PLAN](PLAN.md) trac
 
 ## Single-host deployment
 
-See [PW single-host deployment](platform-world/deployment/README.md#single-host-deployment) for setup, explicit migrations, account initialization, restart and troubleshooting. Configuration parsing provides static evidence. Deployment is verified against its target.
+Python + TS has separate instructions for [production from source](platform-world/deployment/python-typescript/README.md#production), [standalone delivery](platform-world/deployment/standalone/python-typescript/README.md) and [operations](platform-world/docs/python-typescript-operations.md). For Python + JS use [single-host deployment](platform-world/deployment/README.md#single-host-deployment). Verify the selected version on its target host.
 
-[C# Plan](platform-world/backend-csharp/README.md) accesses MySQL independently. It exposes three anonymous Plan operations and an anonymous process liveness check at `GET /health`. Swagger UI is available only in Development. The slice passed QA2 and awaits Owner acceptance. [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/checklist.md)
+[C#](platform-world/backend-csharp/README.md) The API requires explicit User configuration. Task exposes six field operations on dedicated SharedDev loopback targets. PlanWorkflow depends on Task and adds seven operations. Anonymous Plan remains a test fixture only. No frontend or live database has switched. [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/checklist.md)
 
 ## Automation World
 

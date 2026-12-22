@@ -8,6 +8,7 @@
  *   - 401 未授权自动跳转登录页
  */
 import axios from 'axios'
+import i18n from '@/locales'
 import API_CONFIG from '../config/api'
 import { notify } from '@/components/common/pwFeedback'
 
@@ -26,78 +27,131 @@ request.interceptors.request.use(
     }
     return config
   },
-  (error) => {
-    console.error('请求错误:', error)
-    return Promise.reject(error)
-  }
+  (error) => Promise.reject(error)
 )
 
-request.interceptors.response.use(
-  (response) => {
-    const res = response.data
+let redirecting = false
+const categories = {
+  401: 'unauthorized', 403: 'forbidden', 404: 'notFound', 409: 'conflict',
+  422: 'invalidInput', 500: 'server', 503: 'notReady'
+}
 
-    if (response.config?.responseType === 'blob' || response.config?.responseType === 'arraybuffer') {
-      return res
-    }
-
-    if (!res || typeof res !== 'object' || !Object.prototype.hasOwnProperty.call(res, 'code')) {
-      return res
-    }
-    
-    if (res.code !== 200) {
-      const handledByLoginPage = isLoginRequest(response.config)
-
-      if (!handledByLoginPage && !response.config?.suppressErrorMessage) {
-        notify.error(res.message || '请求失败')
-      }
-      
-      if (res.code === 401 && !handledByLoginPage) {
+function failure(config, status, body, cause = null, invalid = false) {
+  const code = typeof body?.code === 'number' ? body.code : undefined
+  const nested = record(body?.data) ? body.data : undefined
+  const errorCode = body?.errorCode ?? body?.error_code ?? nested?.errorCode ?? nested?.error_code
+  const effective = status >= 400 ? status : code
+  const kind = axios.isCancel(cause) ? 'cancelled'
+    : invalid ? 'malformed'
+    : effective === 401 || effective === 403 ? categories[effective]
+    : errorCode === 'plc_facts_v2.scope_rejected' ? 'forbidden'
+    : typeof errorCode === 'string' && errorCode.endsWith('.not_adopted') ? 'notAdopted'
+    : typeof errorCode === 'string' && errorCode.endsWith('.not_ready') ? 'notReady'
+    : categories[effective ?? 0] ?? (['ECONNABORTED', 'ETIMEDOUT'].includes(cause?.code) ? 'timeout'
+      : !status && (cause?.request || cause?.code === 'ERR_NETWORK') ? 'offline' : 'unknown')
+  const message = i18n.global.t(`common.request.${kind}`)
+  // 旧表单依赖字段路径和业务原因。丢弃调试信息、输入原文和服务端消息。
+  const details = record(body?.details) ? { field: body.details.field, reason: body.details.reason } : undefined
+  const detail = effective === 422 && Array.isArray(body?.detail)
+    ? body.detail.map(issue => ({ loc: issue?.loc })) : undefined
+  const data = { code, errorCode, error_code: errorCode, details, detail, message }
+  const error = Object.assign(new Error(message), {
+    code: code ?? cause?.code, errorCode, error_code: errorCode, kind,
+    phase: status ? 'response' : cause?.request ? 'transport' : 'request',
+    response: status ? { status, data } : undefined, data,
+    __CANCEL__: kind === 'cancelled'
+  })
+  if (!isLoginRequest(config) && kind !== 'cancelled') {
+    if (kind === 'unauthorized') {
+      if (!redirecting) {
+        redirecting = true
         localStorage.removeItem('token')
         window.location.href = '/login'
       }
-      
-      const responseError = new Error(res.message || '请求失败')
-      responseError.code = res.code
-      return Promise.reject(responseError)
-    }
-    
-    return res.data
-  },
-  (error) => {
-    console.error('HTTP 错误:', error)
-
-    if (isLoginRequest(error.config)) {
-      return Promise.reject(error)
-    }
-    
-    let message = '网络错误，请稍后重试'
-    
-    if (error.response) {
-      switch (error.response.status) {
-        case 401:
-          message = '未授权，请重新登录'
-          localStorage.removeItem('token')
-          window.location.href = '/login'
-          break
-        case 403:
-          message = '拒绝访问，权限不足'
-          break
-        case 404:
-          message = '请求的资源不存在'
-          break
-        case 500:
-          message = '服务器内部错误'
-          break
-        default:
-          message = error.response.data?.message || message
-      }
-    } else if (error.request) {
-      message = '无法连接到服务器，请检查后端服务是否启动'
-    }
-    
-    if (!error.config?.suppressErrorMessage) notify.error(message)
-    return Promise.reject(error)
+    } else if (!config?.suppressErrorMessage) notify.error(message)
   }
+  return Promise.reject(error)
+}
+
+function record(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+const nonempty = (value) => typeof value === 'string' && value.length > 0
+const nullableText = (value) => value === null || typeof value === 'string'
+const dbNumber = (value) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 65535
+const sourceType = (value) => value === 'daa' || value === 'external'
+
+function sampleIdentity(row) {
+  return nonempty(row.instanceId) && nonempty(row.sourceGeneration) && nonempty(row.sampleId)
+    && typeof row.sourceSeq === 'string' && /^[1-9][0-9]*$/.test(row.sourceSeq)
+}
+
+function validSummary(row) {
+  return sampleIdentity(row) && nonempty(row.plcId) && dbNumber(row.dbNumber)
+    && typeof row.id === 'string' && /^[1-9][0-9]*$/.test(row.id)
+    && nullableText(row.groupId) && nullableText(row.configRevision)
+    && (row.sourceType === null || sourceType(row.sourceType))
+    && nonempty(row.sampledAt) && nonempty(row.storedAt)
+    && typeof row.pointCount === 'number' && Number.isInteger(row.pointCount) && row.pointCount > 0 && row.pointCount <= 1024
+}
+
+// 历史原始点允许省略名称和原因，实时点的两个键都必须存在。
+function validPoint(row, latest) {
+  if (!record(row) || !nonempty(row.pointId) || !nonempty(row.dataType) || !nonempty(row.observedAt)) return false
+  if ((latest || 'name' in row) && typeof row.name !== 'string') return false
+  if ((latest || 'reason' in row) && !nullableText(row.reason)) return false
+  if (latest && (!sampleIdentity(row) || !sourceType(row.sourceType))) return false
+  if (row.quality === 'bad') return row.value === null && nonempty(row.reason)
+  return row.quality === 'good' && row.reason == null
+    && (typeof row.value === 'boolean' || typeof row.value === 'string' || Number.isFinite(row.value))
+}
+
+function validSource(row) {
+  return record(row) && ['plcId', 'registrationRevision', 'instanceId', 'sourceGeneration', 'createdAt', 'updatedAt']
+    .every(key => typeof row[key] === 'string' && row[key])
+    && sourceType(row.sourceType)
+}
+
+function validAcquisition(config, data) {
+  if (!record(data)) return false
+  const url = config.url?.split('?')[0] ?? ''
+  if (config.method === 'post' || config.method === 'patch') {
+    const outcomes = config.method === 'post' ? ['created', 'unchanged'] : ['updated', 'replaced', 'unchanged', 'deleted']
+    return typeof data.outcome === 'string' && outcomes.includes(data.outcome) && validSource(data.source)
+  }
+  if (url.includes('/history/')) {
+    const contract = data.ingestContract
+    const limit = contract === 'plc-facts/v3' ? 1024 : contract == null || contract === 'plc-facts/v2' ? 512 : 0
+    return validSummary(data) && Array.isArray(data.points) && data.pointCount === data.points.length
+      && data.points.length <= limit && data.points.every(point => validPoint(point, false))
+      && new Set(data.points.map(point => point.pointId)).size === data.points.length
+  }
+  if (!Array.isArray(data.items)) return false
+  if (url.endsWith('/options')) return data.items.every(row => nonempty(row?.plcId)
+    && Array.isArray(row.dbNumbers) && row.dbNumbers.every(dbNumber))
+  if (url.endsWith('/latest')) return data.items.every(row => validPoint(row, true))
+  if (typeof data.total !== 'number' || !Number.isInteger(data.total) || data.total < data.items.length
+      || typeof data.page !== 'number' || !Number.isInteger(data.page) || data.page < 1
+      || typeof data.pageSize !== 'number' || !Number.isInteger(data.pageSize) || data.pageSize < 1
+      || data.totalPages !== Math.ceil(data.total / data.pageSize)) return false
+  if (url.endsWith('/acquisition-sources')) return data.items.every(validSource)
+  if (url.endsWith('/history')) return data.items.every(row => record(row) && validSummary(row))
+  return data.items.every(row => nonempty(row?.plcId) && dbNumber(row.dbNumber) && validPoint(row, true))
+}
+
+request.interceptors.response.use(
+  ({ config, data, status }) => {
+    if (config.responseType === 'blob' || config.responseType === 'arraybuffer') return data
+    const acquisition = /^\/(acquisition-data\/|admin\/acquisition-sources)/.test(config.url ?? '')
+    if (!data || typeof data !== 'object' || !Object.hasOwn(data, 'code')) {
+      return acquisition ? failure(config, status, data, null, true) : data
+    }
+    if (data.code !== 200) return failure(config, status, data, null, typeof data.code !== 'number')
+    if (acquisition && !validAcquisition(config, data.data)) return failure(config, status, data, null, true)
+    return data.data
+  },
+  error => failure(error.config, error.response?.status ?? 0, error.response?.data, error)
 )
 
 export default request

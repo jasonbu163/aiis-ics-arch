@@ -125,28 +125,27 @@ Every row assumes adopted modules on a trusted network, with no user token. Addi
 | GET | `/api/v1/integration/scheduling/teams` | Scheduling - Teams - Integration | SCHEDULING_ADOPTED=true | [scheduling-v1](published/http-api/scheduling-v1/README.md) |
 | GET | `/api/v1/integration/task-field-configs` | Task - Fields - Integration | Trusted network | [generic-task-workflow-v2](published/http-api/generic-task-workflow-v2/README.md) |
 
-## C# · Plan
+## C# · Task / Plan
 
-Only these three business operations exist, all anonymous. Python here means the private Plan group with user Bearer and Plan permissions. No other Python capability is offered by this C# slice. Matching paths do not imply interchangeable DTOs or shared storage.
+The API requires explicit User configuration. Task exposes six field operations on dedicated SharedDev loopback targets. PlanWorkflow depends on Task and adds seven operations. Anonymous Plan remains a test fixture only. No frontend or live database has switched.
 
-| C# | Python | Difference |
-| --- | --- | --- |
-| POST `/api/v1/plans` | POST `/api/v1/plans/upsert` | Create by coilNo, duplicate 409, data = PlanOut. Python admin/supervisor merges by taskNo with items and returns outcome/configVersion/plan. |
-| GET `/api/v1/plans/{id}` | GET `/api/v1/plans/{id}` | Positive Int32 to PlanOut vs integer route to PlanRecord with string id and taskNo. Python also offers by-taskno. |
-| GET `/api/v1/plans` | GET `/api/v1/plans` | Both use page/pageSize 1/20, size 1–100, items/total/page/pageSize/totalPages. C# filters coilNo (LIKE), grade/materialStatus/status, fixed createdAt then id descending, Int32 offset. Python uses taskNo/targetKey/productionStatus, createdFrom/createdTo/endInclusive and sortOrder for creation time and id. |
-
-Both use Shanghai offsets. C# returns whole seconds and fixed decimal strings, Python supports microsecond boundaries and numeric custom fields. See [conventions](pw-api-standard.md). After restart with `Modules__Plan__Enabled=false` the three routes disappear from both routing and JSON. GET `/health` reports process liveness only.
-
-C# serves [Swagger UI](http://127.0.0.1:18108/docs) only in Development. In all environments `GET /openapi.json` and `GET /openapi/v1.json` return the same v1 document. These operations are anonymous. Disabling Plan and restarting leaves only Service.
+Only admin manages fields. Admin and authorized supervisors can write plans. Internal reads require a session and module grants. Integration is token-free on the trusted isolated loopback only. GET /health checks liveness. See [C#](../platform-world/backend-csharp/README.md) · [Swagger](http://127.0.0.1:18108/docs)
 
 | Tag | HTTP | operationId |
 | --- | --- | --- |
-| Plan | GET `/api/v1/plans` | `AIISBackendappPlanEndpointsListPlansEndpoint` |
-| Plan | GET `/api/v1/plans/{id}` | `AIISBackendappPlanEndpointsGetPlanEndpoint` |
-| Plan | POST `/api/v1/plans` | `AIISBackendappPlanEndpointsCreatePlanEndpoint` |
-| Service | GET `/health` | `GetServiceHealth` |
-
-[Manifest](../platform-world/backend-csharp/app/Plan/ModuleManifest.cs) · [Program](../platform-world/backend-csharp/Program.cs) · [Endpoints](../platform-world/backend-csharp/app/Plan/Endpoints/) · [Python](../platform-world/backend-python/app/plan/api/routes.py)
+| Task - Fields | GET `/api/v1/task-field-configs` | `get_fields_api_v1_task_field_configs_get` |
+| Task - Fields | PUT `/api/v1/task-field-configs` | `put_fields_api_v1_task_field_configs_put` |
+| Task - Fields | POST `/api/v1/task-field-configs/delete` | `drop_field_api_v1_task_field_configs_delete_post` |
+| Task - Fields | POST `/api/v1/task-field-configs/batch-delete` | `drop_shared_fields_api_v1_task_field_configs_batch_delete_post` |
+| Task - Fields | POST `/api/v1/task-field-configs/local/batch-delete` | `drop_local_fields_api_v1_task_field_configs_local_batch_delete_post` |
+| Task - Fields - Integration | GET `/api/v1/integration/task-field-configs` | `integration_fields_api_v1_integration_task_field_configs_get` |
+| Plan | GET `/api/v1/plans` | `plans_api_v1_plans_get` |
+| Plan | POST `/api/v1/plans/upsert` | `save_plan_api_v1_plans_upsert_post` |
+| Plan | GET `/api/v1/plans/{id}` | `plan_detail_api_v1_plans__id__get` |
+| Plan | GET `/api/v1/plans/by-taskno/{taskNo}` | `plan_by_task_api_v1_plans_by_taskno__taskNo__get` |
+| Plan - Integration | GET `/api/v1/integration/plans` | `integration_plans_api_v1_integration_plans_get` |
+| Plan - Integration | POST `/api/v1/integration/plans/upsert` | `integration_upsert_api_v1_integration_plans_upsert_post` |
+| Plan - Integration | GET `/api/v1/integration/plans/by-taskno/{taskNo}` | `integration_plan_api_v1_integration_plans_by_task__taskNo__get` |
 
 ## Reproduce the comparison
 

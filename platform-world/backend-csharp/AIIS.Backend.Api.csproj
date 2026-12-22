@@ -5,6 +5,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Maintenance/Auth/001.sql" LogicalName="Auth001" />
     <InternalsVisibleTo Include="AIIS.Backend.Tests" />
     <Compile Remove="tests/**" /><Content Remove="tests/**" /><None Remove="tests/**" />
     <None Remove=".env*" /><Content Remove=".env*" />

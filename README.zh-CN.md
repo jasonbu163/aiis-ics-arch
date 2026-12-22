@@ -33,7 +33,7 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 └── plans/
 ```
 
-- [Platform World（PW）](platform-world/README.zh-CN.md)有 Python 业务后端、独立的 C# Plan 学习切片、JavaScript 前端和部署配置。[TypeScript 前端](platform-world/frontend-typescript/README.zh-CN.md)独立运行，开发端口为 5191，默认对接同一 Python API。
+- [Platform World（PW）](platform-world/README.zh-CN.md) 的新功能先在 [TypeScript 前端](platform-world/frontend-typescript/README.zh-CN.md) 与 Python 验证，再由 JS + C# 独立复现，同环境共用 MySQL 业务表。TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未切换。
 - [Automation World（AW）](automation-world/README.zh-CN.md)维护采集、映射、设备模拟器、共享 UI 与库、Field Flow Studio 和各运行时。Rust、Python、C# 有源码工程，C++ 只有规划文档。
 - [AI World（AIW）](ai-world/README.zh-CN.md)目前只有规划文档，Python 分析与流程方向见其 [PLAN](ai-world/PLAN.zh-CN.md)。
 
@@ -54,7 +54,7 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 三界的职责、流程实例与交换关系见[架构总图](ROADMAP.zh-CN.md#21-三界架构总图)。
 
 ```text
-frontend-javascript -> FastAPI 业务 API -> 所属业务数据库
+frontend-typescript / frontend-javascript -> FastAPI 业务 API -> 所属业务数据库
 PLC 或 DS -> DAA -> 本机 SQLite -> PW 采集 API（默认 v2，可选 v3）
 HTTP GET 来源 -> SMA 语义映射 -> HTTP POST 目标 API
 Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验待进行）
@@ -66,19 +66,19 @@ Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验�
 
 后端 Registry 只发现声明了启用 manifest 的模块。Registry 负责暴露路由和 metadata，不负责创建数据表；表结构变化必须走显式迁移任务。Field Flow Studio 和各 Field Flow 运行时均为 AW 的独立工程。
 
-前端 route 和 locale 自动发现属于 JavaScript 模板。[ARCH-FE-001 r3](plans/ARCH-FE-001-frontend-module-auto-assembly/spec.md) 已终验，确立了 manifest 驱动的路由、菜单和页面访问装配基线。打包后的数据库设置和 YAML 上传由 [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md) 单独跟踪。
+TS 和 JS 前端均支持 route 和 locale 自动发现。[ARCH-FE-001 r3](plans/ARCH-FE-001-frontend-module-auto-assembly/spec.md) 已终验，确立了 manifest 驱动的路由、菜单和页面访问装配基线。打包后的数据库设置和 YAML 上传由 [CA-CONFIG-001](plans/CA-CONFIG-001-packaged-configuration-management/spec.md) 单独跟踪。
 
 ## 本地验证
 
-从 [PW 部署说明的源码验证顺序](platform-world/deployment/README.zh-CN.md#顺序)进入 Python 与 JavaScript 检查。AW 的验证与操作命令归各 [AW 工程入口](automation-world/README.zh-CN.md#独立工程与配置)。AIW 当前只有文档。
+从 [PW 部署说明的源码验证顺序](platform-world/deployment/README.zh-CN.md#顺序)进入 Python 与 JavaScript 检查，TS 检查见[前端验证与交付](platform-world/frontend-typescript/README.zh-CN.md#验证与交付)。AW 的验证与操作命令归各 [AW 工程入口](automation-world/README.zh-CN.md#独立工程与配置)。AIW 当前只有文档。
 
 ## 宿主机源码启动
 
-参照 [PW 宿主机源码开发](platform-world/deployment/README.zh-CN.md#宿主机源码开发与-database-only)，使用 [Python 后端](platform-world/backend-python/README.zh-CN.md)与 [JavaScript 前端](platform-world/frontend-javascript/README.zh-CN.md)的源码入口。
+Python + TS 参见[本地开发 5191 / 8000](platform-world/deployment/README.zh-CN.md#python-与-typescript)与[生产部署及独立 MySQL](platform-world/deployment/README.zh-CN.md#生产和独立现场)。原有 JS 组合参照 [PW 宿主机源码开发](platform-world/deployment/README.zh-CN.md#宿主机源码开发与-database-only)，使用 [Python 后端](platform-world/backend-python/README.zh-CN.md)与 [JavaScript 前端](platform-world/frontend-javascript/README.zh-CN.md)的源码入口。
 
 ## Docker 表面
 
-三套 Compose 的用途、工作目录和环境文件见 [PW 部署说明](platform-world/deployment/README.zh-CN.md)。
+各 Compose 入口的用途、工作目录和环境文件见 [PW 部署说明](platform-world/deployment/README.zh-CN.md)。
 
 ## 治理入口
 
@@ -86,9 +86,9 @@ Field Flow Studio -> 流程 JSON -> 所选 Field Flow 运行时（整流联验�
 
 ## 单机部署
 
-环境准备、显式迁移、账号初始化、重启与排障见 [PW 单机部署](platform-world/deployment/README.zh-CN.md#单机部署)。配置解析为静态证据，部署结果按实际目标验证。
+Python + TS 按环境选择[源码生产部署](platform-world/deployment/python-typescript/README.zh-CN.md#生产部署)、[独立交付](platform-world/deployment/standalone/python-typescript/README.zh-CN.md)和[运行排障](platform-world/docs/python-typescript-operations.zh-CN.md)。Python + JS 保留[单机部署](platform-world/deployment/README.zh-CN.md#单机部署)入口。具体版本须在目标主机核验。
 
-[C# Plan](platform-world/backend-csharp/README.zh-CN.md) 独立访问 MySQL，提供三个匿名计划操作和匿名进程存活检查 `GET /health`，仅 Development 开放 Swagger UI。切片通过 QA2，待终验。[ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/checklist.md)
+[C#](platform-world/backend-csharp/README.zh-CN.md) 正式入口要求显式启用 User。Task 可在专属 SharedDev 回环环境提供 6 项字段操作，依赖它的 PlanWorkflow 增加 7 项计划操作。旧匿名 Plan 仅保留测试夹具。没有切换前端或真实库。 [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/checklist.md)
 
 ## Automation World
 

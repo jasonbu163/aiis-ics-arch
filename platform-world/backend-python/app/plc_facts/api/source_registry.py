@@ -1,5 +1,6 @@
 """采集来源管理员接口，登记、编辑、接管及删除均由服务层提交。"""
 import json
+from sqlalchemy.exc import SQLAlchemyError
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -40,7 +41,10 @@ class RegistryRoute(APIRoute):
                 error = service.RegistryError('invalid_request', 422)
             except service.RegistryError as failure:
                 error = failure
-            except Exception:
+            except Exception as failure:
+                if request.method == 'GET':
+                    log_event('WARNING', 'acquisition_read_failed', operation='sources', stage='request',
+                              reason='query' if isinstance(failure, SQLAlchemyError) else 'unknown')
                 error = service.RegistryError('not_ready', 503)
             try:
                 log_event('WARNING', 'acquisition_source_rejected',
@@ -81,7 +85,11 @@ def audit(action, user, body, source, outcome, previous=None):
 @router.get('/admin/acquisition-sources', response_model=PageOut)
 async def sources(page: int = Query(1, ge=1), page_size: int = Query(50, alias='pageSize', ge=1, le=100),
                   user=Depends(authenticated_request)):
-    profile = get_profile()
+    try:
+        profile = get_profile()
+    except Exception:
+        log_event('WARNING', 'acquisition_read_failed', operation='sources', stage='configuration', reason='unavailable')
+        raise
     db = await get_db_session()
     try:
         return {'code': 200, 'message': 'success',

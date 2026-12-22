@@ -4,6 +4,8 @@ ARCH-PLC-003 r1 仅验收 A/B 导入识别，保留 QA1、QA3 失败与全范围
 
 English version: [PLAN.md](PLAN.md)
 
+PW 新功能先验证 TS + Python，再独立复现 JS + C#。同环境共库由 Python Alembic 维护结构。TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未切换。
+
 ## 当前源码基线
 
 - 源码基线版本：`1.0.0`（annotated `v1.0.0` tag 与 `release/1.x.x` 维护分支已复核；不代表已创建托管
@@ -24,7 +26,8 @@ Human Owner于2026-10-30验收DAA-002 r2、DAA-003 r1、DAA-004 r1和[DAA-007 r2
 
 | 工作流 | 状态 | 记录 | 边界 |
 | --- | --- | --- | --- |
-| 项目整体文档同步 | `qa_passed`（ARCH-DOC-003 r1） | [r1 规格](plans/ARCH-DOC-003-project-documentation-sync/spec.md) | 同步项目现状、合同、任务索引与导航，采集总路线另行处理。 |
+| PW 双版本开发与共库原则 | `owner_accepted`（ARCH-DOC-004 r1） | [r1 规格](plans/ARCH-DOC-004-pw-dual-stack-shared-database/spec.md) | 2026-12-22 [文档终验通过](plans/ARCH-DOC-004-pw-dual-stack-shared-database/checklist.md)，涵盖双版本开发、共库、Alembic 职责及 BE-022 后续适用说明。 |
+| 项目整体文档同步 | `owner_accepted`（ARCH-DOC-003 r1） | [r1 规格](plans/ARCH-DOC-003-project-documentation-sync/spec.md) | 2026-12-22 [文档终验通过](plans/ARCH-DOC-003-project-documentation-sync/checklist.md)，采集总路线另行处理。 |
 | 排班管理操作手册 | `owner_accepted` (ARCH-SCHEDULING-004 r1) | [spec.md](plans/ARCH-SCHEDULING-004-scheduling-guide/spec.md) | 双语手册已验收，排班管理第一阶段完成。 |
 | 旧排班退役 | `owner_accepted` (ARCH-SCHEDULING-003 r1) | [spec.md](plans/ARCH-SCHEDULING-003-retire-legacy-scheduling/spec.md) | 正式 dev 旧三表退役已验收。 |
 | 排班管理正式整合与旧数据迁移 | `owner_accepted` (ARCH-SCHEDULING-002 r1) | [spec.md](plans/ARCH-SCHEDULING-002-dev-integration/spec.md) | 正式采用与创建复验已验收。 |
@@ -38,7 +41,7 @@ Human Owner于2026-10-30验收DAA-002 r2、DAA-003 r1、DAA-004 r1和[DAA-007 r2
 | 任务质量结果 | `owner_accepted`（ARCH-QUALITY-001 r2） | [r2 规格](plans/ARCH-QUALITY-001-task-quality-results/spec.md) | 独立 QA 与 dev 联动手验完成，2026-11-24 [Human Owner 最终验收](plans/ARCH-QUALITY-001-task-quality-results/checklist.md)通过。 |
 | 质量结果人工新增与旧检验退役 | `owner_accepted`（ARCH-QUALITY-002 r1） | [r1 规格](plans/ARCH-QUALITY-002-manual-results-and-legacy-retirement/spec.md) | QA2 与 dev 手验完成，2026-11-24 [Human Owner 最终验收](plans/ARCH-QUALITY-002-manual-results-and-legacy-retirement/checklist.md)通过。数据库清理与上线另行安排。 |
 | 维保记录、字段管理与集成接口 | `owner_accepted`（ARCH-MAINT-001 r1） | [r1 规格](plans/ARCH-MAINT-001-maintenance-records/spec.md) | Human Owner 于 2026-12-01 完成本机 dev 最终验收。SMA 或第三方联调、正式上线另行确认。[最终验收](plans/ARCH-MAINT-001-maintenance-records/checklist.md#human-owner-最终验收--2026-12-01--本机-dev) |
-| 采集数据优化与业务接线项目路线 | `draft`（ARCH-ACQ-001 r1） | [r1 spec](plans/ARCH-ACQ-001-acquisition-data-coordination/spec.md) | 由 Owner 主动触发跟踪四项交付、两条业务线及最终 SMA 接线。后端事实先行。 |
+| 采集数据与业务闭环验收路线 | `qa_blocked`（ARCH-ACQ-001 r2） | [r2 规格](plans/ARCH-ACQ-001-acquisition-data-coordination/spec.md) | [首轮复核](plans/ARCH-ACQ-001-acquisition-data-coordination/checklist.md) AC01、AC02 通过，AC03 部分成立。待核旧调用方、ACQ-002 终验和采集异常证据。SMA 先补同样本实时与历史，再回归计划与实绩。 |
 | 前端项目设计与模板参考规则 | `owner_accepted`（ARCH-FE-007 r1） | [r1 规格](plans/ARCH-FE-007-frontend-design-routing/spec.md) · [独立验证与最终验收](plans/ARCH-FE-007-frontend-design-routing/checklist.md) | AGENTS 已明确 JavaScript 技术栈、项目设计优先和工业 JavaScript 实现参考，Human Owner 于 2026-11-23 最终验收。 |
 | 工作区切换上卡与列表分页规范 | `owner_accepted`（ARCH-FE-008 r1） | [r1 规格](plans/ARCH-FE-008-workspace-card-and-pagination-guidance/spec.md) · [独立验证](plans/ARCH-FE-008-workspace-card-and-pagination-guidance/checklist.md) | 项目契约与双语前端设计基线已更新，Human Owner 已于 2026-12-10 最终验收 r1。 |
 | 采集事实表、来源登记与默认浏览 | `owner_accepted`（ARCH-ACQ-003 r2） | [r2 spec](plans/ARCH-ACQ-003-acquisition-data-optional-filters/spec.md) | Human Owner 于 2026-11-11 验收 r2 提供方、API 和指定 dev 页面。DAA-010 使用当前开发阶段上报合同。 [验收记录](plans/ARCH-ACQ-003-acquisition-data-optional-filters/checklist.md#human-owner-最终验收) · [开发 OpenAPI](contracts/published/http-api/plc-facts-v2/openapi-acquisition-dev.json) · [原理与使用](docs/acquisition-data-guide.zh-CN.md) |

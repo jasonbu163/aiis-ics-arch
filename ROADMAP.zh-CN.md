@@ -4,7 +4,7 @@
 
 Python 提供计划、实绩、登记观测、能耗与质量结果接口。Python 在 `02791c4` 的基线为 238 项操作，计入 v3 探测和上报后为 240 项。默认 v2（512 点），确认目标就绪与来源登记后可显式选择 v3（1024 点）。 已验收结构化质量结果、手工新增与旧检验退役（ARCH-QUALITY-001/002），以及动态单价、按任务汇总用量和沿用原路径的分组优先表计上报（ARCH-ENERGY-001–010）。后续已验收外部单价接口、同类能源多表同图、前端回归测试及字段提示与操作手册（ARCH-ENERGY-011–014）。
 
-C# 的 BE-007 r2 设计获批，BE-008 r1 通过 QA2，BE-011 r3 原生配置和 BE-019 r1 Swagger UI 已验收。BE-020 r1 dotenv 与启动地址通过无库 QA2，待终验。BE-017 Windows、BE-021 Docker、BE-022 接口清单和 BE-023 认证仍为草案。 [PW](platform-world/PLAN.zh-CN.md)
+C# 的 BE-007 r2 设计获批，BE-008 r1 通过 QA2，BE-011 r3 原生配置和 BE-019 r1 Swagger UI 已验收。BE-017 Windows 仍为草案。FE-016 r1 已验收。TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未切换。BE-020 r2 原生配置、BE-022 r2 清单和 BE-023 r2 隔离无库认证联调已验收。BE-021 r2 Docker 仍为草案。BE-024 r1 仅 A+B 验收，C 暂停。BE-025 r1 仅 A+B 已批在途，使用两套隔离验证库，不代表真实 dev 接入、写入或全量兼容。[PW 进度](platform-world/PLAN.zh-CN.md)
 
 ARCH-PLC-003 r1 仅验收 A/B 导入识别，保留 QA1、QA3 失败与全范围 QA4 阻塞。ARCH-PLC-004 r1 C0 已验收，r2 C1–C3 独立 QA 通过，待终验，真实迁移另审，D 未纳入。 FFS 负责流程编辑，Field Flow 各运行时独立执行。旧 CA 直库入口仅供兼容参考。FF-007 导出、Rust S7 执行和回导联验仍是草案。 受控 Mac 向 dev 上报和 SMA 在专用 dev 的同号计划回写均不能证明 Windows 原生、长稳、真实设备或生产就绪。 [AW](automation-world/PLAN.zh-CN.md)
 
@@ -18,7 +18,7 @@ English version: [ROADMAP.md](ROADMAP.md)
 
 | 目录 | 源码与规划状态 |
 | --- | --- |
-| [platform-world/](platform-world/README.zh-CN.md) | FastAPI 业务后端（`backend-python/`）、Vue 前端（`frontend-javascript/`）、独立 C# Plan 学习切片、部署配置和 TypeScript 文档占位。 |
+| [platform-world/](platform-world/README.zh-CN.md) | Vue 双前端（TS、JS）、Python 与 C# 后端、部署配置。|
 | [automation-world/](automation-world/README.zh-CN.md) | DAA、SMA、Device Simulator、共享 Console UI、Field Flow Studio 和 Rust、Python、C# Field Flow 运行时工程。C++ 有规划文档。 |
 | [ai-world/](ai-world/README.zh-CN.md) | AIW 规划文档。规划中的 Python 分析服务和流程待启动开发。 |
 | [contracts/](contracts/README.zh-CN.md) | 三界及独立应用之间共享的版本化契约入口。 |
@@ -42,7 +42,7 @@ English version: [ROADMAP.md](ROADMAP.md)
 
 | 领域 | 拥有的职责 | 当前过渡与目标 |
 | --- | --- | --- |
-| PW | 业务模型、用户与权限、业务规则、事务和业务 API | 当前平台栈为 FastAPI 与 Vue。已有独立 C# Plan 学习切片，C#/.NET/ASP.NET Core + FastEndpoints 仍是长期方向。 |
+| PW | 业务模型、用户与权限、业务规则、事务和业务 API | 先验证 TS + Python，再独立复现 JS + C#。共享 MySQL 表由 Python Alembic 维护，EF Core 映射。|
 | AW | 采集、现场事实、语义映射和受控现场执行，按需归档 | DAA 和 SMA 各自使用本地 SQLite 配置。Field Flow Studio 和运行时源码归 AW。AW 事实 API 的当前实现位于 PW 的 FastAPI 后端。AWB/Axum 与 AWC 属后续规划。 |
 | AIW | 模型接入、检索、分析、推理与建议 | 开发待启动。规划采用 Python，有 HTTP 服务需求时采用 FastAPI。AIW 的输出由 PW 校验并授权采纳。 |
 
@@ -59,7 +59,8 @@ Field Flow Studio（FFS）负责编辑与保存流程版本、单节点测试及
 ```mermaid
 flowchart TB
     subgraph PW["人界 · PW / Platform World"]
-        WEB["业务 UI · Vue / 模块 / 角色"] --> BIZ["业务 API / Service · FastAPI<br/>规则 / 事务 / 业务状态 / 授权"] --> BDB[("PW 业务数据库")]
+        WEB["Vue · TS 5191 / JS 5190"] --> BIZ["业务 API / Service · FastAPI 8000<br/>规则 / 事务 / 业务状态 / 授权"] --> BDB[("PW 业务数据库")]
+        WEB -. "仅 JS 目标，另批" .-> CS["C# · EF Core"] -. "获批后共表" .-> BDB
         FACT["AW 现场事实 API · 由 PW FastAPI 提供"]
         PWFF["PW FF 实例 · 可选"] -. "平台流程" .-> BIZ
     end
@@ -103,7 +104,7 @@ flowchart TB
     classDef planned fill:#f5f0fa,stroke:#9875b4,color:#52376a,stroke-dasharray:5 4;
     class WEB,BIZ,BDB,FACT,CU existing;
     class DAA,SMA,FFS,FFSRC,FF developing;
-    class AI,AIFF,PWFF,MGMT,CPP planned;
+    class AI,AIFF,PWFF,MGMT,CPP,CS planned;
 ```
 
 ### 2.2 能力快照（2026-11-05）

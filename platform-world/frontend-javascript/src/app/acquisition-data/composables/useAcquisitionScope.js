@@ -3,9 +3,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { getOptions } from '../api/index'
 
-export const requestStatus = error => (error?.response?.status ?? error?.code) === 403 ? 'forbidden' : 'error'
+export const requestStatus = (error) => {
+  const kind = error && typeof error === 'object' && 'kind' in error ? error.kind : null
+  return 'common.request.' + (typeof kind === 'string' ? kind : 'unknown')
+}
 export const rawValue = value => value === undefined ? '—' : Object.is(value, -0) ? '-0' : JSON.stringify(value)
-export const qualityKey = point => point.quality === 'bad' ? (point.reason === 'missing' ? 'missing' : 'bad') : 'good'
+export const qualityKey = point => point.quality === 'good' ? 'good' : point.reason === 'missing' ? 'missing' : 'bad'
 export const sourceKey = source => ['daa', 'external'].includes(source) ? source : 'unrecorded'
 
 export function useAcquisitionScope(view) {
@@ -41,13 +44,13 @@ export function useAcquisitionScope(view) {
   async function loadOptions() {
     const current = ++sequence
     options.value = []
-    plcId.value = ''
-    dbNumber.value = null
     optionsState.value = 'loading'
     try {
       const data = await getOptions(view ? { view } : undefined)
       if (current !== sequence) return
       options.value = data.items
+      if (!options.value.some(item => item.plcId === plcId.value)) plcId.value = ''
+      if (dbNumber.value !== null && !dbNumbers.value.includes(dbNumber.value)) dbNumber.value = null
       optionsState.value = 'ready'
     } catch (error) {
       if (current !== sequence) return

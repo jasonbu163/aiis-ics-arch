@@ -50,11 +50,11 @@
         </a-tooltip>
       </div>
       <div v-if="optionsState !== 'ready'" class="message" role="status">
-        {{ $t(`acquisition-data.${optionsState === 'empty' ? 'emptyOptions' : optionsState}`) }}
-        <ActionButton v-if="['error', 'forbidden'].includes(optionsState)" size="small" @click="loadOptions">{{ $t('acquisition-data.retry') }}</ActionButton>
+        {{ $t(optionsState.startsWith('common.') ? optionsState : `acquisition-data.${optionsState === 'empty' ? 'emptyOptions' : optionsState}`) }}
+        <ActionButton v-if="optionsState.startsWith('common.')" size="small" @click="loadOptions">{{ $t('acquisition-data.retry') }}</ActionButton>
       </div>
-      <div v-else-if="['error', 'forbidden'].includes(state)" class="message" role="alert">
-        {{ $t(`acquisition-data.${state}`) }}
+      <div v-else-if="state.startsWith('common.')" class="message" role="alert">
+        {{ $t(state?.startsWith('common.') ? state : `acquisition-data.${state}`) }}
         <ActionButton size="small" @click="loadLatest">{{ $t('acquisition-data.retry') }}</ActionButton>
       </div>
       <div v-else-if="!options.length && state === 'ready'" class="message" role="status">{{ $t('acquisition-data.emptyOptions') }}</div>

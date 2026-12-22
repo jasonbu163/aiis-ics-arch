@@ -69,38 +69,73 @@ def checked_clock(now, offset):
     return now.replace(tzinfo=None)
 
 
-def check_layout(db, *, before_extension=False):
-    """同一事务内核对采集的九张业务表；在线账号只需 DML 权限。"""
-    params = {'tables': tuple(_LAYOUT)}
+
+SUMMARY_FIELDS = (SampleV2.id, SampleV2.instance_id, SampleV2.sample_id, SampleV2.plc_id,
+                  SampleV2.db_number, SampleV2.group_id, SampleV2.config_revision, SampleV2.source_type,
+                  SampleV2.source_generation, SampleV2.source_seq, SampleV2.sampled_at, SampleV2.stored_at)
+_HISTORY_FIELDS = {field.key for field in SUMMARY_FIELDS} | {'points_json', 'expires_at'}
+_R, _H, _L = PlcSourceRegistry.__tablename__, SampleV2.__tablename__, LatestPointV2.__tablename__
+_BINDING = {'plc_id', 'instance_id', 'source_generation'}
+_OPTION = {'plc_id', 'db_number', 'expires_at'}
+_LIVE = {_R: _BINDING | {'source_type'}, _L: None}
+_READS = {
+    'sources': {_R: _BINDING | {'source_type', 'registration_revision', 'created_at', 'updated_at'}},
+    'options': {_H: _OPTION, _L: _OPTION | _BINDING, _R: _BINDING},
+    'history_options': {_H: _OPTION},
+    'latest': _LIVE, 'browse': _LIVE,
+    'history': {_H: _HISTORY_FIELDS},
+    'detail': {_H: _HISTORY_FIELDS | {'ingest_contract'}},
+}
+
+
+def read_target_now(db, target, operation):
+    stage = 'target'
+    try:
+        now = check_target(db, target)
+        stage = 'layout'
+        check_layout(db, read=_READS[operation])
+        return now
+    except Exception as error:
+        reason = 'rejected' if isinstance(error, V2Error) else 'query' if isinstance(error, SQLAlchemyError) else 'unknown'
+        log_event('WARNING', 'acquisition_read_failed', operation=operation, stage=stage, reason=reason)
+        raise V2Error('not_ready', 503) from None
+
+
+def check_layout(db, *, before_extension=False, read=None):
+    """仅浏览按需限定字段，写入和维护仍校验九表、唯一约束和激活。"""
+    layout = _LAYOUT if read is None else {name: _LAYOUT[name] for name in read}
+    params = {'tables': tuple(layout)}
     engines = dict(db.execute(_TABLES_SQL, params).all())
     columns = {(table, column): (kind, nullable, collation, extra, default)
                for table, column, kind, nullable, collation, extra, default in db.execute(_COLUMNS_SQL, params)}
-    keys = {table: {} for table in _LAYOUT}
+    keys = {table: {} for table in layout}
     for table, name, column, prefix in db.execute(_KEYS_SQL, params):
         if table in keys:
             keys[table].setdefault(name, []).append(column if prefix is None else None)
-    for name, table in _LAYOUT.items():
+    for name, table in layout.items():
         if engines.get(name) != 'InnoDB':
             reject_target('missing_table_or_engine', table=name)
         for column in table.columns:
+            if read is not None and read[name] is not None and column.name not in read[name]:
+                continue
             if before_extension and column is SampleV2.__table__.c.ingest_contract:
                 continue
             kind, nullable, collation, extra, default = columns.get((name, column.name), ('', '', None, '', None))
-            if column is SampleV2.__table__.c.ingest_contract and (extra or default is not None):
+            if read is None and column is SampleV2.__table__.c.ingest_contract and (extra or default is not None):
                 reject_target('incompatible_contract_column')
             expected_kind = column.type.compile(dialect=_MYSQL).lower().split(' character set ', 1)[0]
             expected_collation = getattr(column.type, 'collation', None)
             if (kind.lower() != expected_kind or nullable != ('YES' if column.nullable else 'NO')
                     or (expected_collation is not None and collation != expected_collation)
-                    or (column is SampleV2.__table__.c.id and 'auto_increment' not in extra.split())):
+                    or (read is None and column is SampleV2.__table__.c.id and 'auto_increment' not in extra.split())):
                 reject_target('missing_or_incompatible_column', table=name, column=column.name)
         primary = tuple(table.primary_key.columns.keys())
         unique = {tuple(constraint.columns.keys()) for constraint in table.constraints
                   if isinstance(constraint, UniqueConstraint)}
         actual_unique = {tuple(parts) for index, parts in keys[name].items() if index != 'PRIMARY'}
-        if tuple(keys[name].get('PRIMARY', ())) != primary or actual_unique != unique:
+        if tuple(keys[name].get('PRIMARY', ())) != primary or (read is None and actual_unique != unique):
             reject_target('incompatible_keys', table=name)
-    if db.execute(_READY_SQL).scalar_one_or_none() != 1:
+    if read is None and db.execute(_READY_SQL).scalar_one_or_none() != 1:
         reject_target('consumption_inactive')
 
 

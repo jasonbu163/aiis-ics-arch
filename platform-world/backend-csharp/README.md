@@ -1,48 +1,29 @@
-# C# Plan learning slice
+# C# authentication, task fields and plans
 
-Chinese: [README.zh-CN.md](README.zh-CN.md). Task authority: [ARCH-BE-008 r1](../../plans/ARCH-BE-008-csharp-backend-plan-slice/spec.md); Development evidence: [tasks](../../plans/ARCH-BE-008-csharp-backend-plan-slice/tasks.md).
+[中文](README.zh-CN.md) · [ARCH-BE-026 r2](../plans/ARCH-BE-026-csharp-task-fields-plan/spec.md)
 
-This independent ASP.NET Core API writes MySQL directly through EF Core. It is a first learning slice, with three Plan operations and no login. Python remains the existing delivery path. This does not replace the authenticated frontend/backend or authorize shared databases, deployment, MES or PLC access.
+The API requires explicit User configuration. Task exposes six field operations on dedicated SharedDev loopback targets. PlanWorkflow depends on Task and adds seven operations. Anonymous Plan remains a test fixture only. No frontend or live database has switched.
+
+Both backends use the same MySQL database and tables in each environment. Keep no permanent second database. Only explicitly approved Python Alembic migrations may change the shared schema. C# uses EF Core to map existing tables without automatic creation, migration or a separate migration chain. BE-024 initialization is for isolated verification only. Never apply it to the shared database or connect the anonymous BE-008 `plans.coil_no` slice directly to `plan_main.task_no`. Verify target identity, permissions and required module structures without pinning routine access to a global revision.
 
 ## Fixed toolchain
 
 SDK **10.0.403**, net10.0, runtime **10.0.14**; FastEndpoints/OpenApi 8.3.0, FluentValidation 12.1.1, EF Core/Relational 10.0.14, Oracle MySql.EntityFrameworkCore 10.0.12 / MySql.Data 26.10.0, Serilog.AspNetCore 10.0.0 / File 7.0.0 / Compact 3.0.0. Tests use Test SDK 18.11.0, MSTest 4.5.2, MVC Testing 10.0.14. Direct versions are centralized in [Directory.Packages.props](Directory.Packages.props); all three projects retain lock files. `global.json` disables roll-forward and preview. `NuGet.Config` clears inherited sources and uses only official nuget.org.
 
-## One-time setup and local development
+## Development startup
 
-After the locked restores below, work in `platform-world/backend-csharp/` and check that 127.0.0.1:65534 is unused. This macOS zsh example uses synthetic credentials for Swagger without database access. It leaves User Secrets unchanged.
+Missing User configuration exits with code 1. In a dedicated approved HOME choose isolated authentication (024) or SharedDev (025) as described below. The Development User Secrets ID is `aiis-ics-arch-backend-dotnet-dev`. Never print, commit or reuse keys. Omit `Modules:Plan:Enabled` or set it to false. Restart after changing module settings. The API ignores .env and never creates tables.
 
-```sh
-Database__ConnectionString='Server=127.0.0.1;Port=65534;Database=docs_demo;User ID=demo;Password=demo_only' dotnet run
-```
+For 026 use the SharedDev example below. In an empty isolated secrets store replace the entire target, instance UUID and keys. Enable User with Store SharedDev and clear legacy Database, UserDatabase and Auth signing settings. Set `Modules:Task:Enabled=true` and optionally `Modules:PlanWorkflow:Enabled=true`. Both default to false. A mismatched target or PlanWorkflow alone fails startup. Enable AllowLogoutInsert only for logout tests on synthetic data.
 
-If you used only .env, switch to the process variable above or save once below. The service ignores old files and Python keys and never migrates or deletes existing settings. With valid User Secrets, just run `dotnet run`. Save demo values only when there is no existing key to preserve.
+| SharedDev:Isolation | Server | Database | Account |
+| --- | --- | --- | --- |
+| TaskPlanDevelopment | 127.0.0.1:3327 | be026_dev | be026_dev_web |
+| TaskPlanVerification | 127.0.0.1:3328 | be026_qa | be026_qa_web |
 
-Use the pinned SDK in `platform-world/backend-csharp/`. The project fixes ID `aiis-ics-arch-backend-dotnet-dev`. Skip init. Substitute values only for an authorized isolated development database.
+After locked restore run `dotnet run` here. Development only, HTTP on 127.0.0.1, default port 18108. [Swagger UI](http://127.0.0.1:18108/docs) uses /openapi.json, identical to /openapi/v1.json. GET /health only confirms liveness. Local stdout is compact text and logs/backend-*.jsonl contains JSON Lines. See [operations and access](../../contracts/pw-api-index.md).
 
-```sh
-dotnet user-secrets set 'Database:ConnectionString' 'Server=127.0.0.1;Port=65534;Database=docs_demo;User ID=demo;Password=demo_only' --project AIIS.Backend.Api.csproj
-dotnet run
-```
-
-Expect EnvironmentVariables for the one-off command and UserSecrets after saving. Open the logged /docs URL. For conflicts, preserve existing services and use `dotnet run -- --urls http://127.0.0.1:28108` or `URLS=http://127.0.0.1:28108 dotnet run` with a configured connection. Application Urls can override host ASPNETCORE_URLS. Only HTTP 127.0.0.1 ports 1–65535 are allowed. Future Docker deployment will inject DOTNET_ENVIRONMENT, URLS and Database__ConnectionString at runtime. Never package credentials or mount developer Secrets. Container binding remains separate.
-
-Follow MySql.Data quoting rules for semicolons, quotes and other special characters. Commands may enter shell history. Prefer a secure local input tool piping JSON to `dotnet user-secrets set --project AIIS.Backend.Api.csproj` via stdin. Never share values or print them with list. The per-user project store is unencrypted and stays outside source and deployment artifacts. Save once, then use `dotnet run` in new terminals. Let the first run rebuild to embed the ID.
-
-The sole HTTP profile overrides DOTNET_ENVIRONMENT and ASPNETCORE_ENVIRONMENT with Development. Use `dotnet run --no-launch-profile` or the DLL to retain external environment selection, defaulting to Production when unset. Production and Staging skip development secrets. Supply deployed credentials through deployment configuration. Precedence from highest to lowest is command line, environment (e.g. `Database__ConnectionString`), Development User Secrets, appsettings.{Environment}.json, appsettings.json, host fallback. Explicit empty values win.
-
-The default connection is empty. For `configuration_invalid` / `database_configuration_invalid` and exit 1, check the reported key, environment, overrides, Server, Database, User ID and Password. Connection and command timeouts must both be five seconds. Binding is loopback HTTP only, default `http://127.0.0.1:18108`. Startup and the checks below do not verify database connectivity.
-
-```bash
-curl --fail http://127.0.0.1:18108/health
-curl --fail http://127.0.0.1:18108/openapi/v1.json
-```
-
-See [historical read-only observations and current differences](../../plans/ARCH-BE-011-dotnet-local-environment-loading/spec.md#5-历史数据库核对与当前差异). Never directly reuse the Python database or SQLAlchemy URL. First reconcile plans.coil_no and plan_main.task_no, authentication, writer ownership and historical time semantics. Business time uses Asia/Shanghai. Creation requires both session and global zones to be +08:00 or Asia/Shanghai with a 28800-second offset. SYSTEM may cause 503 plan_database_unavailable.
-
-`Modules__Plan__Enabled=false` removes all three actual routes and their OpenAPI entries after restart. Static manifest assembly rejects duplicate IDs, missing dependencies and route collisions; registration opens no connection. FastEndpoints caches registration within a process, so the disabled test uses a separate real process, matching the restart contract. `/health` is liveness only.
-
-Development uses concise console text. Compact JSON Lines apply to other environments’ stdout and all `logs/backend-*.jsonl`, rolling at 10MiB with five retained files. `LoggingOptions__Directory` changes the explicit log directory. Host shutdown disposes/flushed sinks. Stable events include request ID, validation/transaction/commit outcomes and created plan ID, without DTO bodies, SQL parameters, passwords or connection strings. Reads are quiet except failures.
+Development uses concise console text. Compact JSON Lines apply to other environments’ stdout and all `logs/backend-*.jsonl`, rolling at 10MiB with five retained files. `LoggingOptions__Directory` changes the explicit log directory. The host flushes the log on shutdown. Requests log method, route and status. After successful commits, audit events record the operation, identity and outcome without raw request bodies, SQL parameters, passwords or connection strings.
 
 ## Locked restore and database-free tests
 
@@ -55,28 +36,9 @@ dotnet build tests/AIIS.Backend.AuthHost/AIIS.Backend.AuthHost.csproj --no-resto
 dotnet test tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj --no-restore --filter 'TestCategory!=MySQL'
 ```
 
-## Explore without a database
+## Legacy 008 fixture (historical isolated tests only)
 
-C# serves [Swagger UI](http://127.0.0.1:18108/docs) only in Development. In all environments `GET /openapi.json` and `GET /openapi/v1.json` return the same v1 document. These operations are anonymous. Disabling Plan and restarting leaves only Service.
-
-| Tag | HTTP | operationId |
-| --- | --- | --- |
-| Plan | GET `/api/v1/plans` | `AIISBackendappPlanEndpointsListPlansEndpoint` |
-| Plan | GET `/api/v1/plans/{id}` | `AIISBackendappPlanEndpointsGetPlanEndpoint` |
-| Plan | POST `/api/v1/plans` | `AIISBackendappPlanEndpointsCreatePlanEndpoint` |
-| Service | GET `/health` | `GetServiceHealth` |
-
-1. Run the locked restores and build above. With existing valid development settings use `dotnet run`. For a database-free demo in Bash or zsh in this directory, replace the placeholder with an unused local TCP port verified to have no listener. This override applies to one command and leaves User Secrets intact.
-
-   ```bash
-   Database__ConnectionString='Server=127.0.0.1;Port=<unused-port>;Database=docs_demo;User ID=demo;Password=demo_only' dotnet run --no-restore
-   ```
-
-2. Open `http://127.0.0.1:18108/docs`. Swashbuckle.AspNetCore.SwaggerUI 11.0.1 serves local assets. For 404 check the Development launch profile. If only Service appears, check the Plan switch and restart. Expand Service to see the GET /health example `{"status":"alive"}`.
-3. Expand the Plan list GET, click Try it out, change pageSize from 20 to 101 and click Execute. Expect HTTP 422, code 422, errorCode `plan_invalid_request` and errors containing pageSize and pagination_range. This fails before database access. Invalid nonpositive IDs also return 422. Valid IDs and normal pagination require a database.
-4. **POST writes to the database. Inspect its example only during this demo.** Coil conflicts return 409. For 503 with `plan_write_outcome_unknown`, search by coilNo and verify exact matches before retrying. Stop with Ctrl+C.
-
-## API contract
+### API contract
 
 | Method | Path | Result |
 | --- | --- | --- |
@@ -96,7 +58,7 @@ Success is `{code,message:"success",data,timestamp}`. PlanOut has25 fields; Deci
 
 Errors are `{code,message,data:null,errorCode,timestamp,errors?}` with stable keys:422 `plan_invalid_request`/`plan_invalid_coil_no`,409 `plan_coil_already_exists`,404 `plan_not_found`,503 `plan_database_unavailable`/`plan_write_outcome_unknown`,500 `plan_internal_error`; non-JSON415 uses `plan_invalid_request`. Unknown routes and unsupported methods retain ordinary404/405 semantics. No update/delete/XLSX/maintenance/authentication routes exist.
 
-## Persistence and known differences
+### Persistence and known differences
 
 A scoped DbContext maps only the25-column `plans` table and its four named indexes. Service owns SaveChanges/commit/rollback; persistence helpers never commit. Create performs a parameterized canonical precheck, obtains one database CURRENT_TIMESTAMP and sets both time columns explicitly, then inserts and confirms commit. There are no EF migrations, startup DDL, schema creation or seeds. Alembic remains the existing schema authority; [plans.sql](tests/infra/plans.sql) is only the explicitly applied disposable test fixture.
 
@@ -106,7 +68,7 @@ Python differences are deliberate: no authentication; strict camelCase/unknown/n
 
 Commit acknowledgement loss is not simulated or claimed proven. A failure after commit was attempted returns `plan_write_outcome_unknown`, never blindly retries or promises rollback. A caller that loses the response must query the coil/content before creating another plan. Reliable idempotency/receipt handling is a future task.
 
-## Disposable MySQL B
+### Disposable MySQL B
 
 The following historical ARCH-BE-008 environment requires separate authorization and lies outside local configuration checks.
 
@@ -146,7 +108,7 @@ After evidence persistence, the coordinator verifies ownership and API/PID/port 
 
 ## Isolated authentication checks
 
-[ARCH-BE-023 r2](../plans/ARCH-BE-023-csharp-auth-js-integration/spec.md) enables login, current identity, refresh and logout only in the [test host](tests/AIIS.Backend.AuthHost/Program.cs). Normal `dotnet run` still exposes anonymous Plan operations. Changing frontend environment variables alone cannot enable authentication. Leave 5190 untouched and do not share databases or mix in Python. The host uses in-memory users, standard bcrypt and a fresh HS256 key per process. Access lasts 15 minutes and refresh lasts one day. Refresh tokens remain reusable. The original JS logout revokes only the current access token. Restarting clears accounts and revocations. Persistence, cross-instance revocation and shared identities are outside this check.
+[ARCH-BE-023 r2](../plans/ARCH-BE-023-csharp-auth-js-integration/spec.md) enables login, current identity, refresh and logout only in the [test host](tests/AIIS.Backend.AuthHost/Program.cs). The API never loads the fixture. Changing frontend environment variables alone cannot enable authentication. Leave 5190 untouched and do not share databases or mix in Python. The host uses in-memory users, standard bcrypt and a fresh HS256 key per process. Access lasts 15 minutes and refresh lasts one day. Refresh tokens remain reusable. The original JS logout revokes only the current access token. Restarting clears accounts and revocations. Persistence, cross-instance revocation and shared identities are outside this check.
 
 Prepare two private copies under the repository's `.local/ARCH-BE-023/`. Copy C# sources, projects, locks, NuGet.Config, global.json, the default empty-connection appsettings.json and launch profile. Use pnpm with the original lock for the JS copy. Exclude .env and user configuration. In the C# copy, run the locked restores, builds and database-free tests above with isolated HOME, DOTNET_CLI_HOME, TMPDIR, NUGET_PACKAGES and a minimal PATH. The macOS checks also need Node 22, lsof, Playwright and Chrome. Set AUTH_JS to the JS copy, AUTH_PLAYWRIGHT to the installed Playwright module directory and AUTH_CHROME to the Chrome executable. Keep automation dependencies outside the project.
 
@@ -157,3 +119,156 @@ node tests/scripts/auth-check.mjs browser
 ```
 
 The [script](tests/scripts/auth-check.mjs) checks HTTP contracts, the normal API without database access, then the original browser flow. It chooses free loopback ports, pipes four random passwords to each fixture, supplies isolated legacy or actions settings and stops its processes on exit. The browser run grants only temperature chart access and disables mocks and demo accounts. The chart cannot load until device options are implemented. Verify the authentication flow only. Never retain HAR files, tokens or passwords.
+
+## Persistent User on an isolated MySQL 8.4 instance
+
+[Scope](../plans/ARCH-BE-024-csharp-persistent-auth/spec.md). Use this only for the approved purpose. Personal use requires separate C approval. Never reuse Python, 3307, existing instances, data or credentials. Run from this project root with the locked SDK and Docker Desktop. B uses an isolated source copy and a fresh HOME, DOTNET_CLI_HOME and TMPDIR under the task directory for each round. Exclude .env, personal settings and previous outputs. Never run both rounds together.
+
+Choose N, DB and P from exactly one row. The last row requires separate authorization.
+
+| | N | DB | P |
+| --- | --- | --- | --- |
+| B DEV | aiis-be024-dev | aiis_csharp_auth_check_dev | be024_dev |
+| B QA | aiis-be024-qa | aiis_csharp_auth_check_qa | be024_qa |
+| C | aiis-csharp-dev | aiis_csharp_dev | cs_dev |
+
+### 1. Preflight and start
+
+Use a local Unix socket or Windows named pipe only. In a separate Docker terminal with the confirmed local context, check names and listeners first. Stop for unknown ownership, a remote target or any collision. On Windows use Get-NetTCPConnection. Set N to the exact resource name. ROOT_FILE must be a fresh absolute path in a private directory outside the source tree. B uses its own task directory. Keep the file for restarts. Use independent secrets for each account.
+
+```sh
+docker context show
+docker context inspect --format '{{.Endpoints.docker.Host}}'
+docker ps -a --format '{{.Names}}'
+docker volume ls
+docker network ls
+lsof -nP -iTCP:3310 -iTCP:18108 -iTCP:5192 -sTCP:LISTEN
+docker image inspect mysql:8.4.6 --format '{{.RepoDigests}}'
+```
+
+```sh
+umask 077
+( set -C; openssl rand -hex 32 > "${ROOT_FILE:?}" ) || exit 1
+docker volume create "${N:?}-data"
+docker network create "$N-net"
+docker run -d --name "$N" --network "$N-net" -p 127.0.0.1:3310:3306 \
+  -v "$N-data:/var/lib/mysql" -v "$ROOT_FILE:/run/secrets/root:ro" \
+  -e MYSQL_ROOT_PASSWORD_FILE=/run/secrets/root mysql:8.4.6 --default-time-zone=+08:00 --skip-log-bin
+docker port "$N"
+docker exec -i "$N" sh -c 'MYSQL_PWD=$(cat /run/secrets/root) mysql -N -e "SELECT VERSION(),@@server_uuid,@@global.time_zone; SHOW DATABASES"'
+```
+
+Record the digest, loopback mapping, instance UUID and +08:00. Wait for startup if necessary. Stop if DB already exists. Only the new instance initializer may provision it. Feed the following SQL to the command below through a secure input generator. Substitute DB and P everywhere, escape every underscore in DB as \_ only in the database-wide grant, and generate separate random hex passwords in memory for each placeholder. Never pass secrets in arguments, history or logs. Keep credentials in a private vault. Do not grant global privileges. Use SHOW GRANTS for each account to compare against these statements.
+
+```sh
+docker exec -i "$N" sh -c 'MYSQL_PWD=$(cat /run/secrets/root) exec mysql --default-character-set=utf8mb4'
+```
+
+```sql
+CREATE DATABASE `DB` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
+CREATE USER 'P_schema'@'%' IDENTIFIED BY '<schema>' REQUIRE SSL;
+GRANT CREATE ON `DB_ESCAPED`.* TO 'P_schema'@'%';
+GRANT CREATE,SELECT,INSERT ON `DB`.auth_history TO 'P_schema'@'%';
+SHOW GRANTS FOR 'P_schema'@'%';
+```
+
+### 2. Apply 001
+
+Each command reads the purpose-specific connection string (hidden), then the independently recorded UUID. Use only the five fields below. TLS is required, both timeouts are five seconds. Check must report the correct target and auth_pending 001. Apply asks again for the exact database name and UUID, on separate lines. Check again for auth_current 001. A mismatch, partial DDL or drift requires manual diagnosis. Do not drop, repair or retry blindly. Stop other DDL writers throughout. Every check or apply requires a separate confirmation by the new instance initializer. Confirm database and UUID first for apply. After acquiring the lock the command prints a multiline query starting with SELECT UPPER and ending with a semicolon. Keep it waiting. In a separate terminal the initializer verifies N, DB and UUID again, runs the command below, pastes the entire current query and presses Ctrl+D. Return only the single uppercase digest to the waiting process. Initial apply asks again after DDL and before writing history. Run the new query for that step.
+
+```sh
+docker exec -i "${N:?}" sh -c 'MYSQL_PWD=$(cat /run/secrets/root) exec mysql -N -B -D "$1"' sh "${DB:?}"
+```
+
+Only root@localhost on the container socket should execute this. The query binds the nonce, actual database, instance, lock holder, executor and counts of tables, views, triggers, routines and events. Expect all zero before installation and only four tables afterward. Missing, stale, wrong-target or extra-object results stop the command. The digest relies on honest execution by the trusted initializer and cannot attest against fabrication. Never supply initializer credentials to maintenance or Web.
+
+```text
+Server=127.0.0.1;Port=3310;Database=DB;User ID=P_schema;Password=<schema>
+```
+
+```sh
+dotnet run -- auth-schema check
+dotnet run -- auth-schema apply 001
+dotnet run -- auth-schema check
+```
+
+Only after success, the initializer runs the next grants via the same secure channel. The final three statements are for B only. Never create a fixture account for C.
+
+```sql
+CREATE USER 'P_init'@'%' IDENTIFIED BY '<init>' REQUIRE SSL;
+CREATE USER 'P_web'@'%' IDENTIFIED BY '<web>' REQUIRE SSL;
+CREATE USER 'P_prune'@'%' IDENTIFIED BY '<prune>' REQUIRE SSL;
+GRANT SELECT, INSERT (username,name,password_hash,role) ON DB.auth_users TO 'P_init'@'%';
+GRANT INSERT ON DB.auth_initialization TO 'P_init'@'%';
+GRANT SELECT ON DB.auth_users TO 'P_web'@'%';
+GRANT SELECT,INSERT ON DB.auth_revocations TO 'P_web'@'%';
+GRANT SELECT,DELETE ON DB.auth_revocations TO 'P_prune'@'%';
+
+CREATE USER 'P_fixture'@'%' IDENTIFIED BY '<fixture>' REQUIRE SSL;
+GRANT SELECT, DELETE, INSERT (username,name,password_hash,role,active,phone,email,created_at), UPDATE (role,active) ON DB.auth_users TO 'P_fixture'@'%';
+GRANT SELECT,INSERT,DELETE ON DB.auth_revocations TO 'P_fixture'@'%';
+```
+
+For an existing validation database using the previous grants, stop Web and inspect SHOW GRANTS. Only if the earlier table-wide grants exist, run the revocations below and then repeat just the two column-specific auth_users grants above. Skip REVOKE for new installations. The second line is B only. Confirm neither account can supply or update id or identity_id. Both are database-generated. Preserve 001 and existing rows. Earlier tokens lack the numeric binding and require a fresh login.
+
+```sql
+REVOKE INSERT ON DB.auth_users FROM 'P_init'@'%';
+REVOKE INSERT,UPDATE ON DB.auth_users FROM 'P_fixture'@'%';
+```
+
+### 3. Initialize and start
+
+Run `dotnet run -- auth-admin init`. Supply the P_init connection and UUID, then username, display name and the same hidden password twice. No surrounding whitespace in the username. Use a random password of at most 72 UTF-8 bytes. The original JS requires 3–20 characters for usernames and 6–20 for passwords. Expect auth_maintenance_success init only once. The initializer can verify one row in auth_initialization and one active admin in auth_users using counts only. Deleting the user never reopens initialization.
+
+With a fresh isolated HOME or after personal approval, use a private local generator to pipe this JSON to `dotnet user-secrets set --project AIIS.Backend.Api.csproj`. Replace placeholders before sending. Generate a fresh 32-byte random key per database and encode as Base64. Keep the same key and permission settings across instances. Check for key collisions privately first. Abort on any existing key. No list, command-line secrets, screenshots or commits. The store is unencrypted. Never include maintenance credentials or change Plan credentials.
+
+```json
+{
+  "Modules:User:Enabled": "true",
+  "Modules:Plan:Enabled": "false",
+  "UserDatabase:InstanceId": "<server_uuid>",
+  "UserDatabase:ConnectionString": "Server=127.0.0.1;Port=3310;Database=DB;User ID=P_web;Password=<web>",
+  "Auth:SigningKeyBase64": "<base64>"
+}
+```
+
+```sh
+dotnet run
+```
+
+Development only. Open http://127.0.0.1:18108/docs. Check four User operations plus health. Login, authorize with the access value, call me, logout with an empty body, repeat me for 401 and clear authorization. Health indicates liveness only. Database outages return 503. Access lasts 900 seconds and refresh 86400. Logout without a body leaves refresh usable. Send refreshToken to revoke both. Default actions grants supervisor user.read and operator no permissions. Permission arrays are JSON strings. Restart all instances for changes. Legacy uses system. Both modules enabled exits 1. Disabling User prevents startup.
+
+Periodically run `dotnet run -- auth-revocations prune` with P_prune and UUID. Expect auth_pruned with expired count in batches up to 500. Stop Web with Ctrl+C. For the assigned instance only, use `docker stop "$N"`. Preserve the volume and secrets until authorized cleanup. Remove temporary overrides to return to previous settings. Never switch Plan on automatically.
+
+For B only, [the browser check](tests/scripts/persistent-auth-check.mjs) requires a synthetic operator named operator, the original isolated JS with its locked dependencies and no .env, AUTH_CHECK_ROUND=dev or qa, AUTH_PLAYWRIGHT and AUTH_CHROME as above. From JS run the following command. From the C# root feed the synthetic password privately via stdin to `node tests/scripts/persistent-auth-check.mjs`. Expect browser OK. Stop Vite with Ctrl+C. An unported observation-options request can return 404.
+
+```sh
+VITE_SUPERVISOR_PAGE_ACCESS_JSON='["monitor.temperature"]' VITE_OPERATOR_PAGE_ACCESS_JSON='["monitor.temperature"]' \
+VITE_FRONTEND_MOCK_ENABLED=false VITE_LOGIN_DEMO_ACCOUNTS_ENABLED=false \
+VITE_APP_PORT=5192 VITE_PROXY_TARGET=http://127.0.0.1:18108 VITE_API_BASE_URL=/api/v1 \
+pnpm dev --host 127.0.0.1 --strictPort
+```
+
+## SharedDev authentication (isolated development only)
+
+[Scope](../plans/ARCH-BE-025-csharp-shared-dev-auth/spec.md). With Task and PlanWorkflow off, the 025 mode registers just the four authentication operations above and health. Python owns users and Alembic schema changes. This mode has no shared maintenance, initialization, migration, cleanup or Plan route. Sign in separately on each backend and compare legacy/actions per role before adoption. Health checks only prove liveness. Remove shared settings before changing modes.
+
+Use only the approved round's private HOME. Replace all placeholders privately and pipe JSON into `dotnet user-secrets set --project AIIS.Backend.Api.csproj`. Never copy existing configuration or pass secrets as arguments. Restrict permissions because User Secrets are unencrypted. Leave the old UserDatabase and Auth signing settings empty. No SharedDev environment, command-line or appsettings overrides. Generate two independent random keys of at least 32 bytes each, Base64 encoded, dedicated to this database and instance group. Never reuse them across modes. Logout writes default to false. Valid logout in read-only mode returns 503. Set AllowLogoutInsert to true in the same section only for the isolated append account check.
+
+```json
+{
+  "Modules": {"User":{"Enabled":true,"Store":"SharedDev"},"Plan":{"Enabled":false}},
+  "SharedDev": {
+    "Isolation":"Development",
+    "ConnectionString":"Server=127.0.0.1;Port=3325;Database=be025_dev;User ID=be025_dev_ro;Password=<random hex>",
+    "Database":"be025_dev","Account":"be025_dev_ro","ServerUuid":"<server UUID>",
+    "SigningKeyBase64":"<signing>","BindingKeyBase64":"<binding>"
+  }
+}
+```
+
+Verification uses Verification, 3326, be025_qa and be025_qa_ro. Switch the account suffix to _web for append. Use only the five canonical connection fields once each, with no semicolon in the password. Run `dotnet run` with the Development profile at 127.0.0.1:18108. Each checkout verifies encryption, instance, schema, login and matched account names, strict mode, Shanghai session offset and both table definitions. TLS Required does not authenticate the certificate or host. Use trusted loopback only. The DBA must separately verify grant hosts, effective privileges and triggers. Grant SELECT on users and token_blacklist, adding only INSERT on the latter for writes. Omitting Isolation restricts connections to 3307. Real reads and writes require separate approval.
+
+Login uses column equality and tokens carry the stored spelling. Python UTF-8 bcrypt $2b$ (accepted cost 04–16) is limited to 72 bytes. The original JS also requires 6–20 characters. HS256 access lasts 900 seconds and refresh lasts 86400. Logout commits access first. No body leaves refresh valid. Only a valid same-identity refresh adds a second row. Second-step failure preserves the first commit. Only pw-cs- prefixed identifiers and Shanghai timestamps in seconds are stored. Recheck uncertain commits before assuming revocation.
+
+Exact row reconstruction, backup restoration or reactivation may revive old credentials. Before restoring, resetting auto-increment or reimporting identities, stop all shared instances, rotate both keys and require login again. Block adoption if this cannot be guaranteed. Stay read-only until Python and external cleanup use Shanghai time without premature deletion. Retain active revocations and manage growth separately. To roll back, stop the service and remove shared activation settings. The Owner can revoke grants and rotate keys as needed. Never switch modes automatically.

@@ -1,4 +1,5 @@
-// 仅显式注册本 manifest 的宿主可用；正式入口仍只启用 Plan。
+// 仅显式注册本 manifest 的宿主可用；正式入口与旧 Plan 互斥。
+using AIIS.Backend.Common.Errors;
 using AIIS.Backend.Common.Modules;
 using AIIS.Backend.Infrastructure.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -15,7 +16,7 @@ public static class ModuleManifest
         [typeof(LoginEndpoint), typeof(MeEndpoint), typeof(RefreshEndpoint), typeof(LogoutEndpoint)],
         typeof(AuthService), typeof(Account));
 
-    public static void AddSessions(IServiceCollection services, SymmetricSecurityKey key, TimeProvider clock)
+    public static void AddSessions(IServiceCollection services, SymmetricSecurityKey key, TimeProvider clock, bool shared = false)
     {
         services.AddSingleton(key);
         services.AddSingleton(clock);
@@ -27,20 +28,28 @@ public static class ModuleManifest
             options.MapInboundClaims = false;
             options.SaveToken = false;
             options.IncludeErrorDetails = false;
-            options.TokenValidationParameters = SessionTokens.Validation(key, clock);
+            options.TokenValidationParameters = SessionTokens.Validation(key, clock, shared);
             options.Events = new JwtBearerEvents
             {
-                OnTokenValidated = context =>
+                OnMessageReceived = context =>
+                {
+                    // 匿名健康和换发不消费附带的 access。
+                    if (context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Authorization.IAuthorizeData>() == null)
+                        context.NoResult();
+                    return Task.CompletedTask;
+                },
+                OnTokenValidated = async context =>
                 {
                     var tokens = context.HttpContext.RequestServices.GetRequiredService<SessionTokens>();
-                    if (context.SecurityToken is JsonWebToken jwt && tokens.Resolve(jwt, "access") is { } session)
+                    if (context.SecurityToken is JsonWebToken jwt && await tokens.Resolve(jwt, "access", context.HttpContext.RequestAborted) is { } session)
                         context.HttpContext.Features.Set(session);
                     else context.Fail("invalid_session");
-                    return Task.CompletedTask;
                 },
                 OnChallenge = context =>
                 {
                     context.HandleResponse();
+                    if (TaskFailure.Matches(context.HttpContext))
+                        return new TaskFailure(401, "task.unauthenticated").Send(context.HttpContext);
                     context.Response.StatusCode = 401;
                     context.Response.Headers.WWWAuthenticate = "Bearer";
                     return context.Response.WriteAsJsonAsync(new AuthDetail("invalid_access"));

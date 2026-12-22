@@ -7,8 +7,8 @@
     </template>
     <div v-if="state === 'loading'" class="message" role="status">{{ $t('acquisition-data.loading') }}</div>
     <div v-else-if="state === 'unavailable'" class="message" role="alert">{{ $t('acquisition-data.unavailable') }}</div>
-    <div v-else-if="['error', 'forbidden', 'invalidSample'].includes(state)" class="message" role="alert">
-      {{ $t(`acquisition-data.${state}`) }}
+    <div v-else-if="state === 'invalidSample' || state?.startsWith('common.')" class="message" role="alert">
+      {{ $t(state?.startsWith('common.') ? state : `acquisition-data.${state}`) }}
       <ActionButton size="small" @click="$emit('retry')">{{ $t('acquisition-data.retry') }}</ActionButton>
     </div>
     <template v-else-if="detail">

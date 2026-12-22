@@ -1,9 +1,9 @@
 Task ID: ARCH-FE-016
 Revision: r1
-Status: qa_failed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: QA2 已关闭 QA1 两项类型问题，退回 Development 处理 F-R1-QA2-001，待 r1 重新交接及新 fresh-context Verification
+Handoff: Human Owner 已验收 ARCH-FE-016 r1，协调者已清退开发与 QA 临时资源，按要求保留 5191 运行
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 
@@ -108,3 +108,50 @@ QA 独立 Chrome、15826 dev 已退出。保留 `.local/ARCH-FE-016/qa/` 的隔�
 ### QA2 资源与交接
 
 QA2 无头浏览器、15836 临时 dev 已退出。保留 `.local/ARCH-FE-016/qa2/` 的独立源码、依赖、构建、对照脚本、日志和截图，连同原开发、QA1、返工证据及正式工程依赖供返工、复验和最终验收。5191 继续保留，5190 和 8000 均为既有服务。待 Human Owner 最终验收、证据持久化和依赖确认后由协调者定向清退。未创建数据库、容器、分支或 worktree。
+
+## QA3 独立复验
+
+2026-12-22 上海时间，fresh-context Verification（ts_qa3）按[批准规格](spec.md)复验[第 6 节交接](tasks.md#6-qa2-退回后的-r1-返工)。**qa_passed**。AC01–07 均通过，关闭 F-R1-QA2-001，QA1 两项未复发。无未解除的验证阻塞。交 Human Owner 最终验收 ARCH-FE-016 r1。
+
+### 候选与复验条件
+
+- 正式工作树已整合，未提交。HEAD 和 JS tree 与 QA1 相同，JS 无差异。按 QA1 的 Git 清单和 pathlib.Path 排序算法独立复算，正式 TS、QA3 新副本与开发交接副本均为 299 项，SHA-256 均为 `3634d8c8b4181d6b4fd44a3995898c0c020b8d4dab4e584653f5707e27b677d0`。逐文件对照 QA2 仅变更设备 types.ts、api/observations.ts、views/observations/admin.vue，新增 tests/equipment-editor.test.mjs。核对根及 PW 双语 README、根 CODE_INDEX 中 TS 入口，排除其他并行差异。
+- macOS arm64、Darwin 24.6.0、Node 22.19.0、pnpm 11.11.0、TypeScript 5.9.3、vue-tsc 2.2.12、Vite 5.4.21、外部 Playwright 与本机无头 Chrome。L 为根 `.local/ARCH-FE-016` 绝对路径，Q 为 `$L/qa3`，S 为 `$L/rework2`。从正式 TS 根按 `git ls-files -co --exclude-standard -z .` 以 rsync 生成 Q/app，无 JS 兄弟工程，.env 仅来自自身示例。pnpm 工程验证在 Q/app，浏览器与 API 对照命令从正式 TS 根执行。浏览器业务请求均拦截并使用合成数据。
+
+### F-R1-QA2-001 关闭依据
+
+核对[设备编辑器](../../frontend-typescript/src/app/equipment/views/observations/admin.vue)和[请求类型](../../frontend-typescript/src/app/equipment/types.ts)。清空数字控件后草稿和请求保留显式 null，成功记录仍要求数字。结构缺失时有 common.error 提示。对照 Python 新增输入及更新处理，显式 null 仍属非法业务值。
+
+在两版分别按 QA2 步骤清空并重试。运行 `node "$L/qa2/editor.cjs" "$S/clean/dist" "$Q/ts-editor"` 及同参数的 add.cjs（输出目录 ts-add），JS 改用 L/js/dist 和 js-editor、js-add。四次退出 0。将同名日志交给从 S 原样复制的 `python3 "$Q/check-editors.py"`，退出 0。五组请求与 JS 的方法、路径、正文、可见消息及弹窗状态逐项相同。
+
+| 设备操作 | 首次提交到 /api/v1/equipment 下的路径 | 清空后模拟 422 | 只将数字改为 2 |
+| --- | --- | --- | --- |
+| 采样组新增、编辑 | POST metric-groups、PATCH metric-groups/qa | sortOrder 为 null，均显示拒绝消息并保留弹窗 | 其余字段不变，两次成功关闭 |
+| 卡片新增、编辑 | POST card-configs、PATCH card-configs/qa | sortOrder 为 null，均显示拒绝消息并保留弹窗 | 其余字段不变，两次成功关闭 |
+| 槽位新增 | POST metric-slot-bindings | slotNo 为 null，提示可见，latest、qa、t01 保留 | 其余字段不变，成功关闭 |
+
+### AC01–07 证据
+
+| 验收 | QA3 结果 |
+| --- | --- |
+| AC01 通过 | 沙箱内 pnpm 缓存索引无法打开，首次自动审批超时，获准重试后 `PNPM_CONFIG_STORE_DIR="$HOME/Library/pnpm/store" pnpm install --frozen-lockfile --offline` 退出 0，复用 112 包。干净副本 `pnpm typecheck`、`pnpm check:modules`、`pnpm check:access --mode development` 和 production、`pnpm test:modules`、`pnpm build` 均退出 0。两角色两模式空授权。构建先查模块和类型，懒加载正常。主块 1291.79 kB 与图表 678.64 kB 仍有体积提示。独立 dev 与深链见下。 |
+| AC02 通过 | 将 QA1 的 QAQuery.vue、QAContract.vue、QAProbe.vue 放入 Q/app/src，`pnpm typecheck` 预期退出 2，分别命中 13、7、2 条 TS2322。移出后退出 0。QA1 的 API、动态字段、分页与事件反例仍被拒绝，19 行独立负例测试通过。核对 20 处事件元组及排班值收窄。strict、strictTemplates 和 src 全量纳入，97 个业务及公共 Vue、89 个 JS 与 4 个运行时 MJS 的 TS 去向、2 个源内 Node 测试、107 个 TS 文件均已盘点，另有 1 个测试 Vue。未发现跨工程运行引用或类型检查绕过。 |
+| AC03 通过 | `node "$Q/release-evidence.mjs"` 使用从 S 复制的脚本及本轮 routes.json，退出 0。注册结果深比较一致，含 11 组 39 路由、pageId、名称、顺序、菜单、启停与消息。[逐页对应表](tasks.md#3-浏览器复验)继续适用。Node 递归核对每语言 2078 个叶子键对称，活动源码 681 个字面量键均可解析。JS 副本按 QA1 的 node --test 命令 152/152，TS 163/163，均退出 0，无跳过。比对 TAP 名称无缺失，沿用 QA2 测试映射，新增设备 5 例。角色、越权、默认入口、配置负例与开关矩阵通过。 |
+| AC04 通过 | `node "$L/business/api.cjs"`、`node "$L/ops/check-api.cjs"` 均退出 0。47 项成功及 401、25 项成功及 409 的请求参数与 JS 一致，含维保重叠。认证适配器覆盖登录、身份、刷新、登出和 401/403。模块测试核对动态字段、精度、打印转义、上海时间、分页及图表。计划 403 草稿重试与设备五例见浏览器结果。 |
+| AC05 通过 | 沙箱内 Chrome 启动失败，获准后运行 `node "$S/scan.cjs" "$S/enabled" "$Q/release-scan"` 退出 0。1440×930 中文浅色逐条刷新，39 条路径落点同逐页表，计划列表首轮 3 请求。旧班次与排班根进入日历，quality/control/1 回质量列表，未匹配请求、异常、警告及页面横向溢出均 0。首次并行 off.cjs 在 browser.newPage 停滞，停止该 Chrome 后该批退出 1。单独执行 `node "$S/off.cjs" "$Q/app/dist" "$Q/off2"` 退出 0，关闭排班后回计划且无排班请求，旧班次显示拒绝，退出回登录。串行执行 S/extra.cjs 分别验证 Q/enabled 与 L/js/dist 均为 0，输出一致。英文深色、390×844 与 768×850、表格弹窗与图表、计划拒绝后草稿保留再保存、越权用户回登录通过。 |
+| AC06 通过 | 单独置 VITE_SCHEDULING_ADOPTED、VITE_FRONTEND_MOCK_ENABLED、VITE_LOGIN_DEMO_ACCOUNTS_ENABLED 为 true 执行 `pnpm exec vite build --outDir ../enabled`、同命令 ../mock、../demo-prod，均为 0。四套产物与 S 对应目录分别 `diff -qr` 为 0，均 108 文件，默认、排班、Mock、演示依次 2888976、2888990、2894180、2888974 字节。默认排除 4 个诊断导入，仅 Mock 命中模拟用户、令牌和生成标记，无固定演示密码。沙箱监听 EPERM，获准后用 QA2 dev-positive.cjs 仅替换端口为 15846，`node "$Q/dev-positive.cjs"` 退出 0。独立 pnpm dev 单开演示出现 2 项登录提示，命中拦截的真实登录分支 401。结束子进程时 pnpm 提示终止。示例、Dockerfile、忽略规则、Nginx 静态回退和代理已核对。 |
+| AC07 通过 | `python3 "$S/audit.py"`、相关路径 `git diff --check`、任务及入口 Markdown 本地链接、源码摘要和四套构建比较均为 0。沙箱外匿名 curl 核对 [5191 登录页](http://127.0.0.1:5191/login) 为 200，5191 代理和 8000 直连 GET /api/v1/auth/me 均为 401。默认非管理员无页面且排班关闭，实际使用需有权限的账号。 |
+
+### 限制与资源
+
+390 px 展开侧栏时主卡仅 130 px，收起后主卡及弹窗为 366 px。请求层部分异常回退文案仍固定为中文，与 JS 相同。本轮验证的是与原版对齐，未覆盖全部业务操作、真实账号、持久化、实际打印、C#、Docker 或生产部署。未切换站点。
+
+QA3 无头浏览器和临时 15846 已停止。保留 `.local/ARCH-FE-016/qa3/` 下的隔离工程、依赖、探针、构建、截图和日志，连同历轮证据及 5191 预览依赖供最终验收。Human Owner 验收、证据持久化并确认无依赖后由协调者定向清退。5190、8000 为原有用户服务，保持不变。未创建数据库、容器、分支或 worktree。
+
+## Human Owner 最终验收
+
+2026-12-22 上海时间，Human Owner 明确确认「ARCH-FE-016 r1 验收通过，清理临时资源，5191 保留。」据此记录为 `owner_accepted`。QA1、QA2 失败历史和 QA3 的 `qa_passed` 结论均保留。本次仅记录决定和协调者的收尾结果，Verification 未重测或创建资源。
+
+协调者在清退前逐字节核对正式工程 299 项文件与 QA3 候选一致，SHA-256 仍为 `3634d8c8b4181d6b4fd44a3995898c0c020b8d4dab4e584653f5707e27b677d0`。协调者确认 [5191 登录页](http://127.0.0.1:5191/login)、能耗页面入口及 main.ts 均返回 HTTP 200，5191 代理和 8000 直连的匿名 GET /api/v1/auth/me 均返回 401。5190、8000 未作变更。
+
+历轮资源说明反映当时的交接状态。协调者已回收 `.local/ARCH-FE-016/` 下约 2.3 GB 的全部开发与 QA 临时资源，仅余本次收尾计时状态，待收尾结束时移除。按 Human Owner 要求，正式工程 `platform-world/frontend-typescript/` 及其依赖继续用于 5191 服务，PID 81306 未变，待明确要求停用时再处理。

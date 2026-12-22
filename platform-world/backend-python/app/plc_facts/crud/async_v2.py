@@ -7,7 +7,7 @@ from sqlalchemy.orm import load_only
 from ..models.v2 import LatestPointV2, SampleV2
 from ..models.source_registry import PlcSourceRegistry
 from ..v2_domain import stored_points, stored_value
-from .sync_v2_maintenance import CLOCK_SQL, checked_clock, reject_target, runtime_target_now
+from .sync_v2_maintenance import SUMMARY_FIELDS, CLOCK_SQL, checked_clock, reject_target, runtime_target_now, read_target_now
 
 
 def key(value):
@@ -16,6 +16,10 @@ def key(value):
 
 async def target_now(db, target):
     return await db.run_sync(runtime_target_now, target)
+
+
+async def read_now(db, target, operation):
+    return await db.run_sync(read_target_now, target, operation)
 
 
 async def clock_now(db):
@@ -147,10 +151,7 @@ async def history(db, plc, number, start, end, page, page_size, now, *, end_incl
     if number is not None:
         predicates.append(SampleV2.db_number == number)
     offset = (page - 1) * page_size
-    summary_fields = (SampleV2.id, SampleV2.instance_id, SampleV2.sample_id, SampleV2.plc_id,
-                      SampleV2.db_number, SampleV2.group_id, SampleV2.config_revision, SampleV2.source_type,
-                      SampleV2.source_generation, SampleV2.source_seq, SampleV2.sampled_at, SampleV2.stored_at)
-    statement = (select(SampleV2, func.json_length(SampleV2.points_json)).options(load_only(*summary_fields)).where(*predicates)
+    statement = (select(SampleV2, func.json_length(SampleV2.points_json)).options(load_only(*SUMMARY_FIELDS)).where(*predicates)
                  .order_by(SampleV2.sampled_at.desc(), SampleV2.id.desc()))
     if start is None:
         recent = (await db.execute(statement.limit(50))).all()
@@ -162,5 +163,6 @@ async def history(db, plc, number, start, end, page, page_size, now, *, end_incl
 
 
 async def detail(db, identity, now):
-    statement = select(SampleV2).where(SampleV2.id == identity, SampleV2.expires_at > now)
+    statement = (select(SampleV2).options(load_only(*SUMMARY_FIELDS, SampleV2.points_json, SampleV2.ingest_contract))
+                 .where(SampleV2.id == identity, SampleV2.expires_at > now))
     return (await db.execute(statement)).scalar_one_or_none()

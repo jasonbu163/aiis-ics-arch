@@ -4,7 +4,7 @@
 
 运行配置仅含 `target`，其中原 `schemaRevision` 字段保留供诊断。管理员在「采集数据 → 来源配置」每台 PLC 登记 `plcId`、`instanceId`、`sourceGeneration` 和展示类型 `sourceType`。样本只匹配前三项，DB 随样本发送；实时读取需要当前登记，未过期历史独立于登记读取。[管理 OpenAPI](../../../../contracts/published/http-api/plc-facts-v2/openapi-acquisition-sources-r4.json) · [迁移与恢复](../../scripts/plc_facts_maintenance/README.zh-CN.md#r3-单表迁移与恢复)
 
-安装观察模块的 r8 后继后也显式支持 `8c0e2a4d6f18`。私有 profile 与目标实际 revision 仍必须精确相等；旧目标可继续使用旧 revision，未知或错配一律拒绝。观察模块只经内部证据服务读取当前来源，不改变公开采集合同。
+旧版本的精确 revision 要求适用于当时的切换。当前浏览按[读取依赖](#读取依赖)核对结构。显式维护仍可要求精确 revision。观测通过内部证据服务读取，保留独立保护。
 
 样本 POST 和五个 GET 按开发合同免 Bearer，管理 API 需要 active admin。来源登记不验证设备身份。Web 可复制已提交行的三个标识；接管需要版本校验、明确确认和该 PLC 的新代次，旧队列须先核对，历史不会改写。 [操作说明](../../../../docs/acquisition-data-guide.zh-CN.md)
 
@@ -41,10 +41,25 @@
 
 ## ARCH-ACQ-007 运行表结构
 
-经批准的表名切换完成后，源码使用 `acq_plc_source_registry`、`acq_plc_facts_history`、`acq_plc_facts_latest` 和原有六张消费表。日常访问核对 MySQL 8.4 实例、库名、上海数据库时钟、九张 InnoDB 表结构和消费启用状态。旧 profile revision 或无关的全库后继迁移不影响结构兼容的目标。新写入和重复成功回执均须核对匹配的消费事件。显式清理仍确认实际 Alembic revision。 [切换与恢复](../../scripts/plc_facts_maintenance/README.zh-CN.md#arch-acq-007-表名切换)
+经批准的表名切换完成后，源码使用 `acq_plc_source_registry`、`acq_plc_facts_history`、`acq_plc_facts_latest` 和原有六张消费表。样本写入、来源变更、v3 能力探测、消费和证据仍核对九张 InnoDB 表、键约束及消费启用状态。旧 profile revision 或无关的全库后继迁移不影响结构兼容的目标。新写入和重复成功回执均须核对匹配的消费事件。显式清理仍确认实际 Alembic revision。 [切换与恢复](../../scripts/plc_facts_maintenance/README.zh-CN.md#arch-acq-007-表名切换)
+
+## 读取依赖
+
+[运行时检查](crud/sync_v2_maintenance.py)核对配置的实例 UUID、库名、MySQL 8.4 和 UTC+08:00 时钟。每个读取只检查所需的 InnoDB 表、字段和主键。仅凭全库 Alembic revision 无法判断可用性。以下路径相对 `/api/v1`。
+
+| GET | 所需数据 |
+| --- | --- |
+| `/admin/acquisition-sources` | 来源登记字段和登记版本，需有效管理员身份。 |
+| `/acquisition-data/options` | 当前登记及历史、最新值两个分支。任一必需分支失败时不返回残缺列表。 |
+| `/acquisition-data/options?view=history` | 仅未过期历史。 |
+| `/acquisition-data/latest` 和 `/acquisition-data/latest/browse` | 当前登记及当前实例、代次范围内的最新点。 |
+| `/acquisition-data/history` | 未过期的历史摘要及计数所需的 `points_json`。 |
+| `/acquisition-data/history/{id}?fullSample=true` | 完整历史，包括 `ingest_contract`。 |
+
+仅缺 `ingest_contract` 时，详情、v3 能力探测及受保护写入会拒绝请求，其余读取仍可成功。按脱敏日志里的 `operation`、`stage`、`reason` 和[排障手册](../../../docs/python-typescript-operations.zh-CN.md)核对。列表可读不能证明可写。
 
 ## v3 整份样本
 
-先按[维护说明](../../scripts/plc_facts_maintenance/README.zh-CN.md#历史合同扩列)扩列，再切换所有读服务，最后开放 [v3 能力探测和写入](../../../../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)。运行时按实际结构、目标和上海时钟判定兼容性，无关迁移不影响运行。缺列或列定义冲突时返回 503。v2 仍为 512 点、524288 字节，v3 为 1024 点、1048576 字节。两版共用身份、事件和事务。消费者目标只接受有授权的 v2。
+先按[维护说明](../../scripts/plc_facts_maintenance/README.zh-CN.md#历史合同扩列)扩列，再切换所有读服务，最后开放 [v3 能力探测和写入](../../../../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)。运行时按实际结构、目标和上海时钟判定兼容性，无关迁移不影响运行。缺少必需列时，依赖该列的操作返回 503。v2 仍为 512 点、524288 字节，v3 为 1024 点、1048576 字节。两版共用身份、事件和事务。消费者目标只接受有授权的 v2。
 
 历史详情和授权 next 读取 v3 时须传 `fullSample=true`，否则返回 409。显式请求的样本含 `ingestContract`，null 表示未记录。latest 按当前来源、代次及逐点有效期合并，可超过单轮上限。需要核对整轮时请使用历史 ID。

@@ -1,4 +1,8 @@
 {
+  "unconfirmed": "Submission unconfirmed. Check the source registry first.",
+  "checkRegistry": "Check registry",
+  "matched": "The current registration matches. Check the revision.",
+  "absent": "Source absent from the current registry. Verify deletion.",
   "title": "Acquisition Data",
   "contract": "Ingest contract",
   "contractUnknown": "Not recorded",

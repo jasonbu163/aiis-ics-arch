@@ -70,7 +70,7 @@ async def test_source_list_pagination_skips_out_of_range_mysql_offsets(monkeypat
         async def execute(self, statement):
             statements.append(statement)
             return Result()
-    mocked_source = AsyncMock(side_effect=lambda db, plc: {'plcId': plc})
+    mocked_source = AsyncMock(side_effect=lambda db, plc, *, listing: {'plcId': plc})
     monkeypatch.setattr(crud, 'source', mocked_source)
     result = await crud.page(Session(), page, page_size)
     assert result == {'items': [{'plcId': key.decode()} for key in keys], 'total': total,
@@ -78,6 +78,7 @@ async def test_source_list_pagination_skips_out_of_range_mysql_offsets(monkeypat
                       'totalPages': (total + page_size - 1) // page_size}
     assert len(statements) == (2 if (page - 1) * page_size < total else 1)
     assert mocked_source.await_count == len(keys)
+    assert all(call.kwargs == {"listing": True} for call in mocked_source.await_args_list)
 
 
 def test_restore_material_preserves_retired_generations_and_rejects_conflicts():
@@ -425,7 +426,7 @@ async def test_registry_labels_are_per_plc_even_for_a_shared_instance():
     rows = [SimpleNamespace(plc_id=b'PLC-A', instance_id=b'shared', source_generation=b'gen-a', source_type='daa'),
             SimpleNamespace(plc_id=b'PLC-B', instance_id=b'shared', source_generation=b'gen-b', source_type='external')]
     class Result:
-        def scalars(self): return iter(rows)
+        def __iter__(self): return iter(rows)
     class Session:
         async def execute(self, _statement): return Result()
     profile = await crud.read_profile(Session(), {'schema': 'fixture'})

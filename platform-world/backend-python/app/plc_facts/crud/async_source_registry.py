@@ -1,5 +1,6 @@
 """PLC 来源登记的异步 SQL 操作；提交由 Service 控制。"""
 from sqlalchemy import delete, func, select, text, update
+from sqlalchemy.orm import load_only
 from sqlalchemy.dialects.mysql import insert
 
 from ..models.source_registry import PlcSourceRegistry
@@ -26,7 +27,9 @@ async def admit(db, sample):
 async def read_profile(db, target):
     """只读取得当前 PLC 绑定及每台 PLC 的展示标签。"""
     sources, source_types = {}, {}
-    for row in (await db.execute(select(PlcSourceRegistry))).scalars():
+    for row in (await db.execute(select(
+            PlcSourceRegistry.plc_id, PlcSourceRegistry.instance_id,
+            PlcSourceRegistry.source_generation, PlcSourceRegistry.source_type))):
         plc = row.plc_id.decode('utf-8')
         sources[plc] = (row.instance_id.decode('utf-8'), row.source_generation.decode('utf-8'))
         source_types[plc] = row.source_type
@@ -84,9 +87,14 @@ async def delete_binding(db, binding):
     await db.execute(delete(PlcSourceRegistry).where(PlcSourceRegistry.plc_id == binding.plc_id))
 
 
-async def source(db, plc):
+async def source(db, plc, *, listing=False):
     query = (select(PlcSourceRegistry).where(PlcSourceRegistry.plc_id == key(plc))
              .execution_options(populate_existing=True))
+    if listing:
+        query = query.options(load_only(
+            PlcSourceRegistry.plc_id, PlcSourceRegistry.source_type, PlcSourceRegistry.instance_id,
+            PlcSourceRegistry.source_generation, PlcSourceRegistry.registration_revision,
+            PlcSourceRegistry.created_at, PlcSourceRegistry.updated_at))
     row = (await db.execute(query)).scalar_one_or_none()
     if row is None:
         return None
@@ -109,6 +117,6 @@ async def page(db, page, page_size):
         query = (select(PlcSourceRegistry.plc_id).order_by(PlcSourceRegistry.plc_id)
                  .limit(page_size).offset(offset))
         keys = (await db.execute(query)).scalars()
-        items = [await source(db, plc.decode('utf-8')) for plc in keys]
+        items = [await source(db, plc.decode('utf-8'), listing=True) for plc in keys]
     return {'items': items, 'total': total, 'page': page, 'pageSize': page_size,
             'totalPages': (total + page_size - 1) // page_size}

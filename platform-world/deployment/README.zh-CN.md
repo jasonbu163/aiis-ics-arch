@@ -2,14 +2,17 @@
 
 English version: [English](README.md)
 
-[独立现场交付](#独立现场交付)
+[Python + TS](#python-与-typescript) · [TS 独立交付](standalone/python-typescript/README.zh-CN.md) · [通用现场要求](#独立现场交付)
 
-PW 部署 `backend-python` 的 FastAPI 后端和 `frontend-javascript` 的 Vue 3/Vite 前端。按用途选择 Compose 入口。
+Python 后端可配 [TypeScript 前端](#python-与-typescript) 或原有 JavaScript 前端。两种开发组合的数据库入口不同。
 
 | 入口 | 运行环境文件 | 运行内容 |
 | --- | --- | --- |
+| `python-typescript/docker-compose.dev.yml` | `../backend-python/.env`、`../frontend-typescript/.env.docker.dev` | Python 与 TS 热更新，共用宿主机开发库。 |
+| `python-typescript/docker-compose.prod.yml` | `../backend-python/.env.docker.prod` | Python 与 Nginx，挂载预构建的 TS dist，连接独立生产库或外部 MySQL。 |
 | `python-javascript/docker-compose.dev.yml` | `../backend-python/.env.docker.dev`、`../frontend-javascript/.env.docker.dev` | 支持源码热更新的 Python 后端和 JavaScript 前端，以及 MySQL。 |
 | `docker-compose.database-only.yml` | `../backend-python/.env` | 仅运行 MySQL，使用独立卷 `aiis-ics-arch-database-only_mysql_data`。 |
+| `docker-compose.database-only.yml` + `docker-compose.database-only.prod.yml` | `--env-file ../backend-python/.env.docker.prod` | 独立生产 MySQL，卷 `aiis-ics-arch-database-only-prod_mysql_data`。 |
 | `python-javascript/docker-compose.prod.yml` | `../backend-python/.env.docker.prod` | 运行 Python 后端和 Nginx。Nginx 提供预构建的 JavaScript 前端 `dist`，后端连接独立 MySQL。 |
 
 Docker 构建、启停与数据库写入须单独批准运行范围。
@@ -19,11 +22,35 @@ Docker 构建、启停与数据库写入须单独批准运行范围。
 | 组合 | 支持状态 | Compose 入口 |
 | --- | --- | --- |
 | `python-javascript` | 现行 | [dev](python-javascript/docker-compose.dev.yml)、[prod](python-javascript/docker-compose.prod.yml) |
-| `python-typescript` | 规划 | — |
+| `python-typescript` | [已做本机 Docker 验证](#python-与-typescript) | [开发](python-typescript/docker-compose.dev.yml)、[生产](python-typescript/docker-compose.prod.yml)、[独立现场](standalone/python-typescript/compose.yml) |
 | `csharp-javascript` | 规划 | — |
 | `csharp-typescript` | 规划 | — |
 
-三种规划组合在具备实际配置后再创建目录。
+## Python 与 TypeScript
+
+日常开发推荐宿主机源码。先选运行方式，再按对应手册执行。两个前端代理同一 Python 时共享业务数据，浏览器登录状态按来源分开。
+
+### 宿主机和共享开发库
+
+[首次准备、日常启动和已有库升级](../docs/python-typescript-development.zh-CN.md)。浏览器 `5191` → Python `8000` → 开发 MySQL `3307`。已就绪的库直接复用。
+
+### Docker 开发
+
+[Python + TS 热更新](python-typescript/README.zh-CN.md#docker-开发)只启动应用，复用宿主机发布的开发库。默认与宿主机开发占用相同的 5191、8000。不要照搬下方 JS 全栈的独立 MySQL 和停库步骤。
+
+### 生产和独立现场
+
+| 手头有什么 | 使用哪份手册 | 默认入口 |
+| --- | --- | --- |
+| 有源码的部署主机 | [构建、独立生产库和初始化](python-typescript/README.zh-CN.md#生产部署) | Web 80、API 8000 |
+| 仓库外的交付目录 | [打包、传输和离线启动](standalone/python-typescript/README.zh-CN.md) | 仅 Web `127.0.0.1:18080` |
+| 正在使用的系统 | [日常检查、排障和回退](../docs/python-typescript-operations.zh-CN.md) | 按实际发布端口 |
+
+Python + TS 的 Docker 开发、生产和独立包已做过本机隔离启动验证。具体版本、目标主机、原生 Nginx、IIS 和现场恢复仍需分别核验。
+
+## Python + JavaScript 兼容入口
+
+以下命令、容器名和手动测试顺序适用于原有 Python + JS。TS 请使用上方手册。
 
 ## 命令起点
 
@@ -43,11 +70,13 @@ AW 工程入口见 [Field Flow Studio](../../automation-world/field-flow-studio/
 
 ## 可选事实/业务集成入口
 
-下方普通应用/数据库启动不会启用新匿名集成。[PLC事实v1](../../contracts/published/http-api/plc-facts-v1/README.zh-CN.md)与[业务集成v1](../../contracts/published/http-api/business-integration-v1/README.zh-CN.md)已通过有限隔离MySQL验证，Owner终验及实际目标采用仍待定。没有具体操作批准时保持默认关闭/空scope/未采用；普通schema升级本身不等于事实来源或业务时间采用，也不迁移真实历史时间。
+普通启动不自动启用现场接入。当前采集按 [v2 与 v3 采集指南](../../docs/acquisition-data-guide.zh-CN.md)配置，v1 仅供历史版本查阅。表结构就绪后仍须分开核对目标、来源登记、授权及消费状态。未采用的集成保持关闭。
 
 后续操作应按所属[事实维护](../backend-python/scripts/plc_facts_maintenance/README.zh-CN.md)、[业务时间采用](../backend-python/scripts/business_time_adoption/README.zh-CN.md)手册及精确任务的目标证据执行。本启动教程不接通DAA上传或SMA投递；本节只补导航与边界，不新增命令或数据库操作授权。
 
 ## 手动测试顺序
+
+Python + TS 请按[宿主机流程](../docs/python-typescript-development.zh-CN.md)或[容器手册](python-typescript/README.zh-CN.md)操作。下方 Python + JS 组合切换仅适用于专属测试项目。保留共享数据库和在用服务，端口冲突时为测试另选端口。
 
 使用 database-only + `uv run run.py` + `pnpm dev` 时，按[宿主机源码开发](#宿主机源码开发与-database-only)执行。复用已初始化的数据库时，按[已有 MySQL 的停启](#已有-mysql-的停启)操作。
 
@@ -287,7 +316,7 @@ docker compose -f python-javascript/docker-compose.prod.yml logs --tail 50 backe
 
 ## 独立现场交付
 
-以下模板用于仓库外的预构建交付。本次仅做静态检查。构建、载入镜像、启停、修改主机或数据库及流量切换须另批。
+[Python + TS 打包与离线启动](standalone/python-typescript/README.zh-CN.md)使用 TS 专属文件。下方构建与组装示例使用 Python + JS。原生代理、清单、日志和恢复要求适用于两种组合。原生模板已静态检查，实际主机需单独验收。构建、载入镜像、启停、修改主机或数据库及流量切换须另批。
 
 | 宿主机 | Web | Python FastAPI |
 | --- | --- | --- |

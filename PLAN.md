@@ -4,6 +4,8 @@ ARCH-PLC-003 r1 acceptance covers A/B import recognition only. QA1 and QA3 failu
 
 Chinese version: [PLAN.zh-CN.md](PLAN.zh-CN.md)
 
+PW verifies new features in TS + Python before independent reproduction in JS + C#. Python Alembic owns the shared schema in each environment. TS 5191 and JS 5190 still default to Python 8000. JS + C# is the target pairing. No switch has occurred.
+
 ## Current source baseline
 
 - Baseline source version: `1.0.0` (the annotated `v1.0.0` tag and `release/1.x.x` maintenance branch are
@@ -25,7 +27,8 @@ Human Owner accepted DAA-002 r2, DAA-003 r1, DAA-004 r1 and [DAA-007 r2](automat
 
 | Workstream | Status | Record | Boundary |
 | --- | --- | --- | --- |
-| Project documentation sync | `qa_passed` (ARCH-DOC-003 r1) | [r1 spec](plans/ARCH-DOC-003-project-documentation-sync/spec.md) | Project status, contracts, task indexes and navigation. The acquisition roadmap is deferred. |
+| PW dual-stack development and shared database | `owner_accepted` (ARCH-DOC-004 r1) | [r1 spec](plans/ARCH-DOC-004-pw-dual-stack-shared-database/spec.md) | [Documentation accepted](plans/ARCH-DOC-004-pw-dual-stack-shared-database/checklist.md) on 2026-12-22 for both stacks, the shared database, Alembic ownership and updated BE-022 guidance. |
+| Project documentation sync | `owner_accepted` (ARCH-DOC-003 r1) | [r1 spec](plans/ARCH-DOC-003-project-documentation-sync/spec.md) | [Documentation accepted](plans/ARCH-DOC-003-project-documentation-sync/checklist.md) on 2026-12-22. The acquisition roadmap remains separate. |
 | Scheduling operations guide | `owner_accepted` (ARCH-SCHEDULING-004 r1) | [spec.md](plans/ARCH-SCHEDULING-004-scheduling-guide/spec.md) | Bilingual guide accepted. Scheduling phase one complete. |
 | Legacy scheduling retirement | `owner_accepted` (ARCH-SCHEDULING-003 r1) | [spec.md](plans/ARCH-SCHEDULING-003-retire-legacy-scheduling/spec.md) | Legacy table retirement accepted in dev. |
 | Scheduling dev integration and legacy migration | `owner_accepted` (ARCH-SCHEDULING-002 r1) | [spec.md](plans/ARCH-SCHEDULING-002-dev-integration/spec.md) | Dev cutover and creation walkthrough accepted. |
@@ -39,7 +42,7 @@ Human Owner accepted DAA-002 r2, DAA-003 r1, DAA-004 r1 and [DAA-007 r2](automat
 | Task quality results | `owner_accepted` (ARCH-QUALITY-001 r2) | [r2 spec](plans/ARCH-QUALITY-001-task-quality-results/spec.md) | [Human Owner final acceptance](plans/ARCH-QUALITY-001-task-quality-results/checklist.md) on 2026-11-24 after independent QA and manual dev integration verification. |
 | Manual quality results and legacy inspection retirement | `owner_accepted` (ARCH-QUALITY-002 r1) | [r1 spec](plans/ARCH-QUALITY-002-manual-results-and-legacy-retirement/spec.md) | [Human Owner final acceptance](plans/ARCH-QUALITY-002-manual-results-and-legacy-retirement/checklist.md) on 2026-11-24 after QA2 and manual dev verification. Database cleanup and deployment are separate. |
 | Maintenance records, local fields and integration APIs | `owner_accepted` (ARCH-MAINT-001 r1) | [r1 spec](plans/ARCH-MAINT-001-maintenance-records/spec.md) | Human Owner accepted r1 in local dev on 2026-12-01. SMA or third-party integration and production rollout require separate confirmation. [Final acceptance](plans/ARCH-MAINT-001-maintenance-records/checklist.md#human-owner-最终验收--2026-12-01--本机-dev) |
-| Acquisition data and business integration roadmap | `draft` (ARCH-ACQ-001 r1) | [r1 spec](plans/ARCH-ACQ-001-acquisition-data-coordination/spec.md) | Owner-triggered tracking of four delivery tasks, two business dependencies and the final SMA integration. Backend facts first. |
+| Acquisition and business integration acceptance | `qa_blocked` (ARCH-ACQ-001 r2) | [r2 spec](plans/ARCH-ACQ-001-acquisition-data-coordination/spec.md) | [QA1](plans/ARCH-ACQ-001-acquisition-data-coordination/checklist.md) confirmed AC01–02 and part of AC03. Verify legacy callers, ACQ-002 acceptance and acquisition recovery. Check both SMA observation targets with the same sample before Plan and Performance regression. |
 | Frontend project design and template guidance | `owner_accepted` (ARCH-FE-007 r1) | [r1 spec](plans/ARCH-FE-007-frontend-design-routing/spec.md) · [Verification and Owner acceptance](plans/ARCH-FE-007-frontend-design-routing/checklist.md) | AGENTS records the JavaScript stack, project design priority and industrial JavaScript implementation reference. Human Owner accepted r1 on 2026-11-23. |
 | Workspace switch cards and list pagination | `owner_accepted` (ARCH-FE-008 r1) | [r1 spec](plans/ARCH-FE-008-workspace-card-and-pagination-guidance/spec.md) · [Independent verification](plans/ARCH-FE-008-workspace-card-and-pagination-guidance/checklist.md) | Project rules and both frontend design baselines are updated. Human Owner accepted r1 on 2026-12-10. |
 | Acquisition fact tables, source registration and default browsing | `owner_accepted` (ARCH-ACQ-003 r2) | [r2 spec](plans/ARCH-ACQ-003-acquisition-data-optional-filters/spec.md) | Human Owner accepted the r2 provider, API and Web on the verified dev environment on 2026-11-11. DAA-010 uses the current development upload contract. [Acceptance](plans/ARCH-ACQ-003-acquisition-data-optional-filters/checklist.md#human-owner-最终验收) · [Development OpenAPI](contracts/published/http-api/plc-facts-v2/openapi-acquisition-dev.json) · [Principles and usage](docs/acquisition-data-guide.md) |

@@ -355,7 +355,7 @@ async def test_history_detail_independent_from_current_registration(monkeypatch)
         return SimpleNamespace(id=1, instance_id=b'old', sample_id=b'sample', plc_id=b'PLC-Z',
             db_number=21, group_id=None, config_revision=None, source_type=None,
             source_generation=b'old-gen', source_seq=1, sampled_at=NOW, stored_at=NOW, ingest_contract=None, points_json=[])
-    monkeypatch.setattr(async_v2, 'target_now', now)
+    monkeypatch.setattr(async_v2, 'read_now', now)
     monkeypatch.setattr(async_v2, 'latest', latest)
     monkeypatch.setattr(async_v2, 'detail', detail)
     assert await service.latest(object(), value, 'PLC-A', 21) == {'items': []}
@@ -454,7 +454,7 @@ async def test_real_numeric_tokens_roundtrip_storage_and_http(monkeypatch):
     monkeypatch.setattr(api, 'get_profile', lambda: profile_value)
     monkeypatch.setattr(api, 'get_db_session', get_session)
     monkeypatch.setattr(service, 'write_sample', write)
-    monkeypatch.setattr(async_v2, 'target_now', now)
+    monkeypatch.setattr(async_v2, 'read_now', now)
     monkeypatch.setattr(async_v2, 'latest', latest)
     monkeypatch.setattr(async_v2, 'detail', detail)
     app = FastAPI()
@@ -995,3 +995,29 @@ async def test_v3_cannot_write_consumer_targets_or_use_consumer_headers(monkeypa
             assert response.status_code == 422
             assert response.json()['errorCode'] == 'plc_facts_v3.invalid_request'
     session.assert_not_awaited()
+
+
+@pytest.mark.parametrize('operation,tables', [
+    ('sources', 'R'), ('options', 'RHL'), ('history_options', 'H'),
+    ('latest', 'RL'), ('browse', 'RL'), ('history', 'H'), ('detail', 'H'),
+])
+def test_read_dependencies(monkeypatch, operation, tables):
+    guard = sync_v2_maintenance
+    calls = []
+    monkeypatch.setattr(guard, 'check_target', lambda *_: NOW)
+    monkeypatch.setattr(guard, 'check_layout', lambda _, *, read: calls.append(read))
+    assert guard.read_target_now(object(), {}, operation) == NOW
+    assert len(calls) == 1
+    assert set(calls[0]) == {getattr(guard, '_' + name) for name in tables}
+    if 'H' in tables:
+        assert ('ingest_contract' in calls[0][guard._H]) == (operation == 'detail')
+
+
+@pytest.mark.parametrize('identity,offset', [('other', 28800), ('fixture', 0)])
+def test_read_fails_closed(identity, offset):
+    db = SimpleNamespace(get_bind=lambda: SimpleNamespace(dialect=SimpleNamespace(name='mysql')),
+                         execute=lambda _: SimpleNamespace(one=lambda: ('uuid', identity, '8.4.6', NOW, offset)))
+    with pytest.raises(v2_domain.V2Error) as failure:
+        sync_v2_maintenance.read_target_now(db, {'schema': 'fixture', 'serverUuid': 'uuid'}, 'sources')
+    assert failure.value.status == 503
+    assert str(failure.value) == 'plc_facts_v2.not_ready'

@@ -5,12 +5,16 @@ namespace AIIS.Backend.Configuration;
 
 internal static class StartupConfiguration
 {
-    public static string Apply(WebApplicationBuilder builder)
+    public static string Apply(WebApplicationBuilder builder, out TaskModules modules)
     {
         BackendLogging.ValidateDirectory(ConfigurationSources.Native(builder.Configuration, "LoggingOptions:Directory") ?? "logs");
-        ValidateNative(builder.Configuration);
+
         ConfigurationSources.ValidateHost(builder.Configuration, builder.Environment);
-        return ConfigurationSources.Read(builder.Configuration, "Database:ConnectionString").Source;
+        var shared = SharedDevStartup.Selected(builder.Configuration);
+        if (!UserStartup.Enabled(builder.Configuration))
+            throw new ConfigurationFailure("user_required", "Modules:User:Enabled", "Configuration");
+        modules = TaskModules.Read(builder.Configuration, shared);
+        return UserStartup.Register(builder, shared, modules.Fields);
     }
 
     internal static void ValidateNative(IConfigurationRoot config)

@@ -10,8 +10,9 @@ WORKDIR /app
 # 复制 package 文件
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
-# 安装依赖
-RUN pnpm install --frozen-lockfile
+# 限制并发并短间隔重试，避免临时断连中断锁文件校验和依赖下载。
+RUN pnpm install --frozen-lockfile --network-concurrency=6 \
+    --config.fetch-retries=12 --config.fetch-retry-mintimeout=1000 --config.fetch-retry-maxtimeout=4000
 
 # A separately approved Docker task supplies source mounts and runtime settings.
 

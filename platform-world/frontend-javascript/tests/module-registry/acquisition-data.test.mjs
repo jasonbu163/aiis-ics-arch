@@ -250,7 +250,7 @@ test('empty authorized scope still makes the default list request and exposes fa
     const q = acquisitionPage(name, { options: async () => ({ items: [] }), list: async () => { throw Error('offline') } })
     await q.mount()
     assert.equal(q.calls.length, 1)
-    assert.equal(q.state.state.value, 'error')
+    assert.equal(q.state.state.value, 'common.request.unknown')
     q.unmount()
   }
 })
@@ -365,12 +365,22 @@ test('history submission invalidates in-flight list and detail; missing source h
 function sourcesPage(handlers = {}) {
   const calls = [], successes = [], confirms = [], errors = [], loads = []
   const customVue = { ...vue, onMounted: () => {}, onBeforeUnmount: () => {} }
+  function save(body) {
+    if (handlers.save) return handlers.save(body)
+    if (!body.action) return { outcome: 'created', source: { ...body, registrationRevision: 'new' } }
+    const prior = body.action === 'delete' ? state.rows.value.find(row => row.plcId === body.plcId) : state.editing.value
+    if (body.action === 'delete') return { outcome: 'deleted', source: prior }
+    if (body.action === 'edit' && body.sourceType === prior.sourceType) return { outcome: 'unchanged', source: prior }
+    return { outcome: body.replacement ? 'replaced' : 'updated',
+      source: { ...prior, ...(body.replacement ?? { sourceType: body.sourceType }), registrationRevision: 'new' } }
+  }
   const api = {
     getSources: async () => { loads.push(true); return { items: [], total: 0 } },
-    createSource: async body => { calls.push(['POST', body]); return handlers.save?.(body) },
-    updateSource: async body => { calls.push(['PATCH', body]); return handlers.save?.(body) }
+    createSource: async body => { calls.push(['POST', body]); return save(body) },
+    updateSource: async body => { calls.push(['PATCH', body]); return save(body) }
   }
   const deps = {
+    '../../composables/useAcquisitionScope': { requestStatus: () => 'common.request.unknown' },
     '@/components/common/useTableActionColumn': { useTableActionColumn: () => ({}) },
     '@/components/common/PwPagination.vue': {},
 
@@ -386,6 +396,7 @@ function sourcesPage(handlers = {}) {
   const { component, template } = makePage('sources')
   const effect = vue.effectScope()
   const state = effect.run(() => component(deps).setup({}, { expose() {} }))
+  state.loading.value = false
   return { state, template, calls, successes, confirms, errors, loads, unmount: () => effect.stop() }
 }
 
@@ -393,16 +404,19 @@ test('deleting a source requires confirmation and submits its displayed revision
   const row = { plcId: 'plc-a', sourceType: 'daa', instanceId: 'inst',
     sourceGeneration: 'gen', registrationRevision: 'rev' }
   const cancelled = sourcesPage({ confirm: () => { throw Error('cancel') } })
+  cancelled.state.rows.value = [row]
   await cancelled.state.removeSource(row)
   assert.deepEqual(cancelled.calls, [])
   cancelled.unmount()
   const confirmed = sourcesPage()
+  confirmed.state.rows.value = [row]
   await confirmed.state.removeSource(row)
   assert.deepEqual(confirmed.calls, [['PATCH', { action: 'delete', plcId: 'plc-a',
     expected: { instanceId: 'inst', sourceGeneration: 'gen', registrationRevision: 'rev' }, confirmDelete: true }]])
   assert.equal(confirmed.confirms.length, 1)
   confirmed.unmount()
   const conflict = sourcesPage({ save: async () => { throw { response: { status: 409 } } } })
+  conflict.state.rows.value = [row]
   await conflict.state.removeSource(row)
   assert.deepEqual(conflict.errors, ['acquisition-data.sourceConfig.conflict'])
   assert.equal(conflict.loads.length, 1)
@@ -438,7 +452,7 @@ test('source form saves four fields, copies committed identities and confirms ta
 
 test('source save feedback distinguishes unknown commit, unavailable service and each 409 conflict', async () => {
   const cases = [
-    [503, 'commit_outcome_unknown', 'saveFailed'], [503, 'not_ready', 'notReady'],
+    [503, 'commit_outcome_unknown', 'unconfirmed'], [503, 'not_ready', 'notReady'],
     [409, 'generation_reused', 'generationReused'],
     [409, 'source_conflict', 'sourceConflict'], [409, 'revision_conflict', 'conflict']
   ]
@@ -447,12 +461,18 @@ test('source save feedback distinguishes unknown commit, unavailable service and
     p.state.openEdit({ plcId: 'plc', sourceType: 'external', instanceId: 'inst', sourceGeneration: 'gen',
       registrationRevision: 'rev', dbNumbers: [21], readDbNumbers: [] })
     await p.state.save()
-    assert.equal(p.state.formError.value, `acquisition-data.sourceConfig.${message}`)
+    const key = message === 'unconfirmed' ? 'acquisition-data.unconfirmed' : `acquisition-data.sourceConfig.${message}`
+    assert.equal(p.state.formError.value, key)
+    if (message === 'unconfirmed') {
+      await p.state.save()
+      await p.state.load()
+      assert.equal(p.state.blocked.value, true)
+    }
     assert.equal(p.state.visible.value, true)
     assert.equal(p.calls.length, 1)
     assert.equal(p.successes.length, 0)
     for (const locale of ['en-US', 'zh-CN']) {
-      assert.equal(typeof resolveMessage(registry.messages[locale], `acquisition-data.sourceConfig.${message}`), 'string')
+      assert.equal(typeof resolveMessage(registry.messages[locale], key), 'string')
     }
     p.unmount()
   }
@@ -514,4 +534,136 @@ test('history detail requires complete, distinct points and explicit v3 above 51
   assert.equal(p.state.detail.value, null)
   assert.equal(makeScope({ vue, '../api/index': {} }).rawValue(-0), '-0')
   p.unmount()
+})
+
+test('shared interceptor preserves response semantics, classifies failures and redirects only once', async () => {
+  const source = await readFile(`${root}/src/utils/request.js`, 'utf8')
+  const script = source.replace(/^import .*$/gm, '').split('export default')[0]
+  let success, reject, redirects = 0, cleared = 0
+  const messages = []
+  const config = { url: '/acquisition-data/options', suppressErrorMessage: true }
+  const client = { interceptors: { request: { use() {} }, response: { use(ok, bad) { success = ok; reject = bad } } } }
+  new Function('axios', 'API_CONFIG', 'notify', 'i18n', 'window', 'localStorage', 'console', script)(
+    { create: () => client, isCancel: e => e?.__CANCEL__ }, {}, { error: key => messages.push(key) },
+    { global: { t: key => key } }, { location: { set href(url) { assert.equal(url, '/login'); redirects++ } } },
+    { removeItem() { cleared++ } }, { error: () => assert.fail('unsafe diagnostic') })
+  // 将来源页面与实际解包回调串联。形状正确仍可能与本次提交冲突。
+  const original = { plcId: 'P1', instanceId: 'I1', sourceGeneration: 'G1', sourceType: 'daa',
+    registrationRevision: 'R1', createdAt: '2026-11-11T12:00:00+08:00', updatedAt: '2026-11-11T12:00:00+08:00' }
+  const replaced = { ...original, instanceId: 'I2', sourceGeneration: 'G2', registrationRevision: 'R2' }
+  const created = { ...replaced, plcId: 'P2' }
+  const updated = { ...original, sourceType: 'external', registrationRevision: 'R2' }
+  for (const [operation, outcome, returned, confirmed] of [
+    ['add', 'created', created, true], ['add', 'unchanged', created, true],
+    ['add', 'created', { ...created, plcId: 'P3' }, false], ['add', 'created', null, false],
+    ['edit', 'updated', updated, true], ['edit', 'unchanged', updated, false],
+    ['edit', 'updated', { ...updated, registrationRevision: 'R1' }, false],
+    ['edit', 'updated', { ...updated, sourceType: 'daa' }, false],
+    ['same', 'unchanged', original, true], ['same', 'updated', original, false],
+    ['same', 'unchanged', { ...original, registrationRevision: 'R2' }, false],
+    ['takeover', 'replaced', replaced, true], ['takeover', 'updated', replaced, false],
+    ['takeover', 'replaced', { ...replaced, registrationRevision: 'R1' }, false],
+    ['takeover', 'replaced', { ...replaced, instanceId: 'I3' }, false],
+    ['takeover', 'replaced', { ...replaced, sourceGeneration: 'G3' }, false],
+    ['delete', 'deleted', original, true], ['delete', 'unchanged', original, false],
+    ['delete', 'deleted', { ...original, registrationRevision: 'R2' }, false],
+    ['delete', 'deleted', { ...original, sourceType: 'external' }, false]
+  ]) {
+    const p = sourcesPage({ save: body => success({
+      config: { url: '/admin/acquisition-sources', method: body.action ? 'patch' : 'post', suppressErrorMessage: true },
+      status: 200, data: { code: 200, data: { outcome, source: returned } }
+    }) })
+    p.state.rows.value = [original]
+    if (operation === 'delete') await p.state.removeSource(original)
+    else {
+      if (operation === 'add') p.state.openNew()
+      else p.state.openEdit(original)
+      const input = { add: created, same: original, edit: updated, takeover: replaced }[operation]
+      for (const key of ['plcId', 'sourceType', 'instanceId', 'sourceGeneration']) p.state.draft[key] = input[key]
+      await p.state.save()
+      if (!confirmed) {
+        assert.equal(p.state.visible.value, true)
+        assert.equal(p.state.draft.instanceId, input.instanceId)
+        await p.state.save()
+      }
+    }
+    assert.equal(p.calls.length, 1)
+    assert.equal(p.successes.length, Number(confirmed), operation + '/' + outcome)
+    assert.equal(p.state.blocked.value, !confirmed)
+    assert.equal(p.loads.length, Number(confirmed))
+    if (!confirmed) assert.equal(p.state.notice.value, 'acquisition-data.unconfirmed')
+    p.unmount()
+  }
+  const business = data => success({ config, status: 200, data })
+  const rejected = (status, extra = {}) => reject({ config, response: status && { status, data: { message: 'SECRET', details: { field: 'id' } } }, ...extra })
+  for (const [status, kind] of [[403, 'forbidden'], [404, 'notFound'], [409, 'conflict'], [422, 'invalidInput'], [500, 'server'], [503, 'notReady']]) {
+    await assert.rejects(rejected(status), e => e.kind === kind && e.response.status === status
+      && e.response.data.details.field === 'id' && !JSON.stringify(e).includes('SECRET'))
+  }
+  await assert.rejects(business({ code: 503, error_code: 'plc_facts_v2.not_ready' }),
+    e => e.response.status === 200 && e.code === 503 && e.errorCode === e.response.data.errorCode && e.kind === 'notReady')
+  await assert.rejects(business({ code: 503, errorCode: 'scheduling.not_adopted' }), e => e.kind === 'notAdopted')
+  for (const data of [null, {}, { code: 200 }, { code: 200, data: { items: [{}] } }]) {
+    await assert.rejects(business(data), e => e.kind === 'malformed')
+  }
+  for (const [code, kind] of [['ERR_NETWORK', 'offline'], ['ETIMEDOUT', 'timeout'], ['401', 'unknown'], ['ERR_CANCELED', 'cancelled']]) {
+    await assert.rejects(rejected(0, { code, __CANCEL__: code === 'ERR_CANCELED' }), e => e.kind === kind && !e.response)
+  }
+  // 使用已注册的真实响应拦截器，覆盖成功信封内字段缺失与旧详情。
+  const check = (path, data) => success({ config: { ...config, url: path }, status: 200, data: { code: 200, data } })
+  const malformed = (path, data) => assert.rejects(check(path, data), e => e.kind === 'malformed')
+  const omit = (row, key) => Object.fromEntries(Object.entries(row).filter(([field]) => field !== key))
+  const page = row => ({ items: [row], total: 1, page: 1, pageSize: 50, totalPages: 1 })
+  const time = '2026-01-01T00:00:00+08:00'
+  const binding = { instanceId: 'I', sourceGeneration: 'G', sourceType: 'daa' }
+  const identity = { ...binding, sampleId: 'S', sourceSeq: '1' }
+  const point = { pointId: 'X', dataType: 'BOOL', observedAt: time, value: false, quality: 'good' }
+  const live = { ...identity, ...point, name: 'X', reason: null }
+  const browse = { ...live, plcId: 'P', dbNumber: 1 }
+  const summary = { ...identity, id: '1', plcId: 'P', dbNumber: 1, groupId: null, configRevision: null,
+    sourceType: null, sampledAt: time, storedAt: time, pointCount: 1 }
+  const registration = { ...binding, plcId: 'P', registrationRevision: 'rev', createdAt: time, updatedAt: time }
+  const items = row => ({ items: [row] })
+  const detailPath = '/acquisition-data/history/1'
+  const detail = row => ({ ...summary, points: [row] })
+  for (const [path, row, wrap] of [
+    ['/acquisition-data/options', { plcId: 'P', dbNumbers: [1] }, items],
+    ['/acquisition-data/latest', live, items], ['/acquisition-data/latest/browse', browse, page],
+    ['/acquisition-data/history', summary, page], [detailPath, point, detail],
+    ['/admin/acquisition-sources', registration, page]
+  ]) {
+    const valid = wrap(row)
+    assert.equal(check(path, valid), valid)
+    for (const key of Object.keys(row)) await malformed(path, wrap(omit(row, key)))
+    if ('quality' in row) {
+      await malformed(path, wrap({ ...row, quality: 'unknown' }))
+      const missing = wrap({ ...row, quality: 'bad', value: null, reason: 'missing' })
+      assert.equal(check(path, missing), missing)
+      for (const reason of [undefined, null, '']) await malformed(path, wrap({ ...row, quality: 'bad', value: null, reason }))
+      await malformed(path, wrap({ ...row, quality: 'bad', reason: 'missing' }))
+      await malformed(path, wrap({ ...row, value: null }))
+    }
+  }
+  await malformed('/acquisition-data/options', items({ plcId: 'P', dbNumbers: ['1'] }))
+  await malformed('/acquisition-data/history', page({ ...summary, pointCount: null }))
+  for (const [count, contract, valid] of [
+    [512, undefined, true], [512, null, true], [512, 'plc-facts/v2', true], [513, undefined, false],
+    [513, null, false], [513, 'plc-facts/v2', false], [1024, 'plc-facts/v3', true],
+    [1025, 'plc-facts/v3', false], [1, 'plc-facts/v4', false]
+  ]) {
+    const data = { ...summary, pointCount: count, ...(contract === undefined ? {} : { ingestContract: contract }),
+      points: Array.from({ length: count }, (_, i) => ({ ...point, pointId: String(i) })) }
+    if (valid) assert.equal(check(detailPath, data), data)
+    else await malformed(detailPath, data)
+  }
+  await malformed(detailPath, { ...summary, pointCount: 2, points: [point, point] })
+  const plain = { items: [] }
+  assert.equal(business({ code: 200, data: plain }), plain)
+  for (const responseType of ['blob', 'arraybuffer', 'json']) assert.equal(success({ config: { responseType }, data: plain }), plain)
+  await assert.rejects(rejected(401, { config: { url: '/auth/login' } }))
+  assert.deepEqual([messages.length, redirects, cleared], [0, 0, 0])
+  await assert.rejects(rejected(500, { config: {} }))
+  assert.deepEqual(messages, ['common.request.server'])
+  await Promise.all([assert.rejects(rejected(401)), assert.rejects(business({ code: 401 }))])
+  assert.deepEqual([redirects, cleared], [1, 1])
 })

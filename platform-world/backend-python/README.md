@@ -25,7 +25,9 @@ app/
 └── module_registry.py
 ~~~
 
-Every ordinary module opts in with app/<module>/manifest.py. enabled=False hides its API routes; Registry discovery never creates tables. New tables require an explicit Alembic revision or approved schema-maintenance action. user and control_agent remain explicit security/runtime boundaries in app/router.py.
+Every ordinary module opts in with app/<module>/manifest.py. enabled=False hides its API routes; Registry discovery never creates tables. user and control_agent remain explicit security/runtime boundaries in app/router.py.
+
+Both backends use the same MySQL database and tables in each environment. Keep no permanent second database. Only explicitly approved Python Alembic migrations may change the shared schema. C# uses EF Core to map existing tables without automatic creation, migration or a separate migration chain. The existing schema-maintenance actions `initialize` and `upgrade` create whole missing tables directly from SQLAlchemy metadata without calling Alembic. They cannot substitute for shared database migrations. Existing authorizations for isolated use and non-DDL maintenance remain unchanged.
 
 The old collector status, monitor history and PLC DB-block raw/latest endpoints have retired. For process history, use [equipment_observation](app/equipment_observation/README.md) with `monitor-observation-read` and the configured device scope. HMI and customer-specific rules/data remain in consuming projects. Public modules may own reusable domain Models / Schemas / Services / CRUD and business APIs; [energy](app/energy/README.md) owns prices and scheduling owns teams and shifts and maintenance owns stop, fault and maintenance records, without customer data or rules.
 
@@ -63,7 +65,11 @@ disposable MySQL `8.4.6` volume; the smoke env is ignored and must be removed af
 
 ## Host-source startup
 
-For host-source development, follow [database-only and account initialization](../deployment/README.md#host-source-development-with-database-only). After migration and configuring the desired bootstrap accounts in `platform-world/backend-python/.env`, run `uv run python main.py --maintenance bootstrap-users` from this directory, then `uv run python run.py`. Neither Alembic nor API startup creates login accounts; ENABLED flags only take effect when the maintenance command runs.
+[Daily startup](../docs/python-typescript-development.md) · [Docker](../deployment/python-typescript/README.md) · [Standalone package](../deployment/standalone/python-typescript/README.md) · [Troubleshooting](../docs/python-typescript-operations.md)
+
+For Python + TS with a ready database, check `.env` and run `uv run run.py` here. Use the [development guide](../docs/python-typescript-development.md) for new databases and account setup. Neither Alembic nor normal API startup creates login accounts. The bootstrap switches apply to explicit maintenance only.
+
+A healthy process can still reject a particular read. When a PLC view returns 503, consult [read dependencies](app/plc_facts/README.md#read-dependencies). Verify the active profile, target, clock and required layout. Unrelated changes to the global revision do not require profile edits. Back up and approve changes to affected tables before migration.
 
 `uv run run.py` keeps hot reload enabled and shows readable text in the terminal. API logs still go to
 `logs/api.log` and `logs/api-error.log` as JSON Lines under the configured `LOG_DIR`. Set `LOG_LEVEL=DEBUG`
@@ -75,7 +81,9 @@ main.py is the reload-disabled application entry; run.py is the local developmen
 
 ## Single-host Docker entry
 
-The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) reuses this Dockerfile and mounts `.env.docker.prod` read-only at `/app/.env`, with logs in `platform-world/backend-python/logs/production/`. Source remains inside the image. The database-only entry reads this directory's `.env`; its MySQL volume is independent from dev. Keep bootstrap flags off until an explicit account-initialization action is needed. Follow the [deployment instructions](../deployment/README.md#single-host-deployment).
+[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) and [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) use this Dockerfile, mount `.env.docker.prod` read-only at `/app/.env` and write logs to `logs/production/`. Source stays in the image. Keep account bootstrap disabled by default.
+
+Host development uses `.env` and `127.0.0.1:3307`. TS Docker development reaches the same database through `host.docker.internal`. For a [separate production project and volume](../deployment/README.md#production-and-standalone-delivery), combine the base database-only file with the [production override](../deployment/docker-compose.database-only.prod.yml) and `--env-file ../backend-python/.env.docker.prod`. Production `MYSQL_PORT` controls both the published host port and the Python connection port. Use 3307 by default or 13307 alongside development. For external MySQL, use its actual host and port and skip local provisioning. See [single-host deployment](../deployment/README.md#single-host-deployment) for JS instructions.
 
 ## Role API permissions
 
@@ -186,7 +194,7 @@ unknown/disabled warnings allow dispatch to continue. This does not mean direct 
 the same API validation. Maintenance/database operations still require their own authorization.
 
 Bootstrap remains an explicit account-maintenance action: these arrays neither create/delete accounts nor
-change passwords. Keep using the [host-source initialization tutorial](../deployment/README.md#host-source-development-with-database-only).
+change passwords. Keep using the [host-source initialization tutorial](../docs/python-typescript-development.md).
 
 ## Configuration reference
 
@@ -285,10 +293,12 @@ Examples from existing calls. The suggested terminal fields describe what to inc
 
 ### Database connections
 
+For `MYSQL_HOST` and `MYSQL_PORT` the examples below follow `.env.example`, `.env.docker.dev.example` (Python + JS) and `.env.docker.prod.example` in that order. The [TS development stack](../deployment/python-typescript/docker-compose.dev.yml) reads the host development file and overrides the address with `host.docker.internal` and the published development port.
+
 | Key | Purpose/type | Source default | Public template value |
 | --- | --- | --- | --- |
-| `MYSQL_HOST` | MySQL host shared by application and root maintenance connections. (str) | Required; no source default | `127.0.0.1` / `mysql` / `replace-with-external-mysql-host` |
-| `MYSQL_PORT` | MySQL TCP port shared by application and root maintenance connections. (int) | Required; no source default | `3307` / `3306` |
+| `MYSQL_HOST` | MySQL host shared by application and root maintenance connections. (str) | Required; no source default | `127.0.0.1` / `mysql` / `host.docker.internal` |
+| `MYSQL_PORT` | MySQL TCP port shared by application and root maintenance connections. (int) | Required; no source default | `3307` / `3306` / `3307` |
 | `MYSQL_USER` | MySQL application account. (str) | Required; no source default | `devuser` / `appuser` |
 | `MYSQL_PASSWORD` | MySQL application password; keep private. (str) | Required; no source default | placeholder |
 | `MYSQL_DATABASE` | Primary MySQL application database name. (str) | Required; no source default | `aiis_ics_architecture` |

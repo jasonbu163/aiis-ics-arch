@@ -1,4 +1,19 @@
 {
+  "request": {
+    "unauthorized": "Please sign in again.",
+    "forbidden": "Check your permissions or PLC scope.",
+    "notFound": "Record not found. Refresh the list.",
+    "conflict": "The record changed. Reload it.",
+    "invalidInput": "Check the input fields.",
+    "notReady": "A dependency is unavailable. Try again later.",
+    "notAdopted": "This feature is not enabled.",
+    "server": "Server error. Try again later.",
+    "offline": "Connection lost. Check your network.",
+    "timeout": "Request timed out. Try again.",
+    "malformed": "Invalid response. Query again.",
+    "unknown": "Unexpected request error. Try again later.",
+    "cancelled": "Request cancelled."
+  },
   "formErrors": "Review the highlighted fields ({count})",
   "systemTitle": "AIIS ICS Architecture",
   "confirm": "Confirm",

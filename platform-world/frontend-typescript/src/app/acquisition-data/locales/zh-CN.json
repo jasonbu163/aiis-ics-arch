@@ -1,4 +1,8 @@
 {
+  "unconfirmed": "提交结果未确认，请先查询来源登记。",
+  "checkRegistry": "核对来源登记",
+  "matched": "当前登记与提交内容一致，请核对版本。",
+  "absent": "当前登记中已无此来源，请核对删除结果。",
   "title": "采集数据",
   "contract": "写入合同",
   "contractUnknown": "未记录",

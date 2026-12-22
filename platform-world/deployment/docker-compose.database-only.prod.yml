@@ -1,0 +1,15 @@
+# 与 docker-compose.database-only.yml 叠加使用，--env-file 指向生产后端配置。
+# 单独的项目名隔离数据卷。仅传入 MySQL 初始化变量，不加载开发 .env 或应用密钥。
+name: aiis-ics-arch-database-only-prod
+
+services:
+  mysql:
+    env_file: !reset []
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Set MYSQL_DATABASE in the production env file}
+      MYSQL_USER: ${MYSQL_USER:?Set MYSQL_USER in the production env file}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in the production env file}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in the production env file}
+      TZ: ${TZ:-Asia/Shanghai}
+    ports: !override
+      - "${MYSQL_BIND_IP:-127.0.0.1}:${MYSQL_PORT:?Set MYSQL_PORT in the production env file}:3306"

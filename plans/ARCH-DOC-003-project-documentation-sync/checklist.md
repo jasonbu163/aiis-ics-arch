@@ -1,9 +1,9 @@
 Task ID: ARCH-DOC-003
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: QA2 已关闭 F01–F04，ARCH-DOC-003 r1 文档交 Human Owner 最终验收。主会话按本结论同步四处索引。
+Handoff: Human Owner 已于 2026-12-22 终验 ARCH-DOC-003 r1 文档，交主会话同步四处索引并收尾。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -74,5 +74,15 @@ Acceptance Chain Reference: [r1 批准规格](spec.md) 第 3–4 节及根 Devel
 ### 交接与资源
 
 交 Human Owner 决定 ARCH-DOC-003 r1 文档终验，主会话仅据此同步四行。本轮未编译、启动应用、访问数据库、迁移、操作设备、执行 Docker、CI、发布、部署或 Git 写入。目标环境可用性未核实，v3 实际迁移和镜像路径问题仍须另案。ACQ-001 保持原状。
+
+无临时资源。
+
+## Human Owner 最终验收 · 2026-12-22（Asia/Shanghai）
+
+Human Owner 明确确认：
+
+> 好的，那就验收通过 ARCH-DOC-003 r1。
+
+**`owner_accepted`**，范围限于 QA2 交接时的 ARCH-DOC-003 r1 文档。保留 QA1 的 `qa_failed`、QA2 的 `qa_passed` 及两次候选摘要。本次仅登记决定，未重跑验证。后续 TypeScript、C# 进展及共库设计不在本次验收范围内，ACQ-001 另行处理。
 
 无临时资源。

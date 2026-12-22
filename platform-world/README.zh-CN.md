@@ -1,14 +1,22 @@
 # Platform World
 
-独立 C# 切片沿用 `plans/coil_no`，Python 使用 `plan_main/task_no`，不可直接共库或假设报文兼容。启用 Plan 时，C# 匿名开放 `/api/v1/plans` 的 GET、POST 和 `/api/v1/plans/{id}` 的 GET。匿名 `GET /health` 只证明进程存活。
+TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未切换。
+
+新功能先由 TS + Python 实现并验证，再由 JS + C# 按同一业务规范、API 合同和验收用例独立复现。分版记录结果和差异，单侧通过只证明该侧。持久化只验授权方向。两端都获准读写时，用不同样本分别验证 Python 写、C# 读和 C# 写、Python 读。单方有写权时只测该方向。按适用范围核对业务键、字段、权限、状态、时间与错误语义。
+
+同一环境两端共用一个 MySQL 业务库和同一组表，不设常驻第二库。共享库结构变更只走显式获批的 Python Alembic 迁移链。C# EF Core 仅映射既有结构，不自动建表、迁移或另建迁移链。每笔业务只经一个后端提交一次，禁止双写、失败换端补写和结果未知时自动重试。共库不代表会话互通，切换后重新登录。
+
+正式入口要求显式启用 User。Task 可在专属 SharedDev 回环环境提供 6 项字段操作，依赖它的 PlanWorkflow 增加 7 项计划操作。旧匿名 Plan 仅保留测试夹具。没有切换前端或真实库。
 
 Python 提供计划、实绩、登记观测、能耗与质量结果接口。Python 在 `02791c4` 的基线为 238 项操作，计入 v3 探测和上报后为 240 项。默认 v2（512 点），确认目标就绪与来源登记后可显式选择 v3（1024 点）。 [PW API](../contracts/pw-api-index.zh-CN.md)
 
 | 工程 | 技术栈与职责 |
 | --- | --- |
 | [Python 后端](backend-python/README.zh-CN.md) | FastAPI、SQLAlchemy、Alembic。现用平台业务 API。 |
-| [C# 后端](backend-csharp/README.zh-CN.md) | ASP.NET Core、FastEndpoints、EF Core。独立 Plan 学习切片。 |
+| [C# 后端](backend-csharp/README.zh-CN.md) | ASP.NET Core、FastEndpoints、EF Core。User、Task、PlanWorkflow。|
 | [JavaScript 前端](frontend-javascript/README.zh-CN.md) | Vue 3、Vite。现用平台界面。 |
 | [TypeScript 前端](frontend-typescript/README.zh-CN.md) | Vue 3、Vite 与严格 TypeScript。独立运行，默认代理 Python 的 8000 端口。 |
 
 宿主机开发与 Compose 入口见[部署指南](deployment/README.zh-CN.md)。在办任务见 [PW PLAN](PLAN.zh-CN.md)，操作手册见 [PW docs](docs/README.zh-CN.md)。
+
+**Python + TS**  [日常启动](docs/python-typescript-development.zh-CN.md) · [Docker 部署](deployment/python-typescript/README.zh-CN.md) · [独立打包](deployment/standalone/python-typescript/README.zh-CN.md) · [故障排查](docs/python-typescript-operations.zh-CN.md)

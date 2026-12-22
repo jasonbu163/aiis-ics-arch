@@ -6,7 +6,7 @@ using AIIS.Backend.Common.Time;
 internal sealed class MemoryAccounts : IAccountStore
 {
     private readonly Dictionary<string, Account> users = new(StringComparer.Ordinal);
-    public Account? Find(string username) => users.GetValueOrDefault(username);
+    public Task<Account?> Find(string username, CancellationToken ct) => Task.FromResult(users.GetValueOrDefault(username));
 
     internal static MemoryAccounts? Read(TextReader input)
     {
@@ -28,12 +28,12 @@ internal sealed class MemoryAccounts : IAccountStore
 internal sealed class MemoryRevocations(TimeProvider clock) : IRevocations
 {
     private readonly ConcurrentDictionary<string, DateTime> revoked = new();
-    public bool Contains(string jti)
+    public Task<bool> Contains(string jti, CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
         foreach (var item in revoked)
             if (item.Value <= now) revoked.TryRemove(item);
-        return revoked.ContainsKey(jti);
+        return Task.FromResult(revoked.ContainsKey(jti));
     }
-    public void Revoke(string jti, DateTime expiresUtc) => revoked.TryAdd(jti, expiresUtc);
+    public Task Revoke(string jti, DateTime expiresUtc, CancellationToken ct) => Task.FromResult(revoked.TryAdd(jti, expiresUtc));
 }

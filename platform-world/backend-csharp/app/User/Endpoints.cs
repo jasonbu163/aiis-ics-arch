@@ -44,13 +44,13 @@ public sealed class LoginEndpoint : EndpointWithoutRequest<ApiResponse<LoginResu
     {
         Post(Prefix + "login"); AllowAnonymous();
         Description(x => x.WithTags(Tag).WithName("login_api_v1_auth_login_post").Accepts<LoginInput>("application/json")
-            .Produces<AuthDetail>(401).Produces<InvalidRequest>(422));
+            .Produces<AuthDetail>(503).Produces<AuthDetail>(401).Produces<InvalidRequest>(422));
     }
 
     public override async Task HandleAsync(CancellationToken ct) =>
-        await Send.ResultAsync(await AuthJson.Read(HttpContext.Request, true, false, (user, password) =>
-            Task.FromResult(Resolve<AuthService>().Login(user!, password!) is { } login
-                ? Results.Ok(ApiResponse<LoginResult>.Success(login)) : AuthJson.Unauthorized()), ct));
+        await Send.ResultAsync(await AuthJson.Read(HttpContext.Request, true, false, async (user, password) =>
+            await Resolve<AuthService>().Login(user!, password!, ct) is { } login
+                ? Results.Ok(ApiResponse<LoginResult>.Success(login)) : AuthJson.Unauthorized(), ct));
 }
 
 public sealed class MeEndpoint : EndpointWithoutRequest<ApiResponse<Profile>>
@@ -58,7 +58,7 @@ public sealed class MeEndpoint : EndpointWithoutRequest<ApiResponse<Profile>>
     public override void Configure()
     {
         Get(Prefix + "me");
-        Description(x => x.WithTags(Tag).WithName("get_current_user_info_api_v1_auth_me_get").Produces<AuthDetail>(401));
+        Description(x => x.WithTags(Tag).WithName("get_current_user_info_api_v1_auth_me_get").Produces<AuthDetail>(503).Produces<AuthDetail>(401));
     }
 
     public override async Task HandleAsync(CancellationToken ct) =>
@@ -71,12 +71,12 @@ public sealed class RefreshEndpoint : EndpointWithoutRequest<ApiResponse<TokenPa
     {
         Post(Prefix + "refresh"); AllowAnonymous();
         Description(x => x.WithTags(Tag).WithName("refresh_token_api_v1_auth_refresh_post")
-            .Accepts<RefreshInput>("application/json").Produces<AuthDetail>(401).Produces<InvalidRequest>(422));
+            .Accepts<RefreshInput>("application/json").Produces<AuthDetail>(503).Produces<AuthDetail>(401).Produces<InvalidRequest>(422));
     }
 
     public override async Task HandleAsync(CancellationToken ct) =>
         await Send.ResultAsync(await AuthJson.Read(HttpContext.Request, false, false, async (raw, _) =>
-            await Resolve<AuthService>().Refresh(raw!) is { } pair ? Results.Ok(ApiResponse<TokenPair>.Success(pair)) : AuthJson.Unauthorized(), ct));
+            await Resolve<AuthService>().Refresh(raw!, ct) is { } pair ? Results.Ok(ApiResponse<TokenPair>.Success(pair)) : AuthJson.Unauthorized(), ct));
 }
 
 public sealed class LogoutEndpoint : EndpointWithoutRequest<ApiResponse<object?>>
@@ -85,13 +85,13 @@ public sealed class LogoutEndpoint : EndpointWithoutRequest<ApiResponse<object?>
     {
         Post(Prefix + "logout");
         Description(x => x.WithTags(Tag).WithName("logout_api_v1_auth_logout_post")
-            .Accepts<LogoutInput>(true, "application/json").Produces<AuthDetail>(401).Produces<InvalidRequest>(422));
+            .Accepts<LogoutInput>(true, "application/json").Produces<AuthDetail>(503).Produces<AuthDetail>(401).Produces<InvalidRequest>(422));
     }
 
     public override async Task HandleAsync(CancellationToken ct) =>
         await Send.ResultAsync(await AuthJson.Read(HttpContext.Request, false, true, async (raw, _) =>
         {
-            if (await Resolve<AuthService>().Logout(HttpContext.Features.Get<Session>()!, raw))
+            if (await Resolve<AuthService>().Logout(HttpContext.Features.Get<Session>()!, raw, ct))
                 return Results.Ok(ApiResponse<object?>.Success(null));
             HttpContext.Response.Headers.WWWAuthenticate = "Bearer";
             return AuthJson.Unauthorized();

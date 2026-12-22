@@ -20,10 +20,10 @@ public sealed class SessionTests
     private sealed class Store : IAccountStore, IRevocations
     {
         public Account? User;
-        public Account? Find(string username) => User?.Username == username ? User : null;
+        public Task<Account?> Find(string username, CancellationToken ct) => Task.FromResult(User?.Username == username ? User : null);
         private readonly HashSet<string> denied = [];
-        public bool Contains(string jti) => denied.Contains(jti);
-        public void Revoke(string jti, DateTime expiresUtc) => denied.Add(jti);
+        public Task<bool> Contains(string jti, CancellationToken ct) => Task.FromResult(denied.Contains(jti));
+        public Task Revoke(string jti, DateTime expiresUtc, CancellationToken ct) => Task.FromResult(denied.Add(jti));
     }
 
     [TestMethod]
@@ -38,13 +38,13 @@ public sealed class SessionTests
         var hash = BCrypt.Net.BCrypt.HashPassword(password, BCrypt.Net.BCrypt.GenerateSalt(10, 'b'));
         Account User(string role, bool enabled = true) => new(1, "test", "Test", role, enabled, hash);
         store.User = User("admin");
-        var pair = service.Login("test", password);
+        var pair = await service.Login("test", password);
         Assert.IsNotNull(pair);
         var handler = new JsonWebTokenHandler();
         async Task<Session?> Validate()
         {
             var result = await handler.ValidateTokenAsync(pair.AccessToken, SessionTokens.Validation(key, clock));
-            return result.IsValid ? tokens.Resolve((JsonWebToken)result.SecurityToken, "access") : null;
+            return result.IsValid ? await tokens.Resolve((JsonWebToken)result.SecurityToken, "access") : null;
         }
 
         Assert.IsNotNull(await Validate());
@@ -67,6 +67,29 @@ public sealed class SessionTests
         Assert.IsNotNull(await service.Refresh(pair.RefreshToken));
         clock.Now = clock.Now.AddDays(1);
         Assert.IsNull(await service.Refresh(pair.RefreshToken));
+    }
+
+    [TestMethod]
+    public async Task PersistentSessionsRequireBothIdentifiers()
+    {
+        var store = new Store();
+        var key = new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32));
+        var tokens = new SessionTokens(key, TimeProvider.System, store, store);
+        Account User(int id, string uid) => new(id, "sample", "sample", "operator", true, "", identity: uid);
+        var identity = Guid.NewGuid().ToString();
+        var pair = tokens.Issue(store.User = User(1, identity));
+        Assert.IsNotNull(await tokens.RefreshSession(pair.RefreshToken, default));
+        foreach (var invalid in new[] { User(-1, identity), User(0, identity), User(1, ""), User(1, "invalid"),
+            User(1, Guid.Empty.ToString()) })
+        {
+            store.User = invalid;
+            Assert.ThrowsExactly<InvalidOperationException>(() => tokens.Issue(invalid));
+            Assert.IsNull(await tokens.RefreshSession(pair.RefreshToken, default));
+        }
+        store.User = User(2, identity);
+        Assert.IsNull(await tokens.RefreshSession(pair.RefreshToken, default));
+        store.User = User(1, Guid.NewGuid().ToString());
+        Assert.IsNull(await tokens.RefreshSession(pair.RefreshToken, default));
     }
 
     [TestMethod]

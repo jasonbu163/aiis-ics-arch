@@ -9,7 +9,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace AIIS.Backend.Tests.Contracts;
 
 [TestClass]
-public sealed class HttpTests
+public sealed partial class HttpTests
 {
     [TestMethod]
     public async Task EnabledRoutesAndStrictFailuresDoNotNeedDatabase()
@@ -98,34 +98,6 @@ public sealed class HttpTests
     }
 
     [TestMethod]
-    public async Task DisabledModuleHasNoRoutesOrOpenApi()
-    {
-        // 模块采用需要进程重启；FastEndpoints 同进程多宿主复用注册缓存，故验证真实新进程。
-        var info = ApiProcess(out string url);
-        info.Environment["Database__ConnectionString"] = "Server=127.0.0.1;Port=13388;Database=arch_be008_plan;User ID=arch_be008_app;Password=test-only-placeholder";
-        info.Environment["Modules__Plan__Enabled"] = "false";
-        using var process = System.Diagnostics.Process.Start(info)!;
-        var stdout = process.StandardOutput.ReadToEndAsync(); var stderr = process.StandardError.ReadToEndAsync();
-        try
-        {
-            using var client = new HttpClient { BaseAddress = new Uri(url) };
-            for (int i=0;;i++)
-            {
-                try { Assert.AreEqual(200,(int)(await client.GetAsync("/health")).StatusCode); break; }
-                catch (HttpRequestException) when (i < 50 && !process.HasExited) { await Task.Delay(100); }
-            }
-            Assert.AreEqual(404, (int)(await client.GetAsync("/api/v1/plans")).StatusCode);
-            Assert.AreEqual(404, (int)(await client.PostAsync("/api/v1/plans", new StringContent("{}", Encoding.UTF8, "application/json"))).StatusCode);
-            Assert.AreEqual(404, (int)(await client.GetAsync("/api/v1/plans/1")).StatusCode);
-            Assert.IsFalse((await client.GetStringAsync("/openapi/v1.json")).Contains("/api/v1/plans", StringComparison.Ordinal));
-        }
-        finally
-        {
-            if (!process.HasExited) { using var stop = System.Diagnostics.Process.Start("/bin/kill", "-TERM " + process.Id); await stop!.WaitForExitAsync(); if (!process.WaitForExit(5000)) { process.Kill(true); await process.WaitForExitAsync(); } }
-            await stdout; await stderr;
-        }
-    }
-    [TestMethod]
     public void ModuleMetadataRejectsInvalidComposition()
     {
         var one = new ModuleDefinition("one", true, [], ["GET /one"], [], typeof(object), typeof(object));
@@ -149,7 +121,7 @@ public sealed class HttpTests
         Assert.AreEqual(1, process.ExitCode);
         Assert.AreEqual("", await stderr);
         string line = (await stdout).Trim();
-        Assert.Contains("database_configuration_invalid", line);
+        Assert.Contains("user_required", line);
         Assert.Contains(environment, line);
         Assert.DoesNotContain("Password", line);
         Assert.DoesNotContain("leak-marker", line);

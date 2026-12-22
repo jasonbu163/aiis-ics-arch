@@ -3,14 +3,17 @@
 
 Chinese version: [中文](README.zh-CN.md)
 
-[Standalone delivery](#standalone-delivery)
+[Python + TS](#python-and-typescript) · [TS standalone delivery](standalone/python-typescript/README.md) · [Site requirements](#standalone-delivery)
 
-PW deploys the FastAPI backend from `backend-python` and the Vue 3/Vite frontend from `frontend-javascript`. Choose the Compose entry for your work.
+The Python backend supports the [TypeScript frontend](#python-and-typescript) and the existing JavaScript frontend. Their development stacks use different database entrypoints.
 
 | Entry | Runtime environment files | Services |
 | --- | --- | --- |
+| `python-typescript/docker-compose.dev.yml` | `../backend-python/.env`, `../frontend-typescript/.env.docker.dev` | Python and TS with hot reload and the host development database. |
+| `python-typescript/docker-compose.prod.yml` | `../backend-python/.env.docker.prod` | Python and Nginx with prebuilt TS dist and a separate production or external MySQL instance. |
 | `python-javascript/docker-compose.dev.yml` | `../backend-python/.env.docker.dev`, `../frontend-javascript/.env.docker.dev` | Python backend and JavaScript frontend with hot reload, plus MySQL. |
 | `docker-compose.database-only.yml` | `../backend-python/.env` | MySQL only, with the independent volume `aiis-ics-arch-database-only_mysql_data`. |
+| `docker-compose.database-only.yml` + `docker-compose.database-only.prod.yml` | `--env-file ../backend-python/.env.docker.prod` | Independent production MySQL with volume `aiis-ics-arch-database-only-prod_mysql_data`. |
 | `python-javascript/docker-compose.prod.yml` | `../backend-python/.env.docker.prod` | Python backend and Nginx. Nginx serves the prebuilt JavaScript frontend `dist`, and the backend connects to a separate MySQL instance. |
 
 Docker builds, lifecycle operations and database writes require separately approved runtime scope.
@@ -20,11 +23,35 @@ Docker builds, lifecycle operations and database writes require separately appro
 | Combination | Support status | Compose entry |
 | --- | --- | --- |
 | `python-javascript` | Current | [dev](python-javascript/docker-compose.dev.yml), [prod](python-javascript/docker-compose.prod.yml) |
-| `python-typescript` | Planned | — |
+| `python-typescript` | [Local Docker checks](#python-and-typescript) | [dev](python-typescript/docker-compose.dev.yml), [prod](python-typescript/docker-compose.prod.yml), [standalone](standalone/python-typescript/compose.yml) |
 | `csharp-javascript` | Planned | — |
 | `csharp-typescript` | Planned | — |
 
-Create directories for the planned combinations when their configurations are available.
+## Python and TypeScript
+
+Use host source for daily development. Choose one workflow below before running commands. Clients using the same Python service share business data. Browser sessions remain separate per origin.
+
+### Host source and shared development database
+
+[First setup, daily startup and existing database upgrades](../docs/python-typescript-development.md). Browser `5191` → Python `8000` → development MySQL `3307`. Reuse a ready database.
+
+### Docker development
+
+[Python + TS hot reload](python-typescript/README.md#docker-development) starts only the application services and uses the development database published by the host. Its default ports 5191 and 8000 overlap with host development. Skip the separate MySQL and shutdown steps for the JS stack below.
+
+### Production and standalone delivery
+
+| Available environment | Guide | Default entry |
+| --- | --- | --- |
+| Deployment host with source | [Build, separate production database and initialization](python-typescript/README.md#production) | Web 80 and API 8000 |
+| Delivery folder outside the checkout | [Package, transfer and start offline](standalone/python-typescript/README.md) | Only Web at `127.0.0.1:18080` |
+| Running installation | [Routine checks, troubleshooting and rollback](../docs/python-typescript-operations.md) | Actual published ports |
+
+Python + TS Docker development, production and standalone packages have had isolated local startup checks. Verify the selected release, target host, native Nginx, IIS and site recovery separately.
+
+## Python + JavaScript compatibility
+
+The commands, container names and manual test order below apply to the existing Python + JS combination. Use the guides above for TS.
 
 ## Command working directory
 
@@ -44,11 +71,13 @@ For AW checks, see [Field Flow Studio](../../automation-world/field-flow-studio/
 
 ## Optional facts/business integrations
 
-The general application/database startup below does not enable new anonymous integrations. [PLC facts v1](../../contracts/published/http-api/plc-facts-v1/README.md) and [business integration v1](../../contracts/published/http-api/business-integration-v1/README.md) passed bounded isolated MySQL verification, while Owner acceptance and actual target adoption remain pending. Keep their default-off/empty-scope/unadopted state unless a separate operation is approved. A normal schema upgrade alone is not facts-source or business-time adoption and does not migrate real historical timestamps.
+Standard startup leaves field integrations disabled. Follow the [v2 and v3 acquisition guide](../../docs/acquisition-data-guide.md) for current deployments. The v1 material covers historical versions. Verify target identity, registration, permissions and consumption state separately after schema preparation. Leave unused integrations disabled.
 
 Use the owning [facts maintenance](../backend-python/scripts/plc_facts_maintenance/README.md) and [business-time adoption](../backend-python/scripts/business_time_adoption/README.md) guides and exact task-approved target evidence for any future operation. DAA upload and SMA delivery are not connected by this startup guide. This section adds navigation and boundaries only; it authorizes no additional command or database action.
 
 ## Manual test order
+
+For Python + TS use the [host procedure](../docs/python-typescript-development.md) or [container guide](python-typescript/README.md). The following switch between Python + JS stacks assumes disposable, dedicated test projects. Keep shared databases and live services running. Choose separate test ports when they overlap.
 
 For `uv run run.py` + `pnpm dev` with database-only, follow [host-source development](#host-source-development-with-database-only). Use the [existing MySQL restart procedure](#restart-an-existing-mysql-database) to reuse an initialized database.
 
@@ -287,7 +316,7 @@ Keep real env, logs, dist and runtime ignored. Stop prod with `docker compose -f
 
 ## Standalone delivery
 
-These templates cover prebuilt packages outside the repository. Only static checks are in scope. Obtain separate approval before building, loading images, starting services, modifying a host or database, or switching traffic.
+Use the [Python + TS packaging and offline guide](standalone/python-typescript/README.md) for TS files. The build and assembly examples below use Python + JS. Native proxies, manifests, logs and recovery apply to both combinations. Native templates have had static checks. Verify each target separately. Obtain approval before building, importing images, starting or stopping services, modifying a host or database, or switching traffic.
 
 | Host | Web | Python FastAPI |
 | --- | --- | --- |

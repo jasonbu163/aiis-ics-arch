@@ -23,7 +23,7 @@ The backend uses controlled package-aware discovery instead of unrestricted dire
 - A package without `manifest.py` is skipped and contributes no routes or models; malformed manifests and internal manifest imports fail visibly.
 - [router.py](router.py) keeps router creation and route aggregation centralized.
 - Enabled manifests provide ordinary routers. Disabled manifests do not provide them, but their declared model package is still imported for SQLAlchemy metadata and migration inspection.
-- Alembic and explicit schema-maintenance actions remain the only schema-change paths; model import does not execute DDL or migrations.
+- Model imports run no DDL or migrations. Changes to shared MySQL tables require an explicitly approved Python Alembic revision. EF Core maps existing tables only. [Schema maintenance](../README.md) for missing tables cannot replace shared database migrations.
 
 Security and field-runtime boundaries stay explicit:
 
