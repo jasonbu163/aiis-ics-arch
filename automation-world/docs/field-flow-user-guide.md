@@ -2,6 +2,10 @@
 
 [中文](field-flow-user-guide.zh-CN.md)
 
+Development guides · [FFS](../field-flow-studio/DEVELOPMENT_GUIDE.md) · [Rust](../field-flow-rust/DEVELOPMENT_GUIDE.md) · [Python](../field-flow-python/DEVELOPMENT_GUIDE.md) · [C#](../field-flow-csharp/DEVELOPMENT_GUIDE.md) · [C++](../field-flow-cpp/DEVELOPMENT_GUIDE.md)
+
+Compare fields before moving graphs between projects. FFS exposes the integer HTTP status code `status`. The Rust read-only JSON graph expects a boolean `ready`. Sharing the `aiis.flow` v1 label does not establish import or execution compatibility.
+
 Use [Field Flow Studio](../field-flow-studio/README.md) to edit workflows and test individual nodes. See the [Rust](../field-flow-rust/README.md), [Python](../field-flow-python/README.md), and [C#](../field-flow-csharp/README.md) project guides for runtime instructions. [C++](../field-flow-cpp/README.md) is planned. The sections below compare Python and Rust in practice.
 
 Python is for learning, practice and rapid prototypes; this task does not package it. Rust is the main direction for future long-running deployment runtimes. Future production flows are not required to be implemented in both languages. Existing Python code, functionality, tests and FF-001 evidence are preserved. Neither language choice nor this guide establishes production readiness.

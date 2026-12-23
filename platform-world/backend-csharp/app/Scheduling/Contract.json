@@ -1,0 +1,4685 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Scheduling",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/scheduling/calendar": {
+      "get": {
+        "summary": "查询完整月历",
+        "description": "Requires a platform session and scheduling.read, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "calendar_api_v1_scheduling_calendar_get",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_list_CalendarDay__"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Calendar Api V1 Scheduling Calendar Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.read"
+      }
+    },
+    "/api/v1/scheduling/records": {
+      "get": {
+        "summary": "分页查询排班",
+        "description": "Requires a platform session and scheduling.read, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "records_api_v1_scheduling_records_get",
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Startdate"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enddate"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_PrivatePage_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Records Api V1 Scheduling Records Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.read"
+      },
+      "post": {
+        "summary": "手动新增排班",
+        "description": "Requires a platform session and scheduling.write, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "create_api_v1_scheduling_records_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_CreateRecord"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_Created_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Create Api V1 Scheduling Records Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.write"
+      }
+    },
+    "/api/v1/scheduling/records/{id}": {
+      "get": {
+        "summary": "排班详情",
+        "description": "Requires a platform session and scheduling.read, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "record_api_v1_scheduling_records__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_RecordOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Record Api V1 Scheduling Records  Id  Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.read"
+      }
+    },
+    "/api/v1/scheduling/records/{id}/fields": {
+      "patch": {
+        "summary": "合并可编辑的整单与班次字段",
+        "description": "Requires a platform session and scheduling.write, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "patch_api_v1_scheduling_records__id__fields_patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_PatchRecord"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_RecordOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Patch Api V1 Scheduling Records  Id  Fields Patch"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.write"
+      }
+    },
+    "/api/v1/scheduling/effective-config": {
+      "get": {
+        "summary": "查询指定上海业务日的配置",
+        "description": "Requires a platform session and scheduling.read, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "effective_api_v1_scheduling_effective_config_get",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_EffectiveConfig_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Effective Api V1 Scheduling Effective Config Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.read"
+      }
+    },
+    "/api/v1/scheduling/versions": {
+      "get": {
+        "summary": "排班版次列表",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "versions_api_v1_scheduling_versions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_list_VersionOut__"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Versions Api V1 Scheduling Versions Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      },
+      "post": {
+        "summary": "新增草稿版次",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "new_version_api_v1_scheduling_versions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_VersionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_VersionOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response New Version Api V1 Scheduling Versions Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/versions/{id}": {
+      "get": {
+        "summary": "排班版次详情",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "version_api_v1_scheduling_versions__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_VersionOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Version Api V1 Scheduling Versions  Id  Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      },
+      "put": {
+        "summary": "编辑草稿版次",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "save_version_api_v1_scheduling_versions__id__put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_VersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_VersionOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Save Version Api V1 Scheduling Versions  Id  Put"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/versions/{id}/copy": {
+      "post": {
+        "summary": "复制为新草稿",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "copy_version_api_v1_scheduling_versions__id__copy_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_VersionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_VersionOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Copy Version Api V1 Scheduling Versions  Id  Copy Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/versions/{id}/activate": {
+      "post": {
+        "summary": "发布指定业务日生效的版次",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "activate_api_v1_scheduling_versions__id__activate_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_ActivateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_VersionOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Activate Api V1 Scheduling Versions  Id  Activate Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/versions/{id}/disable": {
+      "post": {
+        "summary": "停用当前版次或取消待生效版次",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "disable_api_v1_scheduling_versions__id__disable_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_DisableInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_VersionOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Disable Api V1 Scheduling Versions  Id  Disable Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/versions/{id}/shifts": {
+      "get": {
+        "summary": "版次班次配置",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "shifts_api_v1_scheduling_versions__id__shifts_get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_list_ShiftOut__"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Shifts Api V1 Scheduling Versions  Id  Shifts Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      },
+      "post": {
+        "summary": "新增草稿班次",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "add_shift_api_v1_scheduling_versions__id__shifts_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_ShiftInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_ShiftOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Add Shift Api V1 Scheduling Versions  Id  Shifts Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/shifts/{id}": {
+      "put": {
+        "summary": "编辑草稿班次",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "save_shift_api_v1_scheduling_shifts__id__put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_ShiftInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_ShiftOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Save Shift Api V1 Scheduling Shifts  Id  Put"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/shifts/{id}/enabled": {
+      "patch": {
+        "summary": "启用或停用草稿内班次",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "toggle_shift_api_v1_scheduling_shifts__id__enabled_patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_EnabledInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_ShiftOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Toggle Shift Api V1 Scheduling Shifts  Id  Enabled Patch"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/teams": {
+      "get": {
+        "summary": "平台班组列表",
+        "description": "Requires a platform session and scheduling.read, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "teams_api_v1_scheduling_teams_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_list_TeamOut__"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Teams Api V1 Scheduling Teams Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.read"
+      },
+      "post": {
+        "summary": "新增班组",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "add_team_api_v1_scheduling_teams_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_TeamInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_TeamOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Add Team Api V1 Scheduling Teams Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/teams/{id}": {
+      "get": {
+        "summary": "班组详情",
+        "description": "Requires a platform session and scheduling.read, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "team_api_v1_scheduling_teams__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_TeamOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Team Api V1 Scheduling Teams  Id  Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.read"
+      },
+      "put": {
+        "summary": "编辑班组",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "save_team_api_v1_scheduling_teams__id__put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_TeamInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_TeamOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Save Team Api V1 Scheduling Teams  Id  Put"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/teams/{id}/status": {
+      "patch": {
+        "summary": "启用或停用班组",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "toggle_team_api_v1_scheduling_teams__id__status_patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_TeamStatusInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_TeamOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Toggle Team Api V1 Scheduling Teams  Id  Status Patch"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/fields": {
+      "get": {
+        "summary": "自定义字段定义（含已停用）",
+        "description": "Requires a platform session and scheduling.read, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "fields_api_v1_scheduling_fields_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_list_FieldOut__"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Fields Api V1 Scheduling Fields Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.read"
+      },
+      "post": {
+        "summary": "新增字段",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "add_field_api_v1_scheduling_fields_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_FieldInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_FieldOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Add Field Api V1 Scheduling Fields Post"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/fields/{id}": {
+      "put": {
+        "summary": "编辑字段",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "save_field_api_v1_scheduling_fields__id__put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_FieldInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_FieldOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Save Field Api V1 Scheduling Fields  Id  Put"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/scheduling/fields/{id}/enabled": {
+      "patch": {
+        "summary": "启用或停用字段",
+        "description": "Requires a platform session and scheduling.config, or a platform administrator. Domain failures use the platform HTTP 200 error envelope; inspect code and errorCode.",
+        "operationId": "toggle_field_api_v1_scheduling_fields__id__enabled_patch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_EnabledInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_Envelope_FieldOut_"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_DomainFailure"
+                    }
+                  ],
+                  "title": "Response Toggle Field Api V1 Scheduling Fields  Id  Enabled Patch"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Required permission is absent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_AuthFailure"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-scheduling-permission": "scheduling.config"
+      }
+    },
+    "/api/v1/integration/scheduling/records": {
+      "post": {
+        "summary": "推送排班并按来源及外部编号幂等",
+        "description": "No caller credentials are required. Scheduling must be adopted.",
+        "operationId": "push_api_v1_integration_scheduling_records_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Scheduling_PushRecord"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_Envelope_Created_"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scheduling has not been adopted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_SchedulingNotAdopted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation (detail array) or Scheduling domain validation (scheduling.invalid).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_RequestValidationFailure"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_InvalidSchedulingInput"
+                    }
+                  ],
+                  "title": "Response 422 Push Api V1 Integration Scheduling Records Post"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "External reference replay conflicted, no version was effective, the version was stale, or the new record conflicted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_SchedulingConflict"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "按上海业务日期分页查询",
+        "description": "No caller credentials are required. Scheduling must be adopted.",
+        "operationId": "public_records_api_v1_integration_scheduling_records_get",
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Startdate"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enddate"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_Envelope_Page_PublicRecord__"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scheduling has not been adopted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_SchedulingNotAdopted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation (detail array) or Scheduling domain validation (scheduling.invalid).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Scheduling_RequestValidationFailure"
+                    },
+                    {
+                      "$ref": "#/components/schemas/Scheduling_InvalidSchedulingInput"
+                    }
+                  ],
+                  "title": "Response 422 Public Records Api V1 Integration Scheduling Records Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/scheduling/records/{id}": {
+      "get": {
+        "summary": "查询排班与班次快照",
+        "description": "No caller credentials are required. Scheduling must be adopted.",
+        "operationId": "public_record_api_v1_integration_scheduling_records__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_Envelope_PublicRecord_"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scheduling has not been adopted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_SchedulingNotAdopted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed (detail array).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_RequestValidationFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Record not found (scheduling.not_found).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_SchedulingNotFound"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/scheduling/effective-config": {
+      "get": {
+        "summary": "查询业务日的班次与可写字段",
+        "description": "No caller credentials are required. Scheduling must be adopted.",
+        "operationId": "public_effective_api_v1_integration_scheduling_effective_config_get",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_Envelope_EffectiveConfig_"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scheduling has not been adopted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_SchedulingNotAdopted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed (detail array).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_RequestValidationFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/scheduling/teams": {
+      "get": {
+        "summary": "查询可用班组（不含联系方式）",
+        "description": "No caller credentials are required. Scheduling must be adopted.",
+        "operationId": "public_teams_api_v1_integration_scheduling_teams_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_Envelope_list_PublicTeam__"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scheduling has not been adopted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_SchedulingNotAdopted"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/scheduling/current-shift": {
+      "get": {
+        "summary": "查询指定时点的全部匹配班次（含跨日）",
+        "description": "No caller credentials are required. Scheduling must be adopted.",
+        "operationId": "current_shift_api_v1_integration_scheduling_current_shift_get",
+        "parameters": [
+          {
+            "name": "at",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+              "title": "At"
+            },
+            "description": "RFC 3339 instant with an explicit offset. Matches use start <= at < end."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_Envelope_Matches_"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Scheduling has not been adopted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_SchedulingNotAdopted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Request validation failed (detail array).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Scheduling_RequestValidationFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Scheduling_Envelope_list_CalendarDay__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_CalendarDay"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[list[CalendarDay]]"
+      },
+      "Scheduling_CalendarDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Business date in Asia/Shanghai (YYYY-MM-DD)."
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_RecordOut"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "records"
+        ],
+        "title": "CalendarDay"
+      },
+      "Scheduling_RecordOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Asia/Shanghai date on which the scheduled shift starts."
+          },
+          "versionId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versionid"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "externalRef": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalref"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "items": {
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "shifts": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_ShiftSnapshot"
+            },
+            "type": "array",
+            "title": "Shifts"
+          },
+          "legacyShiftId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legacyshiftid"
+          },
+          "createdAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "versionId",
+          "source",
+          "externalRef",
+          "remark",
+          "items",
+          "shifts",
+          "legacyShiftId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "RecordOut"
+      },
+      "Scheduling_ShiftSnapshot": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "shiftCode": {
+            "type": "string",
+            "title": "Shiftcode"
+          },
+          "shiftName": {
+            "type": "string",
+            "title": "Shiftname"
+          },
+          "teamId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teamid"
+          },
+          "teamName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teamname"
+          },
+          "leader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader"
+          },
+          "members": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Members"
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startsat",
+            "description": "Recorded start timestamp in Asia/Shanghai with offset +08:00. Null for unverified legacy times.",
+            "examples": [
+              "2026-12-14T20:00:00+08:00"
+            ]
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endsat",
+            "description": "Recorded end timestamp in Asia/Shanghai with offset +08:00. Null for unverified legacy times.",
+            "examples": [
+              "2026-12-15T08:00:00+08:00"
+            ]
+          },
+          "items": {
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shiftCode",
+          "shiftName",
+          "teamId",
+          "teamName",
+          "leader",
+          "members",
+          "startsAt",
+          "endsAt",
+          "items"
+        ],
+        "title": "ShiftSnapshot"
+      },
+      "Scheduling_DomainFailure": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "errorCode": {
+            "$ref": "#/components/schemas/Scheduling_SchedulingError"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "errorCode",
+          "data"
+        ],
+        "title": "DomainFailure"
+      },
+      "Scheduling_SchedulingError": {
+        "type": "string",
+        "enum": [
+          "scheduling.not_found",
+          "scheduling.conflict",
+          "scheduling.invalid",
+          "scheduling.no_version",
+          "scheduling.stale_version",
+          "scheduling.frozen_version",
+          "scheduling.replay_conflict",
+          "scheduling.not_adopted"
+        ],
+        "title": "SchedulingError"
+      },
+      "Scheduling_AuthFailure": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "AuthFailure"
+      },
+      "Scheduling_HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Scheduling_ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Scheduling_Envelope_PrivatePage_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_PrivatePage"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[PrivatePage]"
+      },
+      "Scheduling_PrivatePage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_RecordOut"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "canWrite": {
+            "type": "boolean",
+            "title": "Canwrite"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize",
+          "canWrite",
+          "sources"
+        ],
+        "title": "PrivatePage"
+      },
+      "Scheduling_CreateRecord": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Business date in Asia/Shanghai (YYYY-MM-DD)."
+          },
+          "versionId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versionid"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "items": {
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "maxProperties": 256,
+            "title": "Items"
+          },
+          "shifts": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_CreateShift"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Shifts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date",
+          "shifts"
+        ],
+        "title": "CreateRecord"
+      },
+      "Scheduling_CreateShift": {
+        "properties": {
+          "shiftCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,49}$",
+            "title": "Shiftcode"
+          },
+          "teamId": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Teamid"
+          },
+          "items": {
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "maxProperties": 256,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shiftCode",
+          "teamId"
+        ],
+        "title": "CreateShift"
+      },
+      "Scheduling_Envelope_Created_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_app__scheduling__schemas__records__Created"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[Created]"
+      },
+      "Scheduling_app__scheduling__schemas__records__Created": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Asia/Shanghai date on which the scheduled shift starts."
+          },
+          "versionId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versionid"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "externalRef": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalref"
+          },
+          "shiftCount": {
+            "type": "integer",
+            "title": "Shiftcount"
+          },
+          "created": {
+            "type": "boolean",
+            "title": "Created"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "versionId",
+          "source",
+          "externalRef",
+          "shiftCount",
+          "created"
+        ],
+        "title": "Created"
+      },
+      "Scheduling_Envelope_RecordOut_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_RecordOut"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[RecordOut]"
+      },
+      "Scheduling_PatchRecord": {
+        "properties": {
+          "items": {
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "maxProperties": 256,
+            "title": "Items"
+          },
+          "shifts": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_PatchShift"
+            },
+            "type": "array",
+            "title": "Shifts"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PatchRecord"
+      },
+      "Scheduling_PatchShift": {
+        "properties": {
+          "shiftCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,49}$",
+            "title": "Shiftcode"
+          },
+          "items": {
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "maxProperties": 256,
+            "title": "Items"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shiftCode"
+        ],
+        "title": "PatchShift"
+      },
+      "Scheduling_Envelope_EffectiveConfig_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_EffectiveConfig"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[EffectiveConfig]"
+      },
+      "Scheduling_EffectiveConfig": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Business date in Asia/Shanghai (YYYY-MM-DD)."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scheduling_VersionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shifts": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_ShiftOut"
+            },
+            "type": "array",
+            "title": "Shifts"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_FieldOut"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "version",
+          "shifts",
+          "fields"
+        ],
+        "title": "EffectiveConfig"
+      },
+      "Scheduling_VersionOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "versionCode": {
+            "type": "string",
+            "title": "Versioncode"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "effectiveFrom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effectivefrom"
+          },
+          "disabledFrom": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disabledfrom"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "pending",
+              "current",
+              "disabling",
+              "history",
+              "disabled"
+            ],
+            "title": "Status"
+          },
+          "enabledShifts": {
+            "type": "integer",
+            "title": "Enabledshifts"
+          },
+          "totalShifts": {
+            "type": "integer",
+            "title": "Totalshifts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "versionCode",
+          "name",
+          "remark",
+          "effectiveFrom",
+          "disabledFrom",
+          "status",
+          "enabledShifts",
+          "totalShifts"
+        ],
+        "title": "VersionOut"
+      },
+      "Scheduling_ShiftOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "shiftCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,49}$",
+            "title": "Shiftcode"
+          },
+          "shiftName": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Shiftname"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time",
+            "title": "Starttime",
+            "description": "Asia/Shanghai local clock without an offset.",
+            "examples": [
+              "08:00:00"
+            ]
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time",
+            "title": "Endtime",
+            "description": "Asia/Shanghai local clock without an offset. See endDayOffset.",
+            "examples": [
+              "20:00:00"
+            ]
+          },
+          "endDayOffset": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Enddayoffset",
+            "description": "0 for the start date, 1 for the next Shanghai business date.",
+            "default": 0
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Sortorder",
+            "default": 0
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "versionId": {
+            "type": "integer",
+            "title": "Versionid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shiftCode",
+          "shiftName",
+          "startTime",
+          "endTime",
+          "id",
+          "versionId"
+        ],
+        "title": "ShiftOut"
+      },
+      "Scheduling_FieldOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "fieldKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+            "title": "Fieldkey"
+          },
+          "labelZh": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "valueType": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number"
+            ],
+            "title": "Valuetype",
+            "default": "string"
+          },
+          "valueScope": {
+            "type": "string",
+            "enum": [
+              "record",
+              "shift"
+            ],
+            "title": "Valuescope"
+          },
+          "multiline": {
+            "type": "boolean",
+            "title": "Multiline",
+            "default": false
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          },
+          "showInList": {
+            "type": "boolean",
+            "title": "Showinlist",
+            "default": false
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Sortorder",
+            "default": 0
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fieldKey",
+          "labelZh",
+          "labelEn",
+          "valueScope",
+          "id"
+        ],
+        "title": "FieldOut"
+      },
+      "Scheduling_Envelope_list_VersionOut__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_VersionOut"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[list[VersionOut]]"
+      },
+      "Scheduling_VersionInput": {
+        "properties": {
+          "versionCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,49}$",
+            "title": "Versioncode"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "versionCode",
+          "name"
+        ],
+        "title": "VersionInput"
+      },
+      "Scheduling_Envelope_VersionOut_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_VersionOut"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[VersionOut]"
+      },
+      "Scheduling_ActivateInput": {
+        "properties": {
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "title": "Effectivefrom"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "effectiveFrom"
+        ],
+        "title": "ActivateInput"
+      },
+      "Scheduling_DisableInput": {
+        "properties": {
+          "disabledFrom": {
+            "type": "string",
+            "format": "date",
+            "title": "Disabledfrom"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disabledFrom"
+        ],
+        "title": "DisableInput"
+      },
+      "Scheduling_Envelope_list_ShiftOut__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_ShiftOut"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[list[ShiftOut]]"
+      },
+      "Scheduling_ShiftInput": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "shiftCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_.-]{0,49}$",
+            "title": "Shiftcode"
+          },
+          "shiftName": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Shiftname"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "time",
+            "title": "Starttime",
+            "description": "Asia/Shanghai local clock without an offset.",
+            "examples": [
+              "08:00:00"
+            ]
+          },
+          "endTime": {
+            "type": "string",
+            "format": "time",
+            "title": "Endtime",
+            "description": "Asia/Shanghai local clock without an offset. See endDayOffset.",
+            "examples": [
+              "20:00:00"
+            ]
+          },
+          "endDayOffset": {
+            "type": "integer",
+            "enum": [
+              0,
+              1
+            ],
+            "title": "Enddayoffset",
+            "description": "0 for the start date, 1 for the next Shanghai business date.",
+            "default": 0
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Sortorder",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "shiftCode",
+          "shiftName",
+          "startTime",
+          "endTime"
+        ],
+        "title": "ShiftInput"
+      },
+      "Scheduling_Envelope_ShiftOut_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_ShiftOut"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[ShiftOut]"
+      },
+      "Scheduling_EnabledInput": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "EnabledInput"
+      },
+      "Scheduling_Envelope_list_TeamOut__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_TeamOut"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[list[TeamOut]]"
+      },
+      "Scheduling_TeamOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "teamName": {
+            "type": "string",
+            "title": "Teamname"
+          },
+          "leader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader"
+          },
+          "members": {
+            "type": "integer",
+            "title": "Members"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "title": "Status"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "teamName",
+          "leader",
+          "members",
+          "status",
+          "phone"
+        ],
+        "title": "TeamOut"
+      },
+      "Scheduling_TeamInput": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "title": "Status"
+          },
+          "teamName": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Teamname"
+          },
+          "leader": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader"
+          },
+          "members": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Members",
+            "default": 0
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status",
+          "teamName"
+        ],
+        "title": "TeamInput"
+      },
+      "Scheduling_Envelope_TeamOut_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_TeamOut"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[TeamOut]"
+      },
+      "Scheduling_TeamStatusInput": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "TeamStatusInput"
+      },
+      "Scheduling_Envelope_list_FieldOut__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_FieldOut"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[list[FieldOut]]"
+      },
+      "Scheduling_FieldInput": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "fieldKey": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$",
+            "title": "Fieldkey"
+          },
+          "labelZh": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "valueType": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number"
+            ],
+            "title": "Valuetype",
+            "default": "string"
+          },
+          "valueScope": {
+            "type": "string",
+            "enum": [
+              "record",
+              "shift"
+            ],
+            "title": "Valuescope"
+          },
+          "multiline": {
+            "type": "boolean",
+            "title": "Multiline",
+            "default": false
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          },
+          "showInList": {
+            "type": "boolean",
+            "title": "Showinlist",
+            "default": false
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 2147483647.0,
+            "minimum": 0.0,
+            "title": "Sortorder",
+            "default": 0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fieldKey",
+          "labelZh",
+          "labelEn",
+          "valueScope"
+        ],
+        "title": "FieldInput"
+      },
+      "Scheduling_Envelope_FieldOut_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_FieldOut"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[FieldOut]"
+      },
+      "Scheduling_PushRecord": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Business date in Asia/Shanghai (YYYY-MM-DD)."
+          },
+          "versionId": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versionid"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "items": {
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "maxProperties": 256,
+            "title": "Items"
+          },
+          "shifts": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_CreateShift"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Shifts"
+          },
+          "externalRef": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Externalref"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "date",
+          "shifts",
+          "externalRef"
+        ],
+        "title": "PushRecord",
+        "examples": [
+          {
+            "date": "2026-12-03",
+            "externalRef": "fixture-20261203-1",
+            "items": {
+              "plannedChecks": 8
+            },
+            "shifts": [
+              {
+                "items": {
+                  "workContent": "Inspect the feeder."
+                },
+                "shiftCode": "day",
+                "teamId": 2
+              },
+              {
+                "items": {
+                  "workContent": "Review cooling circuit."
+                },
+                "shiftCode": "night",
+                "teamId": 4
+              }
+            ],
+            "versionId": 1
+          }
+        ]
+      },
+      "Scheduling_SchedulingNotAdopted": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "enum": [503],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "errorCode": {
+            "type": "string",
+            "const": "scheduling.not_adopted",
+            "title": "Errorcode"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "errorCode",
+          "data"
+        ],
+        "title": "SchedulingNotAdopted"
+      },
+      "Scheduling_RequestValidationFailure": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_RequestIssue"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "RequestValidationFailure"
+      },
+      "Scheduling_RequestIssue": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Loc"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Msg"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ctx"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "RequestIssue"
+      },
+      "Scheduling_InvalidSchedulingInput": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "enum": [422],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "errorCode": {
+            "type": "string",
+            "const": "scheduling.invalid",
+            "title": "Errorcode"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "errorCode",
+          "data"
+        ],
+        "title": "InvalidSchedulingInput"
+      },
+      "Scheduling_SchedulingConflict": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "enum": [409],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "errorCode": {
+            "type": "string",
+            "enum": [
+              "scheduling.conflict",
+              "scheduling.no_version",
+              "scheduling.stale_version",
+              "scheduling.replay_conflict"
+            ],
+            "title": "Errorcode"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "errorCode",
+          "data"
+        ],
+        "title": "SchedulingConflict"
+      },
+      "Scheduling_Envelope_Page_PublicRecord__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_Page_PublicRecord_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[Page[PublicRecord]]"
+      },
+      "Scheduling_Page_PublicRecord_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_PublicRecord"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "title": "Page[PublicRecord]"
+      },
+      "Scheduling_PublicRecord": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "Asia/Shanghai date on which the scheduled shift starts."
+          },
+          "versionId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versionid"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "externalRef": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Externalref"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "items": {
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "shifts": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_ShiftSnapshot"
+            },
+            "type": "array",
+            "title": "Shifts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "versionId",
+          "source",
+          "externalRef",
+          "remark",
+          "items",
+          "shifts"
+        ],
+        "title": "PublicRecord"
+      },
+      "Scheduling_Envelope_PublicRecord_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_PublicRecord"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[PublicRecord]"
+      },
+      "Scheduling_SchedulingNotFound": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "enum": [404],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "errorCode": {
+            "type": "string",
+            "const": "scheduling.not_found",
+            "title": "Errorcode"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "errorCode",
+          "data"
+        ],
+        "title": "SchedulingNotFound"
+      },
+      "Scheduling_Envelope_list_PublicTeam__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_PublicTeam"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[list[PublicTeam]]"
+      },
+      "Scheduling_PublicTeam": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "teamName": {
+            "type": "string",
+            "title": "Teamname"
+          },
+          "leader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader"
+          },
+          "members": {
+            "type": "integer",
+            "title": "Members"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "teamName",
+          "leader",
+          "members",
+          "status"
+        ],
+        "title": "PublicTeam"
+      },
+      "Scheduling_Envelope_Matches_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Scheduling_Matches"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "Envelope[Matches]"
+      },
+      "Scheduling_Matches": {
+        "properties": {
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/Scheduling_Match"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "matches"
+        ],
+        "title": "Matches"
+      },
+      "Scheduling_Match": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "shiftCode": {
+            "type": "string",
+            "title": "Shiftcode"
+          },
+          "shiftName": {
+            "type": "string",
+            "title": "Shiftname"
+          },
+          "teamId": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teamid"
+          },
+          "teamName": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Teamname"
+          },
+          "leader": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Leader"
+          },
+          "members": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Members"
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Startsat",
+            "description": "Recorded start timestamp in Asia/Shanghai with offset +08:00. Null for unverified legacy times.",
+            "examples": [
+              "2026-12-14T20:00:00+08:00"
+            ]
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endsat",
+            "description": "Recorded end timestamp in Asia/Shanghai with offset +08:00. Null for unverified legacy times.",
+            "examples": [
+              "2026-12-15T08:00:00+08:00"
+            ]
+          },
+          "items": {
+            "patternProperties": {
+              "^[A-Za-z][A-Za-z0-9_]{0,63}$": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "recordId": {
+            "type": "integer",
+            "title": "Recordid"
+          },
+          "scheduleDate": {
+            "type": "string",
+            "format": "date",
+            "title": "Scheduledate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "shiftCode",
+          "shiftName",
+          "teamId",
+          "teamName",
+          "leader",
+          "members",
+          "startsAt",
+          "endsAt",
+          "items",
+          "recordId",
+          "scheduleDate"
+        ],
+        "title": "Match"
+      }
+    }
+  }
+}

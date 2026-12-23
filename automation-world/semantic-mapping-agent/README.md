@@ -1,6 +1,6 @@
 # AIIS Semantic Mapping Agent
 
-[中文](README.zh-CN.md)
+[中文](README.zh-CN.md) · [Development guide](DEVELOPMENT_GUIDE.md) · [Code index](CODE_INDEX.md)
 
 After a successful test GET, follow the [user guide](USER_GUIDE.md) to select points from a complete read-only v1 JSON export for one PLC from DS or DAA. Values use the HTTP pointId. Missing points or identity mismatches block affected reports. Ordinary GET sources require no catalog.
 

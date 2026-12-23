@@ -1,0 +1,5941 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Energy",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/integration/energy/consumption/metric-definitions": {
+      "get": {
+        "summary": "Public — Get writable energy metric definitions",
+        "operationId": "registered_energy_definitions_api_v1_integration_energy_consumption_metric_definitions_get",
+        "parameters": [
+          {
+            "name": "sourceKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_.-]{1,64}$",
+              "title": "Sourcekey"
+            }
+          },
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Groupkey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyDefinitionResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Write source not enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_DefinitionError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_DefinitionError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Configuration or storage unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_DefinitionError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/energy/consumption/latest": {
+      "get": {
+        "summary": "Public — Get latest energy samples",
+        "operationId": "public_energy_latest_api_v1_integration_energy_latest_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Latest stored sample for each matching meter and group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [200]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "items"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "observedAt",
+                              "quality",
+                              "values"
+                            ],
+                            "dependentRequired": {
+                              "intervalStartAt": [
+                                "intervalEndAt"
+                              ],
+                              "intervalEndAt": [
+                                "intervalStartAt"
+                              ]
+                            },
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "observedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "quality": {
+                                "enum": [
+                                  "good",
+                                  "bad",
+                                  "unknown"
+                                ]
+                              },
+                              "intervalStartAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "intervalEndAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "values": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid sample query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [422]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [503]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "const": "equipment_observation.not_ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/energy/consumption/samples": {
+      "get": {
+        "summary": "Public — Get historical energy samples",
+        "operationId": "public_energy_history_api_v1_integration_energy_samples_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "To"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored samples and pagination metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [200]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "items",
+                        "total",
+                        "page",
+                        "pageSize",
+                        "totalPages"
+                      ],
+                      "properties": {
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "observedAt",
+                              "quality",
+                              "values"
+                            ],
+                            "dependentRequired": {
+                              "intervalStartAt": [
+                                "intervalEndAt"
+                              ],
+                              "intervalEndAt": [
+                                "intervalStartAt"
+                              ]
+                            },
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "observedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "quality": {
+                                "enum": [
+                                  "good",
+                                  "bad",
+                                  "unknown"
+                                ]
+                              },
+                              "intervalStartAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "intervalEndAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "values": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 100
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid sample query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [422]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [503]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "const": "equipment_observation.not_ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/energy/consumption/task-usage/by-taskno/{taskNo}": {
+      "get": {
+        "summary": "Public — Get observed energy usage by task",
+        "operationId": "public_energy_task_usage_api_v1_integration_energy_consumption_task_usage_by_taskno__taskNo__get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "metricKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metrickey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Observed energy usage by task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [200]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "taskNo",
+                        "items"
+                      ],
+                      "properties": {
+                        "taskNo": {
+                          "type": "string",
+                          "pattern": "^[A-Z0-9_.-]{1,50}$"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "metricKey",
+                              "measurementMode",
+                              "unit",
+                              "state",
+                              "reason",
+                              "amount",
+                              "from",
+                              "to",
+                              "latest",
+                              "latestObservedAt"
+                            ],
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "metricKey": {
+                                "type": "string"
+                              },
+                              "measurementMode": {
+                                "enum": [
+                                  "cumulative",
+                                  "interval",
+                                  "instantaneous"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "enum": [
+                                  "observed",
+                                  "incomplete",
+                                  "reading"
+                                ]
+                              },
+                              "reason": {
+                                "enum": [
+                                  null,
+                                  "instantaneous_not_usage",
+                                  "unit_unknown",
+                                  "insufficient_samples",
+                                  "task_boundary",
+                                  "continuity_unknown",
+                                  "gap_rule_unknown",
+                                  "bad_or_missing_sample",
+                                  "same_time_conflict",
+                                  "sample_gap",
+                                  "counter_decreased",
+                                  "interval_overlap",
+                                  "interval_gap",
+                                  "amount_out_of_range"
+                                ]
+                              },
+                              "amount": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "from": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "to": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "latest": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "latestObservedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid task usage query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [422]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "enum": [
+                        "equipment_observation.invalid_request",
+                        "equipment_observation.invalid_task"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [503]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "const": "equipment_observation.not_ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/energy/consumption/task-usage": {
+      "get": {
+        "summary": "Public — Get observed energy usage by task",
+        "operationId": "public_energy_task_usage_api_v1_integration_energy_task_usage_get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "metricKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metrickey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Observed energy usage by task",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [200]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "taskNo",
+                        "items"
+                      ],
+                      "properties": {
+                        "taskNo": {
+                          "type": "string",
+                          "pattern": "^[A-Z0-9_.-]{1,50}$"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "metricKey",
+                              "measurementMode",
+                              "unit",
+                              "state",
+                              "reason",
+                              "amount",
+                              "from",
+                              "to",
+                              "latest",
+                              "latestObservedAt"
+                            ],
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "metricKey": {
+                                "type": "string"
+                              },
+                              "measurementMode": {
+                                "enum": [
+                                  "cumulative",
+                                  "interval",
+                                  "instantaneous"
+                                ]
+                              },
+                              "unit": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "enum": [
+                                  "observed",
+                                  "incomplete",
+                                  "reading"
+                                ]
+                              },
+                              "reason": {
+                                "enum": [
+                                  null,
+                                  "instantaneous_not_usage",
+                                  "unit_unknown",
+                                  "insufficient_samples",
+                                  "task_boundary",
+                                  "continuity_unknown",
+                                  "gap_rule_unknown",
+                                  "bad_or_missing_sample",
+                                  "same_time_conflict",
+                                  "sample_gap",
+                                  "counter_decreased",
+                                  "interval_overlap",
+                                  "interval_gap",
+                                  "amount_out_of_range"
+                                ]
+                              },
+                              "amount": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "from": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "to": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "latest": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "latestObservedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid task usage query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [422]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "enum": [
+                        "equipment_observation.invalid_request",
+                        "equipment_observation.invalid_task"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ],
+                  "properties": {
+                    "code": {
+                      "enum": [503]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "const": "equipment_observation.not_ready"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/energy/consumption/registered-samples": {
+      "post": {
+        "summary": "Public — Write registered energy samples by group",
+        "operationId": "write_registered_energy_api_v1_integration_energy_registered_samples_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "sourceKey": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                  },
+                  "target": {
+                    "const": "energy"
+                  },
+                  "taskNo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "Optional ASCII task number. Trim and uppercase to match [A-Z0-9_.-]{1,50}."
+                  },
+                  "observedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "items": {
+                    "additionalProperties": {
+                      "additionalProperties": {
+                        "properties": {
+                          "values": {
+                            "additionalProperties": {
+                              "type": "number"
+                            },
+                            "type": "object",
+                            "minProperties": 1
+                          },
+                          "quality": {
+                            "enum": [
+                              "good",
+                              "bad",
+                              "unknown",
+                              null
+                            ]
+                          },
+                          "intervalStartAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "intervalEndAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "values"
+                        ]
+                      },
+                      "type": "object",
+                      "minProperties": 1
+                    },
+                    "type": "object",
+                    "minProperties": 1,
+                    "description": "Sampling group key, then meter ID."
+                  }
+                },
+                "additionalProperties": false,
+                "type": "object",
+                "required": [
+                  "sourceKey",
+                  "target",
+                  "observedAt",
+                  "items"
+                ]
+              },
+              "example": {
+                "sourceKey": "energy008-manual",
+                "target": "energy",
+                "taskNo": "ENERGY-ACCEPT-20261128",
+                "observedAt": "2026-11-28T08:00:00+08:00",
+                "items": {
+                  "electricity": {
+                    "meter-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalEnergy": 1300
+                      }
+                    },
+                    "meter-02": {
+                      "quality": "good",
+                      "values": {
+                        "totalEnergy": 820
+                      }
+                    },
+                    "meter-03": {
+                      "quality": "good",
+                      "values": {
+                        "totalEnergy": 480
+                      }
+                    }
+                  },
+                  "industrial_water": {
+                    "water-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalVolume": 217
+                      }
+                    }
+                  },
+                  "hydrogen": {
+                    "hydrogen-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalVolume": 512
+                      }
+                    }
+                  },
+                  "argon": {
+                    "argon-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalVolume": 705
+                      }
+                    }
+                  },
+                  "natural_gas": {
+                    "natural-gas-01": {
+                      "quality": "good",
+                      "values": {
+                        "totalVolume": 940
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Stored or replayed batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "enum": [200]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "properties": {
+                        "sourceKey": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_.-]{1,64}$"
+                        },
+                        "target": {
+                          "const": "energy"
+                        },
+                        "observedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "outcome": {
+                          "const": "stored"
+                        },
+                        "receiptId": {
+                          "type": "string"
+                        },
+                        "records": {
+                          "items": {
+                            "properties": {
+                              "meterId": {
+                                "type": "string"
+                              },
+                              "groupKey": {
+                                "type": "string"
+                              },
+                              "recordId": {
+                                "type": "string"
+                              }
+                            },
+                            "type": "object",
+                            "required": [
+                              "meterId",
+                              "groupKey",
+                              "recordId"
+                            ]
+                          },
+                          "type": "array",
+                          "minItems": 1
+                        }
+                      },
+                      "type": "object",
+                      "required": [
+                        "sourceKey",
+                        "target",
+                        "observedAt",
+                        "outcome",
+                        "receiptId",
+                        "records"
+                      ]
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data"
+                  ]
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "sourceKey": "energy008-manual",
+                    "target": "energy",
+                    "observedAt": "2026-11-28T08:00:00.000000+08:00",
+                    "outcome": "stored",
+                    "receiptId": "1",
+                    "records": [
+                      {
+                        "meterId": "argon-01",
+                        "groupKey": "argon",
+                        "recordId": "1"
+                      },
+                      {
+                        "meterId": "hydrogen-01",
+                        "groupKey": "hydrogen",
+                        "recordId": "2"
+                      },
+                      {
+                        "meterId": "meter-01",
+                        "groupKey": "electricity",
+                        "recordId": "3"
+                      },
+                      {
+                        "meterId": "meter-02",
+                        "groupKey": "electricity",
+                        "recordId": "4"
+                      },
+                      {
+                        "meterId": "meter-03",
+                        "groupKey": "electricity",
+                        "recordId": "5"
+                      },
+                      {
+                        "meterId": "natural-gas-01",
+                        "groupKey": "natural_gas",
+                        "recordId": "6"
+                      },
+                      {
+                        "meterId": "water-01",
+                        "groupKey": "industrial_water",
+                        "recordId": "7"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Source not enabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "enum": [403]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Batch identity conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "enum": [409]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "enum": [413]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported media type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "enum": [415]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "enum": [422]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Unavailable or commit unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "enum": [503]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "null"
+                    },
+                    "errorCode": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "data",
+                    "errorCode"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/sampling-groups": {
+      "get": {
+        "summary": "Management — List energy sampling groups",
+        "operationId": "list_energy_sampling_groups_api_v1_energy_sampling_groups_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "User Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Management — Add energy sampling group",
+        "operationId": "add_energy_sampling_group_api_v1_energy_sampling_groups_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_CreateEnergySamplingGroup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "User Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Group key already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Management — Update energy sampling group",
+        "operationId": "patch_energy_sampling_group_api_v1_energy_sampling_groups_patch",
+        "parameters": [
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Groupkey"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_PatchEnergySamplingGroup"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "User Bearer required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Administrator permission required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergySamplingGroupError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/write-sources": {
+      "get": {
+        "summary": "Management — List energy write sources",
+        "operationId": "list_energy_write_sources_api_v1_energy_write_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Management — Add energy write source",
+        "operationId": "add_energy_write_source_api_v1_energy_write_sources_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_CreateWriteSource"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/write-sources/{sourceKey}": {
+      "patch": {
+        "summary": "Management — Update energy write source",
+        "operationId": "patch_energy_write_source_api_v1_energy_write_sources__sourceKey__patch",
+        "parameters": [
+          {
+            "name": "sourceKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sourcekey"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_PatchWriteSource"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Management — Delete energy write source",
+        "operationId": "delete_energy_write_source_api_v1_energy_write_sources__sourceKey__delete",
+        "parameters": [
+          {
+            "name": "sourceKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Sourcekey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/meters": {
+      "get": {
+        "summary": "Management — List energy meters",
+        "operationId": "list_energy_meters_api_v1_energy_meters_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer"
+          },
+          "403": {
+            "description": "Administrator permission required"
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Management — Add energy meter",
+        "operationId": "add_energy_meter_api_v1_energy_meters_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_CreateEnergyMeter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer"
+          },
+          "403": {
+            "description": "Administrator permission required"
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate meter ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Management — Update energy meter",
+        "operationId": "patch_energy_meter_api_v1_energy_meters_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_PatchEnergyMeter"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer"
+          },
+          "403": {
+            "description": "Administrator permission required"
+          },
+          "503": {
+            "description": "Energy data unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Meter not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyMeterError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/curve-configs": {
+      "get": {
+        "summary": "Management — List energy curve groups",
+        "operationId": "list_energy_curve_groups_api_v1_energy_curve_configs_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or meter access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, metric references or curve units",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Management — Add energy curve group",
+        "operationId": "add_energy_curve_group_api_v1_energy_curve_configs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_EnergyCurveCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or meter access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, metric references or curve units",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate curve group key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/curve-configs/{curveGroupKey}": {
+      "patch": {
+        "summary": "Management — Update energy curve group",
+        "operationId": "patch_energy_curve_group_api_v1_energy_curve_configs__curveGroupKey__patch",
+        "parameters": [
+          {
+            "name": "curveGroupKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Curvegroupkey"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_EnergyCurvePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or meter access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, metric references or curve units",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Curve group not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/consumption/curve-configs": {
+      "get": {
+        "summary": "List enabled energy curve groups",
+        "operationId": "energy_consumption_curve_groups_api_v1_energy_consumption_curve_configs_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or meter access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, metric references or curve units",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/curve-configs-v2": {
+      "get": {
+        "summary": "Management — List energy curve groups with meter bindings",
+        "operationId": "list_energy_curve_groups_v2_api_v1_energy_curve_configs_v2_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveListResponseV2"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or meter access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, metric references or curve units",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Management — Add energy curve group with meter bindings",
+        "operationId": "add_energy_curve_group_v2_api_v1_energy_curve_configs_v2_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_EnergyCurveCreateV2"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveResponseV2"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or meter access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, metric references or curve units",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate curve group key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/curve-configs-v2/{curveGroupKey}": {
+      "patch": {
+        "summary": "Management — Update energy curve group with meter bindings",
+        "operationId": "patch_energy_curve_group_v2_api_v1_energy_curve_configs_v2__curveGroupKey__patch",
+        "parameters": [
+          {
+            "name": "curveGroupKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Curvegroupkey"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_EnergyCurvePatchV2"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveResponseV2"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or meter access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, metric references or curve units",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Curve group not found in the caller's scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/consumption/curve-configs-v2": {
+      "get": {
+        "summary": "List enabled energy curve groups with meter bindings",
+        "operationId": "energy_consumption_curve_groups_v2_api_v1_energy_consumption_curve_configs_v2_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveListResponseV2"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid user Bearer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or meter access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid fields, metric references or curve units",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Energy data unavailable or commit result unknown",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_EnergyCurveError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/consumption/options": {
+      "get": {
+        "summary": "Energy Options",
+        "operationId": "energy_options_api_v1_energy_consumption_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/consumption/definitions": {
+      "get": {
+        "summary": "Energy Read Definitions",
+        "operationId": "energy_read_definitions_api_v1_energy_consumption_definitions_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/metric-configs": {
+      "get": {
+        "summary": "Management — List energy metric configurations",
+        "operationId": "energy_configs_api_v1_energy_metric_configs_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Management — Add energy metric configuration",
+        "operationId": "add_energy_config_api_v1_energy_metric_configs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_EnergyMetric"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Management — Update energy metric configuration by key",
+        "operationId": "patch_energy_config_at_key_api_v1_energy_metric_configs_patch",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "metricKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Metrickey"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_EnergyMetricPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/metric-configs/{meter_id}/{group_key}/{metric_key}": {
+      "patch": {
+        "summary": "Management — Update energy metric configuration",
+        "operationId": "patch_energy_config_api_v1_energy_metric_configs__meter_id___group_key___metric_key__patch",
+        "parameters": [
+          {
+            "name": "meter_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meter Id"
+            }
+          },
+          {
+            "name": "group_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Group Key"
+            }
+          },
+          {
+            "name": "metric_key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Metric Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_EnergyMetricPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/consumption/samples": {
+      "get": {
+        "summary": "Energy Samples",
+        "operationId": "energy_samples_api_v1_energy_consumption_samples_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/consumption/latest-target": {
+      "get": {
+        "summary": "Resolve the latest readable energy sampling group",
+        "operationId": "energy_latest_target_api_v1_energy_consumption_latest_target_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "metricKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Metrickey"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/consumption/summary": {
+      "get": {
+        "summary": "Energy Summary",
+        "operationId": "energy_summary_api_v1_energy_consumption_summary_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Meterid"
+            }
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "metricKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Metrickey"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/admin/consumption-samples": {
+      "get": {
+        "summary": "Management — List energy consumption samples",
+        "operationId": "energy_admin_samples_api_v1_energy_admin_consumption_samples_get",
+        "parameters": [
+          {
+            "name": "meterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit to list samples from all readable meters.",
+              "title": "Meterid"
+            },
+            "description": "Omit to list samples from all readable meters."
+          },
+          {
+            "name": "groupKey",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Groupkey"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/admin/consumption-samples/{identity}": {
+      "patch": {
+        "summary": "Management — Update energy sample review",
+        "operationId": "patch_energy_sample_api_v1_energy_admin_consumption_samples__identity__patch",
+        "parameters": [
+          {
+            "name": "identity",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Identity"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_HistoryReview"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/pricing/items": {
+      "get": {
+        "summary": "Items",
+        "operationId": "items_api_v1_energy_pricing_items_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_PricingResponse_list_PricingItem__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          }
+        }
+      },
+      "post": {
+        "summary": "Create Item",
+        "operationId": "create_item_api_v1_energy_pricing_items_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_PricingItemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_PricingResponse_PricingItem_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "409": {
+            "description": "Pricing item key already exists"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/pricing/items/{itemKey}": {
+      "patch": {
+        "summary": "Update Item",
+        "operationId": "update_item_api_v1_energy_pricing_items__itemKey__patch",
+        "parameters": [
+          {
+            "name": "itemKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "title": "Itemkey"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_PricingItemPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_PricingResponse_PricingItem_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/energy/pricing/current": {
+      "get": {
+        "summary": "Current",
+        "operationId": "current_api_v1_energy_pricing_current_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_PricingResponse_list_CurrentPrice__"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          }
+        }
+      }
+    },
+    "/api/v1/energy/pricing/hours": {
+      "get": {
+        "summary": "Hours",
+        "operationId": "hours_api_v1_energy_pricing_hours_get",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 24,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_PricingResponse_PricingPage_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Save Hour",
+        "operationId": "save_hour_api_v1_energy_pricing_hours_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_PricingHourWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_PricingResponse_PricingHour_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Permission denied"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/energy/pricing/current": {
+      "get": {
+        "summary": "Public — Get current energy prices",
+        "operationId": "integration_current_api_v1_integration_energy_pricing_current_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_PricingResponse_list_CurrentPrice__"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/energy/pricing/hours": {
+      "get": {
+        "summary": "Public — Get hourly energy price history",
+        "operationId": "integration_hours_api_v1_integration_energy_pricing_hours_get",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 24,
+              "title": "Pagesize"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_PricingResponse_PricingPage_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Public — Write hourly energy prices",
+        "operationId": "integration_save_hour_api_v1_integration_energy_pricing_hours_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Energy_IntegrationPricingHourWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_PricingResponse_PricingHour_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Energy_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Energy_EnergyDefinitionResponse": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "enum": [200],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "const": "success",
+            "title": "Message"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Energy_EnergyDefinitions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "EnergyDefinitionResponse"
+      },
+      "Energy_EnergyDefinitions": {
+        "properties": {
+          "definitions": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyDefinition"
+            },
+            "type": "array",
+            "title": "Definitions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "definitions"
+        ],
+        "title": "EnergyDefinitions"
+      },
+      "Energy_EnergyDefinition": {
+        "properties": {
+          "metricKey": {
+            "type": "string",
+            "title": "Metrickey"
+          },
+          "valueType": {
+            "type": "string",
+            "const": "number",
+            "title": "Valuetype"
+          },
+          "quantityKey": {
+            "type": "string",
+            "title": "Quantitykey"
+          },
+          "measurementMode": {
+            "type": "string",
+            "enum": [
+              "cumulative",
+              "instantaneous",
+              "interval"
+            ],
+            "title": "Measurementmode"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metricKey",
+          "valueType",
+          "quantityKey",
+          "measurementMode",
+          "unit"
+        ],
+        "title": "EnergyDefinition"
+      },
+      "Energy_DefinitionError": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          },
+          "errorCode": {
+            "type": "string",
+            "title": "Errorcode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "errorCode"
+        ],
+        "title": "DefinitionError"
+      },
+      "Energy_EnergySamplingGroupListResponse": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_CreateEnergySamplingGroup"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "EnergySamplingGroupListResponse"
+      },
+      "Energy_CreateEnergySamplingGroup": {
+        "properties": {
+          "groupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Groupkey"
+          },
+          "nameZh": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Nameen"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Sortorder",
+            "default": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "groupKey",
+          "nameZh",
+          "nameEn"
+        ],
+        "title": "CreateEnergySamplingGroup"
+      },
+      "Energy_EnergySamplingGroupError": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          },
+          "errorCode": {
+            "type": "string",
+            "title": "Errorcode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "errorCode"
+        ],
+        "title": "EnergySamplingGroupError"
+      },
+      "Energy_EnergySamplingGroupResponse": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Energy_CreateEnergySamplingGroup"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "EnergySamplingGroupResponse"
+      },
+      "Energy_PatchEnergySamplingGroup": {
+        "properties": {
+          "nameZh": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Nameen"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Sortorder"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PatchEnergySamplingGroup"
+      },
+      "Energy_CreateWriteSource": {
+        "properties": {
+          "sourceKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "pattern": "^[A-Za-z0-9_.-]{1,64}$",
+            "title": "Sourcekey"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "sourceKey"
+        ],
+        "title": "CreateWriteSource"
+      },
+      "Energy_HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Energy_ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Energy_PatchWriteSource": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PatchWriteSource"
+      },
+      "Energy_EnergyMeterListResponse": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyMeterData"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "EnergyMeterListResponse"
+      },
+      "Energy_EnergyMeterData": {
+        "properties": {
+          "meterId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Meterid"
+          },
+          "nameZh": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Nameen"
+          },
+          "readRoles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Readroles"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "meterId",
+          "nameZh",
+          "nameEn",
+          "readRoles"
+        ],
+        "title": "EnergyMeterData"
+      },
+      "Energy_EnergyMeterError": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          },
+          "errorCode": {
+            "type": "string",
+            "title": "Errorcode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "errorCode"
+        ],
+        "title": "EnergyMeterError"
+      },
+      "Energy_CreateEnergyMeter": {
+        "properties": {
+          "meterId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Meterid"
+          },
+          "nameZh": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Nameen"
+          },
+          "readRoles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Readroles"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "meterId",
+          "nameZh",
+          "nameEn"
+        ],
+        "title": "CreateEnergyMeter"
+      },
+      "Energy_EnergyMeterResponse": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Energy_EnergyMeterData"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "EnergyMeterResponse"
+      },
+      "Energy_PatchEnergyMeter": {
+        "properties": {
+          "meterId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Meterid"
+          },
+          "nameZh": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nameen"
+          },
+          "readRoles": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Readroles"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "meterId"
+        ],
+        "title": "PatchEnergyMeter"
+      },
+      "Energy_EnergyCurveListResponse": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyCurveData"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "EnergyCurveListResponse"
+      },
+      "Energy_EnergyCurveData": {
+        "properties": {
+          "curveGroupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Curvegroupkey"
+          },
+          "titleZh": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titlezh"
+          },
+          "titleEn": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titleen"
+          },
+          "meterId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Meterid"
+          },
+          "groupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Groupkey"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": -9.223372036854776e+18,
+            "title": "Sortorder"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyCurveSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "curveGroupKey",
+          "titleZh",
+          "titleEn",
+          "meterId",
+          "groupKey",
+          "sortOrder",
+          "enabled",
+          "series"
+        ],
+        "title": "EnergyCurveData"
+      },
+      "Energy_EnergyCurveSeries": {
+        "properties": {
+          "metricKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Metrickey"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "lineStyle": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "dashed"
+            ],
+            "title": "Linestyle"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metricKey",
+          "enabled",
+          "lineStyle"
+        ],
+        "title": "EnergyCurveSeries"
+      },
+      "Energy_EnergyCurveError": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "type": "null",
+            "title": "Data"
+          },
+          "errorCode": {
+            "type": "string",
+            "title": "Errorcode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data",
+          "errorCode"
+        ],
+        "title": "EnergyCurveError"
+      },
+      "Energy_EnergyCurveCreate": {
+        "properties": {
+          "curveGroupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Curvegroupkey"
+          },
+          "titleZh": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titlezh",
+            "default": ""
+          },
+          "titleEn": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titleen",
+            "default": ""
+          },
+          "meterId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Meterid"
+          },
+          "groupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Groupkey"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": -9.223372036854776e+18,
+            "title": "Sortorder"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyCurveSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "curveGroupKey",
+          "meterId",
+          "groupKey",
+          "sortOrder",
+          "enabled",
+          "series"
+        ],
+        "title": "EnergyCurveCreate"
+      },
+      "Energy_EnergyCurveResponse": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Energy_EnergyCurveData"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "EnergyCurveResponse"
+      },
+      "Energy_EnergyCurvePatch": {
+        "properties": {
+          "titleZh": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titlezh"
+          },
+          "titleEn": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titleen"
+          },
+          "meterId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Meterid"
+          },
+          "groupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Groupkey"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": -9.223372036854776e+18,
+            "title": "Sortorder",
+            "default": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyCurveSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "EnergyCurvePatch"
+      },
+      "Energy_EnergyCurveListResponseV2": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyCurveDataV2"
+            },
+            "type": "array",
+            "title": "Data"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "EnergyCurveListResponseV2"
+      },
+      "Energy_EnergyCurveDataV2": {
+        "properties": {
+          "curveGroupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Curvegroupkey"
+          },
+          "titleZh": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titlezh"
+          },
+          "titleEn": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titleen"
+          },
+          "groupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Groupkey"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": -9.223372036854776e+18,
+            "title": "Sortorder"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyCurveSeriesV2"
+            },
+            "type": "array",
+            "title": "Series"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "curveGroupKey",
+          "titleZh",
+          "titleEn",
+          "groupKey",
+          "sortOrder",
+          "enabled",
+          "series"
+        ],
+        "title": "EnergyCurveDataV2"
+      },
+      "Energy_EnergyCurveSeriesV2": {
+        "properties": {
+          "metricKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Metrickey"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "lineStyle": {
+            "type": "string",
+            "enum": [
+              "solid",
+              "dashed"
+            ],
+            "title": "Linestyle"
+          },
+          "meterId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Meterid"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "metricKey",
+          "enabled",
+          "lineStyle",
+          "meterId"
+        ],
+        "title": "EnergyCurveSeriesV2"
+      },
+      "Energy_EnergyCurveCreateV2": {
+        "properties": {
+          "curveGroupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Curvegroupkey"
+          },
+          "titleZh": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titlezh",
+            "default": ""
+          },
+          "titleEn": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titleen",
+            "default": ""
+          },
+          "groupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Groupkey"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": -9.223372036854776e+18,
+            "title": "Sortorder"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyCurveSeriesV2"
+            },
+            "type": "array",
+            "title": "Series"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "curveGroupKey",
+          "groupKey",
+          "sortOrder",
+          "enabled",
+          "series"
+        ],
+        "title": "EnergyCurveCreateV2"
+      },
+      "Energy_EnergyCurveResponseV2": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Energy_EnergyCurveDataV2"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "code",
+          "message",
+          "data"
+        ],
+        "title": "EnergyCurveResponseV2"
+      },
+      "Energy_EnergyCurvePatchV2": {
+        "properties": {
+          "titleZh": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titlezh"
+          },
+          "titleEn": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Titleen"
+          },
+          "groupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Groupkey"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 9.223372036854776e+18,
+            "minimum": -9.223372036854776e+18,
+            "title": "Sortorder",
+            "default": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_EnergyCurveSeriesV2"
+            },
+            "type": "array",
+            "title": "Series"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "EnergyCurvePatchV2"
+      },
+      "Energy_EnergyMetric": {
+        "properties": {
+          "meterId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Meterid"
+          },
+          "groupKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Groupkey"
+          },
+          "metricKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Metrickey"
+          },
+          "slotNo": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Slotno"
+          },
+          "nameZh": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Nameen"
+          },
+          "valueType": {
+            "type": "string",
+            "const": "number",
+            "title": "Valuetype"
+          },
+          "quantityKey": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Quantitykey"
+          },
+          "measurementMode": {
+            "type": "string",
+            "enum": [
+              "cumulative",
+              "interval",
+              "instantaneous"
+            ],
+            "title": "Measurementmode"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "decimals": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimals"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "listVisible": {
+            "type": "boolean",
+            "title": "Listvisible",
+            "default": false
+          },
+          "listOrder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listorder"
+          },
+          "rules": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Rules"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "meterId",
+          "groupKey",
+          "metricKey",
+          "slotNo",
+          "nameZh",
+          "nameEn",
+          "valueType",
+          "quantityKey",
+          "measurementMode",
+          "enabled"
+        ],
+        "title": "EnergyMetric"
+      },
+      "Energy_EnergyMetricPatch": {
+        "properties": {
+          "slotNo": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slotno"
+          },
+          "nameZh": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nameen"
+          },
+          "valueType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valuetype"
+          },
+          "quantityKey": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantitykey"
+          },
+          "measurementMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cumulative",
+                  "interval",
+                  "instantaneous"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measurementmode"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "decimals": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 12.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimals"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "listVisible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listvisible"
+          },
+          "listOrder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Listorder"
+          },
+          "rules": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rules"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "EnergyMetricPatch"
+      },
+      "Energy_HistoryReview": {
+        "properties": {
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "reviewMark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "abnormal",
+                  "reviewed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reviewmark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "HistoryReview"
+      },
+      "Energy_PricingResponse_list_PricingItem__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_PricingItem"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PricingResponse[list[PricingItem]]"
+      },
+      "Energy_PricingItem": {
+        "properties": {
+          "itemKey": {
+            "type": "string",
+            "title": "Itemkey"
+          },
+          "nameZh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nameen"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "title": "Sortorder"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "itemKey",
+          "nameZh",
+          "nameEn",
+          "unit",
+          "sortOrder",
+          "enabled"
+        ],
+        "title": "PricingItem"
+      },
+      "Energy_PricingItemCreate": {
+        "properties": {
+          "nameZh": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nameen"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": -9007199254740991.0,
+            "title": "Sortorder",
+            "default": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "itemKey": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Itemkey"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "itemKey"
+        ],
+        "title": "PricingItemCreate"
+      },
+      "Energy_PricingResponse_PricingItem_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Energy_PricingItem"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PricingResponse[PricingItem]"
+      },
+      "Energy_PricingItemPatch": {
+        "properties": {
+          "nameZh": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nameen"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "sortOrder": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 9007199254740991.0,
+                "minimum": -9007199254740991.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sortorder"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PricingItemPatch"
+      },
+      "Energy_PricingResponse_list_CurrentPrice__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_CurrentPrice"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PricingResponse[list[CurrentPrice]]"
+      },
+      "Energy_CurrentPrice": {
+        "properties": {
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "observedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observedat"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "itemKey": {
+            "type": "string",
+            "title": "Itemkey"
+          },
+          "nameZh": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Namezh"
+          },
+          "nameEn": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nameen"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "itemKey",
+          "nameZh",
+          "nameEn",
+          "unit"
+        ],
+        "title": "CurrentPrice"
+      },
+      "Energy_PricingResponse_PricingPage_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Energy_PricingPage"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PricingResponse[PricingPage]"
+      },
+      "Energy_PricingPage": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_PricingItem"
+            },
+            "type": "array",
+            "title": "Columns"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Energy_PricingHour"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          }
+        },
+        "type": "object",
+        "required": [
+          "columns",
+          "items",
+          "total",
+          "page",
+          "pageSize"
+        ],
+        "title": "PricingPage"
+      },
+      "Energy_PricingHour": {
+        "properties": {
+          "hourStart": {
+            "type": "string",
+            "title": "Hourstart"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "values": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Energy_PriceValue"
+            },
+            "type": "object",
+            "title": "Values"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hourStart",
+          "remark",
+          "values"
+        ],
+        "title": "PricingHour"
+      },
+      "Energy_PriceValue": {
+        "properties": {
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "observedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observedat"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          }
+        },
+        "type": "object",
+        "title": "PriceValue"
+      },
+      "Energy_PricingHourWrite": {
+        "properties": {
+          "observedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observedat"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Energy_PriceValueIn"
+            },
+            "propertyNames": {
+              "maxLength": 128,
+              "minLength": 1
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "Items"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PricingHourWrite"
+      },
+      "Energy_PriceValueIn": {
+        "properties": {
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$"
+              }
+            ],
+            "title": "Price"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "price"
+        ],
+        "title": "PriceValueIn"
+      },
+      "Energy_PricingResponse_PricingHour_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Energy_PricingHour"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "PricingResponse[PricingHour]"
+      },
+      "Energy_IntegrationPricingHourWrite": {
+        "properties": {
+          "observedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observedat"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Energy_PriceValueIn"
+            },
+            "propertyNames": {
+              "maxLength": 128,
+              "minLength": 1
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "Items"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "IntegrationPricingHourWrite"
+      }
+    }
+  }
+}

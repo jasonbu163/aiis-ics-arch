@@ -78,7 +78,7 @@ Page access and action permissions are separate. Login returns `user.capabilitie
 
 Creating a missing plan from performance details requires both `plan.list` and `plan.write`. Scheduling changes require both `scheduling.write` and the records response’s `canWrite`. Configuration uses `scheduling.config`. Row, role and field restrictions still apply. Dictionary requests use `/system/dictionaries` and `/system/dictionary-items`. Quality details use `/quality/results/by-taskno/{taskNo}` under the configured API root.
 
-Host `pnpm dev` and `pnpm build` share the Git-ignored `.env`; `.env.production` is not required.
+Host `pnpm dev` and `pnpm build` share the Git-ignored `.env`. For [Windows production](../deployment/windows.md), also copy [.env.production.example](.env.production.example) to `.env.production` to override the API prefix, mocks and demos.
 Docker dev keeps `.env.docker.dev`; copy the matching example and adjust project values. Vite reads `.env`,
 `.env.local`, `.env.[mode]`, `.env.[mode].local` at startup (later files override earlier ones); existing
 process variables have priority. Default modes are development for dev and production for build. Existing

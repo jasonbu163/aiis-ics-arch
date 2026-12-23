@@ -22,7 +22,7 @@ internal static class SharedDevStartup
         return true;
     }
 
-    internal static string Register(WebApplicationBuilder builder, bool fields)
+    internal static string Register(WebApplicationBuilder builder, TaskModules modules)
     {
         IConfigurationRoot config = builder.Configuration;
         try
@@ -48,14 +48,21 @@ internal static class SharedDevStartup
                 !string.IsNullOrEmpty(config["UserDatabase:ConnectionString"]) ||
                 !string.IsNullOrEmpty(config["UserDatabase:InstanceId"])) throw new ArgumentException();
             var isolation = Read("Isolation", "None");
-            if (fields != (isolation is "TaskPlanDevelopment" or "TaskPlanVerification")) throw new ArgumentException();
+            var apiUrl = isolation switch
+            {
+                "FullApiDevelopment" => "http://127.0.0.1:18128",
+                "FullApiVerification" => "http://127.0.0.1:18129",
+                _ => null
+            };
+            if (apiUrl != null ? config["Urls"] != apiUrl :
+                modules.Fields != (isolation is "TaskPlanDevelopment" or "TaskPlanVerification")) throw new ArgumentException();
             var target = new SharedDatabase(Read("ConnectionString"), Read("Database"), Read("Account"),
                 Guid.ParseExact(Read("ServerUuid"), "D"), isolation, bool.Parse(Read("AllowLogoutInsert", "false")), binding);
             var mode = config["Auth:PermissionMode"];
             if (mode is not ("actions" or "legacy")) throw new ArgumentException();
             var services = builder.Services;
             services.AddSingleton(new UserPermissions(mode, config["Auth:SupervisorPermissionsJson"],
-                config["Auth:OperatorPermissionsJson"], Console.Error.WriteLine, fields));
+                config["Auth:OperatorPermissionsJson"], Console.Error.WriteLine, modules));
             services.AddSingleton(target);
             services.AddDbContext<SharedContext>(options => options.UseMySQL(target.Connection, mysql => mysql.CommandTimeout(5)));
             services.AddScoped<SharedAccounts>();

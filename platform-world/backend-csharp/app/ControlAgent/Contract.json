@@ -1,0 +1,295 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ControlAgent",
+    "version": "1"
+  },
+  "paths": {
+    "/api/v1/control-agent/action-scopes": {
+      "get": {
+        "tags": [
+          "Control Agent"
+        ],
+        "summary": "List Control Agent Action Scopes",
+        "description": "返回前端 / CA 可消费的 control-agent 授权动作 scope 注册表。",
+        "operationId": "list_control_agent_action_scopes_api_v1_control_agent_action_scopes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardResponse_ControlAgentActionScopeRegistry_"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/control-agent/authorization/verify": {
+      "post": {
+        "tags": [
+          "Control Agent"
+        ],
+        "summary": "Verify Control Agent Authorization",
+        "description": "校验 control-agent 高危动作前置授权。",
+        "operationId": "verify_control_agent_authorization_api_v1_control_agent_authorization_verify_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlAgentAuthorizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardResponse_ControlAgentAuthorizationResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/control-agent/gate-tokens": {
+      "post": {
+        "tags": [
+          "Control Agent"
+        ],
+        "summary": "Issue Control Agent Gate Token",
+        "description": "由最高权限用户签发绑定指定高权限目标用户的 control-agent 门禁 token。",
+        "operationId": "issue_control_agent_gate_token_api_v1_control_agent_gate_tokens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ControlAgentGateTokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StandardResponse_ControlAgentGateTokenIssued_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ControlAgentAuthorizationRequest": {
+        "properties": {
+          "operatorUserId": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Operatoruserid"
+          },
+          "operatorUsername": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Operatorusername"
+          },
+          "actionScope": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Actionscope"
+          },
+          "resourceId": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Resourceid"
+          },
+          "payloadHash": {
+            "type": "string",
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Payloadhash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "operatorUserId",
+          "operatorUsername",
+          "actionScope",
+          "resourceId",
+          "payloadHash"
+        ],
+        "title": "ControlAgentAuthorizationRequest",
+        "description": "Control Agent 授权校验请求。"
+      },
+      "ControlAgentGateTokenCreate": {
+        "properties": {
+          "subjectUserId": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Subjectuserid"
+          },
+          "subjectUsername": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Subjectusername"
+          },
+          "durationHours": {
+            "type": "integer",
+            "maximum": 12.0,
+            "minimum": 1.0,
+            "title": "Durationhours",
+            "default": 2
+          }
+        },
+        "type": "object",
+        "required": [
+          "subjectUserId",
+          "subjectUsername"
+        ],
+        "title": "ControlAgentGateTokenCreate",
+        "description": "Control Agent 门禁 token 签发请求。"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "StandardResponse_ControlAgentActionScopeRegistry_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {}
+        },
+        "type": "object",
+        "title": "StandardResponse[ControlAgentActionScopeRegistry]"
+      },
+      "StandardResponse_ControlAgentAuthorizationResponse_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {}
+        },
+        "type": "object",
+        "title": "StandardResponse[ControlAgentAuthorizationResponse]"
+      },
+      "StandardResponse_ControlAgentGateTokenIssued_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {}
+        },
+        "type": "object",
+        "title": "StandardResponse[ControlAgentGateTokenIssued]"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

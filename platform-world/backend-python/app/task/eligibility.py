@@ -1,6 +1,7 @@
 """默认关闭的任务集成资格与按版本冻结的目标映射。"""
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from settings import resolve_env_file
@@ -53,15 +54,23 @@ def get_project_profile():
         config = TaskSettings()
         if not config.TASK_INTEGRATION_PROFILE_FILE:
             raise ValueError('closed')
-        path = Path(config.TASK_INTEGRATION_PROFILE_FILE).resolve(strict=True)
+        requested = Path(config.TASK_INTEGRATION_PROFILE_FILE)
+        path = requested.resolve(strict=True)
         backend = Path(__file__).resolve().parents[2]
         root = backend.parent
         if backend.name == "backend-python" and root.name == "platform-world":
             root = root.parent
-        if path.is_relative_to(root) or not path.is_file() or path.stat().st_size > 1024 * 1024:
-            raise ValueError('invalid profile path')
+        if not path.is_file() or path.stat().st_size > 1024 * 1024:
+            raise ValueError("private file required")
+        if backend == Path("/app"):
+            if (requested != path or not path.is_relative_to("/run/pw")
+                    or not os.statvfs(path).f_flag & os.ST_RDONLY
+                    or path.stat().st_uid != os.geteuid() or path.stat().st_mode & 0o077):
+                raise ValueError("private read-only mount required")
+        elif path.is_relative_to(root):
+            raise ValueError("external private file required")
         return parse_profile(json.loads(path.read_text(encoding='utf-8')))
-    except (ValueError, TypeError, OSError, UnicodeError, TaskError):
+    except (RuntimeError, ValueError, TypeError, OSError, UnicodeError, TaskError):
         raise TaskError(TaskErrorCode.FORBIDDEN, 403) from None
 
 

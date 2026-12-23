@@ -1,6 +1,6 @@
 # Field Flow C#
 
-[English](README.md)
+[English](README.md) · [开发指南](DEVELOPMENT_GUIDE.zh-CN.md) · [代码索引](CODE_INDEX.zh-CN.md)
 
 本独立 .NET 控制台工程是 FF-003 r2 的开发候选。一台 S7 PLC 对应一个 JSON 文件，`demo01` 执行 HTTP GET → SQLite → S7 DB INT16 流。每台 PLC 由一个 owner 维护长期会话和有界队列，多条流独立推进。
 

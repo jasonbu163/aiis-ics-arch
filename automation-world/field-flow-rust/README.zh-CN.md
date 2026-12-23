@@ -1,6 +1,6 @@
 # Field Flow Rust
 
-[English](README.md)
+[English](README.md) · [开发指南](DEVELOPMENT_GUIDE.zh-CN.md) · [代码索引](CODE_INDEX.zh-CN.md)
 
 Rust是后续长期部署runtime的主要建设方向。当前独立工程已实现HTTP GET→严格命令→SQLite执行状态→标准DB INT，保留原有功能/测试。未来生产flow不强制双语言实现。语言定位不授予目标平台、现场、长稳或生产资格。
 
@@ -14,10 +14,10 @@ Rust是后续长期部署runtime的主要建设方向。当前独立工程已实
 
 既有[FF-001 r4](../plans/FF-001-dual-runtime-demo01/spec.md)精确双版本交接已通过独立[QA2](../plans/FF-001-dual-runtime-demo01/checklist.md)，Human Owner终验、现场与长稳仍待；旧失败/证据原样保留。[FF-002](../plans/FF-002-user-guide-and-runtime-positioning/spec.md)手册有独立DEV/QA/Owner链，不继承FF-001验收。
 
-[PLAN](PLAN.zh-CN.md) · [CODE_INDEX](CODE_INDEX.md) · [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.zh-CN.md)
+[PLAN](PLAN.zh-CN.md) · [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.zh-CN.md)
 
 三个基础案例及独立命令见[案例目录](examples/README.zh-CN.md)，对应[YAML配置说明](config/README.zh-CN.md)。
 
-Rust YAML v2见[点目录教程](USER_GUIDE.zh-CN.md#catalog-v2)：每PLC独立ff.plc JSON，正式kind仅demo01/read_points，S7标准DB int16。Modbus仅结构validate；Python/C#尚未加载、DS尚未导出。
+Rust YAML v2见[点目录教程](USER_GUIDE.zh-CN.md#catalog-v2)：每PLC独立ff.plc JSON，正式kind仅demo01/read_points，S7标准DB int16。Modbus仅结构validate；C# 有独立的手工来源 `ff.plc` 读取器。Python 使用 YAML v1。DS/DAA 导出的是 `aiis.plc_points` v1，不能直接传给 `plc_files`。
 
 [只读 JSON 流程](USER_GUIDE.zh-CN.md#flow-json)通过 YAML v2 显式选择 `flows/` 中的文件，每轮读取 demo01 HTTP 命令并记录分支。原来的手写流继续按既有方式运行。

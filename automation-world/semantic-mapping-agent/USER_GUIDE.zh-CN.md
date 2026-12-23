@@ -72,6 +72,11 @@ flowchart LR
 
 独立回环分别限制 512 个点 ID、512 条映射、512 个选中点及编码后 512 KiB 正文。这些限制不用于目录浏览或普通 GET。
 
+### 核对整 DB 样本和配置迁移
+
+1. 要核对同一轮的 778 个点，在「事实来源」输入对应历史 ID，选择「使用历史详情接口」。在已确认支持 v3 的 Core 上勾选「请求完整样本」，测试 GET。核对请求中的 `fullSample=true`、响应中的 `ingestContract`、`data.points` 数量和首尾点 ID。旧版 v2 服务保持关闭。最新值可能跨轮，不能用来证明同一轮完整。
+2. 按选择导出的 JSON/XLSX 配置包保留 HTTP 选择器，但不带点表绑定和历史来源 ID。合并前检查同名点位，导入后重新选择历史详情、核对点表并重新采集，确认预览后再考虑上报。详见[开发指南](DEVELOPMENT_GUIDE.zh-CN.md)。
+
 ## 4. 配置 POST 目标并绑定取值
 
 1. 到 **目标接口 → 目标 API 配置 → 从 OpenAPI 新增**，点 **读取已保存连接**，选择 `POST /api/v1/integration/performances/upsert`，点 **使用该操作**。若目标操作可见但请求结构提示要手工配置，可继续编辑已带出的地址和信息。也可在核对 OpenAPI 后直接点 **手工新增**，将完整 URL 留空，在出现的「路径」中填 `/api/v1/integration/performances/upsert`，让 SMA 使用已保存的连接。若已有完整 URL，核对它指向本次 dev，它优先生效。

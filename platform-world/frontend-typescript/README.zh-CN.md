@@ -53,4 +53,4 @@ pnpm build
 
 模块检查在 Node 中包含排班候选。以实际运行开关决定是否注册。构建先验证模块、TS 及 Vue 模板，再生成 `dist/`。交付目录内容至站点根目录，配置 SPA 未命中路由回退至 `/index.html`，静态资源缺失保持 404。将 `/api/v1/` 原路径转发给 Python，生产不使用 Vite 代理。[Nginx 模板](nginx.conf)中的容器主机名 `backend` 须与目标环境匹配。[Python + TS 部署指南](../deployment/README.zh-CN.md#python-与-typescript)提供开发、生产和独立现场的 Compose 入口。仅静态文件可预览不代表已完成后端联调。
 
-源码生产部署的 Nginx 默认在 80 提供页面，代理到 `backend:8000`。缺失的 `/assets/` 文件返回 404 和 `no-store`，正常带哈希的资源缓存一年。数据库由 Python 连接，前端只配置 `/api/v1`，不要在 Vite 变量中填写数据库凭据。[生产部署步骤](../deployment/README.zh-CN.md#生产和独立现场)涵盖独立 database-only、同机并行端口和上线检查。
+[Windows 生产部署](../deployment/windows.zh-CN.md)将 Nginx 的容器端口 80 映射到本机 18081，代理到 `backend:8000`。缺失的 `/assets/` 文件返回 404 和 `no-store`，正常带哈希的资源缓存一年。数据库由 Python 连接，前端只配置 `/api/v1`，不要在 Vite 变量中填写数据库凭据。[生产部署步骤](../deployment/README.zh-CN.md#生产和独立现场)涵盖独立 database-only、同机并行端口和上线检查。

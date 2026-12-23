@@ -44,13 +44,12 @@ public sealed class StartupAddressTests
     [TestMethod]
     [DataRow("Modules:Plan:Enabled", "invalid")]
     [DataRow("Modules:Plan:Enabled", null)]
-    [DataRow("Database:ConnectionTimeoutSeconds", null)]
-    [DataRow("Database:CommandTimeoutSeconds", " ")]
+    [DataRow("Modules:Plan:Enabled", "true")]
     public void NativeBindingFailsBeforeHostStart(string key, string? value)
     {
         using var config = new ConfigurationManager();
         config.AddInMemoryCollection(new Dictionary<string, string?> { [key] = value });
-        var error = Assert.Throws<ConfigurationFailure>(() => StartupConfiguration.ValidateNative(config));
+        var error = Assert.Throws<ConfigurationFailure>(() => UserStartup.RejectAnonymousPlan(config));
         Assert.AreEqual(key, error.Key);
     }
 

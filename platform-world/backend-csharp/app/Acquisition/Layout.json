@@ -1,0 +1,490 @@
+{
+  "acq_consumption_streams": {
+    "pk": "plc_id,db_number",
+    "unique": [],
+    "columns": {
+      "plc_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "db_number": {
+        "kind": "smallint unsigned",
+        "nullable": false,
+        "collation": null
+      },
+      "last_seq": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "floor_seq": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      }
+    }
+  },
+  "acq_consumption_events": {
+    "pk": "plc_id,db_number,event_seq",
+    "unique": [
+      "history_id"
+    ],
+    "columns": {
+      "plc_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "db_number": {
+        "kind": "smallint unsigned",
+        "nullable": false,
+        "collation": null
+      },
+      "event_seq": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "history_id": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "instance_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "sample_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "source_generation": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "expires_at": {
+        "kind": "datetime(6)",
+        "nullable": false,
+        "collation": null
+      }
+    }
+  },
+  "acq_consumers": {
+    "pk": "consumer_id",
+    "unique": [
+      "target_plc,target_db,target_generation"
+    ],
+    "columns": {
+      "consumer_id": {
+        "kind": "varchar(36)",
+        "nullable": false,
+        "collation": null
+      },
+      "plc_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "db_number": {
+        "kind": "smallint unsigned",
+        "nullable": false,
+        "collation": null
+      },
+      "start_mode": {
+        "kind": "varchar(8)",
+        "nullable": false,
+        "collation": null
+      },
+      "start_at": {
+        "kind": "datetime(6)",
+        "nullable": false,
+        "collation": null
+      },
+      "start_seq": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "last_confirmed_seq": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "excluded_count": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "excluded_first_seq": {
+        "kind": "bigint",
+        "nullable": true,
+        "collation": null
+      },
+      "excluded_last_seq": {
+        "kind": "bigint",
+        "nullable": true,
+        "collation": null
+      },
+      "target_plc": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "target_db": {
+        "kind": "smallint unsigned",
+        "nullable": false,
+        "collation": null
+      },
+      "target_instance": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "target_generation": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "desired_state": {
+        "kind": "varchar(8)",
+        "nullable": false,
+        "collation": null
+      },
+      "lease_id": {
+        "kind": "varchar(36)",
+        "nullable": true,
+        "collation": null
+      },
+      "lease_generation": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "worker_id": {
+        "kind": "varbinary(128)",
+        "nullable": true,
+        "collation": null
+      },
+      "lease_expires_at": {
+        "kind": "datetime(6)",
+        "nullable": true,
+        "collation": null
+      }
+    }
+  },
+  "acq_consumer_deliveries": {
+    "pk": "consumer_id,delivery_id",
+    "unique": [
+      "consumer_id,event_seq"
+    ],
+    "columns": {
+      "consumer_id": {
+        "kind": "varchar(36)",
+        "nullable": false,
+        "collation": null
+      },
+      "delivery_id": {
+        "kind": "varchar(36)",
+        "nullable": false,
+        "collation": null
+      },
+      "event_seq": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "config_version": {
+        "kind": "varchar(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "config_hash": {
+        "kind": "binary(32)",
+        "nullable": false,
+        "collation": null
+      },
+      "serializer_version": {
+        "kind": "varchar(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "body_hash": {
+        "kind": "binary(32)",
+        "nullable": false,
+        "collation": null
+      },
+      "created_at": {
+        "kind": "datetime(6)",
+        "nullable": false,
+        "collation": null
+      },
+      "confirmed_at": {
+        "kind": "datetime(6)",
+        "nullable": true,
+        "collation": null
+      }
+    }
+  },
+  "acq_consumer_operations": {
+    "pk": "consumer_id,operation_id",
+    "unique": [],
+    "columns": {
+      "consumer_id": {
+        "kind": "varchar(36)",
+        "nullable": false,
+        "collation": null
+      },
+      "operation_id": {
+        "kind": "varchar(36)",
+        "nullable": false,
+        "collation": null
+      },
+      "fingerprint": {
+        "kind": "binary(32)",
+        "nullable": false,
+        "collation": null
+      },
+      "result": {
+        "kind": "json",
+        "nullable": false,
+        "collation": null
+      }
+    }
+  },
+  "acq_consumption_activation": {
+    "pk": "id",
+    "unique": [],
+    "columns": {
+      "id": {
+        "kind": "smallint unsigned",
+        "nullable": false,
+        "collation": null
+      },
+      "cutoff_at": {
+        "kind": "datetime(6)",
+        "nullable": false,
+        "collation": null
+      },
+      "ready": {
+        "kind": "smallint unsigned",
+        "nullable": false,
+        "collation": null
+      }
+    }
+  },
+  "acq_plc_source_registry": {
+    "pk": "plc_id",
+    "unique": [],
+    "columns": {
+      "plc_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "instance_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "source_generation": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "source_type": {
+        "kind": "varchar(8)",
+        "nullable": false,
+        "collation": "ascii_bin"
+      },
+      "retired_generations": {
+        "kind": "json",
+        "nullable": false,
+        "collation": null
+      },
+      "registration_revision": {
+        "kind": "varchar(36)",
+        "nullable": false,
+        "collation": "ascii_bin"
+      },
+      "created_at": {
+        "kind": "datetime(6)",
+        "nullable": false,
+        "collation": null
+      },
+      "updated_at": {
+        "kind": "datetime(6)",
+        "nullable": false,
+        "collation": null
+      }
+    }
+  },
+  "acq_plc_facts_history": {
+    "pk": "id",
+    "unique": [
+      "instance_id,plc_id,db_number,source_generation,source_seq",
+      "instance_id,sample_id"
+    ],
+    "columns": {
+      "id": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "instance_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "sample_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "plc_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "db_number": {
+        "kind": "smallint unsigned",
+        "nullable": false,
+        "collation": null
+      },
+      "group_id": {
+        "kind": "varbinary(128)",
+        "nullable": true,
+        "collation": null
+      },
+      "config_revision": {
+        "kind": "varbinary(128)",
+        "nullable": true,
+        "collation": null
+      },
+      "source_generation": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "source_seq": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "points_json": {
+        "kind": "json",
+        "nullable": false,
+        "collation": null
+      },
+      "ingest_contract": {
+        "kind": "varchar(16)",
+        "nullable": true,
+        "collation": "ascii_bin"
+      },
+      "content_hash": {
+        "kind": "binary(32)",
+        "nullable": false,
+        "collation": null
+      },
+      "sampled_at": {
+        "kind": "datetime(6)",
+        "nullable": false,
+        "collation": null
+      },
+      "stored_at": {
+        "kind": "datetime(6)",
+        "nullable": false,
+        "collation": null
+      },
+      "expires_at": {
+        "kind": "datetime(6)",
+        "nullable": false,
+        "collation": null
+      },
+      "source_type": {
+        "kind": "varchar(8)",
+        "nullable": true,
+        "collation": null
+      }
+    }
+  },
+  "acq_plc_facts_latest": {
+    "pk": "plc_id,db_number,point_id",
+    "unique": [],
+    "columns": {
+      "plc_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "db_number": {
+        "kind": "smallint unsigned",
+        "nullable": false,
+        "collation": null
+      },
+      "point_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "point_name": {
+        "kind": "varchar(100)",
+        "nullable": true,
+        "collation": null
+      },
+      "data_type": {
+        "kind": "varchar(16)",
+        "nullable": true,
+        "collation": null
+      },
+      "value_json": {
+        "kind": "json",
+        "nullable": true,
+        "collation": null
+      },
+      "quality": {
+        "kind": "varchar(4)",
+        "nullable": true,
+        "collation": null
+      },
+      "reason": {
+        "kind": "varchar(128)",
+        "nullable": true,
+        "collation": null
+      },
+      "observed_at": {
+        "kind": "datetime(6)",
+        "nullable": true,
+        "collation": null
+      },
+      "expires_at": {
+        "kind": "datetime(6)",
+        "nullable": true,
+        "collation": null
+      },
+      "instance_id": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "source_generation": {
+        "kind": "varbinary(128)",
+        "nullable": false,
+        "collation": null
+      },
+      "source_seq": {
+        "kind": "bigint",
+        "nullable": false,
+        "collation": null
+      },
+      "sample_id": {
+        "kind": "varbinary(128)",
+        "nullable": true,
+        "collation": null
+      }
+    }
+  }
+}

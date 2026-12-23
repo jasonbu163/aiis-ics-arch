@@ -7,9 +7,9 @@ using FastEndpoints;
 using FastEndpoints.OpenApi;
 using Serilog;
 
-if (args.Length > 0 && (args[0].StartsWith("auth-", StringComparison.Ordinal) ||
-    !args[0].StartsWith('-') && !args[0].Contains('=')))
-    return await AIIS.Backend.Maintenance.Auth.AuthMaintenance.Run(args);
+if (args.Any(arg => arg.StartsWith("auth-", StringComparison.OrdinalIgnoreCase)) ||
+    args.Length > 0 && !args[0].StartsWith('-') && !args[0].Contains('='))
+    return 1; // 旧维护命令在构造宿主、读取配置和连接前即拒绝。
 
 WebApplicationBuilder builder;
 try { builder = WebApplication.CreateBuilder(args); }
@@ -31,7 +31,10 @@ catch (ConfigurationFailure error)
     return 1;
 }
 builder.Host.UseSerilog((context, _, logger) => BackendLogging.Configure(logger, context.Configuration["LoggingOptions:Directory"] ?? "logs", context.HostingEnvironment.IsDevelopment()));
-var endpoints = modules.Register(builder.Services).SelectMany(module => module.Endpoints).ToList();
+builder.Services.AddSingleton(modules);
+var definitions = modules.Register(builder.Services);
+builder.Services.AddSingleton(new BusinessRoutes(definitions));
+var endpoints = definitions.SelectMany(module => module.Endpoints).ToList();
 builder.Services.AddFastEndpoints(endpoints);
 builder.Services.OpenApiDocument(options =>
 {
@@ -40,21 +43,34 @@ builder.Services.OpenApiDocument(options =>
     options.Version = "v1";
     options.EnableJWTBearerAuth = true;
     options.AutoTagPathSegmentIndex = 0;
-    if (modules.Fields) options.ConfigureOpenApi = TaskOpenApi.Configure;
+    if (modules.Fields || modules.Full) options.ConfigureOpenApi = o => TaskOpenApi.Configure(o, modules);
 });
 var app = builder.Build();
 // 缺项时直接指定服务器回环地址，避免 HTTP_PORTS 回退为通配监听。
 if (app.Configuration["Urls"] is null) app.Urls.Add("http://127.0.0.1:18108");
-// 在路由匹配前仅为 v1 提供同源 GET 别名。
+// 两个文档入口共用生成器。并发生成会使转换器读到缺失的操作，仅串行化文档请求。
+using var openApiGeneration = new SemaphoreSlim(1, 1);
 app.Use(async (context, next) =>
 {
     if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path == "/openapi.json")
         context.Request.Path = "/openapi/v1.json";
-    if ((HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method)) && context.Request.ContentType is null)
+    if (HttpMethods.IsGet(context.Request.Method) && context.Request.Path.StartsWithSegments("/openapi"))
+    {
+        await openApiGeneration.WaitAsync(context.RequestAborted);
+        try { await next(context); }
+        finally { openApiGeneration.Release(); }
+        return;
+    }
+    if ((HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsPatch(context.Request.Method)) && context.Request.ContentType is null)
         context.Request.ContentType = "application/json";
     await next(context);
 });
 app.UseRouting();
+if (modules.Scheduling)
+    app.Use(async (context, next) =>
+    {
+        if (!await AIIS.Backend.app.Scheduling.ModuleManifest.RejectNotAdopted(context)) await next(context);
+    });
 app.UseMiddleware<AuthenticationBoundary>();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -73,7 +89,7 @@ app.UseFastEndpoints(options =>
     options.Endpoints.Filter = definition => endpoints.Contains(definition.EndpointType);
     options.Errors.StatusCode = 422;
 });
-app.MapGet("/health", () => Results.Ok(new { status = "alive" })).WithName("GetServiceHealth").WithTags("Service");
+if (!modules.Service) app.MapGet("/health", () => Results.Ok(new { status = "alive" })).WithName("GetServiceHealth").WithTags("Service");
 app.MapOpenApi("/openapi/{documentName}.json");
 app.Lifetime.ApplicationStarted.Register(() => BackendLogging.Started(app, databaseSource));
 app.Lifetime.ApplicationStopped.Register(() => app.Logger.LogInformation("{event}", "backend_stopped"));

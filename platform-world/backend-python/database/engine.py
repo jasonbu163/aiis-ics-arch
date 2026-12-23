@@ -14,6 +14,7 @@ from settings import settings
 def _engine_options() -> dict:
     options = {
         "echo": False,
+        "hide_parameters": True,
         "pool_pre_ping": True,
     }
     if settings.primary_database != "sqlite":

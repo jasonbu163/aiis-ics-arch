@@ -2,7 +2,9 @@
 
 [English](pw-api-integration-guide.md) · [HTTP 规范](pw-api-standard.zh-CN.md) · [操作索引](pw-api-index.zh-CN.md) · [接入指南](pw-api-integration-guide.zh-CN.md)
 
-仅适用于 Python。先核实模块采用、数据结构、时间和可信内网限制，禁止公网开放。以下使用合成身份及 HTTP 200 响应节选，获准测试时替换时间和标识。写入使用 UTF-8 JSON 与 `Content-Type: application/json`，除特别注明外省略 Authorization。Swagger 锁图标无法表达条件准入。缺少静态 security 声明与显式 `security: []` 含义不同，两者都不能免除登记或采用条件。
+以下示例以 Python 为基准。[C# 隔离候选](../platform-world/backend-csharp/README.zh-CN.md) 的 51 项 Integration 仅在对应模块启用后可见，尚未终验或现场采用。两端分别准备身份和凭据，每笔仅提交一次。结果未知时先核账，禁止换端补写。
+
+先核实模块采用、数据结构、时间和可信内网限制，禁止公网开放。以下使用合成身份及 HTTP 200 响应节选，获准测试时替换时间和标识。写入使用 UTF-8 JSON 与 `Content-Type: application/json`，除特别注明外省略 Authorization。Swagger 锁图标无法表达条件准入。缺少静态 security 声明与显式 `security: []` 含义不同，两者都不能免除登记或采用条件。
 
 ## DAA
 

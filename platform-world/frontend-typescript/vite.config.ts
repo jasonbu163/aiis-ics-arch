@@ -71,6 +71,13 @@ export default defineConfig(async ({ mode, command, isPreview }) => {
   const appPort = parseInt(env.VITE_APP_PORT) || 5191
 
   return {
+    // 生产客户端动态读取 import.meta.env，只向构建产物公开页面所需参数。
+    envPrefix: command === 'build' ? [
+      'VITE_API_BASE_URL', 'VITE_REQUEST_TIMEOUT', 'VITE_FRONTEND_MOCK_ENABLED',
+      'VITE_SUPERVISOR_PAGE_ACCESS_JSON', 'VITE_OPERATOR_PAGE_ACCESS_JSON',
+      'VITE_SCHEDULING_ADOPTED', 'VITE_SYSTEM_NAME_', 'VITE_SYSTEM_SUBTITLE_',
+      'VITE_BRAND_LOGO_', 'VITE_BRAND_GLOW_'
+    ] : 'VITE_',
     plugins: [
       vue(),
       command === 'build' && env.VITE_FRONTEND_MOCK_ENABLED !== 'true' && excludeDiagnosticMock(__dirname)

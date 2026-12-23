@@ -16,6 +16,9 @@ public static class ModuleManifest
         [typeof(LoginEndpoint), typeof(MeEndpoint), typeof(RefreshEndpoint), typeof(LogoutEndpoint)],
         typeof(AuthService), typeof(Account));
 
+    internal static void Describe(Microsoft.OpenApi.OpenApiDocument document) =>
+        Management.FoundationContract.Apply(document, "User");
+
     public static void AddSessions(IServiceCollection services, SymmetricSecurityKey key, TimeProvider clock, bool shared = false)
     {
         services.AddSingleton(key);
@@ -52,6 +55,26 @@ public static class ModuleManifest
                         return new TaskFailure(401, "task.unauthenticated").Send(context.HttpContext);
                     context.Response.StatusCode = 401;
                     context.Response.Headers.WWWAuthenticate = "Bearer";
+                    var path = context.Request.Path;
+                    if (path.StartsWithSegments("/api/v1/energy") &&
+                        (path.StartsWithSegments("/api/v1/energy/sampling-groups") ||
+                         path.Value!.Contains("/curve-configs", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        const string key = "equipment_observation.unauthenticated";
+                        return context.Response.WriteAsJsonAsync(new { code = 401, message = key, data = (object?)null, errorCode = key });
+                    }
+                    if (context.HttpContext.RequestServices.GetService<Configuration.TaskModules>()?.Full == true)
+                    {
+                        if (path.StartsWithSegments("/api/v1/quality") && !path.StartsWithSegments("/api/v1/quality/spc"))
+                        {
+                            context.Response.Headers.Remove("WWW-Authenticate");
+                            return new TaskFailure(401, "quality.unauthenticated").Send(context.HttpContext);
+                        }
+                        var missing = path.StartsWithSegments("/api/v1/admin/acquisition-sources")
+                            ? "Authentication required" : "Not authenticated";
+                        var detail = context.AuthenticateFailure == null ? missing : "Token 已失效或已登出";
+                        return context.Response.WriteAsJsonAsync(new AuthDetail(detail));
+                    }
                     return context.Response.WriteAsJsonAsync(new AuthDetail("invalid_access"));
                 }
             };

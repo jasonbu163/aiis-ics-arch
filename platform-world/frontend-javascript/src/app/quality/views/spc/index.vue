@@ -167,6 +167,7 @@
 </template>
 
 <script setup>
+import { formatShanghaiDateTime } from '@/utils/date'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { notify } from '@/components/common/pwFeedback'
 import { AimOutlined as Aim, AreaChartOutlined as DataAnalysis, LineChartOutlined as DataLine, DownloadOutlined as Download, ReloadOutlined as Refresh, LineChartOutlined as TrendCharts, WarningOutlined as Warning } from '@ant-design/icons-vue'
@@ -180,7 +181,7 @@ import echarts, { getEChartsTheme } from '@/utils/echarts'
 import { exportRowsAsCsv } from '@/utils/exportCsv'
 
 const themeStore = useThemeStore()
-const { t, tm, locale } = useI18n()
+const { t, tm } = useI18n()
 
 const analysisItems = ['thickness', 'width', 'tensile', 'yield', 'hardness', 'elongation']
 const gradeOptions = ['TA1', 'TA2', 'TA3', 'TC4']
@@ -234,8 +235,7 @@ const formatNumber = (value, digits = 3) => {
 
 const formatDateTime = (value) => {
   if (!value) return '-'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleString(locale.value)
+  return formatShanghaiDateTime(value) || '-'
 }
 
 const metricStatus = (value) => {

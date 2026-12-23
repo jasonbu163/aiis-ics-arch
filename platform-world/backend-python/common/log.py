@@ -81,7 +81,7 @@ def setup_logger(
     """注册当前进程日志输出。"""
     log_level = (level or settings.LOG_LEVEL).upper()
     log_path = Path(log_dir or settings.LOG_DIR)
-    log_path.mkdir(parents=True, exist_ok=True)
+    log_path.mkdir(parents=True, exist_ok=True, mode=0o700)
 
     max_file_bytes = max_bytes or settings.LOG_MAX_BYTES
     file_backup_count = backup_count or settings.LOG_BACKUP_COUNT
@@ -108,6 +108,7 @@ def setup_logger(
         rotation=max_file_bytes,
         retention=file_backup_count,
         encoding="utf-8",
+        opener=lambda path, flags: os.open(path, flags, 0o600),
         enqueue=enqueue_logs,
         backtrace=False,
         diagnose=False,
@@ -120,6 +121,7 @@ def setup_logger(
         rotation=max_file_bytes,
         retention=file_backup_count,
         encoding="utf-8",
+        opener=lambda path, flags: os.open(path, flags, 0o600),
         enqueue=enqueue_logs,
         backtrace=True,
         diagnose=False,

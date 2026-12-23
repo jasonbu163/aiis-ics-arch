@@ -1,6 +1,6 @@
 # C# Backend Source Index
 
-Topology only; [README](README.md) explains runtime contracts, [root task](../../plans/ARCH-BE-008-csharp-backend-plan-slice/tasks.md) owns evidence.
+See the [README](README.md) for runtime contracts and the [development record](../plans/ARCH-BE-028-csharp-full-api-parity/tasks.md) for verification evidence.
 
 ## Program.cs
 
@@ -13,60 +13,26 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 - [Configuration/ConfigurationSources.cs](Configuration/ConfigurationSources.cs) — 原生来源识别、环境与回环地址校验。
 - [Configuration/StartupConfiguration.cs](Configuration/StartupConfiguration.cs) — 定位已知配置错误，不回显原值。
 
-- [Configuration/BackendOptions.cs](Configuration/BackendOptions.cs) — typed 配置只从显式配置源读取；连接错误不包含原始字符串。
-
 ## Common
 
-- [Common/Contracts/ApiResponse.cs](Common/Contracts/ApiResponse.cs) — 成功与错误信封；timestamp 只表示响应生成的 Unix 毫秒。
-- [Common/Errors/DatabaseErrors.cs](Common/Errors/DatabaseErrors.cs) — 只对命名唯一键的 1062 判冲突；其他数据库失败保留明确分类。
-- [Common/Errors/ErrorBoundary.cs](Common/Errors/ErrorBoundary.cs) — 统一异常信封与 requestId；保留稳定事件，绝不回显异常/正文/连接串。
-- [Common/Errors/PlanException.cs](Common/Errors/PlanException.cs) — 共享稳定错误键与业务异常；不携带请求正文、SQL 或连接秘密。
+- [Common/Contracts/ApiResponse.cs](Common/Contracts/ApiResponse.cs) — 成功响应信封；timestamp 只表示响应生成的 Unix 毫秒。
 - [Common/Modules/ModuleRegistry.cs](Common/Modules/ModuleRegistry.cs) — 静态模块组合只校验元数据；重复 ID、缺依赖、路由冲突启动失败。
-- [Common/Serialization/CreatePlanJson.cs](Common/Serialization/CreatePlanJson.cs) — 单一平面创建合同的严格 JSON binder：检测重复键、缺失/null、Unicode 与无损 Decimal。
 - [Common/Serialization/ExactDecimal.cs](Common/Serialization/ExactDecimal.cs) — 原始十进制文本先无损归一化并检查存储边界，绝不先转 double/有损 decimal。
-- [Common/Serialization/PlanOpenApi.cs](Common/Serialization/PlanOpenApi.cs) — 文档适配真实绑定合同：Decimal为number|string，列明手动绑定的分页/过滤参数。
-- [Common/Serialization/PlanOpenApiText.zh-CN.resx](Common/Serialization/PlanOpenApiText.zh-CN.resx) — OpenAPI 简体中文资源。
-- [Common/Serialization/PlanOpenApiText.resx](Common/Serialization/PlanOpenApiText.resx) — OpenAPI 英文基础资源。
-- [Common/Serialization/PlanOpenApiExamples.cs](Common/Serialization/PlanOpenApiExamples.cs) — 合成请求、响应与错误示例。
 - [Common/Time/BusinessTime.cs](Common/Time/BusinessTime.cs) — 无时区 MySQL DATETIME 明确解释为上海日历；输出固定秒精度和 offset。
 
 ## Infrastructure
 
 - [Infrastructure/Logging/BackendLogging.cs](Infrastructure/Logging/BackendLogging.cs) — 开发终端文本，其余 stdout 与文件 JSON Lines + 10MiB/5 文件滚动；不输出异常正文或 SQL 参数。
-- [Infrastructure/Persistence/PlanDbContext.cs](Infrastructure/Persistence/PlanDbContext.cs) — 每请求 scoped EF Context；模型组装不打开连接、不创建表、不播种。
-
-## app/Plan
-
-- [app/Plan/Contracts/CreatePlanIn.cs](app/Plan/Contracts/CreatePlanIn.cs) — 计划创建 DTO；所有客户端省略默认由此明确提供，持久实体与 DTO 分离。
-- [app/Plan/Contracts/PlanOut.cs](app/Plan/Contracts/PlanOut.cs) — 完整输出：Decimal 固定 scale 字符串，日历时间由共享上海工具转换。
-- [app/Plan/Contracts/PlanQueryIn.cs](app/Plan/Contracts/PlanQueryIn.cs) — 查询参数按精确整数和已检查的 offset 绑定；未知键忽略。
-- [app/Plan/Domain/PlanRules.cs](app/Plan/Domain/PlanRules.cs) — 纯卷号规则：精确列举 Python str.strip 空白，校验副本但保存原值。
-- [app/Plan/Endpoints/CreatePlanEndpoint.cs](app/Plan/Endpoints/CreatePlanEndpoint.cs) — 创建入口仅绑定严格 DTO、调用 Service 并返回信封，无 SQL 或事务控制。
-- [app/Plan/Endpoints/GetPlanEndpoint.cs](app/Plan/Endpoints/GetPlanEndpoint.cs) — ID 不使用路由 int constraint，以便格式和范围错误统一收敛到 422。
-- [app/Plan/Endpoints/ListPlansEndpoint.cs](app/Plan/Endpoints/ListPlansEndpoint.cs) — 分页与过滤入参解析后交 Service，Endpoint 不访问数据库。
-- [app/Plan/ModuleManifest.cs](app/Plan/ModuleManifest.cs) — 唯一 plan 模块声明：三个 Endpoint、一个 Service 和一个 Entity。
-- [app/Plan/Persistence/PlanEntity.cs](app/Plan/Persistence/PlanEntity.cs) — 唯一 plans 实体：25 个显式列，无导航或数据库默认。
-- [app/Plan/Persistence/PlanEntityConfiguration.cs](app/Plan/Persistence/PlanEntityConfiguration.cs) — plans 显式 SQL 类型、列名和四个命名索引；不声明 server defaults 或迁移。
-- [app/Plan/Persistence/PlanQueries.cs](app/Plan/Persistence/PlanQueries.cs) — 只负责参数化查询和添加实体，不提交事务、不操作 HTTP。
-- [app/Plan/Services/PlanService.cs](app/Plan/Services/PlanService.cs) — 创建事务唯一 owner：预查、一次 DB 时间、显式默认、保存和确认提交。
-- [app/Plan/Validators/CreatePlanValidator.cs](app/Plan/Validators/CreatePlanValidator.cs) — FluentValidation 负责 DTO 的业务/存储范围；JSON 形状由严格 binder 验证。
 
 ## tests
 
 - [tests/AIIS.Backend.Tests/Configuration/StartupAddressTests.cs](tests/AIIS.Backend.Tests/Configuration/StartupAddressTests.cs) — 回环监听与地址校验。
-- [tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj](tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj) — MSTest HTTP/MySQL tests.
-- [tests/AIIS.Backend.Tests/Contracts/HttpTests.cs](tests/AIIS.Backend.Tests/Contracts/HttpTests.cs) — 真实路由宿主的无库输入失败、模块开关与 OpenAPI 测试。
-- [tests/AIIS.Backend.Tests/Contracts/SwaggerUiTests.cs](tests/AIIS.Backend.Tests/Contracts/SwaggerUiTests.cs) — 双入口、匿名操作、请求示例与分页错误测试。
+- [tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj](tests/AIIS.Backend.Tests/AIIS.Backend.Tests.csproj) — MSTest regression suite.
+- [tests/AIIS.Backend.Tests/Contracts/HttpTests.cs](tests/AIIS.Backend.Tests/Contracts/HttpTests.cs) — 进程启动、配置脱敏与模块组合测试。
 - [tests/AIIS.Backend.Tests/Configuration/NativeConfigurationTests.cs](tests/AIIS.Backend.Tests/Configuration/NativeConfigurationTests.cs) — 隔离测试宿主与原生配置优先级。
 - [tests/AIIS.Backend.Tests/Contracts/LoggingTests.cs](tests/AIIS.Backend.Tests/Contracts/LoggingTests.cs) — 实际日志解析、10MiB 轮转与五文件保留；输出写入专属临时根，不改变项目依赖。
-- [tests/AIIS.Backend.Tests/Domain/InputTests.cs](tests/AIIS.Backend.Tests/Domain/InputTests.cs) — 纯规则/序列化测试，覆盖精度、Unicode、缺失与显式 null。
-- [tests/AIIS.Backend.Tests/Fixtures/ApiFactory.cs](tests/AIIS.Backend.Tests/Fixtures/ApiFactory.cs) — 测试专用 HTTP 宿主：固定源码根和显式测试配置，无生产测试钩子。
-- [tests/AIIS.Backend.Tests/Fixtures/MySqlFixture.cs](tests/AIIS.Backend.Tests/Fixtures/MySqlFixture.cs) — 真实 MySQL 测试仅消费显式 run-root，并核对任务标签/loopback/固定库与版本。
-- [tests/AIIS.Backend.Tests/Persistence/MySqlTests.cs](tests/AIIS.Backend.Tests/Persistence/MySqlTests.cs) — B 专属 MySQL 集成测试：真实 HTTP/EF/Driver/独立 SELECT，不用 InMemory/SQLite。
+- [tests/AIIS.Backend.Tests/Domain/InputTests.cs](tests/AIIS.Backend.Tests/Domain/InputTests.cs) — 十进制精度与业务时区回归。
 - [tests/AIIS.Backend.Tests/packages.lock.json](tests/AIIS.Backend.Tests/packages.lock.json) — Exact resolved dependency graph.
-- [tests/infra/mysql.compose.yml](tests/infra/mysql.compose.yml) — Owned disposable mysql8.4.6 resources.
-- [tests/infra/plans.sql](tests/infra/plans.sql) — Frozen test-only 25-column plans schema.
-- [tests/scripts/run-mysql-tests.sh](tests/scripts/run-mysql-tests.sh) — Explicit prepare/test/coordinator cleanup.
 
 ## Project and documentation
 
@@ -90,7 +56,7 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 - [app/User/Contracts.cs](app/User/Contracts.cs) — 用户、存储接口与 HTTP 对象。
 - [app/User/Endpoints.cs](app/User/Endpoints.cs) — 四项 FastEndpoints 与 JSON 校验。
 - [app/User/AuthService.cs](app/User/AuthService.cs) — 口令核验、当前身份、换发与退出。
-- [Common/Auth/UserPermissions.cs](Common/Auth/UserPermissions.cs) — user 域两种权限模式。
+- [Common/Auth/UserPermissions.cs](Common/Auth/UserPermissions.cs) — 按装配域投影 legacy 和 actions 权限，校验角色上限和读写关系。
 - [Infrastructure/Auth/SessionTokens.cs](Infrastructure/Auth/SessionTokens.cs) — JWT 签发、校验与撤销。
 - [tests/AIIS.Backend.AuthHost/AIIS.Backend.AuthHost.csproj](tests/AIIS.Backend.AuthHost/AIIS.Backend.AuthHost.csproj) — 独立无库宿主。
 - [tests/AIIS.Backend.AuthHost/packages.lock.json](tests/AIIS.Backend.AuthHost/packages.lock.json) — 宿主依赖锁。
@@ -99,16 +65,11 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 - [tests/AIIS.Backend.Tests/Auth/SessionTests.cs](tests/AIIS.Backend.Tests/Auth/SessionTests.cs) — 时钟、用户变化与角色规则回归。
 - [tests/scripts/auth-check.mjs](tests/scripts/auth-check.mjs) — 独立 HTTP、正式入口与浏览器验证。
 
-## Persistent User
+## Shared authentication checks
 
-- [Configuration/UserStartup.cs](Configuration/UserStartup.cs) — 独立配置校验与持久服务装配。
+- [Configuration/UserStartup.cs](Configuration/UserStartup.cs) — 用户开关、旧配置拒绝和共享认证启动检查。
 - [Common/Errors/AuthenticationBoundary.cs](Common/Errors/AuthenticationBoundary.cs) — 认证故障脱敏和请求事件。
-- [Infrastructure/Persistence/AuthDatabase.cs](Infrastructure/Persistence/AuthDatabase.cs) — 目标防护与 scoped Context。
-- [app/User/PersistentAccounts.cs](app/User/PersistentAccounts.cs) — 当前身份映射、撤销查询与独立提交。
-- [Maintenance/Auth/AuthMaintenance.cs](Maintenance/Auth/AuthMaintenance.cs) — 维护子命令及交互。
-- [Maintenance/Auth/001.sql](Maintenance/Auth/001.sql) — 首版认证结构。
-- [tests/AIIS.Backend.Tests/Auth/PersistentTests.cs](tests/AIIS.Backend.Tests/Auth/PersistentTests.cs) — 无库故障验证。
-- [tests/scripts/persistent-auth-check.mjs](tests/scripts/persistent-auth-check.mjs) — 专库 JS 与 Swagger 浏览器验证。
+- [tests/AIIS.Backend.Tests/Auth/PersistentTests.cs](tests/AIIS.Backend.Tests/Auth/PersistentTests.cs) — 验证缺失共享存储时拒绝回落，进程存活不代表登录可用。
 
 ## SharedDev
 
@@ -148,3 +109,129 @@ Topology only; [README](README.md) explains runtime contracts, [root task](../..
 - [tests/scripts/be026_http.py](tests/scripts/be026_http.py) — 双端 HTTP、SQL、授权、历史和并发隔离自检。
 - [tests/scripts/be026-browser.cjs](tests/scripts/be026-browser.cjs) — 四组浏览器和 Swagger UI 检查。
 - [tests/fixtures/BE026.md](tests/fixtures/BE026.md) — 两轮隔离目标、九表夹具和顺序。
+
+## app/Performance
+
+- [ModuleManifest.cs](app/Performance/ModuleManifest.cs) — 显式注册实绩、集成、兼容及退役入口，依赖用户、任务字段和业务计划。
+- [Endpoints.cs](app/Performance/Endpoints.cs) — 请求与身份校验次序、业务及集成入口。
+- [Input.cs](app/Performance/Input.cs) — 区分未知字段、缺省、显式空值与类型错误。
+- [PerformanceRules.cs](app/Performance/PerformanceRules.cs) — 实绩部分更新、计划同步及状态转换。
+- [PerformanceService.cs](app/Performance/PerformanceService.cs) — 统一锁序、历史引用、提交与审计。
+- [PerformanceStore.cs](app/Performance/PerformanceStore.cs) — 同一共享连接的查询、锁定与参数化持久化。
+- [OpenApi.cs](app/Performance/OpenApi.cs) 与 [Contract.json](app/Performance/Contract.json) — 实绩操作的文档转换与本地合同。
+- [PerformanceTests.cs](tests/AIIS.Backend.Tests/Performance/PerformanceTests.cs) — 实绩与计划同步的无库测试。
+
+## 共享业务路由与独立模块
+
+- [Common/Errors/BusinessRoutes.cs](Common/Errors/BusinessRoutes.cs) — 仅为已注册的业务路由执行手动 JSON 绑定，不消耗登录或设备原始请求流。
+- [app/Acquisition/ConsumerActions.cs](app/Acquisition/ConsumerActions.cs) — 消费租约及投递确认均在消费者行锁内变更。重放时复用已保存的成功响应。
+- [app/Acquisition/ConsumerIdentity.cs](app/Acquisition/ConsumerIdentity.cs) — 消费服务授权仅接受独立合成凭证及其精确消费范围，用户票据不参与。
+- [app/Acquisition/ConsumerState.cs](app/Acquisition/ConsumerState.cs) — 流的起点、消费游标和投递快照分别持久化；读 next 不推进游标。
+- [app/Acquisition/Contract.json](app/Acquisition/Contract.json) — 本地 OpenAPI 操作、参数和响应定义。
+- [app/Acquisition/Endpoint.cs](app/Acquisition/Endpoint.cs) — 采集请求按原始字节处理。用户授权与消费服务授权互不替代。
+- [app/Acquisition/FactStore.cs](app/Acquisition/FactStore.cs) — 所有查询和锁共享本次请求的已核验连接和事务；参数值不插入 SQL 文本。
+- [app/Acquisition/Layout.json](app/Acquisition/Layout.json) — 采集表结构描述。
+- [app/Acquisition/ModuleManifest.cs](app/Acquisition/ModuleManifest.cs) — 管理员、匿名采集和消费服务身份使用独立门禁。
+- [app/Acquisition/OpenApi.cs](app/Acquisition/OpenApi.cs) — 手动绑定的输入、响应及错误合同取自本模块冻结清单；标签和认证跟随实际端点。
+- [app/Acquisition/Queries.cs](app/Acquisition/Queries.cs) — 历史按采集时间及 ID 排序，未指定窗口限最近 50 条；实时仅展示当前登记代次。
+- [app/Acquisition/Registry.cs](app/Acquisition/Registry.cs) — PLC 登记、接管和删除均在锁定当前来源后检查版本与历史代次。
+- [app/Acquisition/Rules.cs](app/Acquisition/Rules.cs) — 采集标识按 UTF-8 字节限制。历史与实时浮点值使用原始 JSON 数字文本。
+- [app/Acquisition/SampleStore.cs](app/Acquisition/SampleStore.cs) — 行锁顺序为登记、流、消费绑定。事件由历史表触发器原子生成，提交前复核序号与失效时刻。
+- [app/Maintenance/ConfigurationStore.cs](app/Maintenance/ConfigurationStore.cs) — 同类别配置加锁后更新，字段删除、改型和保留键冲突均拒绝。
+- [app/Maintenance/Contract.json](app/Maintenance/Contract.json) — 本地 OpenAPI 操作、参数和响应定义。
+- [app/Maintenance/Inputs.cs](app/Maintenance/Inputs.cs) — 模块内固定请求合同同时用于 Swagger 与输入校验。动态字典的键不进行大小写转换。
+- [app/Maintenance/ModuleManifest.cs](app/Maintenance/ModuleManifest.cs) — 维保正式路径和兼容入口共享同一处理器，隐藏路径不参与文档。
+- [app/Maintenance/OpenApi.cs](app/Maintenance/OpenApi.cs) — 手动绑定的输入、响应及错误合同取自本模块冻结清单；标签和认证跟随实际端点。
+- [app/Maintenance/Operations.cs](app/Maintenance/Operations.cs) — 固定路由与业务分组。
+- [app/Maintenance/RecordEndpoint.cs](app/Maintenance/RecordEndpoint.cs) — 区分旧停机错误、类型错误、HTTP 校验错误和保养详情原始响应。
+- [app/Maintenance/RecordKind.cs](app/Maintenance/RecordKind.cs) — 表名与列名只来自固定映射，输出时还原稳定类型和动态状态。
+- [app/Maintenance/RecordService.cs](app/Maintenance/RecordService.cs) — 三类台账按请求执行单事务，状态和下次保养日以业务事实重新计算。
+- [app/Maintenance/RecordStore.cs](app/Maintenance/RecordStore.cs) — 所有查询和锁共享本次请求的已核验连接和事务；参数值不插入 SQL 文本。
+- [app/Project/Contract.json](app/Project/Contract.json) — 本地 OpenAPI 操作、参数和响应定义。
+- [app/Project/DataEndpoints.cs](app/Project/DataEndpoints.cs) — 正式路径与兼容路径共享校验、权限和持久化。
+- [app/Project/ModuleManifest.cs](app/Project/ModuleManifest.cs) — 项目模块注册清单。
+- [app/Project/Overview.cs](app/Project/Overview.cs) — 项目聚合读取同一事务快照。状态按库排序规则分组，再按 Python 字典精确取键。
+- [app/Project/ProjectData.cs](app/Project/ProjectData.cs) — 项目读写仅提交主表，详情显式加载关联项。
+- [app/Quality/Contract.json](app/Quality/Contract.json) — 本地 OpenAPI 操作、参数和响应定义。
+- [app/Quality/Endpoints.cs](app/Quality/Endpoints.cs) — WEB 字段限管理员，集成端点独立放行。严格使用质量错误信封。
+- [app/Quality/ModuleManifest.cs](app/Quality/ModuleManifest.cs) — 质量模块固定注册，兼容路径复用正式端点处理逻辑。
+- [app/Quality/QualityService.cs](app/Quality/QualityService.cs) — 配置、任务号行按固定顺序加锁。只在本事务提交一次，未知结果不重发。
+- [app/Quality/Rules.cs](app/Quality/Rules.cs) — 质量字段、任务号和结果项目按本地配置校验，保留业务自定义键。
+- [app/Quality/Spc.cs](app/Quality/Spc.cs) — SPC 使用全部测点的总体方差和异常标记，控制限只取完整子组。
+- [app/Scheduling/ConfigurationService.cs](app/Scheduling/ConfigurationService.cs) — 只有草稿可编辑。已发布版本由生成列 publication_day 约束同日唯一。
+- [app/Scheduling/Contract.json](app/Scheduling/Contract.json) — 本地 OpenAPI 操作、参数和响应定义。
+- [app/Scheduling/Contracts.cs](app/Scheduling/Contracts.cs) — 排班的时间、配置和记录合同。公开投影不包含联系方式、审核人或内部引用。
+- [app/Scheduling/ModuleManifest.cs](app/Scheduling/ModuleManifest.cs) — 排班入口的装配与采用分离，未采用时拒绝所有已装配的排班接口。
+- [app/Scheduling/OpenApi.cs](app/Scheduling/OpenApi.cs) — 手动绑定的输入、响应及错误合同取自本模块冻结清单；标签和认证跟随实际端点。
+- [app/Scheduling/Operations.cs](app/Scheduling/Operations.cs) — 逐操作声明 FastEndpoints 路由、英文标签、权限和稳定 operationId。
+- [app/Scheduling/RecordRules.cs](app/Scheduling/RecordRules.cs) — 只归一化来源提供的请求语义，不将当前配置或数据库分配的主键纳入重放判定。
+- [app/Scheduling/RecordService.cs](app/Scheduling/RecordService.cs) — 记录采用当日有效版次快照；外部编号先查重放，再校验动态配置。
+- [app/Scheduling/RecordStore.cs](app/Scheduling/RecordStore.cs) — 查询日期含首尾业务日。时点查询直接匹配保存的班次快照，跨午夜不改变归属日。
+- [app/Scheduling/Requests.cs](app/Scheduling/Requests.cs) — 端点请求投影。选填日期按业务日解析，时点必须明确给出偏移量。
+- [app/Scheduling/ScheduleStore.cs](app/Scheduling/ScheduleStore.cs) — 所有查询和锁共享本次请求的已核验连接和事务；参数值不插入 SQL 文本。
+- [app/Scheduling/SchedulingEndpoint.cs](app/Scheduling/SchedulingEndpoint.cs) — 私有路由读取本次已校验会话。集成调用无会话，领域错误保留 HTTP 状态。
+- [app/Scheduling/SchedulingService.cs](app/Scheduling/SchedulingService.cs) — 每次请求独占一个工作事务。外部编号并发冲突后只回查，不补写或重试。
+- [app/Scheduling/Validation.cs](app/Scheduling/Validation.cs) — 对齐 FastAPI 的位置、错误类型与结构错误列表；只保留原请求体中的用户字段。
+- [app/Service/ModuleManifest.cs](app/Service/ModuleManifest.cs) — 服务元信息与进程存活检查均不访问业务库。
+- [app/System/Contract.json](app/System/Contract.json) — 本地 OpenAPI 操作、参数和响应定义。
+- [app/System/DataEndpoints.cs](app/System/DataEndpoints.cs) — 正式路径与兼容路径共享校验、权限和持久化。
+- [app/System/DictionaryData.cs](app/System/DictionaryData.cs) — 字典项按 sort 读取，按类型读取时只返回父项业务字段。
+- [app/System/DictionaryRemoval.cs](app/System/DictionaryRemoval.cs) — 字典父行锁保护外键。与 Python ORM 一样，在同一事务先删子项再删父行。
+- [app/System/ModuleManifest.cs](app/System/ModuleManifest.cs) — 兼容入口与正式字典入口共用权限及业务事务。
+- [app/User/Management/Contract.json](app/User/Management/Contract.json) — 本地 OpenAPI 操作、参数和响应定义。
+- [app/User/Management/DataEndpoints.cs](app/User/Management/DataEndpoints.cs) — 正式路径与兼容路径共享校验、权限和持久化。
+- [app/User/Management/Endpoints.cs](app/User/Management/Endpoints.cs) — 自助改密只使用会话主体，后台重置及软删除需要 system 写权限。
+- [app/User/Management/FoundationEndpoint.cs](app/User/Management/FoundationEndpoint.cs) — D 批保留 Python 的 HTTP 错误、业务错误和成功信封三种语义。
+- [app/User/Management/FoundationInput.cs](app/User/Management/FoundationInput.cs) — 固定列白名单，camelCase 优先，保留显式 null 与未传的区别。
+- [app/User/Management/FoundationStore.cs](app/User/Management/FoundationStore.cs) — D 批共用参数化命令。表名、列名仅来自模块内固定投影和字段白名单。
+- [app/User/Management/ModuleManifest.cs](app/User/Management/ModuleManifest.cs) — 用户管理只由全量隔离宿主显式装配，依赖现有共享认证。
+- [app/User/Management/UserChanges.cs](app/User/Management/UserChanges.cs) — 资料口令与后台重置共用强度规则。绝不记录或回显口令。
+- [app/User/Management/UserData.cs](app/User/Management/UserData.cs) — 用户公开投影不含口令。管理员与主管的目标范围、字段限制按当前主体判断。
+- [tests/AIIS.Backend.Tests/Acquisition/FactTests.cs](tests/AIIS.Backend.Tests/Acquisition/FactTests.cs) — 固定采集边界、租约及投递身份的跨实现样本，无库运行。
+- [tests/AIIS.Backend.Tests/Contracts/FullApiModuleTests.cs](tests/AIIS.Backend.Tests/Contracts/FullApiModuleTests.cs) — 模块、权限和目标三者一致，旧隔离入口不能装配全量业务。
+- [tests/AIIS.Backend.Tests/Foundation/FoundationTests.cs](tests/AIIS.Backend.Tests/Foundation/FoundationTests.cs) — 无库回归：用户管理、改密边界与公开/隐藏路由清单。
+- [tests/AIIS.Backend.Tests/Maintenance/RecordTests.cs](tests/AIIS.Backend.Tests/Maintenance/RecordTests.cs) — 只验证维保合同与纯规则，实际表及锁由隔离联调覆盖。
+- [tests/AIIS.Backend.Tests/Quality/QualityTests.cs](tests/AIIS.Backend.Tests/Quality/QualityTests.cs) — 质量合同的无库边界与统计回归。
+- [tests/AIIS.Backend.Tests/Scheduling/SchedulingTests.cs](tests/AIIS.Backend.Tests/Scheduling/SchedulingTests.cs) — 纯合同对照。重放样本由冻结 Python 服务使用无库输入计算。
+
+## 观测、能源、授权与结构维护
+
+- [app/ControlAgent/Contract.json](app/ControlAgent/Contract.json) — 本模块请求、响应和错误的本地 OpenAPI 合同。
+- [app/ControlAgent/Gate.cs](app/ControlAgent/Gate.cs) — 门禁协议的 UTC 到期独立于上海审计时间。只允许自测，不触发外部执行。
+- [app/ControlAgent/ModuleManifest.cs](app/ControlAgent/ModuleManifest.cs) — 公开契约按方法、路径和分组显式装配，受保护端点由共享认证复核身份。
+- [app/ControlAgent/Scopes.cs](app/ControlAgent/Scopes.cs) — 授权动作目录只描述自测范围，不触发控制操作。
+- [app/Energy/Catalog.cs](app/Energy/Catalog.cs) — 私有表计为初始目录，数据库中的显式覆写优先；登记删除保留原身份。
+- [app/Energy/Configuration.cs](app/Energy/Configuration.cs) — 指标首次使用后冻结计量语义。曲线按旧版单表计及新版逐项表计投影。
+- [app/Energy/Contract.json](app/Energy/Contract.json) — 本模块请求、响应和错误的本地 OpenAPI 合同。
+- [app/Energy/Endpoint.cs](app/Energy/Endpoint.cs) — 配置和后台管理、按范围读取、匿名集成各自应用授权与响应合同。
+- [app/Energy/EnergyStore.cs](app/Energy/EnergyStore.cs) — 所有查询和锁共享本次请求的已核验连接和事务；参数值不插入 SQL 文本。
+- [app/Energy/Ingest.cs](app/Energy/Ingest.cs) — 登记来源行锁串行化相同时刻的事件。先验证整包，再写入回执、样本和首次使用时间。
+- [app/Energy/Input.cs](app/Energy/Input.cs) — 正式路由与旧别名共用同一模式；动态项目键不转大小写。
+- [app/Energy/ModuleManifest.cs](app/Energy/ModuleManifest.cs) — 公开目录只包含正式操作，旧集成入口复用同一处理器。
+- [app/Energy/OpenApi.cs](app/Energy/OpenApi.cs) — 手动绑定的输入、响应及错误合同取自本模块冻结清单；标签和认证跟随实际端点。
+- [app/Energy/Pricing.cs](app/Energy/Pricing.cs) — 项目按键顺序加锁，再锁小时元数据；未提供的分项与备注保持不变。
+- [app/Energy/Reads.cs](app/Energy/Reads.cs) — 公开投影只含读数，后台查询按表计授权并附原始核查信息。
+- [app/Energy/Statistics.cs](app/Energy/Statistics.cs) — 按同一事务快照核对任务边界。缺测、倒表、间隔冲突均报告原因，禁止补零。
+- [app/Energy/Values.cs](app/Energy/Values.cs) — 目录键、报文和时间边界。价格按精确十进制处理，能耗事实保留微秒。
+- [app/Observation/Configuration.cs](app/Observation/Configuration.cs) — 配置按固定模型列写入，历史已用槽位与曲线约束在同一事务中核验。
+- [app/Observation/Contract.json](app/Observation/Contract.json) — 本模块请求、响应和错误的本地 OpenAPI 合同。
+- [app/Observation/Display.cs](app/Observation/Display.cs) — 卡片与曲线使用真实快照、历史采样及配置映射，缺值与未采样分开。
+- [app/Observation/Endpoints.cs](app/Observation/Endpoints.cs) — 设备与监控 API 的身份、参数及统一错误边界。
+- [app/Observation/Ingest.cs](app/Observation/Ingest.cs) — 登记写入按来源串行，回执、快照与槽位首次使用在同一事务提交。
+- [app/Observation/ModuleManifest.cs](app/Observation/ModuleManifest.cs) — 公开契约按方法、路径和分组显式装配，受保护端点由共享认证复核身份。
+- [app/Observation/Profile.cs](app/Observation/Profile.cs) — 仅显式私有文件提供设备、表计和读取范围。目标核验按库名与实例，不绑定迁移版本。
+- [app/Observation/Read.cs](app/Observation/Read.cs) — 设备授权先于样本筛选。管理员可回看已删除来源，普通读取只显示有效登记。
+- [app/Observation/Service.cs](app/Observation/Service.cs) — 按请求共享已核验连接。参数化数据，标识符限模块内部映射。
+- [app/Observation/Sources.cs](app/Observation/Sources.cs) — 登记身份只取来源键，逻辑删除保留历史与回执。
+- [app/SchemaMaintenance/Contract.json](app/SchemaMaintenance/Contract.json) — 本模块请求、响应和错误的本地 OpenAPI 合同。
+- [app/SchemaMaintenance/ModuleManifest.cs](app/SchemaMaintenance/ModuleManifest.cs) — 公开契约按方法、路径和分组显式装配，受保护端点由共享认证复核身份。
+- [app/SchemaMaintenance/Schema.cs](app/SchemaMaintenance/Schema.cs) — 仅检查已注册表。正式入口遇到缺失表拒绝维护，不提供建表实现或解锁选项。
+- [app/User/Contract.json](app/User/Contract.json) — 本模块请求、响应和错误的本地 OpenAPI 合同。
+- [tests/AIIS.Backend.Tests/ControlAgent/ScopeTests.cs](tests/AIIS.Backend.Tests/ControlAgent/ScopeTests.cs) — 自测授权目录不包含实际设备动作。
+- [tests/AIIS.Backend.Tests/Energy/EnergyTests.cs](tests/AIIS.Backend.Tests/Energy/EnergyTests.cs) — 能源纯规则及请求绑定，真实交叉读写由专属共库脚本完成。
+- [tests/AIIS.Backend.Tests/Observation/ObservationTests.cs](tests/AIIS.Backend.Tests/Observation/ObservationTests.cs) — 对照跨端规范化、事件身份和严格时间边界。
+- [tests/AIIS.Backend.Tests/SchemaMaintenance/SchemaTests.cs](tests/AIIS.Backend.Tests/SchemaMaintenance/SchemaTests.cs) — 内存模拟最终维护边界。无数据库连接，不执行任何结构操作。
+
+- [tests/scripts/be028-openapi.cjs](tests/scripts/be028-openapi.cjs) — 核对隔离发布进程、并发读取两条文档入口并验证取消后的可用性。
+- [DictionaryInput.cs](app/System/DictionaryInput.cs) — 字典及字典项的长度、空值与整数入参校验。
+- [DictionaryAndSpcTests.cs](tests/AIIS.Backend.Tests/Foundation/DictionaryAndSpcTests.cs) — 字典输入边界、SPC 日期比较和脱敏错误回归。

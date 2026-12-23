@@ -1,0 +1,15 @@
+# 仅叠加在 database-only 上，用于全新、独占、无宿主机端口的生产实例。
+services:
+  mysql:
+    env_file: !reset []
+    ports: !reset []
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Set a new database name}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set a unique root password}
+      MYSQL_ROOT_HOST: localhost
+      TZ: Asia/Shanghai
+    command: ["--log-bin-trust-function-creators=${PW_TRUST_CREATORS:-OFF}"]
+networks:
+  default:
+    internal: true

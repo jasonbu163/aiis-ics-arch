@@ -2,6 +2,10 @@
 
 [English](field-flow-user-guide.md)
 
+开发指南见 [FFS](../field-flow-studio/DEVELOPMENT_GUIDE.zh-CN.md) · [Rust](../field-flow-rust/DEVELOPMENT_GUIDE.zh-CN.md) · [Python](../field-flow-python/DEVELOPMENT_GUIDE.zh-CN.md) · [C#](../field-flow-csharp/DEVELOPMENT_GUIDE.zh-CN.md) · [C++](../field-flow-cpp/DEVELOPMENT_GUIDE.zh-CN.md)
+
+跨工程核对时先比较字段。FFS 的 HTTP 节点提供整数状态码 `status`。Rust 的只读 JSON 图要求布尔字段 `ready`。即使文件都声明 `aiis.flow` v1，也不能据此认定可以互相导入和执行。
+
 从 [Field Flow Studio](../field-flow-studio/README.zh-CN.md) 开始编辑和单节点测试。选择 [Rust](../field-flow-rust/README.zh-CN.md)、[Python](../field-flow-python/README.zh-CN.md) 或 [C#](../field-flow-csharp/README.zh-CN.md) 查看对应运行时的工程说明。[C++](../field-flow-cpp/README.zh-CN.md) 待实现。以下章节保留 Python 与 Rust 的实操对照。
 
 Python 用于熟悉语言、练手及快速原型，本任务不做 Python 打包；Rust 是后续长期部署 runtime 的主要建设方向。未来生产 flow 不要求双语言同步实现；保留现有 Python 源码、功能、测试和 FF-001 证据。语言选择或本手册不授予生产资格。

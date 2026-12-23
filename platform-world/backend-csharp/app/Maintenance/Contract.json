@@ -1,0 +1,6171 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Maintenance",
+    "version": "v1"
+  },
+  "paths": {
+    "/api/v1/maintenance/stop-records": {
+      "get": {
+        "summary": "网页 · Maintenance - Stop Records 列表",
+        "operationId": "list_records_api_v1_maintenance_stop_records_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9._-]{1,50}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "lineCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "shift",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Shift"
+            }
+          },
+          {
+            "name": "stopType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stoptype"
+            }
+          },
+          {
+            "name": "startTime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Starttime"
+            }
+          },
+          {
+            "name": "endTime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Endtime"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_TypedPrivatePage_StopOutput__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "网页 · Maintenance - Stop Records 新增",
+        "operationId": "create_record_api_v1_maintenance_stop_records_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_StopCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_StopOutput_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/stop-records/{id}": {
+      "get": {
+        "summary": "网页 · Maintenance - Stop Records 详情",
+        "operationId": "get_record_api_v1_maintenance_stop_records__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_StopOutput_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "网页 · Maintenance - Stop Records 更新",
+        "operationId": "update_record_api_v1_maintenance_stop_records__id__put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_StopUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_StopOutput_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "网页 · Maintenance - Stop Records 删除",
+        "operationId": "delete_record_api_v1_maintenance_stop_records__id__delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_SuccessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/fault-logs": {
+      "get": {
+        "summary": "网页 · Maintenance - Fault Logs 列表",
+        "operationId": "list_records_api_v1_maintenance_fault_logs_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9._-]{1,50}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "lineCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "equipmentCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentcode"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "resolved"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "startTime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Starttime"
+            }
+          },
+          {
+            "name": "endTime",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Endtime"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_PrivatePage_FaultOutput__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "网页 · Maintenance - Fault Logs 新增",
+        "operationId": "create_record_api_v1_maintenance_fault_logs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_FaultCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_FaultOutput_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/fault-logs/{id}": {
+      "get": {
+        "summary": "网页 · Maintenance - Fault Logs 详情",
+        "operationId": "get_record_api_v1_maintenance_fault_logs__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_FaultOutput_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "网页 · Maintenance - Fault Logs 更新",
+        "operationId": "update_record_api_v1_maintenance_fault_logs__id__put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_FaultUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_FaultOutput_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "网页 · Maintenance - Fault Logs 删除",
+        "operationId": "delete_record_api_v1_maintenance_fault_logs__id__delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_SuccessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/logs": {
+      "get": {
+        "summary": "网页 · Maintenance - Logs 列表",
+        "operationId": "list_records_api_v1_maintenance_logs_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9._-]{1,50}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "lineCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "equipmentCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentcode"
+            }
+          },
+          {
+            "name": "maintenanceType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Maintenancetype"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Startdate"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Enddate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_TypedPrivatePage_LogOutput__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "网页 · Maintenance - Logs 新增",
+        "operationId": "create_record_api_v1_maintenance_logs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_LogCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_LogOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/logs/{id}": {
+      "get": {
+        "summary": "网页 · Maintenance - Logs 详情",
+        "operationId": "get_record_api_v1_maintenance_logs__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_LogOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "网页 · Maintenance - Logs 更新",
+        "operationId": "update_record_api_v1_maintenance_logs__id__put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_LogUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_LogOutput"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "网页 · Maintenance - Logs 删除",
+        "operationId": "delete_record_api_v1_maintenance_logs__id__delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_SuccessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/stop-records": {
+      "get": {
+        "summary": "集成 · Maintenance - Stop Records 列表",
+        "operationId": "list_records_api_v1_integration_maintenance_stop_records_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9._-]{1,50}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "lineCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_StopOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "startTime": "2026-11-30T10:00:00+08:00",
+                        "endTime": "2026-11-30T10:12:00+08:00",
+                        "duration": 12,
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "completed"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "集成 · Maintenance - Stop Records 新增",
+        "description": "Use GET field-configs?recordType=stop-records to check required items and API write access. The example assumes no required custom fields. Optional type codes must be enabled in GET type-configs?recordType=stop-records.",
+        "operationId": "create_record_api_v1_integration_maintenance_stop_records_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_PublicStopCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Created_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "id": 1
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/stop-records/{id}": {
+      "get": {
+        "summary": "集成 · Maintenance - Stop Records 详情",
+        "operationId": "get_record_api_v1_integration_maintenance_stop_records__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_StopOutput_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "lineCode": "LINE-01",
+                    "taskNo": "TASK-001",
+                    "startTime": "2026-11-30T10:00:00+08:00",
+                    "endTime": "2026-11-30T10:12:00+08:00",
+                    "duration": 12,
+                    "id": 1,
+                    "items": {},
+                    "source": "integration",
+                    "createdAt": "2026-11-30T10:15:00+08:00",
+                    "updatedAt": "2026-11-30T10:15:00+08:00",
+                    "status": "completed"
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/stop-records/by-linecode/{lineCode}": {
+      "get": {
+        "summary": "按产线编码查询",
+        "operationId": "by_line_api_v1_integration_maintenance_stop_records_by_linecode__lineCode__get",
+        "parameters": [
+          {
+            "name": "lineCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_StopOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "startTime": "2026-11-30T10:00:00+08:00",
+                        "endTime": "2026-11-30T10:12:00+08:00",
+                        "duration": 12,
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "completed"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/stop-records/by-taskno/{taskNo}": {
+      "get": {
+        "summary": "按任务号查询",
+        "operationId": "by_task_api_v1_integration_maintenance_stop_records_by_taskno__taskNo__get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9._-]{1,50}$",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_StopOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "startTime": "2026-11-30T10:00:00+08:00",
+                        "endTime": "2026-11-30T10:12:00+08:00",
+                        "duration": 12,
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "completed"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/fault-logs": {
+      "get": {
+        "summary": "集成 · Maintenance - Fault Logs 列表",
+        "operationId": "list_records_api_v1_integration_maintenance_fault_logs_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9._-]{1,50}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "lineCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "equipmentCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentcode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_FaultOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "equipmentCode": "FEED-01",
+                        "faultCode": "ENC-04",
+                        "faultName": "Encoder signal lost",
+                        "occurredAt": "2026-11-30T10:01:00+08:00",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "resolved",
+                        "recoveredAt": "2026-11-30T10:10:00+08:00"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "集成 · Maintenance - Fault Logs 新增",
+        "description": "Use GET field-configs?recordType=fault-logs to check required items and API write access. The example assumes no required custom fields.",
+        "operationId": "create_record_api_v1_integration_maintenance_fault_logs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_PublicFaultCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Created_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "id": 1
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/fault-logs/{id}": {
+      "get": {
+        "summary": "集成 · Maintenance - Fault Logs 详情",
+        "operationId": "get_record_api_v1_integration_maintenance_fault_logs__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_FaultOutput_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "lineCode": "LINE-01",
+                    "taskNo": "TASK-001",
+                    "equipmentCode": "FEED-01",
+                    "faultCode": "ENC-04",
+                    "faultName": "Encoder signal lost",
+                    "occurredAt": "2026-11-30T10:01:00+08:00",
+                    "id": 1,
+                    "items": {},
+                    "source": "integration",
+                    "createdAt": "2026-11-30T10:15:00+08:00",
+                    "updatedAt": "2026-11-30T10:15:00+08:00",
+                    "status": "resolved",
+                    "recoveredAt": "2026-11-30T10:10:00+08:00"
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/fault-logs/by-linecode/{lineCode}": {
+      "get": {
+        "summary": "按产线编码查询",
+        "operationId": "by_line_api_v1_integration_maintenance_fault_logs_by_linecode__lineCode__get",
+        "parameters": [
+          {
+            "name": "lineCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_FaultOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "equipmentCode": "FEED-01",
+                        "faultCode": "ENC-04",
+                        "faultName": "Encoder signal lost",
+                        "occurredAt": "2026-11-30T10:01:00+08:00",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "resolved",
+                        "recoveredAt": "2026-11-30T10:10:00+08:00"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/fault-logs/by-taskno/{taskNo}": {
+      "get": {
+        "summary": "按任务号查询",
+        "operationId": "by_task_api_v1_integration_maintenance_fault_logs_by_taskno__taskNo__get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9._-]{1,50}$",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_FaultOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "equipmentCode": "FEED-01",
+                        "faultCode": "ENC-04",
+                        "faultName": "Encoder signal lost",
+                        "occurredAt": "2026-11-30T10:01:00+08:00",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "resolved",
+                        "recoveredAt": "2026-11-30T10:10:00+08:00"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/fault-logs/by-equipmentcode/{equipmentCode}": {
+      "get": {
+        "summary": "按设备编码查询",
+        "operationId": "by_equipment_api_v1_integration_maintenance_fault_logs_by_equipmentcode__equipmentCode__get",
+        "parameters": [
+          {
+            "name": "equipmentCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Equipmentcode"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_FaultOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "lineCode": "LINE-01",
+                        "taskNo": "TASK-001",
+                        "equipmentCode": "FEED-01",
+                        "faultCode": "ENC-04",
+                        "faultName": "Encoder signal lost",
+                        "occurredAt": "2026-11-30T10:01:00+08:00",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "resolved",
+                        "recoveredAt": "2026-11-30T10:10:00+08:00"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/logs": {
+      "get": {
+        "summary": "集成 · Maintenance - Logs 列表",
+        "operationId": "list_records_api_v1_integration_maintenance_logs_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "taskNo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9._-]{1,50}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "lineCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          },
+          {
+            "name": "equipmentCode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Equipmentcode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_LogOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "equipmentCode": "FEED-01",
+                        "maintenanceType": "daily",
+                        "lastDate": "2026-11-30",
+                        "operator": "Operator A",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "pending"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "集成 · Maintenance - Logs 新增",
+        "description": "Use GET field-configs?recordType=maintenance-logs to check required items and API write access. The example assumes no required custom fields. Supply equipmentCode (trimmed 1–64 characters, repeats allowed). Use data.id to distinguish repeated entries. Each POST creates one log. Read it via GET /api/v1/integration/maintenance/logs/{id} using data.id. nextDate and status inputs are ignored. nextDate = lastDate + cycleDays (including zero). Days from Shanghai today: <0 overdue, 0–7 warning, >7 normal. Missing basis: null and pending. Optional type codes must be enabled in GET type-configs?recordType=maintenance-logs.",
+        "operationId": "create_record_api_v1_integration_maintenance_logs_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_PublicLogCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Created_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "id": 1
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/logs/{id}": {
+      "get": {
+        "summary": "集成 · Maintenance - Logs 详情",
+        "operationId": "get_record_api_v1_integration_maintenance_logs__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_LogOutput_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "equipmentCode": "FEED-01",
+                    "maintenanceType": "daily",
+                    "lastDate": "2026-11-30",
+                    "operator": "Operator A",
+                    "id": 1,
+                    "items": {},
+                    "source": "integration",
+                    "createdAt": "2026-11-30T10:15:00+08:00",
+                    "updatedAt": "2026-11-30T10:15:00+08:00",
+                    "status": "pending"
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/logs/by-linecode/{lineCode}": {
+      "get": {
+        "summary": "按产线编码查询",
+        "operationId": "by_line_api_v1_integration_maintenance_logs_by_linecode__lineCode__get",
+        "parameters": [
+          {
+            "name": "lineCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Linecode"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_LogOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "equipmentCode": "FEED-01",
+                        "maintenanceType": "daily",
+                        "lastDate": "2026-11-30",
+                        "operator": "Operator A",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "pending"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/logs/by-taskno/{taskNo}": {
+      "get": {
+        "summary": "按任务号查询",
+        "operationId": "by_task_api_v1_integration_maintenance_logs_by_taskno__taskNo__get",
+        "parameters": [
+          {
+            "name": "taskNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9._-]{1,50}$",
+              "title": "Taskno"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_LogOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "equipmentCode": "FEED-01",
+                        "maintenanceType": "daily",
+                        "lastDate": "2026-11-30",
+                        "operator": "Operator A",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "pending"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/logs/by-equipmentcode/{equipmentCode}": {
+      "get": {
+        "summary": "按设备编码查询",
+        "operationId": "by_equipment_api_v1_integration_maintenance_logs_by_equipmentcode__equipmentCode__get",
+        "parameters": [
+          {
+            "name": "equipmentCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "title": "Equipmentcode"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_Page_LogOutput__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "page": 1,
+                    "pageSize": 20,
+                    "total": 1,
+                    "items": [
+                      {
+                        "equipmentCode": "FEED-01",
+                        "maintenanceType": "daily",
+                        "lastDate": "2026-11-30",
+                        "operator": "Operator A",
+                        "id": 1,
+                        "items": {},
+                        "source": "integration",
+                        "createdAt": "2026-11-30T10:15:00+08:00",
+                        "updatedAt": "2026-11-30T10:15:00+08:00",
+                        "status": "pending"
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/field-configs": {
+      "get": {
+        "summary": "网页 · 字段定义",
+        "operationId": "field_configs_api_v1_maintenance_field_configs_get",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stop-records",
+                "fault-logs",
+                "maintenance-logs"
+              ],
+              "type": "string",
+              "title": "Recordtype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_FieldsResult_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "网页 · 保存字段定义",
+        "operationId": "save_field_configs_api_v1_maintenance_field_configs_put",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stop-records",
+                "fault-logs",
+                "maintenance-logs"
+              ],
+              "type": "string",
+              "title": "Recordtype"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_FieldSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_FieldsResult_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/field-configs": {
+      "get": {
+        "summary": "集成 · 字段定义",
+        "operationId": "public_field_configs_api_v1_integration_maintenance_field_configs_get",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stop-records",
+                "fault-logs",
+                "maintenance-logs"
+              ],
+              "type": "string",
+              "title": "Recordtype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_PublicFieldsResult_"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "recordType": "fault-logs",
+                    "fields": [
+                      {
+                        "fieldKey": "faultLevel",
+                        "labelZh": "故障等级",
+                        "labelEn": "Fault level",
+                        "valueType": "string",
+                        "required": false,
+                        "writableViaApi": true
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/type-configs": {
+      "get": {
+        "summary": "网页 · 查询类型配置",
+        "operationId": "type_configs_api_v1_maintenance_type_configs_get",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stop-records",
+                "maintenance-logs"
+              ],
+              "type": "string",
+              "title": "Recordtype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_TypeConfigsResult_TypeConfig__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "网页 · 新增类型配置",
+        "operationId": "create_type_config_api_v1_maintenance_type_configs_post",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stop-records",
+                "maintenance-logs"
+              ],
+              "type": "string",
+              "title": "Recordtype"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_TypeConfigCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_TypeConfig_"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Duplicate code or reserved legacy alias"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/type-configs/{code}": {
+      "put": {
+        "summary": "网页 · 修改类型配置",
+        "operationId": "update_type_config_api_v1_maintenance_type_configs__code__put",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,49}$",
+              "title": "Code"
+            }
+          },
+          {
+            "name": "recordType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stop-records",
+                "maintenance-logs"
+              ],
+              "type": "string",
+              "title": "Recordtype"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Maintenance_TypeConfigUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_TypeConfig_"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Type not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/integration/maintenance/type-configs": {
+      "get": {
+        "summary": "集成 · 查询启用的类型",
+        "operationId": "public_type_configs_api_v1_integration_maintenance_type_configs_get",
+        "parameters": [
+          {
+            "name": "recordType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "stop-records",
+                "maintenance-logs"
+              ],
+              "type": "string",
+              "title": "Recordtype"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_RecordEnvelope_TypeConfigsResult_PublicTypeOption__"
+                },
+                "example": {
+                  "code": 200,
+                  "message": "success",
+                  "data": {
+                    "recordType": "stop-records",
+                    "items": [
+                      {
+                        "code": "equipment",
+                        "labelZh": "设备故障",
+                        "labelEn": "Equipment failure",
+                        "sortOrder": 0
+                      }
+                    ]
+                  },
+                  "timestamp": 1796005200000
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Maintenance_HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Maintenance_RecordEnvelope_TypedPrivatePage_StopOutput__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_TypedPrivatePage_StopOutput_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[TypedPrivatePage[StopOutput]]"
+      },
+      "Maintenance_TypedPrivatePage_StopOutput_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_StopOutput"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "fieldDefinitions": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_FieldWrite"
+            },
+            "type": "array",
+            "title": "Fielddefinitions"
+          },
+          "typeOptions": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_TypeOption"
+            },
+            "type": "array",
+            "title": "Typeoptions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "fieldDefinitions",
+          "typeOptions"
+        ],
+        "title": "TypedPrivatePage[StopOutput]"
+      },
+      "Maintenance_StopOutput": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starttime"
+          },
+          "endTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endtime"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "shift": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stopType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stoptype"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "active"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "startTime",
+          "id",
+          "createdAt"
+        ],
+        "title": "StopOutput"
+      },
+      "Maintenance_JsonValue": {},
+      "Maintenance_FieldWrite": {
+        "properties": {
+          "fieldKey": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9_]{0,63}$",
+            "title": "Fieldkey"
+          },
+          "labelZh": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "valueType": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "boolean"
+            ],
+            "title": "Valuetype"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          },
+          "writableViaApi": {
+            "type": "boolean",
+            "title": "Writableviaapi",
+            "default": false
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "showInList": {
+            "type": "boolean",
+            "title": "Showinlist",
+            "default": true
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Sortorder",
+            "default": 0
+          },
+          "editableOnWeb": {
+            "type": "boolean",
+            "title": "Editableonweb",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fieldKey",
+          "labelZh",
+          "labelEn",
+          "valueType"
+        ],
+        "title": "FieldWrite"
+      },
+      "Maintenance_TypeOption": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,49}$",
+            "title": "Code"
+          },
+          "labelZh": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Sortorder"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "labelZh",
+          "labelEn",
+          "sortOrder",
+          "enabled"
+        ],
+        "title": "TypeOption"
+      },
+      "Maintenance_HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Maintenance_ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "Maintenance_StopCreate": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starttime"
+          },
+          "endTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endtime"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "shift": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stopType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stoptype"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "startTime"
+        ],
+        "title": "StopCreate"
+      },
+      "Maintenance_RecordEnvelope_StopOutput_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_StopOutput"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[StopOutput]"
+      },
+      "Maintenance_StopUpdate": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "startTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Starttime"
+          },
+          "endTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endtime"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "shift": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stopType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stoptype"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "title": "StopUpdate"
+      },
+      "Maintenance_SuccessResponse": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "title": "Data"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "title": "SuccessResponse",
+        "description": "成功响应"
+      },
+      "Maintenance_RecordEnvelope_PrivatePage_FaultOutput__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_PrivatePage_FaultOutput_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[PrivatePage[FaultOutput]]"
+      },
+      "Maintenance_PrivatePage_FaultOutput_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_FaultOutput"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "fieldDefinitions": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_FieldWrite"
+            },
+            "type": "array",
+            "title": "Fielddefinitions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "fieldDefinitions"
+        ],
+        "title": "PrivatePage[FaultOutput]"
+      },
+      "Maintenance_FaultOutput": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "equipmentCode": {
+            "type": "string",
+            "title": "Equipmentcode"
+          },
+          "faultName": {
+            "type": "string",
+            "title": "Faultname"
+          },
+          "faultCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faultcode"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurredat"
+          },
+          "recoveredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recoveredat"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "title": "Status"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "equipmentCode",
+          "faultName",
+          "faultCode",
+          "occurredAt",
+          "recoveredAt",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ],
+        "title": "FaultOutput"
+      },
+      "Maintenance_FaultCreate": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "equipmentCode": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Equipmentcode"
+          },
+          "faultName": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Faultname"
+          },
+          "faultCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faultcode"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurredat"
+          },
+          "recoveredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recoveredat"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "title": "Status",
+            "default": "open"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "equipmentCode",
+          "faultName",
+          "occurredAt"
+        ],
+        "title": "FaultCreate",
+        "examples": [
+          {
+            "equipmentCode": "FEED-01",
+            "faultCode": "ENC-04",
+            "faultName": "Encoder signal lost",
+            "lineCode": "LINE-01",
+            "occurredAt": "2026-11-30T10:01:00+08:00",
+            "taskNo": "TASK-001"
+          }
+        ]
+      },
+      "Maintenance_RecordEnvelope_FaultOutput_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_FaultOutput"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[FaultOutput]"
+      },
+      "Maintenance_FaultUpdate": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "equipmentCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipmentcode"
+          },
+          "faultName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faultname"
+          },
+          "faultCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faultcode"
+          },
+          "occurredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurredat"
+          },
+          "recoveredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recoveredat"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "open",
+                  "resolved"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "FaultUpdate"
+      },
+      "Maintenance_RecordEnvelope_TypedPrivatePage_LogOutput__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_TypedPrivatePage_LogOutput_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[TypedPrivatePage[LogOutput]]"
+      },
+      "Maintenance_TypedPrivatePage_LogOutput_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_LogOutput"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "fieldDefinitions": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_FieldWrite"
+            },
+            "type": "array",
+            "title": "Fielddefinitions"
+          },
+          "typeOptions": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_TypeOption"
+            },
+            "type": "array",
+            "title": "Typeoptions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total",
+          "fieldDefinitions",
+          "typeOptions"
+        ],
+        "title": "TypedPrivatePage[LogOutput]"
+      },
+      "Maintenance_LogOutput": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source"
+          },
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "equipmentCode": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Equipmentcode"
+          },
+          "maintenanceType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenancetype"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "lastDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastdate"
+          },
+          "nextDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextdate"
+          },
+          "cycleDays": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycledays"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "pending"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updatedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "createdAt"
+        ],
+        "title": "LogOutput"
+      },
+      "Maintenance_LogCreate": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "maintenanceType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenancetype"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "lastDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastdate"
+          },
+          "nextDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextdate"
+          },
+          "cycleDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycledays"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "pending"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "equipmentCode": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Equipmentcode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "equipmentCode"
+        ],
+        "title": "LogCreate"
+      },
+      "Maintenance_LogUpdate": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "maintenanceType": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenancetype"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "lastDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastdate"
+          },
+          "nextDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextdate"
+          },
+          "cycleDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycledays"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "equipmentCode": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Equipmentcode",
+            "description": "Omit to preserve the stored value."
+          }
+        },
+        "type": "object",
+        "title": "LogUpdate"
+      },
+      "Maintenance_RecordEnvelope_Page_StopOutput__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_Page_StopOutput_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[Page[StopOutput]]"
+      },
+      "Maintenance_Page_StopOutput_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_StopOutput"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "title": "Page[StopOutput]"
+      },
+      "Maintenance_PublicStopCreate": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starttime"
+          },
+          "endTime": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Endtime"
+          },
+          "duration": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration"
+          },
+          "shift": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "stopType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stoptype"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Status",
+            "description": "Accepted for compatibility. The server derives the stored status from endTime.",
+            "default": "active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "lineCode",
+          "startTime"
+        ],
+        "title": "PublicStopCreate",
+        "examples": [
+          {
+            "duration": 12,
+            "endTime": "2026-11-30T10:12:00+08:00",
+            "lineCode": "LINE-01",
+            "startTime": "2026-11-30T10:00:00+08:00",
+            "taskNo": "TASK-001"
+          }
+        ]
+      },
+      "Maintenance_RecordEnvelope_Created_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_app__maintenance__schemas__records__Created"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[Created]"
+      },
+      "Maintenance_app__maintenance__schemas__records__Created": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Created"
+      },
+      "Maintenance_RecordEnvelope_Page_FaultOutput__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_Page_FaultOutput_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[Page[FaultOutput]]"
+      },
+      "Maintenance_Page_FaultOutput_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_FaultOutput"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "title": "Page[FaultOutput]"
+      },
+      "Maintenance_PublicFaultCreate": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "equipmentCode": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Equipmentcode"
+          },
+          "faultName": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Faultname"
+          },
+          "faultCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Faultcode"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurredat"
+          },
+          "recoveredAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recoveredat"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved"
+            ],
+            "title": "Status",
+            "default": "open"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "equipmentCode",
+          "faultName",
+          "occurredAt"
+        ],
+        "title": "PublicFaultCreate",
+        "examples": [
+          {
+            "equipmentCode": "FEED-01",
+            "faultCode": "ENC-04",
+            "faultName": "Encoder signal lost",
+            "lineCode": "LINE-01",
+            "occurredAt": "2026-11-30T10:01:00+08:00",
+            "taskNo": "TASK-001"
+          }
+        ]
+      },
+      "Maintenance_RecordEnvelope_Page_LogOutput__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_Page_LogOutput_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[Page[LogOutput]]"
+      },
+      "Maintenance_Page_LogOutput_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_LogOutput"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "pageSize": {
+            "type": "integer",
+            "title": "Pagesize"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "title": "Page[LogOutput]"
+      },
+      "Maintenance_PublicLogCreate": {
+        "properties": {
+          "taskNo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z0-9._-]{1,50}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Taskno"
+          },
+          "lineCode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linecode"
+          },
+          "items": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Maintenance_JsonValue"
+            },
+            "type": "object",
+            "title": "Items"
+          },
+          "maintenanceType": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 50
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Maintenancetype"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "lastDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastdate"
+          },
+          "nextDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nextdate"
+          },
+          "cycleDays": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cycledays"
+          },
+          "status": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Status",
+            "default": "pending"
+          },
+          "operator": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operator"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "equipmentCode": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Equipmentcode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "equipmentCode"
+        ],
+        "title": "PublicLogCreate",
+        "examples": [
+          {
+            "equipmentCode": "FEED-01",
+            "lastDate": "2026-11-30",
+            "maintenanceType": "daily",
+            "operator": "Operator A"
+          }
+        ]
+      },
+      "Maintenance_RecordEnvelope_LogOutput_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_LogOutput"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[LogOutput]"
+      },
+      "Maintenance_RecordEnvelope_FieldsResult_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_FieldsResult"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[FieldsResult]"
+      },
+      "Maintenance_FieldsResult": {
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "stop-records",
+              "fault-logs",
+              "maintenance-logs"
+            ],
+            "title": "Recordtype"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_FieldWrite"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recordType",
+          "fields"
+        ],
+        "title": "FieldsResult"
+      },
+      "Maintenance_FieldSet": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_FieldWrite"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "fields"
+        ],
+        "title": "FieldSet"
+      },
+      "Maintenance_RecordEnvelope_PublicFieldsResult_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_PublicFieldsResult"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[PublicFieldsResult]"
+      },
+      "Maintenance_PublicFieldsResult": {
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "stop-records",
+              "fault-logs",
+              "maintenance-logs"
+            ],
+            "title": "Recordtype"
+          },
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_FieldRead"
+            },
+            "type": "array",
+            "title": "Fields"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recordType",
+          "fields"
+        ],
+        "title": "PublicFieldsResult"
+      },
+      "Maintenance_FieldRead": {
+        "properties": {
+          "fieldKey": {
+            "type": "string",
+            "pattern": "^[a-z][A-Za-z0-9_]{0,63}$",
+            "title": "Fieldkey"
+          },
+          "labelZh": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "valueType": {
+            "type": "string",
+            "enum": [
+              "string",
+              "number",
+              "boolean"
+            ],
+            "title": "Valuetype"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          },
+          "writableViaApi": {
+            "type": "boolean",
+            "title": "Writableviaapi",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "fieldKey",
+          "labelZh",
+          "labelEn",
+          "valueType"
+        ],
+        "title": "FieldRead"
+      },
+      "Maintenance_RecordEnvelope_TypeConfigsResult_TypeConfig__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_TypeConfigsResult_TypeConfig_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[TypeConfigsResult[TypeConfig]]"
+      },
+      "Maintenance_TypeConfigsResult_TypeConfig_": {
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "stop-records",
+              "maintenance-logs"
+            ],
+            "title": "Recordtype"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_TypeConfig"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recordType",
+          "items"
+        ],
+        "title": "TypeConfigsResult[TypeConfig]"
+      },
+      "Maintenance_TypeConfig": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,49}$",
+            "title": "Code"
+          },
+          "labelZh": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Sortorder"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "labelZh",
+          "labelEn",
+          "sortOrder",
+          "enabled",
+          "remark"
+        ],
+        "title": "TypeConfig"
+      },
+      "Maintenance_TypeConfigCreate": {
+        "properties": {
+          "labelZh": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Sortorder",
+            "default": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,49}$",
+            "title": "Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "labelZh",
+          "labelEn",
+          "code"
+        ],
+        "title": "TypeConfigCreate"
+      },
+      "Maintenance_RecordEnvelope_TypeConfig_": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_TypeConfig"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[TypeConfig]"
+      },
+      "Maintenance_TypeConfigUpdate": {
+        "properties": {
+          "labelZh": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Sortorder",
+            "default": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "remark": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remark"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "labelZh",
+          "labelEn"
+        ],
+        "title": "TypeConfigUpdate"
+      },
+      "Maintenance_RecordEnvelope_TypeConfigsResult_PublicTypeOption__": {
+        "properties": {
+          "code": {
+            "type": "integer",
+            "title": "Code",
+            "default": 200
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": "success"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Maintenance_TypeConfigsResult_PublicTypeOption_"
+          },
+          "timestamp": {
+            "type": "integer",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data"
+        ],
+        "title": "RecordEnvelope[TypeConfigsResult[PublicTypeOption]]"
+      },
+      "Maintenance_TypeConfigsResult_PublicTypeOption_": {
+        "properties": {
+          "recordType": {
+            "type": "string",
+            "enum": [
+              "stop-records",
+              "maintenance-logs"
+            ],
+            "title": "Recordtype"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Maintenance_PublicTypeOption"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recordType",
+          "items"
+        ],
+        "title": "TypeConfigsResult[PublicTypeOption]"
+      },
+      "Maintenance_PublicTypeOption": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,49}$",
+            "title": "Code"
+          },
+          "labelZh": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelzh"
+          },
+          "labelEn": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Labelen"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "maximum": 65535.0,
+            "minimum": 0.0,
+            "title": "Sortorder"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "labelZh",
+          "labelEn",
+          "sortOrder"
+        ],
+        "title": "PublicTypeOption"
+      }
+    }
+  }
+}

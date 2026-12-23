@@ -4,6 +4,8 @@
 主要功能:
     - 查询 SPC 测量点
 """
+from datetime import date, timedelta
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,7 +30,13 @@ class AsyncQualityCRUD:
         if start_date:
             query = query.where(QualitySPCMeasurement.measured_at >= start_date)
         if end_date:
-            query = query.where(QualitySPCMeasurement.measured_at <= end_date)
+            # 上海本地 DATETIME 的日期上界包含整天，保留原有时间戳上界语义。
+            try:
+                next_day = date.fromisoformat(end_date) + timedelta(days=1)
+            except (ValueError, OverflowError):
+                query = query.where(QualitySPCMeasurement.measured_at <= end_date)
+            else:
+                query = query.where(QualitySPCMeasurement.measured_at < next_day)
 
         result = await db.execute(query.order_by(QualitySPCMeasurement.measured_at))
         return list(result.scalars().all())

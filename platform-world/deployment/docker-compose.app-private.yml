@@ -1,0 +1,9 @@
+# 后端通过 database-only 内网连接 mysql。仅 Nginx 发布 Web 端口。
+services:
+  backend:
+    extra_hosts: !reset []
+    networks: [default, dbnet]
+networks:
+  dbnet:
+    external: true
+    name: ${PW_DB_NETWORK:?Set the private database network}

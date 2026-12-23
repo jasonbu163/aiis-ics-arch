@@ -2,7 +2,7 @@
 
 [English](README.md) · [部署总览](../README.zh-CN.md) · [宿主机开发](../../docs/python-typescript-development.zh-CN.md) · [运维排障](../../docs/python-typescript-operations.zh-CN.md)
 
-所有命令从仓库的 `platform-world/deployment/` 执行。先确认 Docker context、项目名、端口、数据卷和获准操作的目标。示例使用 Bash，每步成功后再继续。只拿到交付包的主机请用[独立现场手册](../standalone/python-typescript/README.zh-CN.md)。
+所有命令从仓库的 `platform-world/deployment/` 执行。先确认 Docker context、项目名、端口、数据卷和获准操作的目标。开发示例使用 Bash，每步成功后再继续。只拿到交付包的主机请用[独立现场手册](../standalone/python-typescript/README.zh-CN.md)。
 
 ## Docker 开发
 
@@ -28,93 +28,284 @@ docker compose -f python-typescript/docker-compose.dev.yml ps
 
 ## 生产部署
 
-[生产模板](docker-compose.prod.yml)默认发布 Web 80 和后端 8000，未限定回环地址。按站点要求限制监听和防火墙。只发布 Web 可选[独立交付](../standalone/python-typescript/README.zh-CN.md)。
+**新项目优先使用 [Windows 简版手册](../windows.zh-CN.md)**，选择 `ts`。以下为 DBA 手工部署参考，使用另一套参数。已按简版初始化的环境请跳过下文。
 
-自管 MySQL 时，应用和数据库分属两个 Compose 项目。浏览器访问 Nginx（默认 80），Nginx 将 `/api/v1` 转到 `backend:8000`。Python 容器通过宿主机发布端口访问 MySQL。应用项目没有 `mysql` 服务，容器内的 `127.0.0.1` 也只指向自己。
+首次 Windows x64 源码部署使用全新目录、项目、凭据和空库。每步单独获准后执行，失败或身份不明立即停。此流程不证明现场已采用。旧库与旧栈不盘点、不连接、不迁移、不参与恢复。以下命令在同一 PowerShell 7.4+ 会话逐段运行。
 
-| 场景 | Python 的 MySQL 地址 | 数据库项目与卷 |
-| --- | --- | --- |
-| 宿主机开发 / TS Docker 开发 | `127.0.0.1:3307` / `host.docker.internal:3307` | 原开发项目，卷 `aiis-ics-arch-database-only_mysql_data` |
-| 独立生产主机 | `host.docker.internal:3307` | `aiis-ics-arch-database-only-prod`，卷 `aiis-ics-arch-database-only-prod_mysql_data` |
-| 与开发同机并行 | `host.docker.internal:13307` | 同上，另给应用分配空闲端口 |
-| 已有外部 MySQL | 实际 DNS/IP 和端口 | 由部署方提供库、账号和授权，跳过本地建库步骤 |
+### 1. 核对交付版本
 
-### 1. 准备生产文件
+Mac 开发与独立验证均通过后，Owner 审核已验文件清单、摘要及工作树差异，自行提交并通过 GitHub 同步，交付完整 SHA 和摘要清单。排除 env、私有文件、库、日志、dist 和镜像。Windows 无需从 Mac 搬运任何配置或镜像。使用新终端，清除同名 Compose、PW、MYSQL、FRONTEND 和 VITE 环境覆盖。
 
-安装 Docker Engine 和支持 `!reset`、`!override` 的 Compose 插件（Docker Desktop 使用 Linux 容器），构建机准备项目指定的 Node 和 pnpm。以下命令在 `platform-world/deployment/` 执行。示例使用 Bash，PowerShell 可按相同路径准备文件，Compose 命令通用。先确认 Docker context、端口和目标库，任何一步失败都先停下来排查。
-
-```sh
-test -f ../backend-python/.env.docker.prod || cp ../backend-python/.env.docker.prod.example ../backend-python/.env.docker.prod
-mkdir -p ../backend-python/logs/production
-test -f ../frontend-typescript/.env || cp ../frontend-typescript/.env.example ../frontend-typescript/.env
-test -f ../frontend-typescript/.env.production || cp ../frontend-typescript/.env.production.example ../frontend-typescript/.env.production
+```powershell
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$sha = Read-Host 'Approved 40-character commit SHA'
+$url = Read-Host 'Approved GitHub clone URL'
+if ($sha -notmatch '^[a-fA-F0-9]{40}$') { throw 'Invalid SHA' }
+$p = 'pw' + [guid]::NewGuid().ToString('N').Substring(0,12)
+$root = Join-Path $HOME $p
+New-Item -ItemType Directory $root | Out-Null
+icacls $root /inheritance:r /grant:r "$([Security.Principal.WindowsIdentity]::GetCurrent().Name):(OI)(CI)F"
+Set-Location $root
+git clone -c core.autocrlf=false --no-checkout $url source
+Set-Location source
+git checkout --detach $sha
+if ((git rev-parse HEAD) -ne $sha -or (git status --porcelain)) { throw 'Wrong source' }
+Set-Location platform-world/deployment
+docker context show
+docker info --format '{{.OSType}}/{{.Architecture}}'
+docker compose version
+docker compose run --help | Select-String 'env-from-file'
+node -v
+pnpm -v
 ```
 
-在 [生产示例](../../backend-python/.env.docker.prod.example)对应的私有 `.env.docker.prod` 中填写 `MYSQL_HOST` 和 `MYSQL_PORT`，设置独立的 `MYSQL_DATABASE`、非 root 的 `MYSQL_USER`、`MYSQL_PASSWORD`、`MYSQL_ROOT_PASSWORD` 和 `JWT_SECRET_KEY`。换掉所有适用的占位值，限制文件访问，保留 `BACKEND_HOST=0.0.0.0`、`BACKEND_PORT=8000` 和 `LOG_DIR=logs`，关闭调试、Mock 和账号初始化开关。两种 Python 生产组合共用这个文件，修改前确认使用方。凭据只在私有文件中维护，确认 shell 没有同名变量或 `COMPOSE_PROJECT_NAME` 覆盖配置，避免输出含密钥的完整 `config`。
+对照清单逐项执行 `Get-FileHash -Algorithm SHA256 <文件路径>`。确认 Docker Desktop / WSL2 本机 Linux x86_64、Compose 支持 `--env-from-file` 和 `!reset/!override`、Node 22.19.0、pnpm 11.11.0。记录项目名 `$p`，核对新项目的容器、卷、网络、镜像标签和回环 18081 端口均未占用。冲突时另选新资源。
 
-**先选定数据库。** 若同机 3307 已用于开发，确认 13307 空闲后在 `../backend-python/.env.docker.prod` 设置 `MYSQL_HOST=host.docker.internal`、`MYSQL_PORT=13307`。保留开发文件原值。外部数据库跳过第 2 步。采用可选接入前先核对[私有文件限制](../README.zh-CN.md#组装现场目录)。
+### 2. 新建独占实例
 
-### 2. 启动独立生产库
+**仅限全新独占的 MySQL 8.4.6 实例和新空卷。** 共享或旧业务实例上另建空库仍不合格。已有服务或远端 IP 必须独立证明同样的全新性、独占性和网络隔离，否则停止。以下仅用本机 database-only，禁发布数据库端口，禁连接旧端。
 
-必须同时指定基础文件和[生产覆盖文件](../docker-compose.database-only.prod.yml)。覆盖文件移除开发 `.env`，从 `--env-file` 仅选取库名、用户、两项密码和时区传给 MySQL。空卷首次启动时创建库和用户，已有卷修改 env 不会修改账号或密码。不要用开发项目名、开发卷或开发凭据启动生产库。
+DBA 在受限 `$root/db.env` 中逐行设置 `MYSQL_DATABASE`（此处以 pwexample 代替随机新库名）、`MYSQL_ROOT_PASSWORD`（强随机）、`TZ=Asia/Shanghai`。为满足基础模板插值，填 `MYSQL_PORT=3306`、`MYSQL_USER=unused`、`MYSQL_PASSWORD=unused`，覆盖必须移除自动建用户的两个变量及全部端口。确认下例子网无冲突，若替换须同步改授权来源。先批准建库时触发器信任条件，不改变现有实例策略。
 
-```sh
-docker compose --env-file ../backend-python/.env.docker.prod -f docker-compose.database-only.yml -f docker-compose.database-only.prod.yml config --quiet
-docker compose --env-file ../backend-python/.env.docker.prod -f docker-compose.database-only.yml -f docker-compose.database-only.prod.yml up -d --wait mysql
-docker compose --env-file ../backend-python/.env.docker.prod -f docker-compose.database-only.yml -f docker-compose.database-only.prod.yml ps mysql
+**Windows 现场须另批触发器信任策略。** 本任务仅允许在 Mac 隔离验证时，首次创建全新独占 MySQL 8.4.6 实例和同条件恢复实例时添加 `--log-bin-trust-function-creators=ON`。它放宽函数和触发器创建限制，撤权后仍有效，沿用配置重启后仍为 ON，随实例清退而结束。不得在既有实例动态或持久设置。首次启动与重启后均记录下方身份查询的两个实际变量值。下方 Windows 覆盖不含此参数。若二进制日志开启且信任关闭，停止并单独申请现场方案，禁止授权或迁移。
+
+```powershell
+$net = "${p}-dbnet"
+@"
+services:
+  mysql:
+    environment:
+      MYSQL_USER: !reset null
+      MYSQL_PASSWORD: !reset null
+      MYSQL_ROOT_HOST: localhost
+    ports: !reset []
+networks:
+  default:
+    name: $net
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.248.0/28
+"@ | Set-Content -Encoding utf8NoBOM "$root/db-only.yml"
+$db = @('-p',"${p}db",'--env-file',"$root/db.env",'-f','docker-compose.database-only.yml','-f','docker-compose.database-only.prod.yml','-f',"$root/db-only.yml")
+$m = (docker compose @db config --format json | ConvertFrom-Json).services.mysql
+if ($m.ports -or $m.environment.MYSQL_USER -or $m.environment.MYSQL_PASSWORD) { throw 'Unsafe database settings' }
+Remove-Variable m
+docker compose @db up -d --wait mysql
+docker network inspect $net --format '{{.Internal}} {{json .Containers}}'
+docker inspect "${p}db-mysql" --format '{{json .HostConfig.PortBindings}} {{json .Mounts}}'
+docker compose @db exec mysql mysql --protocol=socket -uroot -p
 ```
 
-确认 `healthy` 和实际发布端口。生产覆盖使用同一 `MYSQL_PORT` 发布到容器的 3306，忽略开发用的 `MYSQL_HOST_PORT`。默认只绑定宿主机 `127.0.0.1`。Python + TS 已配置 `host.docker.internal:host-gateway`。原生 Linux 若网关无法访问宿主机回环地址，在执行数据库命令的 shell 设置 `MYSQL_BIND_IP` 为宿主机上对应网桥的可达地址，限制防火墙来源并复核连通性，不向公网开放 MySQL。
+确认仅 mysql、internal 为 true、无发布、`/var/lib/mysql` 为新专属卷。DBA 仅在独立管理连接核对身份、权限、结构和会话，创建或管理用户。管理员密码不得进入业务和迁移容器。
 
-### 3. 构建并检查数据库连接
-
-同机并行时，在执行应用命令的终端设置以下变量。独立主机沿用默认端口时跳过。
-
-```sh
-export FRONTEND_HOST_PORT=127.0.0.1:18081
-export BACKEND_HOST_PORT=127.0.0.1:18001
+```sql
+SELECT VERSION(), @@hostname, @@port, @@server_uuid,
+       TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()), @@log_bin, @@log_bin_trust_function_creators;
+SHOW DATABASES;
+SELECT User,Host,account_locked FROM mysql.user;
+SELECT ID,USER,HOST,DB,COMMAND FROM information_schema.PROCESSLIST;
+SELECT TABLE_NAME FROM information_schema.tables WHERE table_schema='pwexample';
+SELECT TRIGGER_NAME FROM information_schema.triggers WHERE trigger_schema='pwexample';
+SELECT ROUTINE_NAME FROM information_schema.routines WHERE routine_schema='pwexample';
+SELECT EVENT_NAME FROM information_schema.events WHERE event_schema='pwexample';
 ```
 
-复核 TS 的品牌、授权和排班。确保有效配置为 `VITE_API_BASE_URL=/api/v1`、`VITE_FRONTEND_MOCK_ENABLED=false`、`VITE_LOGIN_DEMO_ACCOUNTS_ENABLED=false`。前端构建值公开可见，不能包含密钥。Nginx 只读挂载 `dist` 和 [Nginx 配置](../../frontend-typescript/nginx.conf)。
+独立登记 mysql:3306、UUID、库名、账号及网络。要求版本横线前为 8.4.6、上海偏移 28800、允许创建触发器、仅四个系统库和唯一空目标。发现额外库、未知账号或会话、任何对象或身份证据不足，禁止授权和迁移。停写持续至收权完毕。先建无权迁移账号和锁定的日常账号，随机密码只存私密保管库。
 
-```sh
+```sql
+CREATE USER 'pwmigrate'@'172.30.248.0/255.255.255.240' IDENTIFIED BY RANDOM PASSWORD;
+CREATE USER 'pwapp'@'172.30.248.0/255.255.255.240' IDENTIFIED BY RANDOM PASSWORD ACCOUNT LOCK;
+SHOW GRANTS FOR 'pwmigrate'@'172.30.248.0/255.255.255.240';
+```
+
+输入 `exit` 回到 PowerShell。授权前在独立 DBA 终端沿用同一项目变量重开上述 socket 客户端。env 引号须保留密码原值，解析不符立即停止。
+
+```powershell
+@"
+services:
+  backend:
+    extra_hosts: !reset []
+    networks: [dbnet]
+  frontend:
+    networks: [default, dbnet]
+networks:
+  dbnet:
+    external: true
+    name: $net
+"@ | Set-Content -Encoding utf8NoBOM "$root/app-network.yml"
+```
+
+### 3. 配置后在 Windows 构建
+
+```powershell
+$site = "$root/site"
+$vol = "${p}-private"
+$ev = "${p}-evidence"
+$image = "${p}-backend:$sha"
+New-Item -ItemType Directory -Path $site,"$site/logs","$site/profiles" | Out-Null
+icacls $site /inheritance:r /grant:r "$([Security.Principal.WindowsIdentity]::GetCurrent().Name):(OI)(CI)F"
+Copy-Item ../backend-python/.env.docker.prod.example "$site/app.env"
+Copy-Item ../frontend-typescript/.env.example ../frontend-typescript/.env
+Copy-Item ../frontend-typescript/.env.production.example ../frontend-typescript/.env.production
+@"
+PW_ENV_FILE=$($site.Replace('\','/'))/app.env
+PW_LOG_DIR=$($site.Replace('\','/'))/logs
+PW_BACKEND_IMAGE=$image
+PW_PRIVATE_VOLUME=$vol
+FRONTEND_BIND_IP=127.0.0.1
+FRONTEND_HOST_PORT=18081
+"@ | Set-Content -Encoding utf8NoBOM "$site/compose.env"
+$c = @('-p',$p,'--env-file',"$site/compose.env",'-f','python-typescript/docker-compose.prod.yml','-f',"$root/app-network.yml")
+```
+
+在 `$site/app.env` 设置 `MYSQL_HOST=mysql, MYSQL_PORT=3306, MYSQL_DATABASE=pwexample, MYSQL_USER=pwapp, MYSQL_PASSWORD` 各项为上述应用连接值，保留必填键 `MYSQL_ROOT_USER=""`、`MYSQL_ROOT_PASSWORD=""` 为空，不填维护密码。用密码管理器新建至少 32 字节随机 `JWT_SECRET_KEY`。保持 `BACKEND_HOST=0.0.0.0`、`BACKEND_PORT=8000`、`LOG_DIR=logs`，关闭 DEBUG、TESTING、Mock 和所有 bootstrap。下例只开计划读取，更多页面与动作按授权清单逐项增补。默认 legacy 使用模块键，actions 使用动作键，空数组不给相应授权，操作员须为主管子集，管理员专页不可授予。
+
+```dotenv
+# site/app.env
+API_PERMISSION_MODE=actions
+SUPERVISOR_API_PERMISSIONS_JSON='["plan.read"]'
+OPERATOR_API_PERMISSIONS_JSON='["plan.read"]'
+SCHEDULING_ADOPTED=true
+# ../frontend-typescript/.env
+VITE_SUPERVISOR_PAGE_ACCESS_JSON='["plan.list"]'
+VITE_OPERATOR_PAGE_ACCESS_JSON='["plan.list"]'
+VITE_SCHEDULING_ADOPTED=true
+```
+
+替换已有行。排班不用时两端同时关闭。错配可能隐藏页面或返回 503。Vite 后者优先，`.env → .env.local → .env.production → .env.production.local → 进程`。仅用两份样例，确保生产 `VITE_API_BASE_URL=/api/v1`、`VITE_FRONTEND_MOCK_ENABLED=false`、`VITE_LOGIN_DEMO_ACCOUNTS_ENABLED=false`，公开值无密钥。此组合挂载 dist，Vite 开发代理与独立 Web Dockerfile 参数均不参与。
+
+生产构建只向浏览器公开 API、超时、品牌、角色页面、排班及 Mock 开关。开发代理 `VITE_PROXY_TARGET` 只用于 Vite 开发服务。检查 dist 无该键或开发地址后再启动。
+
+```powershell
+$env:DOCKER_DEFAULT_PLATFORM = 'linux/amd64'
 pnpm --dir ../frontend-typescript install --frozen-lockfile
+pnpm --dir ../frontend-typescript check:modules
 pnpm --dir ../frontend-typescript check:access --mode production
+pnpm --dir ../frontend-typescript test:modules
 pnpm --dir ../frontend-typescript build
-test -f ../frontend-typescript/dist/index.html
-docker compose -f python-typescript/docker-compose.prod.yml config --quiet
-docker compose -f python-typescript/docker-compose.prod.yml build backend
-docker compose -f python-typescript/docker-compose.prod.yml run --rm --no-deps backend python -c "from database import sync_engine; c=sync_engine.connect(); print(c.exec_driver_sql('SELECT DATABASE(), @@hostname, @@server_uuid').one()); c.close()"
+Get-FileHash ../frontend-typescript/dist/index.html
+docker volume create $vol
+docker volume create $ev
+docker compose @c config --quiet
+docker compose @c config --format json | ConvertFrom-Json | Select-Object -ExpandProperty services | ForEach-Object { $_.backend.volumes; $_.frontend.volumes; $_.frontend.ports }
+docker compose @c build backend
+docker compose @c pull frontend
+docker compose @c config --images
+docker compose @c config --images | ForEach-Object { docker image inspect $_ --format '{{.Os}}/{{.Architecture}} {{.Id}}' }
 ```
 
-核对返回的库名、主机名和实例 UUID。对外分享排障记录时隐藏这些标识。应用只读挂载生产文件到 `/app/.env`。同机并行时后续命令沿用上述端口变量。这两个变量控制 Compose 发布端口，不能只写入后端挂载文件。
+确认两镜像均为 linux/amd64，Nginx 摘要与[模板](docker-compose.prod.yml)相同。按[运维手册](../../docs/python-typescript-operations.zh-CN.md)准备私有卷并核验权限。未采用的配置留空关闭。
 
 ### 4. 初始化、启动和验收
 
-仅在目标已核对且获批后执行维护命令。首次空库执行下列 schema 命令。已就绪的库跳过，旧版库先备份并按获批的 Alembic 迁移方案处理。普通启动不自动建表。
+在 `$site/maintenance.env` 中逐行填写以下键，值来自 DBA 独立登记和批准的操作单。连接值使用迁移账号，`PW_EXPECTED_ACCOUNT` 为 MySQL 完整 `CURRENT_USER()`，不是客户端地址。不要用刚连到的结果自动设置预期值。仅在确认所有写入者停用后填 `PW_WRITES_PAUSED=1`。每次使用唯一操作号及新证据路径。
 
-```sh
-docker compose -f python-typescript/docker-compose.prod.yml run --rm --no-deps backend python main.py --maintenance schema
+`PW_EXPECTED_PORT` 为客户端连接端口，`PW_EXPECTED_SERVER_PORT` 为 `@@port`（本例 3306）。库名限 1–48 位英数字，操作号格式为 `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`。
+
+```dotenv
+MYSQL_HOST=mysql
+MYSQL_PORT=3306
+MYSQL_DATABASE=pwexample
+MYSQL_USER=pwmigrate
+MYSQL_PASSWORD=REPLACE
+PW_EXPECTED_HOST=mysql
+PW_EXPECTED_PORT=3306
+PW_EXPECTED_SERVER_PORT=3306
+PW_EXPECTED_DATABASE=pwexample
+PW_EXPECTED_ACCOUNT=pwmigrate@172.30.248.0/255.255.255.240
+PW_EXPECTED_SERVER_UUID=REPLACE
+PW_OPERATION_ID=PW001
+PW_WRITES_PAUSED=1
+ENERGY_CURVE_MULTI_METER_EVIDENCE_FILE=/evidence/PW001.json
 ```
 
-首次创建网页登录账号时，在生产文件临时设置 `ADMIN_BOOTSTRAP_ENABLED=True`、`ADMIN_BOOTSTRAP_USERNAME` 和强密码 `ADMIN_BOOTSTRAP_PASSWORD`，保持 `ADMIN_BOOTSTRAP_RESET_PASSWORD=False`。执行下列命令，确认 `created` 或预期的 `exists` 后关闭开关并清空初始化密码。已有账号无需重复初始化。
+先核对 40 条单链，从 `d4e6f8a0b2c4` 至 `e4122104c101`。逐项核对[历史条件](../../docs/python-typescript-operations.zh-CN.md)，任何不符均停止。证据卷仅挂给一次性维护容器。
 
-```sh
-docker compose -f python-typescript/docker-compose.prod.yml run --rm --no-deps backend python main.py --maintenance bootstrap-users
+```powershell
+docker compose @c run --rm --no-deps backend alembic history
+docker run --rm --network none -v "${ev}:/evidence" $image chmod 700 /evidence
 ```
 
-```sh
-docker compose -f python-typescript/docker-compose.prod.yml up -d --wait backend frontend
-docker compose -f python-typescript/docker-compose.prod.yml ps
+授权前在独立 DBA 终端重做第 2 步所有核验，确认只多出上述两个已登记账号，所有写入者关闭，迁移账号仅 USAGE。留存授权前后和收回后的脱敏差异。四项全局权限可读取其他库并管理触发器、事件，仅限独占窗口。禁止授予 ALL、转授权、角色或其他权限。DBA 必须全程在线，约定截止时间，超时立即终止迁移并收权。
+
+```powershell
+function Invoke-PwAdmin([string]$Sql) {
+    $Sql | docker compose @db exec -T mysql sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -N -B'
+    if ($LASTEXITCODE) { throw 'DBA command failed' }
+}
+function Close-PwMigration {
+    Invoke-PwAdmin "ALTER USER 'pwmigrate'@'172.30.248.0/255.255.255.240' ACCOUNT LOCK;"
+    try {
+        $ids = Invoke-PwAdmin "SELECT ID FROM information_schema.PROCESSLIST WHERE USER='pwmigrate';"
+        foreach ($id in $ids) { Invoke-PwAdmin "KILL CONNECTION $([long]$id);" }
+    } finally {
+        Invoke-PwAdmin "REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'pwmigrate'@'172.30.248.0/255.255.255.240';"
+        Invoke-PwAdmin "SHOW GRANTS FOR 'pwmigrate'@'172.30.248.0/255.255.255.240'; SELECT account_locked FROM mysql.user WHERE User='pwmigrate'; SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE USER='pwmigrate'; SELECT TRIGGER_NAME,EVENT_OBJECT_TABLE,DEFINER FROM information_schema.triggers WHERE trigger_schema='pwexample';"
+    }
+}
+try {
+    Invoke-PwAdmin "GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON pwexample.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON *.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; SHOW GRANTS FOR 'pwmigrate'@'172.30.248.0/255.255.255.240';"
+    if ((Read-Host 'DBA verified identity, isolation and exact grants? Type YES') -cne 'YES') { throw 'Stop' }
+    docker compose @c run --name "${p}-migrate" --rm --no-deps --env-from-file "$site/maintenance.env" -v "${ev}:/evidence" backend python main.py --maintenance schema
+    if ($LASTEXITCODE) { throw 'Migration failed' }
+} finally {
+    Close-PwMigration
+}
 ```
 
-两个服务都应为 `healthy`。检查 `http://127.0.0.1:8000/health` 和 `http://127.0.0.1/api/v1/health`，再打开 `http://127.0.0.1/login`，用应用账号登录并读取一条已知记录。并行时 API 换为 18001，Web 换为 18081。健康接口不查询数据库，不能代替连接检查。静态文件缺失应返回 404 和 `Cache-Control: no-store`。
+若终端丢失或超时，独立 DBA 先停专属迁移容器 `docker stop "${p}-migrate"`（仍在运行时），在管理端单独执行上述锁定、终止残留连接、撤权及核验 SQL。不要重放授权块。实例失联保持隔离，恢复后先清权。必须看到仅 USAGE、锁定 Y、零会话。失败或中断也要核对实际 DEFINER，保留锁定身份及已存在的触发器必要对象权限，按实际表名处理改名前的 `plc_facts_history`。封存失败卷、日志和证据，不续迁。无收权证据禁止启动。
 
-### 5. 运维与恢复
+仅成功到 head 且确认三个 acq006 触发器的定义者均为上述迁移账号后，在独立 DBA 连接执行下列最小授权。不得删除定义者。
 
-- 日常停启用 `docker compose -f python-typescript/docker-compose.prod.yml stop` 和上面的应用启动命令。应用项目单独 `down` 会保留数据库。主机重启后先按第 2 步恢复 MySQL 并等待健康。维护数据库时也要指定原来的两份文件和项目名，保留卷，禁止对持久库使用 `down -v`。
-- 升级前保存已验证的镜像、TS dist、Nginx 配置和私有配置。重新构建变更部分，执行 `docker compose -f python-typescript/docker-compose.prod.yml up -d --force-recreate --wait backend frontend` 重新挂载，再复查登录。回退时恢复上一版匹配的文件与镜像，先确认数据库兼容。
-- 迁移前按站点策略用 MySQL 备份工具导出一致性备份，记录库名和版本，备份加密保存在仓库和数据卷之外。恢复时先在独立项目、空卷、不同端口演练，核对表、账号、记录和应用读写，获批后再切换。切勿用空卷替换原卷。
-- 连接失败先核对第 2 步的项目、端口、绑定地址、账号和第 3 步的查询。502 或页面异常时执行 `docker compose -f python-typescript/docker-compose.prod.yml logs --tail 50 backend frontend`，检查挂载、`dist/index.html` 和 `backend:8000`。
+```sql
+GRANT SELECT,TRIGGER ON pwexample.acq_plc_facts_history TO 'pwmigrate'@'172.30.248.0/255.255.255.240';
+GRANT SELECT ON pwexample.acq_consumption_streams TO 'pwmigrate'@'172.30.248.0/255.255.255.240';
+GRANT SELECT ON pwexample.acq_consumption_activation TO 'pwmigrate'@'172.30.248.0/255.255.255.240';
+GRANT INSERT ON pwexample.acq_consumption_events TO 'pwmigrate'@'172.30.248.0/255.255.255.240';
+SHOW GRANTS FOR 'pwmigrate'@'172.30.248.0/255.255.255.240';
+```
 
-升级、回退及采集模块检查见[运维与故障排查](../../docs/python-typescript-operations.zh-CN.md)。
+确认无有效全局权、无库级 DDL、无角色或会话。使用原迁移凭据从同一来源验证登录明确因账号锁定被拒。网络错误不能代替锁定证明。记录后才可为日常账号授权。
+
+```powershell
+docker compose @c run --rm --no-deps --env-from-file "$site/maintenance.env" backend python -c "from database import sync_engine; from sqlalchemy.exc import OperationalError; exec('try: sync_engine.connect()\nexcept OperationalError as e: assert e.orig.args[0] == 3118, e.orig.args[0]\nelse: raise SystemExit(1)'); print('locked')"
+```
+
+```sql
+GRANT SELECT,INSERT,UPDATE,DELETE ON pwexample.* TO 'pwapp'@'172.30.248.0/255.255.255.240';
+ALTER USER 'pwapp'@'172.30.248.0/255.255.255.240' ACCOUNT UNLOCK;
+SHOW GRANTS FOR 'pwapp'@'172.30.248.0/255.255.255.240';
+```
+
+```powershell
+docker run --rm --network none -v "${ev}:/evidence:ro" $image sha256sum /evidence/PW001.json
+```
+
+必须退出 0 并有证据。DBA 核对 `SELECT version_num FROM alembic_version` 仅一行目标 head，对照模型和迁移逐模块核对表列、索引、约束、默认值、时间及 `ingest_contract`。保留证据与摘要。锁定迁移账号并轮换密码，保留触发器定义者权限，移除一次性维护文件。若失败，DDL 可能部分提交，封存现场，另建独占实例和空卷重演。禁止在原库续跑、清库、stamp、补表或修改版本。
+
+用日常账号独立核对下列结果与 DBA 记录。再临时编辑 `$site/app.env`，设 `ADMIN_BOOTSTRAP_ENABLED=True`、自定 `ADMIN_BOOTSTRAP_USERNAME` 和强随机 `ADMIN_BOOTSTRAP_PASSWORD`，保持 `ADMIN_BOOTSTRAP_RESET_PASSWORD=False`，其他初始化关闭。
+
+```powershell
+docker compose @c run --rm --no-deps backend python -c "from database import sync_engine; c=sync_engine.connect(); print(c.exec_driver_sql('SELECT DATABASE(),@@server_uuid,CURRENT_USER(),VERSION()').one()); print(c.exec_driver_sql('SHOW GRANTS').all()); c.close()"
+```
+
+```powershell
+docker compose @c run --rm --no-deps backend python main.py --maintenance bootstrap-users
+docker compose @c run --rm --no-deps backend python main.py --maintenance bootstrap-users
+```
+
+预期先 `created` 再 `exists`，不重设密码或提权。立即关闭开关、清空初始化密码并保存。确认日常配置无维护凭据，入口只允许已审批来源。
+
+```powershell
+docker compose @c up -d --no-build --force-recreate --wait backend frontend
+docker compose @c ps
+docker inspect "${p}-backend-python" "${p}-frontend-typescript" --format '{{json .Mounts}}'
+Invoke-RestMethod http://127.0.0.1:18081/api/v1/health
+Start-Process http://127.0.0.1:18081/login
+```
+
+两服务 healthy，只有回环 Web 发布，确认 dist、nginx.conf、应用 env 和私有卷只读，日志可写。健康检查不查库。管理员登录后在用户管理创建主管和操作员，逐个验证菜单、直接 URL、API 拒绝及已授权读写，刷新深链并按业务键对账。保卷重启后复查原密码、权限、记录及上海时间。首次无前版时故障即 `docker compose @c stop frontend backend`，保留并核对新写入，按[恢复流程](../../docs/python-typescript-operations.zh-CN.md)排查，不转旧端、不双写。
+
+核对日常账号的采集写入、消费和受保护写入拒绝。保卷重启或恢复至新独占实例后，复验定义者、最小权限和同一组操作，禁止恢复临时全局授权。

@@ -1,6 +1,6 @@
 # AIIS Semantic Mapping Agent
 
-[English](README.md)
+[English](README.md) · [开发指南](DEVELOPMENT_GUIDE.zh-CN.md) · [代码索引](CODE_INDEX.zh-CN.md)
 
 测试 GET 成功后，可按[操作手册](USER_GUIDE.zh-CN.md)使用 DS 或 DAA 导出的单台 PLC 完整 v1 JSON 只读选点。按 HTTP pointId 取值，找不到点位或点位身份不匹配会阻断相关上报。普通 GET 无需点表。
 

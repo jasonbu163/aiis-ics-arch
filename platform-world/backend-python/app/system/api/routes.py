@@ -8,6 +8,7 @@
 """
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.system.models.system_dict import SysDict, SysDictItem
@@ -86,7 +87,13 @@ async def create_dict(
     current_user: UserResponse = Depends(require_permissions("system-dict")),
 ):
     service = BaseService(db, SysDict)
-    item = await service.create(data.model_dump())
+    try:
+        item = await service.create(data.model_dump())
+    except IntegrityError as exc:
+        if exc.orig.args[:1] != (1062,):
+            raise
+        await db.rollback()
+        raise HTTPException(status_code=409) from None
     return SysDictResponse.model_validate(item)
 
 
@@ -159,7 +166,14 @@ async def create_dict_item(
     current_user: UserResponse = Depends(require_permissions("system-dict")),
 ):
     service = BaseService(db, SysDictItem)
-    item = await service.create(data.model_dump())
+    # 以实际外键检查为准，覆盖父字典在并发事务中被删除的情况。
+    try:
+        item = await service.create(data.model_dump())
+    except IntegrityError as exc:
+        if exc.orig.args[:1] != (1452,):
+            raise
+        await db.rollback()
+        raise HTTPException(status_code=422) from None
     return SysDictItemResponse.model_validate(item)
 
 

@@ -1,6 +1,8 @@
 
 # Initialization and Local Verification
 
+**[Windows installation and daily operations · Python + TS / JS](windows.md)**
+
 Chinese version: [中文](README.zh-CN.md)
 
 [Python + TS](#python-and-typescript) · [TS standalone delivery](standalone/python-typescript/README.md) · [Site requirements](#standalone-delivery)
@@ -10,11 +12,11 @@ The Python backend supports the [TypeScript frontend](#python-and-typescript) an
 | Entry | Runtime environment files | Services |
 | --- | --- | --- |
 | `python-typescript/docker-compose.dev.yml` | `../backend-python/.env`, `../frontend-typescript/.env.docker.dev` | Python and TS with hot reload and the host development database. |
-| `python-typescript/docker-compose.prod.yml` | `../backend-python/.env.docker.prod` | Python and Nginx with prebuilt TS dist and a separate production or external MySQL instance. |
+| `python-typescript/docker-compose.prod.yml` | [`PW_ENV_FILE`](python-typescript/.env.prod.example) | Python and Nginx with prebuilt TS dist. First migration requires the exclusive database-only network and privilege procedure below. |
 | `python-javascript/docker-compose.dev.yml` | `../backend-python/.env.docker.dev`, `../frontend-javascript/.env.docker.dev` | Python backend and JavaScript frontend with hot reload, plus MySQL. |
 | `docker-compose.database-only.yml` | `../backend-python/.env` | MySQL only, with the independent volume `aiis-ics-arch-database-only_mysql_data`. |
-| `docker-compose.database-only.yml` + `docker-compose.database-only.prod.yml` | `--env-file ../backend-python/.env.docker.prod` | Independent production MySQL with volume `aiis-ics-arch-database-only-prod_mysql_data`. |
-| `python-javascript/docker-compose.prod.yml` | `../backend-python/.env.docker.prod` | Python backend and Nginx. Nginx serves the prebuilt JavaScript frontend `dist`, and the backend connects to a separate MySQL instance. |
+| `docker-compose.database-only.yml` + [private](docker-compose.database-only.private.yml) | `db.env` | Private network for fresh installations, no published database port. The [legacy port mapping](docker-compose.database-only.prod.yml) is unsuitable for first initialization. |
+| `python-javascript/docker-compose.prod.yml` | [`PW_ENV_FILE`](python-javascript/.env.prod.example) | Python and Nginx with prebuilt JS dist. Same first initialization as TS. |
 
 Docker builds, lifecycle operations and database writes require separately approved runtime scope.
 
@@ -43,7 +45,7 @@ Use host source for daily development. Choose one workflow below before running 
 
 | Available environment | Guide | Default entry |
 | --- | --- | --- |
-| Deployment host with source | [Build, separate production database and initialization](python-typescript/README.md#production) | Web 80 and API 8000 |
+| Deployment host with source | [Windows installation and daily operations · Python + TS / JS](windows.md) | Web `127.0.0.1:18081` |
 | Delivery folder outside the checkout | [Package, transfer and start offline](standalone/python-typescript/README.md) | Only Web at `127.0.0.1:18080` |
 | Running installation | [Routine checks, troubleshooting and rollback](../docs/python-typescript-operations.md) | Actual published ports |
 
@@ -62,8 +64,8 @@ Run the following examples from `platform-world/deployment/`. To check the datab
 | database-only | `mysql` | `aiis-ics-arch-database-only-mysql` |
 | dev | `backend` | `aiis-ics-arch-dev-backend-python` |
 | dev | `frontend` | `aiis-ics-arch-dev-frontend-javascript` |
-| prod | `backend` | `aiis-ics-arch-prod-backend-python` |
-| prod | `frontend` | `aiis-ics-arch-prod-frontend-javascript` |
+| prod | `backend` | `<id>app-backend-python` |
+| prod | `frontend` | `<id>app-frontend-javascript` |
 
 Compose commands use service keys. These five container names use the active Compose project as their prefix and each named service runs as a single instance.
 
@@ -81,9 +83,7 @@ For Python + TS use the [host procedure](../docs/python-typescript-development.m
 
 For `uv run run.py` + `pnpm dev` with database-only, follow [host-source development](#host-source-development-with-database-only). Use the [existing MySQL restart procedure](#restart-an-existing-mysql-database) to reuse an initialized database.
 
-Start with [single-host deployment](#single-host-deployment): prepare files/dist, start database-only, wait for MySQL healthy, initialize the schema and application account, then start prod and check the homepage/health/login. Use a reviewed test database, and stop after any failed command.
-
-To test [full dev](#source-development-stack) afterwards, stop prod and database-only with their explicit `-f` paths and `down` (without `-v`), then follow the dev section. Dev uses its own database volume; prod-created users are not present there. For a dev login test, temporarily configure the desired bootstrap user in ../backend-python/.env.docker.dev, then run the documented bootstrap profile command; disable the flag afterwards. Always specify `-f`; there is no default root Compose entry.
+Verify [single-host deployment](#single-host-deployment) and preserve its network and volumes. Use separate development projects and ports for [full dev](#source-development-stack). Never reuse production credentials.
 
 ## Prerequisites
 
@@ -231,88 +231,9 @@ The Vite `/api` proxy forwards the original path to the backend. Use the backend
 
 ## Single-host deployment
 
-Run these commands from `platform-world/deployment/`, after separate approval for runtime builds, lifecycle operations and database writes. Docker Desktop must use Linux containers. On native Linux, use a reachable database DNS/IP rather than assuming `host.docker.internal` exists.
+Choose TS or JS in the [Windows guide](windows.md). Prepare configuration, build, verify the MySQL UUID, initialize, start and sign in. Both production files use the [private application network](docker-compose.app-private.yml). The old JS fixed `.env.docker.prod` mount, public port 8000 and direct Alembic command have been retired from this procedure. Do not apply the new files directly to an existing installation.
 
-Dev and database-only both publish port 3307. Dev and prod both publish port 8000. Stop conflicting entries or override host ports. Each MySQL instance uses its own data directory. For an existing database-only volume, follow [the MySQL restart procedure](#restart-an-existing-mysql-database).
-
-### Prepare files and frontend
-
-Copy templates only when runtime files are absent. macOS/Linux:
-
-```bash
-[ -f ../backend-python/.env ] || cp ../backend-python/.env.example ../backend-python/.env
-[ -f ../backend-python/.env.docker.prod ] || cp ../backend-python/.env.docker.prod.example ../backend-python/.env.docker.prod
-mkdir -p ../backend-python/logs/production
-pnpm --dir ../frontend-javascript install --frozen-lockfile
-VITE_API_BASE_URL=/api/v1 VITE_FRONTEND_MOCK_ENABLED=false VITE_LOGIN_DEMO_ACCOUNTS_ENABLED=false pnpm --dir ../frontend-javascript build
-test -f ../frontend-javascript/dist/index.html
-```
-
-Windows PowerShell:
-
-```powershell
-if (!(Test-Path ../backend-python/.env)) { Copy-Item ../backend-python/.env.example ../backend-python/.env }
-if (!(Test-Path ../backend-python/.env.docker.prod)) { Copy-Item ../backend-python/.env.docker.prod.example ../backend-python/.env.docker.prod }
-New-Item -ItemType Directory -Force ../backend-python/logs/production | Out-Null
-pnpm --dir ../frontend-javascript install --frozen-lockfile
-$env:VITE_API_BASE_URL = '/api/v1'
-$env:VITE_FRONTEND_MOCK_ENABLED = 'false'
-$env:VITE_LOGIN_DEMO_ACCOUNTS_ENABLED = 'false'
-pnpm --dir ../frontend-javascript build
-if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed' }
-Get-Item ../frontend-javascript/dist/index.html
-```
-
-Confirm each step succeeds before continuing. VITE settings are public build values; review both VITE_SUPERVISOR_PAGE_ACCESS_JSON and VITE_OPERATOR_PAGE_ACCESS_JSON in the shared ../frontend-javascript/.env (operator must be a subset of supervisor), and never include secrets. Host dev/build share this file; existing mode/local files and process variables override it by Vite precedence. Docker dev uses .env.docker.dev. Preserve and migrate old role arrays; comment the retired VITE_ROLE_PAGE_ACCESS_JSON line instead of keeping it active. Run pnpm --dir ../frontend-javascript check:access --mode production before building; unknown, disabled or admin-only pageIds fail explicitly. Nginx serves dist and does not build it or mount source/node_modules.
-
-The demo account flag only enables fill-only examples on the Vite development server, including Docker dev. Every `pnpm build` excludes the examples and their prefill data. This also applies to the standalone frontend Dockerfile if a build argument requests `true`. Both `pnpm preview` and prod Nginx serve the existing static result. Keep the delivery commands above explicit.
-
-Set the MySQL database, non-root application user/password and root password in `../backend-python/.env`. Host-source backend uses `127.0.0.1:3307`. On first empty-volume startup the MySQL image creates the configured database and application account. Editing env for an existing volume does not update its accounts/passwords.
-
-Set an independent JWT secret, `BACKEND_HOST=0.0.0.0`, `BACKEND_PORT=8000` and `LOG_DIR=logs` in `../backend-python/.env.docker.prod`; keep mocks/Projection runner off. To reuse database-only on Docker Desktop, use `MYSQL_HOST=host.docker.internal`, `MYSQL_PORT=3307` and matching database/application credentials. For external MySQL use deployment-owned reachable host/port and have the database administrator provision the database/account/grants first. Do not use container-local `localhost` for external databases.
-
-Override ports through shell variables such as `MYSQL_HOST_PORT`, `BACKEND_HOST_PORT` and `FRONTEND_HOST_PORT`. The prod file bind does not participate in Compose interpolation; writing host-port variables only into backend env will not configure Compose ports.
-
-### Explicit initialization and startup
-
-These single-line commands work in Bash and PowerShell. Skip database-only commands for an existing external MySQL. Check `ps` for healthy database status; stop and resolve failures before continuing with writes.
-
-```text
-docker compose -f docker-compose.database-only.yml config --quiet
-docker compose -f docker-compose.database-only.yml up -d mysql
-docker compose -f docker-compose.database-only.yml ps
-docker compose -f python-javascript/docker-compose.prod.yml config --quiet
-docker compose -f python-javascript/docker-compose.prod.yml build backend
-docker compose -f python-javascript/docker-compose.prod.yml run --rm backend alembic upgrade head
-```
-
-Migrate only the approved target, using the arch Core migration graph (current single root `d4e6f8a0b2c4`), without importing project migration history. Schema creation does not create a web-login account.
-
-For an initial administrator, temporarily set `ADMIN_BOOTSTRAP_ENABLED=True`, choose `ADMIN_BOOTSTRAP_USERNAME` and a strong `ADMIN_BOOTSTRAP_PASSWORD` in prod env, retaining `ADMIN_BOOTSTRAP_RESET_PASSWORD=False` and keeping other bootstrap flags off:
-
-```text
-docker compose -f python-javascript/docker-compose.prod.yml run --rm backend python main.py --maintenance bootstrap-users
-```
-
-After confirming `status=created` or the expected `status=exists`, disable ENABLED and clear the password. Resetting an existing password requires explicit RESET_PASSWORD enablement; disable it afterwards. Application accounts live in users; web login uses them, not MySQL credentials. The default disabled flags only skip account creation.
-
-```text
-docker compose -f python-javascript/docker-compose.prod.yml up -d backend frontend
-docker compose -f python-javascript/docker-compose.prod.yml ps
-docker compose -f python-javascript/docker-compose.prod.yml logs --tail 50 backend frontend
-```
-
-Check `http://127.0.0.1/`, `http://127.0.0.1:8000/health` and the Nginx proxy at `http://127.0.0.1/api/v1/health`, then validate application login and `/api/v1/auth/me`. Adjust URLs for overridden ports. `config --quiet` is configuration validation only; record health, proxy and login results after actual execution.
-
-### Restart, updates and troubleshooting
-
-- Configure Docker Desktop to start at login separately. `unless-stopped` applies only to existing prod containers that were not manually stopped; it cannot launch Desktop. Database-only has no automatic restart policy. After Desktop restarts, explicitly `up -d mysql`, wait for healthy, then run `docker compose -f python-javascript/docker-compose.prod.yml up -d backend frontend`. If backend has not recovered, restart it after the database becomes healthy. `depends_on` does not guarantee Compose health ordering on daemon restart.
-- Prod `.env.docker.prod` is a file bind: ordinary in-place edits require backend restart to reread it. If an editor atomically replaces the file or mounts change, use `up -d --force-recreate backend` to rebind it. Changes to dev `env_file` need `up -d --force-recreate` for affected services; restart alone does not refresh container environment variables. Existing database credentials do not change with env edits.
-- Backend source/dependency changes require build backend and then `up -d backend`. Frontend changes require rebuilding dist, checking index.html and refreshing. If the whole dist directory was replaced, use `up -d --force-recreate frontend`. Retain the previous reviewed dist in a deployment-owned backup location; restore and rebind it on failure. Do not commit backups.
-- Missing bind path: confirm env is a file, logs/dist are directories and Docker Desktop can share the repository directory. Missing index.html fails startup explicitly. For 403, check readability/build success and match the mount target to Nginx `/usr/share/nginx/html/current`.
-- Database failures or proxy 502: check MySQL health and host/port relative to the caller, then backend logs/health. Nginx uses Compose service `backend:8000`; do not hardcode customer container names.
-
-Keep real env, logs, dist and runtime ignored. Stop prod with `docker compose -f python-javascript/docker-compose.prod.yml down`. Roll back using the previous reviewed prod image/dist; always retain database volumes.
+For a DBA-led manual installation see the [detailed TS procedure](python-typescript/README.md#production). Choose one path only.
 
 ## Standalone delivery
 
@@ -343,7 +264,7 @@ Rebuild when source, dependencies or build inputs change. Reuse across customers
 
 Only for approved and verified [performance adoption](../backend-python/app/performance/integration_config.py) with `shanghai-v1`, separately bind a valid private adoption file read-only, e.g. `private/adoption.json` to `/run/pw/adoption.json`, and set PERFORMANCE_INTEGRATION_ADOPTION_FILE to the absolute container path. Maintenance evidence is command-specific.
 
-**Blocked in this image.** These loaders derive repository boundary `/` from backend directory `/app`, so absolute paths can all be rejected. Keep settings empty and functions off pending a separate fix and runtime test. Consumption credentials also require a readable regular file within size limits and `st_mode & 0o077 == 0`. Never relax checks.
+**Python + TS source deployment.** Follow the [read-only Linux volume procedure](../docs/python-typescript-operations.md). Verify older images separately before enabling these loaders.
 
 - [TASK_INTEGRATION_PROFILE_FILE](../backend-python/app/task/eligibility.py)
 - [OBSERVATION_PROFILE_FILE](../backend-python/app/equipment_observation/profile.py)

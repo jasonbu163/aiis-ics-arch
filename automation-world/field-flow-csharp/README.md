@@ -1,6 +1,6 @@
 # Field Flow C#
 
-[中文](README.zh-CN.md)
+[中文](README.zh-CN.md) · [Development guide](DEVELOPMENT_GUIDE.md) · [Code index](CODE_INDEX.md)
 
 This independent .NET console project is the FF-003 r2 development candidate. It loads one S7 PLC per JSON file and runs the `demo01` HTTP GET → SQLite → S7 DB INT16 flow. Each PLC owns one session and a bounded queue. Flows advance independently.
 

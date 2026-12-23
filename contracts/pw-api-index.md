@@ -125,11 +125,11 @@ Every row assumes adopted modules on a trusted network, with no user token. Addi
 | GET | `/api/v1/integration/scheduling/teams` | Scheduling - Teams - Integration | SCHEDULING_ADOPTED=true | [scheduling-v1](published/http-api/scheduling-v1/README.md) |
 | GET | `/api/v1/integration/task-field-configs` | Task - Fields - Integration | Trusted network | [generic-task-workflow-v2](published/http-api/generic-task-workflow-v2/README.md) |
 
-## C# · Task / Plan
+## C# · Isolated candidate
 
-The API requires explicit User configuration. Task exposes six field operations on dedicated SharedDev loopback targets. PlanWorkflow depends on Task and adds seven operations. Anonymous Plan remains a test fixture only. No frontend or live database has switched.
+The isolated C# candidate with all modules enabled covers 240 public operations in 54 groups, including 51 Integration operations. The API uses SharedDev exclusively and refuses DDL when tables are missing. Owner acceptance is pending. Frontends, live databases and field devices remain unchanged.
 
-Only admin manages fields. Admin and authorized supervisors can write plans. Internal reads require a session and module grants. Integration is token-free on the trusted isolated loopback only. GET /health checks liveness. See [C#](../platform-world/backend-csharp/README.md) · [Swagger](http://127.0.0.1:18108/docs)
+Only admin manages fields. Admin and authorized supervisors can write plans. Internal reads require a session and module grants. Plan Integration uses no user token on the trusted isolated loopback. Check adoption, registration, credentials and leases separately for each other Integration operation. GET /health checks liveness. See [C#](../platform-world/backend-csharp/README.md) · [Full API Development Swagger](http://127.0.0.1:18128/docs)
 
 | Tag | HTTP | operationId |
 | --- | --- | --- |

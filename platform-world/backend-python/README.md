@@ -1,5 +1,7 @@
 # AIIS ICS Architecture Backend
 
+[Python and C# backend configuration](../docs/backend-configuration-guide.md)
+
 Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](../../contracts/published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.
 
 [HTTP conventions](../../contracts/pw-api-standard.md) · [Operation index](../../contracts/pw-api-index.md) · [Integration guide](../../contracts/pw-api-integration-guide.md)
@@ -81,9 +83,9 @@ main.py is the reload-disabled application entry; run.py is the local developmen
 
 ## Single-host Docker entry
 
-[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) and [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) use this Dockerfile, mount `.env.docker.prod` read-only at `/app/.env` and write logs to `logs/production/`. Source stays in the image. Keep account bootstrap disabled by default.
+[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) and [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) share this Dockerfile. Follow the [Windows guide](../deployment/windows.md) to mount `PW_ENV_FILE` read-only at `/app/.env` and write logs to `PW_LOG_DIR`. Startup does not migrate. Account bootstrap defaults to off.
 
-Host development uses `.env` and `127.0.0.1:3307`. TS Docker development reaches the same database through `host.docker.internal`. For a [separate production project and volume](../deployment/README.md#production-and-standalone-delivery), combine the base database-only file with the [production override](../deployment/docker-compose.database-only.prod.yml) and `--env-file ../backend-python/.env.docker.prod`. Production `MYSQL_PORT` controls both the published host port and the Python connection port. Use 3307 by default or 13307 alongside development. For external MySQL, use its actual host and port and skip local provisioning. See [single-host deployment](../deployment/README.md#single-host-deployment) for JS instructions.
+Host development uses `.env` and `127.0.0.1:3307`. TS Docker development reaches that database through `host.docker.internal`. Production initialization uses a fresh exclusive instance on the private network at `mysql:3306`.
 
 ## Role API permissions
 

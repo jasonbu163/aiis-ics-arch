@@ -78,7 +78,7 @@ pnpm build
 
 从实绩详情补建计划同时要求 `plan.list` 和 `plan.write`。排班记录变更同时要求 `scheduling.write` 和记录接口返回的 `canWrite`，配置管理使用 `scheduling.config`。保留原有行、角色和字段限制。字典请求使用 `/system/dictionaries` 和 `/system/dictionary-items`，质量详情使用 `/quality/results/by-taskno/{taskNo}`，均相对于配置的 API 根路径。
 
-宿主机 `pnpm dev` 与 `pnpm build` 共用 Git 忽略的 `.env`，不需要 `.env.production`。
+宿主机 `pnpm dev` 与 `pnpm build` 共用 Git 忽略的 `.env`，[Windows 生产部署](../deployment/windows.zh-CN.md)另复制 [.env.production.example](.env.production.example) 为 `.env.production`，覆盖 API 前缀、模拟和演示开关。
 Docker dev 沿用 `.env.docker.dev`；复制对应 example 后调整项目值。Vite 在启动时读取 `.env`、
 `.env.local`、`.env.[mode]`、`.env.[mode].local`（后者覆盖前者），现有进程变量优先。
 `dev` 默认 development、`build` 默认 production；已有 mode/local 文件仍按此规则生效。

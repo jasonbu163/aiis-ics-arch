@@ -43,3 +43,4 @@
 **/*.py[cod]
 **/README
 **/README*.md
+app/dashboard/mocks/dashboard.py

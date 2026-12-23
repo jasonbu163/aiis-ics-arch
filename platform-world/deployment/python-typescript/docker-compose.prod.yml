@@ -5,27 +5,30 @@ name: aiis-ics-arch-python-ts-prod
 services:
   backend:
     container_name: ${COMPOSE_PROJECT_NAME}-backend-python
-    image: aiis-ics-arch-python-ts-prod-backend:local
+    image: ${PW_BACKEND_IMAGE:?Set a unique backend image name and tag}
     build:
       context: ../../backend-python
       dockerfile: Dockerfile
     restart: unless-stopped
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    ports:
-      - "${BACKEND_HOST_PORT:-8000}:8000"
     volumes:
       - type: bind
-        source: ../../backend-python/.env.docker.prod
+        source: ${PW_ENV_FILE:?Set an absolute application env path}
         target: /app/.env
         read_only: true
         bind:
           create_host_path: false
       - type: bind
-        source: ../../backend-python/logs/production
+        source: ${PW_LOG_DIR:?Set an absolute log directory}
         target: /app/logs
         bind:
           create_host_path: false
+
+      - type: volume
+        source: private_profiles
+        target: /run/pw
+        read_only: true
 
   frontend:
     container_name: ${COMPOSE_PROJECT_NAME}-frontend-typescript
@@ -35,10 +38,10 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${FRONTEND_HOST_PORT:-80}:80"
+      - "${FRONTEND_BIND_IP:-127.0.0.1}:${FRONTEND_HOST_PORT:-80}:80"
     volumes:
       - type: bind
-        source: ../../frontend-typescript/dist
+        source: ${PW_DIST_DIR:-../../frontend-typescript/dist}
         target: /usr/share/nginx/html/current
         read_only: true
         bind:
@@ -62,3 +65,8 @@ services:
       timeout: 3s
       retries: 3
       start_period: 5s
+
+volumes:
+  private_profiles:
+    external: true
+    name: ${PW_PRIVATE_VOLUME:?Set the existing private volume name}

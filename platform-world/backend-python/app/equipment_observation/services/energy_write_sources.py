@@ -2,7 +2,7 @@
 import hashlib
 
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 
 from ..domain import reject
 from ..models import EnergyReceipt, EnergyWriteSource
@@ -41,7 +41,12 @@ async def create(db, key, name, enabled):
         reject("configuration_conflict", 409)
     # 防止通过导入等非 API 路径产生的历史身份被误认作本次登记。
     query = select(EnergyReceipt.id).where(EnergyReceipt.producer_id == identity, EnergyReceipt.target == "energy")
-    if (await db.execute(query.limit(1))).first():
+    try:
+        history = await db.execute(query.limit(1))
+    except DBAPIError:
+        await db.rollback()
+        raise
+    if history.first():
         await db.rollback()
         reject("configuration_conflict", 409)
     result = data(row)

@@ -4,6 +4,7 @@ from functools import lru_cache
 from hashlib import sha256
 from hmac import compare_digest
 import json
+import os
 from pathlib import Path
 import re
 
@@ -64,16 +65,23 @@ def get_grants():
         file = ConsumptionSettings().ACQ_CONSUMPTION_CREDENTIALS_FILE
         if not file:
             return ()
-        path = Path(file).resolve(strict=True)
+        requested = Path(file)
+        path = requested.resolve(strict=True)
         backend = Path(__file__).resolve().parents[2]
-        repository = backend.parent
-        if backend.name == "backend-python" and repository.name == "platform-world":
-            repository = repository.parent
-        if (path.is_relative_to(repository) or not path.is_file() or path.stat().st_size > 1024 * 1024
-                or path.stat().st_mode & 0o077):
-            raise ValueError('invalid private credentials file')
+        root = backend.parent
+        if backend.name == "backend-python" and root.name == "platform-world":
+            root = root.parent
+        if not path.is_file() or path.stat().st_size > 1024 * 1024:
+            raise ValueError("private file required")
+        if backend == Path("/app"):
+            if (requested != path or not path.is_relative_to("/run/pw")
+                    or not os.statvfs(path).f_flag & os.ST_RDONLY
+                    or path.stat().st_uid != os.geteuid() or path.stat().st_mode & 0o077):
+                raise ValueError("private read-only mount required")
+        elif path.is_relative_to(root) or path.stat().st_mode & 0o077:
+            raise ValueError("external private file required")
         return parse_grants(json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=_unique_pairs))
-    except (OSError, UnicodeError, ValueError, ValidationError, ConsumerError):
+    except (RuntimeError, OSError, UnicodeError, ValueError, ValidationError, ConsumerError):
         raise ConsumerError('not_ready', 503) from None
 
 

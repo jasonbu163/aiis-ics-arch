@@ -125,11 +125,11 @@
 | GET | `/api/v1/integration/scheduling/teams` | Scheduling - Teams - Integration | SCHEDULING_ADOPTED=true | [scheduling-v1](published/http-api/scheduling-v1/README.zh-CN.md) |
 | GET | `/api/v1/integration/task-field-configs` | Task - Fields - Integration | 可信内网 | [generic-task-workflow-v2](published/http-api/generic-task-workflow-v2/README.zh-CN.md) |
 
-## C# · Task / Plan
+## C# · 隔离候选
 
-正式入口要求显式启用 User。Task 可在专属 SharedDev 回环环境提供 6 项字段操作，依赖它的 PlanWorkflow 增加 7 项计划操作。旧匿名 Plan 仅保留测试夹具。没有切换前端或真实库。
+C# 全模块隔离候选覆盖 54 组、240 项公开操作，其中 51 项 Integration。正式入口仅用 SharedDev。需要补表时 C# 拒绝执行 DDL。尚未终验，未切换前端、真实库或现场设备。
 
-字段管理限 admin，计划写限 admin 和获权 supervisor。内部读要求用户会话及对应模块权限。Integration 仅限可信隔离回环，免票。GET /health 仅存活。见[C#](../platform-world/backend-csharp/README.zh-CN.md) · [Swagger](http://127.0.0.1:18108/docs)
+字段管理限 admin，计划写限 admin 和获权 supervisor。内部读要求用户会话及对应模块权限。计划集成接口仅在可信隔离回环免用户票据。其他 Integration 操作逐项核对采用、登记、凭据与租约。GET /health 仅存活。见[C#](../platform-world/backend-csharp/README.zh-CN.md) · [全模块开发 Swagger](http://127.0.0.1:18128/docs)
 
 | Tag | HTTP | operationId |
 | --- | --- | --- |

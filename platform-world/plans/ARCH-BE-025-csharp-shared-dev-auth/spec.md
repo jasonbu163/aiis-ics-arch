@@ -1,4 +1,34 @@
 Task ID: ARCH-BE-025
+Revision: r4
+Status: draft
+Owner Role: PM
+Allowed Writers: PM, Human Owner
+Handoff: 待 Human Owner 批准 r4 C1.1 并确认网络及输入来源。C1.2、C2 和常驻接入未批准
+Workflow Mode: STD
+Execution Mode: agent_team_same_session
+Task Namespace: aiis-ics-arch
+Classification: root
+Capability: PW C# SharedDev 本人短时只读认证诊断
+Owner: Platform World
+Acceptance Chain Reference: PM → Human Owner 范围批准 → Development → fresh-context Verification → Human Owner 最终验收
+Related Task: ARCH-BE-007, ARCH-BE-018, ARCH-BE-022, ARCH-BE-023, ARCH-BE-024
+
+# r4 C1.1 仅调整只读预检的输入方式
+
+[上次交接](tasks.md)停在 `waiting_confirmation`，当时未连库。Owner 要求代填并说明字段来源。下列批准与事实确认可在会话一次完成，工具不能代为确认。
+
+> 建议回复「批准 ARCH-BE-025 r4 C1.1。我确认当前网络可信，接受 3307 的 IPv4、IPv6 通配绑定可能对外暴露的风险。Python 现用本机 database-only，以下四项来自 platform-world/backend-python/.env，无进程覆盖。允许取消旧等待并在本机代填这四项，执行一次只读预检。遇权限问题先停报，不读密码、不建号改权、不写库。」
+
+1. 批准并确认后，Development 先核对 r3 本轮进程、脚本指纹和等待状态，仅取消仍在等待的旧预检，确认退出、未连库且无并发。不得向旧 Terminal 输入 YES、使用剪贴板、移除防重放标记后重跑或操作其他进程。若状态已推进或无法确认，立即停报。
+2. 仅本次允许私有进程从仓根 `platform-world/backend-python/.env` 定向解析四个唯一字面值。`MYSQL_HOST`、`MYSQL_PORT` 仅核对固定回环目标 `127.0.0.1:3307`，`MYSQL_DATABASE` 提供库名，`MYSQL_USER` 提供同名候选账号。缺失、重复、歧义、非固定目标或标识不合规即停。不得 source、插值、加载整套配置、取密码或其他字段。仅在私有内存代入原管理通道只读初筛，禁止通过命令行、环境、日志、输出或文件传递或保存原值。不生成或修改应用配置。
+3. 初筛异常或超权立即停报。通过初筛仍须按 r3 核实实际匹配身份与完整权限。需要应用密码时，仅由本人在本机私下无回显输入，不从文件读取。不能完成则列明缺口，不推断可复用。
+4. 其余全部沿用下附 r3 C1.1 的目标、管理通道、权限判据、验收、角色与排除项。新单次辅助限仓根 `.local/ARCH-BE-025/r4/c11/`，旧资源按 r3 记录定向收尾。Development 在 [tasks.md](tasks.md) 保留历史并记录取消、防重放、四项校验、脱敏结果及清退。向 Owner 说明上述来源和用途，区分初筛与完整核验。交接后独立 Verification 仅在 [checklist.md](checklist.md) 复核，不读取真实配置或连库。C1.2、C2 另批。
+
+## 附录 · r3 已批准 C1.1 全文及 r2、r1 历史
+
+下一个 Task ID 至文件末尾原始字节 SHA-256 为 `e7eea4fc1f2bf01b6fc2820787f93afb7630c125ace2e4cf4cc04fe09747bad6`。输入方式与单次执行安排以上文为准。
+
+Task ID: ARCH-BE-025
 Revision: r3
 Status: owner_approved
 Owner Role: PM

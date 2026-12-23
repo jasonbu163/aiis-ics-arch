@@ -73,7 +73,7 @@
         </a-table-column>
         <a-table-column :title="$t('system.createdAt')" data-index="createdAt" :width="columnWidth('createdAt')" :min-width="columnDefinitions.createdAt.minWidth" :resizable="true">
           <template #default="{ record: row }">
-            {{ formatDateTime(row.createdAt) }}
+            {{ formatShanghaiDateTime(row.createdAt) || '-' }}
           </template>
         </a-table-column>
         <a-table-column :title="$t('common.operation')" fixed="right" align="right" class-name="pw-action-column" :width="actionWidth(1)">
@@ -190,7 +190,7 @@ import { captureDialogFocus, notify, confirmAction } from '@/components/common/p
 import ActionButton from '@/components/common/ActionButton.vue'
 import PwListCard from '@/components/common/PwListCard.vue'
 import { getUserList, createUser, updateUser, deleteUser, resetUserPassword } from '@/app/system/api'
-import { formatDateTime } from '@/utils/date'
+import { formatShanghaiDateTime } from '@/utils/date'
 import { useUserStore } from '@/store/user'
 
 const { t, te } = useI18n()

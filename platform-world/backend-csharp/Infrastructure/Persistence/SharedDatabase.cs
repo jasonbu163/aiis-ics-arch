@@ -30,6 +30,8 @@ internal sealed class SharedDatabase
             "Verification" => cs.Port == 3326 && database == "be025_qa" && account is "be025_qa_ro" or "be025_qa_web",
             "TaskPlanDevelopment" => cs.Port == 3327 && database == "be026_dev" && account == "be026_dev_web",
             "TaskPlanVerification" => cs.Port == 3328 && database == "be026_qa" && account == "be026_qa_web",
+            "FullApiDevelopment" => cs.Port == 3329 && database == "be028_dev" && account == "be028_dev_web",
+            "FullApiVerification" => cs.Port == 3330 && database == "be028_qa" && account == "be028_qa_web",
             _ => false
         };
         if (!allowed || instance == Guid.Empty || cs.Server != "127.0.0.1" || cs.Database != database ||

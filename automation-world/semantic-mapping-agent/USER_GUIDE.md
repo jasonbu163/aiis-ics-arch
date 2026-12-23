@@ -72,6 +72,11 @@ The catalog only helps select points. SMA does not parse .db or .udt files or co
 
 The separate loopback limits are 512 point IDs, 512 moves, 512 selected points and 512 KiB of encoded body. They do not limit catalog browsing or ordinary GET requests.
 
+### Check a full DB sample and move a configuration
+
+1. To verify 778 points from one round, enter the history ID in the source editor and choose the history detail endpoint. On a Core service verified for v3, enable **Request full sample** and test GET. Check `fullSample=true` in the request, then `ingestContract`, the `data.points` count and the first and last IDs in the response. Leave the option off for older v2 services. Latest values may span rounds.
+2. Selected JSON/XLSX exports keep HTTP selectors but omit the catalog binding and history source ID. Review matching point keys before merging. After import, select history detail again, recheck catalog bindings, collect and inspect a new preview before enabling delivery. See the [development guide](DEVELOPMENT_GUIDE.md).
+
 ## 4. Configure the POST target and bind the values
 
 1. Go to **Target interfaces → Target API configuration → Add from OpenAPI**. Select **Read saved connection**, choose `POST /api/v1/integration/performances/upsert`, then select **Use operation**. If the operation appears with a manual-configuration warning, you can continue editing the prefilled address and details. After reviewing OpenAPI you can also select **Add manually**. Leave the full URL blank and enter `/api/v1/integration/performances/upsert` in **Path** to use the saved connection. If a full URL is present, verify that it points to this dev backend. The full URL takes precedence.

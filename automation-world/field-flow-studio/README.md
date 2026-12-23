@@ -1,5 +1,7 @@
 # Field Flow Studio (FFS)
 
+[简体中文](README.zh-CN.md) · [Development guide](DEVELOPMENT_GUIDE.md) · [Code index](CODE_INDEX.md)
+
 The [Field Flow User Guide](../docs/field-flow-user-guide.md) links Studio and the runtime projects.
 
 ## Workflow editor
@@ -12,10 +14,7 @@ Use `pnpm tauri dev -- --ca-legacy-console` for the original desktop entry. The 
 
 See the [candidate contract](../../contracts/demands/ca-field-flow-v1/README.md) and [ARCH-AW-009 r2](../../plans/ARCH-AW-009-ca-flow-editor-json/spec.md).
 
-`automation-world/field-flow-studio/` is the optional Rust/Tauri field runtime and local operations
-console paired with the AIIS ICS Architecture backend. It owns PLC collection
-and the backend-owned raw/latest snapshot contract; it is not a second web
-backend and it does not replace the backend module registry.
+The default entry edits workflows and tests individual nodes. Legacy CA snapshot settings belong to the compatibility console. DAA handles continuous acquisition.
 
 ## Local TIA drafts
 
@@ -27,9 +26,8 @@ The editor stores local versioned drafts as `flow-editor-v1/tia-*.json`, separat
 
 ## Public baseline
 
-- `src/` contains the Tauri console and module-local translations.
-- `src-tauri/` contains the Rust runtime, read-only PLC contract adapters and
-  the explicit database snapshot writer.
+- `src/` provides workflow editing, resource bindings, tests and translations.
+- `src-tauri/` handles IPC, catalog and graph validation, local persistence and node testing. The legacy console retains snapshot adapters.
 - `config/plc_points.yaml` and `config/plc_snapshot_policy.yaml` are sanitized
   shape examples only.
 - `.env.example` disables PLC, database and endpoint-probe gates by default.
@@ -55,11 +53,10 @@ directories stay untracked.
 
 ## Runtime boundary
 
-The backend may expose collector and snapshot status through its Core API. PLC
-reads remain in the resident Control Agent. Database writes require explicit
-local gates and a reviewed site contract. No web request is allowed to become a
-PLC polling loop.
+The default editor leaves legacy collection settings unloaded. Independent FF runtimes execute supported flows. Legacy snapshot writes require explicit gates and site review. Web requests must never poll a PLC.
 
 ## Frozen compatibility baseline
+
+The following describes the legacy console at migration time. The current editor uses the shared TIA import library.
 
 CA belongs to [Automation World](../README.md). ARCH-AW-001 r1 relocates this complete program without runtime source or identity changes. After migration validation, the freeze receipt in [Development tasks](../../plans/ARCH-AW-001-agent-foundation/tasks.md) fixes this source baseline. New acquisition work continues in DAA; this CA does not import DAA/SMA/shared sources. Freezing does not stop a deployed CA or authorize a site cutover. Historical task evidence stays in the root plans.

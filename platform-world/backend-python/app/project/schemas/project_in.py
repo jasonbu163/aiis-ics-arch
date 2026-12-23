@@ -8,6 +8,9 @@
 from datetime import datetime
 from typing import Optional
 
+from pydantic import field_validator
+
+from common.integration.storage import to_storage_time
 from common.schema_base import ApiSchema
 
 
@@ -18,6 +21,11 @@ class ProjectCreate(ApiSchema):
     start_date: Optional[datetime] = None
     end_date: Optional[datetime] = None
     owner: Optional[str] = None
+
+    @field_validator("start_date", "end_date")
+    @classmethod
+    def shanghai_time(cls, value):
+        return to_storage_time(value, "shanghai_wall")
 
 
 class ProjectUpdate(ApiSchema):

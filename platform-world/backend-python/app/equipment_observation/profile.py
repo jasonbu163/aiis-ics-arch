@@ -1,6 +1,7 @@
 """保留旧生产者身份以校验登记冲突，并限制设备与表计的读取范围。"""
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 import re
 from uuid import UUID
@@ -169,13 +170,21 @@ def get_profile():
         settings = ObservationSettings()
         if not settings.OBSERVATION_ENABLED or not settings.OBSERVATION_PROFILE_FILE:
             raise ValueError("disabled or missing profile")
-        path = Path(settings.OBSERVATION_PROFILE_FILE).resolve(strict=True)
+        requested = Path(settings.OBSERVATION_PROFILE_FILE)
+        path = requested.resolve(strict=True)
         backend = Path(__file__).resolve().parents[2]
-        repository = backend.parent
-        if backend.name == "backend-python" and repository.name == "platform-world":
-            repository = repository.parent
-        if not path.is_file() or path.is_relative_to(repository) or path.stat().st_size > 1048576:
-            raise ValueError("private profile required")
+        root = backend.parent
+        if backend.name == "backend-python" and root.name == "platform-world":
+            root = root.parent
+        if not path.is_file() or path.stat().st_size > 1024 * 1024:
+            raise ValueError("private file required")
+        if backend == Path("/app"):
+            if (requested != path or not path.is_relative_to("/run/pw")
+                    or not os.statvfs(path).f_flag & os.ST_RDONLY
+                    or path.stat().st_uid != os.geteuid() or path.stat().st_mode & 0o077):
+                raise ValueError("private read-only mount required")
+        elif path.is_relative_to(root):
+            raise ValueError("external private file required")
         def unique_pairs(pairs):
             result = {}
             for key, value in pairs:
@@ -184,7 +193,7 @@ def get_profile():
                 result[key] = value
             return result
         return parse_profile(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs))
-    except (OSError, ValueError, TypeError, UnicodeError, AttributeError):
+    except (RuntimeError, OSError, ValueError, TypeError, UnicodeError, AttributeError):
         raise ObservationError(503, "not_ready") from None
 
 

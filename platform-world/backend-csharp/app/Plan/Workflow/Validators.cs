@@ -68,7 +68,7 @@ internal static class Validators
             status, priority, flag.ValueKind == JsonValueKind.True);
     }
 
-    private static void StrictPositive(JsonElement value, string key)
+    internal static void StrictPositive(JsonElement value, string key)
     {
         if (value.ValueKind != JsonValueKind.Number || value.GetRawText().IndexOfAny(['.', 'e', 'E']) >= 0)
             throw Invalid(key, "int_type");
@@ -82,7 +82,7 @@ internal static class Validators
         return raw.Split('.')[0].Replace("_", "");
     }
 
-    private static DateTime? Time(string? value, string key)
+    internal static DateTime? Time(string? value, string key)
     {
         if (value == null) return null;
         var match = Regex.Match(value, @"\A([0-9]{4}-[0-9]{2}-[0-9]{2})[Tt ]([0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:[.,][0-9]{1,6})?)?)([Zz]|[+-][0-9]{2}:?[0-9]{2})\z");

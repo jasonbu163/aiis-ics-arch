@@ -1,4 +1,80 @@
 Task ID: ARCH-BE-020
+Revision: r3
+Status: draft
+Owner Role: PM
+Allowed Writers: PM, Human Owner
+Handoff: 待 Human Owner 审阅并精确批准 r3。仅拟实施宿主开发配置与隔离无库验证。
+Workflow Mode: STD
+Execution Mode: agent_team_same_session
+Task Namespace: aiis-ics-arch
+Classification: root
+Capability: C# SharedDev 原生连接优先与 Python 开发配置兜底
+Owner: Platform World
+Acceptance Chain Reference: PM → Human Owner 范围批准 → Development → fresh-context Verification → Human Owner 最终验收
+Related Task: ARCH-BE-017, ARCH-BE-021, ARCH-BE-022, ARCH-BE-025, ARCH-BE-026, ARCH-BE-027
+
+# C# 开发启动时复用 Python 的数据库连接
+
+**审阅结论。** 已配好 C# 的开发者继续用原配置。首次接入可省去复制 MySQL 密码和拼连接串。完成独立目标确认、安全配置与授权后，在 `platform-world/backend-csharp/` 执行 `dotnet run`，原生连接全部缺失或为空字符串时自动读取同级 Python 工程的五项连接参数。仅有 Python 文件不能启动业务。当前源码仍按[原生配置](../../backend-csharp/Configuration/SharedDevStartup.cs)运行。
+
+**现在可以暂缓手填 User Secrets。** r3 仍需一次可信配置，保留 User Secrets 作为开发安全配置来源。建议在 [025](../ARCH-BE-025-csharp-shared-dev-auth/spec.md) 后续单独审阅本机引导，核验目标并由本人确认后再安全填入独立配置，避免逐项手输。020 不提供引导、不自动制钥或写 Secrets、不把首次遇到的实例当成可信目标。
+
+## 1. 连接选择
+
+**R01 普通配置。** 沿用 ASP.NET Core，应用键从高到低为命令行、进程环境、仅 Development 的 User Secrets、环境 JSON、appsettings.json。宿主环境、地址、日志、上海时区和模块依赖仍按现有校验。正式入口要求显式启用 User。旧匿名 Plan 的 `Database:ConnectionString` 和独立认证的 `UserDatabase:ConnectionString` 均不参与兜底。
+
+**R02 安全例外。** `Modules:User:Enabled=true` 且 `Modules:User:Store=SharedDev`，Store 仅一个来源。除下述连接特例，`SharedDev` 节仍仅允许 Development User Secrets，拒绝其他来源、重复、未知键和嵌套，即使同值也拒绝。新增布尔键 `SharedDev:UsePythonEnvFallback`，缺省 false，显式空或非法值拒绝。先校验模式、独立安全项和来源，再按下表选择一次。连接组仅指 `SharedDev:ConnectionString` 内的五个字段。
+
+仅宿主源码 Development 的非隔离模式（Isolation=None）允许连接键单独来自一份 appsettings.json、appsettings.Development.json 或 User Secrets。逐层检查，只有一个来源可提供非空连接，低优先级空字符串可作占位。高层空串掩盖低层非空、多处非空（含同值）、任一 null 或纯空白均拒绝。仓内 appsettings.json 受版本控制，环境 JSON 也可能被提交或复制到输出。两类 JSON 的连接示例与验证只用隔离合成值，仓内 JSON 禁填真实秘密。原生实密首选 User Secrets。命令行或进程变量传入 SharedDev 键仍拒绝。所有专属隔离组仍只接受原有 User Secrets。
+
+| 启动输入 | 唯一结果 |
+| --- | --- |
+| 原生连接完整合法 | 使用原生连接。即使开关开启也不探测文件是否存在。 |
+| 原生连接为 null、纯空白、残缺、非法、重复、别名冲突或与确认值不符 | 启动失败，不读取文件，不补单项。 |
+| 所有允许来源的原生连接键均缺席或为明确空字符串 `""`，且满足 R03 | 启动时从固定文件一次取齐五项。任何失败均停止。 |
+| 其余情况 | 沿用原模式校验。SharedDev 缺连接即失败，其他模式不查文件。 |
+
+不热切换，不在连接或认证失败后换来源。原生和文件均只接受 Server、Port、Database、User ID、Password 各一次。保留 [SharedDatabase](../../backend-csharp/Infrastructure/Persistence/SharedDatabase.cs) 的现有解析与限制，包括拒绝密码含分号。文件值经驱动构造并核对五项往返一致，禁止字符串拼接或附加驱动选项。
+
+**R03 仅宿主源码开发可回退。** 开关为 true，Development，明确 `SharedDev:Isolation=None`，退出写入关闭，Task 和 PlanWorkflow 均关闭。仅认可从 API 工程目录启动、内容根与该目录一致且存在 `AIIS.Backend.Api.csproj` 的源码布局。容器标记、发布目录或路径不符均不得回退。唯一文件为该根的 `../backend-python/.env`，拒绝目录或文件链接、重解析点、非常规文件及越界。不得向上搜索、接受路径参数或查找其他模板。回退时若进程已有下列任一同名变量，拒绝歧义，不叠加 Python 进程覆盖。Python 进程的实际目标另行确认。
+
+**R04 文件语法。** 对照[公开模板](../../backend-python/.env.example)，只取 `MYSQL_HOST、MYSQL_PORT、MYSQL_DATABASE、MYSQL_USER、MYSQL_PASSWORD`，依次映射 Server、Port、Database、User ID、Password。严格 UTF-8，允许文件头 BOM、LF/CRLF、空行、整行 # 注释和单行 KEY=VALUE。忽略其他合法单行赋值，不解释其值。白名单键必须大写且各出现一次。缺项、空白、大小写变体、重复同值、语法不明、跨行或不闭合均拒绝。忽略等号两边及值外空白。无引号值不含空白、引号或 #。成对单引号或双引号内保留空格、#、等号、普通美元符和另一种引号。仅引号外以空白分隔的 # 可开始尾注。目标值含分号、反斜杠转义歧义、变量插值、命令替换、反引号或控制字符即拒绝。禁止 source、执行、展开、加载整套 Python 设置、注入全局配置或环境。仅在内存中使用，不落盘或传给子进程。
+
+**R05 目标与权限。** 文件仅允许字面 `127.0.0.1:3307`。库名、非 root 应用账号必须匹配独立提供的 `SharedDev:Database、Account`，另需非空 D 格式 `ServerUuid` 和不同的 `SigningKeyBase64、BindingKeyBase64`（解码各至少 32 字节）。禁止从 Python 派生或复用 JWT、权限、会话、开关。保留原生隔离端口 3325–3328、各库与分账号限制、互斥旧配置、TLS、实例和账号核验、严格 SQL 模式、上海时区及表检查。启动只解析，不连库。真实请求阶段的校验不前移、不跳过。回退时 `AllowLogoutInsert` 仅缺省或 false，禁止开启退出写入。可写账号下应用限制无法证明数据库强制只读。
+
+## 2. 独立部署的约定
+
+| 场景 | 后续交付要求 | r3 验收界线 |
+| --- | --- | --- |
+| [021 Docker](../ARCH-BE-021-csharp-docker-delivery/spec.md) | 部署端只注入获准的原生键和独立密钥。需复用外部参数时由部署端筛选五项并组装完整原生连接，核对容器网络目标。禁止整份 Python env_file、挂载开发 Secrets、镜像或构建参数带密。 | 合成进程验证容器不走源码回退。不改 Compose、不启容器。 |
+| [017 Windows EXE](../ARCH-BE-017-csharp-windows-delivery/spec.md) | 原生配置优先，另可显式启用 EXE 目录旁独立受保护的 .env，仅按五项整组回退。禁止按工作目录搜索或随包分发实值文件。 | 模拟无源码目录及诱饵文件，验证当前入口不读取。不实现 EXE 旁读取、不打包。 |
+
+两者均应脱离 Python 源码和开发 User Secrets。当前 [UserStartup](../../backend-csharp/Configuration/UserStartup.cs) 限 Development，[监听](../../backend-csharp/Configuration/ConfigurationSources.cs) 仅允许 HTTP 127.0.0.1。生产身份、密钥注入、网络与启动验收分别交 021、017 新修订另批，不通过设置 Development 绕开。
+
+## 3. 实施边界和验收
+
+**R06 批准后 Development 唯一写面。** 相对 `platform-world/backend-csharp/`，按需改 `Configuration/SharedDevStartup.cs`、新增 `Configuration/PythonDatabaseFallback.cs`、`tests/AIIS.Backend.Tests/Auth/SharedDevTests.cs`、新增 `tests/AIIS.Backend.Tests/Configuration/PythonDatabaseFallbackTests.cs`、`README.md`、`README.zh-CN.md`、`CODE_INDEX.md`。另仅同步 `platform-world/docs/backend-configuration-guide.md` 和中文同名 `.zh-CN.md` 对应段落。[027 r1](../ARCH-BE-027-python-csharp-configuration-guide/spec.md) 已通过 QA，待终验。保留其原验证基线，实施前协调并行文档差异，冲突停报。禁止新增依赖、改锁、模板、真实配置、业务逻辑、Python、前端或其他任务记录。
+
+| 验收项 | 合成隔离环境中的可复核结果 |
+| --- | --- |
+| AC01 · R01–R03 | 验证普通键五层优先级和安全例外，分别覆盖两类合成 JSON、Secrets 单独提供连接、多来源碰撞及隔离组拒绝 JSON。用可计数的文件访问验证原生完整、残缺、null、纯空白、高层空串遮盖低层实值、冲突、开关关闭、非开发及隔离模式均零探测。缺失、单一空串、多层全空串分别验证有效回退只读一次，重启才生效。 |
+| AC02 · R03–R05 | 逐项覆盖路径、链接、文件缺失、进程覆盖、编码、引号、注释、重复、插值、端口、库名账号不符、root、无效 UUID、同钥短钥及写开关。允许的特殊字符往返一致，密码含分号或尝试注入第六字段均拒绝。使用公开模板结构加合成值，验证非白名单项共存且不影响监听、模块或认证。 |
+| AC03 · R01–R05 | 回环子进程分别以原生和文件启动，仅查 /health 与开发 /docs，来源可区分 AppSettings、UserSecrets 和 PythonEnv。配置失败退出 1，无成功事件。仅报稳定分类、键名和来源类别。终端、JSONL、异常、构建与拟发布清单无敏感值、路径、连接串或 .env 文件泄漏。复核两类部署负例及既有隔离模式。 |
+| AC04 · R06 | 固定 SDK 10.0.403 和 NuGet.Config，两工程分别执行 dotnet restore --locked-mode 和 dotnet build --no-restore，运行 `dotnet test tests/AIIS.Backend.Tests --no-build --filter 'TestCategory!=MySQL'`。核对双语、链接、源码索引、差异白名单和正式树一致性。 |
+
+按 aiis、project-governance、backend-arch、code-document-indexer 交接。仅在仓根 `.local/ARCH-BE-020/r3/` 新建分角色副本、隔离 HOME、APPDATA、缓存、日志和合成文件，不复制真实配置。干净副本核对构建和拟发布清单，另在隔离运行副本构建完成后注入合成 JSON，禁止带该配置重新构建或发布。含标准测试在内的全部构建和运行检查仅在这些副本内执行，杜绝误读正式目录相邻文件。Development 保留 [tasks.md](tasks.md) 历史并记录交接，fresh-context Verification 保留 [checklist.md](checklist.md) 历史并独立复验，最后交本人终验。记录命令、退出码、限制和资源归属。终验后核实整合及证据再定向清退。回退时关闭开关、恢复已核验原生连接并重启，必要时仅撤 r3 差异，保护并行工作。
+
+## 4. 未授权事项与修订历史
+
+- 025 r3 C1.1 仍待目标和网络确认，r4 仅拟代填四项非密码值。r3 的五项运行时逻辑不能用于该预检。须另核真实身份、来源主机、角色及有效权限，未知或高权即停。本人只读诊断、常驻接入和写入分别另批。
+- [026 r2](../ARCH-BE-026-csharp-task-fields-plan/spec.md) A+B 已终验，仅适用专属隔离环境。C/D 另批。其余模块按 [022 清单](../ARCH-BE-022-csharp-api-migration-inventory/spec.md) 分批对齐，可并行准备隔离规格。共享结构变更仅走获批 Python Alembic，禁止双写或失败换端补写。
+- 本稿不授权读取真实文件或密钥、连库、建号改权、迁移、切换、发布、部署、清退旧任务资源或取消 025 等待。r2 既有资源按 PW 计划已回收。r3 仅供审阅，未实施，未继承前版批准或验收。
+
+## 附录 · 2026-12-22 已终验的 r2 批准原文
+
+自下一行 Task ID 至文件末尾原始字节 SHA-256 为 `c6d0aa69d564799da520d0e30cc8d5b593a2f818002c06cd5131a2be78201328`。原文保留当时状态和 r1 链接，当前入口与修订范围以上文为准。
+
+Task ID: ARCH-BE-020
 Revision: r2
 Status: owner_approved
 Owner Role: PM

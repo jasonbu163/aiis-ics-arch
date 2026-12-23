@@ -6,14 +6,14 @@ TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未�
 
 同一环境两端共用一个 MySQL 业务库和同一组表，不设常驻第二库。共享库结构变更只走显式获批的 Python Alembic 迁移链。C# EF Core 仅映射既有结构，不自动建表、迁移或另建迁移链。每笔业务只经一个后端提交一次，禁止双写、失败换端补写和结果未知时自动重试。共库不代表会话互通，切换后重新登录。
 
-正式入口要求显式启用 User。Task 可在专属 SharedDev 回环环境提供 6 项字段操作，依赖它的 PlanWorkflow 增加 7 项计划操作。旧匿名 Plan 仅保留测试夹具。没有切换前端或真实库。
+C# 全模块隔离候选覆盖 54 组、240 项公开操作，其中 51 项 Integration。正式入口仅用 SharedDev。需要补表时 C# 拒绝执行 DDL。尚未终验，未切换前端、真实库或现场设备。
 
 Python 提供计划、实绩、登记观测、能耗与质量结果接口。Python 在 `02791c4` 的基线为 238 项操作，计入 v3 探测和上报后为 240 项。默认 v2（512 点），确认目标就绪与来源登记后可显式选择 v3（1024 点）。 [PW API](../contracts/pw-api-index.zh-CN.md)
 
 | 工程 | 技术栈与职责 |
 | --- | --- |
 | [Python 后端](backend-python/README.zh-CN.md) | FastAPI、SQLAlchemy、Alembic。现用平台业务 API。 |
-| [C# 后端](backend-csharp/README.zh-CN.md) | ASP.NET Core、FastEndpoints、EF Core。User、Task、PlanWorkflow。|
+| [C# 后端](backend-csharp/README.zh-CN.md) | ASP.NET Core、FastEndpoints、EF Core。按模块注册业务和集成接口。|
 | [JavaScript 前端](frontend-javascript/README.zh-CN.md) | Vue 3、Vite。现用平台界面。 |
 | [TypeScript 前端](frontend-typescript/README.zh-CN.md) | Vue 3、Vite 与严格 TypeScript。独立运行，默认代理 Python 的 8000 端口。 |
 

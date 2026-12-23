@@ -31,7 +31,7 @@ internal static class Domain
         return (raw[0] == '-' ? -rounded : rounded).ToString("0.#####", Invariant);
     }
 
-    private static string? Encode(FieldDefinition field, JsonElement value, string path)
+    internal static string? Encode(FieldDefinition field, JsonElement value, string path)
     {
         if (value.ValueKind == JsonValueKind.Null)
             return field.IsNullable ? null : throw Invalid(path, "null_not_allowed");
@@ -49,7 +49,7 @@ internal static class Domain
         throw Invalid(path, "type_mismatch");
     }
 
-    private static string Slot(FieldDefinition field) => field.SlotNo.ToString("D2", Invariant);
+    internal static string Slot(FieldDefinition field) => field.SlotNo.ToString("D2", Invariant);
 
     internal static (PlanRow Row, string Outcome) Apply(PlanInput input, PlanRow? plan, PerformanceRow? performance,
         IReadOnlyList<FieldDefinition> fields, bool human, DateTime now)
@@ -101,7 +101,7 @@ internal static class Domain
     internal static bool Same(Dictionary<string, string> left, Dictionary<string, string> right) =>
         left.Count == right.Count && left.All(x => right.TryGetValue(x.Key, out var value) && value == x.Value);
 
-    private static string Stamp(DateTime time) => new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Unspecified),
+    internal static string Stamp(DateTime time) => new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Unspecified),
         ShanghaiOffset).ToString(time.Ticks % TimeSpan.TicksPerSecond == 0 ? "yyyy-MM-dd'T'HH:mm:sszzz" :
         "yyyy-MM-dd'T'HH:mm:ss.ffffffzzz", Invariant);
 

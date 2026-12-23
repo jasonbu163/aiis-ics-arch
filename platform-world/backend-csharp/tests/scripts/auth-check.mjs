@@ -1,6 +1,6 @@
 // 在隔离的 backend-csharp 副本运行。一次一宿主，随机凭据只经过匿名管道。
 import { spawn, execFileSync } from 'node:child_process'
-import { randomBytes, randomUUID } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { createInterface } from 'node:readline'
@@ -251,12 +251,16 @@ async function browser({p,keys,call,logs}) {
 }
 
 async function formal() {
-  const p = await port()
-  const child = spawn('dotnet',['bin/Debug/net10.0/AIIS.Backend.Api.dll'],{
+  // 仅检查明确指定的专属共享测试配置，不生成或读取业务账号。
+  const mode = process.argv[3]
+  check(['dev','qa'].includes(mode) && process.env.APPDATA, 'formal dev|qa requires isolated APPDATA')
+  const p = mode === 'dev' ? 18128 : 18129
+  const guard = createServer().listen(p,'127.0.0.1')
+  await once(guard,'listening')
+  await new Promise(done=>guard.close(done))
+  const child = spawn('dotnet',['bin/Release/net10.0/AIIS.Backend.Api.dll'],{
     detached:true,env:{...process.env, DOTNET_ENVIRONMENT:'Development', URLS:local(p),
-      Modules__User__Enabled:'true', Modules__Plan__Enabled:'false',
-      UserDatabase__ConnectionString:'Server=127.0.0.1;Port=3310;Database=aiis_csharp_auth_check_dev;User ID=be024_dev_web;Password='+randomBytes(12).toString('hex'),
-      UserDatabase__InstanceId:randomUUID(), Auth__SigningKeyBase64:randomBytes(32).toString('base64')}
+      Modules__User__Enabled:'true', Modules__User__Store:'SharedDev'}
   })
   try {
     for (let i=0; i<100; i++) {
@@ -264,6 +268,7 @@ async function formal() {
       if (res?.status === 200) break
       await new Promise(done=>setTimeout(done,100))
     }
+    check(child.exitCode === null, "formal process")
     listener(p)
     const get = async path => (await fetch(local(p)+path)).json()
     const doc = await get('/openapi.json')

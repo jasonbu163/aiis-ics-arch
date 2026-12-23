@@ -10,6 +10,8 @@ internal sealed class TaskFailure(int status, string key, string? field = null, 
     internal static bool Matches(HttpContext context) =>
         context.GetEndpoint() is RouteEndpoint endpoint && endpoint.RoutePattern.RawText?.TrimStart('/') is string route &&
         (route.StartsWith("api/v1/plans", StringComparison.Ordinal) || route.StartsWith("api/v1/task-field-configs", StringComparison.Ordinal) ||
+         route.StartsWith("api/v1/performances", StringComparison.Ordinal) ||
+         route.StartsWith("api/v1/integration/performances", StringComparison.Ordinal) ||
          route.StartsWith("api/v1/integration/plans", StringComparison.Ordinal) || route == "api/v1/integration/task-field-configs");
 
     internal static async Task ReadBody(HttpContext context)
@@ -17,8 +19,15 @@ internal sealed class TaskFailure(int status, string key, string? field = null, 
         var request = context.Request;
         if (request.Method is not ("POST" or "PUT") || context.GetEndpoint() is not RouteEndpoint endpoint ||
             endpoint.RoutePattern.RawText?.TrimStart('/') is not ("api/v1/plans/upsert" or "api/v1/integration/plans/upsert"
+                or "api/v1/performances/upsert" or "api/v1/integration/performances/upsert"
                 or "api/v1/task-field-configs" or "api/v1/task-field-configs/batch-delete" or "api/v1/task-field-configs/delete"
                 or "api/v1/task-field-configs/local/batch-delete")) return;
+        await ReadJson(context);
+    }
+
+    internal static async Task ReadJson(HttpContext context)
+    {
+        var request = context.Request;
         using var buffer = new MemoryStream();
         await request.Body.CopyToAsync(buffer, context.RequestAborted);
         if (buffer.Length == 0) return;
@@ -98,8 +107,12 @@ internal sealed class TaskFailure(int status, string key, string? field = null, 
         context.Response.StatusCode = status;
         return context.Response.WriteAsJsonAsync(new
         {
-            code = status, message = Message, data = (object?)null, errorCode = Message,
-            details, timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            code = status,
+            message = Message,
+            data = (object?)null,
+            errorCode = Message,
+            details,
+            timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
         }, context.RequestAborted);
     }
 }

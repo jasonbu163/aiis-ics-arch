@@ -1,5 +1,7 @@
 # PW 文档
 
+[Python 与 C# 后端配置对照](backend-configuration-guide.zh-CN.md)
+
 [HTTP 规范](../../contracts/pw-api-standard.zh-CN.md) · [操作索引](../../contracts/pw-api-index.zh-CN.md) · [接入指南](../../contracts/pw-api-integration-guide.zh-CN.md)
 
 ## Python + TS

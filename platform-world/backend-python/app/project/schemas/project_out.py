@@ -9,6 +9,9 @@ from datetime import datetime
 from decimal import Decimal
 from typing import List, Optional
 
+from pydantic import field_validator
+
+from common.integration.envelope import BUSINESS_TIMEZONE
 from common.schema_base import ApiSchema
 
 
@@ -23,6 +26,13 @@ class ProjectOut(ApiSchema):
     progress: Decimal
     created_at: datetime
     updated_at: datetime
+
+    @field_validator("start_date", "end_date", "created_at", "updated_at")
+    @classmethod
+    def shanghai_time(cls, value):
+        if value is None:
+            return None
+        return value.replace(tzinfo=BUSINESS_TIMEZONE) if value.tzinfo is None else value.astimezone(BUSINESS_TIMEZONE)
 
 
 class ProjectTaskOut(ApiSchema):

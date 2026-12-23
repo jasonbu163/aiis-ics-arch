@@ -110,7 +110,12 @@ class ControlAgentAuthorizationService:
             issued_by_role=token_row.issued_by_role,
             allowed_scopes=token_row.allowed_scopes,
             resource_scope=token_row.resource_scope,
-            expires_at=token_row.expires_at,
+            # MySQL 回读的协议列为无偏移 UTC，以实际落库精度为准。
+            expires_at=(
+                token_row.expires_at.replace(tzinfo=timezone.utc)
+                if token_row.expires_at.tzinfo is None
+                else token_row.expires_at.astimezone(timezone.utc)
+            ),
             fail_closed=True,
         )
 

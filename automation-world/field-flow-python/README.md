@@ -1,6 +1,6 @@
 # Field Flow Python
 
-[中文](README.zh-CN.md)
+[中文](README.zh-CN.md) · [Development guide](DEVELOPMENT_GUIDE.md) · [Code index](CODE_INDEX.md)
 
 Python is for learning, practice and rapid prototypes; FF-002 does not package Python. This independent project implements HTTP GET → strict command → SQLite execution state → standard DB INT, preserving existing functionality/tests. Future production flows need not have dual implementations. Language direction does not establish target-platform, field, long-soak or production readiness.
 
@@ -14,6 +14,6 @@ Copy this directory independently with its own source, manifest/lock, config, lo
 
 The exact dual-version [FF-001 r4](../plans/FF-001-dual-runtime-demo01/spec.md) handoff passed independent [QA2](../plans/FF-001-dual-runtime-demo01/checklist.md); Human Owner final acceptance, field and long-soak remain pending. Earlier failures/evidence are preserved. [FF-002](../plans/FF-002-user-guide-and-runtime-positioning/spec.md) guides have their own DEV/QA/Owner chain, without inheriting FF-001 acceptance.
 
-[PLAN](PLAN.md) · [CODE_INDEX](CODE_INDEX.md) · [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)
+[PLAN](PLAN.md) · [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)
 
 See the [three basic examples](examples/README.md) for standalone commands and the [YAML configuration guide](config/README.md).

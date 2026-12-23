@@ -23,6 +23,7 @@ from app.user.schemas.auth import (
 from app.user.schemas.user_out import UserResponse
 from app.user.services.async_token_blacklist import TokenBlacklistService
 from app.user.services.async_user import UserService
+from common.integration.envelope import BUSINESS_TIMEZONE
 from common.response import SuccessResponse
 from core.deps import get_current_user, get_current_user_with_token
 from core.jwt import create_access_token, create_refresh_token, decode_token
@@ -135,7 +136,7 @@ async def get_current_user_info(request: Request, current_user: UserResponse = D
             "email": current_user.email,
             "is_active": current_user.is_active,
             "status": "active" if current_user.is_active else "inactive",
-            "created_at": current_user.created_at.isoformat() if current_user.created_at else None,
+            "created_at": current_user.created_at.replace(tzinfo=BUSINESS_TIMEZONE).isoformat() if current_user.created_at else None,
         },
     )
 
@@ -159,7 +160,7 @@ async def update_current_user_profile(
             "email": user.email,
             "is_active": user.is_active,
             "status": "active" if user.is_active else "inactive",
-            "created_at": user.created_at.isoformat() if user.created_at else None,
+            "created_at": user.created_at.replace(tzinfo=BUSINESS_TIMEZONE).isoformat() if user.created_at else None,
         },
     )
 

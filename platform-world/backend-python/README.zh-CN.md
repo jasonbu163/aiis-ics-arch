@@ -1,5 +1,7 @@
 # AIIS ICS Architecture 后端
 
+[Python 与 C# 后端配置对照](../docs/backend-configuration-guide.zh-CN.md)
+
 默认 v2 每份样本最多 512 点。显式选用[整 DB 上报 v3](../../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)时，每份样本含 1–1024 点，含空白的 UTF-8 请求原文最多 1,048,576 字节。
 
 [HTTP 规范](../../contracts/pw-api-standard.zh-CN.md) · [操作索引](../../contracts/pw-api-index.zh-CN.md) · [接入指南](../../contracts/pw-api-integration-guide.zh-CN.md)
@@ -80,9 +82,9 @@ main.py 是禁用 reload 的应用入口；run.py 是本地开发入口；build.
 
 ## 单机 Docker 入口
 
-[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) 与 [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) 复用本目录 Dockerfile，只读挂载 `.env.docker.prod` 到 `/app/.env`，日志写到 `logs/production/`。后端源码保留在镜像内。默认关闭账号初始化开关。
+[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) 与 [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) 复用本目录 Dockerfile。按[Windows 首装手册](../deployment/windows.zh-CN.md)准备 `PW_ENV_FILE` 并只读挂到 `/app/.env`，日志写入 `PW_LOG_DIR`。应用启动不执行迁移，账号初始化默认关闭。
 
-宿主机开发使用 `.env` 和 `127.0.0.1:3307`。TS Docker 开发通过 `host.docker.internal` 访问同一开发库。生产使用[独立项目和数据卷](../deployment/README.zh-CN.md#生产和独立现场)，基础 database-only 文件须配合[生产覆盖文件](../deployment/docker-compose.database-only.prod.yml)和 `--env-file ../backend-python/.env.docker.prod` 使用。生产 `MYSQL_PORT` 同时控制 MySQL 的宿主机发布端口和 Python 连接端口，默认 3307，与开发并行时用 13307。已有外部 MySQL 时填写实际主机和端口并跳过本地建库。JS 操作步骤见[单机部署](../deployment/README.zh-CN.md#单机部署)。
+宿主机开发使用 `.env` 和 `127.0.0.1:3307`，TS Docker 开发通过 `host.docker.internal` 访问同一开发库。生产首装使用全新独占实例和私有网络 `mysql:3306`。
 
 ## 角色 API 权限
 

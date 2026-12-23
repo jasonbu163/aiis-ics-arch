@@ -10,6 +10,20 @@ public sealed class AuthenticationBoundary(RequestDelegate next, ILogger<Authent
         try
         {
             if (task) await TaskFailure.ReadBody(context);
+            else if (context.Request.Method is "POST" or "PUT" or "PATCH" && BusinessRoutes.Matches(context))
+            {
+                try { await TaskFailure.ReadJson(context); }
+                catch (TaskFailure)
+                {
+                    context.Response.StatusCode = 422;
+                    await context.Response.WriteAsJsonAsync(new
+                    {
+                        detail = new[] { new { type = "json_invalid",
+                        loc = new object[] { "body", 0 }, msg = "JSON decode error" } }
+                    });
+                    return;
+                }
+            }
             await next(context);
         }
         catch (TaskFailure failure) when (task && !context.Response.HasStarted)

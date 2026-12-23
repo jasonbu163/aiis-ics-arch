@@ -8,6 +8,9 @@ import datetime
 from decimal import Decimal
 from typing import Optional
 
+from pydantic import field_validator
+
+from common.integration.envelope import BUSINESS_TIMEZONE
 from common.schema_base import ApiSchema
 
 
@@ -19,6 +22,13 @@ class SPCDataPoint(ApiSchema):
     time: Optional[datetime.datetime] = None
     operator: Optional[str] = None
     is_normal: bool = True
+
+    @field_validator("time")
+    @classmethod
+    def shanghai_time(cls, value):
+        if value is None:
+            return None
+        return value.replace(tzinfo=BUSINESS_TIMEZONE) if value.tzinfo is None else value.astimezone(BUSINESS_TIMEZONE)
 
 
 class SPCStats(ApiSchema):

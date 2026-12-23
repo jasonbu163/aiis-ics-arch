@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.user.models.user import User
 from app.user.schemas.user_in import UserCreate, UserPasswordReset, UserUpdate
 from app.user.services.async_user import UserService
+from common.integration.envelope import BUSINESS_TIMEZONE
 from common.response import SuccessResponse
 from core.deps import require_permissions
 from database import get_db
@@ -126,6 +127,6 @@ def serialize_user(user: User) -> dict:
         "email": user.email,
         "isActive": user.is_active,
         "status": "active" if user.is_active else "inactive",
-        "createdAt": user.created_at.isoformat() if user.created_at else None,
-        "updatedAt": user.updated_at.isoformat() if user.updated_at else None,
+        "createdAt": user.created_at.replace(tzinfo=BUSINESS_TIMEZONE).isoformat() if user.created_at else None,
+        "updatedAt": user.updated_at.replace(tzinfo=BUSINESS_TIMEZONE).isoformat() if user.updated_at else None,
     }

@@ -397,7 +397,7 @@ FF-002有限演练使用独立macOS arm64副本、真实产品CLI、各自新syn
 
 ## Rust目录配置v2
 
-YAML v1保留demo01/plc_guard_get_int/get_value_guard_int及原三YAML。Rust YAML v2仅支持demo01/read_points，通过plc_files显式列表每PLC加载一个ff.plc JSON v1。路径以主文件目录为基准，无扫描/热重读。Modbus仅结构validate；run在状态/日志/网络IO前拒绝整组，包括未引用或disabled的Modbus。Python/C#尚未加载，DS尚未导出。
+YAML v1保留demo01/plc_guard_get_int/get_value_guard_int及原三YAML。Rust YAML v2仅支持demo01/read_points，通过plc_files显式列表每PLC加载一个ff.plc JSON v1。路径以主文件目录为基准，无扫描/热重读。Modbus仅结构validate；run在状态/日志/网络IO前拒绝整组，包括未引用或disabled的Modbus。C# 有独立的手工来源 `ff.plc` 读取器。Python 使用 YAML v1。DS/DAA 导出的是 `aiis.plc_points` v1，不能直接传给 `plc_files`。
 
 只读源码API是devices.get(device_id)?.read(point_id).await。装配绑定flow_id，仅注入device_ids子集及enabled点；app不接收原始地址/writer/SQL/全局owner表。样本保留request_id/flow_id/generation、typed int16/quality及本机响应完成received_at(+08:00)，不是设备事件时间。read_points单轮按reads顺序await，首错结束，后项not_attempted且无sample/value；新轮清空旧项。Owner/队列/会话复用，多流为独立采样，非去重/原子快照。
 
@@ -563,4 +563,4 @@ cargo test --locked --offline --features test-fixture --test flow_json -- --test
 
 本图支持一次 HTTP GET、一个布尔等值判断和两个结束分支。HTTP 来源地址、来源 ID 和命令时效在 YAML 中绑定。样例遇到 `ready=false` 时记录 `not_matched` 并结束本轮，等到下一轮重新 GET；遇到 `ready=true` 时记录 `matched` 并结束本轮。无效或过期响应产生本轮错误。可在标准输出和 `runtime.jsonl` 检查 `flow_json_round`，其中记录流程与 revision、轮次 ID、文件 SHA-256 及结果或错误码。使用 SIGINT 或 SIGTERM 停止并等待进程退出。
 
-JSON 图不操作 PLC，也不创建命令执行记录。YAML v2 手写流可以用自己的 PLC 配置与图同时运行。预检在打开状态或联网前拒绝不支持的节点、版本、引用和绑定，`config validate` 返回位置及稳定错误码。CA 往返验证等待实际导出文件。
+JSON 图不操作 PLC，也不创建命令执行记录。YAML v2 手写流可以用自己的 PLC 配置与图同时运行。预检在打开状态或联网前拒绝不支持的节点、版本、引用和绑定，`config validate` 返回位置及稳定错误码。FFS 已有 S7 导出样例，当前只读图不支持该 PLC 节点。原文件执行与回导联验仍待完成。

@@ -1,6 +1,7 @@
 """v2 私有目标配置；旧来源 JSON 解析仅供历史材料校验。"""
 from functools import lru_cache
 import json
+import os
 from pathlib import Path
 import re
 from uuid import UUID
@@ -106,19 +107,27 @@ def load_profile(settings):
     try:
         if not settings.PLC_FACTS_V2_PROFILE_FILE:
             raise ValueError('v2 profile missing')
-        path = Path(settings.PLC_FACTS_V2_PROFILE_FILE).resolve(strict=True)
+        requested = Path(settings.PLC_FACTS_V2_PROFILE_FILE)
+        path = requested.resolve(strict=True)
         backend = Path(__file__).resolve().parents[2]
-        repository = backend.parent
-        if backend.name == "backend-python" and repository.name == "platform-world":
-            repository = repository.parent
-        if path.is_relative_to(repository) or not path.is_file() or path.stat().st_size > 1024 * 1024:
-            raise ValueError('invalid private profile location')
+        root = backend.parent
+        if backend.name == "backend-python" and root.name == "platform-world":
+            root = root.parent
+        if not path.is_file() or path.stat().st_size > 1024 * 1024:
+            raise ValueError("private file required")
+        if backend == Path("/app"):
+            if (requested != path or not path.is_relative_to("/run/pw")
+                    or not os.statvfs(path).f_flag & os.ST_RDONLY
+                    or path.stat().st_uid != os.geteuid() or path.stat().st_mode & 0o077):
+                raise ValueError("private read-only mount required")
+        elif path.is_relative_to(root):
+            raise ValueError("external private file required")
         document = json.loads(path.read_text(encoding='utf-8'), object_pairs_hook=_unique_pairs)
         if not isinstance(document, dict) or set(document) != {'target'}:
             raise ValueError('invalid target profile')
         # schemaRevision remains in the old profile format for diagnostics.
         return {'target': validate_target(document['target'])}
-    except (ValueError, TypeError, OSError, UnicodeError, V2Error):
+    except (RuntimeError, ValueError, TypeError, OSError, UnicodeError, V2Error):
         raise V2Error('not_ready', 503) from None
 
 

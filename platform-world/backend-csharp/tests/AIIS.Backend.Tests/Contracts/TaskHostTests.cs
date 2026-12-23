@@ -4,12 +4,39 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AIIS.Backend.Common.Auth;
+using AIIS.Backend.Configuration;
+using Microsoft.Extensions.Configuration;
 using AIIS.Backend.Infrastructure.Persistence;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace AIIS.Backend.Tests.Contracts;
 
 public sealed partial class HttpTests
 {
+    [TestMethod]
+    [DataRow("FullApiDevelopment")]
+    [DataRow("FullApiVerification")]
+    public void PerformanceRequiresFullApiAndPlans(string isolation)
+    {
+        var config = new ConfigurationManager
+        {
+            ["SharedDev:Isolation"] = isolation,
+            ["Modules:Task:Enabled"] = "true",
+            ["Modules:PlanWorkflow:Enabled"] = "true"
+        };
+        Assert.IsFalse(TaskModules.Read(config, true).Performance);
+        config["Modules:Performance:Enabled"] = "true";
+        Assert.IsTrue(TaskModules.Read(config, true).Performance);
+        Assert.ThrowsExactly<ConfigurationFailure>(() => TaskModules.Read(config, false));
+        config["Modules:PlanWorkflow:Enabled"] = "false";
+        Assert.ThrowsExactly<ConfigurationFailure>(() => TaskModules.Read(config, true));
+        config["Modules:PlanWorkflow:Enabled"] = "true";
+        foreach (var old in new[] { "TaskPlanDevelopment", "TaskPlanVerification", "None", "Development", "Verification" })
+        {
+            config["SharedDev:Isolation"] = old;
+            Assert.ThrowsExactly<ConfigurationFailure>(() => TaskModules.Read(config, true));
+        }
+    }
+
     [TestMethod]
     public void RoleProjection()
     {
@@ -30,6 +57,8 @@ public sealed partial class HttpTests
     [TestMethod]
     [DataRow("TaskPlanDevelopment", 3327, "be026_dev", "TaskPlanVerification")]
     [DataRow("TaskPlanVerification", 3328, "be026_qa", "TaskPlanDevelopment")]
+    [DataRow("FullApiDevelopment", 3329, "be028_dev", "FullApiVerification")]
+    [DataRow("FullApiVerification", 3330, "be028_qa", "FullApiDevelopment")]
     public void IsolationTargetsNeverInterchange(string mode, int port, string database, string other)
     {
         var account = database + "_web";
@@ -37,9 +66,9 @@ public sealed partial class HttpTests
         var key = RandomNumberGenerator.GetBytes(32);
         var uuid = Guid.NewGuid();
         _ = new SharedDatabase(raw, database, account, uuid, mode, false, key);
-        foreach (var wrong in new[] { other, "None", "Development", "Verification" })
+        foreach (var wrong in new[] { other, "None", "Development", "Verification", "TaskPlanDevelopment", "TaskPlanVerification", "FullApiDevelopment", "FullApiVerification" }.Except([mode]))
             Assert.ThrowsExactly<ArgumentException>(() => new SharedDatabase(raw, database, account, uuid, wrong, false, key));
-        foreach (var wrongPort in new[] { 3307, 3310, 3325, 3326, port == 3327 ? 3328 : 3327 })
+        foreach (var wrongPort in new[] { 3307, 3310, 3325, 3326, 3327, 3328, 3329, 3330 }.Except([port]))
             Assert.ThrowsExactly<ArgumentException>(() => new SharedDatabase(
                 raw.Replace($"Port={port}", $"Port={wrongPort}"), database, account, uuid, mode, false, key));
         Assert.ThrowsExactly<ArgumentException>(() => new SharedDatabase(

@@ -2,7 +2,9 @@
 
 [中文](pw-api-integration-guide.zh-CN.md) · [HTTP conventions](pw-api-standard.md) · [Operation index](pw-api-index.md) · [Integration guide](pw-api-integration-guide.md)
 
-Python only. Verify module adoption, data structures, time and trusted-network restrictions first. No public exposure. Examples use synthetic identities and selected HTTP 200 response fields. Replace clocks and identifiers for an authorized test. Send UTF-8 JSON with `Content-Type: application/json` for writes. Omit Authorization except where specified. A Swagger padlock cannot express conditional access. A missing static security declaration and explicit `security: []` are distinct. Neither waives registration or adoption.
+The examples use Python as the baseline. The 51 Integration operations in the [isolated C# candidate](../platform-world/backend-csharp/README.md) require their modules to be enabled. Owner acceptance and field adoption are pending. Use separate identities and credentials for each backend. Submit each write once. Reconcile uncertain outcomes without resubmitting to the other backend.
+
+Verify module adoption, data structures, time and trusted-network restrictions first. No public exposure. Examples use synthetic identities and selected HTTP 200 response fields. Replace clocks and identifiers for an authorized test. Send UTF-8 JSON with `Content-Type: application/json` for writes. Omit Authorization except where specified. A Swagger padlock cannot express conditional access. A missing static security declaration and explicit `security: []` are distinct. Neither waives registration or adoption.
 
 ## DAA
 

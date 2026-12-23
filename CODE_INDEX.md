@@ -148,17 +148,21 @@ Manifest-driven navigation shares the Registry and consumer-supplied page access
 - `platform-world/deployment/python-javascript/docker-compose.dev.yml` — fixed-name MySQL `8.4.6` development stack with backend/frontend source hot reload,
   one-shot migration and an opt-in, default-off bootstrap profile.
 - `platform-world/deployment/docker-compose.database-only.yml` — base MySQL 8.4.6 service and original development volume.
-- [Production database-only override](platform-world/deployment/docker-compose.database-only.prod.yml) — separate project, MySQL settings and persistent volume for [Python + TS production](platform-world/deployment/README.md#production-and-standalone-delivery).
+- [Isolated MySQL verification](platform-world/deployment/python-typescript/verify_empty_mysql.py) — run an approved fresh-instance migration or refusal scenario against a reviewed production image. [Compose settings](platform-world/deployment/python-typescript/.env.prod.example).
+- [Windows installation](platform-world/deployment/windows.md) — [private MySQL](platform-world/deployment/docker-compose.database-only.private.yml), [application network](platform-world/deployment/docker-compose.app-private.yml) and [first initialization](platform-world/deployment/init-db.mjs) for Python with TS or [JS](platform-world/deployment/python-javascript/README.md).
+- [Legacy database-only port override](platform-world/deployment/docker-compose.database-only.prod.yml) — separate project, MySQL settings and persistent volume for [Python + TS production](platform-world/deployment/README.md#production-and-standalone-delivery).
 - `platform-world/deployment/python-javascript/docker-compose.prod.yml` — image-built backend and Nginx with prebuilt host dist and external MySQL.
 - [Standalone Compose](platform-world/deployment/standalone/python-javascript/compose.yml), [backend port override](platform-world/deployment/standalone/python-javascript/compose.backend-port.yml) and [interpolation example](platform-world/deployment/standalone/python-javascript/.env.example) — offline image delivery.
 - [Native Nginx](platform-world/deployment/frontend/nginx/nginx-native.conf) and [IIS](platform-world/deployment/frontend/iis/web.config) — standalone Web adapters.
 
 ## Field Flow Studio entrypoints
 
+For SMA, FFS and each FF runtime, see the [development guides and code indexes](automation-world/docs/README.md#development-entry-points) · [开发指南与代码索引](automation-world/docs/README.zh-CN.md#开发入口).
+
 - `automation-world/field-flow-studio/src-tauri/src/commands/ca_flow.rs` and `src-tauri/src/domain/ca_flow.rs` — Studio workflow commands and graph types.
-- `automation-world/field-flow-studio/src-tauri/src/commands/` — thin Tauri and headless command adapters.
+- `automation-world/field-flow-studio/src-tauri/src/commands/` — Tauri IPC adapters. The legacy headless collector was retired.
 - `automation-world/field-flow-studio/src-tauri/src/domain/` — runtime contracts and state types.
-- `automation-world/field-flow-studio/src-tauri/src/services/` — legacy CA PLC collection and snapshot orchestration.
+- `automation-world/field-flow-studio/src-tauri/src/services/` — workspace revisions, local TIA drafts, catalog bindings and single-node tests. Legacy CA snapshot services remain separate.
 - `automation-world/field-flow-studio/src-tauri/src/infrastructure/` — configuration, PLC/S7, logging and database adapters.
 - `automation-world/field-flow-studio/src/app/` — module-local console views and translations.
 - `automation-world/field-flow-studio/config/` — sanitized, default-off YAML shape examples.
@@ -276,7 +280,7 @@ documentation initialization in this repository.
 - `automation-world/semantic-mapping-agent/tests/{configuration-exchange.test.mjs,http-forwarding.browser.cjs}` — workbook and JSON roundtrips plus browser checks of the current eight pages using fixture IPC.
 - `automation-world/semantic-mapping-agent/src/app/twin-facts/api/localConfiguration.ts` — native configuration facade with observed revision and explicit import token; no remote/localStorage fallback.
 - `automation-world/semantic-mapping-agent/src-tauri/src/{contracts,domain,infrastructure,services,commands}/acquisition.rs` — SMA-008 r3 手工采集回环、类型与映射校验、现有采集 HTTP、会话暂存的单次请求与回读。
-- `automation-world/semantic-mapping-agent/src/app/twin-facts/components/{AcquisitionLoopbackPanel,AcquisitionPointsTable}.vue` — 事实表的只读采集查询、独立四步手工回环、预览确认与样本回读。
+- `automation-world/semantic-mapping-agent/src/app/twin-facts/components/{AcquisitionLoopbackPanel,AcquisitionPointsTable}.vue` — 历史回环组件，旧写回入口已撤下。当前 HTTP 来源和点表绑定见 [SMA 代码索引](automation-world/semantic-mapping-agent/CODE_INDEX.zh-CN.md) · [SMA code index](automation-world/semantic-mapping-agent/CODE_INDEX.md).
 - `automation-world/semantic-mapping-agent/{src-tauri/tests/acquisition_loopback_tests.rs,tests/acquisition-loopback.browser.cjs}` — 本机原生回环、SQLite 非写入、收据丢失、同字节重试及浏览器交互夹具。
 - `automation-world/semantic-mapping-agent/src-tauri/tests/local_configuration_tests.rs` — disposable SQLite CAS/rollback/busy/corruption/reference/limits/profile/process-reopen tests.
 - `automation-world/semantic-mapping-agent/tests/local-configuration.test.mjs` — explicit in-memory IPC/store tests for stale editor CAS, no implicit network and JSON/XLSX boundaries.

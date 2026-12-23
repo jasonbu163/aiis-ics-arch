@@ -1,5 +1,7 @@
 # PW documentation
 
+[Python and C# backend configuration](backend-configuration-guide.md)
+
 [HTTP conventions](../../contracts/pw-api-standard.md) · [Operation index](../../contracts/pw-api-index.md) · [Integration guide](../../contracts/pw-api-integration-guide.md)
 
 ## Python + TS

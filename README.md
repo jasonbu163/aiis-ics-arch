@@ -89,7 +89,7 @@ Read [AGENTS.md](AGENTS.md) before making changes. The [root PLAN](PLAN.md) trac
 
 Python + TS has separate instructions for [production from source](platform-world/deployment/python-typescript/README.md#production), [standalone delivery](platform-world/deployment/standalone/python-typescript/README.md) and [operations](platform-world/docs/python-typescript-operations.md). For Python + JS use [single-host deployment](platform-world/deployment/README.md#single-host-deployment). Verify the selected version on its target host.
 
-[C#](platform-world/backend-csharp/README.md) The API requires explicit User configuration. Task exposes six field operations on dedicated SharedDev loopback targets. PlanWorkflow depends on Task and adds seven operations. Anonymous Plan remains a test fixture only. No frontend or live database has switched. [ARCH-BE-008](plans/ARCH-BE-008-csharp-backend-plan-slice/checklist.md)
+[C#](platform-world/backend-csharp/README.md) The isolated C# candidate with all modules enabled covers 240 public operations in 54 groups, including 51 Integration operations. The API uses SharedDev exclusively and refuses DDL when tables are missing. Owner acceptance is pending. Frontends, live databases and field devices remain unchanged.
 
 ## Automation World
 
