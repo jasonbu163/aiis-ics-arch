@@ -63,7 +63,7 @@ TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未�
 | C# 只读预检代填 Python 应用账号 | `draft`（ARCH-BE-025 r4） | [r4 spec](plans/ARCH-BE-025-csharp-shared-dev-auth/spec.md) | 待批准 C1.1。仅从本机 Python 配置提取四项非密码字段，网络风险由本人确认。 |
 | C# 任务字段、计划管理与旧模块清退 | `owner_accepted`（ARCH-BE-026 r2） | [r2 spec](plans/ARCH-BE-026-csharp-task-fields-plan/spec.md) | 2026-12-22 用户终验 A+B，专属资源已清退。未接真实库或切换前端，C、D 另批。 |
 | Python 与 C# 后端配置对照指南 | `qa_passed`（ARCH-BE-027 r1） | [r1 spec](plans/ARCH-BE-027-python-csharp-configuration-guide/spec.md) | 双语指南与六处入口已通过静态验证，待用户终验。未读取真实配置或连库。 |
-| C# 全量 API 复刻与 JS、TS 联调 | `implementation_in_progress`（ARCH-BE-028 r5） | [r5 spec](plans/ARCH-BE-028-csharp-full-api-parity/spec.md) | 240 项已装配，旧模块已清退。开发接续完整验证，后续独立 QA 按 §11 执行。 |
+| C# 全量 API 复刻与 JS、TS 联调 | `implementation_in_progress`（ARCH-BE-028 r5） | [r5 spec](plans/ARCH-BE-028-csharp-full-api-parity/spec.md) | 首轮 QA 未通过，开发修复 F01、F03、F04。F02 暂停，待分页合同增量修订。 |
 | C# Windows EXE 交付 | `draft`（ARCH-BE-017 r1） | [r1 spec](plans/ARCH-BE-017-csharp-windows-delivery/spec.md) | Windows x64 自包含目录、ZIP、双语教程及原生无库启动验证。标签自动构建另批。待批准。 |
 | C# 后端首期 Plan 切片 | `qa_passed`（ARCH-BE-008 r1，QA2） | [ARCH-BE-008 r1 spec](../plans/ARCH-BE-008-csharp-backend-plan-slice/spec.md) | 新 fresh QA2 独立 A11、可丢弃 MySQL B 及 291 正式 HTTP 检查通过，F-QA1-001 已关闭，QA1 失败历史保留。`platform-world/backend-csharp/` 已实现计划创建/详情/列表，无登录认证；待 Human Owner 最终验收，未进入生产采用。 |
 | C# 后端架构设计 | ARCH-BE-007 r2 `owner_approved` | [r2 已批准设计](../plans/ARCH-BE-007-csharp-backend-architecture/spec.md) · [r1 已批准设计](../plans/ARCH-BE-007-csharp-backend-architecture/evidence/spec-r1-approved.md) | 对照 PW 共用规范，明确模块分层、开发体验和 Swagger UI。2026-12-21 已批准 r2 设计，软件实施另批。 |

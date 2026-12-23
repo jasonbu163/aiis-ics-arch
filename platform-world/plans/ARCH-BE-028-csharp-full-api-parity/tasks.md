@@ -3,7 +3,7 @@ Revision: r5
 Status: implementation_in_progress
 Owner Role: Development
 Allowed Writers: Development
-Handoff: r5 接续实施中，未交接
+Handoff: r5 QA1 已退回，F01–04 返工中，原交接见正文
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -633,3 +633,135 @@ r2/ref.sha256 重核 7 件不同，r2/native-check/delta.sha256 摘要 583c1a491
 |PW238|D|`PATCH /api/v1/users/{user_id}/password`|S25|重置后 requiresRelogin，合成身份登录验证；无效或空态参数 {}，双端状态/业务码/detail/message 一致|Q1|G13|
 |PW239|D|`POST /api/v1/users`|S26|新增、重名与创建 admin 的业务拒绝；无效或空态参数 {}，双端状态/业务码/detail/message 一致；补充跨端或权限探针|Q7|G3|
 |PW240|D|`PUT /api/v1/users/{user_id}`|S26|编辑姓名、降级后另一端现有票身份即时改变；无效或空态参数 {}，双端状态/业务码/detail/message 一致；补充跨端或权限探针|Q7|G3|
+
+### 最终整合与串行增补
+
+- dev/stage2/lanes-actions-{1…7}.out 合计 40 个不同组合、语言、角色、场景均经 verified 及未复用样本。四组合每种语言管理员用户/质量/设备及监控配置（u），来源及实时/历史采样与备注、审核和列设置（seed），排班版本、维保字段类型、采集来源、采样组（x），排班字段和表计（v）；主管排班字段（field）。每次通过真实页面提交，seed 前置用同端授权 API 创建新记录，按新编号及业务键交叉回查。逐组恢复应用权限及夹具查询。未将前次失败样本用于其他端。
+- TS→C# zh AAAE531AF3 到创建指标时，新增组已超过虚拟选择器首屏，原选择器超时；查询确认用户、质量、组、卡片和来源状态，指标、槽和曲线都不存在。首次尝试滚动后点仍超时，无新增提交。第二次改用键盘逐个选择到唯一新键再回车，复核仍未写后仅续办指标、槽与曲线，SQL 全部一致。en 7F4D74C7E5 已新增组，编辑时筛选加载未完成，只有 GET。回查该组未编辑、其余新键不存在且用户质量已完成；补等可交互按钮后从该条编辑继续，全部核账。没有自动重放。后续两组语言均完成。
+- 本轮未做 Git 操作。复查时正式树外部 HEAD 已推进到 712482ea192763bcdd908fc472008bee47a55845。比对 r1 初始 manifest 和 stage2 公开输入，r5/files.py 产出 r5/changes.tsv，201 条含 C# 140 件现行实现与测试、35 项删除、Python 11 件、JS 2 件、文档 13 件。摘要 ddae9535c5fe11c3686b9f38f0dc0dbfa2a4893da3895630e43992a817f94f37。初稿错用开发副本作前像，已改用冻结 manifest；system_dict.py 与 r2 早期候选的差异为上述 PW-005 已核实现，以 r3/current/backend-python 最终运行前像核对，未覆盖并行变动。复查 r5/service-audit.out 187、ref-audit.out 1235、doc-audit.out 13 全部一致（不同清单有重叠，不相加）。
+- 最终独立状态补查。r5/status-check.out 核同轮 PID 31041、31073、唯一回环监听、cwd 和 stage2/publish，直接 GET / 与 /health 各两端 HTTP 200，版本及 name、健康状态断言都通过，补上表 PW212、213 的单独状态检查。PW230、231 增补顶栏适用操作，按前述 PW239 创建专属用户时只在本端 users 既有 S 加 IU，夹具以原 S 查该合成用户名是否占用并核新行，密码仅经内存管道传递，不记录。固定账号仅取消，另用全新操作员核资料编辑、口令重置与清状态，登录验证用该新用户，禁止改动已有账号。
+
+### 写入组与实际核账样本
+
+按前述 u、seed、x、v、field 顺序为 actions 的五组管理或主管场景，后三列为 legacy 主管用户、主管质量、操作员质量。每键均有独立撤权及 SQL 回查。
+
+|组合与语言|管理配置|设备监控记录|排班维保采集能源|字段表计|主管字段|主管用户|主管质量|操作员质量|
+|---|---|---|---|---|---|---|---|---|
+|ts-py-zh|2ADFF2A806|2EBFFE2C03|9DC598CA7A|7E2807CD09|67AC91C832|6DE96A8A1F|BC6ACBCAD2|9BE4CBC0D1|
+|ts-py-en|80C8C9B6B2|D46F68A723|6FB1ED01D0|A423AEA895|C807243687|AFBD0F3706|D1E13648F7|1701D1B9A5|
+|js-web-zh|C6DE990C14|29EB665B89|53DAE8417A|53B52E32BF|E7CB717287|2942A11C4D|664A071092|914C0A8618|
+|js-web-en|61CE5C3001|DA14BAF61D|8F1E39969A|D1B8198B64|AD737DDB01|E3E5FD5404|84F076848C|ADE29DF9E6|
+|ts-web-zh|AAAE531AF3|17145EF4C3|3F1A6DEC49|6C3288F23E|6365C7FB81|11D6FC1628|CC369CFF7A|8B6340D996|
+|ts-web-en|7F4D74C7E5|C37EA52DD0|964098B263|896BF6B17C|854DCC6159|F86210CEB3|40CE513821|CEFD7F5801|
+|js-py-zh|83E17DF0E6|9E97CE2045|341B737E32|EB94388B43|3401D57A60|975D0AAA8F|E832C4CC26|D7DD5DAB6F|
+|js-py-en|D5DD2FA541|DB545A2ED9|1E94408ADC|F028A93628|A554898363|5A84D41D21|DF84245847|C359A80815|
+- r3/grants_extra.py roles 私有内存动态操作员，stage2/extra-1.out、对应 profile JSONL，四组合中英各独立，24 个上下文。固定 admin 与 supervisor 资料和密码两弹窗仅取消，8 个新用户资料校验、提交及重载，口令不一致前端拒绝，单次有效提交要求重新登录、清本地会话，新密码直接登录、身份和 SQL 姓名角色一致。退出 0，逐组已撤权。legacy 24 组额外用户与质量写入见前表。
+- 反向静态核对发现补动作。price 仅增改本轮新项目，items SIU、两小时表 S，新小时暂不提交；metric 用 meters、sampling_groups、metric_configs、curve_group_configs SIU；两者使用能源配置页所需五表 S（含来源），已有来源 8 组不重做。acq 仅为本次独立标识登记与修改，原 H 九表 S 及 registry IU，用于目标结构与冲突核对。schedule 以 2029-03-01 起每组间隔十日、后续新样本另加偏移，先查指定日及次日未有生效版本或记录，再新建团队、班次、版本、排班并仅编辑本轮同键，按场景使用 scheduling_fields S，其余五表 SIU。夹具仅上述按需读取。禁止接管他人、反馈到设备、修改历史记录与重放异常写入。
+- 额外界面动作。extra-2 TS→Python zh 新建编辑单价项目 5EEE08E07D、采集来源 AA8D50D002 已完成，指标 12DBD00CCA 表计、采样组创建后虚拟选项选择超时，未提交指标与曲线。逐项 SQL 复核后改用可见焦点行匹配新键再确认，仅续办指标和曲线。extra-3 首次班次开关 1EA3905E9E 从开到关成功，界面尚未刷新时下一步断言失败而停止；查 draft 未生效且班次已关，团队已改，保留原状。改为等待 aria-checked 与服务器确认一致。extra-4 先核前例及指标全组，再用独立新版本 651A133824 首组排班通过，包括班次两向开关、激活、复制、记录填写和编辑、取消待生效版本，核数据库 disabled_from=effective_from 且取消标志置位，其他组合按序新样本。
+- 额外 PW061 仅每组已核对新建的单价项目，上海昨日分别 00 至 07 整点，小时元表、明细表均先确认空且项目无价格。临时授权 energy_price_items S，energy_price_hour_meta 与 energy_price_item_hours SIU；不修改既有项目与历史。PW051 对应本轮新表计组指标，按新来源键和新任务号确认无既有行与回执；按 PW041、PW042 及已登记 J 补来源 SI、回执 SIU、消费 SI、指标 SU、表计和组 S。单次合成上报后限本人新样本审核消费 SU，复核回执和备注状态。PW047、134 仅按 I/J 原有只读窗口。夹具仍仅对应表 S。
+
+### r5 §11.1 追加实测和冻结
+
+- stage2/extra-5.out 剩余七组按序退出 0，连同前述首组，两个前端、两个后端、两种语言共 8 组单价项目新增及修改、采集来源登记及变更、表计组指标曲线配置、排班主线均完成。样本按下表定位，限同端单次提交及独立核账。来源登记没有设备通信。
+- r3/grants_closing.py roles 主调度使用 stage2、当前已修 Python 与真实单目标代理。extra-6 首个能耗种子写入后，小时日期单元尚未挂载，提交前停止。extra-7 的夹具核账发现任务号本应规范为大写，按实际存储另查 UX12DBD00CCA 共一行 ID 15，状态与备注空。只纠正核账与等待，不重新播种。extra-8 首组 PW061、051 均 200，随后手动查询控件定位超时。以隔离 venv 调用 performance/r5_ledger.read 和 r3/review5.read 独立回读同键及 ID 15 均 0。extra-9 点击选择器外框再填写，PW047 为 200，第二个时间输入框尚未激活导致超时。extra-10 逐个聚焦两个日期框后只续查 PW134，温度、传动、清洗均 200。所有失败证据保留，未重发已提交写入。
+
+|组合与语言|项目/小时价|来源|指标/审核|排班|
+|---|---|---|---|---|
+|ts-py-zh|5EEE08E07D|AA8D50D002|12DBD00CCA|651A133824|
+|ts-py-en|E1644D62D7|C89336177E|BF8A3D9B11|311E127989|
+|js-web-zh|EE9F7D5E04|2939B0646D|8E75698E5F|0834D50B6C|
+|js-web-en|8AB4877321|4CA3CF9669|E5EBBEA26E|6DC7E53C65|
+|ts-web-zh|DD508707F1|28C72D3F30|4DC7F099DD|B530A0183B|
+|ts-web-en|63D21ADB5D|D57BB8F408|4D94B65844|B49D2A2803|
+|js-py-zh|E70E93312E|FC468A4383|3DDC995839|2A7AD146C3|
+|js-py-en|5C56DA3E2A|97FC9B7435|FB735B3D9A|E249DDB37D|
+
+- stage2/extra-11.out 最后 7/7 独立组合退出 0，PW061 上海 2026-12-22 01 至 07 整点和 PW051 ID 16–22 分别完成单项价格、审核与独立夹具回查。PW047 手动查询和 PW134 三类历史曲线全部通过。两侧权限恢复。前述首组加本次合计 8 组，未重置任何异常样本。
+- venv/bin/python performance/reverse_final.py 退出 0。162 份实测记录，r5/reverse.csv SHA256 c5c7f21e98b94017742e43bf074ff76658f627284a1ce9a7498079ec305d9592。JS/TS 各 179 静态调用点，152 个常规方法路径匹配，37 常规与 51 Integration 未匹配。四组合每组各 134 个不同 PW 有网络方法、路径、状态记录，未识别请求 0。另 6 项凭动作、方法状态及核账定位，PW022、035、041 见 r4/pw041-ui1.out，PW031、182、183 见 lanes 的表计、字段动作与上表样本。PW010、214–222、234、237 只见封装，按 API 客户端实测，不计作页面成功。41 条隐藏及 34 个反向额外键在公式内均未观测调用。父步骤与子步骤可能共同记录一次请求，不以状态出现次数计算独立提交。样本耗时以本轮实际日志为准，最后 7 组串行约 4 分钟。仅在同一代理内并发隔离只读上下文，写操作逐项串行。
+
+### 交付文件清单
+
+依据 r5/changes.tsv 按相对目录归组。removed 表示删除，其他为正式树实存文件。清单与正文之外另有本任务 tasks.md。工作树有并行提交，清单记录交付核对边界，不将并行内容归功于本任务。
+
+- present `./` `README.md`、`README.zh-CN.md`
+- present `contracts/` `pw-api-index.md`、`pw-api-index.zh-CN.md`、`pw-api-integration-guide.md`、`pw-api-integration-guide.zh-CN.md`、`pw-api-standard.md`、`pw-api-standard.zh-CN.md`
+- present `platform-world/` `README.md`、`README.zh-CN.md`
+- present `platform-world/backend-csharp/` `AIIS.Backend.Api.csproj`、`CODE_INDEX.md`、`Program.cs`、`README.md`、`README.zh-CN.md`、`appsettings.json`
+- present `platform-world/backend-csharp/Common/Auth/` `UserPermissions.cs`
+- present `platform-world/backend-csharp/Common/Contracts/` `ApiResponse.cs`
+- present `platform-world/backend-csharp/Common/Errors/` `AuthenticationBoundary.cs`、`BusinessRoutes.cs`、`TaskFailure.cs`
+- removed `platform-world/backend-csharp/Common/Errors/` `DatabaseErrors.cs`、`ErrorBoundary.cs`、`PlanException.cs`
+- present `platform-world/backend-csharp/Common/Serialization/` `TaskOpenApi.cs`
+- removed `platform-world/backend-csharp/Common/Serialization/` `CreatePlanJson.cs`、`PlanOpenApi.cs`、`PlanOpenApiExamples.cs`、`PlanOpenApiText.resx`、`PlanOpenApiText.zh-CN.resx`
+- present `platform-world/backend-csharp/Configuration/` `SharedDevStartup.cs`、`StartupConfiguration.cs`、`TaskModules.cs`、`UserStartup.cs`
+- removed `platform-world/backend-csharp/Configuration/` `BackendOptions.cs`
+- present `platform-world/backend-csharp/Infrastructure/Persistence/` `SharedDatabase.cs`
+- removed `platform-world/backend-csharp/Infrastructure/Persistence/` `AuthDatabase.cs`、`PlanDbContext.cs`
+- removed `platform-world/backend-csharp/Maintenance/Auth/` `001.sql`、`AuthMaintenance.cs`
+- present `platform-world/backend-csharp/app/Acquisition/` `ConsumerActions.cs`、`ConsumerIdentity.cs`、`ConsumerState.cs`、`Contract.json`、`Endpoint.cs`、`FactStore.cs`、`Layout.json`、`ModuleManifest.cs`、`OpenApi.cs`、`Queries.cs`、`Registry.cs`、`Rules.cs`、`SampleStore.cs`
+- present `platform-world/backend-csharp/app/ControlAgent/` `Contract.json`、`Gate.cs`、`ModuleManifest.cs`、`Scopes.cs`
+- present `platform-world/backend-csharp/app/Energy/` `Catalog.cs`、`Configuration.cs`、`Contract.json`、`Endpoint.cs`、`EnergyStore.cs`、`Ingest.cs`、`Input.cs`、`ModuleManifest.cs`、`OpenApi.cs`、`Pricing.cs`、`Reads.cs`、`Statistics.cs`、`Values.cs`
+- present `platform-world/backend-csharp/app/Maintenance/` `ConfigurationStore.cs`、`Contract.json`、`Inputs.cs`、`ModuleManifest.cs`、`OpenApi.cs`、`Operations.cs`、`RecordEndpoint.cs`、`RecordKind.cs`、`RecordService.cs`、`RecordStore.cs`
+- present `platform-world/backend-csharp/app/Observation/` `Configuration.cs`、`Contract.json`、`Display.cs`、`Endpoints.cs`、`Ingest.cs`、`ModuleManifest.cs`、`Profile.cs`、`Read.cs`、`Service.cs`、`Sources.cs`
+- present `platform-world/backend-csharp/app/Performance/` `Contract.json`、`Endpoints.cs`、`Input.cs`、`ModuleManifest.cs`、`OpenApi.cs`、`PerformanceRules.cs`、`PerformanceService.cs`、`PerformanceStore.cs`
+- removed `platform-world/backend-csharp/app/Plan/` `ModuleManifest.cs`
+- removed `platform-world/backend-csharp/app/Plan/Contracts/` `CreatePlanIn.cs`、`PlanOut.cs`、`PlanQueryIn.cs`
+- removed `platform-world/backend-csharp/app/Plan/Domain/` `PlanRules.cs`
+- removed `platform-world/backend-csharp/app/Plan/Endpoints/` `CreatePlanEndpoint.cs`、`GetPlanEndpoint.cs`、`ListPlansEndpoint.cs`
+- removed `platform-world/backend-csharp/app/Plan/Persistence/` `PlanEntity.cs`、`PlanEntityConfiguration.cs`、`PlanQueries.cs`
+- removed `platform-world/backend-csharp/app/Plan/Services/` `PlanService.cs`
+- removed `platform-world/backend-csharp/app/Plan/Validators/` `CreatePlanValidator.cs`
+- present `platform-world/backend-csharp/app/Plan/Workflow/` `Domain.cs`、`Validators.cs`
+- present `platform-world/backend-csharp/app/Project/` `Contract.json`、`DataEndpoints.cs`、`ModuleManifest.cs`、`Overview.cs`、`ProjectData.cs`
+- present `platform-world/backend-csharp/app/Quality/` `Contract.json`、`Endpoints.cs`、`ModuleManifest.cs`、`QualityService.cs`、`Rules.cs`、`Spc.cs`
+- present `platform-world/backend-csharp/app/Scheduling/` `ConfigurationService.cs`、`Contract.json`、`Contracts.cs`、`ModuleManifest.cs`、`OpenApi.cs`、`Operations.cs`、`RecordRules.cs`、`RecordService.cs`、`RecordStore.cs`、`Requests.cs`、`ScheduleStore.cs`、`SchedulingEndpoint.cs`、`SchedulingService.cs`、`Validation.cs`
+- present `platform-world/backend-csharp/app/SchemaMaintenance/` `Contract.json`、`ModuleManifest.cs`、`Schema.cs`
+- present `platform-world/backend-csharp/app/Service/` `ModuleManifest.cs`
+- present `platform-world/backend-csharp/app/System/` `Contract.json`、`DataEndpoints.cs`、`DictionaryData.cs`、`DictionaryInput.cs`、`DictionaryRemoval.cs`、`ModuleManifest.cs`
+- present `platform-world/backend-csharp/app/User/` `Contract.json`、`ModuleManifest.cs`
+- removed `platform-world/backend-csharp/app/User/` `PersistentAccounts.cs`
+- present `platform-world/backend-csharp/app/User/Management/` `Contract.json`、`DataEndpoints.cs`、`Endpoints.cs`、`FoundationEndpoint.cs`、`FoundationInput.cs`、`FoundationStore.cs`、`ModuleManifest.cs`、`UserChanges.cs`、`UserData.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Acquisition/` `FactTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Auth/` `PersistentTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Configuration/` `NativeConfigurationTests.cs`、`StartupAddressTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Contracts/` `FullApiModuleTests.cs`、`HttpTests.cs`、`TaskHostTests.cs`
+- removed `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Contracts/` `SwaggerUiTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/ControlAgent/` `ScopeTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Domain/` `InputTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Energy/` `EnergyTests.cs`
+- removed `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Fixtures/` `ApiFactory.cs`、`MySqlFixture.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Foundation/` `DictionaryAndSpcTests.cs`、`FoundationTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Maintenance/` `RecordTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Observation/` `ObservationTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Performance/` `PerformanceTests.cs`
+- removed `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Persistence/` `MySqlTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Quality/` `QualityTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/Scheduling/` `SchedulingTests.cs`
+- present `platform-world/backend-csharp/tests/AIIS.Backend.Tests/SchemaMaintenance/` `SchemaTests.cs`
+- removed `platform-world/backend-csharp/tests/infra/` `mysql.compose.yml`、`plans.sql`
+- present `platform-world/backend-csharp/tests/scripts/` `auth-check.mjs`、`be028-openapi.cjs`
+- removed `platform-world/backend-csharp/tests/scripts/` `persistent-auth-check.mjs`、`run-mysql-tests.sh`
+- present `platform-world/backend-python/app/control_agent/services/` `async_authorization.py`
+- present `platform-world/backend-python/app/equipment_observation/services/` `energy_write_sources.py`
+- present `platform-world/backend-python/app/project/schemas/` `project_in.py`、`project_out.py`
+- present `platform-world/backend-python/app/quality/schemas/` `quality_out.py`
+- present `platform-world/backend-python/app/system/schemas/` `system_dict.py`
+- present `platform-world/backend-python/app/user/api/v1/` `auth.py`、`users.py`
+- present `platform-world/backend-python/tests/` `test_be028_business_time.py`、`test_be028_energy_write_source_rollback.py`、`test_be028_gate_token_time.py`
+- present `platform-world/frontend-javascript/src/app/quality/views/spc/` `index.vue`
+- present `platform-world/frontend-javascript/src/app/system/views/user/` `index.vue`
+
+## developer_handoff · ARCH-BE-028 r5
+
+- 规格 SHA256 b84f47e9d9c54b89a6944c25bbed1ca333d06f83dfd60b96bd4c6bc334b02d49。交付为 aiis-ics-arch 正式本地工作树，复核时 HEAD 712482ea192763bcdd908fc472008bee47a55845，本角色未创建提交。已整合并比对实际构建、启动及发布目录入口。r5 仅调整独立验证范围，沿用未变的 r4 最终 stage2 自检及退役前后复验，追加证据如上。没有将历史 QA 或中间快照视作本次终验。
+- 最终 venv/bin/python r5/files.py、shasum -a256 -c 对 stage2/formal-ref.sha256、从 backend-csharp 对 stage2/SHA256、正式树对 performance/docs024/after.sha256，退出均 0，1235、187、13 项全同。stage2/SHA256 本身 d6735ee9a6a34dd699b4cecd62a41ed8799cb93127115305e6ffb6b91ab8a64c。git diff --check 限上述清单和本记录，退出 0。逐项详细命令、失败、重测、阶段恢复和样本见正文，stage2/pw-240.csv SHA256 5086b81284a894ad655347dc2fc4a00df7b390c21a9d8400214626e25ae92a4f。54 组 240 项含 51 Integration。公开接口与隐藏路径、认证与故障、共库和页面动作取证各按对应表，未将每个批次核账当作每个请求独立核遍所有列。
+- DEV 自检收口，交由主会话启动 fresh-context Verification。只以 r5 §11 及保留条款为准。先读本记录和 dev/r5/qa.md，新增定位说明 dev/r5/supplements.md SHA256 256611d96a3f0102d6de0204715f1faef9f8ebac314930377434b20a46bafcb5。QA 自建新资源、从正式工作树独立构建，禁止复用开发凭据、业务行、运行环境或直接执行旧调度器。最终 API 全验，浏览器按表抽验，历史快照按条件触发。独立验证对未抽测组合仍存在遗漏风险。Python 无效日期原版私有控制台异常与 C# 脱敏记录差异保留，对外错误无 SQL，不传播私有日志。未接入目标环境、未做真实迁移或设备操作、未切流、部署、发布、推送或执行 Windows 原生验证。无本单 QA 结论或 Owner 终验。
+- §5 收尾。r5/retire_dev.py 首次挂载路径断言遇 Docker Desktop 的 /host_mnt 前缀，未作修改。定向 inspect 确认源文件后精确匹配前缀，复跑退出 0。复核 UUID、三身份新连接及 grants；py、web、fixture、migrate 限定来源账号已锁定并复核，保留迁移 definer。业务进程、代理及浏览器已退，临时 User Secrets 与消费授权文件已清，已停登记的 be028-dev 容器，销毁开发轮 rootkey、migkey、fixturekey、pykey、webkey 与 access.json。3329、18028、18128、5228、5229 无监听。r5/retire2.out 摘要 fbf4b05412e85f4a1099a6908ce2e4a6877335df7c73999baaf5b6df3736b1ab。
+- 留存 .local/ARCH-BE-028/dev/ 的隔离源码、快照、工具、依赖、构建与私有证据，以及已停容器 f5a0964dccbcbdb384ea0a2c9814ce4fd69a91e30f2475ad3c86deae54c6c91e、be028-dev-data、be028-dev-net，仅供追溯、差异复核及按需重建。未创建分支或工作树。统一终验且复核交付与证据后核 ID、挂载及依赖定向清退。不得直接重启旧环境。
+
+## r5 QA1 正式退回 · Development 返工第一轮
+
+- checklist.md 仅核读，SHA256 bec2fd78b2d57354bf3a2b91626f83f5f79b6e1e2812105be04560cd41021107。原交接 f13b0e4837c389d3242661245d58bdd2d0685a4b7d75adc13752bb5335e5be47 及失败和恢复链完整保留。规格未变，历史退役复核承接，不重复删除。QA 环境已停，返工独占 dev/fix1/，不访问 QA 目录或实例。原正式树 HEAD 712482ea192763bcdd908fc472008bee47a55845。
+- 预登记 F01–04 同源复查。主开发负责共用解析、登录、B、中间件、环境、集成及取证。同角色开发在独立候选处理 D/F/I/K/L 及 C/E/G/H/J。保护敏感信息和业务自有错误。先比前像，最小权限与业务授权分别核查，修正后复验最终候选及认证真实到期。
+- §5 PM 确认返工重置。仅按首轮完整 ID、卷挂载和网络 ID 核实已停无依赖的 be028-dev、be028-dev-data 与 be028-dev-net。保留独占网络，定向重置旧容器与旧合成卷，不重新启动旧容器。仍用冻结 8.4.6 镜像 869218921e61d6c3c89820955d63cca42971f0e3e6c1e2792247bbd944ebc6e9，回环 3329、18028、18128、5228、5229，新凭据与 UUID，原限定应用及夹具身份。新空 be028_dev 按原 40 件正向链至 e4122104c101，沿用前述单库迁移范围与两个逐段临时窗口，原表授权按实际批次重算。首批 PW229、232、234 两应用仅 users/token_blacklist S；夹具 users SI，合成登录准备后撤增量。
+- 接主会话 Owner 方向，F02 PW161、215 和 sys-dict 暂停，等待 PM r6 精确批准，未按旧 500 实施。其余按 r5。旧 DEV ID、卷创建时间 2026-12-23T01:55:59Z 和唯一使用者、挂载、网络空闲、冻结镜像、无端口监听逐项吻合。fix1/reset.py 退出 0。旧容器及合成卷已定向重置，原网络独占。新 ID a342e7ac4c558113f202865c4ff42b7a8776cf618b023aa9496641f8b4d7e55d，PID 17669，UUID 85df6adb-feab-11f1-ad90-5a0c0bf6c7ff，原网关 172.25.0.1，8.4.6 +08:00 strict，root@localhost，初始仅系统库。管理只读挂载 fix1/rootkey，卷 be028-dev-data。首轮快照保留。

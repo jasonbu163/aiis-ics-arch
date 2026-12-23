@@ -1,9 +1,9 @@
 Task ID: ARCH-BE-028
-Revision: r5
+Revision: r6
 Status: owner_approved
 Owner Role: PM
 Allowed Writers: PM, Human Owner
-Handoff: Human Owner 已批准 ARCH-BE-028 r5，Development 按 r4 完整范围接续并按 r5 交接，待 §11 独立 QA 和统一终验
+Handoff: Human Owner 已批准 ARCH-BE-028 r6，Development 按 §12 接续返工，重新交接后待 §11 独立 QA 和统一终验
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -16,7 +16,7 @@ Related Task: ARCH-BE-008, ARCH-BE-014, ARCH-BE-015, ARCH-BE-016, ARCH-BE-017, A
 
 # C# 全量 API 复刻与双前端验收
 
-**当前生效版本为 r5。** §11 仅调整后续独立 QA 复验与通过条件，Development 完整沿用 r4 范围。§1–10 保留历次批准正文，除 §8–11 明确调整处外继续有效。r1–r4 的阶段状态及批准措辞均为历史记录。
+**当前生效版本为 r6。** §12 仅调整 F02 分页边界与相应测试。§1–11 保留历次批准正文，除 §8–12 明确调整处外继续有效。r1–r5 的阶段状态及批准措辞均为历史记录。
 
 
 ## 1. 请 Owner 审阅的决定
@@ -300,3 +300,49 @@ JS → C# 主线至少贯通字段版本、计划与实绩关联及锁、排班�
 **r5 送审时建议措辞，保留供核对。实际批准原话见本节开头。**
 
 > 批准 ARCH-BE-028 r5，按 §11 仅调整后续独立 QA 复验与通过条件。开发按 r4 完成并承接未变证据。QA 独立全验最终 240 项 API、共库事务、退役产物和 JS → C# 全页面业务主线，其他组合按基准需要和风险抽测，中间快照复核证据并定向回归，最终版用户令牌自然到期完整验证一轮。接受列明的抽测残余风险，保留两轮隔离及一次统一终验。
+
+---
+
+## 12. ARCH-BE-028 r6 已批准增量
+
+**Human Owner 范围批准记录**　PM 代录 Owner 原话，送审稿 SHA-256 为 `33fa86f85375c6e2233457fe6faf53f76b28c88f7ced662eb23291a8735007b9`。
+
+> 批准 ARCH-BE-028 r6，按 §12 实施并统一验收
+
+保留 [QA1 失败及 F02 样本](checklist.md#f02-负分页边界映射不一致) 和 [开发返工记录](tasks.md)。Development 按 r6 接续 F01–F04 返工，F02 按本节实施。其余 §1–11 不变。本次仅为范围批准，尚待重新交接、独立 QA 与 Owner 统一终验。
+
+**r5 复算**　取前 302 行，仅将第 2、6、19 行依次还原为以下三行。按 UTF-8、每行含 LF，r5 批准版 SHA-256 为 `b84f47e9d9c54b89a6944c25bbed1ca333d06f83dfd60b96bd4c6bc334b02d49`。在复原的 r5 上按 §11、§10、§9、§8 依次复算 r4、r3、r2、r1。
+
+```text
+Revision: r5
+Handoff: Human Owner 已批准 ARCH-BE-028 r5，Development 按 r4 完整范围接续并按 r5 交接，待 §11 独立 QA 和统一终验
+**当前生效版本为 r5。** §11 仅调整后续独立 QA 复验与通过条件，Development 完整沿用 r4 范围。§1–10 保留历次批准正文，除 §8–11 明确调整处外继续有效。r1–r4 的阶段状态及批准措辞均为历史记录。
+```
+
+### 12.1 修正的合同
+
+QA1 实测负 LIMIT 或 OFFSET 触发 Python 500、C# 503。仅以下三个 GET 入口在原有鉴权通过后、进入列表服务或查询前，两端对会产生负分页值的输入返回 **HTTP 422**。不将数据库异常重映射成参数错误。有效输入的排序、筛选、分页结果、总数、默认值和权限不变。
+
+| PW 与入口 | 默认值与判定 | 必须保留的成功边界 |
+| --- | --- | --- |
+| PW161 `/api/v1/project/list` | OFFSET 为 skip，默认 0。LIMIT 为 limit，默认 100。分别要求 ≥ 0，任一为负报告该字段，即使 limit=0 也不放过负 skip | limit=0、skip=0&limit=101、两项均 0 |
+| PW215 `/api/v1/system/dictionaries` 及隐藏 `/api/v1/sys-dict` | page 默认 1，page_size 默认 20。LIMIT 为 page_size，OFFSET 为 (page−1) × page_size。page_size<0 只对长度报范围错。page_size>0 时 page<1 报 page。page_size=0 时偏移恒为 0，已解析整数 page 不设下界 | 按 page/page_size 计，1/101、1/0、0/0、−1/0 均 200，零长度返回空列表并保留实际总数和原分页值 |
+
+范围判断按数学符号，不以固定宽度乘积溢出推断负偏移。不新增上限、截断、改默认或自动纠正。PW220 及隐藏 `/api/v1/sys-dict-items` 现按 dict_id 或 dict_type 取项，不使用该分页公式。仅作反向回归，page=-1&page_size=1 仍 200，保留其原整数解析要求。不得外推至用户、其他列表或全局 CRUD。
+
+### 12.2 错误与次序
+
+沿用 FastAPI 的 JSON `detail` 数组。每个范围错误为 `loc=["query",字段原名]`、`type="greater_than_equal"`、`msg="Input should be greater than or equal to N"`、`ctx={"ge":N}`。skip、limit、page_size 的 N 为 0，条件成立时 page 的 N 为 1。input 仅对应该非敏感分页字段实际采用的解码后原始查询值，不回显其他请求内容。禁止 SQL、异常栈或凭据进入响应和证据。
+
+按参数声明顺序聚合全部适用错误，每字段至多一项。PW161 为 skip、limit，PW215 两路径为 page、page_size，顺序不随 URL 改变。沿用 F01 核准的原整数解析、同名重复取末值和格式错误。独立字段解析失败不吞掉另一字段的独立错误。仅 page 与 page_size 均解析成功且长度为正时才检查 page 下界。例：page=0&page_size=-1 仅报 page_size，page=x&page_size=-1 依序报 page 的解析错和 page_size 的范围错，page=0&page_size=x 仅报 page_size 解析错。skip=-1&limit=-1 报两项。
+
+### 12.3 写入范围与验收
+
+1. **最小写面。** Python 仅 [project/api/routes.py](../../backend-python/app/project/api/routes.py) 的 list_projects_api、[system/api/routes.py](../../backend-python/app/system/api/routes.py) 的 list_dicts 及必要局部校验、导入，另限 `platform-world/backend-python/tests/test_be028_negative_pagination.py`。C# 沿用 §7 的 Project、System 对应入口和直接测试，与 F01 共享解析衔接，范围规则只在这三入口生效。禁改共用 Python 依赖、ORM、错误中间件、其他处理器、前端、数据库及公共规范。核两端 OpenAPI 的分页约束与 422，一致表达可声明的下界，不给 page 标无条件 minimum=1，不公开别名。方法、路径、Tag、operationId 及分母不变。
+2. **证据。** DEV 和 fresh QA 在各自 §5 环境分别用两端正式 HTTP 执行 QA1 原负例及上表正例。覆盖 PW161 负 skip、负 limit、多错，PW215 两路径 0/1、−1/101、1/−1、默认单参、混合格式与范围错、反序、重复、原可接受整数表示，空表和有行时核列表及总数。使用本轮只读观测或隔离测试 SQL 计数逐请求证明拒绝时未发出 projects 或 sys_dicts 的业务 SELECT，包括 COUNT 和分页查询。允许必要认证查询。以合法请求能观察到目标查询作正对照，不留 SQL 正文或参数。仅 422 状态不能代替未查库证明。
+3. **错误分类。** 无票、失效、无权分别叠加合法与非法分页，按原认证优先级核 401、403 和挑战头。合法分页配合 §5 受控缺权等真实查询故障，独立核实该端既有故障分类、脱敏及恢复，禁止转为 422 或假成功。其他依赖差异仍按 §2 登记并处理，不在本节豁免。核 PW220 及其别名、同模块非目标路由与原权限未变。
+4. **交接。** 保留 r5 的失败、恢复及未受影响证据。两端修正前后重冻并复算差异，先验 Python，再对照 C#，完成受影响调用方回归和原定最终候选验证。失败仅按前像恢复本增量并保护并行工作。此次修订本身不触发历史清退快照重启。§11 原条件触发时仍须补证、定向重建或扩测。F01–F04 全部闭合后重新 developer_handoff，另启 fresh QA，按 §11 独立全验最终 240 项和原页面范围，统一终验。无新增环境或真实接入。PM 无临时资源。
+
+**r6 送审时建议措辞，保留供核对。实际批准原话见本节开头。**
+
+> 批准 ARCH-BE-028 r6，按 §12 仅修正 F02 的 PW161、PW215 和隐藏 GET sys-dict。Python 与 C# 在分页 SQL 前对负 LIMIT 或 OFFSET 统一返回 422，保留原成功边界及 PW220 行为。允许本节最小改动和测试，沿用 r5 §11 独立 QA 与统一终验。
