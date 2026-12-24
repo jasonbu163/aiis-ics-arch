@@ -100,7 +100,11 @@ Human Owner于2026-10-30验收DAA-002 r2、DAA-003 r1、DAA-004 r1和[DAA-007 r2
 | Core migration baseline | `owner_accepted` | [ARCH-MIG-001 spec](plans/ARCH-MIG-001-core-migration-baseline/spec.md) | Human Owner 已接受单一 `d4e6f8a0b2c4` Core root 与十四表 source/static/no-DB 基线 |
 | 空 volume Docker runtime 证明 | `owner_accepted` | [ARCH-DOCKER-001 spec](plans/ARCH-DOCKER-001-empty-volume-runtime-proof/spec.md) | fresh-context Verification 通过隔离 MySQL 8.4.6 构建/迁移/健康/代理/清理证明后，Human Owner 已接受 r1 |
 | 本地开发环境采用 | `owner_accepted` | [ARCH-DEV-001 spec](plans/ARCH-DEV-001-local-development-environment-adoption/spec.md) | 固定名 dev runtime、后端健康/前端检查、bootstrap default-off 证明和失效 smoke 文档清理完成后，Human Owner 已接受 r4 |
-| 多平台自动构建与版本交付体系 | `qa_passed`（ARCH-REL-002 r1） | [r1 spec](plans/ARCH-REL-002-multiplatform-build-and-delivery/spec.md) | 双语设计文档 AC01–AC05 独立静态验证通过，待 Human Owner 文档终验。SMA 试点和发布另批。 |
+| PW 与 AW 统一打包及 Release 草稿 | `owner_accepted` (ARCH-REL-006 r1 A, r2 B1) · `qa_passed` (r3 B2) | [r3 B2 spec](plans/ARCH-REL-006-unified-packaging-and-release-draft/spec.md) | B2 的四笔本地提交已通过独立复核。候选 c64ada5b 等待 Owner 确认后推送 main。尚未推送、托管试包或发布。 |
+| 公开仓库隐私整改 | `owner_accepted` (ARCH-REL-005 r1 A, r2 B, r3 C) | [r3 spec](plans/ARCH-REL-005-public-repository-privacy/spec.md) | C 的八包首次推送范围与阻塞清单已终验。仅授权只读核对远端，未放行推送、试包或发布。 |
+| 全仓发布准备第一阶段 | `owner_accepted` (ARCH-REL-004 r2) | [r2 spec](plans/ARCH-REL-004-repository-release-readiness/spec.md) | 2026-12-24 终验双语文档和本地审查，临时资源已清退。历史隐私与候选依赖仍待处理，暂缓整树推送。 |
+| SMA 三平台手动触发自动打包试点 | `owner_accepted`（ARCH-REL-003 r1） | [r1 spec](plans/ARCH-REL-003-sma-manual-build-pilot/spec.md) | Human Owner 于 2026-12-23 终验 A 段本地工作流与合成验证。B 托管试包、C 离线实机验证均未批准、未执行。 |
+| 多平台自动构建与版本交付体系 | `owner_accepted`（ARCH-REL-002 r1） | [r1 spec](plans/ARCH-REL-002-multiplatform-build-and-delivery/spec.md) | Human Owner 于 2026-12-23 终验双语设计与 AC01–AC05 静态验证。SMA 试点另见 ARCH-REL-003。 |
 | 1.0.0 源码定版 | `owner_accepted` | [ARCH-REL-001 spec](plans/ARCH-REL-001-source-release-1.0.0/spec.md) | fresh-context Verification 已通过 r3，Human Owner 已接受；§5.4 main-only governance receipt 已准备但仍待 Human Owner 手工 push |
 | 项目前端角色权限与模块首批接入 | `owner_accepted` | [ARCH-FE-002 spec](plans/ARCH-FE-002-project-role-access-and-module-pilot/spec.md) | r4 品牌、配置、启动、构建与公开浏览器检查已独立通过；保留 r2/r3 历史，Human Owner 已于 2026-10-09 接受 r4，其他模块预留 003 |
 | 剩余前端模块 manifest 适配 | `owner_accepted` | [ARCH-FE-003 spec](plans/ARCH-FE-003-remaining-module-manifest-adaptation/spec.md) | r2 价格页直调 auxiliary API；模块检查、36 项测试及隔离构建独立验证通过，Human Owner 于 2026-10-12 接受 r2，并确认 env 页面权限显示测试正常；保留 r1 历史 |

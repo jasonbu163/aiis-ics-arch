@@ -4,16 +4,16 @@ PW-003 r2 仅终验 AC01（文档、模板与静态验证）。PW-005 r3 A+B 验
 
 [English](PLAN.md)
 
-常规 TS 5191 和 JS 5190 开发入口默认指向 Python 8000。BE-020 r5 单独验收了本机 JS 5190 连接 C# 18108 的原生只读配置，未改变通用默认值。 BE-025 r8 验收本机 API 接通。实际写入、迁移与现场切换仍需分别批准。
+常规 TS 5191 和 JS 5190 开发入口默认指向 Python 8000。BE-020 r5 单独验收了本机 JS 5190 连接 C# 18108 的原生只读配置，未改变通用默认值。 [BE-025 r8](plans/ARCH-BE-025-csharp-shared-dev-auth/checklist.md) 验收本机 API 接通。实际写入、迁移与现场切换仍需分别批准。
 
 角色记录见 [PW 任务目录](plans/README.zh-CN.md)。
 
 | 工作流 | 状态 | 记录 | 边界 |
 | --- | --- | --- | --- |
-| ARCH-PW-006 Windows 一键部署与运维（Python、C# × TS、JS） | r2 `draft` | [r2 规格](plans/ARCH-PW-006-windows-python-web-operations/spec.md) | 待审。A+B 先交付共用脚本与两种 Python 组合，C 待 C# 就绪后接入，D 按组合在 Windows 实机验收。 |
+| ARCH-PW-006 Windows 一键部署与运维（Python、C# × TS、JS） | r2 A+B `owner_accepted` · r3 C `qa_blocked` | [r3 规格](plans/ARCH-PW-006-windows-python-web-operations/spec.md) · [tasks.md](plans/ARCH-PW-006-windows-python-web-operations/tasks.md) | [checklist.md](plans/ARCH-PW-006-windows-python-web-operations/checklist.md) · C 离线复验通过，待本地 pwsh、应用与维护镜像及同批清单。 |
 | ARCH-PW-005 Python + TS 全模块生产部署整改与验证 | r3 `owner_accepted` | [r3 规格](plans/ARCH-PW-005-python-ts-production-readiness/spec.md) | 用户已验收 Mac 上的 A+B，任务临时资源已清退。Windows 现场部署另行执行。 |
 | ARCH-PW-004 Python 数据库兼容与 JS、TS 异常处理 | r1 `owner_accepted` | [r1 规格](plans/ARCH-PW-004-runtime-compatibility-and-error-isolation/spec.md) | 用户已验收 A+B-Docker，任务临时资源已清理，8000、5190、5191 保持关闭。 |
-| ARCH-PW-003 多环境部署规范与独立现场交付 | r2 `qa_passed` | [spec.md](plans/ARCH-PW-003-deployment-standards-and-standalone-delivery/spec.md) · [tasks.md](plans/ARCH-PW-003-deployment-standards-and-standalone-delivery/tasks.md) | [checklist.md](plans/ARCH-PW-003-deployment-standards-and-standalone-delivery/checklist.md) · AC01 静态通过，待 Owner 验收。AC02–AC05 另批。 |
+| ARCH-PW-003 多环境部署规范与独立现场交付 | r2 `owner_accepted` | [spec.md](plans/ARCH-PW-003-deployment-standards-and-standalone-delivery/spec.md) · [tasks.md](plans/ARCH-PW-003-deployment-standards-and-standalone-delivery/tasks.md) | [checklist.md](plans/ARCH-PW-003-deployment-standards-and-standalone-delivery/checklist.md) · AC01 文档、模板及静态检查已验收。AC02–AC05 另批。 |
 | ARCH-MAINT-007 维保管理模块使用手册 | r1 `owner_accepted` | [spec.md](plans/ARCH-MAINT-007-maintenance-management-guide/spec.md) · [tasks.md](plans/ARCH-MAINT-007-maintenance-management-guide/tasks.md) | [checklist.md](plans/ARCH-MAINT-007-maintenance-management-guide/checklist.md) · Human Owner 于 2026-12-19 终验通过，确认[双语手册](docs/maintenance-management-guide.zh-CN.md)作为后续业务模块的文档样板。 |
 | ARCH-MAINT-006 旧维保项退役 | r1 `owner_accepted` | [spec.md](plans/ARCH-MAINT-006-retire-legacy-maintenance-items/spec.md) · [tasks.md](plans/ARCH-MAINT-006-retire-legacy-maintenance-items/tasks.md) | [checklist.md](plans/ARCH-MAINT-006-retire-legacy-maintenance-items/checklist.md) · Human Owner 于 2026-12-18 完成本机 dev 终验。旧维保项已退役，迁移至 `c716ab3d90ef`。恢复、数据保全和公共接口验证通过。 |
 | ARCH-MAINT-005 保养项目与快速登记、故障日志人工留档 | r4 `owner_accepted` | [spec.md](plans/ARCH-MAINT-005-maintenance-items/spec.md) · [tasks.md](plans/ARCH-MAINT-005-maintenance-items/tasks.md) | [checklist.md](plans/ARCH-MAINT-005-maintenance-items/checklist.md) · Human Owner 于 2026-12-18 完成本机 dev 终验。配置、保养登记及故障留档通过。006 r1 已取代旧维保项兼容要求。 |
@@ -52,8 +52,9 @@ PW-003 r2 仅终验 AC01（文档、模板与静态验证）。PW-005 r3 A+B 验
 | C# 原生开发配置 | `owner_accepted`（ARCH-BE-011 r3） | [r3 spec](../plans/ARCH-BE-011-dotnet-local-environment-loading/spec.md) | 2026-12-21 已终验原生配置、开发启动与日志的隔离无库范围，临时资源已清退。 |
 | C# Swagger UI 与 Python 开发体验对齐 | `owner_accepted`（ARCH-BE-019 r1） | [r1 spec](plans/ARCH-BE-019-csharp-swagger-ui/spec.md) | 2026-12-22 已终验 Swagger UI、双入口与无库浏览器验证，临时资源已清退。 |
 | C# 原生配置、开发体验与启动地址 | `owner_accepted`（ARCH-BE-020 r2） | [r2 spec](plans/ARCH-BE-020-csharp-dotenv-startup/spec.md) | 2026-12-22 用户终验，QA2 通过 42 项无库测试和 105 项进程验证。任务临时资源已回收。 |
-| C# 原生配置优先与 Python .env 回退 | `draft`（ARCH-BE-020 r3） | [r3 spec](plans/ARCH-BE-020-csharp-dotenv-startup/spec.md) | 仅提审开发环境数据库配置与独立部署边界。Docker 和 Windows EXE 另批。 |
-| C# Docker 开发与生产模式 | `draft`（ARCH-BE-021 r2） | [r2 spec](plans/ARCH-BE-021-csharp-docker-delivery/spec.md) | 原生配置，开发与生产共用镜像。020 r2 已终验，待本规格批准，Docker 操作另批。 |
+| JS 与 C# 原生独立开发启动 | `owner_accepted`（ARCH-BE-020 r4） | [r4 spec](plans/ARCH-BE-020-csharp-dotenv-startup/spec.md) | r4 隔离验证已终验，临时环境已回收。未启用或切换。 |
+| JS 与 C# 本机原生启动换版 | `owner_accepted`（ARCH-BE-020 r5） | [r5 spec](plans/ARCH-BE-020-csharp-dotenv-startup/spec.md) | 本人已终验，保留现用原生只读服务、配置及回退入口。终端仍占用的状态文件待释放后回收。 |
+| JS 与 C# Docker 部署 | `owner_accepted`（ARCH-BE-021 r3） | [r3 spec](plans/ARCH-BE-021-csharp-docker-delivery/spec.md) | A+B 已终验，隔离测试库及专属资源已清退。未现场部署。 |
 | C# 全量 API 迁移清单 | `owner_accepted`（ARCH-BE-022 r2） | [r2 spec](plans/ARCH-BE-022-csharp-api-migration-inventory/spec.md) | 2026-12-22 用户终验，确认 12 批 240 项操作及依赖。临时资源已回收。 |
 | C# 首批认证与 JS 联调 | `owner_accepted`（ARCH-BE-023 r2） | [r2 spec](plans/ARCH-BE-023-csharp-auth-js-integration/spec.md) | 2026-12-22 用户终验四项认证与隔离无库 JS 联调，临时资源已回收。5190 未切换。 |
 | C# 独立开发库、用户持久化与正式认证入口 | `owner_accepted`（ARCH-BE-024 r1） | [r1 spec](plans/ARCH-BE-024-csharp-persistent-auth/spec.md) | 2026-12-22 用户终验 A+B。C 暂停，专属验证资源已回收，5190 未切换。 |
@@ -61,10 +62,15 @@ PW-003 r2 仅终验 AC01（文档、模板与静态验证）。PW-005 r3 A+B 验
 | C# 真实 dev 只读认证诊断（C1） | `dev_blocked`（ARCH-BE-025 r2） | [r2 spec](plans/ARCH-BE-025-csharp-shared-dev-auth/spec.md) | C1.1 未确认合规专用只读账号，已停止。C1.2 未批准。 |
 | C# 核验现有 Python 应用账号与只读认证（C1） | `implementation_in_progress`（ARCH-BE-025 r3） | [r3 spec](plans/ARCH-BE-025-csharp-shared-dev-auth/spec.md) | C1.1 已恢复，待本人在本机确认目标、网络与应用账号。尚无权限结论。 |
 | C# 只读预检代填 Python 应用账号 | `draft`（ARCH-BE-025 r4） | [r4 spec](plans/ARCH-BE-025-csharp-shared-dev-auth/spec.md) | 待批准 C1.1。仅从本机 Python 配置提取四项非密码字段，网络风险由本人确认。 |
+| C# 共用现有开发库与 JS 5190 接入 | `implementation_in_progress`（ARCH-BE-025 r5） | [r5 spec](plans/ARCH-BE-025-csharp-shared-dev-auth/spec.md) | 本人已在独立副本验证 5190 只读登录、本人信息、计划及实绩列表，使用现有 3307。待正式整合和独立核验。 |
+| JS 5190 设备、监控、能源和采集查询 | `qa_passed`（ARCH-BE-025 r6） | [r6 spec](plans/ARCH-BE-025-csharp-shared-dev-auth/spec.md) | 本机只读副本通过定向核验。用户确认设备、监控、能源和采集可查。正式合入待 028 解冻，未终验。 |
+| JS 5190 日常业务增改删 | `qa_passed`（ARCH-BE-025 r7） | [r7 spec](plans/ARCH-BE-025-csharp-shared-dev-auth/spec.md) | 本机 5190 已按原权限接通 74 个写入操作。定向无库复核通过，未在 dev 试写。正式合入待 028 解冻。 |
+| JS 5190 与 C# 正式源码整合 | `owner_accepted`（ARCH-BE-025 r8） | [r8 spec](plans/ARCH-BE-025-csharp-shared-dev-auth/spec.md) | 本人已终验正式整合与本机 API 接通。5190 → 18108 → 3307 保持日常模式，已清退 025 临时副本，保留现用配置。未试写，028 继续暂停。 |
 | C# 任务字段、计划管理与旧模块清退 | `owner_accepted`（ARCH-BE-026 r2） | [r2 spec](plans/ARCH-BE-026-csharp-task-fields-plan/spec.md) | 2026-12-22 用户终验 A+B，专属资源已清退。未接真实库或切换前端，C、D 另批。 |
 | Python 与 C# 后端配置对照指南 | `qa_passed`（ARCH-BE-027 r1） | [r1 spec](plans/ARCH-BE-027-python-csharp-configuration-guide/spec.md) | 双语指南与六处入口已通过静态验证，待用户终验。未读取真实配置或连库。 |
-| C# 全量 API 复刻与 JS、TS 联调 | `implementation_in_progress`（ARCH-BE-028 r5） | [r5 spec](plans/ARCH-BE-028-csharp-full-api-parity/spec.md) | 首轮 QA 未通过，开发修复 F01、F03、F04。F02 暂停，待分页合同增量修订。 |
-| C# Windows EXE 交付 | `draft`（ARCH-BE-017 r1） | [r1 spec](plans/ARCH-BE-017-csharp-windows-delivery/spec.md) | Windows x64 自包含目录、ZIP、双语教程及原生无库启动验证。标签自动构建另批。待批准。 |
+| C# 全量 API 复刻与 JS、TS 联调 | `qa_failed`（ARCH-BE-028 r6） | [r6 spec](plans/ARCH-BE-028-csharp-full-api-parity/spec.md) | QA2 发现 PW145、146 错误次序差异，未终验。本人决定不再继续全量 QA。专属环境和测试数据已清退，保留正式源码和历史证据。 |
+| JS 与 C# Windows x64 交付 | `owner_accepted`（ARCH-BE-017 r2） | [r2 spec](plans/ARCH-BE-017-csharp-windows-delivery/spec.md) | A 已终验，保留 delivery04 交付包，已回收测试资源。B 实机未批。 |
+| Windows x64 实机验证 B | `draft`（ARCH-BE-017 r3） | [r3 spec](plans/ARCH-BE-017-csharp-windows-delivery/spec.md) | 只用已终验的 delivery04。待指定实机、独立合成库、只读权限和时间。 |
 | C# 后端首期 Plan 切片 | `qa_passed`（ARCH-BE-008 r1，QA2） | [ARCH-BE-008 r1 spec](../plans/ARCH-BE-008-csharp-backend-plan-slice/spec.md) | 新 fresh QA2 独立 A11、可丢弃 MySQL B 及 291 正式 HTTP 检查通过，F-QA1-001 已关闭，QA1 失败历史保留。`platform-world/backend-csharp/` 已实现计划创建/详情/列表，无登录认证；待 Human Owner 最终验收，未进入生产采用。 |
 | C# 后端架构设计 | ARCH-BE-007 r2 `owner_approved` | [r2 已批准设计](../plans/ARCH-BE-007-csharp-backend-architecture/spec.md) · [r1 已批准设计](../plans/ARCH-BE-007-csharp-backend-architecture/evidence/spec-r1-approved.md) | 对照 PW 共用规范，明确模块分层、开发体验和 Swagger UI。2026-12-21 已批准 r2 设计，软件实施另批。 |
 | 通用 Docker 部署 | `developer_handoff` (r2) | [ARCH-DOCKER-002 spec](../plans/ARCH-DOCKER-002-reusable-deployment/spec.md) | r2 实施完成；三份 Compose 静态检查通过，旧根入口已退下，待独立 Verification，运行验证另行批准 |

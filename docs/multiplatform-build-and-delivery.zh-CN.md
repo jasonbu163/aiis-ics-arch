@@ -2,7 +2,7 @@
 
 [English](multiplatform-build-and-delivery.md) · [源码版本模型](../README.zh-CN.md#源码版本模型)
 
-**[统一打包工作流](../.github/workflows/unified-packaging.yml)仅支持手动试跑。** 推送 Tag 不会触发打包或创建 Release。[SMA 独立试点](../automation-world/semantic-mapping-agent/BUILD.zh-CN.md)仅保留检查工具和说明。下文的 B1、B2 步骤用于回顾入口的准备过程，试跑从 B3 开始。
+**设计已验收，统一打包仅有未启用的本地模板。** [SMA 手动试点](../automation-world/semantic-mapping-agent/BUILD.zh-CN.md)只完成了工作流和合成检查。该工作流手动触发，仅上传试包，推送 Tag 不会触发它或创建 Release。托管构建和离线实机检查均待批准。下文描述目标流程，发布不会自动更新现场。
 
 ## 1. 先确定版本和交付范围
 
@@ -16,7 +16,7 @@
 
 ## 2. 首批固定八包
 
-准备阶段的[模板](../.github/templates/unified-packaging.yml.in)在 workflows 目录外。手动入口只接受默认分支完整 SHA，不接受 tag。八个只读构建全成功才汇总，任一失败或缺件、重名、额外、跨批、错源、敏感内容或摘要不符均停止。
+[ARCH-REL-006 r2](../plans/ARCH-REL-006-unified-packaging-and-release-draft/spec.md) 已终验 A，当前只批准 B1 本地准备与官方来源只读核验。[模板](../.github/templates/unified-packaging.yml.in)在 workflows 目录外。现在推 tag 不会运行它。手动入口只接受默认分支完整 SHA，不接受 tag。八个只读构建全成功才汇总，任一失败或缺件、重名、额外、跨批、错源、敏感内容或摘要不符均停止。
 
 - PW JS、TS 分别用自己的锁文件冻结安装、生产构建。各 ZIP 根含 index.html 和资源，API 为同源 /api/v1，关闭 mock 和演示账号。
 - PW C# + JS Windows x64 自包含外层 ZIP 保存 [BE-017](../platform-world/backend-csharp/scripts/package-windows.ps1) 原 ZIP、同名 .sha256、manifest.csv、runtime.example.json。内含双语说明。内嵌 JS 的来源及逐文件摘要汇总见 metadata.frontend 和 staticDigest，不默认等同独立 ZIP。
@@ -56,7 +56,7 @@ Windows 需在断网机器验证 WebView2 安装，macOS 需核验签名和公�
 python3 -B .github/scripts/unified-packaging/release.py preview-manual
 ```
 
-**B2 另批后由 Owner 执行。** 对照 B1 清单，在单独授权的干净候选检出从 H 逐笔提交三条忽略规则、精确 27 项、统一模板及四个脚本。末笔为 T。仅取核定的混合段，逐笔核对父级、文件摘要和提交身份。原工作树未跟踪的 SMA 试点保持原位，不复制到候选。排除手册、内部记录和其它改动。先人工审核 T 的五个工具文件，再填 T 的完整 40 位小写 SHA。使用 LF 检出。以下命令仅在 HEAD 为 T 且无旧入口时生成一个文件。
+**B2 另批后由 Owner 执行。** 对照 [B1 清单](../plans/ARCH-REL-006-unified-packaging-and-release-draft/tasks.md)，在单独授权的干净候选检出从 H 逐笔提交三条忽略规则、精确 27 项、统一模板及四个脚本。末笔为 T。仅取核定的混合段，逐笔核对父级、文件摘要和提交身份。原工作树未跟踪的 SMA 试点保持原位，不复制到候选。排除手册、内部记录和其它改动。先人工审核 T 的五个工具文件，再填 T 的完整 40 位小写 SHA。使用 LF 检出。以下命令仅在 HEAD 为 T 且无旧入口时生成一个文件。
 
 ```bash
 set -euo pipefail

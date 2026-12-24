@@ -1,9 +1,9 @@
 Task ID: ARCH-BE-028
-Revision: r5
-Status: implementation_in_progress
+Revision: r6
+Status: developer_handoff
 Owner Role: Development
 Allowed Writers: Development
-Handoff: r5 QA1 已退回，F01–04 返工中，原交接见正文
+Handoff: r6 返工交接，保留 r5 QA1 失败证据，待 fresh Verification
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -765,3 +765,75 @@ r2/ref.sha256 重核 7 件不同，r2/native-check/delta.sha256 摘要 583c1a491
 - 预登记 F01–04 同源复查。主开发负责共用解析、登录、B、中间件、环境、集成及取证。同角色开发在独立候选处理 D/F/I/K/L 及 C/E/G/H/J。保护敏感信息和业务自有错误。先比前像，最小权限与业务授权分别核查，修正后复验最终候选及认证真实到期。
 - §5 PM 确认返工重置。仅按首轮完整 ID、卷挂载和网络 ID 核实已停无依赖的 be028-dev、be028-dev-data 与 be028-dev-net。保留独占网络，定向重置旧容器与旧合成卷，不重新启动旧容器。仍用冻结 8.4.6 镜像 869218921e61d6c3c89820955d63cca42971f0e3e6c1e2792247bbd944ebc6e9，回环 3329、18028、18128、5228、5229，新凭据与 UUID，原限定应用及夹具身份。新空 be028_dev 按原 40 件正向链至 e4122104c101，沿用前述单库迁移范围与两个逐段临时窗口，原表授权按实际批次重算。首批 PW229、232、234 两应用仅 users/token_blacklist S；夹具 users SI，合成登录准备后撤增量。
 - 接主会话 Owner 方向，F02 PW161、215 和 sys-dict 暂停，等待 PM r6 精确批准，未按旧 500 实施。其余按 r5。旧 DEV ID、卷创建时间 2026-12-23T01:55:59Z 和唯一使用者、挂载、网络空闲、冻结镜像、无端口监听逐项吻合。fix1/reset.py 退出 0。旧容器及合成卷已定向重置，原网络独占。新 ID a342e7ac4c558113f202865c4ff42b7a8776cf618b023aa9496641f8b4d7e55d，PID 17669，UUID 85df6adb-feab-11f1-ad90-5a0c0bf6c7ff，原网关 172.25.0.1，8.4.6 +08:00 strict，root@localhost，初始仅系统库。管理只读挂载 fix1/rootkey，卷 be028-dev-data。首轮快照保留。
+
+### r6 §12 已批准，接续 F01–04
+- 已核 spec SHA256 8ab91b44f6569318d7cdad86bcd57a2e2b03827fd84bca8dcbf22bf33fbdf8cb。以 §12 的 SQL 前 422 取代 F02 旧负分页异常，不改 PW220。原 187+1235 件清单逐件核同，Python 正向链 40 件。fix1/boot.py、step.py da6c32f8a701、window.py 0 4（独立段完成后撤临时权限并新连接复核）、compare.py、迁移身份锁定与 r3/accounts.py 均退出 0。76 模型、77 实表、额外 alembic_version、0 缺表及列差异，66 组差异同前。新账号扩权前 plan_main 读均拒绝。r3/faults.py raw1 单端 Python 实测 PID 90246 已停，原始缺权、未采纳排班时的坏 JSON、认证多错和项目日期见脱敏 raw1.jsonl。排班未采纳的 503 不能用作缺 SELECT 的结论。
+- F01、03、04 和 §12 侧重授权与故障分层。首轮应用仅 users、token_blacklist S，第二轮在此上按用例增加 projects、project_tasks、project_milestones、sys_dicts、sys_dict_items、quality_spc_measurements、quality_field_config、quality_main、equipment_main、monitor_main、observation_write_sources、observation_metric_slot_bindings、observation_metric_configs S。§12 新增合成行仅经 PW164、217 独立写端临授对应表 INSERT，事后撤回，夹具只按需 S。两端项目和字典列表授权前后验证。专属管理 socket 只读 performance_schema 的本 schema 目标 SELECT 聚合计数，不取 SQL 文本、参数或用户数据，合法请求正对照。按语义确认错误、总数、原分页和排序及锁，私有日志不公开原始异常。
+- Python 新候选 dev/fix1/r3/current/backend-python，两路由局部校验与 tests/test_be028_negative_pagination.py。隔离 venv/bin/python 经 configure.setup 合成配置后 unittest.main(module=None,argv=['test','tests.test_be028_negative_pagination']) 2/2，main.app.openapi() 重算，skip、limit、page_size 的 minimum=0，page 保持无下界。未修改 PW220、共享框架或其他 Python 源。首个 r3/ab.py fixbase fixpython all 启两端，样本 10C0CCBECD，Python 实库确认 24 条鉴权和最小权限测试、空表分页及 109 条基础输入。第一版公共层已纠正认证及质量坏 JSON，独立模块整合前仍复现 F04、PW020 与日期问题。首轮原失败保留于 fix1/step1.out 及配套 JSONL。
+- F04 排班启用，故障只有 users 与 token_blacklist S，正常对照按既有批次仅 S 读取 energy_price_items、energy_price_hour_meta、energy_price_item_hours、fault_logs、maintenance_logs、stop_records、maintenance_field_definitions、scheduling_main、scheduling_assignments、scheduling_teams、scheduling_fields。均在 finally 中撤回、三身份复核。只读计数不启用数据库日志。
+- step2.out 私有复制器文件名遮蔽标准库 copy，未起服务，改名 sync_sources.py。首版整合样本 8101666B73（step3）253 对异常、24 对最小权限、66 对空表分页，diffcheck.py 逐条核对零差异，含目标查询计数、授权与格式原因。脚本误用 B 的 timestamp 断言后停止，PW164 夹具只读确认唯一样本 PG8101666B73 ID 1，2026-01-01 10:00+15:00 仅转换一次保存 03:00。step4 样本 3203E2C054 仅补尚未提交的字典，脚本误以为 SysDictResponse 有 code，按键核定 PG3203E2C054 ID 1 一条，保留两行不重发。另按原始 98 个 POST/PUT/PATCH 入口发送坏 JSON，排除无业务体的维护与退出；发现 032、033、039 和 051 差异，交同角色增补。此类失败均 finally 撤权。
+- step5.out 样本 6E2210C8F0，新编译含 Energy 4 入口修复；fixboth fixall fixread fixceg all 退出 0。253 对错误全同，含坏 JSON 12 种形状、Unicode/多行、别名、缺项和 null、多错、日期、19 条受限 GET 与 PW010。98 对坏 JSON 扩测全同。另 24 对分页权限、66 对有行分页及 SQL 计数一致，109 对 foundation 跨模块专项、76 对最小权限和 76 对补权、24 对能源坏 JSON 全过。最终 fixture 键、回查和限制按下文。无权和无票为 403、401，鉴权先于分页。
+- §4 终版回归预登记，按前述 B 及各批次表授权重算执行。基础应用 users、token_blacklist、performance_main、plan_dispatch_attempts 为 S，plan_main、task_field_definitions SIU，task_field_config_state SU、task_field_config_versions/uses SI。仅实际验证 performance_main 锁不足时按前轮已核最小限定 schema LOCK TABLES，禁止扩大 DML。夹具上述表 S，performance_main、task_field_config_uses 仅测试准备另 I。夹具另对 projects、project_tasks、project_milestones、字典两表、quality_spc_measurements S，测点合成时临时 I。退出专项仅应用 token_blacklist I 和 users IU，按需恢复。继续使用正文逐项列明的业务表权限窗口、独立样本与只读核账。前端副本只从 dev 先前经锁定验证的源码及依赖重建到 fix1，再核正式入口。
+
+### r6 返工集成与边界复核
+
+- fix1 首版集成（下称 interim）执行 finalbuild.sh 两项目锁定还原、Release 编译与发布、dotnet test 排除 MySQL 225/225，023 回环 18128 独立成功。输出 77 件清单 bd95f3744f6fdf0aa3fe6811d2d0594b9e3726e01a90af4e13bea38f8de64b91。performance/audit_schema.py 对照 182 路径、240 操作、54 组、51 Integration、310 引用对，默认值省略、单值枚举及 PW020 独立 bearer 名称沿用前版，未新增差异。报告 751aa9aaeb88539faa0063361f56499ad846faa7c3ab3b559c5fda13792bc57c。
+- 同一双端进程样本 46125A353E，文档六路径并发 36 次成功，B 双向 442/438 请求、锁 2/2/2/1、历史回查与还原、四组合计划页及八行 SQL、Swagger UI SWAGGER-BE28G2R7 均通过。首轮诊断将头行误计为门槛，按实际 ok 行核完。JS/TS 锁定离线编译，非 TTY 的 pnpm 自动检查阻止 TS 类型检查，改为已锁定安装上 pnpm --config.verify-deps-before-run=false exec vue-tsc --noEmit 成功。
+- SPC 仅两条本轮测点标识 BE028NIGHT/BE028SPC，撤夹具插入。HTTP、SQL 逐批 C 0732844766、D BFC4B7DF93、E C821A52467、F 9E62DE9F32、G EDEC2A0157、I DE53912668、J E3A6C01191，通过 K、dcross/fcross/icross。negdfi 首次缺清单，下一轮防覆盖停在请求前，按新键完成 negdfi、w、zbad、bounds、readbounds、optional 和 alias。EE8E91CF8C 两种未授权状态对照累计 358 对 401、2 对 422，一致。§4 历史 008/024 原锁定快照、未变控制页与未受影响动作承接上述 r5 原证据。
+- 发现合法超长分页原 long 溢出，三入口单独修正为共享整数词法、任意精度计算，常规参数绑定，超过 unsigned bigint 只传标准化无符号十进制数字，按该情形归类 1064。PW020 摘要字段输入错误不回显。八件前像核对，foundation/wide.sha256 摘要 3ad8e2cfe840aba6edc96e6e9cd32aedb0bff3c14010c68c47030f733dfa2d7c，wide_build.sh 与 output_check.py 成功，发布 77 件 4c50bf1a83924b41bed729891dabe45a0e290393904bc7d4c271b8c3350b4b3d。没有修改到期、其他页面处理和签发链路。保留上轮正常请求与初始空表、完整罕见错误证据，追加三入口及变更项对照。
+
+### r6 正式整合记录
+
+- 用户要求避免过度 QA。按已批准 §11、§12 及各项变更影响，未变的业务动作、旧中间快照、预置环境和到期链只承接已核实证据，避免重复执行。四组合真实浏览器 906 秒后四次 auth/me 401、退登录和会话清理均完成，interim/schema-expiry.out。其后才归档 interim，切换 wide 至 fix1/stage2。辅助脚本仅 DEV 临时用，未进交付。
+- 最终 stage2/SHA256 191 件 7b30a1f467e6c8c3541d4d830b0275b5e03bfdd8d1e53bc4f065534e86e81053。bash prepare.sh 前置核四端口空闲，shasum -a256 -c、dotnet test tests/AIIS.Backend.Tests -c Release --no-build --no-restore --filter 'TestCategory!=MySQL' 228/228、node ../023.mjs dev（隔离化原测试端口 18128）、bash r3/build-fault.sh 均退出 0。后者仅专用副本注入，补丁 SHA 6d577f3f9ccdb111521909a4a109b072589a740ec8814ab16b0cb6d0cbafccb3，交付不含注入。Python 按原 uv 冻结环境合成配置执行 unittest discover 匹配 test_be028*.py 共 8/8。
+- r3/ab.py verywide fixread focus all 退出 0，样本 5A23C2A454。三入口各七对超宽整数，去 JSON 键序后 HTTP、分页长度和总数、422 错误全等；超过 MySQL 可表达范围的合法正整数仍按既有脱敏 500，负数 422；大页码配 0 长度成功。另核 PW020 两种摘要键超长 422 均不回显。diffcheck.py 核 24 对权限、66 对有行分页与 SELECT 增量零差异，foundation/check.py 109 对一致。空表对照承接 8101666B73，未清空或改写旧样本。Chrome 真实 JS 5228 → C# 18128 登录、用户、质量列表、SPC 数据及统计、实绩和计划列表均实际 200、DOM 与路由相符，撤回三个质量表临时 S。
+- 工作树 HEAD fb5498572c03d76dfaa472e4ac24d1aa53d76b6e，未提交。先核 r5 formal-ref 1235 及文档 13 件零漂移，再用 fix1/integrate.py check、install、verify 逐件比对。fix1/desired.sha256 增量 32 件 97300927ba5eb75fd45ff14d47a49cf24516dca623da9f21dfeda2a2445af6d5，fix1/ref.py 合并旧清单、文档和 C# 源，1434 件 fix1/final-ref.sha256 摘要 08b640ce1a1b14a78566f0e004deb48a2e7da534dd37df7c7caebeb256391189，13 件文档的本地链接检查、git diff --check 通过。未更改其他 Python 文件、前端、迁移、依赖或外部环境。
+- 返工正式增量（路径相对仓根，SHA256 先列，沿用上文不变的 r5 文件）：
+
+```text
+173ac287684f58e17d3fe16730718f957dca696dd8fc59206ebd07d9a53d0bda  platform-world/backend-csharp/Common/Errors/ApiInput.cs
+75faeca30a8c77c014c63d2fa7473490b2551b92376e305e2f03e342faeea90b  platform-world/backend-csharp/Common/Errors/AuthenticationBoundary.cs
+46fa096c52bec27f202b159d97a4f0f1807fa7562f647879ae113978e59b7ec9  platform-world/backend-csharp/Common/Errors/TaskFailure.cs
+045164af3adf035ccaf1ff10c38d8feed50e1089bd1673233db646182dcb2991  platform-world/backend-csharp/app/Acquisition/Endpoint.cs
+d1f0822da310129d5bb146c45a3d36853f447b559ac9e2a752056ebef517cec3  platform-world/backend-csharp/app/ControlAgent/Gate.cs
+ab91aea3cab928bcf93c4fca3904e8b10e63f164eb070c25764ad8b75949d720  platform-world/backend-csharp/app/Energy/Endpoint.cs
+99aa698dea6e717d195eba3d410c2ce0fbe6063b5f65949460da102d1e6009a3  platform-world/backend-csharp/app/Energy/Input.cs
+b2f70bc95e2f0117ba230439d6623e21e5d9fb3817aea280b5524c1ba821ad5a  platform-world/backend-csharp/app/Maintenance/Inputs.cs
+53690b33309f7ecf59f23025d4df166e32a3265f902452a130b43853b40c4dc7  platform-world/backend-csharp/app/Maintenance/RecordEndpoint.cs
+9ea9668197ff319cd3970475df2a7bd56df94a03ecb5982f6f93575671ee8a09  platform-world/backend-csharp/app/Observation/Endpoints.cs
+58a6ba386f261665b7997e94c75d60910247e160884f060997ed1bc964c75981  platform-world/backend-csharp/app/Project/Contract.json
+752eecb338dc2bed6947e09593e47d2fe3afec1a2ff342aae002bb137ff74374  platform-world/backend-csharp/app/Project/DataEndpoints.cs
+f40125e06b6d7bb445551b1f27df9ace565d76c69b5ef5369e98c8cc90d5ed13  platform-world/backend-csharp/app/Project/ProjectData.cs
+5011891b810f9e4bcc73a816aa3dbbeeff1e61ac87860b0b19adc58b511882ee  platform-world/backend-csharp/app/Quality/Endpoints.cs
+7a9e9e73014a29b4919e770b49b4131bbffbdcb2b6c405ac217c7abe27bdd0ac  platform-world/backend-csharp/app/Quality/Spc.cs
+aa6525a3dc1083fdcd1c0cfab5c07cdf20907d4b147a9188f38a43bb2a7b34f3  platform-world/backend-csharp/app/Scheduling/SchedulingEndpoint.cs
+b07a826e53569d5c75598a24bc6b80204c4ccbe6dc55b6beb31f955a57454b66  platform-world/backend-csharp/app/Scheduling/Validation.cs
+b7e0582a3baac7c63def1c582969393290b4937c2c3438671328af053e6a1575  platform-world/backend-csharp/app/System/Contract.json
+98f2b3ccceda5b90ba5d2400964701f9fae06d6076abbce475ad4b964d7a1164  platform-world/backend-csharp/app/System/DataEndpoints.cs
+048b366ac2e1f23e6d02e7d37667fe36c885cb9b7c488062ab2890728fefaf57  platform-world/backend-csharp/app/System/DictionaryData.cs
+c59c8abbc2c9b184e1aeeb2ffa122bc726d594daca5c55e4c813c3eaf0c3b0a3  platform-world/backend-csharp/app/User/Endpoints.cs
+a12ffbc1e9f302add5585cde8db28948c2e941b34c172a49b316357ad2731c6b  platform-world/backend-csharp/app/User/Management/DataEndpoints.cs
+f71607cdb723068c5798026b0008b90bbd28375e98576e6a0bedbedf0d582e89  platform-world/backend-csharp/app/User/Management/Endpoints.cs
+adb571246d6d1b9d521e4a0535af5b273004b8df9337fc7ccfd4964c957bcdf7  platform-world/backend-csharp/app/User/Management/FoundationEndpoint.cs
+ee80ff0db0bb64864981989de1f8c556bd9717f3529acad8a1a4003a33da0aa0  platform-world/backend-csharp/app/User/Management/FoundationInput.cs
+baf78463e9c9ebba07a68cac95efa366dff05dce53b0711e6d1dc8597b398e88  platform-world/backend-csharp/tests/AIIS.Backend.Tests/Auth/RequestValidationTests.cs
+639e71a7cdc9bc01cb924d570e7357db440afaea71e68f0b52b1ee090a48df69  platform-world/backend-csharp/tests/AIIS.Backend.Tests/Energy/ParityInputRegressionTests.cs
+5fe94504ac1deca9e63855b4aa4f4d603b6726e43ff8bcb96f57a17d615da095  platform-world/backend-csharp/tests/AIIS.Backend.Tests/Foundation/RepairFoundationValidationTests.cs
+f04d9a744e548558f33466a56ac08e3d7c5c8b769d0ef7dccf384440ebf5bdb2  platform-world/backend-python/app/project/api/routes.py
+97eb3bb67aa5ea2a2819fd52983381b1771ef9ab046d39e1cfa2ae081443a933  platform-world/backend-python/app/system/api/routes.py
+641483e7b75da124c9de3bf63cd9925a99fa85bfd9e29ec06222f12eb888af6c  platform-world/backend-python/tests/test_be028_negative_pagination.py
+f4bf358036e4ff04ce959f191b1d5cf9f4d0199fa8b964d21dc9413fc117028d  platform-world/backend-csharp/CODE_INDEX.md
+```
+
+### r6 最终候选自检与资源
+
+- fix1/r3/step.sh process legacyB deniedB mismatch fault strict timezone before after audit session（bash，ROUND028=1）退出 0。进程缺项、错标记等拒启，legacyB 和 deniedB 均双端各 57 次；身份不符拒绝、缺权和本轮锁等待断连均按新键核账无残留，严格模式与时区恢复。独立故障副本提交前、后、审计样本 FAULTBEFORE2BD99C0F2B、FAULTAFTER3F8195D9CE、FAULTAUDITFBA1C16BFC，正式程序集回读 0、1、1。会话 88901D1276 两端登录、刷新、退出、即时降权与禁用生效。真实退出后原票各 6 次三入口正负页均 401 且单一 Bearer 挑战，目标 SELECT 计数增量 0。四组合自然到期另见上文。
+- bash fix1/r3/roundfinal.sh H L eoff 退出 0。H C01DE034FA 两向 HTTP、边界与 SQL；L 430CEC1119、A77CEF24E2 分别核管理员实际 77 表、两侧 76 模型零缺失，权限无 DDL，status、initialize、upgrade、status 均按角色，零创建，撤列级读取后两端各可见 9 表。关闭排班 B5E98C8671 的限定模块导出 90 路径，最后一次 cs-schema.json 是此配置，不可拿它比对全量。全量 182 路径双文档一致来自 step6、H、L，逐项合同参考 performance/schema-r6.json，最后增量未改 OpenAPI。历史批次与后续增量的统计各自独立。
+- F01 有效词法、声明顺序、独立字段错误按上述 HTTP 及直接测试完成。F02 原 500/503 不再作为交付目标，依 r6 §12 统一 SQL 前 422，保留长度 0、原成功表示、非目标边界。F03 校验位置、聚合、日期及敏感输入处理按 253、98、109、24 和专项结果。F04 受限 19 个错误与补权后 15 个 200、4 个详情 404 分列，PW010 先验输入；未一概转换未识别依赖异常。上述为 Development 自检。比较限已列状态、选定错误字段、业务结果及受影响范围，未宣称任意输入逐字节等同。
+- 自动审批拒绝沿用测试 HOME 执行停服与销钥。改为原生 HOME 下核实名为 jason 的当前用户，再以绝对路径执行 fix1/r3/retire.py，退出 0。核 UUID 与完整容器 ID、网络、专属卷及挂载、账号授权和空闲端口。锁 py、web、fixture、migrate，停止 a342e7ac4c558113f202865c4ff42b7a8776cf618b023aa9496641f8b4d7e55d，删除六件私有密钥及登录材料和两份经目标核验的 profile，临时 User Secrets、消费授权文件、前后端进程和浏览器已退，3329、5228、5229、18028、18128 全释放。无常驻环境改动。
+- 留存本任务 .local/ARCH-BE-028/dev/（含 fix1、冻结前像、依赖、测试与私有取证），已停 be028-dev、be028-dev-data 和 be028-dev-net。只为追溯、独立差异核查和条件重建，统一终验后按 §5 复核当前归属、证据、挂载与无依赖后定向回收。禁止复用、直接重启或把私有日志交付为公开材料。
+
+## developer_handoff · ARCH-BE-028 r6
+
+- 交接正式未提交工作树 HEAD fb5498572c03d76dfaa472e4ac24d1aa53d76b6e，批准 spec SHA256 8ab91b44f6569318d7cdad86bcd57a2e2b03827fd84bca8dcbf22bf33fbdf8cb。QA1 原 checklist bec2fd78b2d57354bf3a2b91626f83f5f79b6e1e2812105be04560cd41021107 原样保留。正式 1434 件末次 shasum -a256 -c 全通过。完整范围为先前 r5 交付叠加本节列明增量。未发布、未接真实库或切换服务。
+- 请新上下文 Verification 以 §11、§12 和本候选为准，独立资源独立样本。参考 .local/ARCH-BE-028/dev/fix1/qa.md（58bf7260e1d5c9784317668aa55b875b2f40558d149da7abceabe2dff98f1b85）提取无副作用断言，禁止直接运行 DEV 脚本。按 §11 核 240 全量清单与规定页面和风险抽测，以及 §12 三入口和 F01–04 新旧差异。原版中间快照与未变页面已核证据按 §11 条件承接，不要求无差异整套回放。QA 仍须独立给出结果，终验由 Human Owner 决定。

@@ -2,7 +2,7 @@
 
 [中文](multiplatform-build-and-delivery.zh-CN.md) · [Source version model](../README.md#source-version-model)
 
-**[Unified packaging](../.github/workflows/unified-packaging.yml) supports manual dispatch only.** Pushing a tag does not build packages or create a Release. The [SMA pilot](../automation-world/semantic-mapping-agent/BUILD.md) retains its checks and documentation. B1 and B2 describe the original setup. Start at B3 for a trial.
+**The design is accepted. Unified packaging is an inactive local template.** The [SMA manual pilot](../automation-world/semantic-mapping-agent/BUILD.md) covers local workflow implementation and synthetic checks only. The workflow runs on manual dispatch and uploads trial artifacts. Pushing a tag neither triggers it nor creates a Release. Hosted builds and offline machine checks await approval. The target process below never updates sites automatically.
 
 ## 1. Define the version and delivery scope
 
@@ -16,7 +16,7 @@ Adopt locked dependencies, parallel matrix builds and central collection from `c
 
 ## 2. Eight mandatory packages
 
-The [template](../.github/templates/unified-packaging.yml.in) lives outside workflows. Manual dispatch requires the default branch and full SHA, never a tag. All eight read-only builds must succeed. Stop on missing, duplicate, extra, mixed, sensitive or mismatched outputs.
+[ARCH-REL-006 r2](../plans/ARCH-REL-006-unified-packaging-and-release-draft/spec.md) records acceptance of A and approval for B1 local preparation and read-only upstream checks only. The [template](../.github/templates/unified-packaging.yml.in) lives outside workflows. A tag push cannot run it today. Manual dispatch requires the default branch and full SHA, never a tag. All eight read-only builds must succeed. Stop on missing, duplicate, extra, mixed, sensitive or mismatched outputs.
 
 - PW JS and TS each use their own frozen lockfile and production build. Each ZIP has root index.html and assets, same-origin /api/v1, mocks and demo accounts off.
 - The Windows x64 self-contained PW C# + JS envelope contains the original [BE-017](../platform-world/backend-csharp/scripts/package-windows.ps1) ZIP with bilingual instructions, its .sha256, manifest.csv and runtime.example.json. See metadata.frontend and staticDigest for embedded JS provenance and aggregated file hashes. Equivalence to the standalone ZIP requires verification.
@@ -56,7 +56,7 @@ Test offline WebView2 installation on Windows, signing and notarization on macOS
 python3 -B .github/scripts/unified-packaging/release.py preview-manual
 ```
 
-**B2 requires separate Owner approval and manual execution.** Follow the B1 inventory in a separately authorized clean candidate checkout at H. Commit the three ignore rules, the exact 27 inputs and the template plus four scripts in sequence. The last commit is T. Select only approved hunks and check each parent, digest and author identity. Leave the untracked SMA pilot in the original tree. Exclude guides, internal evidence and unrelated changes. Review the five tool files at T before entering its full 40-character lowercase SHA. Use LF checkouts. Generate one file only at HEAD T with no pre-existing workflows.
+**B2 requires separate Owner approval and manual execution.** Follow the [B1 inventory](../plans/ARCH-REL-006-unified-packaging-and-release-draft/tasks.md) in a separately authorized clean candidate checkout at H. Commit the three ignore rules, the exact 27 inputs and the template plus four scripts in sequence. The last commit is T. Select only approved hunks and check each parent, digest and author identity. Leave the untracked SMA pilot in the original tree. Exclude guides, internal evidence and unrelated changes. Review the five tool files at T before entering its full 40-character lowercase SHA. Use LF checkouts. Generate one file only at HEAD T with no pre-existing workflows.
 
 ```bash
 set -euo pipefail

@@ -1,12 +1,249 @@
 Task ID: ARCH-BE-025
-Revision: r3
-Status: implementation_in_progress
+Revision: r8
+Status: developer_handoff
 Owner Role: Development
 Allowed Writers: Development
-Handoff: C1.1 已按 Owner 指示继续，等待本人在本机 Terminal 确认和输入，未交 Verification
+Handoff: r8 §8 正式源码已整合并完成一次日常换版，交 fresh Verification 只核差异与证据，028 暂停，待本人终验
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
+
+# r8 正式交接
+
+核准 [§8](spec.md) SHA256 e95f1775961edfda76683390826dca7116987d9739a6f5d7ad6e4f249d501d3b。正式工作树 HEAD fb5498572c03d76dfaa472e4ac24d1aa53d76b6e，含既有未提交内容。本人已保存，批准一次换版。当前正式入口为 http://127.0.0.1:5190/ → 回环 18108 → 原 3307，日常读写就绪。请重新登录。未代登录、未做业务写入、真实 CRUD 或业务 SQL 核账，未证明实际持久化。028 仍暂停，未操作其资源。
+
+## 前像与差异
+
+.local/ARCH-BE-025/r8/status 为 git status --short -uall 既有 33 项，before/ 保存触达文件的既有内容，before.sha SHA256 b5da91cc6eb8ee553dbb2632222a2fda520cb3aea1963ad8c641090fdce5b4b3。以 r7/files 的 194 个路径逐项比较正式树与 r5/base，包含新增与缺失状态，全相等。仅整合 r7/work 的 11 件 C#、测试及清单，核正式 .cs/.txt 164 件与 r7 全同。LocalBusinessBoundary 中 83 个唯一查询及 74 个唯一日常动作与原版相同，后者与 r7/daily.txt 逐行相等。原登录与授权元数据条件、非本机行为、机器和维护拒绝面未扩展。另以正式脚本替代临时运行链，更新双语 README 和 CODE_INDEX。未改前端、Python、配置、依赖锁及数据库。
+
+candidate.sha SHA256 19010b429d3ca3a867192ddf28a6bf64a4c72e7cac648af812aef7fb36be9e2e，candidate.patch SHA256 201797121873f83e1b8661451e796eb8eef41cf8808f51a5f393aba822d00e53。r5/base 中 git apply --check ../../r8/candidate.patch 无报错。正式增量如下。
+
+```text
+ef90cf07e7f79558db7064912efb4f84116b055eb30ae3f38df72e2d4ce46bf9  platform-world/backend-csharp/CODE_INDEX.md
+8091ce087c44f67cda388ef875ec0402a52282db830b70f9fd66e248e7a90790  platform-world/backend-csharp/Common/Errors/LocalBusinessBoundary.cs
+39bb9533d40c18443eeab2d38fee14c823b1367b53cd021f8957e02128398af8  platform-world/backend-csharp/Configuration/LocalQuerySettings.cs
+089599c2802cd7573e789a417ea94450527c2fdf4c09338c32c2e3c4ddbba5fb  platform-world/backend-csharp/Configuration/SharedDevStartup.cs
+864d62844020997805ce28b04d8c407600ecf97f171c1fb92231405fb6f38572  platform-world/backend-csharp/Configuration/TaskModules.cs
+5822a569956de1c50365823f85072c80bd3e86680fd1b42029bfea01d7021b53  platform-world/backend-csharp/Infrastructure/Persistence/SharedDatabase.cs
+a3174d71c676033587b68c71a1935d807827a2bcba5d190005696b6ba96d7ef2  platform-world/backend-csharp/Program.cs
+8f5a96cb3d7801ee316e761be89e1451b848994a66650619a71350e0170ab946  platform-world/backend-csharp/README.md
+2d7e4ae310bb37a741bce5d7e0efd3171cc09d78371915ca5f02aaa290baa7a6  platform-world/backend-csharp/README.zh-CN.md
+4ac7a23ef5c88cc128aa4f00a0f663495df999cfde1c19a9cf00048fb9338737  platform-world/backend-csharp/app/Acquisition/Endpoint.cs
+591f97940535f9e810c2824a6eb7feea6813a16860b98abd426458c4b93f52b4  platform-world/backend-csharp/app/Observation/Profile.cs
+735bab1c491557fc0841c9a0dab5f72bd262f6390dbf20be6b6f3e3cabe9bcb3  platform-world/backend-csharp/read-columns.txt
+dd8b259d3ab5564e1863202d0e6683ceff2e57dd351ec7a762b777f078a2e6a2  platform-world/backend-csharp/scripts/local_business.py
+fd27c634c525a04d3214f3742818e8bcb0e8580105cf299828041c6ef3c5b8cf  platform-world/backend-csharp/tests/AIIS.Backend.Tests/Auth/SessionTests.cs
+a0e1dbe0afedde6e6ca747cb1dfbc79a2e0e3a43a7cf69c32d9246bba547a4fb  platform-world/backend-csharp/tests/AIIS.Backend.Tests/Configuration/LocalBusinessTests.cs
+31e918d0a69762e25cefc524c13a999ed89517cd8fa4b48c53c0bfa61a21cf6e  platform-world/backend-csharp/scripts/local_preflight.py
+```
+
+## 构建与定向验证
+
+在正式 platform-world/backend-csharp 执行以下命令。首次还原因沙箱 DNS 报 NU1301、退出 1。获权访问官方源后锁定还原 0，Release 构建 0，零警告、零错误。bin/Release/net10.0/AIIS.Backend.Api.dll SHA256 d2d8a1cc9bd2ae96eb793ef732efe98d5926f77fe22db6c078c52e1a08b424a1。
+
+```sh
+dotnet restore tests/AIIS.Backend.Tests --locked-mode --configfile NuGet.Config -p:NuGetAudit=false
+dotnet build tests/AIIS.Backend.Tests -c Release --no-restore -p:UseSharedCompilation=false
+```
+
+仓根 ruff check --no-cache platform-world/backend-csharp/scripts 通过，README 两版与索引相对链接存在，git diff --check 无错。platform-world/backend-python/.venv/bin/python -IB platform-world/backend-csharp/scripts/local_business.py 裸调用仅帮助，附 check 退出 0。正式工程 Vite 开发配置另有显式 loadEnv，故使用正式 JS 目录的 Node 与 Vite API，禁用 configFile 和 envFile，复用 Vue、@ 别名、Registry 和 parseRolePageAccess。进程仅选取两项页面权限、排班采用及固定 API 相对地址、mock 与演示关闭，resolved 配置核无额外 VITE_、回环严格端口、固定代理和演示关闭。C# 仅用既有专用 HOME、独立签名和受限投影。换版前与正式启动时均见 vite config ok、profile projected、target_schema_grants_catalog_ok。核目标、有效授权、结构和目录，未取业务数据。继续保留库级广权、数据库端口暴露和 TLS Required 不验服务端身份的开发风险。
+
+## 一次切换与收尾
+
+经 platform-world/backend-python/.venv/bin/python -IB .local/ARCH-BE-025/r8/switch.py 核 r7 主管与 DLL 指纹、命令、UID、父子链、工作目录、监听及三次 API 无在途，定向 TERM 旧主管 98549，子进程 98626、98661、98685 随同退出，旧主管返回 0。一次性脚本以 execv 转为正式 local_business.py daily。新主管 11796 持续运行，lsof 核 cwd 为仓根，API 11845 为正式 backend-csharp，Node 11876 为正式 frontend-javascript，分别仅监听 127.0.0.1:18108、127.0.0.1:5190。启动冒烟仅 GET /health 200、首页 200、经 5190 代理 /api/v1/auth/me 401。未跑全量或写入测试。
+
+按 [正式说明](../../backend-csharp/README.zh-CN.md) 保存并确认无在途后 Ctrl+C 联合停止，托管场景先核当前进程归属再仅 TERM 主管。端口释放后在仓根运行 platform-world/backend-python/.venv/bin/python -IB platform-world/backend-csharp/scripts/local_business.py read-only 恢复只读。仅本人显式选择 daily。原 r7/run.py --read-only 保留应急回退。重启后重新登录，回退不撤销提交，未知结果不重试或换端补写。
+
+交 fresh Verification 仅复核差异和脱敏证据，不连库、不启动、换版或重跑测试。已停止旧 r7 进程，已回收 r8 临时组装脚本。保留 .local/ARCH-BE-025/r8/ 前像、换版脚本、摘要、补丁及协调者通知记录供复核，r5–r7 原资源供回退，待本人终验并确认停止依赖后定向清退。正式服务、构建产物、个人专用 HOME 与配置持续使用，不随临时资源回收。
+
+# r7 开发记录
+
+核 [批准稿 §7](spec.md) SHA256 a94e013fabaaa9db73ac33e10b48bc69cff890a0ad3fae7385deb003c46cc8a3，HEAD fb5498572c03d76dfaa472e4ac24d1aa53d76b6e。仅本文件和 .local/ARCH-BE-025/r7/。保留 r5/r6 回退与本人专用 HOME，复用 5190、18108 和 3307，无独立新库。本人已确认保存，仍须核换版前在途、身份与许可。本人专属非持久浏览器确认登录后方可尝试一条维保样本，出现异常不重试。028 暂停。
+
+## r7 developer_handoff
+
+Owner 后续指示「不用过度qa，接通就行了。其实就是API对了就可以了」。协调者确认沿用 r7，收窄到 API 接通。未启动真实浏览器、未登录、未提交真实写请求、未创建样本、未做业务 SQL 核账，无样本残留。r6 本人查询反馈不外推到 r7 写入。
+
+### 已接通范围
+
+按 §7.2 页面顺序和实际组件调用核对，以下编号对应下方精确模板行。继承登录、模块采用、角色授权和对象保护，缺少对应权限拒绝。全部 74 项只做无库双模式边界验证，角色和语义仅定向抽验，未逐项验证合法写入或持久化。
+
+- 57–59 个人资料保存、本人改密、退出，限本人有效会话，退出写 access 撤销记录，前端本地清空不能证明撤销成功。60–63 用户新增、修改、重置密码和删除按 user.write 管理员及本人和角色保护，删除为停用。
+- 34–35 实绩保存反馈、计划新增修改和补计划，按 performance.write、plan.write 和既有字段、实绩锁及冲突检查，计划仅管理员和主管，操作员不可写计划。53–56 管理员字段配置保存、单删、批删及本地批删保留版本和历史引用保护，无整单删除。
+- 36–38 质量新增和编辑按 quality.write，字段保存限管理员，SPC 仅查询。39–52 已采用排班的记录新增、字段修改按 scheduling.write，版本增改复制生效停用、班次增改启停、班组及字段增改按 scheduling.config，保留生效保护。
+- 20–31 维保和故障增改删按 maintenance.records.write，停机按 maintenance.stop_records.write，三类物理删除均保留目标与冲突检查，字段和类型配置限管理员。
+- 12–19、32–33、64–66、70–71 设备组、指标、槽位、卡片和监控曲线增改、快照与历史标注、设备来源增改启停及逻辑删除。1–8、67–69、72 能源表、指标、采样组、v2 曲线增改、消耗样本修改和能源来源增改启停及逻辑删除。均按原管理权限，来源保留历史与存储标识。9–11 价格项目增改限管理员，小时单价按 energy.pricing.write。
+- 73–74 已采用采集来源新增及修改限管理员，影响后续接收，不操作设备。无页面调用的 refresh、项目及字典写入、旧曲线、孤立开关和机器接口不开放，不恢复派工和别名。
+
+```text
+1 PATCH /api/v1/energy/curve-configs-v2/{curveGroupKey}
+2 PATCH /api/v1/energy/meters
+3 PATCH /api/v1/energy/metric-configs
+4 PATCH /api/v1/energy/sampling-groups
+5 POST /api/v1/energy/curve-configs-v2
+6 POST /api/v1/energy/meters
+7 POST /api/v1/energy/metric-configs
+8 POST /api/v1/energy/sampling-groups
+9 PATCH /api/v1/energy/pricing/items/{itemKey}
+10 POST /api/v1/energy/pricing/hours
+11 POST /api/v1/energy/pricing/items
+12 PATCH /api/v1/equipment/card-configs/{key}
+13 PATCH /api/v1/equipment/metric-configs/{metric_key}
+14 PATCH /api/v1/equipment/metric-groups/{key}
+15 PATCH /api/v1/equipment/metric-slot-bindings/{target}/{group_key}/{slot_no}
+16 POST /api/v1/equipment/card-configs
+17 POST /api/v1/equipment/metric-configs
+18 POST /api/v1/equipment/metric-groups
+19 POST /api/v1/equipment/metric-slot-bindings
+20 DELETE /api/v1/maintenance/fault-logs/{id}
+21 POST /api/v1/maintenance/fault-logs
+22 PUT /api/v1/maintenance/fault-logs/{id}
+23 PUT /api/v1/maintenance/field-configs
+24 DELETE /api/v1/maintenance/logs/{id}
+25 POST /api/v1/maintenance/logs
+26 PUT /api/v1/maintenance/logs/{id}
+27 DELETE /api/v1/maintenance/stop-records/{id}
+28 POST /api/v1/maintenance/stop-records
+29 PUT /api/v1/maintenance/stop-records/{id}
+30 POST /api/v1/maintenance/type-configs
+31 PUT /api/v1/maintenance/type-configs/{code}
+32 PATCH /api/v1/monitor/curve-configs/{key}
+33 POST /api/v1/monitor/curve-configs
+34 POST /api/v1/performances/upsert
+35 POST /api/v1/plans/upsert
+36 PUT /api/v1/quality/field-config
+37 POST /api/v1/quality/results
+38 POST /api/v1/quality/results/upsert
+39 POST /api/v1/scheduling/fields
+40 PUT /api/v1/scheduling/fields/{id}
+41 PATCH /api/v1/scheduling/records/{id}/fields
+42 POST /api/v1/scheduling/records
+43 PATCH /api/v1/scheduling/shifts/{id}/enabled
+44 POST /api/v1/scheduling/versions/{id}/shifts
+45 PUT /api/v1/scheduling/shifts/{id}
+46 POST /api/v1/scheduling/teams
+47 PUT /api/v1/scheduling/teams/{id}
+48 POST /api/v1/scheduling/versions
+49 POST /api/v1/scheduling/versions/{id}/activate
+50 POST /api/v1/scheduling/versions/{id}/copy
+51 POST /api/v1/scheduling/versions/{id}/disable
+52 PUT /api/v1/scheduling/versions/{id}
+53 POST /api/v1/task-field-configs/batch-delete
+54 POST /api/v1/task-field-configs/delete
+55 POST /api/v1/task-field-configs/local/batch-delete
+56 PUT /api/v1/task-field-configs
+57 PATCH /api/v1/auth/me
+58 PATCH /api/v1/auth/me/password
+59 POST /api/v1/auth/logout
+60 DELETE /api/v1/users/{user_id}
+61 PATCH /api/v1/users/{user_id}/password
+62 POST /api/v1/users
+63 PUT /api/v1/users/{user_id}
+64 POST /api/v1/equipment/write-sources
+65 PATCH /api/v1/equipment/write-sources/{sourceKey}
+66 DELETE /api/v1/equipment/write-sources/{sourceKey}
+67 POST /api/v1/energy/write-sources
+68 PATCH /api/v1/energy/write-sources/{sourceKey}
+69 DELETE /api/v1/energy/write-sources/{sourceKey}
+70 PATCH /api/v1/equipment/admin/latest-snapshots/{record_id}
+71 PATCH /api/v1/monitor/admin/history-samples/{record_id}
+72 PATCH /api/v1/energy/admin/consumption-samples/{identity}
+73 POST /api/v1/admin/acquisition-sources
+74 PATCH /api/v1/admin/acquisition-sources
+```
+
+### 副本、命令与证据
+
+仅 .local/ARCH-BE-025/r7/，work 相对 r6/work 的差异如下。candidate.sha 摘要 8d444383b4fbde74d0857302daa554ef708d6c04a08845697a822f02082524c2，candidate.patch 摘要 d236da3ecdfeefaa24ff657c82850b05694973a1b111508aad6924941ad52e03。shasum -a256 -c ../candidate.sha 八件一致，r6/work 中 git apply --check ../../r7/candidate.patch 返回 0。
+
+```text
+8091ce087c44f67cda388ef875ec0402a52282db830b70f9fd66e248e7a90790  platform-world/backend-csharp/Common/Errors/LocalBusinessBoundary.cs
+39bb9533d40c18443eeab2d38fee14c823b1367b53cd021f8957e02128398af8  platform-world/backend-csharp/Configuration/LocalQuerySettings.cs
+089599c2802cd7573e789a417ea94450527c2fdf4c09338c32c2e3c4ddbba5fb  platform-world/backend-csharp/Configuration/SharedDevStartup.cs
+5822a569956de1c50365823f85072c80bd3e86680fd1b42029bfea01d7021b53  platform-world/backend-csharp/Infrastructure/Persistence/SharedDatabase.cs
+a3174d71c676033587b68c71a1935d807827a2bcba5d190005696b6ba96d7ef2  platform-world/backend-csharp/Program.cs
+735bab1c491557fc0841c9a0dab5f72bd262f6390dbf20be6b6f3e3cabe9bcb3  platform-world/backend-csharp/read-columns.txt
+fd27c634c525a04d3214f3742818e8bcb0e8580105cf299828041c6ef3c5b8cf  platform-world/backend-csharp/tests/AIIS.Backend.Tests/Auth/SessionTests.cs
+a0e1dbe0afedde6e6ca747cb1dfbc79a2e0e3a43a7cf69c32d9246bba547a4fb  platform-world/backend-csharp/tests/AIIS.Backend.Tests/Configuration/LocalBusinessTests.cs
+```
+
+files、base.sha 为 194 件 C# 基底清单，后者摘要 9942a4083e28134f04ce0b3134620e50a3a555c01f265278669c496a34c003c3。js.sha 为 r5 现用 JS 对正式树 259 件比对，摘要 2aedc68535ecd950a5434542bb4e96e18ee54455fcc50faa64e1a78be24f3dd6。daily.txt 摘要 7d7b0ac024278d9d0d1c1694ba33324542dc002a52f0afb870ccc4a20d6df31b。辅助脚本如下，prepare.py、launcher_edit.py 仅副本构造历史，不重放。
+
+```text
+c55a76eaf273c3f0795b803225525b954838d6b787f6ff435e28acc0b1ecd0a1 catalog.py
+fdd2c14925d301e2e9550f1ad3b6f596a0048e73da388732a4500da61c4ba2e5 check.py
+335b532fcf08ceee9c2c8d5e250fd16964c534da235dc9b7894ad2fbec526fd4 launcher_edit.py
+4b9573163fa5364abb775eb59b36673831536d277be479d3c51f0447d29c062e prepare.py
+694a68554150378d4da1d8f3e785d5b07f3e39528ae11182ce1dbfae794235bf run.py
+a0edf229dc4fd0414dff5bdb909d48cbb5798e1bf91245adeed242c45a03abeb test_preflight.py
+f7f36e2673c76f33f445f5c13bb536ea6f7e3746d750a465b111575d0e504932 verify.py
+```
+
+在 work/platform-world/backend-csharp，N 为本任务 r5/nuget 绝对路径。锁定还原 0，首次编译重复 Daily 报 CS0102 退出 1，去重后编译 0，警告和错误均 0。以下筛选 36/36，涉及失效、撤销、越权、身份、字段批量保护、排班、价格、台账与来源。后因取消实测移除未用的 local-audit 分支，重新编译 0，未重复 36 项，最终 DLL 以切换前合成宿主复核。
+
+```sh
+dotnet restore tests/AIIS.Backend.Tests --locked-mode --configfile NuGet.Config --source "$N" --packages "$N" -p:NuGetAudit=false
+dotnet build tests/AIIS.Backend.Tests -c Release --no-restore -p:UseSharedCompilation=false
+TMPDIR=$PWD/../../../tmp dotnet test tests/AIIS.Backend.Tests -c Release --no-build --filter 'FullyQualifiedName~LocalBusinessTests|FullyQualifiedName~SessionTests|FullyQualifiedName~SharedDevTests|FullyQualifiedName~FoundationTests.DeniedTargets|FullyQualifiedName~FoundationTests.PasswordPolicy|FullyQualifiedName~FieldTests.BatchRejects|FullyQualifiedName~SchedulingTests.VersionLifecycle|FullyQualifiedName~SchedulingTests.AdoptionBoundary|FullyQualifiedName~EnergyTests.PriceAndTime|FullyQualifiedName~RecordTests.TimeAndPermissions|FullyQualifiedName~ObservationTests.StableIdentity'
+```
+
+仓根以 platform-world/backend-python/.venv/bin/python -IB 执行 r7/test_preflight.py（20 个合成判定，1 正常、2 受限、17 拒绝）、verify.py（目录投影）、check.py --metadata（真实只读）均 0。核对目标、授权、TLS、上海时间、507 列及潜在联动，未改结构和权限。catalog.py 保留既有能源定价权限。协作开发者在 ui/ 执行 node --check run.cjs 与 node offline.cjs 均 0，仅合成 Vue 及替身存储，初始匹配错误已修，未用于真实接入。
+
+### 运行与交接
+
+2026-12-23 上海 18:53 以仓根 platform-world/backend-python/.venv/bin/python -IB .local/ARCH-BE-025/r7/run.py --replace-r6-daily 启动，持续运行。确认私有 HOME、目标及授权和目录，三次核无在途 API，核旧任务 PID 68672/68776/68778/68817、摘要和监听后联合停换，旧托管退出 0。最终 DLL 摘要 207cb96897171c0c0d3cff1f38cfcbb4106217ce180b555b5cdc14de7fa6f6d6。无库宿主逐条验证上述 74 项只读 403、日常匿名 401，错票退出、计划和保养新增均 401，refresh、机器、项目、字典及结构维护拒绝 403。真实仅 health 200、JS 首页 200、代理匿名 me 401。托管 PID 98549，pnpm 98661，回环 node 98685 对应 http://127.0.0.1:5190/，dotnet 98626 对应 18108，复核监听一致。每连接核身份、权限、TLS、时区与读写模式。沿用 r5 B 共库账号的较宽库权限、3307 非仅回环暴露及 TLS Required 未校验服务端身份的开发风险。仅本机使用，切换重新登录，单次提交，不向 Python 回落或补写。
+
+需停止时先保存并确认无在途，核实本任务托管 PID、工作目录、脚本摘要和监听归属后仅向该托管进程发 TERM，手动前台启动可 Ctrl+C。确认两端口空闲后，在仓根显式执行 platform-world/backend-python/.venv/bin/python -IB .local/ARCH-BE-025/r7/run.py --daily，改用 --read-only 恢复只读，或 .local/ARCH-BE-025/r6/run.py --read-only 同解释器回退。无自动重启，回退不撤销业务写入。
+
+交 fresh Verification 仅审副本差异和脱敏证据、独立无库定向复核，不运行真实 check.py、run.py、浏览器或连库。正式源码未整合，028 继续暂停。已回收合成宿主、临时 HOME 和离线浏览器资料。保留 r7/work、辅助脚本、ui、tmp、协调者 notifier、r5 前端及 NuGet、r6 回退与专属 HOME 供当前使用及复核。待解冻、正式整合、终验及本人结束使用确认后定向回收。
+
+# r6 QA1 F-R6-01 返工交接
+
+[QA1 退回](checklist.md)后仅修改 .local/ARCH-BE-025/r6/check.py，新增同目录 test_preflight.py 及本记录。check.py SHA256 fdd2c14925d301e2e9550f1ad3b6f596a0048e73da388732a4500da61c4ba2e5，test_preflight.py SHA256 a0edf229dc4fd0414dff5bdb909d48cbb5798e1bf91245adeed242c45a03abeb。run.py SHA256 4fc7779b189740de6447afda3eeac90b02546156569af2fcc246a929c7ce3eb1，API DLL SHA256 c0756961adca4eb4a7b5b42d0494be1377c992fdc677caa4221ff17c3ddb132e，均与 QA1 相同。
+
+- 核对 LocalQuerySettings.Verify 在连接身份、授权、结构及事务回滚通过后才返回 4 与唯一 catalog_unavailable。仅精确匹配该组合且 stderr 为空时，明确提示目录依赖查询关闭并剔除 profile，保留原有独立读设置。正常分支要求 0、唯一完整成功标记、无错误输出及有效目录对象。其他组合拒绝。Energy/Endpoint.cs:76、86 的定价分支跳过目录加载，采集、计划、实绩不依赖该目录。
+- 仓根 `platform-world/backend-python/.venv/bin/python -IB .local/ARCH-BE-025/r6/test_preflight.py` 退出 0。直接调用主管所用 check()，合成临时 HOME、投影和子进程结果，1 个完整通过，缺目录及错目标 2 个受限通过，17 个错码、重标、混标、缺标或错误输出等组合拒绝。请新上下文仅复核该差异，禁连库与重启。
+- 本人已就新版设备、监控、能源、采集反馈「这些页面都能正常查询」，仅代表这四类页面查询。细项、其他页面及终验不外推。返工未读私有配置、未连库、未启停真实进程。新辅助分支在下次启动生效。已回收合成 HOME，原有 r5/r6 资源按下文保留。
+
+# r6 开发记录
+
+已核 [批准稿 §6](spec.md) SHA256 03198d1cd2b9e5374fb31b84c8fcaf2531df5464ef3788985d077209a140e432。HEAD fb5498572c03d76dfaa472e4ac24d1aa53d76b6e。本人批准全部已有授权页面只读，028 暂停。只写本记录与 .local/ARCH-BE-025/r6/，从 r5/work 已核候选取公开 C# 192 件，base.sha 摘要 77dc7967be80f14e2b60abec03b944ff3affd63f39fc5462092e7a4fd31a53ca。核 r5/candidate.sha 10/10。保留 r5 及其独立 HOME，无新增私密配置。原主管任一子进程退出即同时停止另一个，需定向重启 5190 保持原代理，复用同一 JS 副本。首次核 r5 进程组、监听和工作目录一致，API 在途 0。JS 实时使用 latest/browse，未见页面调用 PW010，保持禁用。
+- r6/work/platform-world/backend-csharp 下 dotnet restore tests/AIIS.Backend.Tests --locked-mode --configfile NuGet.Config --packages 本任务 r5/nuget -p:NuGetAudit=false 0。项目 Python -IB verify.py --private 0，合成目录、重键、时间、引用、摘要隔离及受保护真实目录在内存投影，不记录内容。
+
+## r6 Developer handoff · 2026-12-23 上海时间
+
+**交接对象**　仅本任务未提交的 .local/ARCH-BE-025/r6/ 副本与本记录，正式树未整合。以 r5/work 为前像，r6/candidate.patch SHA256 c0a084d9f3c81bb67298ba8c7d43dda37ebdb4789e43c8c20e827d9b95645830，r6/candidate.sha 清单 SHA256 61f6c5fb1b40f7aaf29e03259c77f73652df449a9d90bb824f70dc8d3f5b0f9e。r6/work 下 shasum -a256 -c ../candidate.sha 九件通过，r5/work 下 git apply --check ../../r6/candidate.patch 0。工作副本 backend-csharp 的 Program.cs、Configuration/{SharedDevStartup,TaskModules,LocalQuerySettings}.cs、Common/Errors/LocalBusinessBoundary.cs、app/Acquisition/Endpoint.cs、app/Observation/Profile.cs、tests/AIIS.Backend.Tests/Configuration/LocalBusinessTests.cs 和元数据预检列清单 read-columns.txt。r6/ 辅助为 catalog.py、verify.py、check.py、run.py、files、base.sha、candidate.patch 和 candidate.sha。API DLL SHA256 c0756961adca4eb4a7b5b42d0494be1377c992fdc677caa4221ff17c3ddb132e。
+
+- 仅本机只读生效。catalog.py 使用 Python 公开纯校验规则在文件边界校验，拒绝链接、重键、替换及非私有文件。匿名管道只传指定业务投影、保留命名空间碰撞 ID 及已有授权。不传机器令牌、摘要、映射、PLC 旧参数。恢复四类已有读授权，未恢复管理写权。设备按角色目录和同库有效来源合并，已删除来源查询仅 admin。表计同名以库内目录覆盖，按实际角色范围读，定价独立判断。采集缺少主管或操作员服务端细分读授权，仅允许 admin，实时默认 options、历史 view=history、详情含 fullSample=true，均走本端有效会话。PW010、机器、Integration、租约、消费者、登记写、退出撤销、续期和 daily 均禁止。
+- DEV 自检。初版编译 CS0104，删除冲突 using 后 dotnet build tests/AIIS.Backend.Tests -c Release --no-restore -p:UseSharedCompilation=false 0，零警告错误。dotnet test tests/AIIS.Backend.Tests -c Release --no-build --filter FullyQualifiedName~LocalBusinessTests 0，3/3。仓根项目 Python -IB .local/ARCH-BE-025/r6/check.py --metadata 0。只用既有专用 HOME，保留驱动连接验证并核有效授权、实际目标、采集六类只读结构及新增查询依赖 207 列，事务回滚，无业务行。未另取密码。
+- 同一项目 Python -IB .local/ARCH-BE-025/r6/run.py --replace-r5。首次因 lsof 额外 f 描述符行退出 1，原服务未动。仅过滤描述符行后复核四个属主、父子、目录、监听和启动摘要，连续三次 API 无在途，原始只读，无已知未保存反馈，不窥探本人浏览器。仅定向 SIGTERM 旧主管，正常退出 0。替换窗口 18108 在无库合成替身下执行 §6.3 新增 12 GET、两类 options、价格、计划及实绩，无票和错票均 401，禁用 GET 和 POST 各五项 403。临时合成 HOME 和测试进程已回收。
+- 18:25 换版就绪。主管 PID 68672，工具长会话 52989，dotnet 68776 使用 r6/work/platform-world/backend-csharp，pnpm 68778、node 68817 复用 r5/work/platform-world/frontend-javascript。lsof 仅回环 18108 和 5190。健康 200、JS / 200、代理 /api/v1/auth/me 未登录 401。未代登录或查看业务结果，r6 本人手测待反馈。r5 本人反馈不能替代本轮结果。
+- 已运行时勿重复启动。确认本人未使用且无在途后，复核主管、工作目录、启动摘要及监听，再仅停止本任务主管。两端口均已空闲时在仓根执行 `platform-world/backend-python/.venv/bin/python -IB .local/ARCH-BE-025/r6/run.py --read-only`，前台保持终端。该入口重新核元数据，使用原专属配置，无需输入密码。本人用新浏览器上下文访问 http://127.0.0.1:5190 。回退仅在两端口已空闲时用 r5/start.py --read-only（完整命令见下文）。不注册自动重启。仍有 3307 通配、TLS 不核证书和本库广权风险。
+- fresh Verification 仅用副本代码、合成测试及脱敏证据。可从独立测试目录按锁还原，执行上述 LocalBusinessTests 和仓根项目 Python -IB .local/ARCH-BE-025/r6/verify.py（无参数仅合成），不得加 --private，不执行 check.py、run.py 或真实启动器，不读取私有配置、不连接服务或数据库。028 保持暂停。待本人页面确认和正式整合，不据此授予终验。
+- 已回收 r5 旧进程及本次无库替身。保留 r6/work、启动辅助、清单及 tmp 供当前服务与交接，r5/work、r5/nuget、r5/tmp、辅助与前像供 JS、还原和回退，专属 HOME 保留供本人使用。通知由协调者管理。待 028 解冻、正式整合、终验且本人确认不再依赖后定向回收。
+
+# r5 B 开发记录
+
+2026-12-23 上海时间。已核 [批准稿](spec.md) SHA-256 b69efb3bbf6cd19c02f7a2a0c30a85ddb6a194370dc335786d9b3b181d36cb27。Owner 批准 025 r5 B，确认上述条件，直接用 .env 里的账号。HEAD fb5498572c03d76dfaa472e4ac24d1aa53d76b6e。仅本文件及 .local/ARCH-BE-025/r5/，预留 5190 和 18108，本人配置仅在全部前置通过后定向写入批准的独立 HOME。028 QA1 F01–04 返工并行，未改正式源码。
+
+- 旧等待。shasum -a256 匹配下文 r3 摘要。沙箱 ps 拒绝，提权 ps、lsof、pgrep 复核同属主、精确绝对路径、终端、waiting_confirmation、无子进程和网络连接。首次路径检查退出 1 未发信号。精确匹配后仅对该进程 kill -INT，17:01:41 cancelled，复核退出，检查命令 0。未输入或重放。lsof 仅见 3307 通配监听，5190、18108、5191、8000 未监听。
+- git status --short、git ls-files、shasum -a256 留存 status、files、base.sha，公开前像 base 与 work，初始 362 文件复核一致。r3/c11 的 check.py、once、status.json 在记录后清退。两轮 notifier 由协调者管理。
+- 仓根 platform-world/backend-python/.venv/bin/python -IBS .local/ARCH-BE-025/r5/pre.py --metadata。容器客户端显式 socket 参数失败三次 1（脱敏定位 2047），改用 r3 的 localhost UNIX 客户端 0。定向核目标配置及来源、容器标签、双栈映射、版本、非零 UUID、严格模式、上海秒差、TLS 能力、认证两表及四唯一键、无认证触发器。单一同名主体，无全局实权、动态授权、角色边、默认或强制角色、代理、表列或例程单独授权。partial_revokes 关闭，唯一库授权按转义字面匹配，无转授权，有 SELECT、INSERT、UPDATE、DELETE 及 CREATE、ALTER、DROP、INDEX。只读事务已回滚。仅 B 初筛，未取应用密码、未核应用连接、未启动或写库。
+
+## r5 B 隔离副本和连接预检
+
+- r3 通知结束由协调者核对并定向回收，已无 r3 目录。收到 028 r6 正式整合通知后刷新基底（初期 22 件摘要已改变，另纳入新件和公开 JSON、MJS）。git ls-files -co --exclude-standard 按公开源码筛选，tar 定向复制，445 件 base.sha 清单 SHA256 d87c9c4246d66dce02299fbd4533f58f03ed8d7cea5835ecfe6040bf6b5995c6。shasum -a256 -c 核 base、正式源均一致。保留 status 与 base 前像。工作副本 work/platform-world/backend-csharp 的 Configuration/{TaskModules,SharedDevStartup}.cs、Program.cs、Infrastructure/Persistence/SharedDatabase.cs、Common/Errors/LocalBusinessBoundary.cs、tests/AIIS.Backend.Tests/Configuration/LocalBusinessTests.cs 已实现本机模式及合成测试，未改 JS 源码。
+- 项目 Python -IB pre.py --schema 两轮 0，模型从公开 database/base.py 及模型包加载，禁 settings。比对 57 表元数据与 SQLAlchemy，类型别名、字符集、精度、列、声明排序规则、索引、唯一性、CHECK 与 FK 数量。InnoDB，存在附加普通索引。maintenance_logs、stop_records.updated_at 实库比模型更严为 NOT NULL，RecordService.Write 显式填值，未验证写入。仅三项触发器与 a1c307f8d2e4 的时点、动作和正文匹配，仅采集历史写及同库事件，不开放该路径。无视图、例程、事件、匿名主体。认证撤销写上海到期与创建秒，Python 按到期界限显式清理，未运行清理或查历史。账号本库 CRUD 与锁读授权齐备，未试写。
+- SDK 10.0.403。副本 dotnet restore tests/AIIS.Backend.Tests --locked-mode --configfile NuGet.Config -p:NuGetAudit=false 首次 NU1301，提权指定 --packages 本任务 nuget 后官方源重试成功。dotnet build tests/AIIS.Backend.Tests --no-restore -c Release 成功 0 警告 0 错误，API DLL SHA256 6891bb79509fe161435d17d00259dc8a407bf3889b2705080233bdc3a64af3bf。JS 离线安装缺包，首次联网审批超时，重试 pnpm install --frozen-lockfile 0。VSTest 沙箱 socket 拒绝，提权 dotnet test tests/AIIS.Backend.Tests --no-build -c Release --filter FullyQualifiedName~LocalBusinessTests 0，2/2。项目 Python -IB setup.py --synthetic 0，仅合成无库 18108，health 200，me/计划/实绩 401，退出、计划写、集成、采集、维护与控制拒绝 403，已停并删除合成 secrets。
+- 项目 Python -IB activate.py --verify-and-fill。首次端口探查 OSError 1，调整复用已关闭连接后复核无监听。正式驱动独立 probe 使用同一 Release SharedDatabase、MySql.Data，回环 TCP 通过 SSL、目标、UUID、账号与完整匹配 host、CURRENT_ROLE、SHOW GRANTS、严格模式、上海 +08:00/28800、只读事务与认证 schema 核验，已回滚。首次写后比对因 .NET UTF-8 BOM 解析失败 1，已撤回文件，合成复现后按 utf-8-sig 修正，重跑 0，定向内存管道 dotnet user-secrets set --id aiis-ics-arch-backend-dotnet-dev，专属 HOME ~/.local/share/aiis/ARCH-BE-025-r5/ 下目录 0700、文件 0600，凭据只在 User Secrets 保留。TLS Required 不核服务器证书，3307 通配，数据库账号持有本库广权。
+- Python action 权限、JS 两角色页面数组均存在，排班两侧采用，采集已采用但匿名查询、租约和接入禁止，ControlAgent、SchemaMaintenance 禁用。观测目录元数据为本人私有外部文件；profile.py 允许 producers 携带机器令牌摘要，未确认无秘密及同目标，未读取内容；观测、能源及相应角色权限保持关闭。开放 User、Service 健康、用户管理、项目、字典、任务字段、计划、实绩、排班、质量、维保的授权查询，默认仅允许登录 POST。未做本人页面或真实业务验证。
+
+## r5 B 本人使用记录
+
+- 仓根 `platform-world/backend-python/.venv/bin/python -IB .local/ARCH-BE-025/r5/start.py --read-only`，主管 44789、dotnet 44790、pnpm 44791、node 44829，由本次会话前台托管，仍运行。lsof 核对目录与 127.0.0.1:18108、127.0.0.1:5190 监听。/health 200、JS / 200、代理 /api/v1/auth/me 未登录 401 在 API 路由记录对应，无 8000 回落。仅在两个端口空闲且原实例已停时按上面命令免密码重启。用户使用中不替换，不注册自动启动。
+- 2026-12-23 上海时间 Owner 反馈「登录和本人信息正常，计划及实绩列表正常」。本人使用的是 025 独立副本，未授予终验。授权日志归类仅按匹配模板与状态，本轮最初观察到 /api/v1/auth/login 200 一次、task-field-configs 200 十二次、plans 200 一次、performances 200 三次。本人信息按本人反馈，未另见登录后 me。其他模块未见进入日志中间件，前置拒绝无法从此日志统计，不推断有无业务数据或登录角色。JS 的 401 清本地票并跳登录，未发现自动退出或刷新，菜单退出即使 403 也清本地会话，不能证明撤销。建议使用后关闭独立上下文。
+- 副本追加 scripts/local_business.py、双语 README、CODE_INDEX。脚本裸调用显示帮助 0。项目 Python -IB test_script.py 核新增链接、语法、合成私有写入和拒绝重用。初次 .NET 新 HOME 缺临时路径导致 NuGet-Migrations 失败，指定私有 TMPDIR 后通过。本人未开启 daily，未验证真实写入。禁止 Agent 代操作。
+- 当前候选差异及摘要保留 candidate.patch、candidate.sha、base.sha、status、base 与 work。待 028 解冻逐项比对合并，再核正式构建和运行版本。CLI、probe、无库合成测试只作本次 DEV 验证。清退合成目录、驱动编译副本及生成器，保留最小源码与锁定依赖用于整合。主管仍使用 work、tmp、start.py、setup.py，保留至本人同意停用或替换。本人专用配置未经确认不删除。未改正式源码、真实数据、授权、TS、Python、Docker 或现场。
 
 # r3 C1.1 恢复记录
 

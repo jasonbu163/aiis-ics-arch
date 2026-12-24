@@ -1,9 +1,9 @@
 Task ID: ARCH-BE-028
-Revision: r5
+Revision: r6
 Status: qa_failed
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: QA1 退回 Development 修复 F01–F04，重新交接后另启 fresh-context QA，未终验
+Handoff: r6 QA2 已证 PW145、146 差异，17:24 Owner 主动暂停，失败项待 Development，禁止自动续跑，未终验
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -140,3 +140,41 @@ for line in ref.read_text().splitlines():
 - 16:14:30–16:29:37，原时钟与 900 秒 TTL。两端各自登录成功，初始及第 855.27 秒 GET /auth/me 均 200，第 906.25 秒旧票均 401。上海时区 JS → C# Chrome 实测第 906.66 秒再次进入 /plan/list 仅见 /auth/me 401，回 /login，token、userInfo 均清除。独立进程退出 0。无缩短、改钟或复用 DEV 票据。该检查仅证明本候选的到期与页面处置。
 - 16:30，QA 进程和浏览器已退出。复核 3 个合成用户、撤销表 0 行。新连接核 web/py/fixture 仅各 3/3/2 条授权含 USAGE，无增量残留。四个 QA 账号均锁定，迁移 definer 保留。docker stop 按预登记完整 ID 退出 0，inspect 为 exited，五端口无监听。已销毁本轮登录材料、签名资料、临时测试 User Secrets、消费者授权、私有 profile 和五份数据库凭据。复查 private 无文件，隔离根无 secrets.json。C# 落盘 760 行 JSONL 可解析，未检出本轮登录口令和数据库凭据。再次比对正式树 187、1235、13 项摘要仍同，spec、tasks 未由本角色修改。
 - 正式树有交接候选，QA 失败，目标环境未采用。无已回收业务资源。保留 .local/ARCH-BE-028/qa/ 的独立副本、缓存、输出及脱敏核验记录，停止的 be028-qa、be028-qa-data 和 be028-qa-net 仅供返工追溯。下一轮 fresh Verification 按 §5 先核完整旧 ID、挂载、网络、端口、占用及证据保留，必要时仅重置本单 QA 专属容器、卷与网络并重新建空环境。不得直接复用旧数据库、账号、卷中样本或已销毁的挂载凭据。保留的文件可在 QA 私有目录内按轮隔离，最终由协调者在统一终验后复核 ID 和无依赖再定向清退。DEV 已停资源及其他任务资源未操作。
+
+## QA2 · ARCH-BE-028 r6 · 2026-12-23 上海时间
+
+### 正式树冻结与资源预登记
+
+- 17:08，fresh Verification 收到 r6 developer_handoff。git rev-parse HEAD 为 fb5498572c03d76dfaa472e4ac24d1aa53d76b6e。spec、tasks 和改写头部前三项前的 QA1 checklist 的 SHA-256 分别为 8ab91b44f6569318d7cdad86bcd57a2e2b03827fd84bca8dcbf22bf33fbdf8cb、0ddd78a3544d61d69d2a2c7e62eaaaeb8e0cccc2c10ce69acf2c12017a82c901、bec2fd78b2d57354bf3a2b91626f83f5f79b6e1e2812105be04560cd41021107。末版 final-ref.sha256 摘要 08b640ce1a1b14a78566f0e004deb48a2e7da534dd37df7c7caebeb256391189。正式树按清单重算 1434 件零差异，git diff --check -- platform-world/backend-csharp platform-world/backend-python 退出 0。
+- macOS arm64，QA2 仅用 .local/ARCH-BE-028/qa/r6/ 和同角色上轮锁定依赖缓存。lsof 五端口无监听。docker inspect 首次沙箱拒绝，获准只读检查退出 0。desktop-linux，旧 e83454304870b3a9852c797e02737127ac858c0df48a920f78c734fb4b3ec6f3 exited，仅此容器引用 be028-qa-data 和 be028-qa-net，专属卷标签 ARCH-BE-028-qa，挂载 /var/lib/mysql，仅另有旧 QA 管理员只读文件挂载。QA1 五件脱敏失败探针摘要与本文件一致，合成卷无剩余证据依赖。按 §5 仅重置旧 QA 容器与合成卷，同名新建，保留网络 93a40d0e80965bda5398675965c8283bc62aa2a5fa814941d355f8fa129823d1，网关 172.26.0.1，镜像 mysql:8.4.6 sha256:869218921e61d6c3c89820955d63cca42971f0e3e6c1e2792247bbd944ebc6e9。新轮仅回环 be028-qa 3330、Python 18029、C# 18129、JS 5230、TS 5231，FullApiVerification 与 be028_qa，新限定来源账号 migrate、fixture、py、web。新空库仅按上文 QA1 同范围和五段原链至 e4122104c101，第二、四段逐步最小临时授权、立即撤权。禁止旧服务和 DEV 环境接入。
+- 17:11，新卷与专用容器创建成功。初始容器 b54724edf051e470ae2b2bea096d0e3aba21b68c665b22d6300c0d16a5710a9a 经确认仅系统库且 log_bin=1、log_bin_trust_function_creators=0，在任何迁移前保留空卷、定向停掉和重建容器，使用原轮 --skip-log-bin --skip-name-resolve --default-time-zone=+08:00，避免触发器要求超出授权。新 ID c1f7031e7868c22d18c699d630ba34b94a955de7481fb3dae7fda657d72e97ac，VM PID 63587，空实例 UUID a46db92e-feb0-11f1-a10c-0acb475d214c，网络与挂载核同上，密钥只读挂载 r6/private/root。Python 3.13.3 的 uv sync --frozen --no-install-project 离线、alembic heads 和 40 份迁移逐件摘要核同上轮。SDK 10.0.403 三项目 dotnet restore --locked-mode --configfile NuGet.Config -p:NuGetAudit=false、build -c Release --no-restore、API publish -c Release --no-restore 均 0。dotnet test tests/AIIS.Backend.Tests -c Release --no-build --no-restore --filter 'TestCategory!=MySQL' 初次沙箱 VSTest bind 退出 1，获准重试 228/228 通过。pnpm 11.11.0 install --offline --frozen-lockfile --trust-lockfile --ignore-scripts 与 pnpm --config.verify-deps-before-run=false build 两版均 0，含 TS vue-tsc --noEmit。构建仅 chunk 提示。
+- 17:12，docker exec 专属管理员核 8.4.6、+08:00、STRICT_TRANS_TABLES、partial_revokes=0 和无其他连接，回环转发 PID 2161。握手 1130 证实 172.26.0.1。迁移专户仅该来源、TLS、USAGE 和精确单库授权。QA 私有 Python migration.py 1 五段 command.upgrade 退出 0，实际 0、63、64、78、77、77 表。两段临时 SELECT、SHOW VIEW、TRIGGER、EVENT 均 finally 撤回、触发器与事件前后一致、新连接无全局残留，迁移身份锁定。76 模型和 77 实表仅多 alembic_version，列双向一致，compare_metadata 66 组，沿用前轮关注的 updated_at 可空性复核。对齐原链，未补表。
+- PW229、232、234 初始应用权限仅 users 和 token_blacklist SELECT，PW233 无写权。夹具只限 users SELECT 与新增三个合成角色所需的临时 INSERT，随即撤销。预登记 §12 最小权限验证与 QA1 F01–F04 复测。本阶段仅缺权故障、拒绝和独立票据观察，不开放业务写入。
+- 17:14–17:16，身份三账户授权符合预登记，plan_main 各拒 1142。uvicorn main.app 44549、dotnet AIIS.Backend.Api.dll 44687、JS Vite 44697 分别核唯一回环监听和 cwd。17:15:30 两端独立登录及 me 200，900 秒实际到期观察已开始。初次 Chrome 使用 22 字符合成口令触发 UI 的最大 20 字符约束，未发出登录请求。为不改变已签发票据和原身份，夹具临时仅 users INSERT 三个不同的 UI 合成身份，随后撤权。同一观察窗口内单独核浏览器到期。
+- 17:16–17:19，新增三名 UI 合成用户后撤回夹具 INSERT，Chrome JS → C# 新登录 200，当前计划页因最小授权 503，非功能通过。独立两端 240/54/51、180 带 security，分别无票与无效票 358 对 401、PW020 两对 422。F04 原 19 对缺权限同 500、PW010 同 422，F02 24 对已核。下一步预登记临时 SELECT。PW161–164 与 PW215–222 仅 projects、project_tasks、project_milestones、sys_dicts、sys_dict_items；PW175、176 仅 quality_spc_measurements；PW063–064、096–100、110–114、121–124、188–189、201 仅 energy_price_items、energy_price_hour_meta、energy_price_item_hours、fault_logs、maintenance_logs、stop_records、maintenance_field_definitions、scheduling_main、scheduling_assignments、scheduling_teams、scheduling_fields。仅 PW164、217 正向各自临时 INSERT 对应 projects 或 sys_dicts，夹具仅 SELECT 同两表核账。异常立即停该链，finally 撤权后新连接复核。
+- 17:20–17:22，F01 88 对相同，F04 补权后 15 对 200、4 对 404，PW010 双 422。空表、有行各 91 对分页，详后。独立 Python 8/8；Swagger 并发 24 次文档、6 次取消，Chrome 54 组 240 项并实执 /health 200。下一段 PW019–021 仅两端 control_agent_gate_tokens SIU，夹具 SI 仅为临界测试与核账，禁止任何控制指令。PW209–211 仅在核实所有表齐和无 DDL 时为两端临时增加其余模型表每表一个非敏感列的 SELECT 可见性，禁补建，前后核表、撤权。S/I/U 为 SELECT/INSERT/UPDATE。
+
+### QA2 结论及暂停
+
+**qa_failed**。已证实下列接口差异，未满足 §3.2 和 §11.2。Human Owner 要求「停一下吧。说说都做了什么？跑了多长时间。」17:24:16 主动暂停，实际 QA 约 16 分钟。仅安全收尾至 17:25:30。未交终验，后续由协调者向 Owner 汇报，待恢复指示后将实现问题交 Development。QA1 r5 失败原文及 r6 各轮证据保留，不因暂停作通过推断。
+
+**QA2-F01 · PW145 与 PW146 缺参数和未配置的错误次序**。两端均无观测 profile，匿名 GET，路径相对 /api/v1。integration/observations/latest 与 integration/observations/latest/by-taskno/QA-TEST 分别无查询、仅 sourceKey=missing、仅 target=latest、sourceKey=missing&target=other，8 对均 Python 422 equipment_observation.invalid_request，C# 503 equipment_observation.not_ready。正对照 sourceKey=missing&target=latest 双 503。Python app/equipment_observation/api/routes.py:218 在 get_profile 前执行 Query 和 Literal 校验，C# app/Observation/Endpoints.cs:108 跳过 op ≥ 144 的通用校验，Service.cs:102 先加载 profile，Sources.cs 的 Public 才取必填参数。私有 obsfail.py 经 QA2 解释器与独立客户端复现，退出 0 代表成功取证。需对照参数错误与依赖故障先后顺序，禁将全部故障转 422。未发送设备请求。
+
+**待核对**。PW009 history/{id} 的 0、abc、−1、9223372036854775808 为 Python 404、C# 503，1?fullSample=invalid 为 422/503，合法 1 双 503。PW014、015 坏 JSON 左花括号为 503/422。Python 默认 PLC 关闭，C# 本轮显式 Adopted 开启且无业务表读取权限，配置并非同等条件。需分别在同开、同关及必要权限对照下确认，不能把五条初筛差异都算成已证缺陷。
+
+### QA2 独立全量枚举与专项
+
+- 下列 QA 脚本位于 .local/ARCH-BE-028/qa/r6/，由独立锁定副本 src/platform-world/backend-python/.venv/bin/python 执行，服务启动前 source env，私有 services.py 管理 PID，check.py 以 lsof 核回环及 cwd。管理脚本用原生 Docker 上下文、容器内专属 socket。旧资源与密钥已停止或销毁，禁止直接重启脚本。复用时须先根据 §5 新轮环境重建自有元组、材料与样本。仅对已批准 r6 交接给出此记录。
+- api.py、schema.py、隔离 unittest、node tests/scripts/be028-openapi.cjs qa 44687、node docs.cjs 均 0。022 整文与 240 行摘要核同 §2，Python 实挂 240、隐藏 41，C# 启动 281。双 OpenAPI 方法、路径、首 Tag、operationId 与 022 逐一相同，189 常规、20 组 51 Integration。递归解引用，映射 security 名称、空值默认省略、类型序及单值枚举后逐操作无差异。PW161 skip、limit 及 PW215 page_size 最小值 0，page 无固定下限，422 存在。双端 HTTP 触达 240 个入口，含 180 项两类无票与 60 项公开探针。无权限、无效与坏请求不计为完整业务验证。
+- F01、F04。dphase.py 的 88 对词法、格式、重复及关联路径对照为 51 对 200、35 对 422、一对 404、一对 500，投影一致。PW063–064、096–100、110–114、121–124、188–189、201 最小权限均双 500，授权后 15 对 200、4 对 404。PW010 缺必填双 422。F03 inputs.py 退出 0，333 对含 98 个坏 JSON 入口及多错、类型、日期、位置投影，331 对双 422，2 对采集差异如上。未输出敏感输入。
+- F02 paging.py。denied 24 对，operator 6 对 403，匿名、无效各 6 对 401，admin 负分页 3 对 422、合法但缺权 3 对 500。empty、populated 各 91 对，含 PW220 及隐藏别名、整数表示、混合错、重复和极宽数，各 42 对 422、41 对 200、8 对超宽合法数造成 500。逐请求以 performance_schema 聚合的 projects、sys_dicts SELECT 和 COUNT 计数，digest_lost=0。401/403/422 增量均为零，三目标成功查询均见正增量，字典成功查询含 COUNT。两端分页投影含错误顺序、原值、总数、实际页码及结果长度。未做退出后旧票复测。
+- 首次 dphase.py 退出 1。QA 断言误要求 PW216 无子项的父对象有时间，两端实现该处只列子项时间。Python 样本 QA2bdeb0888fe 已按键核实项目及字典各一，PW216 双向只读复核为空子项，并从 PW215 确认带时区。dverify.py resume QA2bdeb0888fe 仅续尚未提交的独立 C# 样本 QA2ba12cf963a，退出 0。各写入均对端读取，PW164 两个 UTC 输入 05:20:05、07:20:05 分别入库 13:20:05、15:20:05。无重发。
+- gate.py 退出 0。上海宿主双端各签默认 2、12、1 小时，HTTP Z 与 DATETIME(0) 逐秒相同，UTC 与上海差 8 小时。分别双向及本端自测，1 小时样本各累计使用 4 次，核 300 秒决定、无票、错票、错对象、错域。两条临界夹具在两端到期前允许，到期后均拒，使用次数各为 2。未执行真实控制。
+- 仅复核历史。stage0e、stage1、stage2 按 SHA256 与 output.sha256 逐件核验 222/78、192/77、187/77，先删 30 改 8，再删 5 改 6，均无新增。未重演旧快照。QA 新 publish 77 件，AIIS 程序集 UTF-8/UTF-16LE 检索旧上下文、认证表和 AuthHost、MemoryStores、plans.coil_no 未发现残留。未完成旧命令及全启动负例。
+
+### 独立抽查、未覆盖与资源收尾
+
+- 独立浏览器仅 Swagger 和 JS → C# 登录及初始落点。17:15:30 两端各自登录、me 200，17:16:30 合成 UI 登录到 /plan/list，只有身份表权限时计划、字段请求均 503。17:24 Owner 指示中止两个等待进程，未到 900 秒，未证实过期与页面处置。未复跑。JS 全页面业务主线、角色开关、语言、时区、TS → C#、JS → Python 及按需 TS → Python 均未完成。
+- 未完成 240 项全部适用正反例与 51 项 Integration 正例、别名退役实测与前端反向差集、完整权限与会话、B 全矩阵、各模块共库双向 SQL、锁并发及故障回滚。§8 完整 17 项及双宿主、§9 UTC 宿主和确定等值补证、§10 PW041 真实缺权回滚、PW209–211 特权 HTTP 与替身复核、全部历史退出及链接审计均保留待验。maintenance.py 仅准备，暂停前未运行，未授其权限。无真实补表、现场、目标接入、切换、打包发布或部署。正式树候选已整合，QA2 失败并暂停，未采用。
+- 停止脚本、浏览器与本轮服务。首轮 SIGTERM 后 Node 计时器未退出，复核 PID 47225、命令、cwd 后定向结束。五端口 lsof 无监听。收尾只读核项目 2、字典 2、用户 6、门禁 8、撤销 0，查询当刻 innodb_trx 总数 1，未据此断言零事务。无在途业务提交，三端增量授权已撤，py/web/fixture/migrate 含 USAGE 为 3/3/2/2 行，四账号已锁，应用、夹具、迁移连接 0。docker stop c1f7031e7868c22d18c699d630ba34b94a955de7481fb3dae7fda657d72e97ac 后 inspect 确认 exited，私有凭据 14 件、运行和测试 User Secrets 已销毁，r6/private 与 secrets.json 均 0。
+- 上轮已停专属容器、旧合成卷及本轮初始空容器按 §5 重置。保留 .local/ARCH-BE-028/qa/（含 r6/ 取证与复验入口）、已停 be028-qa、be028-qa-data、be028-qa-net，只作暂停追溯和后续获准复核，终验后确认无依赖再由协调者定向清退，DEV 与其他任务资源未操作。

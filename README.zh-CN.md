@@ -92,7 +92,7 @@ Python + TS 参见[本地开发 5191 / 8000](platform-world/deployment/README.zh
 
 Python + TS 按环境选择[源码生产部署](platform-world/deployment/python-typescript/README.zh-CN.md#生产部署)、[独立交付](platform-world/deployment/standalone/python-typescript/README.zh-CN.md)和[运行排障](platform-world/docs/python-typescript-operations.zh-CN.md)。Python + JS 保留[单机部署](platform-world/deployment/README.zh-CN.md#单机部署)入口。具体版本须在目标主机核验。
 
-[C# 后端](platform-world/backend-csharp/README.zh-CN.md)区分共享开发、本机原生只读和包外配置入口，缺表时不执行 DDL。隔离候选登记了 54 组、240 项公开操作，其中 51 项 Integration。BE-028 r6 QA2 发现 PW145、PW146 缺参和配置缺失时错误返回顺序不同，全量一致性未通过。
+[C# 后端](platform-world/backend-csharp/README.zh-CN.md)区分共享开发、本机原生只读和包外配置入口，缺表时不执行 DDL。隔离候选登记了 54 组、240 项公开操作，其中 51 项 Integration。[BE-028 r6 QA2](platform-world/plans/ARCH-BE-028-csharp-full-api-parity/checklist.md) 发现 PW145、PW146 缺参和配置缺失时错误返回顺序不同，全量一致性未通过。
 
 ## Automation World
 

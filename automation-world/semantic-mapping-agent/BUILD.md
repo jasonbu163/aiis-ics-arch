@@ -1,16 +1,17 @@
 # SMA test packages for three platforms
 
-[中文](BUILD.zh-CN.md) · [Application guide](README.md)
+[中文](BUILD.zh-CN.md) · [Application guide](README.md) · [Manual workflow](../../.github/workflows/sma-manual-build.yml)
 
 ## A · Local checks
 
-The standalone pilot workflow stays local. Use [Unified packaging](../../.github/workflows/unified-packaging.yml) for hosted trials. Section B describes the earlier proposal. Use `pnpm tauri dev` for development. Run the synthetic checks from the repository root with Node 22.19.0.
+Only workflow implementation and synthetic checks are approved. No hosted run, real package or stage B/C test has taken place. Keep using `pnpm tauri dev` for development. Run these offline checks from the repository root with existing Node 22.19.0 and Ruby.
 
 ```sh
+ruby -ryaml -e 'p YAML.load_file(ARGV[0]).keys' .github/workflows/sma-manual-build.yml
 node --test .github/scripts/sma-artifacts.test.mjs
 ```
 
-All synthetic checks should pass. Tests create fictional samples in `.local/ARCH-REL-003/test-*` and remove them on exit.
+Expect keys including on, permissions and jobs, and all synthetic tests to pass. Tests create fictional bytes in private `.local/ARCH-REL-003/test-*` directories and remove them on exit. Inspect failed cases and only remove confirmed test leftovers after interruption. Parsing YAML cannot establish hosted behavior.
 
 ## B · Hosted trial requires separate approval
 

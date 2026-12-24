@@ -1,9 +1,96 @@
 Task ID: ARCH-PW-006
-Revision: r2
-Status: draft
+Revision: r3
+Status: owner_approved
 Owner Role: PM
 Allowed Writers: PM, Human Owner
-Handoff: 待 Human Owner 审阅 r2 A+B，尚未授权实施
+Handoff: 2026-12-23 Human Owner 已批准 r3 C，交 Development 依第 5 节实施，交接后独立验证。D 与现场另批
+Workflow Mode: STD
+Execution Mode: agent_team_same_session
+Task Namespace: aiis-ics-arch
+Classification: root
+Capability: Windows 统一运维入口接入 C# + JS 和 C# + TS
+Owner: Platform World
+Acceptance Chain Reference: PM → Human Owner 范围批准 → Development → fresh-context Verification → Human Owner 最终验收
+Related Task: ARCH-BE-021 r3 A+B, ARCH-BE-020 r5, ARCH-BE-017 r2 A
+
+# PW-006 r3 · C# 统一部署接入方案（C 已批准）
+
+**建议沿用一个入口和五项操作，先接 C# + JS，再以同一镜像验证 C# + TS。** 两组分别安装、验收。仅新增已选 C# 容器组合的运维能力。保留现有 Python 默认值、已安装站点、原生启动和 Windows 独立交付包。
+
+2026-12-23（上海），Human Owner 经项目总控确认验收 BE-020 r5 和 PW-006 r2 A+B，要求保留原生环境与配置、保护 3307，先审 C 规格。[r2 开发](tasks.md)与[独立验收记录](checklist.md)继续归原角色维护。下方原样保留 r2，原审批仅覆盖 A+B。初稿阶段仅获准拟稿。后续 C 批准见第 5 节。
+
+## 1. 操作人看到的变化
+
+以下为拟交付命令。当前 [pw.ps1](../../deployment/windows/pw.ps1) 仍拒绝 csharp。首次在已核准版本的 `platform-world/deployment/windows` 目录二选一。一个安装根只能选择一组，以下安装命令不能在同一根连续执行。
+
+```powershell
+.\pw.ps1 install -Backend csharp -Frontend js
+.\pw.ps1 install -Backend csharp -Frontend ts
+```
+
+省略 Backend 仍选 python，省略 Frontend 仍选 ts。安装确认页显示组合、访问模式、版本、新库及授权范围。后续沿用 `.\pw.ps1 start`、`stop`、`update`、`backup`，仅 install 可选型。显示实际 Web 回环地址、就绪结果和未启用能力。无参数和帮助无副作用。拒绝就地换端、占用现有站点、未识别旧状态和不匹配的恢复包。研发机 Mac 仅用专属演练路径，Windows 用户目录、ACL、DPAPI 和系统重启留 D 实测。
+
+## 2. 复用和交付边界
+
+[BE-021 r3 A+B](../ARCH-BE-021-csharp-docker-delivery/checklist.md) 已终验 Linux arm64 隔离交付，临时镜像已清退。复用其正式源码、生产镜像合同、[部署说明](../../deployment/csharp-javascript/README.zh-CN.md)和配置，按同一审核版本从本地核验材料取得或隔离构建镜像，记录来源、平台、摘要。C# 后端会话继续拥有镜像和运行时。C 不复制维护第二份后端、Dockerfile 或生产代理。BE-021 的 JS 证据不代替 TS 联调。BE-020 r5 的[原生只读入口](../ARCH-BE-020-csharp-dotenv-startup/checklist.md)及 BE-017 Windows 独立包保持原状。禁止读取原生选择文件、User Secrets、现用私密配置，禁止探测或占用 3307、5190、18108 及其他开发端口和已有实例。
+
+| 交付面 | 复用和必须补齐的差异 |
+| --- | --- |
+| 入口与状态 | [operations.mjs](../../deployment/windows/operations.mjs) 当前固定 python，PowerShell 也未向 Node 传后端。显式传 install 选型，后续以持久状态分派。复用锁、原子状态、版本及资源身份验证，原 r2 Python 状态直接可读。记录应用镜像与 Python 维护镜像各自摘要、前端种类和 dist、代理与配置版本、库 UUID、模式和资源归属。秘密与状态分离。 |
+| 构建与代理 | [build.mjs](../../deployment/windows/build.mjs) 选对应锁文件、模块及权限检查和生产构建，TS 含类型检查。隔离本机选择器、代理、Mock、演示、密钥和开发变量。两版同源 /api/v1。按 [BE-021 prod](../../deployment/csharp-javascript/docker-compose.prod.yml) 的 backend/web 服务、[nginx.conf](../../deployment/csharp-javascript/nginx.conf) 和健康检查装配，受控覆盖仅绑定专属回环 Web 端口，替换默认 18082，禁止叠加发布。仅 backend 联数据库私网。生产不公开文档、就绪、DB 和后端端口。禁止代理重试或回落 Python。 |
+| 检查与运行 | [application.mjs](../../deployment/windows/application.mjs) 的 Python 容器内探针不能用于 .NET。通过原有容器 /ready、Web /api/v1/health → backend:18108/health、页面版本与真实认证读回核实就绪。启停保持幂等，先停入口排空再停应用和库。单独限制 .NET 环境覆盖。检查 JSONL、上海时间、轮转和脱敏。 |
+| 维护与恢复 | 复用 [database.mjs](../../deployment/windows/database.mjs)、[backup.mjs](../../deployment/windows/backup.mjs) 的授权、备份和收权流程。[recover.mjs](../../deployment/windows/recover.mjs) 当前以应用镜像运行 Python，须按组合区别维护镜像、数据验证及实际 C# 复验。恢复演练按手册执行，不增加第六个常用命令。 |
+
+**拟写入范围**仅 `platform-world/deployment/windows/` 内现有入口、上述辅助代码、common.mjs、必要的 C# 适配文件与覆盖模板、测试、无秘密样例及双语 README。仅同步 `platform-world/deployment/README{,.zh-CN}.md` 相关入口和根 CODE_INDEX.md 的结构索引。Development 和 Verification 分别在原 tasks.md、checklist.md 追加 r3 记录，保留 r2 历史。主协调会话负责 PW 双语 PLAN 和任务目录。两端业务、现有生产 Compose、原生入口、数据库迁移、前端源码、其他任务及发布文件均不改。发现接口缺口交对应后端会话，实质范围改变先回 PM。
+
+## 3. 配置、权限与共库
+
+1. 仅向全新独占实例安装。复用 r2 R3 的 MySQL 8.4.6 身份、空库、停写、授权、触发器及收权检查。唯一建表路径为一次性 Python 生产维护镜像执行 Alembic 的 `--maintenance schema`。用独立临时身份仅对 users 授 SELECT/INSERT，执行 `--maintenance bootstrap-users` 初始化合成管理员，禁重置。每个窗口成败均须核验零会话、撤权和拒登，触发器 DEFINER 仅保留必要权限。中断留证、隔离，未收权禁止上线。C# 只映射，禁 EF 迁移、补表或另设常驻库。维护结束后无 Python 业务进程。
+2. 按 [runtime.example.json](../../deployment/csharp-javascript/runtime.example.json) 生成独立受限配置。生产 `AIIS_RUNTIME_CONFIG=/run/pw/runtime.json`，核对实例 UUID、库、来源限定账号、证书 DNS、VerifyFull 与 ca.pem。新库需独立可信 CA 和匹配服务名的证书，私钥不进应用卷。两枚独立随机密钥各至少 32 字节。核实镜像 app UID，专属 Linux 私有卷只读、日志卷可写，目录 0700、私有文件 0400。拒绝混源、越界和错误属主，禁止复用 Python 的 root 私有卷或 .env。仅允许 C# 已支持的模块、采用项和私有文件，缺站点资料明示不可用。
+3. 安装确认时默认 ReadOnly，仅目标库 SELECT。仅在首次安装交互中明确选定并确认 Daily，演练通过受限标准输入传入对应选择。显式批准的隔离 Daily 才授单库 SELECT、INSERT、UPDATE、DELETE，使用受限来源和 REQUIRE SSL，拒绝额外权限。Auth actions 默认主管和操作员均为空，页面、动作和数据范围分别验证。按服务实际名单限制写入与退出，ReadOnly 不以退出写入成功作为验收条件。不开放用户维护、机器写入和控制。模式提升不得靠普通 update 隐式完成。
+4. 同环境一个库、一套表、一个在线业务后端。每笔业务仅提交一次，不双写、不换端补写、结果未知先对账。同一演练样本由 C# 提交后 GET 和 SQL 独立核对。Python 只参与已授权维护，未授权另一业务写方向。不得据此声称双向业务兼容或跨端会话互认。
+
+## 4. 更新、备份与回退
+
+沿用 r2 R4–R6 的身份锁、停写、一致性加密备份、独立恢复、候选预检与失败隔离。更新只接受同组合。按实际依赖核表、列、约束、触发器、授权及数据语义，迁移号仅供追溯。需要迁移或无法确认兼容时拒绝切换。保留旧镜像、旧配置卷、代理、dist 和原启停状态。启动候选前停旧端，验证失败仅在无未决提交且仍兼容时恢复旧端并重新登录核对，操作返回失败。否则保持停写，禁旧备份覆盖原库。
+
+备份包括恢复所需 C# 配置、授权及证书重建材料，密钥分开保管。仅向全新独占恢复实例导入，重建受限账号及 DEFINER，按新 UUID、来源和可信证书重新绑定，旧身份误用须失败。核对表行数、触发器、业务键、权限、登录及重启后读回。失败保留原实例和增量，恢复实例不接生产流量。
+
+## 5. 精简验收和审批
+
+复用 r2 和 BE-021 已验收证据，标明对应版本和差异。Development 自检后由 fresh-context Verification 用独立资源复核下列接入点。两组分列证据，未改动的 Python 全业务矩阵、历史迁移故障全集和 BE-021 镜像全层审计不重复跑。遇差异只补相关项。
+
+| 项目 | 最小证据 |
+| --- | --- |
+| C1 共用入口 | 四种选型及默认值、旧 Python 状态读取、帮助、拒绝混用和启动参数污染。共享分支一次回归，锁定正式树与候选文件摘要。 |
+| C2 每组安装 | 各自执行交付脚本五项操作。记录空库身份、迁移收权、镜像、私网、TLS、文件权限。验证实际浏览器首页和深链、缺失资产 404、健康、生产隐藏、管理员登录、计划列表、匿名 401 及角色 403。 |
+| C3 差异样本 | 两组分别核验 ReadOnly 拒写或 Daily 授权。建议 JS 组首次安装显式确认 Daily，单次合成维保日志 POST、GET 和库内核对，退出旧票失效。TS 组验证只读。跨组各选一种错 UUID、错证书拒启，核对无降级。仅声称已测组合及模式。 |
+| C4 每组运维 | 跨窗口启停、备份解密完整性、独立恢复和重启读回、更新成功与候选不健康回退。两组分摊验证损坏包、错误维护镜像和不兼容候选拒绝。确认日志、状态、产物无秘密，逐项记录命令、退出码、差异和遗留风险。 |
+
+**已批准 C 的脚本与两组 Mac 隔离实测，JS 组显式 Daily、TS 组默认 ReadOnly。**D、实际 Windows 运行、现场、旧库接管、在线切换及发布均另批。保留当前原生启动及配置，不访问 GitHub、GHCR、远端仓库或托管构建，不创建或推送 Git refs。仅用可核验的本地依赖和镜像，缺项列阻塞。开发及 QA 复用 r2 第 4 节技能与隔离规则，各自登记 `.local/ARCH-PW-006/<角色>/mac/csharp/<前端>/<轮次>/`，预查网络容量，按组合串行占用，禁止改 Docker 全局配置。交接先停服务，终验且证据持久化后定向清退。
+
+提审时的授权范围如下，实际批准原话附后。
+
+> 批准 ARCH-PW-006 r3 C，实施统一入口 C# + JS 和 C# + TS。授权 Development 和独立 QA 在 Mac 使用任务内便携 pwsh、本地构建及专属 Linux 容器，按规格新建隔离库和恢复实例，限定这些实例 log-bin-trust-function-creators=ON，授权空库迁移窗口临时全局 SELECT、SHOW VIEW、TRIGGER、EVENT 和必要目标库权限、初始化与收权、JS 组 Daily 合成维保写入、TS 组 ReadOnly、备份恢复、受控故障、终验后定向清退。保护原生启动与配置及 3307。D、现场、GitHub 和发布仍暂缓。
+
+### 2026-12-23（上海）· Human Owner 批准 ARCH-PW-006 r3 C
+
+项目总控转达 Human Owner 原话。
+
+> 好的，批准 ARCH-PW-006 r3 C，按规格实施 C# + JS 和 C# + TS 统一部署，授权隔离环境、空库迁移、临时权限、备份恢复及清退，保护现有原生启动环境和3307。帮我同步到相关会话推进，不要过度QA，Windows实机、GitHub和推tag继续暂缓。
+
+仅按上列 r3 C 范围执行。JS 组显式 Daily，TS 组 ReadOnly。Development 交接后由独立 Verification 聚焦 C1–C4。仅限本地隔离资源，保护现有原生进程、配置及 5190、18108、3307，不探测或占用。禁止访问远端、GitHub 与 GHCR，不推 Tag、不发布。Windows 实机 D 与现场继续暂缓。
+
+---
+
+## r2 A+B 原始规格及批准历史（以下保留原文）
+
+Task ID: ARCH-PW-006
+Revision: r2
+Status: owner_approved
+Owner Role: PM
+Allowed Writers: PM, Human Owner
+Handoff: 2026-12-23 Human Owner 已批准 r2 A+B，交 Development 按第 5 节批准边界实施。C、D 和现场另批
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -15,7 +102,7 @@ Related Task: ARCH-PW-005, ARCH-PW-003, ARCH-BE-021, ARCH-BE-028
 
 # Windows 单机部署与运维
 
-**四种组合共用一个 PowerShell 入口。本次只提请审阅 A+B，先交付 Python + TS 和 Python + JS。** C# 两组待后端就绪后另批接入。Windows 实机按组合独立验收，Python 无需等待 C#。
+**四种组合共用一个 PowerShell 入口。本次已批准 A+B，先交付 Python + TS 和 Python + JS。** C# 两组待后端就绪后另批接入。Windows 实机按组合独立验收，Python 无需等待 C#。
 
 ### 首次安装选一行
 
@@ -132,6 +219,16 @@ A 核对四组选型合同。B 按 Python + TS、Python + JS 分列记录。后�
 - r1 为未批准的 Python 两组合草案，曾将 Windows 验收称作 C。已由本版整体替代，未据此实施。
 - r2 将四组合并入同一操作合同，当前只提交 A+B 审阅，尚未取得开发批准。C 专指后续 C# 接入，D 专指各组合 Windows 实机验收。自动升库、跨组合切换、定时备份、外网开放、旧库接管和离线分发均不在本版。
 
-建议批准用语（待本人确认）
+提审时的建议批准用语（下方记录实际决定）
 
 > 批准 ARCH-PW-006 r2 A+B，交付共用入口、双语手册和 Python + TS、Python + JS。授权任务内便携 pwsh、开发与独立 QA 在 Mac 分组合隔离演练、专属空库迁移临时全局 SELECT、SHOW VIEW、TRIGGER、EVENT 及收权、新建专属及恢复实例的 log-bin-trust-function-creators=ON、合成读写与备份恢复、终验后定向清退。C、D 和现场另批。
+
+### 2026-12-23 · Human Owner 批准 r2 A+B
+
+项目总控会话转达 Human Owner 原话节选：
+
+> 批准 ARCH-REL-003 r1 A、ARCH-PW-006 r2 A+B、ARCH-BE-021 r3 A+B、ARCH-BE-017 r2 A，按各自规格授权隔离环境、临时数据库权限及清退，保护现有3307。帮我同步到相关会话并行推进，不要过度QA，暂不操作GitHub、不推tag、不发布。
+
+本任务仅执行上列建议中的 r2 A+B。允许在任务目录使用经校验的便携 pwsh，Development 与独立 Verification 在 Mac 按组合隔离演练。仅专属空库迁移窗口允许上述临时全局权限并须收权，仅新建专属及恢复实例允许上述触发器参数。按规格进行合成读写、备份恢复和终验后定向清退。保护并行成果及其端口、网络、卷和容器，不探测 3307。C、D、现场和真实数据均未批准。执行期间不访问 GitHub（包括远端读取、托管构建），不写 Git、不推送、不创建或推 Tag、不推进发布分支、不发布。更新演练按 R6 采用本地隔离快照。
+
+批准时复核发现 R2 所述 JS 缺口已有部分成果。[JS 生产 Compose](../../deployment/python-javascript/docker-compose.prod.yml) 已支持外置参数和私有卷，[Vite 配置](../../frontend-javascript/vite.config.js) 已有生产 envPrefix，[生产示例](../../frontend-javascript/.env.production.example)、[Windows 手册](../../deployment/windows.md) 和 [初始化助手](../../deployment/init-db.mjs) 已存在。以当前正式树为准，复用并验证，只在第 4 节范围内补缺。保留手动入口，按两组独立记录结果，不以现有文件替代实测。

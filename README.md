@@ -93,7 +93,7 @@ Read [AGENTS.md](AGENTS.md) before making changes. The [root PLAN](PLAN.md) trac
 
 Python + TS has separate instructions for [production from source](platform-world/deployment/python-typescript/README.md#production), [standalone delivery](platform-world/deployment/standalone/python-typescript/README.md) and [operations](platform-world/docs/python-typescript-operations.md). For Python + JS use [single-host deployment](platform-world/deployment/README.md#single-host-deployment). Verify the selected version on its target host.
 
-The [C# backend](platform-world/backend-csharp/README.md) supports shared development, local read-only startup and external deployment configuration. It refuses DDL when tables are missing. The isolated candidate registered 240 public operations in 54 groups, including 51 Integration operations. BE-028 r6 QA2 found different error precedence for missing parameters and absent configuration on PW145 and PW146. Full API parity failed verification.
+The [C# backend](platform-world/backend-csharp/README.md) supports shared development, local read-only startup and external deployment configuration. It refuses DDL when tables are missing. The isolated candidate registered 240 public operations in 54 groups, including 51 Integration operations. [BE-028 r6 QA2](platform-world/plans/ARCH-BE-028-csharp-full-api-parity/checklist.md) found different error precedence for missing parameters and absent configuration on PW145 and PW146. Full API parity failed verification.
 
 ## Automation World
 

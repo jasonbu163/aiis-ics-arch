@@ -1,12 +1,70 @@
 Task ID: ARCH-BE-020
-Revision: r2
+Revision: r5
 Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: 2026-12-22 Human Owner 已终验 ARCH-BE-020 r2，交主协调同步索引并按归属及依赖核实后清退任务临时资源。
+Handoff: 2026-12-23 Human Owner 已终验 ARCH-BE-020 r5，保留原生只读环境和配置。仅余 flags 待 API 终端自然关闭且无依赖后回收。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
+
+# ARCH-BE-020 r5 · Human Owner 最终验收
+
+2026-12-23（Asia/Shanghai），项目总控会话转达 Human Owner 决定，原话节选“验收通过 ARCH-BE-020 r5 和 ARCH-PW-006 r2 A+B，保留现有原生启动环境和配置，清退剩余临时资源，保护3307。”本处仅代录 ARCH-BE-020 r5 为 **owner_accepted**。范围限本机 JS 5190 → C# 18108 → 现有开发库 3307 的原生只读换版。保留下文 QA 结论及限制，未启用日常写入。Windows 实机、GitHub 和推送 tag 继续暂缓。
+
+Verification 以 `shasum -a 256` 核对交接文件，规格及开发记录摘要与下文一致，代录前 checklist.md 为 `0e9e4ce2b1368db5f3498a53cdaba8a32f94e4c91deb1040fe77ed65ea67c34a`。未读私有配置、探测数据库或重跑 QA，无新增临时资源。
+
+**主协调清退回执。** 已核验交接摘要、Debug 和回退 Release 摘要及进程和文件占用，已移除 `.local/ARCH-BE-020/r5/dev/switch.py` 及本次已结束的 notifier 计时文件。仅余同目录 `flags` 由 grep 24083 持有，待 API 终端自然关闭且确认无依赖后回收。保留原生只读服务、配置、观测投影、User Secrets 和旧回退入口。
+
+历史 Handoff: ARCH-BE-020 r5 原生只读换版通过 R3 独立复核，交 Human Owner 最终验收。
+
+# ARCH-BE-020 r5 · 换版独立复核
+
+2026-12-23（Asia/Shanghai），qa_native020r5 在 [Development 交接](tasks.md) 后以 fresh context 按 [批准规格](spec.md) R3 复核。**qa_passed**，AC1–AC3 通过，无阻塞。仅交 Human Owner 终验。本人在暂缓后确认本次换版并保持只读。运行结果引自交接末节，QA 仅检查正式源码、差异与脱敏证据。
+
+macOS arm64 正式工作树已整合，未提交。仓根 `git rev-parse HEAD` 为 `fb5498572c03d76dfaa472e4ac24d1aa53d76b6e`。`shasum -a 256` 核得 spec.md `70e6a4e019da68316728a0b716a96c22030542f14435906bc7505ab9def7f773`、tasks.md `50fb1c3779ac6d541704499f89af47e83b0a3c81658ba7f2326936d6afe5e905`，原 checklist.md `928097103ff628d46cda5eefdade115cb23ea7140c3b40fbed9750c47a913d4d`。在 platform-world 用 `python3 -IB -` 复算送审稿及 r4 附录摘要、比对 r4 清单、计数路由。仓根 `git diff --check` 限本任务目录、backend-csharp 与 frontend-javascript。以上均退出 0。
+
+- **AC1 通过。** 核对 git status、diff 及新增源码。r4 清单 24 项中 14 项原字节一致，含两端本机选择逻辑与 Vite 入口。另 5 项后端工程及源码、5 项文档和索引有并行变更，对照 021、017、PW-006 交接，Program.cs 与 017 交接摘要一致。复核 LocalBusinessStartup、LocalBusinessInput、SharedDevStartup、SharedDatabase 及 LocalQuerySettings 的本机分支。LocalBusinessBoundary 独立计得 83 个唯一 GET 和 74 个唯一日常操作，后者须 daily。旧 Release 摘要与 [025 r8](../ARCH-BE-025-csharp-shared-dev-auth/checklist.md) 相符。按交接，原角色动作和页面顺序、采用项及观测投影已核对，释放旧端口后才创建私有文件。旧脚本 check 和新入口均有 `target_schema_grants_catalog_ok`。对照 local_preflight.py 和 Verify 确认该结果须经预检与回滚，排除仅凭外层退出 0 误收目录降级。
+- **AC2 通过。** 交接核实正式目录的两条独立终端父链，先 `dotnet run` 显示 `local_read_only`，后 `pnpm dev`，仅回环 18108、5190。API /health 和 JS 首页均 200，经 5190 匿名访问 /api/v1/auth/me 得 401。核对 package.json、vite.config.js 和 scripts/local-business.mjs，本机分支强制唯一 /api/v1 代理指向 127.0.0.1:18108。交接未干预 5191、8000。仅证明换版时只读接通。
+- **AC3 通过。** 裸命令默认只读，未启用日常写入。恢复前须确认原目标与安全条件有效，排空停新，仅撤出本次新建且未被改动的文件，再走 `local_business.py read-only` 并复核上述通路。安全条件失效时禁止重连。仅审路径，未注入故障或实际回退。
+
+QA 未读取私有文件、探测服务、连接数据库或重复停换。未登录、退出、试写、复跑业务矩阵或操作其他环境。库级广权、可能通配监听和 TLS 未校验服务器身份的风险保留。应用只读不限制账号本身，源授权变化须另核快照。
+
+QA 无临时资源。按交接，开发探针及其输出已回收。`.local/ARCH-BE-020/r5/dev/switch.py` 保留至终验后定向清退，同目录 flags 待终验且对应 API 终端关闭后再回收。保留现用终端、两份选择文件、观测投影和旧回退入口。
+
+历史 Handoff: 2026-12-23 Human Owner 已终验 ARCH-BE-020 r4，交主协调定向清退临时环境。原生入口未启用，现用服务未切换。
+
+# ARCH-BE-020 r4 · 独立定向验证
+
+2026-12-23（Asia/Shanghai），qa020r4 在 [Development 交接](tasks.md) 后以 fresh context 按 [批准规格](spec.md) §3 复核。**qa_passed**，无实现失败或阻塞，待 Human Owner 最终验收。r2 已终验，r3 未批准。
+
+## 候选和命令
+
+- 正式树 HEAD `fb5498572c03d76dfaa472e4ac24d1aa53d76b6e`，已整合、未提交。SHA-256 分别为 spec.md `e35ee6db8bfd5500ea69d6ab948883c6d02820e33cb22955f96021d0719312c7`、tasks.md `795aaa03481e733b2af259cd55fc77d9295fbae238767922a3e58c0bee1c092b`、更新前 checklist.md `90e0d7ff55d8955d4e8a26e8739f6192898c80c184c056bd9e68973436827b1a`。复核 git status、diff、新增文件及 025 旧协议，按 tasks.md 末表在 platform-world 以 `shasum -a 256 -c -` 核对 24/24 一致。既有并行变更单独看待。
+- 仓根 `git diff --check -- platform-world/backend-csharp platform-world/frontend-javascript`、`git check-ignore -v platform-world/{backend-csharp,frontend-javascript}/.local-business.json` 退出 0。用 `python3 -B -` 比对 dev 与 js/isolated 可用的 14 个源码、项目和测试文件，归一隔离端口后与正式树一致。核对后端双语 README、CODE_INDEX 和前端新增段落链接。路由计数初次脚本误用 HashSet 声明匹配而退出 1，按实际 Changes 声明重新计数并检查链接，退出 0。
+- macOS arm64，Q 为仓根 `.local/ARCH-BE-020/r4/qa/`。用 `env -i` 将 HOME、CLI HOME 和 TMPDIR 限在 Q。Node 22.19.0 在 Q 的 JS 源码副本执行 `node --test tests/local-business.test.mjs`，1/1 退出 0。SDK 10.0.403 以 `dotnet fsi --quiet --readline-` 反射调用复制至 Q 的开发测试程序集，仅运行 LocalBusinessStartupTests 3 项、LocalBusinessInputTests 4 项、LocalBusinessTests 4 项并等待异步结果。11/11 退出 0，有 CSSM 和工作负载提示。未重建或重跑 VSTest 矩阵。
+
+## §1–3 核验结果
+
+| 项目 | 结果与证据 |
+| --- | --- |
+| 独立启动及兼容 | 通过。核对 dev/build.log、probe.py、stub.py 及 readonly、daily、restart、js 日志。Development 锁定构建零警告错误，交接报告定向 14/14。隔离 `dotnet run`、显式 `--local-mode=daily`、兼容来源裸命令重启依次只读、日常、只读，28140 健康均 200，匿名 me 均 401。25140 的 `pnpm dev` 首页 200、转发 401，停 API 后交接记录 500，日志仅拒连 28140。正式值静态核为回环 5190 → 18108。无选择文件保留原分支，旧管道仅采信交接中关闭热加载的无库替身预检返回 4，原脚本超时原因未确定，未复跑完整联合启动器。 |
+| 选择、权限和密钥 | 通过。独立断言重复模式、重定向、混源、开放权限、软链接、非法目标、重复或插值配置、目录降级、摘要剥离、角色范围和未授权操作。核实专属路径、模块与 actions 比对、五项附加权限、双钥分离和逐次派生、目录目标与冲突约束。原边界 83 个 GET 和 74 个日常操作各无重复，保留登录例外。前端 Registry、角色子集、非法键和覆盖拒绝通过。核对工程输出排除、静态拒绝规则、js/out 六个公开 VITE 键和开发记录的选择文件访问 403。 |
+| 预检与限制 | 通过源码审查。正式 Verify 在监听前只读预检，检查身份、权限、TLS、上海时区、事务、列与约束，业务连接保留校验。开发启动仅替换隔离端口和 Verify 方法体，无库替身不证明真实预检可过。QA 未访问真实配置、私有环境文件、现用端口或数据库，未启停服务、联调、部署或回跑 028。仅覆盖 macOS arm64，既有库级广权、通配监听及 TLS 不验证服务身份风险保留。 |
+
+正式源码已整合。当前目标未切换，实际启用、只读接库预检和停换均须另批。无 QA 常驻进程或监听。JS 测试和 C# 测试自建的临时样本已由测试回收。保留 Q 的源码副本、测试程序集和隔离 HOME，以及同级 dev、profile、js 证据至终验，交主协调核实归属后定向清退。本记录已保留结论所需的命令、摘要和结果。
+
+## ARCH-BE-020 r4 · Human Owner 最终验收
+
+2026-12-23（Asia/Shanghai），Human Owner 明确决定“验收 ARCH-BE-020 r4”，状态为 **owner_accepted**。Verification 仅代录本任务的决定，保留上文独立 QA 交接时的 `qa_passed` 结论和限制。用 `shasum -a 256` 核对规格与开发交接摘要，均与上文一致。代录前 checklist.md SHA-256 为 `698215274ef9f13b165f588dbf63de0c71651da71a15a8c6ef98b34974909703`。未重测。
+
+验收覆盖 r4 已整合的 JS 与 C# 原生独立开发启动入口及 macOS arm64 隔离无库验证。未启用新入口，未切换现用服务。真实 3307 只读预检和停换仍须另批，下一步仅准备换版规格供审阅。
+
+Human Owner 已授权清退对应临时环境。`.local/ARCH-BE-020/r4/` 下的 dev、profile、js 和 qa 由主协调核实归属与依赖后定向清退。本次代录未执行清退，无新增临时资源。
+
+2026-12-23 清退回执。主协调核对正式工作树整合情况、历史证据及资源占用后，已定向清退 `.local/ARCH-BE-020/r4/`，未修改现用服务、配置或数据库。Verification 确认该路径已不存在，未重测。
+
+历史 Handoff: 2026-12-22 Human Owner 已终验 ARCH-BE-020 r2，交主协调同步索引并按归属及依赖核实后清退任务临时资源。
 
 # r1 历史记录
 

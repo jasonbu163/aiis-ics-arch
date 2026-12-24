@@ -1,4 +1,95 @@
 Task ID: ARCH-BE-025
+Revision: r8
+Status: owner_accepted
+Owner Role: QA / Verification
+Allowed Writers: QA / Verification, Human Owner
+Handoff: Human Owner 已终验 r8 正式源码整合及本机 API 接通，授权协调者清退闲置临时环境和回退副本，保留正式工程和现用配置，028 继续暂停
+Workflow Mode: STD
+Execution Mode: agent_team_same_session
+Task Namespace: aiis-ics-arch
+
+# r8 Human Owner 终验 · 2026-12-23 上海时间
+
+**owner_accepted**。Verification 根据协调者转达的 Human Owner 原话代录。
+
+> 验收 ARCH-BE-025 r8，把不用的临时环境和回退副本都清退吧，保留正式工程和现在的运行配置。028 继续暂停。
+
+终验限 [r8 §8](spec.md) 正式源码整合、一次换版及本机 JS 5190 → C# 18108 → 现有开发库 3307 的 API 接通。保留原权限下的日常读写模式。未实测真实 CRUD、SQL 核账或持久化。028 继续暂停。
+
+本人已确认可由协调者定向清退 `.local/ARCH-BE-025/` 下 r5–r8 不再使用的临时环境和回退副本。保留正式工程、在用构建与服务，以及 `~/.local/share/aiis/ARCH-BE-025-r5/` 专用 HOME 和现用配置。清退执行与结果由协调者核实。本次仅代录，未复测或删除资源。下文保留终验前的 QA 记录，原清单 SHA-256 为 `6817655f3d4fb457ef744f95c9a6eb4c2972fee828f875a5402250af4f80e119`。
+
+# r8 QA1 · 2026-12-23 上海时间
+
+**qa_passed，仅限[批准稿 §8.2](spec.md)的正式整合与本机 API 接通。** 无该范围阻塞，待 Human Owner 终验。fresh Verification 在 macOS arm64 正式工作树核对[开发交接](tasks.md)，HEAD `fb5498572c03d76dfaa472e4ac24d1aa53d76b6e`。spec、tasks 的 SHA-256 分别为 `e95f1775961edfda76683390826dca7116987d9739a6f5d7ad6e4f249d501d3b`、`55f481998847e698a230358d4873336e356996c07f8feab6dcc889cf2e641a8e`。
+
+1. **差异与构建。** 仓根 `shasum -a 256` 核对 `.local/ARCH-BE-025/r8/` 下 before.sha、candidate.sha、candidate.patch 及正式 Release DLL 与交接一致，DLL 为 `d2d8a1cc9bd2ae96eb793ef732efe98d5926f77fe22db6c078c52e1a08b424a1`。`shasum -a 256 -c .local/ARCH-BE-025/r8/candidate.sha` 通过 16/16。r5/base 正向和正式树反向 `git apply --check`、后端和任务目录 `git diff --check` 均退出 0。开发记录的首次还原 NU1301 后锁定还原、Release 构建均成功，QA 未重建。
+2. **权限与入口。** 仓根 `platform-world/backend-python/.venv/bin/python -IB -` 内联只读比对，首次误按 HashSet 定位 Changes 声明退出 1，改用实际 IReadOnlySet 后通过，退出 0。16 项前像与 r5/base 相符，正式树 164 件 .cs/.txt 与 r7/work 一致，其中 11 件相对基底有变化。83 个唯一 GET、74 个唯一日常操作保留，后者逐行匹配 r7/daily.txt。Program 与 LocalBusinessBoundary 仍要求业务端点具备授权元数据且不匿名，写入另需日常模式，后续认证授权未绕开。未扩大角色、机器、维护或匿名范围。正式启动器仅显式交互 daily 启用写入，关闭 mock、演示账号及 Vite 自动环境加载，严格回环端口，无 8000 回落。
+3. **换版与可用性。** 静态核对 switch.py 的新旧 DLL、原主管脚本指纹及属主、监听、空闲检查。[正式入口](../../backend-csharp/README.zh-CN.md)按交接已完成一次换版，正式 JS `http://127.0.0.1:5190/` 代理至正式 C# 18108，日常模式需重新登录。开发记录的只读预检 `target_schema_grants_catalog_ok` 对应原 3307 目标、授权、结构及目录检查通过并回滚。首页与健康 200、经代理未登录 me 401 仅证明换版时通路正常。QA 未重发请求、登录、操作服务、读取真实配置或连库，未测 CRUD、SQL 核账及持久化，未恢复 028。库级广权、数据库端口暴露和 TLS 未核服务端身份的风险仍在。日常操作会真实提交，恢复只读不能撤销提交。
+
+QA 无临时资源。按交接已停旧进程并回收临时组装脚本。`.local/ARCH-BE-025/r5/` 至 `r8/` 留作只读回退与证据复核，终验且本人确认不再依赖后定向回收。正式服务、构建和 `~/.local/share/aiis/ARCH-BE-025-r5/` 专用配置仍供本人使用。
+
+# r7 QA1 · 2026-12-23 上海时间
+
+**qa_passed，仅限本机副本 API 接通。** 按 [§7.5](spec.md) 及[开发交接](tasks.md)所记本人后续指示「不用过度qa，接通就行了。其实就是API对了就可以了」定向复核。无此范围阻塞。未执行 §7.4 真实 CRUD 或 SQL 核账，未创建样本。未验证本人登录后实际写入、撤销及持久化结果。
+
+- fresh Verification，macOS arm64，HEAD `fb5498572c03d76dfaa472e4ac24d1aa53d76b6e`。批准稿、交接、candidate.sha 的 SHA-256 依次为 `a94e013fabaaa9db73ac33e10b48bc69cff890a0ad3fae7385deb003c46cc8a3`、`185d68b8ede99ca760295c885300fd25d16c20f2d5f87295b25ce929aa95a3f8`、`8d444383b4fbde74d0857302daa554ef708d6c04a08845697a822f02082524c2`。r7/work 下 `shasum -a 256 -c ../candidate.sha` 8/8，补丁、启动辅助及最终 DLL 指纹与交接相符。r6/work 正向及 r7/work 反向 `git apply --check` 和任务目录 `git diff --check` 均退出 0。
+- 仓根 `platform-world/backend-python/.venv/bin/python -IB -`（3.13.3）内联只读断言退出 0。首次定位漏掉 Plan 的 Workflow 子目录，修正核验路径后，交接、daily.txt 与 LocalBusinessBoundary 的方法和模板一致，74 项无重复，69 项匹配模块 Contract.json，5 项匹配 Plan/Workflow 和 Task 的 ModuleManifest。r6 原 83 个 GET 不变。写入口须日常模式、有授权元数据且不允许匿名，再经认证授权。未放行 refresh、项目、字典、Integration 或结构维护。核对启动参数与管道模式一致、默认只读、连接授权及读写状态检查。
+- 复核 Development 脱敏记录。定向测试 36/36 为末次精简前结果，最终 DLL 合成宿主对 74 项只读返回 403、日常匿名返回 401。真实启动记录仅证实健康和首页 200、代理未登录 me 401，入口为 http://127.0.0.1:5190/ → 18108 → 3307。QA 未执行启动器、登录、联网、读取私有配置或连库。日常授权操作会真实提交，回退不能撤销。保留 r5 B 库级广权、通配监听和 TLS 未验服务器身份的风险。
+- 正式树尚未整合，028 暂停，解冻后再核正式入口并交本人统一终验。QA 无临时资源。保留 `.local/ARCH-BE-025/` 下 r7 现用副本、r5 前端及依赖、r6 回退和 `~/.local/share/aiis/ARCH-BE-025-r5/` 专属 HOME，待整合、终验且本人确认停用后由协调者定向清退。
+
+# r6 QA2 · 2026-12-23 上海时间
+
+**qa_passed，仅限 ARCH-BE-025 r6 本机只读副本。** fresh-context Verification 仅复核 [§6.1、§6.2 第 3 项及 §6.4](spec.md) 的 [F-R6-01 返工](tasks.md)。缺少观测目录或目录目标不符时，启动辅助可保留独立查询。强制预检失败仍会中止启动。无本轮遗留阻塞。下方保留 QA1 失败和 r1 终验。
+
+## 定向复核
+
+- HEAD `fb5498572c03d76dfaa472e4ac24d1aa53d76b6e`，macOS arm64，项目 Python 3.13.3。批准稿 SHA-256 与 QA1 相同，返工交接为 `2f5ae2302351a77ce061f85465731318ac2d8961c524d1e81c616af1a1c26912`。仓根 `.local/ARCH-BE-025/r6/` 下 check.py 和 test_preflight.py 的 SHA-256 分别为 `fdd2c14925d301e2e9550f1ad3b6f596a0048e73da388732a4500da61c4ba2e5` 和 `a0edf229dc4fd0414dff5bdb909d48cbb5798e1bf91245adeed242c45a03abeb`。用 `shasum -a 256` 核对 run.py、API DLL、base.sha、candidate.sha、candidate.patch 均与 QA1 交接一致。r6/work 下 `shasum -a 256 -c ../candidate.sha` 通过 9/9，均退出 0。沿用 QA1 无库构建、权限和路由证据，未重建或重跑。
+- 静态核对 LocalQuerySettings.cs:29–35、39–74 和 check.py:9–25。实际连接核验、授权、采集依赖、列检查及事务回滚成功后，只有目录不可用才产生退出码 4 和唯一一行 `catalog_unavailable`。辅助要求标准错误为空，报告受限并删除 profile，保留原模块及角色设置。完整成功要求退出码 0、唯一成功标记、无错误输出及 profile 对象。run.py:81、94 将返回值交给启动管道。缺 profile 时 Observation/Profile.cs:19 拒绝依赖查询，Energy/Endpoint.cs:76、86 的定价分支不取目录。采集、计划、实绩沿用原独立读路径。
+- 仓根执行 `platform-world/backend-python/.venv/bin/python -IB .local/ARCH-BE-025/r6/test_preflight.py` 退出 0。先审阅加载链，再以临时 HOME、合成投影和模拟子进程结果直接测试主管调用的 check()。20 项符合预期，完整通过 1，缺目录及目录目标错误受限通过 2，错误退出码、缺失或重复标记、混合输出、标准错误等拒绝 17。仅模拟预检结果，未执行真实预检或冷启动。任务目录 `git diff --check` 和本次链接、历史正文核对通过。
+
+## 验收边界和资源
+
+| 项目 | 结论 |
+| --- | --- |
+| 本机使用 | 本人反馈「这些页面都能正常查询」，限设备、监控、能源及采集总体查询。未逐项确认详情、来源或角色，r6 计划、实绩未另获本人确认。未操作服务、读取真实配置或连接数据库。启动辅助修正仅在下次启动生效。 |
+| 待验 | 正式树尚未整合。028 保持暂停，待解冻后核对正式整合、构建及启动指纹，再交本人统一终验。无日常写入或生产结论。沿用 QA1 记录的通配监听、TLS 与库级广权风险。 |
+| 资源 | 合成 HOME 已自动回收。保留 `.local/ARCH-BE-025/r6/` 运行副本和辅助、`.local/ARCH-BE-025/r5/` 的 JS、依赖及回退副本、`~/.local/share/aiis/ARCH-BE-025-r5/` 专属 HOME，供本人继续使用和恢复。正式整合、终验且本人确认不再依赖后由协调者定向清退。 |
+
+# r6 QA1 · 2026-12-23 上海时间
+
+**qa_failed**。本人确认四类页面正常查询。独立无库测试均通过，启动路径存在一处不满足[批准稿 §6.1、§6.2 第 3 项](spec.md)的缺陷。未对现用服务做任何操作。
+
+## F-R6-01 观测目录不可用会阻断其他独立查询
+
+静态证据来自 `.local/ARCH-BE-025/r6/`。假设数据库实例、账号、权限、表结构等前置核验均正常，仅缺观测目录。此时应报告并关闭依赖该目录的查询，保留价格、采集、计划及实绩。
+
+1. `catalog.py:54–60` 捕获目录读取失败，返回不含 profile 的投影。`Configuration/LocalQuerySettings.cs:29–35` 得到 null。无库测试 `CatalogIsBoundToInstanceAndRole` 已确认缺目录与目标不符时 Parse 返回 null。
+2. 同文件第 67–68 行在其余检查通过后仍输出 `catalog_unavailable` 并返回 4。`check.py:16` 遇非零或缺少 `target_schema_grants_catalog_ok` 即抛错。`run.py:81` 因此无法到达第 94 行启动。即使价格查询自身无需目录（`app/Energy/Endpoint.cs:76`），冷启时整个入口都不可用。换版时在停旧进程前即中止。未在真实环境注入故障。
+3. 交 Development 区分仅目录不可用和强制预检失败。用无库替身覆盖实际启动判定，证明前者仅限制依赖项、独立读能力保留，后者仍拒绝。修复后只复核受影响差异，无需重跑历史矩阵。无环境阻塞。
+
+## 证据与限制
+
+- fresh context。HEAD `fb5498572c03d76dfaa472e4ac24d1aa53d76b6e`。批准稿与[交接](tasks.md) SHA-256 依次为 `03198d1cd2b9e5374fb31b84c8fcaf2531df5464ef3788985d077209a140e432`、`77173d0c4560cf559ce26c1c533e2998acccf2a4939c64de4120b6758ac004c4`。核对交接中 base.sha、candidate.sha、candidate.patch 和 r6 API DLL 的 SHA-256 均相同，另核启动辅助 check.py、run.py 摘要分别为 `db3a763307498d66ce2855f73b66b0ed6b96461ebbbb7b56ff9821ed72538639`、`4fc7779b189740de6447afda3eeac90b02546156569af2fcc246a929c7ce3eb1`。
+- `shasum -a 256 -c ../candidate.sha` 在 r5/work、r6/work 分别通过 10、9 件。Python 内联复算公开前像 192 件、候选 194 件，改 7 新增 2。对 r5 前像和 r6 候选分别执行 `git apply --check` 及 `git apply --reverse --check` 核同一补丁，均 0。正式树未整合，028 保持暂停，须待解冻后复核最新基底、定向整合及核实际构建与启动指纹。
+- macOS arm64，Python 3.13.3，SDK 10.0.403。仅将公开源码、合同、项目与锁复制到 r6/qa/src，隔离 HOME、TMPDIR、DOTNET_CLI_HOME。以下 N 为 r5/nuget 本机绝对路径。首条在仓根，其余在 QA 副本 backend-csharp。合成投影、锁定还原、Release 编译均 0，编译零警告零错误。SDK 有 CSSM 与工作负载提示，未更新。VSTest 初次因自身通信套接字被拒退出 1，获准后原命令退出 0，3/3。
+
+```sh
+platform-world/backend-python/.venv/bin/python -IB .local/ARCH-BE-025/r6/verify.py
+dotnet restore tests/AIIS.Backend.Tests --locked-mode --configfile NuGet.Config --source "$N" --packages "$N" -p:NuGetAudit=false
+dotnet build tests/AIIS.Backend.Tests -c Release --no-restore -p:UseSharedCompilation=false
+dotnet test tests/AIIS.Backend.Tests -c Release --no-build --filter FullyQualifiedName~LocalBusinessTests
+```
+
+- 合成目录核重键、引用、时效及机器摘要隔离。C# 核错目标、角色收窄及路由。比对新增正好 12 个 GET，保留只读查询和登录，拒绝 daily、退出、刷新、写入、集成及 PW010。JS 实时调用 browseLatest，历史详情使用 fullSample。采集本机 GET 需有效会话、admin 和 Adopted，options 区分默认与 history，非本机分支保留。静态沿设备和监控列表、详情、来源、能源表计合并及样本查询核对角色、已删除来源限制和范围过滤。仅恢复既有四类读许可。未验证真实角色逐项可见性。
+- 依据 DEV 脱敏记录核 207 列、六类采集检查、模拟直连 401/403、5190 单目标转发 18108、健康及未登录状态。本轮未执行 check.py、run.py 或私有模式，未读取真实配置、秘密、日志或业务记录，未连接服务和数据库。3307 仍有通配监听、TLS 不验服务器身份和同库广权风险，应用只读不证明数据库只读。未验真实写入或生产能力。
+- 协调者转达本人对「新版已运行。你用 5190 重新登录后，设备、监控、能源和采集页面的查询表现如何？」的原话为「这些页面都能正常查询」。仅代录四类页面总体反馈。未逐一确认来源、实时与历史、详情、空态或授权情况。r5 已有计划及实绩反馈，r6 未单独确认这两项。无本版终验决定。
+- 已回收本轮独立 `.local/ARCH-BE-025/r6/qa/` 副本、编译缓存及临时目录。保留 r6 运行副本和辅助、r5 JS、回退副本与依赖、本人专属 HOME 供现用服务、返工及恢复。正式整合、终验及本人确认不再依赖后由协调者定向收尾。
+
+## r1 原始终验及 QA 记录
+
+下列历史原文 SHA-256 为 `312bca310dcb6939439f95627974aadd6ed07194da1072457dd2efc9a5b801a2`。
+
+Task ID: ARCH-BE-025
 Revision: r1
 Status: owner_accepted
 Owner Role: QA / Verification

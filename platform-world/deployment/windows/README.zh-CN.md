@@ -1,6 +1,6 @@
 # Windows 单机安装与运维
 
-[English](README.md) · [原手动入口](../windows.zh-CN.md) · [私有文件及准入](../../docs/python-typescript-operations.zh-CN.md#私有配置与准入)
+[English](README.md) · [原手动入口](../windows.zh-CN.md) · [私有文件及准入](../../docs/python-typescript-operations.zh-CN.md#私有配置与准入) · [验证范围](../../plans/ARCH-PW-006-windows-python-web-operations/tasks.md)
 
 本入口仅用于首次创建一套独占环境。原手动栈及已有业务库不能接管。Python + TS（默认）、Python + JS 已在 Mac 上分组演练，Windows 11 实机、Windows Server 和现场接入均待独立批准及验证。C# + JS、C# + TS 当前仅验证了离线前端构建与 Compose 等静态检查，PowerShell、两份后端镜像和真实联调待补。一次只允许一个前端和一个业务后端，不自动切换或补写。
 

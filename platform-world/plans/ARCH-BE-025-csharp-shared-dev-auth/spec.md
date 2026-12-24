@@ -1,4 +1,84 @@
 Task ID: ARCH-BE-025
+Revision: r8
+Status: owner_approved
+Owner Role: PM
+Allowed Writers: PM, Human Owner
+Handoff: Human Owner 已批准 ARCH-BE-025 r8 §8，交 Development 正式整合并换版一次，保持日常读写，仅核 API 接通，不试写。028 继续暂停
+Workflow Mode: STD
+Execution Mode: agent_team_same_session
+Task Namespace: aiis-ics-arch
+Classification: root
+Capability: 本机 JS 和 C# 复用 Python 开发库及应用账号
+Owner: Platform World
+Acceptance Chain Reference: PM → Human Owner 范围批准 → Development → fresh-context Verification → Human Owner 最终验收
+Related Task: ARCH-BE-007, ARCH-BE-020, ARCH-BE-023, ARCH-BE-026, ARCH-BE-028, ARCH-DOC-004
+
+# r5 本机 JS 5190 → C# 18108 → 现有开发库 3307
+
+**当前生效版本为 r8，见 §8。** 保留 r7 及此前记录，冲突处以 §8 为准。
+
+## 1. Human Owner 范围批准记录
+
+PM 代录。ARCH-BE-025 r5 送审稿 SHA-256 为 `98723fd929251aa60c099e5d08a0eb17402ddf7b4188ecfdc6609a72e65373d8`。
+
+**确认问题原文**
+
+> 可以按 025 r5 选项 B 直接用 Python `.env` 里的现有账号吗？之前你选过网络不确定，3307 仍可能对其他设备开放，所以需要你本人确认。选第一项即确认当前网络可信、接受现有监听与本机 TLS 风险、`.env` 就是当前本机开发库配置，允许该账号保留仅限这个库的已有权限。我只核对并接通 5190，先供你登录查询，不建号、不改权、不改表。
+
+**Human Owner 批准原话**
+
+> 批准 025 r5 B，确认上述条件，直接用 .env 里的账号
+
+本次批准选项 B，实际身份、权限和目标仍须按 §2 核验。先供本人登录查询，日常模式仍须本人按 §3 主动选择。尚无接入结果、独立 QA 结论或本版终验。
+
+| 决定 | 已批准范围 |
+| --- | --- |
+| 配对 | 本机 Development 专用模式，JS 仅本次启动改为 127.0.0.1:5190 → 127.0.0.1:18108。保留 TS 5191 → Python 8000，未运行也不代启。不改全局默认或发布配置。 |
+| 身份与风险 | 复用现有 Python 非管理应用账号和同一组表。Owner 确认本机 database-only、当前网络可信、接受 3307 通配暴露及 TLS Required 不验证服务器证书的风险，并已选下方 B。账号即使可写，首次服务仍限登录与只读查询。 |
+| 人工使用 | 批准同时涵盖预检通过后本人在浏览器登录查询，以及本人主动选择日常模式后按业务权限手工操作。普通写入会立即影响 Python 共用数据，切回代理不能撤销。Agent 不代填个人登录密码，不提交真实业务、退出撤销或测试写入。 |
+| 交付 | 先交独立副本供本机使用，028 稳定后定向合入并核对正式入口。仅执行本次接入差异的验证。Owner 一次终验，不授权生产、外网、设备操作或部署。 |
+
+**账号选项只选一个。** A 仅允许 USAGE 及目标业务库内既有 SELECT、INSERT、UPDATE、DELETE。B 在 A 基础上接受已核清、仅限同一开发库的已有库级广权，包括建改删表、索引、视图、临时表、锁表、引用、例程、触发器及事件权限。B 意味着凭据泄漏或误用可能损坏该库数据和结构，应用层限制不等于数据库只读。仅允许持有，不授权调用例程、加管理锁、执行 DDL 或使用这些扩展权限。未选 B 不推定接受广权。两项均受 §2 硬停止条件限制，不改账号权限，不外推生产。
+
+**送审时的建议措辞，仅供历史核对，实际批准原话见上文**
+
+> 批准 ARCH-BE-025 r5，选 A 或 B（保留一项）。确认本机 database-only 3307 网络可信，接受现有通配映射和回环 TLS 风险，Python 本机开发目标及应用账号来自 backend-python/.env，无覆盖或测试库切换。授权取消旧等待、按 §2 定向读取应用配置含数据库密码、核验权限并私下代填独立 C# User Secrets。按 §3–5 用独立副本启动 JS 5190 → C# 18108，先由我登录查询，日常写入仅由我主动开启并操作，保留专用本机配置和服务供我使用。028 继续，按约定合入并统一终验，不改 TS、Python、数据库结构或授权。
+
+## 2. 接库前必须核清的事实
+
+1. Development 先核 [r3 记录](tasks.md) 的脚本摘要、属主、等待状态和连接，确认仍在原等待点才定向取消，若已退出只登记。禁止代输 YES、重放、接管其他 Terminal 或在状态不明时并行接入。旧辅助文件按原约定收尾。仅在已批准后查本机端口、容器标签和映射，按 [database-only](../../deployment/docker-compose.database-only.yml) 确认既有运行实例。历史 IPv4、IPv6 通配映射不代表仅本机可达。不改变网络、防火墙、Docker 生命周期或卷。
+2. 私有进程只定向解析 `platform-world/backend-python/.env` 的 MYSQL_HOST、MYSQL_PORT、MYSQL_DATABASE、MYSQL_USER、MYSQL_PASSWORD，核 MYSQL_ENABLED、TESTING 及 [settings.py](../../backend-python/settings.py) 的来源优先级。仅接受无歧义的本机开发目标 127.0.0.1:3307 和非测试库。不得 source、整份载入、复制文件、读取 MYSQL_ROOT_*、JWT、PLC 或机器密钥，禁止探取其他进程环境。缺项、重复、插值歧义、实际覆盖不明即停。8000 不在运行时，只能证明与确认的 Python 开发配置同目标，不宣称双服务实测。
+3. 沿用 r2 §C1.1 既有本机 UNIX Docker 管理通道，仅容器内 mysql 客户端原地用已注入管理身份，只读事务查询必要元数据并回滚。禁止导出管理凭据、全量 inspect、查看认证材料或业务行。先核目标、非零 UUID、候选同名账号及明显超权，再取应用密码。沿用 r3 §C1.1 完整授权核查，覆盖所有匹配 host、直接及递归角色、默认、当前、强制和可启用角色、全局静态与动态、库表列及例程、通配、部分撤销、代理及转授权。以正式驱动实际回环 TCP 路径核 USER()、完整 CURRENT_USER()、CURRENT_ROLE()、有效 grants、TLS 和管理侧结果，区分现有与潜在权限。root、管理或共享管理身份、任何全局实权、跨库或可匹配其他库、代理、GRANT OPTION、ADMIN OPTION、可越权的 definer 路径、信息不足或超过所选范围均停止。不得以库名相似、默认账号名或可登录推定合格。
+4. 同实例同库核 C# 所需表、列、精度、索引、唯一性、排序规则、约束、触发器及读写依赖，含 users、token_blacklist 和四项单列唯一性，不用全库固定 revision 代替。认证关键结构、目标、账号、严格模式、加密、上海会话 +08:00 及 28800 秒任一不合即停。核撤销时间、既有清理与实际触发器副作用，不明时不得启用相应写入。按模块列出现有 SELECT、必要 DML 与锁读缺口，缺项只报不补，不以写入试权。不读历史业务内容、密码摘要或令牌核验权限。每次实际借出连接仍核目标、身份、TLS、严格模式和时区。预检失败记 dev_blocked，撤回本次配置，不改库、不借管理员运行应用。
+5. 仅为还原现有权限及模块状态，允许同一私有解析器定向核 API_PERMISSION_MODE、SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON、SCHEDULING_ADOPTED、PLC_FACTS_V2_ENABLED、OBSERVATION_ENABLED 和 OBSERVATION_PROFILE_FILE，缺省按源码核实。JS 仅允许从 frontend-javascript/.env 定向读取 VITE_SUPERVISOR_PAGE_ACCESS_JSON、VITE_OPERATOR_PAGE_ACCESS_JSON、VITE_SCHEDULING_ADOPTED，缺省按项目规则最小授权，来源冲突不猜测。禁止下载或复制凭证。观测和能源只允许引用已确认同目标、私有且无秘密的现有业务目录配置文件，禁止复制设备数据或读取机器凭证。文件混有秘密、目标不明或配置缺失时关闭对应能力、逐项报告，禁止构造虚假设备或自动开启未采用模块。
+
+## 3. 本机专用模式和防误写
+
+1. 现有 [TaskModules](../../backend-csharp/Configuration/TaskModules.cs) 将全业务及 Performance 限于 FullApiDevelopment/Verification，[SharedDevStartup](../../backend-csharp/Configuration/SharedDevStartup.cs) 绑定 18128/18129，[SharedDatabase](../../backend-csharp/Infrastructure/Persistence/SharedDatabase.cs) 的 None 虽接受 3307，但不足以启用全业务。新增明确的 `SharedDev:Isolation=LocalBusinessDevelopment`，仅 Development、Modules:User:Enabled=true、Store=SharedDev、精确 127.0.0.1:18108、已核 3307 元组及专用 User Secrets 生效。默认关闭。旧 None、隔离组、匿名 Plan 禁用、无回落及混配拒绝保持。不得将 3307 加入 028 的测试名单。
+2. 使用原生 appsettings.json 安全默认与工程 ID `aiis-ics-arch-backend-dotnet-dev`。专用私有 HOME 隔离用户原配置，按命名独立于 028。仅在无库启动与防误写测试通过、身份核准后，经内存管道一次写入专用 User Secrets 的五字段连接串、库、账号、UUID、模式、显式模块和权限配置。SigningKeyBase64 与 BindingKeyBase64 各独立随机至少 32 字节，禁止复制 Python 签名、会话或既有 secrets.json。User Secrets 为明文，仅本人可读，目录 0700、文件 0600，仓外本机专属目录 `~/.local/share/aiis/ARCH-BE-025-r5/`。同名非本任务资源不覆盖。禁止把秘密放在源码、环境变量、参数、终端、剪贴板、日志或证据。连接字符串须无损且保持五字段限制，无法表达即停，不改密码。切换模式时更换本次独立签名材料并重新登录，不靠复用旧票切换。
+3. 按 Registry 逐项支持 User、Service、用户管理、项目、字典、任务字段、计划、实绩、排班、质量、维保、采集、观测、能源及其依赖。按现用角色和模块授权生效，排班和采集分别核 Adopted，观测及能源核 Observation:ProfileFile。不通过扩大角色、启用演示或回落 Python 补齐。按模块列可用、缺配置、缺权限、受限及未验能力。不得将 028 的 240 项等同本模式全部开放。
+4. 两模式均由 C# 服务端在处理器、数据库副作用之前限制到明确的浏览器业务操作。禁止按前端按钮控制访问。禁用 ControlAgent、SchemaMaintenance，阻断所有机器、集成、公开发现、来源接入与租约、危险维护和隐藏旁路，含匿名和兼容别名。无外呼、轮询或设备执行。只保留必要本机无数据健康检查、文档、用户认证及获准的受保护业务。无真实写入探测，使用无库替身证明直接访问 18108 也受限。
+5. 默认只读启动。仅允许本人登录、me 和已核实无副作用的授权查询。服务端拒绝其他写操作及退出撤销，AllowLogoutInsert=false，单凭该开关不能限制其他业务。禁自动刷新写入、导入、同步、回放、测试提交和故障注入。本人在全新本机浏览器上下文自行登录，无须向 Agent 提供密码或令牌。代理及 Agent 不截取凭据、正文或业务结果。验证结束关闭该上下文，不用写库退出，不声称服务端已撤销。
+6. 日常能力须本人在本机明确选择独立启动入口并确认同库写入风险，默认启动和自动重启不得带入该选择。前置通过后仅本人可用已登录、获授权的日常业务表单和退出撤销，实际操作按业务权限和已核依赖限制。禁止 Agent 发起任何真实业务写入或代操作。每笔业务只经一端，失败或结果未知停写按业务键核账，不重试、不换端补写。不得共享登录态。服务接入批准不证明写入效果、生产适用或 028 已通过。
+
+## 4. 与 028 并行、启动和恢复
+
+1. 先核 028 当前正式候选及 QA1、返工差异，记录 HEAD、未提交清单、有关文件及锁摘要。不取 028 私有目录、密钥、端口或服务。仅从正式树公开必要源码及锁建 `.local/ARCH-BE-025/r5/` 隔离副本，排除 .env、日志、数据和生成物，单独保存本任务补丁、前像和可恢复构建。028 返工和 QA 持续期间不写其候选、共享源码及文档，不改动其摘要。若正式基底存在未解决的接入相关登录、安全、数据或一致性风险，先做无库准备，受影响能力不得开放。
+2. 可在专属候选通过本节预检与无库验证后先启动本机只读入口，明确标注来自 025 副本、基底版本和已知限制。028 受验候选解冻、协调者核对无并行覆盖后，按正式树最新基底逐文件复核并仅叠加本任务差异，冲突不覆盖。重跑受影响验证并比对正式构建、启动与实际运行指纹。由本任务拥有且无人使用的只读实例可定向替换，已有人工会话或日常模式先保留并与本人约定重启。完成整合前不得报正式树交付。不得为合入中止或重跑 028 全量矩阵。
+3. [JS Vite](../../frontend-javascript/vite.config.js) 默认 5190、监听所有网卡、代理回落 8000。用无真实 .env 的公开副本及显式子进程参数，按原锁 pnpm 启动，`--host 127.0.0.1 --strictPort --port 5190`，VITE_APP_PORT=5190、VITE_PROXY_TARGET=http://127.0.0.1:18108、VITE_API_BASE_URL=/api/v1，关闭自动开窗、mock、演示登录。显式传入已核页面授权与开关。服务单一目标，不改 JS 默认文件。核实际监听、API 请求归属和无 8000 回落。启动前逐次查端口，既有目标完全一致且归属已核可保留，否则停在该步，保留原进程，不抢占、不杀、不换端口。不得启停 TS、Python、Docker 或其他任务进程。
+4. 本次只读服务允许交付给本人继续使用，不注册系统服务或开机启动。停止或失败时按 PID、工作目录、端口和指纹仅关闭自建实例，撤销子进程覆盖，恢复原 5190 启动方式，不自动启动原先未运行的服务。原配置、原账号和数据库不动。明确列出专用私有配置、启动入口、保留原因与移除方式。终验后按根规则核对整合、持久化证据并清退无依赖的任务临时副本。本人仍使用的服务及专用配置留至本人停用，经确认定向删除，不留明文中间副本。
+
+## 5. 写面、最小验收与交接
+
+- PM 仅本 spec。批准后 Development 仅本任务 tasks.md、§4 专属副本与 §3 本人专用配置。正式整合限 `platform-world/backend-csharp/` 的 Program.cs、Configuration/{TaskModules,SharedDevStartup,StartupConfiguration}.cs、Infrastructure/Persistence/SharedDatabase.cs、Common/Errors 下本模式请求限制、tests/AIIS.Backend.Tests 对应无库测试、scripts 下本机启动与安全代填入口、双语 README。仅结构变更时更新相应 CODE_INDEX.md。JS 仅运行参数，禁止改源码或其本地配置。禁止修改 028、Python、TS、AW、公共合同、依赖及锁、数据库结构、部署、Git refs。主会话仅同步必要索引。遵循 aiis、project-governance、backend-arch、backend-script-tooling、frontend-ui，结构索引按 code-document-indexer。
+- DEV 以 global.json、NuGet.Config、locked restore、Release 构建及定向无库测试核旧模式隔离、目标混配、非回环拒绝、配置脱敏、只读与日常切换、禁用端点和无回落。检查脚本、链接、diff、实际入口。真实环境仅由 Development 执行已批只读预检和本机启动验证。本人在 `http://127.0.0.1:5190` 登录，核 me、计划列表与一个权限允许的实绩或质量列表，空数据可接受。只留本人确认、路径、状态、时间和服务归属，不记用户名、响应正文或截图。服务未登录只说明进程与代理连通，未获本人实测结果单列待验，不补造通过。
+- fresh-context Verification 仅写 checklist.md，保留 r1 终验。独立核最终差异、无库配置与保护测试、正式入口、脱敏预检和本人结果。禁止读取真实秘密、再连库、复用会话或重演 028。报告正式整合、运行版本、页面结果、日常能力和未验写入、权限及网络残余风险、资源去留。未通过项明确阻塞或受限，QA 通过后由 Owner 终验。
+
+## 附录 · r4 未批准原稿及此前历史
+
+以下从下一行 Task ID 起至文件末尾原始字节 SHA-256 为 `b1520924bcc99b89fae999243ad5b948a236f38c9ad51db5956672e04761df4f`。旧阶段状态仅作历史，本次批准不追认旧阶段已完成。
+
+Task ID: ARCH-BE-025
 Revision: r4
 Status: draft
 Owner Role: PM
@@ -248,3 +328,164 @@ C1/C2 不在 A+B 授权或终验内。建议批准句为「批准 ARCH-BE-025 r1
 - PM 仅本 spec。批准后 Development 仅本目录 tasks.md、platform-world/backend-csharp 下 Program.cs、appsettings.json（仅默认关闭与空值示例）、Configuration/、Common/Auth/、Infrastructure/Auth/、Infrastructure/Persistence/ 新增共享适配文件、app/User/、tests/AIIS.Backend.Tests/ 下相关认证配置测试与合成夹具、tests/scripts/ 下新增 shared-dev-auth 专属验证脚本、README 双语及必要的 CODE_INDEX.md。索引仅协调者按阶段机械同步，Development 不写任务索引。仅改直接相关内容，禁止改 024 AuthDatabase 白名单、Maintenance、Plan、依赖锁、真实配置、Python、JS、共享合同及历史任务。QA 仅本目录 checklist.md。
 - Development 与 fresh-context Verification 按 aiis、frontend-ui（浏览器验证）、backend-arch、interface-lineage-audit、project-governance 及索引变更时 code-document-indexer 执行。记录正式树差异、命令退出码、证据与未验证项。B 两轮资源分别登记在仓根 .local/ARCH-BE-025/ 下及独占容器、网络、卷清单，端口冲突即停。交接前停止本轮服务，终验后按授权定向清退。禁止动常驻资源、5190、真实数据库与配置、发布、部署或推送。
 - 回退时停止共享实例并撤销其启用配置，按需由 Owner 轮换专用密钥和撤回专用授权，保留有效撤销记录。保持 Python 原服务及入口。不得自动启动其他模式。范围变化回 PM 修订，独立 QA 通过后交 Human Owner 终验，隔离结果不代表 dev 已采用。
+
+---
+
+## 6. ARCH-BE-025 r6 已批准增量：补齐本机页面只读查询
+
+**Human Owner 范围批准记录**　PM 代录 Owner 原话，送审稿 SHA-256 为 `9185596cfa42554a036bff0f0bc40f89eddf81d2438eef06691aaca3531d55c4`。
+
+> 先批准 ARCH-BE-025 r6，把 5190 的设备、监控、能源和采集页面都接通，我来手动测试。028 先暂停，不要再重复跑那么多 QA 了。
+> 要不全部都接通吧。
+
+本版覆盖 5190 全部已授权只读页面查询，保留 r5 已开放查询，新增仅限 §6.3 的 GET。沿用 r5 B 的目标、账号、风险和保密要求。不得扩大写面、角色或数据范围。按 §6.4 定向换版并由本人重新登录手测。未记录本人已保存操作，不得以批准替代切换前的在途检查。028 保持暂停，暂停不等于解冻，禁止合入其受验候选或重启其 QA。保留 [r5 预检及手测记录](tasks.md)。本次仅为范围批准，尚无 r6 手测、独立复核或终验结论。
+
+**r5 复算**　取前 330 行，仅将第 2、6、18 行依次还原为以下三行。按 UTF-8、每行含 LF，r5 B 批准版 SHA-256 为 `b69efb3bbf6cd19c02f7a2a0c30a85ddb6a194370dc335786d9b3b181d36cb27`。
+
+```text
+Revision: r5
+Handoff: Human Owner 已批准 ARCH-BE-025 r5 B，交 Development 按 §2 先核验，通过后接通 5190 供本人登录查询，待独立 QA 和终验
+**当前生效版本为 r5，Owner 已选 B。** 保留 [r1 A+B 终验](checklist.md)、[r2 受阻及 r3 等待本人确认](tasks.md)，r4 仍为未批准的历史提案。本版替代尚未完成的 C1 分段预检、十分钟诊断和本次本机接入的分批批准。不得倒填旧阶段成功。与 [028 r6](../ARCH-BE-028-csharp-full-api-parity/spec.md) 分开执行，不接管其返工、验证或验收。
+```
+
+### 6.1 原因和范围
+
+本机 r5 副本因观测配置可能混有机器摘要而关闭 Observation、Energy 及相关权限。[能源管理页调用](../../frontend-javascript/src/app/energy/api/observations.js)所需的样本列表与来源等也未列入 LocalBusinessBoundary。设备、监控有同类遗漏。[采集处理器](../../backend-csharp/app/Acquisition/Endpoint.cs)的普通读端原允许匿名，r5 边界拒绝此类请求。r6 仅在 LocalBusinessDevelopment 的只读副本补齐已存在的有权 GET。能源定价本身不依赖 profile，须核 Energy 模块装配和独立定价权限，不因观测配置缺失一并禁用已具备条件的价格查询。不能把开模块等同于允许模块内全部操作。
+
+### 6.2 仅在内存读取现有业务配置
+
+1. 沿用 r5 核验结果，先比对现用进程与私有配置归属、目标和权限是否漂移。仅定向核 r5 已批准的模块开关、角色权限、页面授权和 OBSERVATION_PROFILE_FILE，不重新提取数据库密码，不更改 Python。由本机可信加载器直接读取该指向的唯一文件，限已启用、仓库及发布目录外、本人所有且无组和其他人权限的普通文件，拒绝链接、替换、过大（超过 1 MiB）、非 UTF-8、重复键及含糊配置。不得搜索其他文件、使用示例、代理 Python 或生成复制件。
+2. 依据 [Python 解析规则](../../backend-python/app/equipment_observation/profile.py) 与 [C# 读模型](../../backend-csharp/app/Observation/Profile.cs) 校验必需结构、类型、标识唯一性、范围引用和时效。允许加载器在私有内存处理混合文档，仅投影 target 的 serverUuid、schema，devices 的 equipmentId、nameZh、nameEn、staleAfterSeconds、futureToleranceSeconds，meters 的 meterId 和双语名，readScopes、meterReadScopes，historyRules 的 equipmentId、groupKey、metricKeys、intervalSeconds，groupSettings 的 equipmentId、groupKey、staleAfterSeconds。仅为既有 CheckProfile 冲突保护保留必要的 producerId 保留命名空间碰撞信息。不得清空冲突检查或由 producer 推导读权。旧 PLC 参数不传递。机器 token、tokenSha256、授权及映射材料仅允许在解析边界跳过或作必要格式校验，不得进入业务对象、输出、日志、证据、配置、缓存文件或网络。禁止向会话展示原件及摘要，禁止用该文件发起机器认证。
+3. 目标必须与 r5 已核实例 UUID、库名和实际连接一致。保留 TLS、账号、时区、结构与现有权限验证，按实际 GET 补核必要表列的只读元数据和 SELECT，不改权、不加全库版本门槛。逐项核设备、表计目录与数据库配置的既有合并规则、角色范围和 admin 限制。不得默认全可见，不因登录或菜单可见扩大读域。配置失效、身份不符、格式不兼容或无法隔离秘密时关闭依赖项并报告原因。独立可用的采集及原有计划、实绩等保持可用，不用假成功或空列表掩盖故障。
+
+### 6.3 GET 白名单和权限
+
+以下路径相对 `/api/v1`，PW 号取 [逐项清单](../ARCH-BE-022-csharp-api-migration-inventory/spec.md#4-逐项清单)。限定真实路由模板、方法和本机模式。原有已授权 GET 保留，新增只限下表。每条通过有效的本端用户会话复核当前身份、角色和对应权限，既有管理员专属操作仍仅 admin。两个来源列表仅展示既有非秘密元数据。仅恢复已有配置明确授予的 equipment.read、monitor.read、energy.consumption.read、energy.pricing.read 等相应读能力，禁止补发管理或写入权限。数据范围须贯穿选项、筛选、分页、聚合、逐条详情及页面可下载内容。
+
+| 页面及现有调用 | 本轮增补与验收 |
+| --- | --- |
+| [设备](../../frontend-javascript/src/app/equipment/api/observations.js) equipment/observations/admin、data 和设备卡片 | PW079 equipment/write-sources，PW067、069 equipment/admin/latest-snapshots 及 /{record_id}。复核选项、分组、指标、绑定、列、卡片、任务及最新值。 |
+| [监控](../../frontend-javascript/src/app/monitor/api/observations.js) monitor/observations/admin、data 和历史曲线 | PW130、132 monitor/admin/history-samples 及 /{record_id}。复核设备共享配置、选项、曲线配置、历史上下文和查询。 |
+| 能源 energy/observations/admin、data、monitor/consumption、auxiliary/price | PW043 energy/admin/consumption-samples、PW028 energy/write-sources。复核表计、采样组、指标、曲线、选项、定义、目标、样本、汇总和价格。JS 样本明细用已有返回数据，不把 PATCH 当作详情 GET。 |
+| [采集](../../frontend-javascript/src/app/acquisition-data/api/index.js) acquisition-data/realtime、history、sources | PW011 latest/browse、PW012 options、PW008 history、PW009 history/{id}（含 fullSample=true）均以 acquisition-data/ 开头。PW016 admin/acquisition-sources 仅 admin。PW010 latest 仅见封装，须先证实本版页面实际依赖才可按实时页相同限制开通，否则关闭。 |
+
+采集必须在本机模式对上述精确 GET 强制已有用户认证及权限判断，在读服务执行前拒绝无票、错票、过期、撤销或越权。不能只在认证前中间件放行匿名模板。仅按已核 Adopted、当前角色和可信服务端授权开放。实时与历史权限分开，options 按实际 view 核准。无对应服务端细分授权可证明时只允许已验证 admin，不将页面授权、请求头或查询参数当作授权。历史详情与原列表同域，禁止通过换 id、扩大 fullSample、includeDeleted、跨设备或表计读到额外数据。复核 [JS 页面清单](../../frontend-javascript/src/app/acquisition-data/manifest.js) 和原授权，禁改其他部署及 028 端点语义。
+
+本次运行保持只读，除 r5 本人登录外不开放写入。禁止由新增模块激活已有日常变更名单，禁止匿名、Integration、消费者、租约、登记增改删、机器写入、控制、结构维护和隐藏旁路。不新增导出或批量拉取，不向外发送数据。不得改变 3307 结构、历史、账号、配置或映射。
+
+### 6.4 副本、换版和最小验收
+
+1. 仅在 `.local/ARCH-BE-025/r6/` 从已核 r5 本任务公开副本构建，保留 r5 运行副本、启动指纹和恢复入口。仅允许副本的 backend-csharp 下 Program.cs、Configuration/{TaskModules,SharedDevStartup}.cs、Common/Errors/LocalBusinessBoundary.cs、Common/Auth/UserPermissions.cs、app/Observation/{Profile,Sources}.cs、app/Acquisition/Endpoint.cs、必要的本机配置加载器、对应无库测试及本任务启动辅助。仅复用 r5 专属 HOME 的既有 User Secrets，允许同一受保护来源定向调整本次非秘密开关、路径和授权映射，优先仅对子进程设置原生非秘密选项。不得复制 secrets.json 或混入其他来源的 SharedDev 值。Development 另记 tasks.md，Verification 仅 checklist.md。正式树、JS、TS、Python、028 及其环境不动。r5 §4 的后续正式整合仍待 028 解冻，本增量不授权提前合入。
+2. 换版前锁定构建并做定向无库测试。使用合成 profile 验合法混合配置、重复键、错库、角色收窄、摘要隔离、缺配置，逐条核新增路由、直接访问 18108 的认证与拒绝、非本机模式不变、写路径仍拒绝。仅以无库替身核非法访问及失败，不对真实库做故障注入。不重跑 028 或 025 历史全矩阵。
+3. 换版可能短时中断，换版后由本人重新登录。新候选就绪后核 PID、工作目录、监听及启动指纹，只停换本任务 18108。现有 5190 单目标代理一致则原样保留，仅在必须刷新启动配置时同样定向停换。禁止接管其他进程或切至 8000。保留 TS 5191、Python 8000 和数据库现状。若有未保存操作、归属不明或日常写入在途，停止切换。失败按原指纹恢复 r5 本任务配置和服务，不留并行监听或多份秘密。
+4. 本人在新浏览器上下文登录 5190，不向 Agent 提供密码或票据。先核计划与实绩未退化，再各选设备、监控的配置或数据页、能源管理页及采集实时和历史页，核有权列表、来源和一条可用详情，缺样本只报空态。以本人确认、脱敏状态和路由归属记录，分清 200 空数据、权限拒绝、配置缺失与异常。Agent 不读取真实业务正文。未解决的有权读取失败保留阻塞，不宣称全部可用。fresh QA 独立核副本差异、无库保护测试和脱敏证据，不再接真实库。保留 r5 最终整合、本人终验及资源收尾要求，PM 无临时资源。
+
+**送审时的建议措辞，仅供历史核对，不是本人声明。实际批准原话见本节开头。**
+
+> 批准 ARCH-BE-025 r6，按 §6 仅在本机只读副本内存提取现用 Python 观测配置的必要业务字段，隔离机器秘密，补齐已授权设备、监控、能源和采集 GET。允许定向停换本任务 18108，必要时停换 5190，我已保存操作并接受重新登录。保留 r5 回退，不改数据库、不代写业务、不动 028，按本节最小复核并统一终验。
+
+---
+
+## 7. ARCH-BE-025 r7 已批准增量：5190 日常写入和一次真实页面验证
+
+**Human Owner 范围批准记录**　PM 代录，送审稿 SHA-256 为 `128085a2ed0b54025e075235a7e50df0aafe6e90890867ae11a2bcd439f71c2b`。
+
+**确认问题原文**
+
+> 是否批准 ARCH-BE-025 r7 §7？r6 只允许查询，按仓库 STD，开放 5190 日常写入和在共用 dev 库实测需要批准这次增量。请先保存页面输入。换版后你只需在专用浏览器登录一次，我会操作维保页面，新增、修改、删除一条随机测试记录，并只读核对已清除。样本会短暂可见，可能留下自增序号和审计记录。其他敏感操作只用合成数据验证。不动既有记录、表结构或账号权限，028 继续暂停。
+
+**Human Owner 批准原话**
+
+> 批准 025 r7 §7，已保存操作，启用写入并由你按上述范围实测
+
+本次已选择启用日常写入。Development 按 §7.3 核对实例和在途状态，按 §7.4 在本人登录后仅实测一条随机维保样本。保留 [r6 开发交接](tasks.md) 和 [QA1 失败、QA2 只读副本通过](checklist.md)。本次为范围批准，尚无 r7 实测、独立复核或统一终验结论。028 继续暂停，不读其私有资源、不改其候选、不恢复其验证。
+
+**r6 复算**　取前 385 行，仅将第 2、6、18 行依次还原为以下三行。按 UTF-8、每行含 LF，r6 批准版 SHA-256 为 `03198d1cd2b9e5374fb31b84c8fcaf2531df5464ef3788985d077209a140e432`。在复原的 r6 上按 §6 继续复算 r5。
+
+```text
+Revision: r6
+Handoff: Human Owner 已批准 ARCH-BE-025 r6，交 Development 按 §6 补齐 5190 已授权只读查询，供本人手测。028 保持暂停，待本任务独立复核与终验
+**当前生效版本为 r6，见 §6。** 以下保留 r5 选项 B 批准正文，除 §6 明确调整处外继续有效。 保留 [r1 A+B 终验](checklist.md)、[r2 受阻及 r3 等待本人确认](tasks.md)，r4 仍为未批准的历史提案。本版替代尚未完成的 C1 分段预检、十分钟诊断和本次本机接入的分批批准。不得倒填旧阶段成功。与 [028 r6](../ARCH-BE-028-csharp-full-api-parity/spec.md) 分开执行，不接管其返工、验证或验收。
+```
+
+### 7.1 一次批准的权限边界
+
+1. 批准后仅在本机 LocalBusinessDevelopment 副本，按本节替代 §1、§3、§5、§6 对本次启动、日常写入和 Agent 测试的限制。沿用 r5 B 同一 127.0.0.1:3307 开发库、原账号、原角色及 r6 配置投影。5190 只代理 18108，均限 IPv4 回环。TS 5191、Python 8000 及现有数据库服务不动。禁止 Agent 新建账号、提权、建库建表、迁移、DDL、改授权、抄库或改动他人数据。
+2. **本人使用。** 本次精确批准可同时选择启动一次日常写入模式供本人使用。仅本人通过既有登录和真实页面，在原有角色、对象权限、数据范围、业务状态及明确管理职责内操作。正常保存、修改、删除、启停和退出会真实提交，共库另一端立即可见，回退程序不能撤销。后续重新启动仍默认只读，日常模式必须本人显式选择，不缓存同意、不自动恢复写模式。
+3. **Agent 测试。** 仅允许 Development 按 §7.4 操作一条本轮全新、可完整删除的维保样本。不得代操作本人资料、用户与权限、密码、退出、其他业务、来源、生产计划、价格、设备配置或真实数据清理。禁止绕开页面直接发写请求、改前端代码、导出数据、故障注入及任何后台重试。本人允许的日常功能不等于授权 Agent 使用这些功能。
+4. 每次只经 C# 提交一次，不双写、不切端补写。真实登录只使用本人现有合法账号，本人亲自在网页输入，不把登录信息发给 Agent。Agent 不读取或传递密码、验证码、令牌、Cookie、浏览器存储、授权头或用户资料，不保存浏览器状态、视频、网络包、跟踪或含业务内容截图。用户自行选择的身份须有测试所需权限，不能通过创建用户、模拟管理员、替换身份或绕过鉴权补足。
+
+### 7.2 全部日常页面动作清单
+
+从 [JS Registry](../../frontend-javascript/src/app/moduleRegistry.js)、实际组件事件和 API 调用逐项对照当前运行副本及 C# manifest。Development 记录「页面和按钮、方法与正式模板、模块及原权限、允许角色与拒绝、持久化和删除语义、验证方式」。下表只覆盖确有 JS 操作且后端已实现的交集。每行均在服务端按方法和精确模板放行，禁止按前缀或整组开放。页面无按钮或仅有旧封装的列为未提供，不制造 CRUD 或打开孤立写 API。
+
+| 实际页面与调用依据 | 本人可操作的既有能力与限制 |
+| --- | --- |
+| [登录及个人菜单](../../frontend-javascript/src/api/auth.js)、[用户管理](../../frontend-javascript/src/app/system/api/user.js) | 登录、本人资料和改密、POST auth/logout。用户页原有新增、保存、重置密码、停用及删除仅按原管理员和自保护规则，删除为停用，禁止物理删用户。Agent 禁建号或改权。未接入的 refresh 封装不据此开放。 |
+| [计划](../../frontend-javascript/src/app/plan/api/index.js)、[实绩](../../frontend-javascript/src/app/performance/api/index.js) | plans/upsert、performances/upsert 新增修改、现有补计划与人工反馈动作。共享和本地字段配置保存、单删与两种批删按版本、锁和历史引用保护。保留实绩锁、字段及冲突规则，禁止恢复旧派工、退役动作或增造整单删除。 |
+| [质量](../../frontend-javascript/src/app/quality/api/index.js)、[排班](../../frontend-javascript/src/app/scheduling/api/index.js) | 质量新增的直接 axios POST results、results/upsert 编辑和字段配置保存。SPC 保持查询。排班记录新增和字段更新，版本增改、复制、生效和停用，班次增改及启停、班组和字段增改。遵守采用开关、独立配置权限和已生效保护。旧跳转不另开写入口。 |
+| [维保、故障、停机](../../frontend-javascript/src/app/maintenance/api/records.js) | logs、fault-logs、stop-records 的 POST、PUT、DELETE，按记录种类分别授权。三台账现有删除为物理删除，须保留确认、目标、引用和冲突校验。字段保存和类型配置增改仅限原配置权限。业务维保台账与库结构维护分开。 |
+| [设备](../../frontend-javascript/src/app/equipment/api/observations.js)、[监控](../../frontend-javascript/src/app/monitor/api/observations.js) | 指标组、指标、槽位绑定、卡片、曲线的新增和编辑，管理员对快照、历史样本的既有标注 PATCH。设备与监控共用的来源列表仅开放原管理页登记、编辑、启停和逻辑删除，保留标识、样本与回执。不得直接写采集事实或启用机器接入。 |
+| [能源](../../frontend-javascript/src/app/energy/api/observations.js)、[定价](../../frontend-javascript/src/app/energy/api/pricing.js) | 表计、采样组、指标、曲线 v2 增改、样本标注、来源登记编辑启停与软删，价格项目增改、小时价格保存。核查询参数和复合键、来源不可复用及既有范围。定价独立于观测 profile。 |
+| [采集来源](../../frontend-javascript/src/app/acquisition-data/api/index.js) | 仅已采用且原管理员可用的 POST、PATCH admin/acquisition-sources，限库内管理登记和原更新动作。明确启停可能影响后续接收。实时和历史仍只读，禁止 PLC 通信、消费者、租约、发布、投递及机器上传。 |
+| [系统导航](../../frontend-javascript/src/app/system/manifest.js)及其他入口 | 系统当前仅挂用户页。[字典](../../frontend-javascript/src/app/system/api/dict.js)虽有 CRUD 封装，未查见管理页。字典、项目 API、无页面别名、样例及历史兼容入口不作为本轮写入口。仅本地的筛选、偏好和导出不变，不新增外发、导入或批量写通道。 |
+
+来源管理会改变后续接收资格，属于敏感配置，只能本人按既有权限明确操作。涉及机器凭据、真实命令、设备执行、外发或结构维护的动作继续关闭。原权限或依赖不能证明时，报告具体入口、原因与未开放项，不允许通过扩大 profile 投影、打开匿名接口、伪造成功或修改真实配置解决。
+
+### 7.3 副本和切换
+
+- 仅在 `.local/ARCH-BE-025/r7/` 从 r6 已核 C# 副本和 r5 现用 JS 公开源码建候选。核对正式 JS 与运行副本差异。保留 r6 可启动前像、辅助、指纹和私有 HOME。不得复制旧秘密或加载整套 .env。仅复用已批 r5 原生秘密来源及 r6 白名单投影，按需只读重核目标、权限、受影响表列、外键、触发器、撤销清理和事务条件。不扩大原账号权限。旧预检的阻断条件与可选目录故障隔离仍有效。
+- r6 的 LocalBusinessBoundary 只放行查询与登录，SharedDevStartup 拒绝 daily，SharedDatabase.Verify 对连接设置 READ ONLY。按当前路由重算写名单，不能直接还原不完整的 r5 列表。仅显式日常实例可接受有权写入，校验每个实际借出连接的身份、授权和读写状态，默认及回退实例保持只读，不能仅以 AllowLogoutInsert、前端按钮或可写数据库账号作为放行条件。仅日常实例允许既有退出撤销追加，保留独立签名、原 jti、权限即时重查、事务、上海时间、错误和日志脱敏。核 [JS logout](../../frontend-javascript/src/store/user.js) 即使 API 失败也会清本地状态，不以跳转证明撤销，空正文仅撤销当前 access。
+- 本轮明确批准后，Development 可在无未保存操作、无在途请求且 PID、属主、目录、端口和运行指纹相符时，定向切换本任务 18108 至本次显式日常实例。沿用现有 5190，仅确需刷新启动配置时停换本任务 5190。不得代输本人确认、伪造终端输入或永久改默认。将本次范围批准与以后本人手动启动区分，进程退出不自动恢复写模式。换版派生独立会话材料，重新登录。前置不足则保留 r6，切换失败或出现未受控写风险，停止本次写入并在核清在途后恢复原只读实例。禁止接管其他进程。
+- 写面限副本内 Program.cs、Configuration/{SharedDevStartup,TaskModules,LocalQuerySettings}.cs、Common/Errors/LocalBusinessBoundary.cs、Infrastructure/Persistence/SharedDatabase.cs、必要的本机模式授权与路由装配、对应测试、启动和预检辅助。仅为日常操作放行与安全约束，禁止改业务合同、公共鉴权、原角色、数据库结构或删除实现。正式树、JS、TS、Python、依赖、部署、Git 和 028 不动。Development 仅另写本任务 tasks.md，fresh Verification 仅写 checklist.md，角色和工具链沿用 §5。
+
+### 7.4 Development 唯一真实写入用例
+
+1. **入口及前置。** 使用 [维保台账](../../frontend-javascript/src/app/maintenance/views/RecordsPage.vue) `http://127.0.0.1:5190/maintenance/log`。该页面按 equipmentCode 筛选，具备新增、编辑、删除确认和刷新。C# RecordStore 对 maintenance_logs 按 id 物理删除。核本人具备 maintenance.records.write、现有可用保养类型和必填配置可满足，不新建类型或改变配置。先用只读元数据排除下游引用、触发副作用、联动或不可清退风险。不能证明安全则不写。
+2. **本人登录一次。** Development 以已有 Playwright 在本任务私有环境打开非持久、有头浏览器和普通登录页。暂停自动化交本人输入，等本人确认登录完成才继续。已经本人明确指定且可安全隔离的同版专属页面会话也可直接通过页面使用。禁止访问其他会话、自动读取登录输入、拦截请求或导出身份。仅操作可见业务控件，不利用页面脚本、开发者接口、重放或后台 API 提交。仅检查必要控件、样本行和计数，不采集、展示或保存其他记录。
+3. **一条记录，三次写入。** 本轮生成唯一合成设备编码 `QA025-` 加 16 位随机十六进制字符。清除其他筛选后按编码查重，必须零匹配。使用当前已启用的合法保养类型、上海当日、合成操作人和内容 `QA025-A`，不绑定真实设备、产线或生产任务，不设周期。清除表单默认带入的本人姓名。若需真实身份、不可完成的自定义必填值或关联真实对象，停止。新增保存一次，刷新按编码确认仅一条，核详情与新 id。只把该条内容改为 `QA025-B` 一次，再刷新核对。删除前复核同一 id、编码、内容、未被他人变更且无引用，确认框 id 与编码均匹配才单次删除。刷新同筛选确认零条。全程只允许该样本的一次 POST、一次 PUT、一次 DELETE，禁止补写、批量、再建第二条或改动原记录。
+4. **核账与清退。** 仅允许通过已核账号在只读事务参数化查询 maintenance_logs，限定本轮精确编码和已知 id，核行数、标记匹配和有无引用，回滚并保留脱敏断言。正常删除后独立确认已无样本。任何异常、超时、结果未知、标识冲突、会话失效或意外副作用立即停写，只读核账，不重发、不切端、不用 SQL 清理。未能完成删除则明确报告残留和具体处置需求，待本人决定，不再执行其他写入。删除不复位自增，可能留有审计、日志、备份记录和短暂统计影响。不得删除审计或其他数据。结束关闭专属上下文并销毁临时浏览器资料，不额外提交退出。
+5. **无真实测试条件。** 缺少可用登录或权限、页面不可达、无法安全隔离时，可改用仅存在于独立测试工程的无库合成宿主，复用正式鉴权及路由并替换存储，或用无库事务替身验证提交与回滚。不得在真实 3307 内用回滚试写、创建测试用户、启动免鉴权服务或接入日常入口。仅列模拟证据，真实 CRUD 标为未测或阻塞，不作为真实通过。
+
+### 7.5 验收与保留
+
+1. 先锁定构建和定向无库验证，再切换。按 §7.2 逐操作核新增名单和拒绝面，覆盖未登录、过期、错票、只读直调、越权、仅查询、合法角色、模块停用、路径别名及机器端拒绝。重点验证来源变更、价格、排班生效、账号、改密、退出撤销、软删除和批量字段保护，使用合成身份和替身，不在真实库测试这些动作。核 r6 查询投影、启动失败及只读回退未退化。
+2. 区分已接通、受限、无 UI、无库实测、本人反馈、真实浏览器与 SQL 核账。存在真实用例残留或未解决的越权风险时不得报通过。fresh QA 独立复核差异、定向无库测试及脱敏证据，不再连接真实库或重复 CRUD。保留 r6 QA 历史，按原要求等待正式整合和 Owner 终验。无权重启 028。
+3. 交付本人当前入口、模式、停止和恢复方式。本人正在使用的日常实例及 r5/r6 回退资源按原条件保留，临时测试资料及时定向清退。记录路径、归属、原因和回收条件。PM 无临时资源。
+
+**送审时建议问题，仅供历史核对。实际确认问题及批准原话见 §7 开头。**
+
+是否批准 ARCH-BE-025 r7，按 §7 在现有 5190 → 18108 → 3307 本机副本启用本人原权限内的日常写入与退出，在无未保存或在途操作时仅切换本任务实例并保留 r6 只读回退？您在专属浏览器亲自登录一次后，允许 Development 仅通过维保页面新增、修改、删除一条全新随机样本并只读核账，接受共库短暂可见、自增和审计痕迹，异常停写不重发。其他敏感动作仅无库验证，不建账号、不改权限和表结构，028 继续暂停。
+
+## 8. ARCH-BE-025 r8 正式源码接通增量（owner_approved）
+
+本节已生效。 保留 [r7 开发记录](tasks.md) 和 [副本 API 接通 QA 结论](checklist.md)。本人已将目标收窄到 API 接通，真实 CRUD 未测。本节仅替代 §4–7 中等待 028 解冻、仅用副本、启动换版和本轮验收的相应要求。025 可先整合并独立交验。028 继续暂停，不改任务、原候选或失败证据，不启动验证，不宣称其通过。
+
+### 8.1 正式交付范围
+
+1. Development 先锁定当前正式树实际内容（含未提交和未跟踪文件），留存受影响文件前像、差异和摘要。以 025 的 r5/base 对 r7/work 做三方核对，只整合下列 11 个源码、测试和清单文件的本机模式增量。路径相对 `platform-world/backend-csharp/`，包括 `Program.cs`、`Configuration/{LocalQuerySettings,SharedDevStartup,TaskModules}.cs`、`Common/Errors/LocalBusinessBoundary.cs`、`Infrastructure/Persistence/SharedDatabase.cs`、`app/Acquisition/Endpoint.cs`、`app/Observation/Profile.cs`、`read-columns.txt`、`tests/AIIS.Backend.Tests/{Auth/SessionTests,Configuration/LocalBusinessTests}.cs`。特别保留采集、注册、认证和目录校验的原有非本机行为。逐处保留并行变更，不以副本覆盖目录、不复原 HEAD。语义冲突无法独立分离则停该项并报告。
+2. 另限该工程 `scripts/local_business.py` 及 scripts 下必需的预检与目录投影辅助、双语 README、CODE_INDEX.md。吸收原辅助的必要逻辑，删除对临时源码、脚本、依赖、硬编码 PID 和旧构建路径的运行依赖。文档给出实际可复用的构建、只读启动、本人显式日常启动、停止及恢复命令。裸运行仅帮助。沿用 §5 技能、工具链与角色分工。禁止改 JS、TS、Python 后端、公共合同、依赖锁、部署和 Git 版本。
+3. 直接使用正式 JS 工程及其依赖和正式 C# Release 产物。仅对子进程显式指定 IPv4 回环、5190 严格端口、相对 /api/v1、代理 http://127.0.0.1:18108，关闭 mock 和演示账号，禁止回落 8000 或通配监听。核 Vite 实际加载及暴露字段，不能安全限定则停止。沿用 r5 B 原专用 HOME、独立签名、3307 现有目标和账号及 r6 只读投影。仅按原授权读取必要配置并执行只读预检，不代填、改写、复制或输出真实配置和秘密。保留库级广权、现有网络及 TLS 风险边界，不改授权、结构、数据或现有数据库服务。
+
+### 8.2 一次换版和最小验收
+
+1. 仅在本人此次批准并确认已保存、无在途、属主与实例指纹相符、正式构建及预检通过后，定向停换本任务 5190 和 18108 一次，启用 §7 原角色的日常模式。会话独立，使用时重新登录。保留原只读回退，失败时核清在途后恢复已核只读入口，不自动恢复写模式，不接管其他进程。日常操作会真实提交，程序回退不能撤销。后续默认只读，日常模式仍需本人显式选择。
+2. 只做锁定还原、Release 构建、差异和入口核对。静态比对 r7 的 83 个 GET、74 项日常名单及认证边界，不扩角色、机器、维护或匿名面。核正式运行路径、构建指纹、监听和代理，首页及健康 200、5190 代理未登录 me 401，结合只读预检分别说明目标与可达性。不要求本人配合登录，不发业务写请求，不做 §7.4 样本、SQL 核账、全量回归或 028 测试。未登录连通不能证明实际持久化。
+3. Development 仅在 tasks.md 补交本次差异、构建、启动和脱敏结果。fresh Verification 仅在 checklist.md 定向核对差异与上述证据，不重复切换、连库或全测。列明正式整合、当前可用性和未测项，交本人终验。按 §7.5 保留回退至确认停用和终验后，保护专用配置和并行资源。
+
+**Human Owner 批准原话（PM 代录）**
+
+> 批准 ARCH-BE-025 r8，已保存操作，直接整合正式源码并换版，保持日常读写，仅验证 API 接通，028 继续暂停。
+
+本次为范围批准，交 Development，尚未终验。
+
+**历史复算**　取本文件前 475 行，将第 2、6、18、460、462 行依次还原为下列前五行，再追加第六行。UTF-8 每行含 LF，送审稿 SHA-256 为 `cfa2d8d96fe4fedee8d159b7da178ad1fdd5e08265c8ce6a6384ccf31467e39c`。取复原稿前 458 行即 r7 批准稿，SHA-256 为 `a94e013fabaaa9db73ac33e10b48bc69cff890a0ad3fae7385deb003c46cc8a3`。
+
+```text
+Revision: r7
+Handoff: Human Owner 已批准 ARCH-BE-025 r7 §7，交 Development 启用本次日常写入并按 §7.4 实测一条维保样本。028 继续暂停，待独立复核与终验
+**当前生效版本为 r7，见 §7。** 以下保留 r5 B 和 r6 批准正文，除 §6、§7 明确调整处外继续有效。 保留 [r1 A+B 终验](checklist.md)、[r2 受阻及 r3 等待本人确认](tasks.md)，r4 仍为未批准的历史提案。本版替代尚未完成的 C1 分段预检、十分钟诊断和本次本机接入的分批批准。不得倒填旧阶段成功。与 [028 r6](../ARCH-BE-028-csharp-full-api-parity/spec.md) 分开执行，不接管其返工、验证或验收。
+## 8. ARCH-BE-025 r8 正式源码接通增量（draft，待 Human Owner 批准）
+本节尚未生效。前 458 行仍为 r7 批准原文，含末行 LF 的 SHA-256 为 `a94e013fabaaa9db73ac33e10b48bc69cff890a0ad3fae7385deb003c46cc8a3`。保留 [r7 开发记录](tasks.md) 和 [副本 API 接通 QA 结论](checklist.md)。本人已将目标收窄到 API 接通，真实 CRUD 未测。本节获批后仅替代 §4–7 中等待 028 解冻、仅用副本、启动换版和本轮验收的相应要求。025 可先整合并独立交验。028 继续暂停，不改任务、原候选或失败证据，不启动验证，不宣称其通过。
+**建议批准原话**「批准 ARCH-BE-025 r8 §8，已保存操作，允许整合正式源码并换版一次，启用原日常模式，仅核 API 接通，不试写，028 继续暂停。」
+```

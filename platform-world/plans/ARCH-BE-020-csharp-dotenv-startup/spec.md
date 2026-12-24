@@ -1,4 +1,138 @@
 Task ID: ARCH-BE-020
+Revision: r5
+Status: owner_approved
+Owner Role: PM
+Allowed Writers: PM, Human Owner
+Handoff: Human Owner 已批准 r5，交 Development 按 R1–R3 只读预检并在当前窗口定向停换一次。
+Workflow Mode: STD
+Execution Mode: agent_team_same_session
+Task Namespace: aiis-ics-arch
+Classification: root
+Capability: JS 与 C# 正式工程独立开发启动
+Owner: Platform World
+Acceptance Chain Reference: PM → Human Owner 范围批准 → Development → fresh-context Verification → Human Owner 最终验收
+Depends On: ARCH-BE-020 r4、ARCH-BE-025 r8 已终验
+
+# r5 已批准 · 本机改用两个原生启动命令
+
+将[025 r8 联合入口](../ARCH-BE-025-csharp-shared-dev-auth/checklist.md)换成[已验收 r4](checklist.md) 的原生入口。仅限原 macOS arm64 开发机一次短暂停机，保留 JS 5190 → C# 18108 → 现有开发库 3307。**成功后留在只读模式，原日常写入暂时不可用。** TS 5191 → Python 8000 不动。批准前不检查个人文件、端口或数据库。
+
+## 1. R1 · 一次准备，原服务先保持运行
+
+批准后由 Development 按 [C#](../../backend-csharp/README.zh-CN.md) 和 [JS](../../frontend-javascript/README.zh-CN.md) 使用正式树与既有锁定工具链。核对当前进程属主、启动路径、代理、原 Release 产物和依赖，保留原启动器、Release 和配置。用原 [local_business.py](../../backend-csharp/scripts/local_business.py) 的 `check` 核实只读预检及回退前提，不启动第二套服务。不得把历史无库替身当作真实预检。
+
+旧管道隔离验证曾超时。[预检](../../backend-csharp/scripts/local_preflight.py) 会接受 DLL 返回 4 的 `catalog_unavailable`，外层退出 0 不能单独放行。原观测已启用时必须取得 `target_schema_grants_catalog_ok`，仅确认原观测已关闭时才允许不带目录。超时、结果不明、已启用的目录不可用、授权或能力不一致均不得停旧。
+
+停旧前仅在本机内存一次性提取下表非秘密项，按两端样例准备选择文件及必要投影，不落盘。路径相对 `platform-world/`。禁用整份导入、执行、插值、转储和自动同步。原启动器预检与必要的回退沿用同一白名单。
+
+| 仅准读取的来源 | 仅准新建的持久文件 |
+| --- | --- |
+| `backend-python/.env` 的 API_PERMISSION_MODE、SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON、SCHEDULING_ADOPTED、PLC_FACTS_V2_ENABLED、OBSERVATION_ENABLED、OBSERVATION_PROFILE_FILE | `backend-csharp/.local-business.json`，固定 source 为 native、permissionMode 为 actions，保留两角色动作顺序及采用开关，仅引用下述投影。 |
+| 仅启用观测时，按 [025 投影规则](../../backend-csharp/scripts/local_preflight.py) 在内存校验上述唯一指向的私有目录文件 | `~/.local/share/aiis/ARCH-BE-020-r5/observation.json`，仅含[原生允许的查询字段](../../backend-csharp/Configuration/LocalObservationCatalog.cs)。不保存机器密钥、摘要、写授权或原文件。 |
+| `frontend-javascript/.env` 的 VITE_SUPERVISOR_PAGE_ACCESS_JSON、VITE_OPERATOR_PAGE_ACCESS_JSON、VITE_SCHEDULING_ADOPTED | `frontend-javascript/.local-business.json`，仅两角色页面列表和排班标志。 |
+
+本人属主、私有新目录 0700、文件 0600、无链接。选择文件须已忽略且不对外提供。已有同名文件、来源冲突、权限或目录能力不一致即停，不覆盖、不降级切换。只允许既有启动及预检代码只读使用 `~/.local/share/aiis/ARCH-BE-025-r5` 下专属 User Secrets。禁止人工或代理列值、复制、改写、重置、读取 Python 数据库参数或切换 compatibility。此后源授权变化需同步审查原生快照，不能假定自动跟随。
+
+## 2. R2 · 一次切换与失败恢复
+
+1. 确认原可信网络和风险仍被接受。仅原 127.0.0.1:3307 同库同表同应用账号。核对 UUID、实际身份和授权、TLS、SQL 模式、上海时间、所需表列和约束、只读事务及回滚。保留原库级广权、可能通配监听和 TLS 未校验服务器身份风险。应用只读不能证明数据库账号强制只读。缺证、变化或预检失败，保持旧服务。
+2. 本人已保存、无在途及结果未知的操作，停机窗口仍有效时，仅停已识别的联合实例，确认两端口释放。此时才按表独占新建必要投影及两份私有选择文件。在后端交互终端运行 `dotnet run`，真实只读预检通过并显示 `local_read_only` 后，在 JS 目录运行 `pnpm dev`，仅此启动进程不继承 `VITE_*` 覆盖。不更换端口或回落 8000。无可持续交互终端或回退条件时不得停旧。
+3. 停旧后如遇文件冲突、启动或核对失败、新端目录或其他能力意外降级，立即转入回退。排空并仅停新实例，撤出本次新建且未被他人修改的文件，按原入口 `local_business.py read-only` 恢复并复核下表通路。目标身份或安全条件失效时禁止重连，恢复受阻立即报告中断与原因。禁止自动恢复日常写入、重试未知提交、换端补写或回滚数据。
+4. 切换、恢复或重启后本人重新登录。后续确需写入时，仅本人保存并排空后停止只读 API，交互执行 `dotnet run -- --local-mode=daily`，确认 `local_daily`。仅该进程有效，裸命令重启恢复只读。保存、退出可能真实写库，重启不能撤销。r5 不代启日常、不登录、不退出、不试写。
+
+## 3. R3 · 只验换版
+
+| 验收项 | 通过条件 |
+| --- | --- |
+| AC1 | 正式源码及旧入口可追溯，原生权限、页面、采用项、目录能力与原入口一致。既有 83 GET、74 项日常边界不变。只读预检有脱敏结果。 |
+| AC2 | 进程来自正式目录，仅回环 5190、18108。首页与 API /health 均 200，经 5190 的匿名 /api/v1/auth/me 为 401。核实代理实际指向 18108，未干预 5191、8000。仅证明只读接通。 |
+| AC3 | 记录切换后模式、原入口恢复条件和未测项。只审恢复路径，不注入故障。失败恢复成功仍不算原生换版通过。 |
+
+按 aiis、project-governance、backend-arch、backend-script-tooling、frontend-ui 交接。除上表文件、正常构建缓存及运行日志，仅在 `.local/ARCH-BE-020/r5/` 存临时工作与脱敏证据。Development 续记 [tasks.md](tasks.md)。fresh Verification 仅在 [checklist.md](checklist.md) 独立核对正式入口、差异与脱敏证据，不重复停换、连库或读取私有文件。终验后定向清退临时资源，保留现用配置、服务和回退入口。禁改源码、依赖、数据库、授权和其他服务，禁重开 028、Docker、GitHub、tag、发布或部署。
+
+## Human Owner 范围批准 · 2026-12-23（上海时间）
+
+主协调者转达本人原话，PM 代录。
+
+> 批准 ARCH-BE-020 r5，确认当前网络可信并接受既有开发库风险，允许按白名单生成原生配置、只读预检和一次停换，成功保留只读，失败按规格恢复只读。我已保存且无在途操作，现在可以切换。Windows 实机验证先不做。
+
+仅批准本次 r5 范围，停机前仍须满足 R1、R2。未授权日常写入或 Windows 实机验证，尚未终验。送审稿 SHA-256 为 `fbbeb3742da77b9674a22810d1815ab908976f734c1065e9e1a2f109bcb883cd`。复算时将第 3、6、16 行依次还原为下列前三行，以第四行及一个空行替换本节至附录标题之前的全部内容，并将附录说明中的「r5 已批准，未终验」还原为「r5 未批准」。保持 UTF-8、LF。
+
+```text
+Status: draft
+Handoff: 待 Human Owner 批准本机一次只读换版并确认可停机窗口。
+# r5 待审 · 本机改用两个原生启动命令
+**建议批准语**「批准 ARCH-BE-020 r5，确认当前网络可信并接受既有开发库风险，允许按白名单生成原生配置、只读预检和一次停换，成功保留只读，失败按规格恢复只读。我已保存且无在途操作，可在本次会话现在切换。」如另约窗口，写明上海时间起止，停机前再核保存状态。
+```
+
+## 附录 · r4 批准原文及此前历史
+
+以下自 Task ID 至文件末尾原字节 SHA-256 为 `e35ee6db8bfd5500ea69d6ab948883c6d02820e33cb22955f96021d0719312c7`。r4 终验见 checklist，r5 已批准，未终验。
+
+Task ID: ARCH-BE-020
+Revision: r4
+Status: owner_approved
+Owner Role: PM
+Allowed Writers: PM, Human Owner
+Handoff: Human Owner 已批准 r4，交 Development 实施 C# 和 JS 原生独立启动，仅隔离验证，不动现用服务和真实配置。
+Workflow Mode: STD
+Execution Mode: agent_team_same_session
+Task Namespace: aiis-ics-arch
+Classification: root
+Capability: JS 与 C# 正式工程独立开发启动
+Owner: Platform World
+Acceptance Chain Reference: PM → Human Owner 范围批准 → Development → fresh-context Verification → Human Owner 最终验收
+Related Task: ARCH-BE-017, ARCH-BE-021, ARCH-BE-022, ARCH-BE-025, ARCH-BE-026, ARCH-BE-027
+
+# 本机直接启动 JS 与 C# · r4 已批准
+
+以 [025 r8 已终验入口](../ARCH-BE-025-csharp-shared-dev-auth/checklist.md) 为基线。保留 [020 r2 终验](checklist.md)和[开发证据](tasks.md)。r3 自动读取 Python 数据库密码的提议未批准，本版取消。现用 [启动器](../../backend-csharp/scripts/local_business.py) 和 [预检](../../backend-csharp/scripts/local_preflight.py) 保留至另批换版。本轮仅授权实现及隔离验证。
+
+## 1. 开发者入口
+
+本人一次性选择本机开发模式后，在两个正式目录各开一个终端，无需 Python、uv、.venv、启动包装器或临时工作树。沿用锁定的 .NET SDK、Node 与 pnpm。任一端均可独立停止或重启。
+
+| 目录 | 命令 | 结果 |
+| --- | --- | --- |
+| `platform-world/backend-csharp/` | `dotnet run` | Development，127.0.0.1:18108，仅本机业务只读 |
+| 同上，先停止只读实例 | `dotnet run -- --local-mode=daily` | 仅本人交互终端本次显式启用日常读写，退出后不记忆。重新执行裸命令恢复只读 |
+| `platform-world/frontend-javascript/` | `pnpm dev` | 127.0.0.1:5190，/api/v1 仅代理至 127.0.0.1:18108 |
+
+本人在各工程创建 Git 忽略的专用非秘密选择文件 `.local-business.json`，仅本机源码开发识别。示例、准确字段及禁用步骤写入两端 README。无文件保留原入口，有文件但无效则明确失败，禁止回落到 Python 8000。文件不纳入发布、构建或静态服务，禁止服务器将后端配置暴露给浏览器。旧入口和新入口不得同时占用相同端口。切换后重新登录，退出和保存可能真实提交，回退程序不能撤销。
+
+## 2. 原生配置及原权限
+
+1. **后端。** 将原管道输入和预检改为本机专用 C# 原生读取与验证，保留旧启动协议且禁止混用。仅 Development、正式源码目录、LocalBusinessDevelopment 允许启用。普通键沿用 ASP.NET Core 优先级，专用受保护键拒绝覆盖、重复或混源。只读加载本人原 `~/.local/share/aiis/ARCH-BE-025-r5` 下既有 .NET User Secrets，校验归属、权限、路径及链接。禁止修改 HOME、自动代填或复制密码、从 Python 读库连接、复用签名或会话。保留 SigningKey、BindingKey 分离及原强度、会话隔离和密钥轮换约束。缺失、无效或冲突即停。
+2. **模块。** 按 025 同一集合显式装配 User/SharedDev、Task、PlanWorkflow、Performance、Service、UserManagement、Project、SystemDictionary、Scheduling、Quality、Maintenance、Observation、Energy、Acquisition。校验依赖和 Scheduling、Acquisition 的 Adopted 开关。ControlAgent、SchemaMaintenance 关闭。保留 actions、原用户角色及对象范围、原 83 个 GET 和 74 个日常操作边界及登录规则。不得通过开模块扩大用户、匿名、Integration、机器接收、控制或维护权限。日常模式仅按原授权单端提交一次，未知结果不重试。
+3. **非秘密配置。** 后端选择文件明示 native 或 compatibility。native 独立提供采用开关、角色 actions 清单与已验证的非秘密观测目录，允许本人显式提供白名单投影，不自动导入。compatibility 仅按本人显式选择，由 C# 只读解析固定同级 backend-python/.env 的 API_PERMISSION_MODE、SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON、SCHEDULING_ADOPTED、PLC_FACTS_V2_ENABLED、OBSERVATION_ENABLED、OBSERVATION_PROFILE_FILE。禁止执行、插值、加载其他键、登录秘密或 Python 代码。不得因原生配置失败自动切源。两路同样严格校验类型、重复、角色过滤、五项观测附加权限及目录来源、目标、设备、producerId 冲突、表计、读域和历史规则。兼容读取 profile 仅在内存投影，机器凭据及摘要不得进入投影、日志或产物。权限不明拒绝。目录缺失或目标不符关闭相关能力，保留独立查询并报告受限。
+4. **数据库。** 开始监听前保留 025 的只读预检、每连接校验和只读回退。仅已核 127.0.0.1:3307 同库同表同账号，核 UUID、身份、实际权限、表列和约束、TLS、SQL 模式、上海时区及事务读写状态。不锁全库 revision，不建库、改权、迁移或改历史数据。保留现有库级广权、通配监听和 TLS 不验证服务器身份风险，仅适用原可信开发环境。
+5. **前端。** 选择文件只启用本机代理和既有公开页面配置。仅允许主管、操作员页面权限和排班采用标志，按原 Registry 校验，可显式沿用 JS 自身上述三项。禁用自动加载其他 VITE 键、mock、演示账号及浏览器自动打开，严格端口和回环，拒绝冲突覆盖。JS 不读后端配置、无需密钥。API 未启动时明确失败，不换端。TS 5191 与 Python 8000 不动。
+
+## 3. 交付和验证
+
+- 批准后 Development 仅改正式 backend-csharp 的 Program.cs、Configuration、既有 SharedDatabase 和本机边界必要衔接、项目输出排除及定向测试，frontend-javascript 的 Vite 开发配置、必要的配置辅助及测试，两工程选择文件样例、忽略规则、双语 README 和必要 CODE_INDEX。禁止修改业务实现、依赖锁、真实配置、旧启动脚本和默认非本机行为。沿用 aiis、project-governance、backend-arch、backend-script-tooling、frontend-ui。Development 仅记 tasks.md，fresh Verification 仅记 checklist.md。
+- 仅用任务专属隔离 HOME、合成权限和无库替身，锁定构建并实跑两条入口。隔离端口验证健康、首页 200、匿名 me 401、后端离线不回落。用合成配置核两种来源、目录降级、身份或权限异常拒绝、只读与显式日常边界、重启回退、无秘密外泄及旧入口兼容。正式端口被占时不抢占，用隔离副本仅替换测试端口并静态核正式值。QA 仅定向复核差异与关键拒绝项。分列正式整合、隔离实测和目标尚未切换，待本人终验。
+- 不访问真实配置或 3307，不试写、不停换现用服务，不恢复 028 或全量 QA。本人实际启用、只读接库预检与停换另批。JS + C# Docker 部署归 [021 r3](../ARCH-BE-021-csharp-docker-delivery/spec.md)，Windows 交付归 [017 r2](../ARCH-BE-017-csharp-windows-delivery/spec.md)，均独立审阅。无发布或部署授权。
+
+**Human Owner 批准原话（PM 代录）**
+
+> 批准 ARCH-BE-020 r4，先实施 C# 和 JS 原生独立启动，仅做隔离验证，现用服务和真实配置不动。
+
+仅范围批准，未终验。送审稿 SHA-256 为 `67fed8a70f73fe8c1386c4f504bb9aa26391f24c2389979aa17ee48d13be6a92`。复算时将第 3、6、16、18 行依次还原为下列前四行，再将本段从批准原话标题至代码块末行（含）替换为第五行，保留其余内容及 LF。
+
+```text
+Status: draft
+Handoff: 待 Human Owner 审阅 r4。仅本机原生启动与隔离验证，不授权换版。
+# 本机直接启动 JS 与 C# · r4 待审
+以 [025 r8 已终验入口](../ARCH-BE-025-csharp-shared-dev-auth/checklist.md) 为基线。保留 [020 r2 终验](checklist.md)和[开发证据](tasks.md)。r3 自动读取 Python 数据库密码的提议未批准，本版取消。现用 [启动器](../../backend-csharp/scripts/local_business.py) 和 [预检](../../backend-csharp/scripts/local_preflight.py) 保留至另批换版。此轮仅审阅。
+**建议批准原话**「批准 ARCH-BE-020 r4，实施 C# 与 JS 原生独立开发启动，仅隔离验证，现用服务和真实配置不动。」
+```
+
+## 附录 · r3 未批准原稿及 r2 已验收历史
+
+以下原文 SHA-256 为 `8fc098a9380c300c00c8d2f1fd80da26420f56b10560e60182e00d646361f4b2`。
+
+Task ID: ARCH-BE-020
 Revision: r3
 Status: draft
 Owner Role: PM

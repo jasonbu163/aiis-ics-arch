@@ -1,6 +1,6 @@
 # Windows installation and operations
 
-[中文](README.zh-CN.md) · [Manual installation](../windows.md) · [Private profiles and adoption](../../docs/python-typescript-operations.md)
+[中文](README.zh-CN.md) · [Manual installation](../windows.md) · [Private profiles and adoption](../../docs/python-typescript-operations.md) · [Development evidence](../../plans/ARCH-PW-006-windows-python-web-operations/tasks.md)
 
 Use this entrypoint for one new dedicated installation. Existing databases and manual stacks cannot be adopted. Python + TS (default) and Python + JS have separate Mac rehearsals. Windows 11 hardware, Windows Server and field operation require separate approval and verification. C# + JS and C# + TS have offline Web builds and Compose checks only. PowerShell, both backend images and live integration remain pending. Only one frontend and one business backend may be online. There is no automatic backend switch or replay.
 

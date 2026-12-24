@@ -2,13 +2,13 @@
 
 Task ID: ARCH-REL-002
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Fresh Context: yes
-Handoff: 交 Human Owner 终验 r1 双语设计，等待决定。
+Handoff: Human Owner 已终验 r1 双语设计与本地静态验证，交协调者同步索引。SMA 试点按独立任务推进。
 
 ## 验证对象
 
@@ -62,6 +62,8 @@ cat automation-world/device-simulator/runtime/build.rs
 
 ## Human Owner 最终验收
 
-决定待定，未记录风险例外。QA 未授予试点、发布或现场采用权限。
+2026-12-23（上海时间），Human Owner 在项目总控会话 `01a1a441-38ff-7942-9d15-13537a819355` 明确“验收通过 ARCH-REL-002 r1”，并要求“不要过度QA，暂不操作GitHub、不推tag、不发布。”据此登记 `owner_accepted`，仅覆盖双语设计与 AC01–AC05 本地静态验证。沿用 2026-12-19 的 `qa_passed` 证据，未重测，未记录风险例外。
+
+本次终验不含真实构建产物、离线安装启动与升级、签名、发布或现场采用。ARCH-REL-003 r1 A 的独立批准仅适用于该试点的本地工作流与合成验证。
 
 无临时资源。

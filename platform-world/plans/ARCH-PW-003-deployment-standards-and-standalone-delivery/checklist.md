@@ -1,14 +1,14 @@
 Task ID: ARCH-PW-003
 Revision: r2
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: AC01 文档、部署模板及静态验证通过，交 Human Owner 审阅本阶段。AC02–AC05 另批
+Handoff: Human Owner 已验收 ARCH-PW-003 r2 AC01 文档、部署模板和静态验证。AC02–AC05 未获批准
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
 Classification: independent_governance
-Updated: 2026-12-19 Asia/Shanghai
+Updated: 2026-12-23 Asia/Shanghai
 
 # ARCH-PW-003 r2 独立静态验证
 
@@ -52,6 +52,12 @@ AC01 为 `qa_passed`，无本阶段 blocker，无实现返工。未构建、载�
 - AC03 Linux 原生 Nginx、AC04 Windows Server 原生 Nginx 和 IIS 分别另批，需记录目标版本、证书、权限、代理及恢复证据。
 - AC05 另批。独立检查时 [BE-015 r2](../ARCH-BE-015-pw-api-standardization/tasks.md) 已记录正式工作树整合和 developer_handoff，较本任务交接时前进。生产示例含 API_PERMISSION_MODE=legacy 和两组权限数组。须在其 QA、Owner 决定及最终版本锁定后，按正式支持的 legacy/actions 模式复验三角色页面、动作、auth/me、直接拒绝、新旧接口、匿名和机器边界。维保 002–006 已验收，006 退役优先。仍需同版回归及目标现场管理员复验。
 
-Human Owner 本阶段最终验收待决定。静态通过不授予部署或现场操作权限。
+2026-12-19 · 独立 QA 通过后交 Human Owner 审阅 AC01。静态通过不授予部署或现场操作权限。
 
 QA 合成目录和文件已收尾，确认路径不存在。未创建 Docker 运行资源，证据不依赖临时文件。协调会话计时资源由协调者管理，QA 未触达。
+
+## Human Owner 最终验收（仅 AC01）
+
+2026-12-23（Asia/Shanghai）· 经总控会话转达，Human Owner 明确「验收通过 ARCH-REL-002 r1 和 ARCH-PW-003 r2 AC01」。本清单仅登记 ARCH-PW-003 r2 AC01 文档、部署模板及静态验证为 `owner_accepted`。保留原独立 QA 结论及限制。
+
+AC02–AC05 未获批准，仍按环境另批。本次登记未追加运行验证或部署，目标环境可用性未确认。无新增临时资源。

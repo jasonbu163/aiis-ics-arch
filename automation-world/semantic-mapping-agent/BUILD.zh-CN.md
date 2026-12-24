@@ -1,16 +1,17 @@
 # SMA 三平台试包
 
-[English](BUILD.md) · [使用入口](README.zh-CN.md)
+[English](BUILD.md) · [使用入口](README.zh-CN.md) · [手动工作流](../../.github/workflows/sma-manual-build.yml)
 
 ## A · 本地检查
 
-独立试点工作流仅保存在本地。当前公开入口为[统一打包](../../.github/workflows/unified-packaging.yml)。下方 B 段仅记录旧试点方案。开发使用 `pnpm tauri dev`。在仓库根目录用 Node 22.19.0 检查合成样本。
+仅批准工作流实现与合成验证。未运行 GitHub Actions，未生成真实安装包，未执行 B、C。日常开发仍用 `pnpm tauri dev`。在仓库根用已有 Node 22.19.0 和 Ruby 执行以下离线检查。
 
 ```sh
+ruby -ryaml -e 'p YAML.load_file(ARGV[0]).keys' .github/workflows/sma-manual-build.yml
 node --test .github/scripts/sma-artifacts.test.mjs
 ```
 
-合成测试应全部通过。测试在 `.local/ARCH-REL-003/test-*` 创建虚构样本并在结束时清理。
+应解析出 on、permissions、jobs 等键，合成测试全通过。测试在 `.local/ARCH-REL-003/test-*` 独占子目录创建虚构字节，结束自动清理。失败时按用例定位，异常中断只清理确认归属的遗留目录。YAML 解析不能确认托管语义。
 
 ## B · 另批托管试包
 

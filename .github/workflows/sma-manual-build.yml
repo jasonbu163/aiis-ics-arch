@@ -1,0 +1,173 @@
+# SMA 手动试包。托管执行前另行审批并核验、固定 Action 提交。
+name: SMA manual test packages
+'on':
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Approved full lowercase commit SHA on the default branch
+        required: true
+        type: string
+permissions:
+  contents: read
+env:
+  BATCH: ${{ github.run_id }}-${{ github.run_attempt }}
+  EXPECTED_SHA: ${{ inputs.expected_sha }}
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+  SMA: automation-world/semantic-mapping-agent
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2022, platform: windows-x64, target: x86_64-pc-windows-msvc, format: nsis }
+          - { runner: macos-15, platform: macos-arm64, target: aarch64-apple-darwin, format: dmg }
+          - { runner: ubuntu-22.04, platform: linux-x64, target: x86_64-unknown-linux-gnu, format: deb }
+    runs-on: ${{ matrix.runner }}
+    env:
+      PLATFORM: ${{ matrix.platform }}
+      TARGET: ${{ matrix.target }}
+      FORMAT: ${{ matrix.format }}
+    steps:
+      - name: Require approved dispatch
+        run: |
+          [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == "refs/heads/$DEFAULT_BRANCH" ]] || exit 1
+          [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] || exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            .github/scripts
+            automation-world/semantic-mapping-agent
+            automation-world/console-ui/src/ui
+      - run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '11.11.0'
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Frozen native build
+        run: |
+          cd "$SMA"
+          rustup toolchain install 1.89.0 --profile minimal --target "$TARGET"
+          export RUSTUP_TOOLCHAIN=1.89.0
+          rustc -vV | tr -d "\r" | grep -Fx "host: $TARGET"
+          test "$(pnpm --version | tr -d '\r')" = 11.11.0
+          pnpm install --frozen-lockfile
+          node -e 'const a=require("./src-tauri/tauri.conf.json"); if(a.identifier!=="com.aiis.aw.semanticmappingagent" || a.version!=="0.1.0" || require("./package.json").version!==a.version) process.exit(1)'
+          node -e 'const p=require("fs").readFileSync("src-tauri/Cargo.toml","utf8").split(/^\[/m)[1]; if(!/^version = "0\.1\.0"$/m.test(p)) process.exit(1)'
+          cli=$(node -p "require('./node_modules/@tauri-apps/cli/package.json').version")
+          echo "TOOLS=node $(node -v), pnpm $(pnpm --version), $(rustc -V), $(cargo -V), tauri-cli $cli" | tr -d "\r" >> "$GITHUB_ENV"
+          args=(--ci --no-sign --target "$TARGET" --bundles "$FORMAT")
+          if [[ "$FORMAT" == nsis ]]; then
+            echo '{"bundle":{"windows":{"webviewInstallMode":{"type":"offlineInstaller"}}}}' > webview.json
+            args+=(--config webview.json)
+          fi
+          echo "COMMAND=pnpm tauri build ${args[*]} -- --locked" >> "$GITHUB_ENV"
+          pnpm tauri build "${args[@]}" -- --locked
+          git diff --exit-code HEAD -- pnpm-lock.yaml src-tauri/Cargo.lock
+          mkdir ../../payload
+      - name: Inspect NSIS contents
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = "$env:SMA/src-tauri/target/$env:TARGET/release/bundle/nsis"
+          $pkg = @(Get-ChildItem $dir -File -Filter '*.exe')
+          if ($pkg.Count -ne 1 -or $pkg[0].LinkType) { throw 'Expected one installer' }
+          $archive = 7z l $pkg[0].FullName
+          if ($LASTEXITCODE -or !($archive -match '^Type = Nsis$')) { throw 'Expected NSIS' }
+          7z x $pkg[0].FullName -oinspect -y
+          if ($LASTEXITCODE) { throw 'Cannot extract NSIS' }
+          $files = Get-ChildItem inspect -Recurse -File
+          $wv = @($files | Where-Object { $_.Name -match 'WebView2.*(Standalone|RuntimeInstaller).*\.exe$' })
+          $app = @($files | Where-Object Name -eq 'aiis-semantic-mapping-agent.exe')
+          if ($wv.Count -ne 1 -or $wv[0].Length -lt 10MB -or $app.Count -ne 1) { throw 'Missing WebView2 or SMA' }
+          $meta = $app[0].VersionInfo
+          if ($meta.ProductName -ne 'AIIS Semantic Mapping Agent' -or $meta.ProductVersion -notmatch '^0\.1\.0(\.0)?$') { throw 'Unexpected SMA version' }
+          $bytes = [IO.File]::ReadAllBytes($app[0].FullName)
+          $pe = [BitConverter]::ToInt32($bytes,60)
+          if ([BitConverter]::ToUInt32($bytes,$pe) -ne 17744 -or [BitConverter]::ToUInt16($bytes,$pe+4) -ne 34404) { throw 'Expected AMD64 PE' }
+          Copy-Item $pkg[0].FullName payload/package.exe
+          "CHECKS=NSIS extracted, SMA AMD64 $($meta.ProductVersion), offline $($wv[0].Name)" >> $env:GITHUB_ENV
+          "SIGNATURE=$((Get-AuthenticodeSignature payload/package.exe).Status)" >> $env:GITHUB_ENV
+      - name: Inspect DMG contents
+        if: runner.os == 'macOS'
+        run: |
+          packages=("$SMA/src-tauri/target/$TARGET/release/bundle/dmg/"*.dmg)
+          [[ ${#packages[@]} == 1 && -f "${packages[0]}" && ! -L "${packages[0]}" ]] || exit 1
+          cp "${packages[0]}" payload/package.dmg
+          mkdir inspect
+          hdiutil attach -readonly -nobrowse -mountpoint "$PWD/inspect" payload/package.dmg
+          trap 'hdiutil detach "$PWD/inspect"' EXIT
+          app="inspect/AIIS Semantic Mapping Agent.app"
+          plist="$app/Contents/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.aiis.aw.semanticmappingagent
+          test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = 0.1.0
+          test "$(lipo -archs "$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$plist")")" = arm64
+          sig=unsigned
+          if codesign -d "$app" 2>/dev/null; then
+            codesign --verify "$app"
+            sig=$(codesign -dv "$app" 2>&1 | grep -E '^(Signature|Authority)=' | paste -sd, -)
+          fi
+          echo "SIGNATURE=app $sig, no notarization" >> "$GITHUB_ENV"
+          echo "CHECKS=DMG mounted, SMA 0.1.0 arm64" >> "$GITHUB_ENV"
+      - name: Inspect Debian package
+        if: runner.os == 'Linux'
+        run: |
+          packages=("$SMA/src-tauri/target/$TARGET/release/bundle/deb/"*.deb)
+          [[ ${#packages[@]} == 1 && -f "${packages[0]}" && ! -L "${packages[0]}" ]] || exit 1
+          cp "${packages[0]}" payload/package.deb
+          test "$(dpkg-deb -f payload/package.deb Architecture)" = amd64
+          test "$(dpkg-deb -f payload/package.deb Version)" = 0.1.0
+          test "$(dpkg-deb -f payload/package.deb Package)" = aiis-semantic-mapping-agent
+          dpkg-deb -x payload/package.deb inspect
+          bin=inspect/usr/bin/aiis-semantic-mapping-agent
+          file "$bin" | grep 'ELF 64-bit.*x86-64'
+          readelf -d "$bin" | grep 'libwebkit2gtk-4.1'
+          glibc=$(readelf -V "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -1)
+          deps=$(dpkg-deb -f payload/package.deb Depends)
+          [[ -n "$glibc" && "$deps" == *webkit2gtk* ]] || exit 1
+          echo "CHECKS=DEB SMA 0.1.0 amd64 $glibc $deps" >> "$GITHUB_ENV"
+          echo "SIGNATURE=unsigned" >> "$GITHUB_ENV"
+      - run: node .github/scripts/sma-artifacts.mjs stage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sma-test-${{ github.sha }}-${{ env.BATCH }}-${{ matrix.platform }}
+          path: sma-test-${{ github.sha }}-${{ env.BATCH }}-${{ matrix.platform }}/
+          if-no-files-found: error
+          retention-days: 14
+  collect:
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - run: test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sma-test-${{ github.sha }}-${{ env.BATCH }}-*
+          path: incoming
+      - run: node .github/scripts/sma-artifacts.mjs collect
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sma-summary-${{ github.sha }}-${{ env.BATCH }}
+          path: summary/
+          if-no-files-found: error
+          retention-days: 14

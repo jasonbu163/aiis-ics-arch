@@ -8,7 +8,7 @@
 
 同一环境两端共用一个 MySQL 业务库和同一组表，不设常驻第二库。共享库结构变更只走显式获批的 Python Alembic 迁移链。C# EF Core 仅映射既有结构，不自动建表、迁移或另建迁移链。每笔业务只经一个后端提交一次，禁止双写、失败换端补写和结果未知时自动重试。共库不代表会话互通，切换后重新登录。
 
-[C# 后端](backend-csharp/README.zh-CN.md)区分共享开发、本机原生只读和包外配置入口，缺表时不执行 DDL。隔离候选登记了 54 组、240 项公开操作，其中 51 项 Integration。BE-028 r6 QA2 发现 PW145、PW146 缺参和配置缺失时错误返回顺序不同，全量一致性未通过。
+[C# 后端](backend-csharp/README.zh-CN.md)区分共享开发、本机原生只读和包外配置入口，缺表时不执行 DDL。隔离候选登记了 54 组、240 项公开操作，其中 51 项 Integration。[BE-028 r6 QA2](plans/ARCH-BE-028-csharp-full-api-parity/checklist.md) 发现 PW145、PW146 缺参和配置缺失时错误返回顺序不同，全量一致性未通过。
 
 Python 提供计划、实绩、登记观测、能耗与质量结果接口。Python 在 `02791c4` 的基线为 238 项操作，计入 v3 探测和上报后为 240 项。默认 v2（512 点），确认目标就绪与来源登记后可显式选择 v3（1024 点）。 [PW API](../contracts/pw-api-index.zh-CN.md)
 
