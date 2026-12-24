@@ -7,6 +7,9 @@
 *.p12
 *.pem
 *.key
+/platform-world/deployment/windows/runtime.json
+/platform-world/deployment/windows/PW-images.json
+/platform-world/deployment/windows-csharp/runtime.json
 
 # Shared local state and generated evidence
 *.local
