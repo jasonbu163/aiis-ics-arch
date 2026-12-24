@@ -1,0 +1,200 @@
+name: Unified packaging
+'on':
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        required: true
+        description: Approved default branch full lowercase SHA
+        type: string
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  SCRIPT: .github/scripts/unified-packaging
+jobs:
+  gate:
+    runs-on: ubuntu-22.04
+    outputs:
+      identity: ${{ steps.verify.outputs.batch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 961dffcd7e233d38a988044455d0f7e0214bf881
+          persist-credentials: false
+          sparse-checkout: .github/scripts/unified-packaging
+      - id: verify
+        run: |
+          test "$(git rev-parse HEAD)" = 961dffcd7e233d38a988044455d0f7e0214bf881
+          python3 "$SCRIPT/release.py" gate
+  build:
+    needs: gate
+    if: needs.gate.outputs.identity != 'null'
+    timeout-minutes: 90
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { key: js, runner: ubuntu-22.04 }
+          - { key: ts, runner: ubuntu-22.04 }
+          - { key: windows, runner: windows-2022 }
+          - { key: python, runner: ubuntu-22.04 }
+          - { key: csharp, runner: ubuntu-22.04 }
+          - { key: nsis, runner: windows-2022, target: x86_64-pc-windows-msvc }
+          - { key: dmg, runner: macos-15, target: aarch64-apple-darwin }
+          - { key: deb, runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+    runs-on: ${{ matrix.runner }}
+    env:
+      IDENTITY: ${{ needs.gate.outputs.identity }}
+      KEY: ${{ matrix.key }}
+      TARGET: ${{ matrix.target }}
+      FORMAT: ${{ matrix.key }}
+      SMA: automation-world/semantic-mapping-agent
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12.10'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.19.0'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: '11.11.0'
+      - if: matrix.key == 'windows' || matrix.key == 'csharp'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: '10.0.403'
+      - if: matrix.target
+        run: python "$SCRIPT/build.py" prepare
+      - if: matrix.key == 'deb'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Frozen native build
+        if: matrix.target
+        run: |
+          cd "$SMA"
+          rustup toolchain install 1.89.0 --profile minimal --target "$TARGET"
+          export RUSTUP_TOOLCHAIN=1.89.0
+          rustc -vV | tr -d "\r" | grep -Fx "host: $TARGET"
+          test "$(pnpm --version | tr -d '\r')" = 11.11.0
+          pnpm install --frozen-lockfile >/dev/null 2>&1
+          cli=$(node -p "require('./node_modules/@tauri-apps/cli/package.json').version")
+          echo "TOOLS=node $(node -v), pnpm $(pnpm --version), $(rustc -V), $(cargo -V), tauri-cli $cli" | tr -d "\r" >> "$GITHUB_ENV"
+          args=(--ci --no-sign --target "$TARGET" --bundles "$FORMAT")
+          if [[ "$FORMAT" == nsis ]]; then
+            echo '{"bundle":{"windows":{"webviewInstallMode":{"type":"offlineInstaller"}}}}' > webview.json
+            args+=(--config webview.json)
+          fi
+          echo "COMMAND=pnpm tauri build ${args[*]} -- --locked" >> "$GITHUB_ENV"
+          pnpm tauri build "${args[@]}" -- --locked >/dev/null 2>&1
+          git diff --exit-code HEAD -- pnpm-lock.yaml
+          mkdir ../../native
+      - name: Inspect NSIS contents
+        if: matrix.key == 'nsis'
+        shell: pwsh
+        run: |
+          $dir = "$env:SMA/src-tauri/target/$env:TARGET/release/bundle/nsis"
+          $pkg = @(Get-ChildItem $dir -File -Filter '*.exe')
+          if ($pkg.Count -ne 1 -or $pkg[0].LinkType) { throw 'Expected one installer' }
+          $archive = 7z l $pkg[0].FullName
+          if ($LASTEXITCODE -or !($archive -match '^Type = Nsis$')) { throw 'Expected NSIS' }
+          7z x $pkg[0].FullName -oinspect -y | Out-Null
+          if ($LASTEXITCODE) { throw 'Cannot extract NSIS' }
+          $files = Get-ChildItem inspect -Recurse -File
+          $wv = @($files | Where-Object { $_.Name -match 'WebView2.*(Standalone|RuntimeInstaller).*\.exe$' })
+          $app = @($files | Where-Object Name -eq 'aiis-semantic-mapping-agent.exe')
+          if ($wv.Count -ne 1 -or $wv[0].Length -lt 10MB -or $app.Count -ne 1) { throw 'Missing WebView2 or SMA' }
+          $meta = $app[0].VersionInfo
+          if ($meta.ProductName -ne 'AIIS Semantic Mapping Agent' -or $meta.ProductVersion -notmatch ('^' + [regex]::Escape($env:VERSION) + '(\.0)?$')) { throw 'Unexpected SMA version' }
+          $bytes = [IO.File]::ReadAllBytes($app[0].FullName)
+          $pe = [BitConverter]::ToInt32($bytes,60)
+          if ([BitConverter]::ToUInt32($bytes,$pe) -ne 17744 -or [BitConverter]::ToUInt16($bytes,$pe+4) -ne 34404) { throw 'Expected AMD64 PE' }
+          Copy-Item $pkg[0].FullName native/package.exe
+          "CHECKS=NSIS extracted, SMA AMD64 $($meta.ProductVersion), offline $($wv[0].Name)" >> $env:GITHUB_ENV
+          "SIGNATURE=$((Get-AuthenticodeSignature native/package.exe).Status)" >> $env:GITHUB_ENV
+      - name: Inspect DMG contents
+        if: matrix.key == 'dmg'
+        run: |
+          packages=("$SMA/src-tauri/target/$TARGET/release/bundle/dmg/"*.dmg)
+          [[ ${#packages[@]} == 1 && -f "${packages[0]}" && ! -L "${packages[0]}" ]] || exit 1
+          cp "${packages[0]}" native/package.dmg
+          mkdir inspect
+          hdiutil attach -readonly -nobrowse -mountpoint "$PWD/inspect" native/package.dmg
+          trap 'hdiutil detach "$PWD/inspect"' EXIT
+          app="inspect/AIIS Semantic Mapping Agent.app"
+          plist="$app/Contents/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.aiis.aw.semanticmappingagent
+          test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = $VERSION
+          test "$(lipo -archs "$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$plist")")" = arm64
+          sig=unsigned
+          if codesign -d "$app" 2>/dev/null; then
+            codesign --verify "$app"
+            sig=$(codesign -dv "$app" 2>&1 | grep -E '^(Signature|Authority)=' | paste -sd, -)
+          fi
+          echo "SIGNATURE=app $sig, no notarization" >> "$GITHUB_ENV"
+          CHECKS="DMG mounted, SMA $VERSION arm64" SIGNATURE="app $sig, no notarization" python "$SCRIPT/build.py" stage
+      - name: Inspect Debian package
+        if: matrix.key == 'deb'
+        run: |
+          packages=("$SMA/src-tauri/target/$TARGET/release/bundle/deb/"*.deb)
+          [[ ${#packages[@]} == 1 && -f "${packages[0]}" && ! -L "${packages[0]}" ]] || exit 1
+          cp "${packages[0]}" native/package.deb
+          test "$(dpkg-deb -f native/package.deb Architecture)" = amd64
+          test "$(dpkg-deb -f native/package.deb Version)" = $VERSION
+          test "$(dpkg-deb -f native/package.deb Package)" = aiis-semantic-mapping-agent
+          dpkg-deb -x native/package.deb inspect
+          dpkg-deb -e native/package.deb inspect-control
+          bin=inspect/usr/bin/aiis-semantic-mapping-agent
+          file "$bin" | grep 'ELF 64-bit.*x86-64'
+          readelf -d "$bin" | grep 'libwebkit2gtk-4.1'
+          glibc=$(readelf -V "$bin" | grep -oE 'GLIBC_[0-9.]+' | sort -V | tail -1)
+          deps=$(dpkg-deb -f native/package.deb Depends)
+          [[ -n "$glibc" && "$deps" == *webkit2gtk* ]] || exit 1
+          echo "CHECKS=DEB SMA $VERSION amd64 $glibc $deps" >> "$GITHUB_ENV"
+          echo "SIGNATURE=unsigned" >> "$GITHUB_ENV"
+      - if: matrix.key != 'dmg'
+        run: python "$SCRIPT/build.py" stage
+      - if: success() && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: part-${{ fromJSON(env.IDENTITY).batch }}-${{ matrix.key }}
+          path: payload/
+          if-no-files-found: error
+          retention-days: 1
+  collect:
+    needs: [gate, build]
+    runs-on: ubuntu-22.04
+    env:
+      IDENTITY: ${{ needs.gate.outputs.identity }}
+    outputs:
+      hashes: ${{ steps.combine.outputs.hashes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12.10'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: part-${{ fromJSON(env.IDENTITY).batch }}-*
+          path: incoming
+      - id: combine
+        run: python3 "$SCRIPT/packages.py" collect
+      - if: success() && !cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: delivery-${{ fromJSON(env.IDENTITY).batch }}
+          path: delivery/
+          if-no-files-found: error
+          retention-days: 1
