@@ -21,8 +21,11 @@ public sealed class ResetUserPassword : FoundationEndpoint
         Patch(ModuleManifest.Reset);
         Options(o => o.WithName("reset_user_password_api_v1_users__user_id__password_patch").WithTags("User - Management"));
     }
-    protected override async Task<object> Execute(Account actor, CancellationToken ct) =>
-        await Resolve<ManagementService>().Change(actor, Id("user_id"), PasswordInput.Parse(Input(), false), false, ct);
+    protected override async Task<object> Execute(Account actor, CancellationToken ct)
+    {
+        var (id, body) = WithBody("user_id", () => PasswordInput.Parse(Input(), false));
+        return await Resolve<ManagementService>().Change(actor, id, body, false, ct);
+    }
 }
 
 public sealed class DeleteUser : FoundationEndpoint

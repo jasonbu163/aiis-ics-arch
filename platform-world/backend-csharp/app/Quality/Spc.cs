@@ -102,5 +102,5 @@ public abstract class SpcEndpoint : FoundationEndpoint
     protected abstract bool Stats { get; }
     protected override Task<object> Execute(Account actor, CancellationToken ct) =>
         Resolve<SpcService>().Read(Param("item") ?? "thickness", Param("grade"), Param("startDate"), Param("endDate"),
-            Stats ? (int)Number("subgroupSize", 5, 2, 5) : null, ct);
+            Stats ? (int)Numbers(("subgroupSize", 5, 2, 5))[0] : null, ct);
 }

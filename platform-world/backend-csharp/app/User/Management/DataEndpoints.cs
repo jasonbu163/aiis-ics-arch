@@ -23,8 +23,11 @@ public sealed class ListUsers : FoundationEndpoint
         Get("/api/v1/users");
         Options(o => o.WithName("get_user_list_api_v1_users_get").WithTags("User - Management"));
     }
-    protected override Task<object> Execute(Account actor, CancellationToken ct) =>
-        Resolve<UserData>().List(Param("username"), Param("role"), Number("page", 1, 1), Number("pageSize", 20, 1, 100), ct);
+    protected override Task<object> Execute(Account actor, CancellationToken ct)
+    {
+        var values = Numbers(("page", 1, 1, null), ("pageSize", 20, 1, 100));
+        return Resolve<UserData>().List(Param("username"), Param("role"), values[0], values[1], ct);
+    }
 }
 
 public sealed class ReadUser : FoundationEndpoint
@@ -59,6 +62,9 @@ public sealed class UpdateUser : FoundationEndpoint
         Put("/api/v1/users/{user_id}");
         Options(o => o.WithName("update_user_api_v1_users__user_id__put").WithTags("User - Management"));
     }
-    protected override Task<object> Execute(Account actor, CancellationToken ct) =>
-        Resolve<UserData>().GetOrSave(actor, Id("user_id"), Fields().Field("name", nullable: true).Field("role", nullable: true).Field("is_active", nullable: true).Field("phone", nullable: true).Field("email", nullable: true).Field("status", nullable: true).Read(), false, ct);
+    protected override Task<object> Execute(Account actor, CancellationToken ct)
+    {
+        var (id, body) = WithBody("user_id", () => Fields().Field("name", nullable: true).Field("role", nullable: true).Field("is_active", nullable: true).Field("phone", nullable: true).Field("email", nullable: true).Field("status", nullable: true).Read());
+        return Resolve<UserData>().GetOrSave(actor, id, body, false, ct);
+    }
 }

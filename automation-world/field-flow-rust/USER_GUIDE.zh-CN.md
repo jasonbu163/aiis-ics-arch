@@ -18,7 +18,8 @@ Cargo.toml, Cargo.lock, config/loopback.yaml, locales/, tests/
 以下命令使用当前仓库路径；独立副本先改为副本的真实绝对工程路径。准备阶段终端 A 始终位于工程根。缺工具属于前置条件失败，不自动安装解释器、target 或系统工具链。
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-rust
+# 从本仓库根目录开始。
+cd automation-world/field-flow-rust
 FF_PROJECT=$(pwd -P)
 FF_LESSON=$(mktemp -d /private/tmp/ff-002-r1-rust-XXXXXX)
 printf "%s\n" "$FF_PROJECT" "$FF_LESSON"
@@ -406,7 +407,8 @@ points_health沿既有五秒节奏。仅保留最近一轮，每flow至多16项�
 终端A：先完成全部构建和两模式init，再起夹具。把打印的两个真实绝对路径交给B逐行粘贴。端口占用即停止，不杀占用者/换端口；lsof无输出exit1仅表示未找到监听。
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-rust
+# 从本仓库根目录开始。
+cd automation-world/field-flow-rust
 FF_PROJECT=$(pwd -P)
 FF_RUN_ROOT=$(mktemp -d /private/tmp/ff-004-r2-manual-XXXXXX)
 printf '%s\n' "$FF_PROJECT" "$FF_RUN_ROOT"

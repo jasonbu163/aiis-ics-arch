@@ -2,6 +2,20 @@
 
 Chinese version: [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+### Source changes since 1.0.0
+
+- Projects moved under [Platform World](platform-world/README.md) and [Automation World](automation-world/README.md). Update backend, frontend and Control Agent paths in existing scripts before upgrading. Preserve the application identifier and user settings of existing Field Flow Studio installations.
+- PW adds a TypeScript client and a C# backend alongside JavaScript and Python. Both clients assemble routes and access by module. Python serves plans, performance, observations, energy and quality. Shared MySQL schema changes require explicit approval and Python Alembic. Sign in again after switching backends. Never retry a failed write against the other backend.
+- AW separates acquisition (DAA) from semantic mapping (SMA) and includes the device simulator, shared console components, Field Flow Studio and standalone runtime sources. Acquisition defaults to v2 (512 points). Enable v3 (1024 points) only after checking target readiness and registering the source. See the [acquisition guide](docs/acquisition-data-guide.md).
+- [Standalone delivery](platform-world/deployment/README.md#standalone-delivery) uses JS or TS static files with a Python container. Preserve old assets and replace the entry page last. Rebuild after changing build variables. Verify site proxies, certificates, backup recovery and target platforms separately.
+
+### Candidates and limitations
+
+- Local candidates awaiting selection include build entries for a C# container and a self-contained Windows x64 ZIP, plus unified operations scripts. Package checks and Mac rehearsals cover only their respective snapshots. Windows machine checks and both C# operations combinations still need runtime tests. Full C# API parity failed verification. Observation endpoints differ in error precedence when parameters and configuration are both missing.
+- The manual SMA workflow in the [multi-platform design](docs/multiplatform-build-and-delivery.md) remains a local candidate. Synthetic checks ran locally. Hosted trials and automatic Release creation remain outstanding.
+
 ## 1.0.0 — Source baseline
 
 - Established the AIIS ICS Architecture public source baseline.

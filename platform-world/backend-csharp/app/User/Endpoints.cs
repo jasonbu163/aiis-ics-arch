@@ -1,6 +1,7 @@
 // 仅绑定指定 JSON 字段；校验失败不输出原文、敏感值或驱动异常。
 using System.Text.Json;
 using AIIS.Backend.Common.Contracts;
+using AIIS.Backend.Common.Errors;
 using AIIS.Backend.Infrastructure.Auth;
 using FastEndpoints;
 using static AIIS.Backend.app.User.ModuleManifest;
@@ -9,32 +10,42 @@ namespace AIIS.Backend.app.User;
 internal static class AuthJson
 {
     public static IResult Unauthorized() => Results.Json(new AuthDetail("invalid_credentials"), statusCode: 401);
-    public static IResult Invalid(string? field, string cause) => Results.Json(
-        new InvalidRequest([new(field is null ? ["body"] : ["body", field], cause, cause)]), statusCode: 422);
 
     public static async Task<IResult> Read(HttpRequest request, bool login, bool optional,
         Func<string?, string?, Task<IResult>> handle, CancellationToken ct)
     {
-        if (optional && request.ContentLength is null or 0 && !request.Headers.ContainsKey("Transfer-Encoding"))
-            return await handle(null, null);
         JsonElement body;
-        try { body = await JsonSerializer.DeserializeAsync<JsonElement>(request.Body, cancellationToken: ct); }
-        catch (JsonException) { return Invalid(null, "invalid_json"); }
-        if (optional && body.ValueKind == JsonValueKind.Null) return await handle(null, null);
-        if (body.ValueKind != JsonValueKind.Object) return Invalid(null, "object_required");
-        if (login)
+        try { body = await ApiInput.Json(request.HttpContext); }
+        catch (ApiJsonException error) { return Results.Json(error.Detail, statusCode: 422); }
+        if (body.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            return optional ? await handle(null, null) :
+                Invalid([new(["body"], "Field required", "missing")]);
+        if (body.ValueKind != JsonValueKind.Object)
+            return Invalid([new(["body"], "Input should be a valid dictionary or object to extract fields from", "model_attributes_type")]);
+
+        List<InvalidField> errors = [];
+        string? Field(string name, string? alias = null)
         {
-            if (!body.TryGetProperty("username", out var user)) return Invalid("username", "missing");
-            if (user.ValueKind != JsonValueKind.String) return Invalid("username", "string_required");
-            if (!body.TryGetProperty("password", out var password)) return Invalid("password", "missing");
-            if (password.ValueKind != JsonValueKind.String) return Invalid("password", "string_required");
-            return await handle(user.GetString(), password.GetString());
+            if (!body.TryGetProperty(name, out var value))
+            {
+                if (alias != null && body.TryGetProperty(alias, out value)) name = alias;
+                else
+                {
+                    if (!optional) errors.Add(new(["body", name], "Field required", "missing"));
+                    return null;
+                }
+            }
+            if (optional && value.ValueKind == JsonValueKind.Null) return null;
+            if (value.ValueKind == JsonValueKind.String) return value.GetString();
+            errors.Add(new(["body", name], "Input should be a valid string", "string_type"));
+            return null;
         }
-        if (!body.TryGetProperty("refreshToken", out var token) && !body.TryGetProperty("refresh_token", out token))
-            return optional ? await handle(null, null) : Invalid("refreshToken", "missing");
-        if (optional && token.ValueKind == JsonValueKind.Null) return await handle(null, null);
-        if (token.ValueKind != JsonValueKind.String) return Invalid("refreshToken", "string_required");
-        return await handle(token.GetString(), null);
+
+        var first = login ? Field("username") : Field("refreshToken", "refresh_token");
+        var second = login ? Field("password") : null;
+        return errors.Count == 0 ? await handle(first, second) : Invalid([.. errors]);
+
+        static IResult Invalid(InvalidField[] errors) => Results.Json(new InvalidRequest(errors), statusCode: 422);
     }
 }
 

@@ -1,10 +1,10 @@
 # PW Plan
 
-ARCH-PW-003 r2 passed static QA for AC01 only. Mount host `backend/.env` read-only at `/app/.env`. An approved Performance adoption file can be mounted separately at `/run/pw/adoption.json`. In the current image, four loaders resolve the parent of `/app` to `/` and may reject every absolute path. Keep task, observation and PLC profile files and consumer credentials unset and those features off. ARCH-REL-002 r1 passed design QA only. CI execution, artifact publication and target deployment require separate evidence. [Deployment](deployment/README.md)
+PW-003 r2 acceptance covers AC01 only (documentation, templates and static checks). PW-005 r3 A+B covered Python + TS rehearsals on Mac. Enable task, observation, PLC and consumer files individually under the [read-only mount rules](docs/python-typescript-operations.md). Recheck path restrictions for each older image. REL-002 covered the design and REL-003 the local SMA workflow only. Hosted trials and publication need separate approval.
 
 [中文](PLAN.zh-CN.md)
 
-TS 5191 and JS 5190 still default to Python 8000. JS + C# is the target pairing. No switch has occurred. Verify TS + Python first, then independently test JS + C# with the same acceptance cases and document differences. BE-025 r1 A+B passed two isolated rounds and received Owner acceptance. Only the C1.1 read-only preflight is approved. C1.2 login testing awaits approval. Python alone maintains users. C# may use authentication data only as approved. Actual dev access, writes, migrations and switching each require separate approval. Isolated results cannot establish full compatibility.
+The standard TS (5191) and JS (5190) development entries default to Python on 8000. BE-020 r5 separately verified an accepted local read-only setup connecting JS on 5190 to native C# on 18108. The defaults remain unchanged. BE-025 r8 covered local API connectivity. Writes, migrations and site cutovers still need separate approval.
 
 See the [PW task catalog](plans/README.md) for role records.
 

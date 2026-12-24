@@ -1,12 +1,49 @@
 # C# 后端开发与隔离验证
 
+[Windows x64 同机运行 JS 与 C#](../deployment/windows-csharp.zh-CN.md) 说明自包含 ZIP 的构建、验包、包外配置和回退。Windows 实机验证待另批。
+
 [Python 与 C# 后端配置对照](../docs/backend-configuration-guide.zh-CN.md)仅供 SharedDev 配置映射参考。旧匿名计划和独立认证说明已过时，启动以本文为准。
 
 [English](README.md) · [ARCH-BE-028 r4](../plans/ARCH-BE-028-csharp-full-api-parity/spec.md)
 
-C# 全模块隔离候选覆盖 54 组、240 项公开操作，其中 51 项 Integration。正式入口仅用 SharedDev。需要补表时 C# 拒绝执行 DDL。尚未终验，未切换前端、真实库或现场设备。
+C# 全模块隔离候选覆盖 54 组、240 项公开操作，其中 51 项 Integration。源码开发入口使用 SharedDev。需要补表时 C# 拒绝执行 DDL。隔离候选尚未终验，不授权现场操作。
 
 同一环境两端共用一个 MySQL 业务库和同一组表，不设常驻第二库。共享库结构变更只走显式获批的 Python Alembic 迁移链。C# EF Core 仅映射既有结构，不自动建表、迁移或另建迁移链。计划按 `taskNo` 对应 `plan_main.task_no`。接入前核验目标库身份、权限与模块所需结构，日常读写不锁定全库 revision。
+
+## 部署入口
+
+[同源 Docker 教程](../deployment/csharp-javascript/README.zh-CN.md)与[包外配置模板](../deployment/csharp-javascript/runtime.example.json)共用以下约定。部署前分别核准目标和操作权限。
+
+- 仅用 `AIIS_RUNTIME_CONFIG` 指向包外绝对路径 `runtime.json`，同目录存放对应的 `ca.pem`。部署入口不读 User Secrets、.env、管道或命令行配置。运行用户只读访问私有文件，日志另存于程序目录下的 `logs/`。Windows 仅允许当前运行身份、SYSTEM 和管理员组访问私有文件和目录。Linux 容器使用专属 UID，目录 0700，文件 0400 或 0600，挂载只读。禁止链接。文件修改后需重启并重新登录。
+- `Runtime.Account` 为应用账号加 @ 和精确 IP 或规范网段，例如 `pwapp@172.30.248.0/28`。连接串只填 Server、Port、Database、User ID 和 Password。主机名须匹配服务器证书，校验使用 VerifyFull。每次取连接核对实例 UUID、库、账号来源、直接授权及上海会话时间。默认 ReadOnly 仅允许单库 SELECT，显式 Daily 要求同库 SELECT、INSERT、UPDATE、DELETE。库名下划线须在授权时转义。禁用角色、转授和额外授权。签名与绑定密钥各使用至少 32 个独立随机字节后 Base64 编码，交由密钥管理方保管。
+- 保留模板的模块字段，逐项设置布尔值。User 和 Service 必开。权限模式固定 actions，两角色动作按模块授权，操作员权限不超过主管。沿用本机业务路由上限。只读模式拒绝退出和业务写入。缺首位管理员时按获批初始化流程处理，禁止重置已有账号。可选目录设为 `"Profiles":{"Observation":"observation.json"}`，同目录只允许[非秘密投影](Configuration/LocalObservationCatalog.cs)，核对库名、实例及读范围。留空对象会记录 `catalog_unavailable`，依赖目录的设备、监控与能源查询受限。已指定的文件缺失或无效会拒启。
+- 两个 .NET 环境名必须一致。容器入口需镜像标记及 `--aiis-container`，仅容器内监听 HTTP 18108。宿主部署仅 Production 回环 18108。部署 stdout 和文件均为 JSONL。生产关闭 Swagger UI 和 OpenAPI。内部 `GET /health` 仅报告存活，`GET /ready` 只读核验目标、授权、依赖表列和有效管理员，正常 200，异常 503 或拒启。探针不属于业务 API。
+
+## 本机独立启动（启用和换版另批）
+
+适用已核 macOS arm64 源码开发环境。原联合启动器仍保留。不要在现用实例运行时切换。独立入口仅需下列 .NET SDK 和已有专属 User Secrets。无需 Python 进程或虚拟环境。
+
+1. 在 `platform-world/backend-csharp/` 确认已有专属 `~/.local/share/aiis/ARCH-BE-025-r5/.microsoft/usersecrets/aiis-ics-arch-backend-dotnet-dev/secrets.json`。从 ARCH-BE-025-r5 起目录归本人且权限 0700，文件 0600，路径无链接。宿主不切换 HOME。缺失或配置冲突先停止，不复制密钥。使用既有 SharedDev、LocalBusinessDevelopment、分离的 SigningKeyBase64 与 BindingKeyBase64，保持 AllowLogoutInsert 关闭。
+2. 仅在另获启用批准后，在该目录按[非秘密样例](.local-business.json.example)创建 `.local-business.json`，执行 `chmod 600 .local-business.json`。二选一。采用 native 时填入已核的 `schedulingAdopted`、`plcFactsV2Enabled`、`observationEnabled` 布尔值和两角色 actions 字符串数组。样例空权限和关闭开关仅示结构，并非现用值。基础动作、顺序和采用开关须与已有授权匹配。启用观测时可增加 `observationProfileFile`，指向仓外本人 0600 无链接的绝对路径，仅含已核的非秘密投影，字段见[目录校验](Configuration/LocalObservationCatalog.cs)。禁止放入生产者密钥或摘要。
+3. 如选择兼容模式，文件全部内容为 `{"source":"compatibility"}`。仅从同级 backend-python/.env 读取 API_PERMISSION_MODE、SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON、SCHEDULING_ADOPTED、PLC_FACTS_V2_ENABLED、OBSERVATION_ENABLED、OBSERVATION_PROFILE_FILE 单行字面量。角色列表为 JSON 数组，模式为 actions。不执行、插值、导入其他设置或自动换源。目录缺失或目标不符提示 `catalog_unavailable`，独立查询仍可用。
+4. 在交互终端执行 `dotnet run`。只读预检通过后监听 [健康入口](http://127.0.0.1:18108/health)，显示 `local_read_only`。按 [JS 说明](../frontend-javascript/README.zh-CN.md) 单独启动。需日常真实提交时先 Ctrl+C 停 API，再由本人执行 `dotnet run -- --local-mode=daily`，核对 `local_daily`。重启裸命令恢复只读，重新登录。退出和保存可能真实写库，重启不能撤销，不重试未知结果。沿用下述 3307 风险。
+5. 停止两端，将各自选择文件移出工程后恢复原入口。禁止混用管道、并行占用同一端口或用环境变量替换受保护键。非秘密普通设置按命令行、环境、专属 Secrets、开发 JSON、基础 JSON 的优先级读取。
+
+## 本机共库入口（原联合启动器）
+
+仅供已核准的 macOS 开发环境使用。从仓根执行，需下述 .NET SDK、已有 uv 同步的 Python 环境、Node 22 和已按 pnpm 锁安装的正式 JS 依赖。要求已有专用 HOME `~/.local/share/aiis/ARCH-BE-025-r5` 下权限私有的 Development User Secrets 和独立签名材料，隔离模式为 LocalBusinessDevelopment。缺失时停止，不从 Python 复制密码或配置。该启动方式独立于下方的隔离测试宿主。
+
+```sh
+(cd platform-world/backend-csharp && dotnet restore tests/AIIS.Backend.Tests --locked-mode --configfile NuGet.Config && dotnet build tests/AIIS.Backend.Tests -c Release --no-restore)
+PY=platform-world/backend-python/.venv/bin/python
+LOCAL=platform-world/backend-csharp/scripts/local_business.py
+"$PY" -IB "$LOCAL" read-only
+```
+
+- 裸调用只显示帮助。将 `read-only` 换成 `check` 只做配置与真实库只读预检。常规选择只读，确认需要真实提交时由本人在交互终端执行 `"$PY" -IB "$LOCAL" daily`。不要同时运行两种模式或另起同端口服务。
+- 启动器读取双方页面与操作授权所需字段，将经过验证的观测目录投影经管道交给 C#。目录不可用时关联功能受限。正式 JS 使用 Vite 开发 API、Vue、页面权限校验和固定代理，禁用自动环境加载、mock 及演示账号。打开 [JS](http://127.0.0.1:5190/)，相对路径 `/api/v1` 仅转发至回环 18108 的 Release API。首页和健康 200、匿名 me 401 表示通路正常，不证明业务写入。
+- 3307 与 Python 同库同表，现有应用账号有库级广权，应用只读限制依赖服务端。数据库端口可能对外监听，TLS Required 不核服务端身份，仅限受信环境。日常模式的获授权操作和退出会真实写入，禁止双写、重试未知结果或失败换端补写。
+- 保存操作并确认无在途请求，在所属终端按 Ctrl+C 联合停止。两端口释放后用 `"$PY" -IB "$LOCAL" read-only` 恢复只读。每次重启重新登录，切回只读不能撤销已提交数据。
 
 ## 固定工具链
 
@@ -14,7 +51,7 @@ SDK **10.0.403** / net10.0 / runtime **10.0.14**；FastEndpoints/OpenApi8.3.0、
 
 ## 开发启动
 
-未配置 User 时退出 1。仅在已批准的独立 HOME 中启用 User，设置 `Modules:User:Store=SharedDev`。开发 User Secrets 的工程 ID 为 `aiis-ics-arch-backend-dotnet-dev`。不要打印、提交或复用密钥。旧 `Modules:Plan:Enabled` 可省略，false 无操作，true 拒绝启动。修改模块设置后重启。服务不读 .env，不自动建表。
+未配置 User 时退出 1。仅在已批准的独立 HOME 中启用 User，设置 `Modules:User:Store=SharedDev`。开发 User Secrets 的工程 ID 为 `aiis-ics-arch-backend-dotnet-dev`。不要打印、提交或复用密钥。旧 `Modules:Plan:Enabled` 可省略，false 无操作，true 拒绝启动。修改模块设置后重启。此隔离入口不读 .env，不自动建表。
 
 下列目标仅用于专属回环验证，不能混用。TaskPlan 模式须设 `Modules:Task:Enabled=true`，可另设 `Modules:PlanWorkflow:Enabled=true`。FullApi 模式还需将 `Urls` 精确设为表中 HTTP 地址。
 
@@ -27,7 +64,7 @@ SDK **10.0.403** / net10.0 / runtime **10.0.14**；FastEndpoints/OpenApi8.3.0、
 
 在本目录锁定还原后执行 `dotnet run`。仅 Development、HTTP 127.0.0.1。默认端口 18108。[Swagger UI](http://127.0.0.1:18108/docs) 使用 /openapi.json，与 /openapi/v1.json 相同。GET /health 仅说明进程存活。终端简洁文本，logs/backend-*.jsonl 为 JSON Lines。查看[操作与权限](../../contracts/pw-api-index.zh-CN.md)。
 
-Development 终端为简洁单行文本，其他环境 stdout 与 `logs/backend-*.jsonl` 均为紧凑 JSON Lines，10MiB 轮转、保留5文件，host关闭处置并flush。LoggingOptions__Directory 可指定日志目录。请求记录方法、路由及状态码。提交确认后记录操作、身份及结果，不记录正文、SQL 参数、口令或连接串。
+本机源码 Development 终端为简洁单行文本，其他环境 stdout 与 `logs/backend-*.jsonl` 均为紧凑 JSON Lines，10MiB 轮转、保留5文件，host关闭处置并flush。LoggingOptions__Directory 可指定日志目录。请求记录方法、路由及状态码。提交确认后记录操作、身份及结果，不记录正文、SQL 参数、口令或连接串。
 
 ## 全模块隔离验证
 

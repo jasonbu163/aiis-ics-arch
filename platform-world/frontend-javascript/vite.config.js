@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv, normalizePath } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import path from 'path'
+import { localBusiness } from './scripts/local-business.mjs'
 import { checkPageAccess } from './scripts/check-page-access.mjs'
 
 const diagnosticImports = new Map([
@@ -63,14 +64,15 @@ function excludeDiagnosticMock(root) {
 }
 
 export default defineConfig(async ({ mode, command, isPreview }) => {
-  // 加载环境变量
-  await checkPageAccess(process.cwd(), mode)
-  const env = loadEnv(mode, process.cwd(), '')
+  const local = command === 'serve' && !isPreview && await localBusiness(__dirname, mode)
+  if (!local) await checkPageAccess(process.cwd(), mode)
+  const env = local ? {} : loadEnv(mode, process.cwd(), '')
   const appPort = parseInt(env.VITE_APP_PORT) || 5190
   
   return {
     // 生产客户端动态读取 import.meta.env，只向构建产物公开页面所需参数。
-    envPrefix: command === 'build' ? [
+    envDir: local ? local.envDir : undefined,
+    envPrefix: local ? local.envPrefix : command === 'build' ? [
       'VITE_API_BASE_URL', 'VITE_REQUEST_TIMEOUT', 'VITE_FRONTEND_MOCK_ENABLED',
       'VITE_SUPERVISOR_PAGE_ACCESS_JSON', 'VITE_OPERATOR_PAGE_ACCESS_JSON',
       'VITE_SCHEDULING_ADOPTED', 'VITE_SYSTEM_NAME_', 'VITE_SYSTEM_SUBTITLE_',
@@ -78,6 +80,13 @@ export default defineConfig(async ({ mode, command, isPreview }) => {
     ] : 'VITE_',
     plugins: [
       vue(),
+      local && local.plugin,
+      {
+        name: 'pw-protect-local-selector',
+        configResolved(config) {
+          config.server.fs.deny.push('.local-business.json')
+        }
+      },
       command === 'build' && env.VITE_FRONTEND_MOCK_ENABLED !== 'true' && excludeDiagnosticMock(__dirname)
     ],
     define: {
@@ -113,7 +122,7 @@ export default defineConfig(async ({ mode, command, isPreview }) => {
         }
       }
     },
-    server: {
+    server: local ? local.server : {
       port: appPort,
       open: env.VITE_OPEN_BROWSER === 'true',
       host: '0.0.0.0',

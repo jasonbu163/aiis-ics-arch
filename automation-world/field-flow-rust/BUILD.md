@@ -9,7 +9,8 @@ This source build guide uses Cargo.toml/Cargo.lock from this project. rust-versi
 Use an existing Rust/Cargo toolchain ≥1.89 plus native C/C++ compiler, linker and matching OS SDK. Missing tools are a prerequisite failure; this task does not install targets, compilers or SDKs. Run in this project root (or its standalone copy), create a private output root and build product and fixture separately:
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-rust
+# Start at the root of this repository.
+cd automation-world/field-flow-rust
 rustc -Vv
 cargo -V
 clang++ --version
@@ -38,7 +39,7 @@ The paths above are macOS native host outputs. --locked refuses lockfile changes
 | `system libraries` | Inspect the final executable per target; static native archives do not imply fully static output. |
 | `LICENSE / THIRD_PARTY_NOTICES` | Retain source/component notices and perform a separate artifact distribution review. |
 
-The frozen rust-snap7 package is 1.142.2, source registry+https://github.com/rust-lang/crates.io-index, Cargo.lock checksum 8c4d43b3a99825abd300d57a0888eda7b625b7cdbf56ee7766bd02331ac58243. On the Development host its unmodified source is /Users/jason/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rust-snap7-1.142.2/build.rs. That path is evidence, not a required runtime path. The build script calls cc::Build::new().cpp(true), enumerates native/*.cpp and compile("libsnap7.a"); compiler/linker availability and C++ runtime still depend on the target environment. It does not prove MSVC/GNU/musl/static portability.
+The frozen rust-snap7 package is 1.142.2, source registry+https://github.com/rust-lang/crates.io-index, Cargo.lock checksum 8c4d43b3a99825abd300d57a0888eda7b625b7cdbf56ee7766bd02331ac58243. Development checked the unmodified `rust-snap7-1.142.2/build.rs` in the Cargo registry source cache. That path is evidence, not a required runtime path. The build script calls cc::Build::new().cpp(true), enumerates native/*.cpp and compile("libsnap7.a"); compiler/linker availability and C++ runtime still depend on the target environment. It does not prove MSVC/GNU/musl/static portability.
 
 Local read-only dependency inspection on macOS arm64 found /usr/lib/libc++.1.dylib, /usr/lib/libSystem.B.dylib /System/Library/Frameworks/Security.framework/Versions/A/Security, /System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation and /usr/lib/libiconv.2.dylib in the product. This is the observed link list for this candidate, not a claim of a universal single-file/static artifact. Re-run file/otool on any changed build.
 

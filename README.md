@@ -1,5 +1,9 @@
 # AIIS ICS Architecture
 
+[Unreleased changes](CHANGELOG.md) · [PW deployment combinations](platform-world/deployment/README.md#deployment-combinations) · [Multi-platform delivery and the SMA pilot](docs/multiplatform-build-and-delivery.md)
+
+[Windows single-host operations · Python + TS / JS](platform-world/deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
+
 Python serves Plan and Performance, registered observations, energy and quality results. The API index records 238 Python operations at `02791c4` and 240 with the v3 probe and upload. Use v2 by default (512 points) or explicitly select v3 (1024 points) after checking target readiness and registration. [PW API](contracts/pw-api-index.md) · [DAA](docs/acquisition-data-guide.md)
 
 Chinese version: [README.zh-CN.md](README.zh-CN.md)
@@ -33,7 +37,7 @@ AIIS ICS Architecture is the public source baseline for reusable industrial info
 └── plans/
 ```
 
-- [Platform World (PW)](platform-world/README.md) verifies new features with the [TypeScript frontend](platform-world/frontend-typescript/README.md) and Python first, then reproduces them independently in JS + C# using the same MySQL tables per environment. TS 5191 and JS 5190 still default to Python 8000. JS + C# is the target pairing. No switch has occurred.
+- [Platform World (PW)](platform-world/README.md) verifies new features with the [TypeScript frontend](platform-world/frontend-typescript/README.md) and Python first, then reproduces them independently in JS + C# using the same MySQL tables per environment. The standard TS (5191) and JS (5190) development entries default to Python on 8000. BE-020 r5 separately verified an accepted local read-only setup connecting JS on 5190 to native C# on 18108. The defaults remain unchanged.
 - [Automation World (AW)](automation-world/README.md) maintains acquisition, mapping, the device simulator, shared UI and libraries, Field Flow Studio and the runtime projects. Rust, Python and C# have source projects. C++ has planning documentation.
 - [AI World (AIW)](ai-world/README.md) currently contains planning documents. Its [PLAN](ai-world/PLAN.md) describes the Python analysis and workflow direction.
 
@@ -89,7 +93,7 @@ Read [AGENTS.md](AGENTS.md) before making changes. The [root PLAN](PLAN.md) trac
 
 Python + TS has separate instructions for [production from source](platform-world/deployment/python-typescript/README.md#production), [standalone delivery](platform-world/deployment/standalone/python-typescript/README.md) and [operations](platform-world/docs/python-typescript-operations.md). For Python + JS use [single-host deployment](platform-world/deployment/README.md#single-host-deployment). Verify the selected version on its target host.
 
-[C#](platform-world/backend-csharp/README.md) The isolated C# candidate with all modules enabled covers 240 public operations in 54 groups, including 51 Integration operations. The API uses SharedDev exclusively and refuses DDL when tables are missing. Owner acceptance is pending. Frontends, live databases and field devices remain unchanged.
+The [C# backend](platform-world/backend-csharp/README.md) supports shared development, local read-only startup and external deployment configuration. It refuses DDL when tables are missing. The isolated candidate registered 240 public operations in 54 groups, including 51 Integration operations. BE-028 r6 QA2 found different error precedence for missing parameters and absent configuration on PW145 and PW146. Full API parity failed verification.
 
 ## Automation World
 

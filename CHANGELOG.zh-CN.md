@@ -2,6 +2,20 @@
 
 English version: [CHANGELOG.md](CHANGELOG.md)
 
+## 未发布
+
+### 相对 1.0.0 的源码变化
+
+- 工程入口已迁至 [Platform World](platform-world/README.zh-CN.md) 和 [Automation World](automation-world/README.zh-CN.md)。升级前更新旧脚本中的后端、前端和 Control Agent 路径。已有 Field Flow Studio 安装需保留应用标识和用户配置。
+- PW 新增 TypeScript 客户端与 C# 后端，保留 JavaScript 与 Python。两个前端按模块装配路由与权限。Python 提供计划、实绩、观测、能耗和质量接口。共享 MySQL 的结构变更必须显式批准并通过 Python Alembic 执行。切换后端后重新登录，禁止失败换端补写。
+- AW 将采集与语义映射分别交给 DAA 和 SMA，提供设备模拟器、共享控制台组件、Field Flow Studio 与独立运行时源码。采集默认使用 v2（512 点）。仅在目标就绪并登记来源后启用 v3（1024 点）。见[采集指南](docs/acquisition-data-guide.zh-CN.md)。
+- [独立交付](platform-world/deployment/README.zh-CN.md#独立现场交付)采用 JS 或 TS 静态资源和 Python 容器。更新时保留旧资源并最后替换入口页。修改构建变量需重新构建。现场代理、证书、备份恢复与目标平台需分别核验。
+
+### 候选与限制
+
+- 本地候选包括 C# 容器、Windows x64 自包含 ZIP 的构建入口及统一运维脚本，尚待选入正式提交。先前验包和 Mac 演练仅覆盖对应快照。Windows 实机和 C# 统一运维两组联调待验。C# 全量 API 一致性未通过，观测接口在缺参且缺配置时存在错误次序差异。
+- [多平台交付](docs/multiplatform-build-and-delivery.zh-CN.md)的 SMA 手动工作流仍是本地候选，已做合成检查，尚无托管试包或自动 Release。
+
 ## 1.0.0 — 源码基线
 
 - 建立 AIIS ICS Architecture 公开源码基线。

@@ -35,7 +35,8 @@ src/app/mod.rs、src/config.rs、src/runtime.rs显式注册
 以下交互命令面向本轮验证的 macOS arm64 / zsh；独立复制时将工程路径替换为副本的真实绝对路径。
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-rust
+# 从本仓库根目录开始。
+cd automation-world/field-flow-rust
 FF_PROJECT=$(pwd -P)
 FF_RUN_ROOT=$(mktemp -d /private/tmp/ff-005-r1-manual-rust-XXXXXX)
 printf '%s\n' "$FF_PROJECT" "$FF_RUN_ROOT"

@@ -123,4 +123,19 @@ public sealed class SessionTests
     [DataRow("actions", "[\" \"]", "[]")]
     public void RejectInvalidPermissions(string mode, string supervisor, string receiver) =>
         Assert.ThrowsExactly<ArgumentException>(() => new UserPermissions(mode, supervisor, receiver, _ => { }));
+
+    [TestMethod]
+    public async Task DailyEmptyLogoutRevokesOnlyAccess()
+    {
+        var store = new Store { User = new Account(1,"sample","test","admin",true,"") };
+        var tokens = new SessionTokens(new SymmetricSecurityKey(RandomNumberGenerator.GetBytes(32)),TimeProvider.System,store,store);
+        var auth = new AuthService(store,tokens,new("actions","[]","[]",Assert.Fail));
+        var pair = tokens.Issue(store.User);
+        var jwt = new JsonWebTokenHandler().ReadJsonWebToken(pair.AccessToken);
+        var session = await tokens.Resolve(jwt,"access");
+        Assert.IsNotNull(session);
+        Assert.IsTrue(await auth.Logout(session,null,default));
+        Assert.IsNull(await tokens.Resolve(jwt,"access"));
+        Assert.IsNotNull(await tokens.RefreshSession(pair.RefreshToken, default));
+    }
 }

@@ -1,4 +1,5 @@
 // 采集请求按原始字节处理。用户授权与消费服务授权互不替代。
+using AIIS.Backend.Common.Errors;
 using FastEndpoints;
 using AIIS.Backend.Common.Auth;
 using AIIS.Backend.Infrastructure.Auth;
@@ -68,13 +69,23 @@ internal sealed class AcquisitionService(SharedContext context, IConfiguration c
         }
         return memory.ToArray();
     }
+    internal static void ValidateQuery(string mode,Dictionary<string,string> q)
+    {
+        if (mode == "latest" && (!q.ContainsKey("plcId") || !q.ContainsKey("dbNumber"))) throw new Failure();
+        if (mode is "latest" or "history" or "browse" && q.TryGetValue("dbNumber",out var text))
+        {
+            if (!ApiInput.Integer(text,out var number) || number is < 1 or > 65535) throw new Failure();
+            q["dbNumber"] = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+    }
     internal async Task<object> Run(Operation op, HttpRequest request, CancellationToken ct)
     {
         var mode = op.Admin ? op.Id.Split('_')[0] : op.Consumer ? op.Id[13..].Replace('_', '-') : op.Id.Split('_')[^1];
         var q = request.Query.ToDictionary(x => x.Key, x => x.Value.Last()!);
         if (request.Query.Any(x => x.Value.Count > 1 && (!op.Consumer || mode == "next" && x.Key == "fullSample"))) throw new Failure();
+        ValidateQuery(mode, q);
         int Page(string key, int fallback, int max) => !q.TryGetValue(key, out var value) ? fallback :
-            int.TryParse(value, out var n) && n > 0 && n <= max ? n : throw new Failure();
+            ApiInput.Integer(value, out var n) && n > 0 && n <= max ? (int)n : throw new Failure();
         var paged = mode is "history" or "browse" or "sources";
         int page = paged ? Page("page", 1, int.MaxValue) : 1, size = paged ? Page("pageSize", 50, 100) : 50;
         var headers = Headers.Read(request.Headers);

@@ -1,0 +1,64 @@
+{
+  "Runtime": {
+    "ConnectionString": "Server=mysql;Port=3306;Database=pwexample;User ID=pwapp;Password=REPLACE",
+    "Database": "pwexample",
+    "Account": "pwapp@172.30.248.0/28",
+    "ServerUuid": "REPLACE",
+    "SigningKeyBase64": "REPLACE",
+    "BindingKeyBase64": "REPLACE",
+    "AccessMode": "ReadOnly"
+  },
+  "Modules": {
+    "User": {
+      "Enabled": true
+    },
+    "Task": {
+      "Enabled": true
+    },
+    "PlanWorkflow": {
+      "Enabled": true
+    },
+    "Performance": {
+      "Enabled": true
+    },
+    "Service": {
+      "Enabled": true
+    },
+    "UserManagement": {
+      "Enabled": true
+    },
+    "Project": {
+      "Enabled": true
+    },
+    "SystemDictionary": {
+      "Enabled": true
+    },
+    "Scheduling": {
+      "Enabled": true,
+      "Adopted": false
+    },
+    "Quality": {
+      "Enabled": true
+    },
+    "Maintenance": {
+      "Enabled": true
+    },
+    "Acquisition": {
+      "Enabled": true,
+      "Adopted": false
+    },
+    "Observation": {
+      "Enabled": true
+    },
+    "Energy": {
+      "Enabled": true
+    }
+  },
+  "Auth": {
+    "PermissionMode": "actions",
+    "SupervisorPermissionsJson": "[]",
+    "OperatorPermissionsJson": "[]"
+  },
+  "BusinessTimeZone": "Asia/Shanghai",
+  "Profiles": {}
+}

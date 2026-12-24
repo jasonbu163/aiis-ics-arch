@@ -1,5 +1,7 @@
 # Docker development and production for Python + TS
 
+[Windows single-host operations · Python + TS / JS](../windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
+
 [中文](README.zh-CN.md) · [Deployment overview](../README.md) · [Host development](../../docs/python-typescript-development.md) · [Operations](../../docs/python-typescript-operations.md)
 
 Run the Bash examples from `platform-world/deployment/` in the checkout. Confirm the Docker context, project, ports, volume and authorized target first. Stop on any failure. For a host with only a delivery package use the [standalone guide](../standalone/python-typescript/README.md).

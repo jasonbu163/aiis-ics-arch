@@ -1,4 +1,5 @@
 // 私有路由读取本次已校验会话。集成调用无会话，领域错误保留 HTTP 状态。
+using AIIS.Backend.Common.Errors;
 using AIIS.Backend.Common.Auth;
 using AIIS.Backend.Common.Contracts;
 using AIIS.Backend.Infrastructure.Auth;
@@ -51,6 +52,11 @@ public abstract class SchedulingEndpoint : EndpointWithoutRequest<object>
             var (id, input) = RequestFields.Parse(op, HttpContext.Request, TaskAccess.Body(HttpContext));
             var result = await Resolve<SchedulingService>().Run(op, id, input, actor, canWrite, ct);
             await Send.ResultAsync(Results.Json(ApiResponse<object>.Success(result)));
+        }
+        catch (MySql.Data.MySqlClient.MySqlException ex) when (ex.Number == 1142 && (op.Name is "public_records" or "public_record" or "public_teams") &&
+            !ct.IsCancellationRequested && !HttpContext.Response.HasStarted)
+        {
+            await Send.ResultAsync(Results.Json(ApiInput.ServerError(), statusCode: 500));
         }
         catch (RequestIssues ex)
         {

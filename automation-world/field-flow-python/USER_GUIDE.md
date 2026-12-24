@@ -18,7 +18,8 @@ pyproject.toml, uv.lock, .python-version, config/loopback.yaml, locales/, tests/
 These commands use the repository checkout below. For a standalone copy, first change to its real absolute project directory instead. Terminal A remains at that project root throughout preparation. Missing tools are a prerequisite failure; do not install interpreters, targets or system toolchains automatically.
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-python
+# Start at the root of this repository.
+cd automation-world/field-flow-python
 FF_PROJECT=$(pwd -P)
 FF_LESSON=$(mktemp -d /private/tmp/ff-002-r1-python-XXXXXX)
 printf "%s\n" "$FF_PROJECT" "$FF_LESSON"

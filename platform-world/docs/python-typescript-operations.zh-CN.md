@@ -1,5 +1,7 @@
 # Python + TS 运维与故障排查
 
+[Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
+
 [English](python-typescript-operations.md) · [本地开发](python-typescript-development.zh-CN.md) · [Docker](../deployment/python-typescript/README.zh-CN.md) · [独立交付](../deployment/standalone/python-typescript/README.zh-CN.md)
 
 使用 [Windows 简版](../deployment/windows.zh-CN.md#日常启停)时，先恢复该节的 `$site`、`@db` 和 `@c`。私有配置步骤中的 `$image` 和 `$vol` 分别取自 `compose.env` 的 `PW_BACKEND_IMAGE` 和 `PW_PRIVATE_VOLUME`。换卷时另取新卷名。

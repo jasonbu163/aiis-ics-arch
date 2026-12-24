@@ -9,7 +9,8 @@
 使用已有≥1.89 Rust/Cargo、本机C/C++编译器/linker及匹配OS SDK。缺工具为前置失败；本轮不安装target/compiler/SDK。在本工程根（或独立副本）创建私有输出根，分别构建产品与夹具：
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-rust
+# 从本仓库根目录开始。
+cd automation-world/field-flow-rust
 rustc -Vv
 cargo -V
 clang++ --version
@@ -38,7 +39,7 @@ otool -L "$FF_BUILD/product/release/field-flow"
 | `system libraries` | 按目标检查最终executable；native静态archive不代表最终全静态。 |
 | `LICENSE / THIRD_PARTY_NOTICES` | 保留源码/组件声明，产物分发合规另gate。 |
 
-冻结rust-snap7=1.142.2，source=registry+https://github.com/rust-lang/crates.io-index，Cargo.lock checksum=8c4d43b3a99825abd300d57a0888eda7b625b7cdbf56ee7766bd02331ac58243。DEV宿主未修改源码位于/Users/jason/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rust-snap7-1.142.2/build.rs；此路径是核对证据，非运行必需路径。build.rs调用cc::Build::new().cpp(true)，枚举native/*.cpp并compile("libsnap7.a")；compiler/linker与C++runtime仍依赖目标环境，不证明MSVC/GNU/musl/static可移植性。
+冻结rust-snap7=1.142.2，source=registry+https://github.com/rust-lang/crates.io-index，Cargo.lock checksum=8c4d43b3a99825abd300d57a0888eda7b625b7cdbf56ee7766bd02331ac58243。开发时核对的是 Cargo 注册表源码缓存中未经修改的 `rust-snap7-1.142.2/build.rs`；此路径是核对证据，非运行必需路径。build.rs调用cc::Build::new().cpp(true)，枚举native/*.cpp并compile("libsnap7.a")；compiler/linker与C++runtime仍依赖目标环境，不证明MSVC/GNU/musl/static可移植性。
 
 本轮macOS arm64只读检查产品链接到/usr/lib/libc++.1.dylib、/usr/lib/libSystem.B.dylib、/System/Library/Frameworks/Security.framework/Versions/A/Security、/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation及/usr/lib/libiconv.2.dylib。这是当前候选的实测链接清单，不是通用单文件/全静态承诺；构建改变后须重做file/otool核对。
 

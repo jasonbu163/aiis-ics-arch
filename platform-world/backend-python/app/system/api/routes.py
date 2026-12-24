@@ -6,7 +6,10 @@
     - 字典项 CRUD 操作
     - 按字典类型获取字典项列表
 """
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,12 +36,20 @@ router = APIRouter(tags=["System - Dictionary"])
 @router.get("/system/dictionaries",
              operation_id="list_dicts_api_v1_sys_dict_get", response_model=SuccessResponse)
 async def list_dicts(
+    request: Request,
     dict_type: str = None,
     page: int = 1,
-    page_size: int = 20,
+    page_size: Annotated[int, Query(ge=0)] = 20,
     db: AsyncSession = Depends(get_db),
     current_user: UserResponse = Depends(require_permissions("system-dict")),
 ):
+    # 空页的偏移恒为零。仅在参数已全部解析且页长为正时要求页码从 1 开始。
+    if page_size > 0 and page < 1:
+        raise RequestValidationError([{
+            "loc": ("query", "page"), "type": "greater_than_equal",
+            "msg": "Input should be greater than or equal to 1",
+            "ctx": {"ge": 1}, "input": request.query_params["page"],
+        }])
     service = BaseService(db, SysDict)
     filters = {"dict_type": dict_type} if dict_type else None
     items, total = await service.list(page=page, page_size=page_size, filters=filters)

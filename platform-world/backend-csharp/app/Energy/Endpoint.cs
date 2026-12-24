@@ -1,4 +1,5 @@
 // 配置和后台管理、按范围读取、匿名集成各自应用授权与响应合同。
+using AIIS.Backend.Common.Errors;
 using AIIS.Backend.Common.Auth;
 using AIIS.Backend.Common.Contracts;
 using AIIS.Backend.Infrastructure.Auth;
@@ -48,7 +49,11 @@ public abstract class EnergyEndpoint:EndpointWithoutRequest<object>
             var data=await Resolve<EnergyService>().Run(input,ct);
             await Send.ResultAsync(Results.Json(op.Pricing?(object)ApiResponse<object?>.Success(data):new {code=200,message="success",data}));
         }
-        catch(Exception ex)when(!ct.IsCancellationRequested&&!HttpContext.Response.HasStarted)
+        catch(MySqlException ex)when(ex.Number==1142&&op.Number is 63 or 64&&!ct.IsCancellationRequested&&!HttpContext.Response.HasStarted)
+        {
+            await Send.ResultAsync(Results.Json(ApiInput.ServerError(),statusCode:500));
+        }
+        catch(Exception ex)when(ex is not (ApiJsonException or BadHttpRequestException)&&!ct.IsCancellationRequested&&!HttpContext.Response.HasStarted)
         {
             var failure=ex as Invalid??Invalid.Unavailable();
             var code=failure.Status;

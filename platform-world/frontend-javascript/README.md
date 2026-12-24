@@ -1,5 +1,7 @@
 # AIIS ICS Architecture Frontend (JavaScript)
 
+[Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
+
 The application uses Ant Design Vue 4.2.6 with the PW theme and shared controls.
 
 Chinese version: [README.zh-CN.md](README.zh-CN.md)
@@ -9,6 +11,14 @@ Energy statistics appear under **Energy Management** at `/monitor/consumption` w
 The price page shows configured items in current cards, the entry form and daily history. Administrators maintain definitions under **Energy Management → Configuration → Pricing Items**. Missing prices display as a dash. [Pricing API](../../contracts/published/http-api/energy-pricing-v1/README.md)
 
 This is the JavaScript Vue 3 + Vite Core frontend template. It contains login, the authenticated shell, system pages, the generic Plan/Performance pages and shared infrastructure. Consuming projects add business modules under src/app/<module>/.
+
+## Native local development with C#
+
+After approval to switch, stop the old joint launcher before using the same ports. From `platform-world/frontend-javascript` with the locked dependencies installed, copy [the example](.local-business.json.example) to `.local-business.json` once. Set `supervisor` and `operator` to arrays of public Registry page IDs, with operator grants a subset of supervisor grants. Empty arrays grant no role pages. Set `schedulingAdopted` to a Boolean. Copy only these public values manually if reusing existing JS settings. Never add credentials or backend settings.
+
+Run `pnpm dev` without VITE_ process overrides and open http://127.0.0.1:5190 manually. Only `/api/v1` goes to http://127.0.0.1:18108. Start [C#](../backend-csharp/README.md) independently. An offline backend produces a proxy error. This source mode ignores dotenv files and disables mocks and demo accounts. Invalid selections, conflicting options and busy ports fail startup. The selector is ignored by Git, builds, preview and the existing container layout.
+
+Restart after edits. To disable, stop Vite, move the selector outside the project and restart to restore regular Vite settings. Sign in again after switching. Logout and saves can commit real changes. Switching back cannot undo them.
 
 ## Stable boundaries
 

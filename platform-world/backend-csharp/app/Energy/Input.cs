@@ -1,4 +1,5 @@
 // 正式路由与旧别名共用同一模式；动态项目键不转大小写。
+using AIIS.Backend.Common.Errors;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
@@ -43,7 +44,10 @@ internal sealed record Input(Operation Op,Dictionary<string,string> Query,JsonOb
                 for(int i=0;i<array.Count;i++)Validate(schema.GetProperty("items"),array[i],[..loc,i]);
                 break;
             case "integer":
-                if(loc[0].ToString()=="body"&&node?.GetValueKind()!=JsonValueKind.Number||!long.TryParse(node?.ToString(),out var n))throw Error("int_parsing","Input should be a valid integer, unable to parse string as an integer");
+                long n;
+                if(loc[0].ToString()=="body"
+                    ?node?.GetValueKind()!=JsonValueKind.Number||!long.TryParse(node.ToString(),out n)
+                    :!ApiInput.Integer(node?.ToString(),out n))throw Error("int_parsing","Input should be a valid integer, unable to parse string as an integer");
                 if(schema.TryGetProperty("minimum",out var min)&&n<min.GetDecimal())throw Error("greater_than_equal",$"Input should be greater than or equal to {(long)min.GetDecimal()}");
                 if(schema.TryGetProperty("maximum",out var max)&&n>max.GetDecimal())throw Error("less_than_equal",$"Input should be less than or equal to {(long)max.GetDecimal()}");
                 if(loc[0].ToString()=="query"&&n>int.MaxValue)throw new Invalid();
@@ -62,8 +66,12 @@ internal sealed record Input(Operation Op,Dictionary<string,string> Query,JsonOb
     internal static async Task<Input> Read(Operation op,HttpRequest request,string role,string actor,CancellationToken ct)
     {
         var model=Schema.GetProperty("paths").GetProperty(op.Path).GetProperty(op.Method.ToLowerInvariant());
+        // FastAPI 先解析 JSON 语法，再校验路径与查询；登记采样等专用协议仍按原字节处理。
+        var standardBody=op.Method is "POST" or "PATCH" && (op.Pricing||op.Number is 32 or 33 or 39 or 51);
+        var json=standardBody?await ApiInput.Json(request.HttpContext):default;
         var q=new Dictionary<string,string>();
         if(op.Number==55&&request.Query.ContainsKey("taskNo")||op.Number==42&&request.Query.Sum(p=>p.Value.Count)!=3)throw new Invalid();
+        var issues=new List<object>();
         if(model.TryGetProperty("parameters",out var parameters))
         foreach(var p in parameters.EnumerateArray())
         {
@@ -74,7 +82,11 @@ internal sealed record Input(Operation Op,Dictionary<string,string> Query,JsonOb
             if(op.Pricing&&key=="date"&&request.Query[key].Count>1)throw Validation("value_error","invalid_date",["query","date"],value);
             if(value==null)
             {
-                if(p.GetProperty("required").GetBoolean())throw Validation("missing","Field required",[source,key],null);
+                if(p.GetProperty("required").GetBoolean())
+                {
+                    issues.Add(new {type="missing",msg="Field required",loc=new[]{source,key},input=(object?)null});
+                    continue;
+                }
                 if(spec.TryGetProperty("default",out var d))q[key]=d.ToString();
                 continue;
             }
@@ -84,9 +96,16 @@ internal sealed record Input(Operation Op,Dictionary<string,string> Query,JsonOb
                 if(key is "curveGroupKey" or "itemKey"&&value is "%2e" or "%2e%2e")value=value.Replace("%2e",".");
                 if(key=="sourceKey"&&value is "%2E" or "%2E%2E")value=value.Replace("%2E",".");
             }
-            Validate(spec,JsonValue.Create(value),[source,key]);
-            q[key]=value;
+            try { Validate(spec,JsonValue.Create(value),[source,key]); }
+            catch(Invalid error)when(error.Detail is object[] && source=="query")
+            {
+                issues.AddRange((object[])error.Detail);
+                continue;
+            }
+            q[key]=key is "page" or "pageSize" or "identity" && ApiInput.Integer(value,out var number)
+                ?number.ToString(System.Globalization.CultureInfo.InvariantCulture):value;
         }
+        if(issues.Count>0)throw new Invalid(detail:issues);
         var body=new JsonObject();
         if(op.Method is "PATCH" or "POST")
         {
@@ -96,18 +115,29 @@ internal sealed record Input(Operation Op,Dictionary<string,string> Query,JsonOb
                 if(parts[0]!="application/json"||parts.Skip(1).Any(x=>x.StartsWith("charset")&&x.Split('=').Last().Trim(' ','"')!="utf-8")||
                     request.Headers.ContentEncoding.Any(x=>x?.Trim().ToLowerInvariant()!="identity"))throw new Invalid("media_type",415);
             }
-            using var memory=new MemoryStream();
-            var buffer=new byte[8192];int count;
-            while((count=await request.Body.ReadAsync(buffer,ct))>0)
+            byte[] bytes;
+            if(standardBody)
             {
-                if(op.Number==56&&memory.Length+count>65536)throw new Invalid("payload_too_large",413);
-                memory.Write(buffer,0,count);
+                if(json.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)throw Validation("missing","Field required",["body"],null);
+                if(json.ValueKind!=JsonValueKind.Object)throw Validation("model_attributes_type","Input should be a valid dictionary or object to extract fields from",["body"],null);
+                bytes=System.Text.Encoding.UTF8.GetBytes(json.GetRawText());
             }
-            if(memory.Length==0)throw Validation("missing","Field required",["body"],null);
+            else
+            {
+                using var memory=new MemoryStream();
+                var buffer=new byte[8192];int count;
+                while((count=await request.Body.ReadAsync(buffer,ct))>0)
+                {
+                    if(op.Number==56&&memory.Length+count>65536)throw new Invalid("payload_too_large",413);
+                    memory.Write(buffer,0,count);
+                }
+                if(memory.Length==0)throw Validation("missing","Field required",["body"],null);
+                bytes=memory.ToArray();
+            }
             try
             {
                 var settings=new JsonDocumentOptions {MaxDepth=op.Number==56?12:64,AllowDuplicateProperties=op.Number!=56};
-                body=JsonNode.Parse(memory.ToArray(),documentOptions:settings).Object();
+                body=JsonNode.Parse(bytes,documentOptions:settings).Object();
                 if(op.Number is 34 or 40)
                     foreach(var field in new[]{"nameZh","nameEn"})
                         if(body[field]!=null)body[field]=body.Str(field).Trim();

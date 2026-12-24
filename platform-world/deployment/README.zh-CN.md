@@ -1,5 +1,9 @@
 # 初始化与本地验证
 
+[Windows x64 同机运行 JS 与 C#](windows-csharp.zh-CN.md) 说明自包含 ZIP 的构建、验包、包外配置和回退。Windows 实机验证待另批。
+
+[Windows 单机运维入口 · Python 或 C# 配 TS / JS](windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
+
 **[Windows 首装与日常启停 · Python + TS / JS](windows.zh-CN.md)**
 
 English version: [English](README.md)
@@ -21,12 +25,14 @@ Docker 构建、启停与数据库写入须单独批准运行范围。
 
 ## 部署组合
 
+统一运维入口另有验证范围。Python + TS 和 Python + JS 已在 Mac 分组演练，C# 两组均待补 PowerShell、应用与 Python 维护镜像及同批清单后实测。Windows 实机及现场另验。独立部署使用外置 MySQL，结构变更只走获批的 Python Alembic。
+
 | 组合 | 支持状态 | Compose 入口 |
 | --- | --- | --- |
 | `python-javascript` | 现行 | [dev](python-javascript/docker-compose.dev.yml)、[prod](python-javascript/docker-compose.prod.yml) |
 | `python-typescript` | [已做本机 Docker 验证](#python-与-typescript) | [开发](python-typescript/docker-compose.dev.yml)、[生产](python-typescript/docker-compose.prod.yml)、[独立现场](standalone/python-typescript/compose.yml) |
-| `csharp-javascript` | 规划 | — |
-| `csharp-typescript` | 规划 | — |
+| `csharp-javascript` | Linux ARM64 隔离演练已验收，Windows x64 原生 ZIP 只验交叉构建与验包 | [开发](csharp-javascript/docker-compose.dev.yml)、[生产](csharp-javascript/docker-compose.prod.yml)、[原生 ZIP](windows-csharp.zh-CN.md) |
+| `csharp-typescript` | 已验前端构建及静态编排，整组运行待验 | [统一运维入口](windows/README.zh-CN.md) |
 
 ## Python 与 TypeScript
 
@@ -330,3 +336,5 @@ Alembic revision 仅供追溯和显式维护核对。检查实际结构及约束
 2. Linux 原生 Nginx 记录配置测试、身份、读取、上游、共通场景、日志及恢复。
 3. Windows Server 实机分别验证 Nginx 与 IIS 的系统及组件版本、权限、证书、远程代理、共通场景和无人登录恢复。
 4. 复核 [BE-015 r2](../plans/ARCH-BE-015-pw-api-standardization/tasks.md) 正式整合、交接、QA 和 Owner 决定后锁定配套静态包、镜像、模板与 API，排除隔离候选。验 admin、supervisor、operator 页面及动作、/api/v1/auth/me 能力、直接请求拒绝、匿名及机器边界、支持的新旧路径与授权模式、维保 002 至 006 和 006 退役项。现场核实主机、TLS、数据库兼容、配置、镜像、回退及管理员复验后由 Owner 明确验收。
+
+- [JS + C# · 同源部署与恢复](csharp-javascript/README.zh-CN.md)

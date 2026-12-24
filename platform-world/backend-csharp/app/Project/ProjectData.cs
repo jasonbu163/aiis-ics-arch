@@ -1,4 +1,5 @@
 // 项目读写仅提交主表，详情显式加载关联项。
+using System.Numerics;
 using AIIS.Backend.app.User.Management;
 using AIIS.Backend.Infrastructure.Persistence;
 namespace AIIS.Backend.app.Project;
@@ -10,7 +11,7 @@ internal sealed class ProjectData(SharedContext db)
                created_at createdAt,updated_at updatedAt FROM projects
         """;
 
-    internal async Task<object> Read(long? id, long skip, long limit, Dictionary<string, object?>? fields, CancellationToken ct)
+    internal async Task<object> Read(long? id, BigInteger skip, BigInteger limit, Dictionary<string, object?>? fields, CancellationToken ct)
     {
         var store = new FoundationStore(db, ct);
         await using var tx = await store.Begin();
@@ -22,7 +23,7 @@ internal sealed class ProjectData(SharedContext db)
         }
         object data;
         if (id == null)
-            data = await store.Rows(Select + " ORDER BY created_at DESC LIMIT @p0 OFFSET @p1", limit, skip);
+            data = await ListWindow.Rows(store, Select + " ORDER BY created_at DESC", limit, skip);
         else
         {
             var row = (await store.Rows(Select + " WHERE id=@p0", id)).SingleOrDefault()

@@ -1,4 +1,5 @@
 // 模块内固定请求合同同时用于 Swagger 与输入校验。动态字典的键不进行大小写转换。
+using AIIS.Backend.Common.Errors;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -118,7 +119,14 @@ internal sealed record Inputs(Data Query, Data Body)
             case "integer":
                 if (op.Group == "type-configs" && (input.ValueKind != JsonValueKind.Number || !input.TryGetInt64(out _)))
                     return Fail("int_type", "Input should be a valid integer");
-                if (!decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) || n != decimal.Truncate(n))
+                decimal n;
+                if (input.ValueKind == JsonValueKind.String)
+                {
+                    if (!ApiInput.Integer(raw, out var parsed))
+                        return Fail("int_parsing", "Input should be a valid integer, unable to parse string as an integer");
+                    n = parsed;
+                }
+                else if (!decimal.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out n) || n != decimal.Truncate(n))
                     return Fail("int_parsing", "Input should be a valid integer, unable to parse string as an integer");
                 if (schema.TryGetProperty("minimum", out var min) && n < min.GetDecimal())
                     return Fail("greater_than_equal", $"Input should be greater than or equal to {(long)min.GetDecimal()}", new { ge = min.GetDecimal() });

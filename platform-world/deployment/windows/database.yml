@@ -1,0 +1,18 @@
+services:
+  mysql:
+    ports: !reset []
+    restart: "no"
+    environment:
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_USER: !reset null
+      MYSQL_PASSWORD: !reset null
+    command: ["--log-bin-trust-function-creators=ON"]
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql --protocol=socket -uroot -e 'SELECT 1' >/dev/null"]
+      interval: 3s
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
+networks:
+  default:
+    internal: true

@@ -1,5 +1,6 @@
 // 包含 Bearer 回调和提交结果不明的异常。禁止向日志转发驱动诊断。
 using AIIS.Backend.app.User;
+using AIIS.Backend.Common.Auth;
 namespace AIIS.Backend.Common.Errors;
 
 public sealed class AuthenticationBoundary(RequestDelegate next, ILogger<AuthenticationBoundary> logger)
@@ -12,19 +13,25 @@ public sealed class AuthenticationBoundary(RequestDelegate next, ILogger<Authent
             if (task) await TaskFailure.ReadBody(context);
             else if (context.Request.Method is "POST" or "PUT" or "PATCH" && BusinessRoutes.Matches(context))
             {
-                try { await TaskFailure.ReadJson(context); }
-                catch (TaskFailure)
-                {
-                    context.Response.StatusCode = 422;
-                    await context.Response.WriteAsJsonAsync(new
-                    {
-                        detail = new[] { new { type = "json_invalid",
-                        loc = new object[] { "body", 0 }, msg = "JSON decode error" } }
-                    });
-                    return;
-                }
+                context.Items[typeof(TaskAccess)] = await ApiInput.Json(context);
             }
             await next(context);
+        }
+        catch (ApiJsonException error) when (!context.Response.HasStarted)
+        {
+            if (context.Request.Path.StartsWithSegments("/api/v1/quality") ||
+                context.Request.Path.StartsWithSegments("/api/v1/integration/quality"))
+                await new TaskFailure(422, "quality.invalid_request", error.Position.ToString(), "json_invalid").Send(context);
+            else
+            {
+                context.Response.StatusCode = 422;
+                await context.Response.WriteAsJsonAsync(error.Detail, context.RequestAborted);
+            }
+        }
+        catch (BadHttpRequestException error) when (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = error.StatusCode;
+            await context.Response.WriteAsJsonAsync(new { detail = "There was an error parsing the body" }, context.RequestAborted);
         }
         catch (TaskFailure failure) when (task && !context.Response.HasStarted)
         {

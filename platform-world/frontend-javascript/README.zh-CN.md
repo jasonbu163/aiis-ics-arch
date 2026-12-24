@@ -1,5 +1,7 @@
 # AIIS ICS Architecture 前端（JavaScript）
 
+[Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
+
 应用使用 Ant Design Vue 4.2.6，沿用 PW 主题和共享控件。
 
 English version: [README.md](README.md)
@@ -9,6 +11,14 @@ English version: [README.md](README.md)
 能耗单价按启用项目显示现价、录价字段和每日历史。管理员可在「能耗管理 → 配置管理 → 单价项目配置」维护项目。缺失价格显示为「—」。[单价 API](../../contracts/published/http-api/energy-pricing-v1/README.zh-CN.md)
 
 这是 JavaScript 形态的 Vue 3 + Vite Core 前端模板，包含登录、认证壳层、系统页面、通用计划/实绩页面和共享基础设施。使用方项目在 src/app/<module>/ 下增加业务模块。
+
+## 本机独立启动 JS 与 C#
+
+获准切换后，先停止占用相同端口的旧联合入口。在已安装锁定依赖的 `platform-world/frontend-javascript` 内，将[样例](.local-business.json.example)复制为 `.local-business.json`，只需创建一次。`supervisor` 和 `operator` 填 Registry 公开页面 ID 数组，操作员页面须为主管页面的子集。空数组不给对应角色授予页面。`schedulingAdopted` 填布尔值。沿用 JS 现有设置时仅手动填写这三项公开值，禁止填写凭据或后端配置。
+
+清除进程中的 VITE_ 覆盖后执行 `pnpm dev`，手动打开 http://127.0.0.1:5190 。仅 `/api/v1` 代理到 http://127.0.0.1:18108 。[C#](../backend-csharp/README.zh-CN.md) 独立启停，离线时返回代理错误。本机源码模式忽略 dotenv 文件，关闭 mock 和演示账号。选择文件无效、启动参数冲突或端口占用时启动失败。Git、构建、预览及现有容器目录布局忽略该选择文件。
+
+修改后重启。停用时先停止 Vite，将选择文件移出工程，再启动即可恢复常规 Vite 配置。切换后重新登录。退出和保存可能真实提交，切回原入口无法撤销。
 
 ## 稳定边界
 

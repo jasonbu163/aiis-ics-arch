@@ -35,7 +35,8 @@ Explicit registration: src/app/mod.rs, src/config.rs and src/runtime.rs.
 The interactive commands below target the macOS arm64 / zsh environment validated here; for an independent copy, replace the project path with its actual absolute path.
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-rust
+# Start at the root of this repository.
+cd automation-world/field-flow-rust
 FF_PROJECT=$(pwd -P)
 FF_RUN_ROOT=$(mktemp -d /private/tmp/ff-005-r1-manual-rust-XXXXXX)
 printf '%s\n' "$FF_PROJECT" "$FF_RUN_ROOT"

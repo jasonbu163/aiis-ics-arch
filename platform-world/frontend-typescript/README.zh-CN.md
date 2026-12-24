@@ -1,5 +1,7 @@
 # PW TypeScript 前端
 
+[Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
+
 [English](README.md) · [模块手册](src/app/README.zh-CN.md) · [源码索引](CODE_INDEX.md) · [计划](PLAN.zh-CN.md)
 
 独立的 Vue 3、TypeScript、Vite 和 Ant Design Vue 平台界面。开发入口为 `http://127.0.0.1:5191`，默认通过现有 Python 服务访问业务。无需给前端配置数据库。JS 工程和现用部署保持原有入口。

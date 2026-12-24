@@ -1,5 +1,7 @@
 # Python + TS operations and troubleshooting
 
+[Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
+
 [中文](python-typescript-operations.zh-CN.md) · [Development](python-typescript-development.md) · [Docker](../deployment/python-typescript/README.md) · [Standalone](../deployment/standalone/python-typescript/README.md)
 
 For the [Windows quick guide](../deployment/windows.md#daily-operations), restore `$site`, `@db` and `@c` from that section. Use `PW_BACKEND_IMAGE` and `PW_PRIVATE_VOLUME` in `compose.env` for `$image` and `$vol` in the private configuration steps. Select a fresh name when replacing a volume.

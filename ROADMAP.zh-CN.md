@@ -1,14 +1,20 @@
 # AIIS ICS Architecture 发展路线
 
-## 快照后的变化 · 2026-12-22
+<a id="快照后的变化--2026-12-22"></a>
+
+## 快照后的变化 · 2026-12-24
 
 Python 提供计划、实绩、登记观测、能耗与质量结果接口。Python 在 `02791c4` 的基线为 238 项操作，计入 v3 探测和上报后为 240 项。默认 v2（512 点），确认目标就绪与来源登记后可显式选择 v3（1024 点）。 已验收结构化质量结果、手工新增与旧检验退役（ARCH-QUALITY-001/002），以及动态单价、按任务汇总用量和沿用原路径的分组优先表计上报（ARCH-ENERGY-001–010）。后续已验收外部单价接口、同类能源多表同图、前端回归测试及字段提示与操作手册（ARCH-ENERGY-011–014）。
 
-C# 的 BE-007 r2 设计获批，BE-008 r1 通过 QA2，BE-011 r3 原生配置和 BE-019 r1 Swagger UI 已验收。BE-017 Windows 仍为草案。FE-016 r1 已验收。TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未切换。BE-020 r2 原生配置、BE-022 r2 清单和 BE-023 r2 隔离无库认证联调已验收。BE-021 r2 Docker 仍为草案。BE-024 r1 仅 A+B 验收，C 暂停。BE-025 r1 仅 A+B 已批在途，使用两套隔离验证库，不代表真实 dev 接入、写入或全量兼容。[PW 进度](platform-world/PLAN.zh-CN.md)
+**PW 开发。** TS 5191 和 JS 5190 默认接 Python 8000。BE-020 r5 验收的是早期本机只读配置。BE-025 r8 已验收本机换版及 JS 5190 → C# 18108 → dev MySQL 3307 的 API 接通。日常模式按原权限读写，本次未在 dev 试写或核验持久化。BE-028 r6 QA2 因 PW145、PW146 差异失败，仍暂停。全量一致性和生产切换均未验证。[PW 进度](platform-world/PLAN.zh-CN.md)
 
-ARCH-PLC-003 r1 仅验收 A/B 导入识别，保留 QA1、QA3 失败与全范围 QA4 阻塞。ARCH-PLC-004 r1 C0 已验收，r2 C1–C3 独立 QA 通过，待终验，真实迁移另审，D 未纳入。 FFS 负责流程编辑，Field Flow 各运行时独立执行。旧 CA 直库入口仅供兼容参考。FF-007 导出、Rust S7 执行和回导联验仍是草案。 受控 Mac 向 dev 上报和 SMA 在专用 dev 的同号计划回写均不能证明 Windows 原生、长稳、真实设备或生产就绪。 [AW](automation-world/PLAN.zh-CN.md)
+ARCH-PLC-003 r1 仅验收 A/B 导入识别，保留 QA1、QA3 失败与全范围 QA4 阻塞。ARCH-PLC-004 r1 C0 已验收，r2 C1–C3 独立 QA 通过，待终验，真实迁移另审，D 未纳入。
 
-ARCH-PW-003 r2 仅 AC01 通过静态 QA。外置配置只读挂载。当前镜像中四个加载器把 `/app` 的父目录 `/` 当作仓库边界，可能拒绝所有绝对路径。任务、观测和 PLC 的 profile 及消费凭据路径保持留空，相应功能关闭。ARCH-REL-002 r1 仅设计 QA 通过，CI 执行、产物发布和目标部署各需另证。
+**AW。** FFS 编辑流程，FF 执行流程，旧 CA 直库入口仅供兼容参考。FF-006 r1 的 Rust 流程 JSON 接入通过 QA2，待终验。FF-007 的 FFS 导出、Rust S7 执行和回导联验仍是草案。DAA-010 r8 已验收 Mac 受控上报到 dev，SMA-012 r1 已验收隔离 macOS 回环环境的自启。[SMA-001 r3](automation-world/semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3) 在专用 dev 通过 GET 读取数据，再 POST 实绩（upsert），后端通过 `planSync` 同步同号计划。另有专用 dev 手测，抽查了同一样本从 DS 经 DAA、SMA 到后端回读的链路。长稳运行、Windows 原生、真实设备及现场运行仍待验证。[AW 进度](automation-world/PLAN.zh-CN.md)
+
+**[部署](platform-world/deployment/README.zh-CN.md)。** BE-017 r2 A 已验收 Windows x64 交叉发布与验包，BE-021 r3 A+B 已验收 Linux ARM64 容器隔离演练。PW-003 r2 仅终验 AC01 文档、模板和静态检查。Mac 隔离演练覆盖 Python + TS 源码部署（PW-005 r3 A+B）及 Python + TS、Python + JS 统一运维（PW-006 r2 A+B）。PW-006 r3 C 的两组 C# 实测仍缺便携 PowerShell、应用镜像、Python 维护镜像及同批清单。Windows 实机和现场另验。旧镜像须按入口逐项核验加载器的绝对路径限制，Python + TS 源码部署按已验证流程只读挂载 Linux 卷。
+
+**[交付](docs/multiplatform-build-and-delivery.zh-CN.md)。** REL-002 已验收设计，REL-003 仅验收 A 段 SMA 本地手动触发工作流。截至 2026-12-24，PW/AW 统一打包与推送 tag 生成 Release 草稿归 REL-006 r1，仅 A 段本地实现及离线检查获批。托管自动化未启用，托管执行、公开发布和目标部署分别需要独立批准与证据。
 
 English version: [ROADMAP.md](ROADMAP.md)
 
@@ -42,7 +48,7 @@ English version: [ROADMAP.md](ROADMAP.md)
 
 | 领域 | 拥有的职责 | 当前过渡与目标 |
 | --- | --- | --- |
-| PW | 业务模型、用户与权限、业务规则、事务和业务 API | 先验证 TS + Python，再独立复现 JS + C#。共享 MySQL 表由 Python Alembic 维护，EF Core 映射。|
+| PW | 业务模型、用户与权限、业务规则、事务和业务 API | 先验证 TS + Python，再独立复现 JS + C#。同环境共用 MySQL 表，结构仅由获批的 Python Alembic 迁移变更，EF Core 映射既有表。每笔只经一个后端提交。 |
 | AW | 采集、现场事实、语义映射和受控现场执行，按需归档 | DAA 和 SMA 各自使用本地 SQLite 配置。Field Flow Studio 和运行时源码归 AW。AW 事实 API 的当前实现位于 PW 的 FastAPI 后端。AWB/Axum 与 AWC 属后续规划。 |
 | AIW | 模型接入、检索、分析、推理与建议 | 开发待启动。规划采用 Python，有 HTTP 服务需求时采用 FastAPI。AIW 的输出由 PW 校验并授权采纳。 |
 
@@ -59,8 +65,8 @@ Field Flow Studio（FFS）负责编辑与保存流程版本、单节点测试及
 ```mermaid
 flowchart TB
     subgraph PW["人界 · PW / Platform World"]
-        WEB["Vue · TS 5191 / JS 5190"] --> BIZ["业务 API / Service · FastAPI 8000<br/>规则 / 事务 / 业务状态 / 授权"] --> BDB[("PW 业务数据库")]
-        WEB -. "仅 JS 目标，另批" .-> CS["C# · EF Core"] -. "获批后共表" .-> BDB
+        WEB["Vue · TS 5191 / JS 5190"] -->|默认| BIZ["业务 API / Service · FastAPI 8000<br/>规则 / 事务 / 业务状态 / 授权"] --> BDB[("共用 MySQL 表 · Python Alembic")]
+        WEB -. "JS 本机 API 已接通" .-> CS["C# 18108 · EF Core"] -->|映射既有表| BDB
         FACT["AW 现场事实 API · 由 PW FastAPI 提供"]
         PWFF["PW FF 实例 · 可选"] -. "平台流程" .-> BIZ
     end
@@ -103,8 +109,8 @@ flowchart TB
     classDef developing fill:#fff4df,stroke:#ba862e,color:#624617;
     classDef planned fill:#f5f0fa,stroke:#9875b4,color:#52376a,stroke-dasharray:5 4;
     class WEB,BIZ,BDB,FACT,CU existing;
-    class DAA,SMA,FFS,FFSRC,FF developing;
-    class AI,AIFF,PWFF,MGMT,CPP,CS planned;
+    class DAA,SMA,FFS,FFSRC,FF,CS developing;
+    class AI,AIFF,PWFF,MGMT,CPP planned;
 ```
 
 ### 2.2 能力快照（2026-11-05）
@@ -164,11 +170,11 @@ FFS -> 版本化流程 JSON -> 使用本地绑定的兼容 FF 运行时
 
 业务 API 接收设备和业务标识、测量值、时间与事件。PLC DB 编号、offset、bit 和原始点名可作为来源信息保留，用于追踪。SMA 负责 HTTP 字段转换和请求组装。FF 执行支持的通用流程，包括在适用资源与副作用契约下的 HTTP→HTTP 或 PLC→PLC 点值交换。订单、配方、质量判定及其他 PW 业务状态经所属 Service 和 API 处理。
 
-BE-009 与 BE-010 记录早期提供方契约和隔离 QA。当前事实接口为 v2。目标链路的采用与联合验证由各自计划跟踪。 [PLC 事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md) · [AW PLAN](automation-world/PLAN.zh-CN.md)
+BE-009 与 BE-010 记录早期提供方契约和隔离 QA。事实接口默认 v2，确认目标就绪与来源登记后可显式选 v3。DAA 上报和 SMA GET→POST 分别验证。目标链路的采用与联合验证由各自计划跟踪。 [PLC 事实 v2](contracts/published/http-api/plc-facts-v2/README.zh-CN.md) · [AW PLAN](automation-world/PLAN.zh-CN.md)
 
 ## 4. DAA、SMA、CA 与 CU
 
-第 4 至 8 节沿用 ARCH-AW-006/007 提案中的 CA 术语，其中涉及实施状态的描述对应 2026-11-05 的能力基线。当前架构的流程编写与工程测试归 FFS，现场执行归 FF，见第 2.1 节。后续交付进度见 [AW PLAN](automation-world/PLAN.zh-CN.md)。
+**历史范围。** 第 4 至 9 节沿用 2026-11-05 的旧 CA 提案，其中上传未接通、仅预览及执行关闭均限当时快照。后续 DAA、SMA 分项验证见开头，FFS 编辑与 FF 执行见第 2.1 节。[AW PLAN](automation-world/PLAN.zh-CN.md)
 
 **DAA、SMA、CA 保留为三个应用。** DAA 承担大量持续 PLC 采集、解码/质量、样本身份、本地缓冲/历史与未来确认补传；当前 SQLite 采集基线尚未接入新上传链。SMA 沿已过滤 TSS 基线收敛为专用应用，以表格/批量管理和首页工作台承载大量同构 HTTP 读取→字段映射→HTTP 投递；SMA 独立存在，不作为 CA 场景。
 

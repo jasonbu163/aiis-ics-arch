@@ -1,5 +1,6 @@
 // 设备与监控 API 的身份、参数及统一错误边界。
 using System.Text.Json;
+using AIIS.Backend.Common.Errors;
 using System.Text.Json.Nodes;
 using AIIS.Backend.Common.Auth;
 using AIIS.Backend.Infrastructure.Auth;
@@ -71,26 +72,38 @@ internal sealed record ObservationInput(int Op,string Role,Dictionary<string,str
         JsonObject body=[];
         if(request.Method is "PATCH" or "POST")
         {
-            if(op==147)
+            if(op!=147)
+            {
+                JsonElement parsed;
+                try { parsed=await ApiInput.Json(request.HttpContext); }
+                catch(ApiJsonException) when(op is 85 or 90){throw new ObservationError();}
+                if(parsed.ValueKind!=JsonValueKind.Object)
+                {
+                    if(op is 85 or 90)throw new ObservationError();
+                    new FoundationInput(parsed).Read();
+                }
+                body=JsonNode.Parse(parsed.GetRawText())!.AsObject();
+            }
+            else
             {
                 var parts=(request.ContentType??"").Split(';').Select(x=>x.Trim().ToLowerInvariant()).ToArray();
                 if(parts[0]!="application/json"||parts.Skip(1).Select(x=>x.Split('=',2)).Any(x=>x[0].Trim()=="charset"&&(x.Length!=2||x[1].Trim().Trim('"')!="utf-8"))||
                     request.Headers.TryGetValue("Content-Encoding",out var encoding)&&encoding.ToString().Trim().ToLowerInvariant()!="identity")
                     throw new ObservationError("media_type",415);
-            }
-            try
-            {
-                using MemoryStream buffer=new();
-                var chunk=new byte[8192];
-                int n;
-                while((n=await request.Body.ReadAsync(chunk,ct))!=0)
+                try
                 {
-                    if(op==147&&buffer.Length+n>65536)throw new ObservationError("payload_too_large",413);
-                    buffer.Write(chunk,0,n);
+                    using MemoryStream buffer=new();
+                    var chunk=new byte[8192];
+                    int n;
+                    while((n=await request.Body.ReadAsync(chunk,ct))!=0)
+                    {
+                        if(buffer.Length+n>65536)throw new ObservationError("payload_too_large",413);
+                        buffer.Write(chunk,0,n);
+                    }
+                    body=JsonNode.Parse(buffer.ToArray(),documentOptions:new JsonDocumentOptions{AllowDuplicateProperties=false}) as JsonObject??throw new ObservationError();
                 }
-                body=JsonNode.Parse(buffer.ToArray(),documentOptions:new JsonDocumentOptions{AllowDuplicateProperties=op!=147}) as JsonObject??throw new ObservationError();
+                catch(JsonException){throw new ObservationError();}
             }
-            catch(JsonException){throw new ObservationError();}
         }
         if(op<144)Validate(request,op,args,body);
         return new(op,role,args,body,request.Headers.AcceptLanguage.ToString().StartsWith("en",StringComparison.OrdinalIgnoreCase));
@@ -172,8 +185,8 @@ internal sealed record ObservationInput(int Op,string Role,Dictionary<string,str
             var schema=p["schema"]!;
             if(schema["type"]?.ToString()=="integer")
             {
-                if(!long.TryParse(raw,out long n))Error(loc,"int_parsing","Input should be a valid integer, unable to parse string as an integer",raw);
-                else Check(schema,n,loc);
+                if(!ApiInput.Integer(raw,out long n))Error(loc,"int_parsing","Input should be a valid integer, unable to parse string as an integer",raw);
+                else { args[key]=n.ToString(System.Globalization.CultureInfo.InvariantCulture); Check(schema,n,loc); }
             }
             else if(schema["type"]?.ToString()=="boolean")
             {

@@ -18,7 +18,8 @@ pyproject.toml, uv.lock, .python-version, config/loopback.yaml, locales/, tests/
 以下命令使用当前仓库路径；独立副本先改为副本的真实绝对工程路径。准备阶段终端 A 始终位于工程根。缺工具属于前置条件失败，不自动安装解释器、target 或系统工具链。
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-python
+# 从本仓库根目录开始。
+cd automation-world/field-flow-python
 FF_PROJECT=$(pwd -P)
 FF_LESSON=$(mktemp -d /private/tmp/ff-002-r1-python-XXXXXX)
 printf "%s\n" "$FF_PROJECT" "$FF_LESSON"

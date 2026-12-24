@@ -35,7 +35,8 @@ Explicit imports/dispatch: src/field_flow/config.py and runtime.py; app initiali
 The interactive commands below target the macOS arm64 / zsh environment validated here; for an independent copy, replace the project path with its actual absolute path.
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-python
+# Start at the root of this repository.
+cd automation-world/field-flow-python
 FF_PROJECT=$(pwd -P)
 FF_RUN_ROOT=$(mktemp -d /private/tmp/ff-005-r1-manual-python-XXXXXX)
 printf '%s\n' "$FF_PROJECT" "$FF_RUN_ROOT"

@@ -1,14 +1,20 @@
 # AIIS ICS Architecture Roadmap
 
-## Changes since the snapshot · 2026-12-22
+<a id="changes-since-the-snapshot--2026-12-22"></a>
+
+## Changes since the snapshot · 2026-12-24
 
 Python serves Plan and Performance, registered observations, energy and quality results. The API index records 238 Python operations at `02791c4` and 240 with the v3 probe and upload. Use v2 by default (512 points) or explicitly select v3 (1024 points) after checking target readiness and registration. Owner acceptance covers structured quality results and manual entry with legacy inspection retirement (ARCH-QUALITY-001/002), dynamic pricing, task usage and group-first meter ingestion on the original path (ARCH-ENERGY-001–010). Subsequent accepted work covers external pricing APIs, same-energy multi-meter charts, frontend regression tests and field help with a user guide (ARCH-ENERGY-011–014).
 
-BE-007 r2 is an approved C# design. BE-008 r1 passed QA2. BE-011 r3 native configuration and BE-019 r1 Swagger UI were accepted. BE-017 Windows remains a draft. FE-016 r1 was accepted. TS 5191 and JS 5190 still default to Python 8000. JS + C# is the target pairing. No switch has occurred. BE-020 r2 native configuration, the BE-022 r2 inventory and BE-023 r2 isolated database-free authentication integration were accepted. BE-021 r2 Docker remains a draft. Only A+B of BE-024 r1 were accepted. C is paused. Only A+B of BE-025 r1 are approved and underway with two isolated test databases. These tests do not establish actual dev access, writes or full compatibility. [PW progress](platform-world/PLAN.md)
+**PW development.** TS 5191 and JS 5190 default to Python 8000. BE-020 r5 accepted the earlier read-only native setup. BE-025 r8 acceptance covers local version switching and API connectivity from JS 5190 through C# 18108 to dev MySQL 3307. Normal use permits reads and writes under existing permissions. The check performed no dev writes or persistence verification. BE-028 r6 QA2 failed on PW145 and PW146 and remains paused. Full parity and production cutover remain unverified. [PW progress](platform-world/PLAN.md)
 
-ARCH-PLC-003 r1 acceptance covers A/B import recognition only. QA1 and QA3 failures and the full QA4 block remain on record. ARCH-PLC-004 r1 C0 was accepted. Independent QA passed r2 C1–C3, with Owner acceptance and live migration pending. D is excluded. FFS edits flows. Field Flow runtimes execute independently. Legacy CA direct database access is a compatibility reference only. The FF-007 export, Rust S7 execution and reimport test remains a draft. Controlled Mac reporting to dev and SMA same-task Plan writeback in dedicated dev do not establish native Windows operation, endurance or production device readiness. [AW](automation-world/PLAN.md)
+ARCH-PLC-003 r1 acceptance covers A/B import recognition only. QA1 and QA3 failures and the full QA4 block remain on record. ARCH-PLC-004 r1 C0 was accepted. Independent QA passed r2 C1–C3, with Owner acceptance and live migration pending. D is excluded.
 
-ARCH-PW-003 r2 passed static QA for AC01 only. Mount external settings read-only. In the current image, four loaders resolve the parent of `/app` to `/` and may reject every absolute path. Keep task, observation and PLC profile files and consumer credentials unset and those features off. ARCH-REL-002 r1 passed design QA only. CI execution, artifact publication and target deployment require separate evidence.
+**AW.** FFS edits workflows and FF executes them. Legacy CA direct database access remains a compatibility reference. FF-006 r1 passed QA2 for Rust workflow JSON support and awaits Owner acceptance. FF-007 remains a draft covering FFS export, Rust S7 execution and reimport. DAA-010 r8 acceptance covers controlled Mac reporting to dev and SMA-012 r1 covers isolated macOS loopback autostart. In dedicated dev, [SMA-001 r3](automation-world/semantic-mapping-agent/plans/SMA-001-cu-integration-and-scope-cleanup/checklist.md#owner-acceptance-r3) used GET to fetch data and POST to upsert Performance. The backend synchronized the matching Plan via `planSync`. Separate manual checks traced selected samples from DS through DAA and SMA to backend readback in dedicated dev. Endurance, native Windows, real devices and field operation remain unverified. [AW progress](automation-world/PLAN.md)
+
+**[Deployment](platform-world/deployment/README.md).** BE-017 r2 A accepted cross-publishing and package checks for Windows x64. BE-021 r3 A+B accepted an isolated Linux ARM64 container exercise. PW-003 r2 acceptance covers AC01 documentation, templates and static checks only. Mac exercises covered Python + TS source deployment (PW-005 r3 A+B) and unified operations for Python + TS and Python + JS (PW-006 r2 A+B). PW-006 r3 C remains blocked for both C# combinations pending portable PowerShell, the application and Python maintenance images and matching manifests. Windows hosts and field deployment need separate tests. Check absolute-path handling per loader on older images. Python + TS source deployments use validated read-only Linux mounts.
+
+**[Delivery](docs/multiplatform-build-and-delivery.md).** REL-002 accepted the design and REL-003 accepted only A, the local manually triggered SMA workflow. As of 2026-12-24, REL-006 r1 A authorizes only local implementation and offline checks for unified PW/AW packaging and tag-triggered draft Releases. Hosted automation is inactive. Hosted runs, public release and target deployment each require separate approval and evidence.
 
 Chinese version: [ROADMAP.zh-CN.md](ROADMAP.zh-CN.md)
 
@@ -42,7 +48,7 @@ The future direction replaces r1's interchangeable-backend/default-stack roadmap
 
 | World | Owns | Current transition and target |
 | --- | --- | --- |
-| PW | Business models, users and permissions, business rules, transactions and business APIs | Verify TS + Python first, then reproduce independently in JS + C#. Python Alembic maintains shared MySQL tables mapped by EF Core. |
+| PW | Business models, users and permissions, business rules, transactions and business APIs | Verify TS + Python first, then reproduce independently in JS + C#. Both backends share MySQL tables in each environment. Only approved Python Alembic migrations change the schema. EF Core maps existing tables. Submit each transaction through one backend only. |
 | AW | Acquisition, field facts, semantic mapping and controlled field execution, with archiving as needed | DAA and SMA use local SQLite configuration. AW owns Field Flow Studio and runtime source. The AW facts API is currently implemented in PW's FastAPI backend. AWB/Axum and AWC are planned. |
 | AIW | Model integration, retrieval, analysis, reasoning and recommendations | Development is pending. Python is the planned language, with FastAPI for an HTTP service when needed. PW validates and authorizes the use of AIW outputs. |
 
@@ -59,8 +65,8 @@ Solid lines show relationships in source. Dotted lines and their labels distingu
 ```mermaid
 flowchart TB
     subgraph PW["Human world · PW / Platform World"]
-        WEB["Vue · TS 5191 / JS 5190"] --> BIZ["Business API / Service · FastAPI 8000<br/>Rules / transactions / business state / authorization"] --> BDB[("PW business database")]
-        WEB -. "JS target only, requires approval" .-> CS["C# · EF Core"] -. "same tables upon approval" .-> BDB
+        WEB["Vue · TS 5191 / JS 5190"] -->|Default| BIZ["Business API / Service · FastAPI 8000<br/>Rules / transactions / business state / authorization"] --> BDB[("Shared MySQL tables · Python Alembic")]
+        WEB -. "JS local API verified" .-> CS["C# 18108 · EF Core"] -->|Maps existing tables| BDB
         FACT["AW field facts API · Served by PW FastAPI"]
         PWFF["PW FF instance · Optional"] -. "Platform workflows" .-> BIZ
     end
@@ -103,8 +109,8 @@ flowchart TB
     classDef developing fill:#fff4df,stroke:#ba862e,color:#624617;
     classDef planned fill:#f5f0fa,stroke:#9875b4,color:#52376a,stroke-dasharray:5 4;
     class WEB,BIZ,BDB,FACT,CU existing;
-    class DAA,SMA,FFS,FFSRC,FF developing;
-    class AI,AIFF,PWFF,MGMT,CPP,CS planned;
+    class DAA,SMA,FFS,FFSRC,FF,CS developing;
+    class AI,AIFF,PWFF,MGMT,CPP planned;
 ```
 
 ### 2.2 Capability snapshot (2026-11-05)
@@ -164,11 +170,11 @@ Later as needed: central publication -> Agent download/validation/activation/sta
 
 Business APIs accept semantic device and business identities, measurements, timestamps and events. PLC DB numbers, offsets, bits and raw point names can be kept as provenance for tracing. SMA owns HTTP field conversion and request assembly. FF handles supported general flows, including direct HTTP-to-HTTP or PLC-to-PLC point exchange within the applicable resource and side-effect contracts. Orders, recipes, quality decisions and other PW-owned business state go through the owning Service and API.
 
-BE-009 and BE-010 record early provider contracts and isolated QA. The current facts interface is v2. See the owning plans for adoption and joint verification of the target paths. [PLC facts v2](contracts/published/http-api/plc-facts-v2/README.md) · [AW PLAN](automation-world/PLAN.md)
+BE-009 and BE-010 record early provider contracts and isolated QA. Facts default to v2. Select v3 explicitly after readiness and registration checks. DAA reporting and SMA GET-to-POST used separate tests. See the owning plans for adoption and joint verification of the target paths. [PLC facts v2](contracts/published/http-api/plc-facts-v2/README.md) · [AW PLAN](automation-world/PLAN.md)
 
 ## 4. DAA, SMA, CA and CU
 
-The detailed design in §§4–8 uses CA terminology from the ARCH-AW-006/007 proposals and describes the 2026-11-05 capability baseline where it refers to implementation status. Section 2.1 shows the current architecture, with flow authoring and engineering tests in FFS and field execution in FF. Later delivery status is tracked in the [AW PLAN](automation-world/PLAN.md).
+**Historical scope.** In §§4–9, CA proposals and statements about disconnected uploads, preview-only mapping and disabled execution describe the 2026-11-05 baseline. See the opening update for later DAA and SMA tests and §2.1 for FFS editing and FF execution. [AW PLAN](automation-world/PLAN.md)
 
 **DAA, SMA and CA remain three applications.** DAA handles bulk continuous PLC acquisition, decoding/quality, sample identity, local buffering/history and future acknowledged replay. Its current SQLite acquisition baseline does not include the new upload chain. SMA evolves from the filtered TSS baseline into a focused application for many similar HTTP-read → field-map → HTTP-deliver configurations, with table/batch management and a home workbench. SMA remains independent rather than a CA scenario.
 

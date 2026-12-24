@@ -10,6 +10,7 @@ source topology or important entrypoints change.
 - `platform-world/frontend-javascript/` — JavaScript Core web shell, route/locale discovery and system UI.
 - `automation-world/field-flow-studio/` — Tauri workflow editor, versioning, selected-node tests and JSON exchange, with legacy CA compatibility entries.
 - `automation-world/field-flow-{rust,python,csharp}/` — independent runtime projects. [C++](automation-world/field-flow-cpp/README.md) is planned.
+- [Windows PowerShell operations](platform-world/deployment/windows/pw.ps1) — Python or [C# adapter](platform-world/deployment/windows/csharp.mjs) with TS/JS for install, start, stop, update and backup.
 - [PW deployment](platform-world/deployment/README.md) — host-source development, database-only and Python + JavaScript deployments.
 - [Python + TypeScript](platform-world/deployment/README.md#python-and-typescript) — [shared development database](platform-world/deployment/python-typescript/docker-compose.dev.yml), [production dist](platform-world/deployment/python-typescript/docker-compose.prod.yml) and [standalone site](platform-world/deployment/standalone/python-typescript/compose.yml).
 - [PW TypeScript frontend](platform-world/frontend-typescript/CODE_INDEX.md) — Vue application, typed registry, module APIs and standalone build.

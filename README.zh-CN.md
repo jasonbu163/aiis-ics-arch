@@ -1,5 +1,9 @@
 # AIIS ICS Architecture
 
+[未发布变化](CHANGELOG.zh-CN.md) · [PW 部署组合](platform-world/deployment/README.zh-CN.md#部署组合) · [多平台交付设计与 SMA 试点](docs/multiplatform-build-and-delivery.zh-CN.md)
+
+[Windows 单机运维入口 · Python + TS / JS](platform-world/deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
+
 Python 提供计划、实绩、登记观测、能耗与质量结果接口。Python 在 `02791c4` 的基线为 238 项操作，计入 v3 探测和上报后为 240 项。默认 v2（512 点），确认目标就绪与来源登记后可显式选择 v3（1024 点）。 [PW API](contracts/pw-api-index.zh-CN.md) · [DAA](docs/acquisition-data-guide.zh-CN.md)
 
 English version: [README.md](README.md)
@@ -33,7 +37,7 @@ AIIS ICS Architecture 是可复用工业信息系统架构的公开源码基线�
 └── plans/
 ```
 
-- [Platform World（PW）](platform-world/README.zh-CN.md) 的新功能先在 [TypeScript 前端](platform-world/frontend-typescript/README.zh-CN.md) 与 Python 验证，再由 JS + C# 独立复现，同环境共用 MySQL 业务表。TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未切换。
+- [Platform World（PW）](platform-world/README.zh-CN.md) 的新功能先在 [TypeScript 前端](platform-world/frontend-typescript/README.zh-CN.md) 与 Python 验证，再由 JS + C# 独立复现，同环境共用 MySQL 业务表。常规 TS 5191 和 JS 5190 开发入口默认指向 Python 8000。BE-020 r5 单独验收了本机 JS 5190 连接 C# 18108 的原生只读配置，未改变通用默认值。
 - [Automation World（AW）](automation-world/README.zh-CN.md)维护采集、映射、设备模拟器、共享 UI 与库、Field Flow Studio 和各运行时。Rust、Python、C# 有源码工程，C++ 只有规划文档。
 - [AI World（AIW）](ai-world/README.zh-CN.md)目前只有规划文档，Python 分析与流程方向见其 [PLAN](ai-world/PLAN.zh-CN.md)。
 
@@ -88,7 +92,7 @@ Python + TS 参见[本地开发 5191 / 8000](platform-world/deployment/README.zh
 
 Python + TS 按环境选择[源码生产部署](platform-world/deployment/python-typescript/README.zh-CN.md#生产部署)、[独立交付](platform-world/deployment/standalone/python-typescript/README.zh-CN.md)和[运行排障](platform-world/docs/python-typescript-operations.zh-CN.md)。Python + JS 保留[单机部署](platform-world/deployment/README.zh-CN.md#单机部署)入口。具体版本须在目标主机核验。
 
-[C#](platform-world/backend-csharp/README.zh-CN.md) C# 全模块隔离候选覆盖 54 组、240 项公开操作，其中 51 项 Integration。正式入口仅用 SharedDev。需要补表时 C# 拒绝执行 DDL。尚未终验，未切换前端、真实库或现场设备。
+[C# 后端](platform-world/backend-csharp/README.zh-CN.md)区分共享开发、本机原生只读和包外配置入口，缺表时不执行 DDL。隔离候选登记了 54 组、240 项公开操作，其中 51 项 Integration。BE-028 r6 QA2 发现 PW145、PW146 缺参和配置缺失时错误返回顺序不同，全量一致性未通过。
 
 ## Automation World
 

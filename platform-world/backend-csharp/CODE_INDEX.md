@@ -4,11 +4,29 @@ See the [README](README.md) for runtime contracts and the [development record](.
 
 ## Program.cs
 
-- [Program.cs](Program.cs) — 薄入口：配置/日志/静态模块/唯一 scoped Context；启动不连接或改变数据库。
+- [Program.cs](Program.cs) — 薄入口：配置/日志/静态模块/唯一 scoped Context；本机与包外配置入口按各自目标执行只读预检。
 
 - [Properties/launchSettings.json](Properties/launchSettings.json) — 默认 Development HTTP profile。
 
+## LocalBusinessDevelopment
+
+- [LocalBusinessStartup.cs](Configuration/LocalBusinessStartup.cs) — 本机源码选择、专属配置来源和启动模式。
+- [LocalPrivateFile.cs](Configuration/LocalPrivateFile.cs) — macOS arm64 文件身份、权限和链接检查。
+- [LocalBusinessInput.cs](Configuration/LocalBusinessInput.cs) — 非秘密配置与角色动作过滤。
+- [LocalObservationCatalog.cs](Configuration/LocalObservationCatalog.cs) — 观测目录验证和投影。
+- [LocalBusinessStartupTests.cs](tests/AIIS.Backend.Tests/Configuration/LocalBusinessStartupTests.cs) 与 [LocalBusinessInputTests.cs](tests/AIIS.Backend.Tests/Configuration/LocalBusinessInputTests.cs) — 合成配置与拒绝路径。
+
+- [scripts/local_business.py](scripts/local_business.py) — 本机正式 JS 与 Release API 联合启动及回环代理核验。
+- [scripts/local_preflight.py](scripts/local_preflight.py) — 专用 HOME、权限、目录投影与只读预检。
+- [Configuration/LocalQuerySettings.cs](Configuration/LocalQuerySettings.cs) — 校验管道输入、权限和目标元数据。
+- [read-columns.txt](read-columns.txt) — 预检所需表列。
+- [Common/Errors/LocalBusinessBoundary.cs](Common/Errors/LocalBusinessBoundary.cs) — 区分查询和日常模式的精确路由授权边界。
+- [LocalBusinessTests.cs](tests/AIIS.Backend.Tests/Configuration/LocalBusinessTests.cs) — 目标与授权边界合成测试。
+
 ## Configuration
+
+- [RuntimeStartup.cs](Configuration/RuntimeStartup.cs) 与 [RuntimeStartupTests.cs](tests/AIIS.Backend.Tests/Configuration/RuntimeStartupTests.cs) — 包外配置、权限、目标及就绪检查。
+- [ContainerStartup.cs](Configuration/ContainerStartup.cs) 与 [ContainerStartupTests.cs](tests/AIIS.Backend.Tests/Configuration/ContainerStartupTests.cs) — 模式、私有文件、监听边界及镜像健康探测。
 
 - [Configuration/ConfigurationSources.cs](Configuration/ConfigurationSources.cs) — 原生来源识别、环境与回环地址校验。
 - [Configuration/StartupConfiguration.cs](Configuration/StartupConfiguration.cs) — 定位已知配置错误，不回显原值。
@@ -63,12 +81,14 @@ See the [README](README.md) for runtime contracts and the [development record](.
 - [tests/AIIS.Backend.AuthHost/Program.cs](tests/AIIS.Backend.AuthHost/Program.cs) — 回环测试入口。
 - [tests/AIIS.Backend.AuthHost/MemoryStores.cs](tests/AIIS.Backend.AuthHost/MemoryStores.cs) — 合成用户和内存撤销记录。
 - [tests/AIIS.Backend.Tests/Auth/SessionTests.cs](tests/AIIS.Backend.Tests/Auth/SessionTests.cs) — 时钟、用户变化与角色规则回归。
+- [tests/AIIS.Backend.Tests/Auth/RequestValidationTests.cs](tests/AIIS.Backend.Tests/Auth/RequestValidationTests.cs) — 认证输入、错误顺序与敏感值保护。
 - [tests/scripts/auth-check.mjs](tests/scripts/auth-check.mjs) — 独立 HTTP、正式入口与浏览器验证。
 
 ## Shared authentication checks
 
 - [Configuration/UserStartup.cs](Configuration/UserStartup.cs) — 用户开关、旧配置拒绝和共享认证启动检查。
 - [Common/Errors/AuthenticationBoundary.cs](Common/Errors/AuthenticationBoundary.cs) — 认证故障脱敏和请求事件。
+- [Common/Errors/ApiInput.cs](Common/Errors/ApiInput.cs) — 共用整数词法、JSON 字符位置和脱敏错误。
 - [tests/AIIS.Backend.Tests/Auth/PersistentTests.cs](tests/AIIS.Backend.Tests/Auth/PersistentTests.cs) — 验证缺失共享存储时拒绝回落，进程存活不代表登录可用。
 
 ## SharedDev
@@ -190,6 +210,7 @@ See the [README](README.md) for runtime contracts and the [development record](.
 - [tests/AIIS.Backend.Tests/Acquisition/FactTests.cs](tests/AIIS.Backend.Tests/Acquisition/FactTests.cs) — 固定采集边界、租约及投递身份的跨实现样本，无库运行。
 - [tests/AIIS.Backend.Tests/Contracts/FullApiModuleTests.cs](tests/AIIS.Backend.Tests/Contracts/FullApiModuleTests.cs) — 模块、权限和目标三者一致，旧隔离入口不能装配全量业务。
 - [tests/AIIS.Backend.Tests/Foundation/FoundationTests.cs](tests/AIIS.Backend.Tests/Foundation/FoundationTests.cs) — 无库回归：用户管理、改密边界与公开/隐藏路由清单。
+- [tests/AIIS.Backend.Tests/Foundation/RepairFoundationValidationTests.cs](tests/AIIS.Backend.Tests/Foundation/RepairFoundationValidationTests.cs) — 分页联合边界、日期、门控与请求校验回归。
 - [tests/AIIS.Backend.Tests/Maintenance/RecordTests.cs](tests/AIIS.Backend.Tests/Maintenance/RecordTests.cs) — 只验证维保合同与纯规则，实际表及锁由隔离联调覆盖。
 - [tests/AIIS.Backend.Tests/Quality/QualityTests.cs](tests/AIIS.Backend.Tests/Quality/QualityTests.cs) — 质量合同的无库边界与统计回归。
 - [tests/AIIS.Backend.Tests/Scheduling/SchedulingTests.cs](tests/AIIS.Backend.Tests/Scheduling/SchedulingTests.cs) — 纯合同对照。重放样本由冻结 Python 服务使用无库输入计算。
@@ -219,7 +240,7 @@ See the [README](README.md) for runtime contracts and the [development record](.
 - [app/Observation/Endpoints.cs](app/Observation/Endpoints.cs) — 设备与监控 API 的身份、参数及统一错误边界。
 - [app/Observation/Ingest.cs](app/Observation/Ingest.cs) — 登记写入按来源串行，回执、快照与槽位首次使用在同一事务提交。
 - [app/Observation/ModuleManifest.cs](app/Observation/ModuleManifest.cs) — 公开契约按方法、路径和分组显式装配，受保护端点由共享认证复核身份。
-- [app/Observation/Profile.cs](app/Observation/Profile.cs) — 仅显式私有文件提供设备、表计和读取范围。目标核验按库名与实例，不绑定迁移版本。
+- [app/Observation/Profile.cs](app/Observation/Profile.cs) — 私有文件或本机受限投影提供设备、表计和读取范围。目标核验按库名与实例，不绑定迁移版本。
 - [app/Observation/Read.cs](app/Observation/Read.cs) — 设备授权先于样本筛选。管理员可回看已删除来源，普通读取只显示有效登记。
 - [app/Observation/Service.cs](app/Observation/Service.cs) — 按请求共享已核验连接。参数化数据，标识符限模块内部映射。
 - [app/Observation/Sources.cs](app/Observation/Sources.cs) — 登记身份只取来源键，逻辑删除保留历史与回执。
@@ -229,9 +250,16 @@ See the [README](README.md) for runtime contracts and the [development record](.
 - [app/User/Contract.json](app/User/Contract.json) — 本模块请求、响应和错误的本地 OpenAPI 合同。
 - [tests/AIIS.Backend.Tests/ControlAgent/ScopeTests.cs](tests/AIIS.Backend.Tests/ControlAgent/ScopeTests.cs) — 自测授权目录不包含实际设备动作。
 - [tests/AIIS.Backend.Tests/Energy/EnergyTests.cs](tests/AIIS.Backend.Tests/Energy/EnergyTests.cs) — 能源纯规则及请求绑定，真实交叉读写由专属共库脚本完成。
+- [tests/AIIS.Backend.Tests/Energy/ParityInputRegressionTests.cs](tests/AIIS.Backend.Tests/Energy/ParityInputRegressionTests.cs) — 能源、采集及生产模块输入校验回归。
 - [tests/AIIS.Backend.Tests/Observation/ObservationTests.cs](tests/AIIS.Backend.Tests/Observation/ObservationTests.cs) — 对照跨端规范化、事件身份和严格时间边界。
 - [tests/AIIS.Backend.Tests/SchemaMaintenance/SchemaTests.cs](tests/AIIS.Backend.Tests/SchemaMaintenance/SchemaTests.cs) — 内存模拟最终维护边界。无数据库连接，不执行任何结构操作。
 
 - [tests/scripts/be028-openapi.cjs](tests/scripts/be028-openapi.cjs) — 核对隔离发布进程、并发读取两条文档入口并验证取消后的可用性。
 - [DictionaryInput.cs](app/System/DictionaryInput.cs) — 字典及字典项的长度、空值与整数入参校验。
 - [DictionaryAndSpcTests.cs](tests/AIIS.Backend.Tests/Foundation/DictionaryAndSpcTests.cs) — 字典输入边界、SPC 日期比较和脱敏错误回归。
+
+## Windows x64
+
+- [WindowsWebHost.cs](Configuration/WindowsWebHost.cs) — Windows 目录包识别、同源资源和 HTML 导航。
+- [WindowsWebHostTests.cs](tests/AIIS.Backend.Tests/Configuration/WindowsWebHostTests.cs) — 合成宿主分流与配置拒绝测试。
+- [package-windows.ps1](scripts/package-windows.ps1) — 使用 [win-x64 锁](packages.win-x64.lock) 构建、打包并核验解压清单。

@@ -4,7 +4,7 @@ ARCH-PLC-003 r1 acceptance covers A/B import recognition only. QA1 and QA3 failu
 
 Chinese version: [PLAN.zh-CN.md](PLAN.zh-CN.md)
 
-PW verifies new features in TS + Python before independent reproduction in JS + C#. Python Alembic owns the shared schema in each environment. TS 5191 and JS 5190 still default to Python 8000. JS + C# is the target pairing. No switch has occurred.
+PW verifies new features in TS + Python before independent reproduction in JS + C#. Python Alembic owns the shared schema in each environment. The standard TS (5191) and JS (5190) development entries default to Python on 8000. BE-020 r5 separately verified an accepted local read-only setup connecting JS on 5190 to native C# on 18108. The defaults remain unchanged.
 
 ## Current source baseline
 

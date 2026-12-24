@@ -1,4 +1,6 @@
 // 字典项按 sort 读取，按类型读取时只返回父项业务字段。
+using System.Numerics;
+using System.Text.Json;
 using MySql.Data.MySqlClient;
 using AIIS.Backend.app.User.Management;
 using AIIS.Backend.Infrastructure.Persistence;
@@ -9,7 +11,7 @@ internal sealed class DictionaryData(SharedContext db)
     private const string Parents = "SELECT id,dict_type dictType,dict_name dictName,description,status,created_at createdAt,updated_at updatedAt FROM sys_dicts";
     private const string Children = "SELECT id,dict_id dictId,label,value,sort,status,remark,created_at createdAt FROM sys_dict_items";
 
-    internal async Task<object> List(bool child, bool byType, string? type, long id, long page, long size, CancellationToken ct)
+    internal async Task<object> List(bool child, bool byType, string? type, long id, BigInteger page, BigInteger size, CancellationToken ct)
     {
         var store = new FoundationStore(db, ct);
         await using var tx = await store.Begin();
@@ -38,8 +40,10 @@ internal sealed class DictionaryData(SharedContext db)
             const string where = " WHERE (@p0 IS NULL OR dict_type=@p0)";
             var filter = string.IsNullOrEmpty(type) ? null : type;
             var total = await store.Scalar("SELECT COUNT(*) FROM sys_dicts" + where, filter);
-            var items = await store.Rows(Parents + where + " LIMIT @p1 OFFSET @p2", filter, size, (page - 1) * size);
-            data = new { items, total, page, pageSize = size };
+            var items = await ListWindow.Rows(store, Parents + where, size, (page - 1) * size, filter);
+            static JsonElement Wire(BigInteger number) =>
+                JsonSerializer.Deserialize<JsonElement>(number.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            data = new { items, total, page = Wire(page), pageSize = Wire(size) };
         }
         await tx.CommitAsync(ct);
         return new FoundationResult(data);

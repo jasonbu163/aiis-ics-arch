@@ -2,7 +2,7 @@
 
 [English](multiplatform-build-and-delivery.md) · [源码版本模型](../README.zh-CN.md#源码版本模型)
 
-**规划中。** 一个源码版本可以交付多个独立应用。先以 SMA 的三个桌面包演练。本文只定义选择、核对和拒绝规则，未访问 GitHub，未构建、安装、签名或部署。任何版本发布都不会自动更新现场。
+**[统一打包工作流](../.github/workflows/unified-packaging.yml)仅支持手动试跑。** 推送 Tag 不会触发打包或创建 Release。[SMA 独立试点](../automation-world/semantic-mapping-agent/BUILD.zh-CN.md)仅保留检查工具和说明。下文的 B1、B2 步骤用于回顾入口的准备过程，试跑从 B3 开始。
 
 ## 1. 先确定版本和交付范围
 
@@ -14,20 +14,18 @@
 
 沿用 `config-api` 的锁定依赖、并行矩阵与集中汇总思路。每次先冻结必选清单，每项指定应用、系统、架构、格式和验证要求。另列暂缓项与原因。不得在失败后把必选改为可选。
 
-## 2. 哪些结果可以进入草稿
+## 2. 首批固定八包
 
-先核验触发事件。手动 `workflow_dispatch` 只允许预选的源码、应用和目标，拒绝无效组合。正式入口只接受新 tag 的 push，核验精确三段数字版本、annotated 类型和获批 commit。构建作业只读源码，仅上传临时 Artifact，不持有发布或签名凭据。授权签名步骤独立执行。
+准备阶段的[模板](../.github/templates/unified-packaging.yml.in)在 workflows 目录外。手动入口只接受默认分支完整 SHA，不接受 tag。八个只读构建全成功才汇总，任一失败或缺件、重名、额外、跨批、错源、敏感内容或摘要不符均停止。
 
-| 纸面场景 | 处理结果 |
-| --- | --- |
-| 手动选择有效 tag | 仍为试包。只保留临时产物，无 Release 写权限。 |
-| 合规 tag 且三项必选全部通过 | 仅获授权的汇总作业可写 Release，只接收已核准的包。按 tag 串行核对后创建草稿，由 Human Owner 复核并手工公开。 |
-| 缺少 Linux 必选包 | 保留诊断，阻止整批发布。失败、重复、出现清单外包、混入其他来源或校验不符也同样停止。 |
-| 重跑发现同名包 | 先核对已有草稿，停止同名写入，禁止覆盖。已公开版本禁止替换。若修复需要改源码，另定新版本。 |
+- PW JS、TS 分别用自己的锁文件冻结安装、生产构建。各 ZIP 根含 index.html 和资源，API 为同源 /api/v1，关闭 mock 和演示账号。
+- PW C# + JS Windows x64 自包含外层 ZIP 保存 [BE-017](../platform-world/backend-csharp/scripts/package-windows.ps1) 原 ZIP、同名 .sha256、manifest.csv、runtime.example.json。内含双语说明。内嵌 JS 的来源及逐文件摘要汇总见 metadata.frontend 和 staticDigest，不默认等同独立 ZIP。
+- Python 与 C# 各一份 linux/amd64 生产镜像 docker save tar，无镜像推送。清单记录实际基础摘要、来源、镜像 ID、入口及 tar 摘要。
+- SMA 同源 CU 与依赖，Windows x64 NSIS EXE 内含离线 WebView2、macOS ARM64 DMG、Linux x64 DEB。未做发行签名或公证，可能有本机临时签名。版本映射只在独占检出中修改 Tauri、npm、Cargo 及本包锁项，实机显示另验。
 
 ## 3. 分批验证
 
-首批三个目标为 Windows x64 NSIS EXE、macOS ARM64 DMG 和 Linux x64 DEB。下表列出规划及本地依据。各目标分别记录编译、安装、运行、升级、分发审查、现场采用的证据，前一项成功不推断后一项。
+下表单列 AW 原生验证和 PW 复用边界。
 
 | 候选 | 当前依据与下一步原生验证 |
 | --- | --- |
@@ -35,72 +33,191 @@
 | 2 · DAA、FFS | 逐项评估首批三个目标。两者均启用 `rust-snap7-driver`，须验证驱动加载、模拟通信及 Snap7 再分发许可。DAA 依赖 [TIA 导入库](../automation-world/data-acquisition-agent/src-tauri/Cargo.toml)，[点表导出](../automation-world/data-acquisition-agent/src-tauri/src/services/catalog_export.rs)在非 Unix 返回不支持，须复核导入导出。FFS 升级须保持 [应用标识](../automation-world/field-flow-studio/src-tauri/tauri.conf.json) `com.aiis.ics.controlagent`，验证默认编辑器与旧兼容入口分离。 |
 | 3 · DS | 先测 macOS ARM64 动态库随包加载。[原生构建](../automation-world/device-simulator/runtime/build.rs)只接受该目标，且[打包关闭](../automation-world/device-simulator/src-tauri/tauri.conf.json)。Windows x64 和 Linux x64 均须先移植，当前不可交付。 |
 | 3 · Field Flow Rust | [独立运行时](../automation-world/field-flow-rust/BUILD.zh-CN.md)依赖 Unix IPC、文件锁和信号。macOS ARM64 与 Linux x64 候选用 tar.gz 保留执行权限，验证解压、子进程回收与锁释放。Windows x64 ZIP 需先移植，当前不可交付。排除测试夹具。 |
-| 后续 · PW | [Web 静态包](../platform-world/deployment/README.zh-CN.md#独立现场交付)将 `dist/` 内容交给 `wwwroot/`。核对公开构建输入、模块、页面范围和 API 兼容性后再复用，验证代理和刷新。Python 镜像或独立包、C# 各目标发布包分别设计并验证独立启动，均不捆入 AW。 |
+| 1 · PW | [部署组合](../platform-world/deployment/README.zh-CN.md#部署组合)将 JS 或 TS 的 `dist/` 内容交给 `wwwroot/`。按构建输入、模块、权限和 API 合同判断复用。Python 使用应用或维护镜像，C# 有 Linux 容器与 Windows x64 自包含 ZIP。各交付入口分别核验，托管验证待另批。 |
 
-四个桌面应用均引用 [CU 共享源码](../automation-world/console-ui/README.zh-CN.md)。构建时取同一 commit 的应用及全部共享依赖，使用各工程自己的锁文件。CU 工作台按需单发。Linux ARM64、AppImage、RPM、MSI 和具体国产系统待明确需求后另验。单个 Rust 服务的 musl 或静态 CRT 经验不能证明 Tauri 兼容。
+四个桌面应用均引用 [CU 共享源码](../automation-world/console-ui/README.zh-CN.md)。构建时取同一 commit 的应用及全部共享依赖，使用各工程自己的锁文件。本批排除 CU 单发、Python 原生包、其他架构和格式。Linux ARM64、AppImage、RPM、MSI 和具体国产系统待明确需求后另验。单个 Rust 服务的 musl 或静态 CRT 经验不能证明 Tauri 兼容。
 
 Windows 需在断网机器验证 WebView2 安装，macOS 需核验签名和公证，Linux 需核对目标 glibc 与 WebKitGTK。试点前重查工具版本、平台要求和许可。
 
-## 4. 三个包怎样核对
+## 4. 从试点到现场
 
-以下 `manifest.json` 和 `SHA256SUMS.txt` 是同一虚构批次。顶层字段适用于全部包。文件名、工具链、字节数及摘要均为示例，未验证、不可发布。正式交付在签名和最终封装完成后读取字节数、计算 SHA-256。两份文件仅列最终包，不对自身计算摘要。
-
-```json
-{
-  "example": true,
-  "app": "sma",
-  "tag": "v9.8.7",
-  "declared": "0.1.0",
-  "display": "9.8.7",
-  "installer": "9.8.7",
-  "commit": "1234567890123456789012345678901234567890",
-  "batch": "example-01",
-  "toolchain": "Node 22.19.0, pnpm 11.11.0, Rust 1.89.0, Tauri CLI 2.8.4",
-  "extraFeatures": [],
-  "signature": "unsigned",
-  "verification": "not-run",
-  "packages": [
-    {
-      "file": "aiis-sma-9.8.7-windows-x64.exe",
-      "os": "windows",
-      "arch": "x64",
-      "format": "NSIS EXE",
-      "compiler": "MSVC 19.4",
-      "bytes": 150000000,
-      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-    },
-    {
-      "file": "aiis-sma-9.8.7-macos-arm64.dmg",
-      "os": "macos",
-      "arch": "arm64",
-      "format": "DMG",
-      "compiler": "Apple Clang 17",
-      "bytes": 12500000,
-      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    },
-    {
-      "file": "aiis-sma-9.8.7-linux-x64.deb",
-      "os": "linux",
-      "arch": "x64",
-      "format": "DEB",
-      "compiler": "GCC 12",
-      "bytes": 9200000,
-      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
-    }
-  ]
-}
-```
-
-```text
-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  aiis-sma-9.8.7-windows-x64.exe
-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  aiis-sma-9.8.7-macos-arm64.dmg
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  aiis-sma-9.8.7-linux-x64.deb
-```
-
-按文件名一一匹配，核对获批 commit、批次、目标、字节数和两处摘要，再核验实际文件与签名。commit 错误或摘要不符时隔离并阻止发布。仅允许许可覆盖的依赖、必要声明、脱敏示例和说明随包交付。发现真实 `.env`、密钥、客户配置、点表、SQLite、队列或日志时拒绝整批，隔离并调查泄露风险。
-
-## 5. 从试点到现场
-
-1. **另批 SMA 手动试点。** 先确定最低 Windows 版本、Linux 基线、ARM64 需求和测试产物保留期。在隔离 profile 中只用模拟回环，禁用真实采集和上报。保留各目标离线安装、启动、重开、升级前后配置对比与卸载影响记录。应用打开时自动采集、随系统启动、无人登录服务须分别验证。
+1. **另批 SMA 托管试包和离线实机验证。** 先确定最低 Windows 版本、Linux 基线、ARM64 需求和测试产物保留期。在隔离 profile 中只用模拟回环，禁用真实采集和上报。保留各目标离线安装、启动、重开、升级前后配置对比与卸载影响记录。应用打开时自动采集、随系统启动、无人登录服务须分别验证。
 2. **另批正式发布。** 分别审议 tag 工作流、托管写权限、签名主体与证书、具体版本发布。复核必选清单、原生验证记录、分发许可、签名和摘要后再决定公开。
 3. **另批现场采用。** 安装目录与可写 profile 分离。升级前停写并确认进程退出，备份配置、数据库及队列，核对应用身份、profile 路径和数据兼容性。升级后复核历史与未发送记录，再按授权启用。禁止用空库替换历史。若旧程序不能读取新数据，停止直接降级，保留原件并另批恢复方案。
+
+## 5. Human Owner 操作顺序
+
+**当前只执行第 1 步与第 2 步的 B1。** 以下命令按 Bash、仓库根目录、独立干净检出编写。每段单独确认，任何报错、空值或预期不符立即停止。示例变量用原批准记录替换。
+
+1. A 离线复核。运行 `python3 -B .github/scripts/unified-packaging/test_offline.py -v` 应为 OK。`python3 -B .github/scripts/unified-packaging/release.py check-pins` 应拒绝未固定的依赖。
+2. **B1 只做准备。** 在仓库根目录运行下列预览。预期只有 workflow_dispatch、gate、八项 build 和 collect，contents 只读。七类 Action 固定完整 SHA。保留两处 UNPINNED_TRUSTED，预览不可启用。正式模板的 check-pins 仍应失败。历史已公开内容、新增差异、日志与制品分别审查。遇未排除的凭据、客户数据、许可问题或未知费用立即停，禁止试用凭据。
+
+```bash
+python3 -B .github/scripts/unified-packaging/release.py preview-manual
+```
+
+**B2 另批后由 Owner 执行。** 对照 B1 清单，在单独授权的干净候选检出从 H 逐笔提交三条忽略规则、精确 27 项、统一模板及四个脚本。末笔为 T。仅取核定的混合段，逐笔核对父级、文件摘要和提交身份。原工作树未跟踪的 SMA 试点保持原位，不复制到候选。排除手册、内部记录和其它改动。先人工审核 T 的五个工具文件，再填 T 的完整 40 位小写 SHA。使用 LF 检出。以下命令仅在 HEAD 为 T 且无旧入口时生成一个文件。
+
+```bash
+set -euo pipefail
+T='APPROVED_TOOL_COMMIT'
+TOOL=.github/scripts/unified-packaging/release.py
+test "$(git rev-parse HEAD)" = "$T"
+test ! -e .github/workflows
+preview=$(python3 -B "$TOOL" render-manual --trusted "$T")
+mkdir .github/workflows
+printf '%s\n' "$preview" > .github/workflows/unified-packaging.yml
+```
+
+人工核对唯一入口、固定引用和权限，仅提交该文件为 T 的唯一父级后继 P。填入批准的 P。在同一 Bash 会话执行下列检查，成功应无报错。确认拉取和推送地址均唯一且为目标公开仓库，远端 main 仍为 H，复核保护规则、批准范围和全部差异。任何漂移都停止。
+
+```bash
+P='APPROVED_WORKFLOW_COMMIT'
+H=fb5498572c03d76dfaa472e4ac24d1aa53d76b6e
+test "$(git rev-parse HEAD)" = "$P"
+git merge-base --is-ancestor "$H" "$P"
+python3 -B "$TOOL" check-manual --trusted "$T"
+git diff --stat "$H" "$P"
+git remote get-url --all origin
+git remote get-url --push --all origin
+test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$H"
+```
+
+Owner 逐笔确认后仅快进推 main 一次，预期远端为 P，无自动运行。
+
+```bash
+git -c push.followTags=false push origin "$P:refs/heads/main"
+test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$P"
+```
+
+**B3 另批。** 确认公开可读、标准托管 runner、零新增收费、分片和汇总各保留 1 天，日志沿用仓库策略。复核容量、依赖与远端 main=P 后，Owner 在 Actions → Unified packaging → Run workflow 选择 main，expected_sha 填 P。仅一次。确认 run ID、attempt、事件与检出 SHA，下载同批 delivery-SHA-runID-attempt 至空目录。 解开外层 Artifact 到 OUT，根目录恰好十件。矩阵失败会请求取消排队与运行中的分片，取消生效后不得新启上传。在途及已上传件仍可能可读，保留证据交 Owner 处置，不自动重试或拼批。
+
+在审核过的 P 干净检出根目录重新填写 P、run ID、attempt 和 OUT 绝对路径。脚本核对八包、Windows 内 ZIP、同名 .sha256、manifest.csv 和 runtime.example.json 四件，逐文件复算内包，核对样例及内嵌 JS。SMA 采用 P 中声明的版本，交叉核对三平台回执与实际运行步骤。
+
+```bash
+set -euo pipefail
+P='APPROVED_WORKFLOW_COMMIT'
+RUN_ID='APPROVED_RUN_ID'
+ATTEMPT='APPROVED_ATTEMPT'
+OUT='/absolute/empty-directory-after-download'
+[[ "$P" =~ ^[0-9a-f]{40}$ && "$RUN_ID" =~ ^[1-9][0-9]*$ && "$ATTEMPT" =~ ^[1-9][0-9]*$ ]]
+test "$(git rev-parse HEAD)" = "$P"
+test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$P"
+python3 -IB - "$P" "$RUN_ID" "$ATTEMPT" "$OUT" <<'PY'
+import json, sys
+from pathlib import Path
+sys.path.insert(0, str(Path('.github/scripts/unified-packaging').resolve()))
+from packages import APP, inspect
+from release import REPOSITORY, TARGETS, filename, inventory, require
+p, run, attempt, dest = sys.argv[1:]
+out = Path(dest)
+m = json.loads((out / 'manifest.json').read_bytes())
+require(m['repo'] == REPOSITORY and m['tag'] == '' and m['commit'] == p
+        and m['batch'] == '-'.join([p, run, attempt]), 'wrong source or attempt')
+hashes = inventory(m, out)
+rows = {r['file']: r for r in m['packages']}
+require(len(rows) == len(m['packages']) == 8, 'package count')
+v = json.loads(Path('automation-world/semantic-mapping-agent/package.json').read_bytes())['version']
+for key in TARGETS:
+    name = filename(m, key)
+    row = rows[name]
+    require(row['sha256'] == hashes[name] and row['bytes'] == (out / name).stat().st_size, 'package')
+    if key == 'windows':
+        facts = inspect(out / name, key, m)
+        require(facts['staticDigest'] == row['staticDigest'], 'inner JS')
+    if key in ('nsis', 'dmg', 'deb'):
+        meta = row['metadata']
+        require(row['target'] == TARGETS[key][1] and meta['identifier'] == APP and
+                meta['declared'] == meta['display'] == meta['installer'] == v, 'SMA version or target')
+        expected = {'nsis': 'NSIS extracted, SMA AMD64 ' + v, 'dmg': 'DMG mounted, SMA ' + v + ' arm64',
+                    'deb': 'DEB SMA ' + v + ' amd64'}[key]
+        suffix = meta['checks'][len(expected):]
+        require(meta['checks'].startswith(expected) and
+                ((key == 'dmg' and not suffix) or (key == 'deb' and suffix.startswith(' ')) or
+                 (key == 'nsis' and suffix.startswith((', offline ', '.0, offline ')))), 'SMA architecture')
+        print(name, meta['checks'])
+print('8 verified, Windows inner package verified')
+PY
+cd "$OUT"
+SHA="$P"
+```
+
+预期八包核验成功。在 Actions 对应 run 与 attempt 的三个原生检查步骤逐项核实成功结果与回执。NSIS 解出离线 WebView2 和 AMD64 主程序，ProductVersion 允许末尾 .0。DMG 只读挂载，核对 Info.plist 与 lipo 的 arm64。DEB 核对 dpkg-deb 的 Version、amd64 和主程序 ELF x86-64。缺少对应原生步骤证据即停，回执本身不证明原生安装。接着仅执行第 6 步的文件核对命令，期待八项 OK、tag 为空且无 Release。镜像加载另批，仅执行第 6 节第一段，然后停止。B3 跳过 3–5、7 和现场文件生成。
+
+3. C 另批且 B 通过后，审查候选工作流及受信任脚本、只读构建、写入权限、保护分支和 tag、禁止移动删除及未授权创建、变量修改权和审批记录。缺任一保证停在 B。启用经审核的正式模板。仅 Owner 在 Settings → Secrets and variables → Actions → Variables 登记 RELEASE_REPO（owner/repo）、RELEASE_TAG（vX.Y.Z）、RELEASE_COMMIT（完整 SHA）、RELEASE_LINE（如 release/1.x.x）、SMA_PREVIOUS（前版安装版本，去 v）。最后才设 RELEASE_ENABLED=true，缺失或关闭时跳过 tag 作业。每版另批。先核对 origin 指向获批仓库、候选属于 main、维护线已存在且仅能快进、远端无同名 tag。
+
+```bash
+set -euo pipefail
+SHA='APPROVED_FULL_SHA'
+TAG='APPROVED_TAG'
+LINE='APPROVED_LINE'
+git remote get-url origin
+[[ "$SHA" =~ ^[0-9a-f]{40}$ && "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+test "$LINE" = "release/${BASH_REMATCH[1]}.x.x"
+git fetch --no-tags origin main "$LINE"
+test "$(git rev-parse "$SHA^{commit}")" = "$SHA"
+git merge-base --is-ancestor "$SHA" origin/main
+git merge-base --is-ancestor "origin/$LINE" "$SHA"
+remote_tag=$(git ls-remote --tags origin "refs/tags/$TAG")
+test -z "$remote_tag"
+```
+
+4. 仅 Owner 按本版批准快进维护线。远端顶点须为批准 SHA。禁止强推、补发旧版本或重建 tag。
+
+```bash
+git -c push.followTags=false push origin "$SHA:refs/heads/$LINE"
+test "$(git ls-remote origin "refs/heads/$LINE" | cut -f1)" = "$SHA"
+```
+
+5. 核对变量后由 Owner 建 annotated tag，只推这一条。远端两行应分别对应 tag 对象和批准 SHA。禁止批量推送。
+
+```bash
+git tag -a "$TAG" "$SHA" -m "Approved $TAG"
+test "$(git cat-file -t "$TAG")" = tag
+test "$(git rev-parse "$TAG^{commit}")" = "$SHA"
+git -c push.followTags=false push origin "refs/tags/$TAG:refs/tags/$TAG"
+git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}"
+```
+
+6. Actions 查看本次 SHA、run ID、attempt 和八个矩阵结果。Releases 仅应出现一份绑定现存 tag 的 Draft。核对正文限制、签名状态和十件资产，下载全部资产到空目录并进入该目录。与批准记录比对下方输出，八项摘要均应 OK。
+
+```bash
+jq '{repo,tag,commit,batch,packages:[.packages[]|{file,target,bytes,sha256,metadata}]}' manifest.json
+test "$(find . -maxdepth 1 -type f | wc -l)" -eq 10
+jq -e '(.packages|length)==8 and ([.packages[].file]|unique|length)==8' manifest.json
+diff -u SHA256SUMS.txt <(jq -r '.packages[] | "\(.sha256)  \(.file)"' manifest.json)
+shasum -a 256 -c SHA256SUMS.txt
+```
+
+7. 确认结束后关闭开关。已有草稿或公开记录、上传中断、结果未知时停止，保留草稿与诊断，人工另批处置，禁止覆盖和自动重试。确认未创建草稿且原批准仍有效才可全量重跑，新 attempt 不混用旧件。改源码需新版本。D 逐版另批后仅由 Owner 手工公开。
+
+## 6. 另批后的隔离镜像核对
+
+仅另批后在空白隔离 Docker 环境、已验证的 OUT 内执行。B3 使用上面的 SHA="$P"，正式版另用批准的 SHA。必须核对两个不同的完整镜像 ID、平台和入口，不能拿 tar 摘要代替 ID。
+
+```bash
+jq -e --arg sha "$SHA" '.pwImages | .commit==$sha and .platform=="linux/amd64" and .csharp!=.maintenance' manifest.json
+for key in csharp maintenance; do
+  component=csharp
+  if [ "$key" = maintenance ]; then component=python; fi
+  docker load -i "$(jq -er --arg c "pw-$component" '.packages[]|select(.component==$c)|.file' manifest.json)"
+  id=$(jq -er --arg k "$key" '.pwImages[$k]' manifest.json)
+  test "$(docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' "$id")" = "$id linux/amd64"
+  docker image inspect "$id" | jq -e --arg k "$key" '.[0].Config |
+    if $k=="csharp" then .Entrypoint==["dotnet","AIIS.Backend.Api.dll","--aiis-container"]
+    else ((.Entrypoint // [])==[] and .Cmd==["python","main.py"] and .WorkingDir=="/app") end'
+done
+```
+
+**B3 到此停止。** 仅现场另批后把 SITE 设为既有私有 site 绝对路径，并在上一级生成私有普通文件。
+
+```bash
+SITE='/absolute/private/site'
+test -d "$SITE"
+file="$SITE/../PW-images.json"
+test ! -e "$file" && test ! -L "$file" || exit 1
+(umask 077; set -C; jq -c '.pwImages | {commit,platform,csharp,maintenance}' manifest.json > "$file")
+test -f "$file" && test "$(wc -c < "$file")" -le 1024
+```
+
+依部署组合只选一个前端和一个在线后端。另备 MySQL、适用代理、Docker、配置、证书及凭据。镜像不含完整离线环境，前端和 Python 应用仍可能从源码构建。只在另批窗口使用一次性 Python 容器执行 Alembic，完成退出并收权。C# 不建表。PW-006 r3 C 仍受阻，镜像不覆盖 ARM64。

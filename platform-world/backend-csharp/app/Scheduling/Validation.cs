@@ -1,4 +1,5 @@
 // 对齐 FastAPI 的位置、错误类型与结构错误列表；只保留原请求体中的用户字段。
+using AIIS.Backend.Common.Errors;
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -113,8 +114,8 @@ internal sealed partial class RequestFields(JsonElement data, List<object> issue
             Error(key, "int_type", "Input should be a valid integer", v);
             return fallback;
         }
-        else if (!decimal.TryParse(v.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number) ||
-            v.ValueKind == JsonValueKind.String && !Regex.IsMatch(v.ToString().Trim(), @"^[+-]?[0-9]+(?:\.0+)?$"))
+        else if (v.ValueKind == JsonValueKind.String && ApiInput.Integer(v.GetString(), out var parsed)) number = parsed;
+        else if (v.ValueKind == JsonValueKind.String || !decimal.TryParse(v.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number))
         {
             Error(key, "int_parsing", "Input should be a valid integer, unable to parse string as an integer", v);
             return fallback;

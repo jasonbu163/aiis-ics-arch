@@ -1,4 +1,5 @@
 // 区分旧停机错误、类型错误、HTTP 校验错误和保养详情原始响应。
+using AIIS.Backend.Common.Errors;
 using AIIS.Backend.Common.Auth;
 using AIIS.Backend.Common.Contracts;
 using AIIS.Backend.Infrastructure.Auth;
@@ -52,6 +53,11 @@ public abstract class RecordEndpoint : EndpointWithoutRequest<object>
             var input = Inputs.Parse(op, HttpContext.Request, TaskAccess.Body(HttpContext));
             var result = await Resolve<RecordService>().Run(op, input, ct);
             await Send.ResultAsync(Results.Json(op.Direct ? result : ApiResponse<object?>.Success(result)));
+        }
+        catch (MySql.Data.MySqlClient.MySqlException ex) when (ex.Number == 1142 && (op.Public && op.Method == "GET" && !op.Config) &&
+            !ct.IsCancellationRequested && !HttpContext.Response.HasStarted)
+        {
+            await Send.ResultAsync(Results.Json(ApiInput.ServerError(), statusCode: 500));
         }
         catch (Rejected error) { await Send.ResultAsync(error.Response()); }
     }

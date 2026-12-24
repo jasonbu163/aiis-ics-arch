@@ -1,0 +1,6 @@
+{
+  "commit": "APPROVED_FULL_COMMIT",
+  "csharp": "sha256:REVIEWED_BE021_IMAGE_ID",
+  "maintenance": "sha256:REVIEWED_PYTHON_MAINTENANCE_IMAGE_ID",
+  "platform": "linux/arm64"
+}

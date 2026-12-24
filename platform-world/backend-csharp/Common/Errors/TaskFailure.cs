@@ -1,8 +1,6 @@
 // TaskRoute 对齐。无请求体与显式 null 区分，JSON 语法错误先于会话检查。
 using AIIS.Backend.Common.Auth;
 using System.Text;
-using System.Text.Unicode;
-using System.Text.Json;
 namespace AIIS.Backend.Common.Errors;
 
 internal sealed class TaskFailure(int status, string key, string? field = null, string? reason = null) : Exception(key)
@@ -22,79 +20,11 @@ internal sealed class TaskFailure(int status, string key, string? field = null, 
                 or "api/v1/performances/upsert" or "api/v1/integration/performances/upsert"
                 or "api/v1/task-field-configs" or "api/v1/task-field-configs/batch-delete" or "api/v1/task-field-configs/delete"
                 or "api/v1/task-field-configs/local/batch-delete")) return;
-        await ReadJson(context);
-    }
-
-    internal static async Task ReadJson(HttpContext context)
-    {
-        var request = context.Request;
-        using var buffer = new MemoryStream();
-        await request.Body.CopyToAsync(buffer, context.RequestAborted);
-        if (buffer.Length == 0) return;
-        if (!request.HasJsonContentType())
+        try { context.Items[typeof(TaskAccess)] = await ApiInput.Json(context); }
+        catch (ApiJsonException error)
         {
-            context.Items[typeof(TaskAccess)] = JsonSerializer.SerializeToElement("");
-            return;
+            throw new TaskFailure(422, "task.invalid_request", error.Position.ToString(), "json_invalid");
         }
-        ReadOnlySpan<byte> bytes = buffer.GetBuffer().AsSpan(0, (int)buffer.Length);
-        if (bytes.StartsWith(Encoding.UTF8.Preamble)) bytes = bytes[Encoding.UTF8.Preamble.Length..];
-        if (!Utf8.IsValid(bytes)) throw new TaskFailure(503, "task.unavailable");
-        try
-        {
-            context.Items[typeof(TaskAccess)] = JsonSerializer.Deserialize<JsonElement>(bytes);
-        }
-        catch (JsonException error)
-        {
-            var position = ErrorPosition(bytes, error);
-            throw new TaskFailure(422, "task.invalid_request", position.ToString(), "json_invalid");
-        }
-    }
-
-    // System.Text.Json 提供行内字节位置。Python JSONDecodeError 返回首个错误的 Unicode 字符索引。
-    private static int ErrorPosition(ReadOnlySpan<byte> bytes, JsonException error)
-    {
-        int line = 0;
-        for (int i = 0; i < error.LineNumber; i++) line += bytes[line..].IndexOf((byte)'\n') + 1;
-        int offset = line + (int)(error.BytePositionInLine ?? 0);
-        var reader = new Utf8JsonReader(bytes);
-        var containers = new Stack<JsonTokenType>();
-        try
-        {
-            while (reader.Read())
-                if (reader.TokenType is JsonTokenType.StartArray or JsonTokenType.StartObject) containers.Push(reader.TokenType);
-                else if (reader.TokenType is JsonTokenType.EndArray or JsonTokenType.EndObject) containers.Pop();
-        }
-        catch (JsonException)
-        {
-            int start = (int)reader.BytesConsumed;
-            var token = bytes[start..offset];
-            if (token.Length > 0)
-            {
-                if (token[0] is (byte)'n' or (byte)'t' or (byte)'f' || token.SequenceEqual("-"u8))
-                    offset = start;
-                else if (token[0] == '"')
-                {
-                    int escape = token.LastIndexOf((byte)'\\');
-                    if (escape >= 0 && token[escape..].StartsWith("\\u"u8) && token.Length - escape < 6)
-                        offset = start + escape + 1;
-                    else if (offset == bytes.Length) offset = start;
-                    else if (token[^1] == '\\') offset--;
-                }
-                else if (token[^1] is (byte)'.' or (byte)'e' or (byte)'E') offset--;
-                else if (token.Length >= 2 && token[^1] is (byte)'+' or (byte)'-' && token[^2] is (byte)'e' or (byte)'E')
-                    offset -= 2;
-            }
-            else if (offset == bytes.Length - 1 && bytes[offset] == ',') offset++;
-            else if (offset < bytes.Length && bytes[offset] is (byte)'}' or (byte)']')
-            {
-                int prior = offset - 1;
-                while (prior >= 0 && bytes[prior] is 9 or 10 or 13 or 32) prior--;
-                if (prior >= 0 && bytes[prior] == ',' &&
-                    containers.TryPeek(out var parent) && (bytes[offset] == '}') == (parent == JsonTokenType.StartObject))
-                    offset = prior;
-            }
-        }
-        return Encoding.UTF8.GetString(bytes[..offset]).EnumerateRunes().Count();
     }
 
     internal Task Send(HttpContext context)

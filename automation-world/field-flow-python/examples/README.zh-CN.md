@@ -35,7 +35,8 @@ src/field_flow/config.py、src/field_flow/runtime.py显式import/dispatch；app 
 以下交互命令面向本轮验证的 macOS arm64 / zsh；独立复制时将工程路径替换为副本的真实绝对路径。
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-python
+# 从本仓库根目录开始。
+cd automation-world/field-flow-python
 FF_PROJECT=$(pwd -P)
 FF_RUN_ROOT=$(mktemp -d /private/tmp/ff-005-r1-manual-python-XXXXXX)
 printf '%s\n' "$FF_PROJECT" "$FF_RUN_ROOT"

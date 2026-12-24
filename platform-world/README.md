@@ -1,12 +1,14 @@
 # Platform World
 
-TS 5191 and JS 5190 still default to Python 8000. JS + C# is the target pairing. No switch has occurred.
+[Windows single-host operations · Python + TS / JS](deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
+
+The standard TS (5191) and JS (5190) development entries default to Python on 8000. BE-020 r5 separately verified an accepted local read-only setup connecting JS on 5190 to native C# on 18108. The defaults remain unchanged.
 
 Implement and verify new features in TS + Python first. Independently reproduce them in JS + C# against the same business specification, API contract and acceptance cases. Record results and differences separately. A pass covers only the version tested. Test only authorized persistence paths. When both sides may read and write, use separate samples for Python writes read by C# and C# writes read by Python. With one writer, test only that direction. Compare business keys, fields, permissions, state, time and error semantics where applicable.
 
 Both backends use the same MySQL database and tables in each environment. Keep no permanent second database. Only explicitly approved Python Alembic migrations may change the shared schema. C# uses EF Core to map existing tables without automatic creation, migration or a separate migration chain. Submit each operation once through one backend. Never dual-write, resubmit through the other backend after failure or retry automatically when the outcome is unknown. Sharing data does not imply shared sessions. Sign in again after switching.
 
-The isolated C# candidate with all modules enabled covers 240 public operations in 54 groups, including 51 Integration operations. The API uses SharedDev exclusively and refuses DDL when tables are missing. Owner acceptance is pending. Frontends, live databases and field devices remain unchanged.
+The [C# backend](backend-csharp/README.md) supports shared development, local read-only startup and external deployment configuration. It refuses DDL when tables are missing. The isolated candidate registered 240 public operations in 54 groups, including 51 Integration operations. BE-028 r6 QA2 found different error precedence for missing parameters and absent configuration on PW145 and PW146. Full API parity failed verification.
 
 Python serves Plan and Performance, registered observations, energy and quality results. The API index records 238 Python operations at `02791c4` and 240 with the v3 probe and upload. Use v2 by default (512 points) or explicitly select v3 (1024 points) after checking target readiness and registration. [PW API](../contracts/pw-api-index.md)
 

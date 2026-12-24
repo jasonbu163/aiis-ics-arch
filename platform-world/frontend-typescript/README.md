@@ -1,5 +1,7 @@
 # PW TypeScript frontend
 
+[Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
+
 [中文](README.zh-CN.md) · [Module handbook](src/app/README.md) · [Source index](CODE_INDEX.md) · [Plan](PLAN.md)
 
 An independent Vue 3, TypeScript, Vite and Ant Design Vue client. Development uses the existing Python API. The frontend needs no database settings. The JavaScript client and current deployment keep their existing entrypoints.

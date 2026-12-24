@@ -222,6 +222,7 @@
             "required": false,
             "schema": {
               "type": "integer",
+              "minimum": 0,
               "default": 20,
               "title": "Page Size"
             }

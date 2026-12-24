@@ -1,12 +1,49 @@
 # C# backend development and isolated verification
 
+[JS and C# on Windows x64](../deployment/windows-csharp.md) covers self-contained ZIP builds, integrity checks, external configuration and rollback. Native Windows validation needs separate approval.
+
 [Python and C# backend configuration](../docs/backend-configuration-guide.md) is a reference for SharedDev field mapping only. Its anonymous Plan and standalone authentication instructions are obsolete. Follow the startup steps here.
 
 [中文](README.zh-CN.md) · [ARCH-BE-028 r4](../plans/ARCH-BE-028-csharp-full-api-parity/spec.md)
 
-The isolated C# candidate with all modules enabled covers 240 public operations in 54 groups, including 51 Integration operations. The API uses SharedDev exclusively and refuses DDL when tables are missing. Owner acceptance is pending. Frontends, live databases and field devices remain unchanged.
+The isolated C# candidate with all modules enabled covers 240 public operations in 54 groups, including 51 Integration operations. The development API uses SharedDev and refuses DDL when tables are missing. Owner acceptance is pending. The isolated candidate does not authorize field access.
 
 Both backends use the same MySQL database and tables in each environment. Keep no permanent second database. Only explicitly approved Python Alembic migrations may change the shared schema. C# uses EF Core to map existing tables without automatic creation, migration or a separate migration chain. Plans use `taskNo` mapped to `plan_main.task_no`. Verify target identity, permissions and required module structures without pinning routine access to a global revision.
+
+## Deployment entry point
+
+The [same-origin Docker guide](../deployment/csharp-javascript/README.md) and [external configuration template](../deployment/csharp-javascript/runtime.example.json) share the following rules. Obtain approval for each target and operation before deployment.
+
+- Set `AIIS_RUNTIME_CONFIG` to an absolute path to `runtime.json` outside the package with `ca.pem` alongside it. The deployment entry ignores User Secrets, .env, stdin and command-line configuration. Give the runtime read access to the private files and write access to a separate `logs/` under the application directory. On Windows restrict the private directory and files to the runtime identity, SYSTEM and Administrators. In Linux containers use the dedicated UID, directory mode 0700, file mode 0400 or 0600 and a read-only mount. Avoid links. Restart and sign in again after changes.
+- Set `Runtime.Account` to the application user and an exact IP or canonical network, e.g. `pwapp@172.30.248.0/28`. Use only Server, Port, Database, User ID and Password in the connection string. The server certificate must match the host under VerifyFull. Every connection checks instance UUID, schema, account origin, direct grants and Shanghai session time. ReadOnly defaults to SELECT on one schema. Explicit Daily requires SELECT, INSERT, UPDATE and DELETE there. Escape underscores in schema grants. Roles, delegation and extra grants are prohibited. The key custodian should generate two independent random keys of at least 32 bytes each and Base64 encode them for signing and binding.
+- Retain the module fields and set each boolean. User and Service are required. Use actions permissions for enabled modules and keep operator grants within supervisor grants. The local business route limits still apply. ReadOnly denies logout and business writes. If no administrator exists, use the approved initialization process and preserve existing users. Optional `"Profiles":{"Observation":"observation.json"}` selects a sibling [sanitized projection](Configuration/LocalObservationCatalog.cs) with schema, instance and read-scope checks. An empty object logs `catalog_unavailable` and limits catalog-dependent equipment, monitoring and energy queries. A missing or invalid explicitly configured file prevents startup.
+- Both .NET environment names must agree. Only the container entry with the image marker and `--aiis-container` can bind HTTP 18108 on all container interfaces. Host deployment requires Production and loopback 18108. Deployment stdout and files use JSONL. Production disables Swagger UI and OpenAPI. Internal `GET /health` confirms liveness. Internal `GET /ready` checks target, grants, required columns and an active administrator through read-only queries. Expect 200 on success and 503 or startup refusal on failure. The probe is outside the business contract.
+
+## Independent local startup (activation and cutover require separate approval)
+
+For the verified macOS arm64 source host only. Keep the joint launcher until cutover. Stop the current instance before switching. This entry needs the SDK below and existing dedicated User Secrets. It runs without Python or a virtual environment.
+
+1. In `platform-world/backend-csharp/`, confirm that `~/.local/share/aiis/ARCH-BE-025-r5/.microsoft/usersecrets/aiis-ics-arch-backend-dotnet-dev/secrets.json` already exists. Use owner-only directories (0700 from ARCH-BE-025-r5), a 0600 file and no links. HOME stays unchanged. Stop on missing or conflicting settings. Never copy keys. Keep SharedDev, LocalBusinessDevelopment, separate SigningKeyBase64 and BindingKeyBase64 and AllowLogoutInsert disabled.
+2. Once authorized, create `.local-business.json` here following the [non-secret example](.local-business.json.example). Run `chmod 600 .local-business.json`. Select one source. For native, supply verified boolean values for `schedulingAdopted`, `plcFactsV2Enabled` and `observationEnabled`, and both role action arrays. Empty lists and disabled flags illustrate the format and do not reflect current values. Base actions, order and adoption must match existing grants. For observation, optionally set `observationProfileFile` to a private, owner-held 0600 absolute file outside the repo with no links. Use only the [validated non-secret projection](Configuration/LocalObservationCatalog.cs). Exclude producer keys and digests.
+3. For compatibility, use only `{"source":"compatibility"}`. Only API_PERMISSION_MODE, SUPERVISOR_API_PERMISSIONS_JSON, OPERATOR_API_PERMISSIONS_JSON, SCHEDULING_ADOPTED, PLC_FACTS_V2_ENABLED, OBSERVATION_ENABLED and OBSERVATION_PROFILE_FILE are parsed as single-line literals from the sibling backend-python/.env. Use actions and JSON arrays. No execution, interpolation, other settings or automatic fallback. Missing or mismatched catalogs report `catalog_unavailable` and leave independent reads available.
+4. Run `dotnet run` interactively. After read-only preflight, expect `local_read_only` and [health](http://127.0.0.1:18108/health). Start [JS](../frontend-javascript/README.md) separately. For authorized real submissions, stop the API with Ctrl+C and personally run `dotnet run -- --local-mode=daily`. Check for `local_daily`. Restart without arguments to restore read-only mode and sign in again. Logout and saves may commit changes. Restart cannot undo them. Never retry an unknown outcome. The 3307 risks below still apply.
+5. Stop both processes and move both selectors outside the projects to restore the original entries. Do not mix stdin, reuse occupied ports or override protected keys. Ordinary settings follow CLI, process environment, dedicated Secrets, development JSON and base JSON in descending priority.
+
+## Shared local development (original joint launcher)
+
+Use this entry only on the approved macOS development host. Run from the repository root with the SDK below, the existing uv-synced Python environment, Node 22 and the official JS dependencies installed with the pnpm lockfile. The dedicated HOME at `~/.local/share/aiis/ARCH-BE-025-r5` must already have private Development User Secrets, independent signing material and LocalBusinessDevelopment isolation. Stop if missing. Never copy Python credentials or configuration. This entry is separate from the isolated test hosts below.
+
+```sh
+(cd platform-world/backend-csharp && dotnet restore tests/AIIS.Backend.Tests --locked-mode --configfile NuGet.Config && dotnet build tests/AIIS.Backend.Tests -c Release --no-restore)
+PY=platform-world/backend-python/.venv/bin/python
+LOCAL=platform-world/backend-csharp/scripts/local_business.py
+"$PY" -IB "$LOCAL" read-only
+```
+
+- No arguments prints help. Replace `read-only` with `check` for configuration and read-only database preflight alone. Use read-only by default. For real submissions the owner explicitly runs `"$PY" -IB "$LOCAL" daily` in an interactive terminal. Run one mode at a time and keep both ports exclusive.
+- The launcher selects page and action settings and pipes a validated observation catalog projection to C#. Dependent features are restricted if unavailable. The official JS project runs through the Vite development API with Vue, page access validation and a fixed proxy. Automatic environment loading, mocks and demo accounts are disabled. Open [JS](http://127.0.0.1:5190/). Relative `/api/v1` goes only to the loopback Release API on 18108. Home and health 200 plus anonymous me 401 confirm connectivity only.
+- Both backends share tables on 3307. The application account has broad schema grants and read-only restrictions depend on the service. The database port may be externally reachable. TLS Required does not verify server identity. Use a trusted environment only. Authorized daily actions and logout write real data. Never dual-write, retry unknown outcomes or resubmit via another backend.
+- Save work and wait for pending requests to finish. Press Ctrl+C in the owning terminal to stop both services. Once both ports are free, restore with `"$PY" -IB "$LOCAL" read-only`. Sign in again after every restart. Returning to read-only cannot undo committed data.
 
 ## Fixed toolchain
 
@@ -14,7 +51,7 @@ SDK **10.0.403**, net10.0, runtime **10.0.14**; FastEndpoints/OpenApi 8.3.0, Flu
 
 ## Development startup
 
-Missing User configuration exits with code 1. In an approved isolated HOME enable User and set `Modules:User:Store=SharedDev`. The Development User Secrets ID is `aiis-ics-arch-backend-dotnet-dev`. Never print, commit or reuse keys. Omit `Modules:Plan:Enabled`. The legacy value false has no effect and true prevents startup. Restart after changing module settings. The API ignores .env and never creates tables.
+Missing User configuration exits with code 1. In an approved isolated HOME enable User and set `Modules:User:Store=SharedDev`. The Development User Secrets ID is `aiis-ics-arch-backend-dotnet-dev`. Never print, commit or reuse keys. Omit `Modules:Plan:Enabled`. The legacy value false has no effect and true prevents startup. Restart after changing module settings. This isolated entry ignores .env and never creates tables.
 
 Use these dedicated loopback targets only in the corresponding authorized checks. TaskPlan requires `Modules:Task:Enabled=true` and optionally supports `Modules:PlanWorkflow:Enabled=true`. For FullApi, set `Urls` to the exact HTTP address shown.
 
@@ -27,7 +64,7 @@ Use these dedicated loopback targets only in the corresponding authorized checks
 
 After locked restore run `dotnet run` here. Development only, HTTP on 127.0.0.1, default port 18108. [Swagger UI](http://127.0.0.1:18108/docs) uses /openapi.json, identical to /openapi/v1.json. GET /health only confirms liveness. Local stdout is compact text and logs/backend-*.jsonl contains JSON Lines. See [operations and access](../../contracts/pw-api-index.md).
 
-Development uses concise console text. Compact JSON Lines apply to other environments’ stdout and all `logs/backend-*.jsonl`, rolling at 10MiB with five retained files. `LoggingOptions__Directory` changes the explicit log directory. The host flushes the log on shutdown. Requests log method, route and status. After successful commits, audit events record the operation, identity and outcome without raw request bodies, SQL parameters, passwords or connection strings.
+Local source Development uses concise console text. Compact JSON Lines apply to other environments’ stdout and all `logs/backend-*.jsonl`, rolling at 10MiB with five retained files. `LoggingOptions__Directory` changes the explicit log directory. The host flushes the log on shutdown. Requests log method, route and status. After successful commits, audit events record the operation, identity and outcome without raw request bodies, SQL parameters, passwords or connection strings.
 
 ## Full API isolation
 

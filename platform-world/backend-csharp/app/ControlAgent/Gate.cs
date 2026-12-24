@@ -1,5 +1,6 @@
 // 门禁协议的 UTC 到期独立于上海审计时间。只允许自测，不触发外部执行。
 using System.Globalization;
+using AIIS.Backend.Common.Errors;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -31,7 +32,7 @@ public abstract class ControlAgentEndpoint : EndpointWithoutRequest<object>
             if(Operation==19)data=service.Scopes();
             else
             {
-                var body=await JsonSerializer.DeserializeAsync<JsonElement>(HttpContext.Request.Body,cancellationToken:ct);
+                var body=await ApiInput.Json(HttpContext);
                 var db=new FoundationStore(Resolve<SharedContext>(),ct);
                 if(Operation==21)data=await service.Issue(db,actor!,body);
                 else
@@ -48,7 +49,7 @@ public abstract class ControlAgentEndpoint : EndpointWithoutRequest<object>
             if (e.Status == 401) HttpContext.Response.Headers.WWWAuthenticate = "Bearer";
             await Send.ResponseAsync(e.Payload, e.Status, ct);
         }
-        catch(JsonException){await Send.ResponseAsync(new{detail=new[]{new{type="json_invalid",loc=new object[]{"body",0},msg="JSON decode error"}}},422,ct);}
+
     }
 }
 
@@ -58,26 +59,12 @@ internal sealed partial class ControlAgentService
     internal static bool ValidAt(DateTime expiry,DateTime now)=>expiry>now;
     internal static string Protocol(DateTime utc)=>utc.ToString(utc.Ticks%TimeSpan.TicksPerSecond==0?
         "yyyy-MM-dd'T'HH:mm:ss'Z'":"yyyy-MM-dd'T'HH:mm:ss.ffffff'Z'",CultureInfo.InvariantCulture);
-    private static long Number(JsonElement body,string key,string alias,bool hours=false)
-    {
-        if(body.ValueKind!=JsonValueKind.Object)throw new FoundationFailure(422,new{detail=new[]{new{type="model_attributes_type",loc=new[]{"body"},msg="Input should be a valid dictionary or object to extract fields from",input=body}}});
-        var name=alias;
-        if(!body.TryGetProperty(alias,out var field)&&body.TryGetProperty(key,out field))name=key;
-        if(field.ValueKind==JsonValueKind.Undefined&&hours)return 2;
-        Dictionary<string,object?> error=new(){{"loc",new[]{"body",name}},{"input",field.ValueKind==JsonValueKind.Undefined?body:field}};
-        if(field.ValueKind==JsonValueKind.Undefined){error["type"]="missing";error["msg"]="Field required";}
-        else if(!long.TryParse(field.ToString(),out long value)){error["type"]="int_parsing";error["msg"]="Input should be a valid integer, unable to parse string as an integer";}
-        else if(value<1){error["type"]="greater_than_equal";error["msg"]="Input should be greater than or equal to 1";error["ctx"]=new{ge=1};}
-        else if(hours&&value>12){error["type"]="less_than_equal";error["msg"]="Input should be less than or equal to 12";error["ctx"]=new{le=12};}
-        else return value;
-        throw new FoundationFailure(422,new{detail=new[]{error}});
-    }
-
     internal async Task<object> Issue(FoundationStore db,Account actor,JsonElement body)
     {
-        long subjectUserId=Number(body,"subject_user_id","subjectUserId");
-        var fields=new FoundationInput(body).Field("subject_username",true,false,1,80).Read();
-        var hours=Number(body,"duration_hours","durationHours",true);
+        var fields=new FoundationInput(body).Field("subject_user_id",true).Field("subject_username",true,false,1,80)
+            .Field("duration_hours").Read();
+        var subjectUserId=(long)fields["subject_user_id"]!;
+        var hours=(long)(fields.GetValueOrDefault("duration_hours") ?? 2L);
         if(actor.Role!="admin")throw new FoundationFailure(403,new{detail="control_agent_gate_token_requires_admin"});
         await using var tx=await db.Begin();
         var user=(await db.Rows("SELECT username,role FROM users WHERE id=@p0 AND username=@p1 AND is_active=1",subjectUserId,fields["subject_username"])).SingleOrDefault()
@@ -102,9 +89,9 @@ internal sealed partial class ControlAgentService
 
     internal async Task<object> Verify(FoundationStore db,string token,JsonElement body)
     {
-        var operatorUserId=Number(body,"operator_user_id","operatorUserId");
-        var fields=new FoundationInput(body).Field("operator_username",true,false,1,80).Field("action_scope",true,false,1,120)
+        var fields=new FoundationInput(body).Field("operator_user_id",true).Field("operator_username",true,false,1,80).Field("action_scope",true,false,1,120)
             .Field("resource_id",true,false,1,120).Field("payload_hash",true,false,1,160).Read();
+        var operatorUserId=(long)fields["operator_user_id"]!;
         if (token.Length == 0)
             throw new FoundationFailure(401, new { detail = "control_agent_gate_token_required" });
         var operatorUsername=(string)fields["operator_username"]!;

@@ -4,7 +4,7 @@ ARCH-PLC-003 r1 仅验收 A/B 导入识别，保留 QA1、QA3 失败与全范围
 
 English version: [PLAN.md](PLAN.md)
 
-PW 新功能先验证 TS + Python，再独立复现 JS + C#。同环境共库由 Python Alembic 维护结构。TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未切换。
+PW 新功能先验证 TS + Python，再独立复现 JS + C#。同环境共库由 Python Alembic 维护结构。常规 TS 5191 和 JS 5190 开发入口默认指向 Python 8000。BE-020 r5 单独验收了本机 JS 5190 连接 C# 18108 的原生只读配置，未改变通用默认值。
 
 ## 当前源码基线
 

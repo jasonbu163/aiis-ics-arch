@@ -78,18 +78,23 @@ public abstract class QualityEndpoint : EndpointWithoutRequest<object>
     internal static JsonObject Filters(string? query, bool web)
     {
         var result = new JsonObject { ["page"] = 1, ["pageSize"] = 20 };
+        // QueryFilters 按声明顺序报告第一项错误，标量重复时取末值。
+        Dictionary<string, string> supplied = new(StringComparer.Ordinal);
         foreach (var pair in new Microsoft.AspNetCore.WebUtilities.QueryStringEnumerable(query))
+            supplied[pair.DecodeName().ToString()] = pair.DecodeValue().ToString();
+        string[] order = ["taskNo", "targetKey", "createdFrom", "createdTo", "page", "pageSize", "endInclusive"];
+        foreach (var key in order.Where(supplied.ContainsKey).Concat(supplied.Keys.Except(order)))
         {
-            string key = pair.DecodeName().ToString(), value = pair.DecodeValue().ToString();
+            var value = supplied[key];
             switch (key)
             {
                 case "taskNo": result[key] = Rules.TaskNo(value); break;
                 case "targetKey": Target(value); result[key] = value; break;
                 case "page":
                 case "pageSize":
-                    if (!int.TryParse(value, out var num)) throw Rules.Invalid(key, "int_parsing");
-                    if (num < 1 || key == "pageSize" && num > 100) throw Rules.Invalid(key, num < 1 ? "greater_than_equal" : "less_than_equal");
-                    result[key] = num; break;
+                    if (!ApiInput.Integer(value, out var num)) throw Rules.Invalid(key, "int_parsing");
+                    if (num < 1 || num > (key == "pageSize" ? 100 : int.MaxValue)) throw Rules.Invalid(key, num < 1 ? "greater_than_equal" : "less_than_equal");
+                    result[key] = (int)num; break;
                 case "createdFrom":
                 case "createdTo":
                     if (!Regex.IsMatch(value, @"\A[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-5][0-9])\z")

@@ -1,5 +1,8 @@
-
 # Initialization and Local Verification
+
+[JS and C# on Windows x64](windows-csharp.md) covers self-contained ZIP builds, integrity checks, external configuration and rollback. Native Windows validation needs separate approval.
+
+[Windows single-host operations · Python or C# with TS / JS](windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
 
 **[Windows installation and daily operations · Python + TS / JS](windows.md)**
 
@@ -22,12 +25,14 @@ Docker builds, lifecycle operations and database writes require separately appro
 
 ## Deployment combinations
 
+The operations entry has separate evidence. Python + TS and Python + JS were rehearsed separately on Mac. Both C# combinations await PowerShell, the application and Python maintenance images and matching manifests for runtime checks. Native Windows and site validation remain open. Standalone delivery uses external MySQL with approved Python Alembic migrations only.
+
 | Combination | Support status | Compose entry |
 | --- | --- | --- |
 | `python-javascript` | Current | [dev](python-javascript/docker-compose.dev.yml), [prod](python-javascript/docker-compose.prod.yml) |
 | `python-typescript` | [Local Docker checks](#python-and-typescript) | [dev](python-typescript/docker-compose.dev.yml), [prod](python-typescript/docker-compose.prod.yml), [standalone](standalone/python-typescript/compose.yml) |
-| `csharp-javascript` | Planned | — |
-| `csharp-typescript` | Planned | — |
+| `csharp-javascript` | Accepted isolated Linux ARM64 rehearsal. Windows x64 native ZIP cross-built and checked only | [dev](csharp-javascript/docker-compose.dev.yml), [prod](csharp-javascript/docker-compose.prod.yml), [native ZIP](windows-csharp.md) |
+| `csharp-typescript` | Frontend build and static orchestration checked. Combined runtime pending | [Operations](windows/README.md) |
 
 ## Python and TypeScript
 
@@ -330,3 +335,5 @@ Record versions, environment, time, redacted results, failures and open conditio
 2. Linux native Nginx. Record config test, identity, reads, upstream, common probes, logs and recovery.
 3. Physical Windows Server. Test Nginx and IIS independently with exact OS and components, ACLs, certificates, remote proxy, common probes and unattended recovery.
 4. Recheck [BE-015 r2](../plans/ARCH-BE-015-pw-api-standardization/tasks.md) formal integration, handoff, QA and Owner decision before freezing matching bundles, images, templates and API. Exclude isolated candidates. Test admin, supervisor and operator pages/actions, /api/v1/auth/me capabilities, direct denials, anonymous and machine boundaries, supported old/new paths and authorization modes, MAINT-002 through 006 including 006 retirements. Verify actual host, TLS, database compatibility, configuration, images, rollback and administrator retest before explicit Owner acceptance.
+
+- [JS + C# · Same-origin deployment and recovery](csharp-javascript/README.md)

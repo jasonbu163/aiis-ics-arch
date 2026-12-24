@@ -18,7 +18,8 @@ Cargo.toml, Cargo.lock, config/loopback.yaml, locales/, tests/
 These commands use the repository checkout below. For a standalone copy, first change to its real absolute project directory instead. Terminal A remains at that project root throughout preparation. Missing tools are a prerequisite failure; do not install interpreters, targets or system toolchains automatically.
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-rust
+# Start at the root of this repository.
+cd automation-world/field-flow-rust
 FF_PROJECT=$(pwd -P)
 FF_LESSON=$(mktemp -d /private/tmp/ff-002-r1-rust-XXXXXX)
 printf "%s\n" "$FF_PROJECT" "$FF_LESSON"
@@ -406,7 +407,8 @@ points_health uses the existing five-second cadence. Only the latest round is he
 Terminal A: finish all builds and both initializations before any fixture. Give B both printed absolute paths, one pasted per line. An occupied port stops the exercise: do not kill occupants or change ports. Empty lsof exit1 only means no matching listener.
 
 ```bash
-cd /Users/jason/Desktop/DreamCode/aiis-ics-arch/automation-world/field-flow-rust
+# Start at the root of this repository.
+cd automation-world/field-flow-rust
 FF_PROJECT=$(pwd -P)
 FF_RUN_ROOT=$(mktemp -d /private/tmp/ff-004-r2-manual-XXXXXX)
 printf '%s\n' "$FF_PROJECT" "$FF_RUN_ROOT"

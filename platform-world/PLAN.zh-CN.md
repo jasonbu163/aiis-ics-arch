@@ -1,10 +1,10 @@
 # PW 计划
 
-ARCH-PW-003 r2 仅 AC01 通过静态 QA。宿主机 `backend/.env` 只读挂载至 `/app/.env`，已批准的实绩采用文件可单独挂载至 `/run/pw/adoption.json`。当前镜像中四个加载器把 `/app` 的父目录 `/` 当作仓库边界，可能拒绝所有绝对路径。任务、观测和 PLC 的 profile 及消费凭据路径保持留空，相应功能关闭。ARCH-REL-002 r1 仅设计 QA 通过，CI 执行、产物发布和目标部署各需另证。 [部署](deployment/README.zh-CN.md)
+PW-003 r2 仅终验 AC01（文档、模板与静态验证）。PW-005 r3 A+B 验收了 Mac 上的 Python + TS 演练。任务、观测、PLC 配置与消费凭据按[只读挂载要求](docs/python-typescript-operations.zh-CN.md)逐项启用。旧镜像的路径限制需按镜像单独复核。REL-002 已验收设计，REL-003 仅验收 SMA 本地工作流，托管试包和发布另批。
 
 [English](PLAN.md)
 
-TS 5191 和 JS 5190 默认仍接 Python 8000。JS + C# 是目标配对，尚未切换。先验证 TS + Python，再按同一验收用例独立验证 JS + C#，分列差异。BE-025 r1 A+B 已通过两轮隔离验证并终验，仅批准 C1.1 只读预检，C1.2 本人诊断未批准。用户维护仅归 Python，C# 只按批准范围使用认证数据。真实 dev 接入、写入、迁移及切换须分别另批，隔离结果不证明全量兼容。
+常规 TS 5191 和 JS 5190 开发入口默认指向 Python 8000。BE-020 r5 单独验收了本机 JS 5190 连接 C# 18108 的原生只读配置，未改变通用默认值。 BE-025 r8 验收本机 API 接通。实际写入、迁移与现场切换仍需分别批准。
 
 角色记录见 [PW 任务目录](plans/README.zh-CN.md)。
 

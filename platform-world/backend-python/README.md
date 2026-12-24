@@ -1,5 +1,7 @@
 # AIIS ICS Architecture Backend
 
+[Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
+
 [Python and C# backend configuration](../docs/backend-configuration-guide.md)
 
 Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](../../contracts/published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.

@@ -5,9 +5,9 @@
     - 提供项目列表、详情、创建接口
     - 提供项目概览统计接口
 """
-from typing import List
+from typing import Annotated, List
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.project.schemas.project_in import ProjectCreate
@@ -25,8 +25,8 @@ router = APIRouter(
 
 @router.get("/list", response_model=StandardResponse[List[ProjectOut]])
 async def list_projects_api(
-    skip: int = 0,
-    limit: int = 100,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=0)] = 100,
     db: AsyncSession = Depends(get_db),
 ):
     """获取项目列表"""
