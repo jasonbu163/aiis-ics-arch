@@ -7,6 +7,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="AIIS.Backend.Tests" />
     <Compile Remove="tests/**" /><Content Remove="tests/**" /><None Remove="tests/**" />
+    <None Remove=".local-business.json*" /><Content Remove=".local-business.json*" />
+    <None Update="read-columns.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Remove=".env*" /><Content Remove=".env*" />
     <PackageReference Include="Swashbuckle.AspNetCore.SwaggerUI" />
     <PackageReference Include="FastEndpoints" /><PackageReference Include="FastEndpoints.OpenApi" />

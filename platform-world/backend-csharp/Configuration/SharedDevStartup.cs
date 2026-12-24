@@ -33,7 +33,7 @@ internal static class SharedDevStartup
             if (section.Value != null || section.GetChildren().Any(c =>
                     !keys.Contains(c.Key, StringComparer.OrdinalIgnoreCase) || c.GetChildren().Any()))
                 throw new ArgumentException();
-            var secrets = config.Providers.OfType<JsonConfigurationProvider>().Single(p => p.Source.Path == "secrets.json");
+            var secrets = config.Providers.Single(p => p is JsonStreamConfigurationProvider or JsonConfigurationProvider { Source.Path: "secrets.json" });
             string Read(string name, string? fallback = null)
             {
                 var path = "SharedDev:" + name;
@@ -50,30 +50,55 @@ internal static class SharedDevStartup
             var isolation = Read("Isolation", "None");
             var apiUrl = isolation switch
             {
+                "LocalBusinessDevelopment" => "http://127.0.0.1:18108",
                 "FullApiDevelopment" => "http://127.0.0.1:18128",
                 "FullApiVerification" => "http://127.0.0.1:18129",
                 _ => null
             };
             if (apiUrl != null ? config["Urls"] != apiUrl :
                 modules.Fields != (isolation is "TaskPlanDevelopment" or "TaskPlanVerification")) throw new ArgumentException();
+            var insert = bool.Parse(Read("AllowLogoutInsert", "false"));
+            if (isolation == "LocalBusinessDevelopment")
+            {
+                if (insert || config.AsEnumerable().Any(pair => pair.Value != null &&
+                    (pair.Key.StartsWith("Modules:", StringComparison.OrdinalIgnoreCase) ||
+                     pair.Key.StartsWith("Auth:", StringComparison.OrdinalIgnoreCase)) &&
+                    ConfigurationSources.Read(config, pair.Key).Source != "UserSecrets"))
+                    throw new ArgumentException();
+                // 每次启动重新派生会话材料。日常写入仅接受当前交互终端的确认。
+                signing = HMACSHA256.HashData(signing, RandomNumberGenerator.GetBytes(32));
+                binding = HMACSHA256.HashData(binding, RandomNumberGenerator.GetBytes(32));
+                if (secrets is not JsonStreamConfigurationProvider) LocalQuerySettings.Load(config);
+                var launch = Environment.GetCommandLineArgs().Skip(1).ToArray();
+                var daily = launch.SequenceEqual(["--local-mode=daily"]);
+                if (daily != LocalQuerySettings.Daily) throw new ArgumentException();
+                insert = daily;
+            }
             var target = new SharedDatabase(Read("ConnectionString"), Read("Database"), Read("Account"),
-                Guid.ParseExact(Read("ServerUuid"), "D"), isolation, bool.Parse(Read("AllowLogoutInsert", "false")), binding);
+                Guid.ParseExact(Read("ServerUuid"), "D"), isolation, insert, binding);
             var mode = config["Auth:PermissionMode"];
             if (mode is not ("actions" or "legacy")) throw new ArgumentException();
             var services = builder.Services;
-            services.AddSingleton(new UserPermissions(mode, config["Auth:SupervisorPermissionsJson"],
-                config["Auth:OperatorPermissionsJson"], Console.Error.WriteLine, modules));
-            services.AddSingleton(target);
-            services.AddDbContext<SharedContext>(options => options.UseMySQL(target.Connection, mysql => mysql.CommandTimeout(5)));
-            services.AddScoped<SharedAccounts>();
-            services.AddScoped<IAccountStore>(sp => sp.GetRequiredService<SharedAccounts>());
-            services.AddScoped<IRevocations>(sp => sp.GetRequiredService<SharedAccounts>());
-            ModuleManifest.AddSessions(services, new SymmetricSecurityKey(signing), TimeProvider.System, shared: true);
+            string? Grants(string role) => target.LocalBusiness ? LocalQuerySettings.Grants(role) :
+                config["Auth:" + role + "PermissionsJson"];
+            services.AddSingleton(new UserPermissions(mode, Grants("Supervisor"),
+                Grants("Operator"), Console.Error.WriteLine, modules));
+            AddServices(services, target, signing);
             return "UserSecrets";
         }
         catch (Exception)
         {
             throw new ConfigurationFailure("shared_configuration_invalid", "SharedDev", "Configuration");
         }
+    }
+
+    internal static void AddServices(IServiceCollection services, SharedDatabase target, byte[] signing)
+    {
+        services.AddSingleton(target);
+        services.AddDbContext<SharedContext>(options => options.UseMySQL(target.Connection, mysql => mysql.CommandTimeout(5)));
+        services.AddScoped<SharedAccounts>();
+        services.AddScoped<IAccountStore>(sp => sp.GetRequiredService<SharedAccounts>());
+        services.AddScoped<IRevocations>(sp => sp.GetRequiredService<SharedAccounts>());
+        ModuleManifest.AddSessions(services, new SymmetricSecurityKey(signing), TimeProvider.System, shared: true);
     }
 }

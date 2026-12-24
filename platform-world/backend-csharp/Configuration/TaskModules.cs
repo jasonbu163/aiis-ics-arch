@@ -7,7 +7,7 @@ internal sealed record TaskModules(bool Fields, bool Plans, bool Performance,
 {
     internal bool Full => Performance || Service || UserManagement || Project || SystemDictionary || Scheduling || Quality || Maintenance || ControlAgent || SchemaMaintenance || Observation || Energy || Acquisition;
 
-    internal static TaskModules Read(IConfigurationRoot config, bool shared)
+    internal static TaskModules Read(IConfigurationRoot config, bool shared, bool runtime = false)
     {
         bool Flag(string key)
         {
@@ -29,14 +29,19 @@ internal sealed record TaskModules(bool Fields, bool Plans, bool Performance,
             Flag("Modules:Observation:Enabled"),
             Flag("Modules:Energy:Enabled"),
             Flag("Modules:Acquisition:Enabled"));
+        if (config["SharedDev:Isolation"] == "LocalBusinessDevelopment" &&
+            (!modules.Service || modules.ControlAgent || modules.SchemaMaintenance))
+            throw new ConfigurationFailure("local_modules_invalid", "Modules", "Configuration");
+        if (config["SharedDev:Isolation"] == "LocalBusinessDevelopment")
+            modules = modules with { Observation = true, Energy = true };
         if (modules.Energy && !modules.Observation)
             throw new ConfigurationFailure("energy_dependency_invalid", "Modules:Observation:Enabled", "Configuration");
-        if (modules.Full && (!shared || config["SharedDev:Isolation"] is not ("FullApiDevelopment" or "FullApiVerification")))
+        if (modules.Full && (!shared || !runtime && config["SharedDev:Isolation"] is not ("FullApiDevelopment" or "FullApiVerification" or "LocalBusinessDevelopment")))
             throw new ConfigurationFailure("full_api_isolation_required", "SharedDev:Isolation", "Configuration");
         if (modules.Acquisition) _ = Flag("Modules:Acquisition:Adopted");
         if (modules.Scheduling) _ = Flag("Modules:Scheduling:Adopted");
         if (modules.Performance && (!modules.Plans ||
-                config["SharedDev:Isolation"] is not ("FullApiDevelopment" or "FullApiVerification")))
+                !runtime && config["SharedDev:Isolation"] is not ("FullApiDevelopment" or "FullApiVerification" or "LocalBusinessDevelopment")))
             throw new ConfigurationFailure("performance_dependency_invalid", "Modules:Performance:Enabled", "Configuration");
         if ((modules.Plans && !modules.Fields) || (modules.Fields && (!shared ||
                 !string.IsNullOrEmpty(config["Database:ConnectionString"]))))

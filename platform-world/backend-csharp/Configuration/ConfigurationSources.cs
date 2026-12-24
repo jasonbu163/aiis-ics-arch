@@ -27,7 +27,7 @@ internal static class ConfigurationSources
             {
                 CommandLineConfigurationProvider => "CommandLine",
                 EnvironmentVariablesConfigurationProvider => "EnvironmentVariables",
-                JsonConfigurationProvider { Source.Path: "secrets.json" } => "UserSecrets",
+                JsonStreamConfigurationProvider or JsonConfigurationProvider { Source.Path: "secrets.json" } => "UserSecrets",
                 JsonConfigurationProvider => "AppSettings",
                 _ => "Configuration"
             });

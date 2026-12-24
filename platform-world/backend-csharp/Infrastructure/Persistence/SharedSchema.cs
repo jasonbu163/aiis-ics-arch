@@ -60,4 +60,29 @@ internal static class SharedSchema
         }
         if (unique.Count != 0) throw new InvalidOperationException();
     }
+
+    internal static async Task VerifyModules(DbConnection connection, Configuration.TaskModules modules, CancellationToken ct)
+    {
+        bool Required(string column) => column.Split('_', '.')[0] switch
+        {
+            "acq" => modules.Acquisition, "energy" => modules.Energy,
+            "equipment" or "monitor" or "observation" => modules.Observation,
+            "fault" or "maintenance" or "stop" => modules.Maintenance,
+            "performance" => modules.Performance, "plan" => modules.Plans,
+            "project" or "projects" => modules.Project, "quality" => modules.Quality,
+            "scheduling" => modules.Scheduling, "sys" => modules.SystemDictionary,
+            "task" => modules.Fields, _ => true
+        };
+        var required = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "read-columns.txt"))
+            .Where(Required).ToHashSet(StringComparer.Ordinal);
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT CONCAT(c.TABLE_NAME,'.',c.COLUMN_NAME) FROM information_schema.COLUMNS c
+            JOIN information_schema.TABLES t USING(TABLE_SCHEMA,TABLE_NAME)
+            WHERE c.TABLE_SCHEMA=DATABASE() AND t.ENGINE='InnoDB'
+            """;
+        await using var rows = await command.ExecuteReaderAsync(ct);
+        while (await rows.ReadAsync(ct)) required.Remove(rows.GetString(0));
+        if (required.Count != 0) throw new InvalidOperationException();
+    }
 }

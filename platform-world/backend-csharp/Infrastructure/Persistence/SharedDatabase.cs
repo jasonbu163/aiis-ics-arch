@@ -12,19 +12,37 @@ internal sealed class SharedDatabase
 {
     internal readonly string Connection;
     internal readonly bool AllowInsert;
+    internal readonly bool LocalBusiness;
+    private readonly string? source;
+    internal bool Runtime => source != null;
+    internal bool Daily => LocalBusiness && AllowInsert && (Runtime || AIIS.Backend.Configuration.LocalQuerySettings.Daily);
     private readonly string database, account;
     private readonly Guid instance;
     private readonly byte[] binding;
 
-    internal SharedDatabase(string raw, string database, string account, Guid instance, string isolation, bool insert, byte[] binding)
+    internal SharedDatabase(string raw, string database, string account, Guid instance, string isolation, bool insert, byte[] binding, string? ca = null)
     {
         // 只接受五个规范字段，先检测重复再交给驱动，避免后值覆盖和别名歧义。
-        var fields = raw.TrimEnd(';').Split(';').Select(f => f.Split('=', 2)[0].Trim()).ToArray();
+        var fields = ca == null ? raw.TrimEnd(';').Split(';').Select(f => f.Split('=', 2)[0].Trim()).ToArray()
+            : RuntimeFields(raw);
         if (fields.Length != 5 || !new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)
                 .SetEquals(["Server", "Port", "User ID", "Database", "Password"])) throw new ArgumentException();
         var cs = new MySqlConnectionStringBuilder(raw);
+        if (ca != null && new DbConnectionStringBuilder { ConnectionString = raw }.Count != 5)
+            throw new ArgumentException();
+        if (ca != null)
+        {
+            var parts = account.Split('@');
+            if (isolation != "Runtime" || parts.Length != 2 || !ValidSource(parts[1]) ||
+                cs.Port is 0 or > 65535 || Uri.CheckHostName(cs.Server) is not (UriHostNameType.Dns or UriHostNameType.IPv4) ||
+                !Regex.IsMatch(cs.Server, @"\A[A-Za-z0-9.-]+\z")) throw new ArgumentException();
+            account = parts[0];
+            source = parts[1];
+        }
         var allowed = isolation switch
         {
+            "Runtime" => Runtime,
+            "LocalBusinessDevelopment" => cs.Port == 3307,
             "None" => cs.Port == 3307,
             "Development" => cs.Port == 3325 && database == "be025_dev" && account is "be025_dev_ro" or "be025_dev_web",
             "Verification" => cs.Port == 3326 && database == "be025_qa" && account is "be025_qa_ro" or "be025_qa_web",
@@ -34,21 +52,62 @@ internal sealed class SharedDatabase
             "FullApiVerification" => cs.Port == 3330 && database == "be028_qa" && account == "be028_qa_web",
             _ => false
         };
-        if (!allowed || instance == Guid.Empty || cs.Server != "127.0.0.1" || cs.Database != database ||
+        if (!allowed || instance == Guid.Empty || !Runtime && cs.Server != "127.0.0.1" || cs.Database != database ||
             cs.UserID != account || !Regex.IsMatch(database, @"\A[A-Za-z0-9_]{1,64}\z") ||
             !Regex.IsMatch(account, @"\A[A-Za-z0-9_]{1,32}\z") || account.Equals("root", StringComparison.OrdinalIgnoreCase) ||
             string.IsNullOrWhiteSpace(cs.Password)) throw new ArgumentException();
-        Connection = new MySqlConnectionStringBuilder
+        var connection = new MySqlConnectionStringBuilder
         {
-            Server = "127.0.0.1", Port = cs.Port, Database = database, UserID = account, Password = cs.Password,
+            Server = cs.Server, Port = cs.Port, Database = database, UserID = account, Password = cs.Password,
             ConnectionTimeout = 5, DefaultCommandTimeout = 5, ConnectionReset = true,
             SslMode = MySqlSslMode.Required, CharacterSet = "utf8mb4", TreatTinyAsBoolean = false
-        }.ConnectionString;
+        };
+        if (ca != null)
+        {
+            connection.SslMode = MySqlSslMode.VerifyFull;
+            connection.SslCa = ca;
+        }
+        Connection = connection.ConnectionString;
         this.database = database;
         this.account = account;
         this.instance = instance;
         this.binding = binding;
+        LocalBusiness = Runtime || isolation == "LocalBusinessDevelopment";
         AllowInsert = insert;
+    }
+
+    // 驱动处理引号、分号和转义；另保留字段名以拒绝重复配置和别名。
+    private static string[] RuntimeFields(string raw)
+    {
+        var keys = new List<string>();
+        var pattern = new Regex("""\G\s*([^=;]+)=\s*(?:"(?:[^"]|"")*"|'(?:[^']|'')*'|[^;'"]*)\s*(?:;|\z)""",
+            RegexOptions.None, TimeSpan.FromMilliseconds(100));
+        for (var i = 0; i < raw.Length;)
+        {
+            var match = pattern.Match(raw, i);
+            if (!match.Success) throw new ArgumentException();
+            keys.Add(match.Groups[1].Value.Trim());
+            i += match.Length;
+        }
+        return keys.ToArray();
+    }
+
+    private static bool ValidSource(string source)
+    {
+        if (System.Net.IPAddress.TryParse(source, out var ip)) return ip.ToString() == source;
+        return System.Net.IPNetwork.TryParse(source, out var network) &&
+            network.PrefixLength > 0 && network.ToString() == source;
+    }
+
+    internal bool RuntimeGrants(IReadOnlyList<string> grants)
+    {
+        var privileges = Daily ? "SELECT, INSERT, UPDATE, DELETE" : "SELECT";
+        var schema = database.Replace("_", "\\_");
+        return Runtime && grants.Count == 2 &&
+            grants.Any(g => g.StartsWith("GRANT USAGE ON *.* TO ", StringComparison.Ordinal)) &&
+            grants.Any(g => g.StartsWith($"GRANT {privileges} ON {schema}.* TO ", StringComparison.Ordinal) ||
+                g.StartsWith($"GRANT {privileges} ON `{schema}`.* TO ", StringComparison.Ordinal)) &&
+            !grants.Any(g => g.Contains("WITH GRANT OPTION", StringComparison.Ordinal));
     }
 
     internal string Bind(int id, string username, DateTime created, string hash)
@@ -61,7 +120,7 @@ internal sealed class SharedDatabase
         return Convert.ToHexString(HMACSHA256.HashData(binding, data.ToArray()));
     }
 
-    internal async Task Verify(DbConnection connection, CancellationToken ct)
+    internal async Task Verify(DbConnection connection, CancellationToken ct, bool preflight = false)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = "SHOW SESSION STATUS LIKE 'Ssl_cipher'";
@@ -78,6 +137,32 @@ internal sealed class SharedDatabase
                 row.GetString(2) != account || row.GetString(3) != account ||
                 !row.GetString(4).Split(',').Any(m => m is "STRICT_TRANS_TABLES" or "STRICT_ALL_TABLES") ||
                 row.GetString(5) != "+08:00" || row.GetInt32(6) != 28800) throw new InvalidOperationException();
+        if (LocalBusiness)
+        {
+            command.CommandText = "SELECT CURRENT_USER(), CURRENT_ROLE()";
+            await using (var identity = await command.ExecuteReaderAsync(ct))
+                if (!await identity.ReadAsync(ct) || identity.GetString(0) != account + "@" + (source ?? "%") ||
+                    identity.GetString(1) != "NONE") throw new InvalidOperationException();
+            var writable = Daily && !preflight;
+            if (!writable)
+            {
+                command.CommandText = "SET SESSION TRANSACTION READ ONLY";
+                await command.ExecuteNonQueryAsync(ct);
+            }
+            command.CommandText = "SELECT @@session.transaction_read_only,@@global.read_only,@@global.super_read_only,@@session.autocommit,@@partial_revokes";
+            await using (var state = await command.ExecuteReaderAsync(ct))
+                if (!await state.ReadAsync(ct) || state.GetInt32(0) != (writable ? 0 : 1) ||
+                    state.GetInt32(1) != 0 || state.GetInt32(2) != 0 || state.GetInt32(3) != 1 || state.GetInt32(4) != 0)
+                    throw new InvalidOperationException();
+            command.CommandText = "SHOW GRANTS";
+            var grants = new List<string>();
+            await using (var rows = await command.ExecuteReaderAsync(ct))
+                while (await rows.ReadAsync(ct)) grants.Add(rows.GetString(0));
+            var schema = database.Replace("_", "\\_");
+            if (Runtime ? !RuntimeGrants(grants) : grants.Count != 2 || !grants.Any(g => g.StartsWith("GRANT USAGE ON *.* TO ")) ||
+                !grants.Any(g => g.StartsWith($"GRANT ALL PRIVILEGES ON `{schema}`.* TO ")) ||
+                grants.Any(g => g.Contains("WITH GRANT OPTION"))) throw new InvalidOperationException();
+        }
         await SharedSchema.Verify(command, ct);
     }
 }

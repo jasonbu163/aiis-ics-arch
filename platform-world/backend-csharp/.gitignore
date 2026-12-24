@@ -3,3 +3,4 @@
 **/TestResults/
 logs/
 *.user
+.local-business.json

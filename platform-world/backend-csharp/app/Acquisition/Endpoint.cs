@@ -20,13 +20,17 @@ public abstract class AcquisitionEndpoint : EndpointWithoutRequest<object>
             case "PATCH": Patch(op.Path); break;
             case "PUT": Put(op.Path); break;
         }
-        if (!op.Admin) AllowAnonymous();
+        if (!op.Admin && !(Config?["SharedDev:Isolation"] is "LocalBusinessDevelopment" or "Runtime" &&
+                op.Method == "GET" && op.Path.StartsWith("/api/v1/acquisition-data/", StringComparison.Ordinal)))
+            AllowAnonymous();
         Options(o => o.WithTags(op.Tag));
     }
     public override async System.Threading.Tasks.Task HandleAsync(CancellationToken ct)
     {
         var op = Current;
-        if (op.Admin && HttpContext.Features.Get<Session>()?.Account.Role != "admin")
+        // 本机模式没有可证明的细分授权，实时和历史均仅限本端管理员。
+        if ((op.Admin || Config?["SharedDev:Isolation"] is "LocalBusinessDevelopment" or "Runtime") &&
+            HttpContext.Features.Get<Session>()?.Account.Role != "admin")
         {
             await Send.ResultAsync(Results.Json(new { detail = "权限不足，需要管理员权限" }, statusCode: 403)); return;
         }

@@ -15,6 +15,8 @@ internal sealed class ObservationProfile
     {
         try
         {
+            if(configuration["SharedDev:Isolation"] is "LocalBusinessDevelopment" or "Runtime")
+                return AIIS.Backend.Configuration.LocalQuerySettings.Profile ?? throw new InvalidOperationException();
             var path=configuration["Observation:ProfileFile"];
             if(string.IsNullOrWhiteSpace(path)|| !Path.IsPathFullyQualified(path))throw new InvalidOperationException();
             var file=new FileInfo(path);
