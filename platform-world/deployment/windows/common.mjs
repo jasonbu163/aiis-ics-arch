@@ -31,6 +31,17 @@ export function run(command,args,options={}) {
   if (result.status!==0) {
     const error=new Error(command+' '+(command==='docker' ? args[2] : args[0])+' failed: '+(result.status ?? result.error?.code ?? result.signal))
     error.steps=(result.stdout??'').split('\n').filter(line=>/^\{"revision": "[a-f0-9]{12}", "status": "completed"\}$/.test(line))
+    // 维护失败只透出受限错误码，避免打印环境变量或数据库连接信息。
+    const diagnostic=(result.stdout??'').split('\n').find(line=>line.startsWith('{"stage":'))
+    if (diagnostic) {
+      try {
+        const {stage,status,reason,missing}=JSON.parse(diagnostic)
+        if (status==='failed' && /^[a-z0-9_]{1,48}$/.test(stage) && /^[a-zA-Z_]{1,64}$/.test(reason)) {
+          error.message+=' '+stage+' '+reason
+          if (Array.isArray(missing)) error.message+=' '+missing.filter(k=>/^(PW_|ENERGY_)[A-Z_]+$/.test(k)).join(',')
+        }
+      } catch { /* 非结构化输出保持隐藏。 */ }
+    }
     throw error
   }
   return result.stdout.trim()
@@ -62,10 +73,25 @@ export function validateSite(s,site,local) {
     if (s.backend==='csharp') check(s.mode===(s.frontend==='js'?'Daily':'ReadOnly'),'Wrong rehearsal mode')
     const port=(site.includes('/qa/')?28761:28661)+(s.frontend==='js'?1:0)+(s.backend==='csharp'?10:0)
     check(s.port===port,'Unexpected rehearsal port')
-  } else check(s.port===18081,'Unexpected Web port')
+  } else check(s.port===(s.shared?18082:18081),'Unexpected Web port')
+  if (s.shared) {
+    check(!local && s.backend==='csharp' && s.frontend==='js' && s.mode==='ReadOnly','Invalid shared installation')
+    if (s.current) check(s.python && s.python.image===s.maintenance && s.python.commit===s.current.commit &&
+      s.python.project!==s.current.project && ['python','csharp'].includes(s.active),'Inconsistent shared pair')
+  }
   if (local) check(site.includes('/mac/'+s.backend+'/'+s.frontend+'/'),'Wrong rehearsal state')
   check(/^pw[a-f0-9]{12}$/.test(s.id) && ['python','csharp'].includes(s.backend) && ['ts','js'].includes(s.frontend) &&
     s.variant===(s.frontend==='ts'?'typescript':'javascript') && s.project===s.id+'db' && s.network===s.project+'_default' &&
     s.volume===s.project+'_mysql_data' && s.site===site && /^[a-f0-9]{64}$/.test(s.db) &&
     /^\d+(\.\d+){3}\/\d+(\.\d+){3}$/.test(s.host),'Invalid installation identity')
+}
+
+// 两个站点共用数据库身份，应用容器和端口各自独立。
+export function pythonSite(s) {
+  return {...s,backend:'python',frontend:'ts',variant:'typescript',port:18081,current:s.python,candidate:undefined}
+}
+export function sharedTarget(action,active,running) {
+  const target=action==='start-python'?'python':action==='start-csharp'?'csharp':active
+  check(!running || target===active,'Stop the current application before switching')
+  return target
 }

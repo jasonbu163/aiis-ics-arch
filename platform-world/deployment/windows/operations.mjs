@@ -3,8 +3,8 @@ import {appendFileSync,closeSync,existsSync,mkdirSync,openSync,writeFileSync,sta
 import {createServer} from 'node:net'
 import {homedir} from 'node:os'
 import {join,resolve} from 'node:path'
-import {check,validateSite,docker,hash,hex,json,read,save} from './common.mjs'
-import {materials} from './csharp.mjs'
+import {check,validateSite,pythonSite,sharedTarget,docker,hash,hex,json,read,save} from './common.mjs'
+import {materials,sharedImages} from './csharp.mjs'
 import {build} from './build.mjs'
 import {checkAccess,identity,initialize,layout,online,provision,revoke} from './database.mjs'
 import {compose,halt,start,verify} from './application.mjs'
@@ -37,14 +37,14 @@ function preflight() {
   check(local ? endpoint==='unix://'+homedir()+'/.docker/run/docker.sock' :
     /^npipe:\/\/\/\/\.\/pipe\/dockerDesktopLinuxEngine$/i.test(endpoint),'Local Docker Desktop only')
   check(docker(['info','--format','{{.OSType}}'])==='linux','Linux containers required')
-  check(docker(['compose','run','--help']).includes('--env-from-file'),'Upgrade Compose')
+  docker(['compose','version'])
 }
 async function execute() {
-  check(['install','update','backup','start','stop'].includes(action) && ['ts','js'].includes(front),'Bad arguments')
+  check(['install','update','backup','start','stop','start-python','start-csharp'].includes(action) && ['ts','js'].includes(front),'Bad arguments')
   check(!/['\r\n$]/.test(site) && (local ? /^\/.*\/\.local\/ARCH-PW-006\/(dev|qa)\/mac\/(python|csharp)\/(ts|js)\/[\w-]+\/site$/.test(site) :
     process.platform==='win32' && site===join(process.env.LOCALAPPDATA,'AIIS','PW')) && site===resolve(site),'Invalid site')
   const input=json(0)
-  check(action==='install'?['python','csharp'].includes(choice):choice==='stored','Selection only accepted on install')
+  check(action==='install'?['python','csharp','shared'].includes(choice):choice==='stored','Selection only accepted on install')
   if (local && action==='install') {
     check(site.includes('/mac/'+choice+'/'+front+'/'),'Rehearsal combination mismatch')
     if (choice==='csharp') check(input.mode===(front==='js'?'Daily':'ReadOnly'),'Rehearsal mode mismatch')
@@ -84,15 +84,22 @@ async function execute() {
   if (initial) {
     const id='pw'+hex(6)
     const project=id+'db'
-    const cs=choice==='csharp'
-    const images=cs?materials(site,input.commit):undefined
+    const shared=choice==='shared'
+    const cs=shared || choice==='csharp'
+    if (shared) {
+      check(!local && input.mode==='ReadOnly' && !existsSync(join(site,'pending')),'New Windows shared installation required')
+      await portFree(18081)
+      await portFree(18082)
+    }
+    const images=shared?sharedImages(input.commit):cs?materials(site,input.commit):undefined
     if (cs) check(['Daily','ReadOnly'].includes(input.mode),'Invalid access mode')
-    const port=local?(site.includes('/qa/')?28761:28661)+(front==='js'?1:0)+(cs?10:0):18081
-    await portFree(port)
+    const port=local?(site.includes('/qa/')?28761:28661)+(front==='js'?1:0)+(cs?10:0):shared?18082:18081
+    if (!shared) await portFree(port)
     const key=local?hex(32):input.key
     if (local) save(join(site,'key.protected'),key)
     s={site,id,backend:choice,frontend:front,variant:front==='ts'?'typescript':'javascript',port,project,network:project+'_default',
       volume:project+'_mysql_data',evidence:id+'-evidence',keyCheck:hash(key)}
+    if (shared) Object.assign(s,{shared,backend:'csharp',frontend:'js',variant:'javascript',active:'python'})
     if (cs) {
       Object.assign(s,{mode:input.mode,maintenance:images.maintenance,tls:project+'-tls'})
       save(join(site,'application.secret'),hex(24))
@@ -105,12 +112,26 @@ async function execute() {
       .replace(/^MYSQL_PASSWORD=.*$/m,'MYSQL_PASSWORD='+hex(24)).replace(/^JWT_SECRET_KEY=.*$/m,'JWT_SECRET_KEY='+hex(32))
       .replace(/^API_PERMISSION_MODE=.*$/m,'API_PERMISSION_MODE=actions'))
     const c=build(s,site,input.commit,record,images)
+    if (shared) {
+      save(join(site,'base.env'),read(join(site,'maintenance.env')).replace(/^MYSQL_USER=.*$/m,'MYSQL_USER=pwpython')
+        .replace(/^MYSQL_PASSWORD=.*$/m,'MYSQL_PASSWORD='+hex(24)))
+      const py=pythonSite(s)
+      s.python=build(py,site,input.commit,phase=>{s.python=py.candidate;record(phase)})
+      check(s.python.image===s.maintenance && s.python.contract===c.contract,'Different Python application and migration source')
+    }
     provision(s,site,record)
     initialize(s,site,input.password,record)
     record('compose')
     compose(s,c,site)
     record('start')
     start(s,c,site,input.password)
+    if (shared) {
+      halt(s,c,site)
+      const py=pythonSite(s)
+      compose(py,s.python,site)
+      record('start-python')
+      start(py,s.python,site,input.password)
+    }
     s.current=c
     delete s.candidate
     record('running')
@@ -127,6 +148,35 @@ async function execute() {
   check(['running','stopped'].includes(s.phase),'Incomplete operation; inspect isolated state')
   const c=s.current
   const running=identity(s)
+  if (s.shared) {
+    const py=pythonSite(s)
+    const python=verify(py,s.python,site)
+    const cs=verify(s,c,site)
+    check(running || ![...python,...cs].some(Boolean),'Database stopped with active application; isolate and reconcile')
+    check(!python.some(Boolean) || !cs.some(Boolean),'Both pairs active; isolate and reconcile')
+    if (action==='stop') {
+      if (running) {
+        if (python.some(Boolean)) halt(py,s.python,site)
+        if (cs.some(Boolean)) halt(s,c,site)
+        stopDB()
+      }
+      record('stopped')
+      return
+    }
+    check(action!=='update','Shared upgrades require review of both packages')
+    check(action!=='backup' || !running,'Stop both applications before shared backup')
+    check(python.every(v=>v===(running && s.active==='python')) &&
+      cs.every(v=>v===(running && s.active==='csharp')),'Partial service state; use stop')
+    if (action!=='backup') {
+      const target=sharedTarget(action,s.active,running)
+      const selected=target==='python'?py:s
+      if (!running) await portFree(selected.port)
+      start(selected,selected.current,site)
+      s.active=target
+      record('running')
+      return
+    }
+  } else check(!action.startsWith('start-'),'Use start for a single installation')
   check(verify(s,c,site).every(v=>v===running),'Partial service state')
   if (action==='start') {
     if (!running) await portFree(s.port)
@@ -195,7 +245,7 @@ async function execute() {
 try { await execute() } catch (e) {
   console.error('Failed at',s?.phase??'preflight',e.code??(e.constructor===Error?e.message:'invalid input'),'. Keep state. See README recovery.')
   if (s?.db && action==='install' && fd!==undefined) {
-    try { if (s.candidate?.web) halt(s,s.candidate,site); stopDB() } catch { console.error('Verify isolation immediately') }
+    try { if (s.python?.web) halt(pythonSite(s),s.python,site); if (s.candidate?.web) halt(s,s.candidate,site); stopDB() } catch { console.error('Verify isolation immediately') }
   }
   process.exitCode=1
 } finally { if (fd!==undefined) {closeSync(fd);unlinkSync(lock)} }

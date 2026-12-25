@@ -1,5 +1,7 @@
 # 初始化与本地验证
 
+[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](windows/shared.zh-CN.md) · 只安装一次，Python 读写、C# 只读，分时运行。
+
 [Windows x64 同机运行 JS 与 C#](windows-csharp.zh-CN.md) 说明自包含 ZIP 的构建、验包、包外配置和回退。Windows 实机验证待另批。
 
 [Windows 单机运维入口 · Python 或 C# 配 TS / JS](windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
@@ -268,7 +270,7 @@ Vite `/api` proxy 会把原始路径传给 backend。健康检查使用 backend 
 2. 按[生产示例](../backend-python/.env.docker.prod.example) 私下填写 `backend/.env`。设置 `BACKEND_HOST=0.0.0.0`、`BACKEND_PORT=8000`、可达的外置 MySQL 地址和端口、非 root 应用凭据、私有 JWT_SECRET_KEY，按启动策略明确 SUPERVISOR_API_PERMISSIONS_JSON 和 OPERATOR_API_PERMISSIONS_JSON。可选模块默认关闭。仅允许运维和服务身份读取，挂至只读 `/app/.env`。预建可写 `logs/backend/` 对应 `/app/logs`，保持 `LOG_DIR=logs`。[镜像](../backend-python/Dockerfile) 自带 config 和迁移，保留内置配置，外置 MySQL 无需挂 data。初始化和迁移另批。
 3. Web 主机把 `dist/` 内容复制至 `wwwroot/`，确认服务可读 `wwwroot/index.html` 及资源。容器模式将该目录挂至 `/usr/share/nginx/html/current`，复制 [nginx.conf](../frontend-javascript/nginx.conf) 为 `nginx/nginx.conf` 挂至 `/etc/nginx/conf.d/default.conf`，两项均只读。纯后端宿主可省略这两项源文件。凭据、采用文件和备份置于 Web 根、源码、镜像及公开交付包以外。
 
-仅对已获批且已验证的 [实绩采用](../backend-python/app/performance/integration_config.py) `shanghai-v1`，另行只读挂载有效私有采用文件，例如 `private/adoption.json` 到 `/run/pw/adoption.json`，PERFORMANCE_INTEGRATION_ADOPTION_FILE 填容器绝对路径。维护证据仅随对应命令提供。
+通用实绩无需旧接入文件。下列私有路径仅按需添加。
 
 **Python + TS 源码部署。** 按[只读 Linux 卷流程](../docs/python-typescript-operations.zh-CN.md)配置。旧镜像须独立核验后才能启用以下加载器。
 

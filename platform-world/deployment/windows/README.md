@@ -1,14 +1,18 @@
 # Windows installation and operations
 
+[Windows 11 installation · Python + TS and C# + JS on one database](shared.md) · Install once and run one pair at a time. Python has CRUD and C# has read-only access.
+
 [中文](README.zh-CN.md) · [Manual installation](../windows.md) · [Private profiles and adoption](../../docs/python-typescript-operations.md) · [Development evidence](../../plans/ARCH-PW-006-windows-python-web-operations/tasks.md)
 
 Use this entrypoint for one new dedicated installation. Existing databases and manual stacks cannot be adopted. Python + TS (default) and Python + JS have separate Mac rehearsals. Windows 11 hardware, Windows Server and field operation require separate approval and verification. C# + JS and C# + TS have offline Web builds and Compose checks only. PowerShell, both backend images and live integration remain pending. Only one frontend and one business backend may be online. There is no automatic backend switch or replay.
 
 The Mac rehearsal excluded GitHub access. Its snapshot changed only the Dockerfile uv copy source to a verified PyPI Linux ARM64 uv 0.7.8 binary. The version matches, but provenance and artifact identity differ. The original GHCR image and Windows x64 build remain unverified. The production Dockerfile is unchanged.
 
+The single-pair install and update procedures below exclude shared installations.
+
 ## Python installation
 
-1. As the intended operator on an approved Windows 11 x64 host, prepare PowerShell 7.4+, Git, Node 22.19.0, pnpm 11.11.0 and Docker Desktop running Linux containers. Select local desktop-linux and remove Docker context and host overrides. Compose must support --env-from-file, !reset and !override. Preload mysql:8.4.6 and the Nginx digest from the [production template](../python-typescript/docker-compose.prod.yml). The [production Dockerfile](../../backend-python/Dockerfile) needs pinned Python and uv images and access to locked dependencies. Leave at least 3 GiB on the system disk plus adequate Docker, build, data and backup capacity. Reserve 127.0.0.1:18081.
+1. As the intended operator on an approved Windows 11 x64 host, prepare PowerShell 7.4+, Git, Node 22.19.0, pnpm 11.11.0 and Docker Desktop running Linux containers. Select local desktop-linux and remove Docker context and host overrides. Compose must support !reset and !override. Preload mysql:8.4.6 and the Nginx digest from the [production template](../python-typescript/docker-compose.prod.yml). The [production Dockerfile](../../backend-python/Dockerfile) needs pinned Python and uv images and access to locked dependencies. Leave at least 3 GiB on the system disk plus adequate Docker, build, data and backup capacity. Reserve 127.0.0.1:18081.
 2. Obtain specific authorization for this host and a new empty instance. The startup setting log-bin-trust-function-creators=ON persists across restarts. During initial migration only, a subnet-bound migrator gets direct global SELECT, SHOW VIEW, TRIGGER and EVENT plus target-schema DDL/DML. After revocation its locked identity keeps only the table grants needed for trigger execution. Routine pwapp has SELECT, INSERT, UPDATE and DELETE in one schema. Stop without explicit authorization.
 3. Prepare a clean checkout of the approved commit and enter its script directory. Run **one** install command. Confirm the displayed HEAD with the approved full SHA, then type APPROVED to confirm the privileges. Enter an admin password at the masked prompt (12–20 characters, at most 72 UTF-8 bytes). Keep it in a credential vault. Never include secrets in commands, scripts or logs.
 
@@ -56,8 +60,8 @@ Create pending under the private root and provide settings.json and only the req
 ```
 
 - frontend accepts VITE_SUPERVISOR_PAGE_ACCESS_JSON, VITE_OPERATOR_PAGE_ACCESS_JSON and VITE_SCHEDULING_ADOPTED. Use page IDs from the selected manifest, with operator a subset of supervisor. Python actions separately validate SUPERVISOR_API_PERMISSIONS_JSON and OPERATOR_API_PERMISSIONS_JSON under backend. SCHEDULING_ADOPTED must match the frontend. Assert SCHEDULING_LEGACY_WRITES_PAUSED only after actual write suspension.
-- The [production sample](../../backend-python/.env.docker.prod.example) maps TASK_INTEGRATION_ENABLED to task.json, OBSERVATION_ENABLED to obs.json and PLC_FACTS_V2_ENABLED to plc.json. Use consumers.json only for strong credential digests and exact consumer, PLC, DB and operation grants. The script copies them to a Linux volume with UID 0 matching the image, mode 0700 for the directory and 0600 for files, mounted read-only at /run/pw.
-- Confirm schema and serverUuid for observation and acquisition. Verify device scope, read grants, source registration, v2/v3 and consumer rights. Check task producer and version. Legacy performance ingestion requires separate authorization, PERFORMANCE_INTEGRATION_ENABLED, scoped EQUIPMENT_IDS_JSON and PRODUCER_IDS_JSON (both prefixed with PERFORMANCE_INTEGRATION_), STORAGE_PROFILE with the same prefix set to shanghai-v1, and performance.json adoption evidence. Parsing a legacy profile does not enable retired routes. Verify allowed reads and denied paths against the [operations guide](../../docs/python-typescript-operations.md).
+- The [optional settings guide](../../docs/python-typescript-operations.md) maps TASK_INTEGRATION_ENABLED to task.json, OBSERVATION_ENABLED to obs.json and PLC_FACTS_V2_ENABLED to plc.json. Use consumers.json only for strong credential digests and exact consumer, PLC, DB and operation grants. The script copies them to a Linux volume with UID 0 matching the image, mode 0700 for the directory and 0600 for files, mounted read-only at /run/pw.
+Generic performance needs no legacy profile. Preserve old performance.json configurations for separate review before updating existing sites. Follow the [operations guide](../../docs/python-typescript-operations.md) for optional acquisition, observation and task mapping.
 
 ## Isolated recovery and interruption
 

@@ -1,5 +1,7 @@
 # Initialization and Local Verification
 
+[Windows 11 installation · Python + TS and C# + JS on one database](windows/shared.md) · Install once and run one pair at a time. Python has CRUD and C# has read-only access.
+
 [JS and C# on Windows x64](windows-csharp.md) covers self-contained ZIP builds, integrity checks, external configuration and rollback. Native Windows validation needs separate approval.
 
 [Windows single-host operations · Python or C# with TS / JS](windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
@@ -267,7 +269,7 @@ Rebuild when source, dependencies or build inputs change. Reuse across customers
 2. Privately fill `backend/.env` from the [production example](../backend-python/.env.docker.prod.example). Set `BACKEND_HOST=0.0.0.0`, `BACKEND_PORT=8000`, reachable external MySQL host/port, non-root application credentials, a private JWT_SECRET_KEY and explicit SUPERVISOR_API_PERMISSIONS_JSON and OPERATOR_API_PERMISSIONS_JSON per startup policy. Keep optional modules off. Restrict reads to operators and service identity. Mount read-only at `/app/.env`. Precreate writable `logs/backend/` for `/app/logs` with `LOG_DIR=logs`. The [image](../backend-python/Dockerfile) contains config and migrations. Leave config intact and MySQL external, without a data bind. Approve initialization and migrations separately.
 3. On the Web host copy the contents of `dist/` into `wwwroot/`. Confirm `wwwroot/index.html` and assets are readable by the service. Container mode binds this directory at `/usr/share/nginx/html/current` and a copy of [nginx.conf](../frontend-javascript/nginx.conf) from `nginx/nginx.conf` at `/etc/nginx/conf.d/default.conf`, both read-only. Backend-only hosts can omit these two binds' source files. Keep credentials, adoption files and backups outside the Web root, source, images and public archive.
 
-Only for approved and verified [performance adoption](../backend-python/app/performance/integration_config.py) with `shanghai-v1`, separately bind a valid private adoption file read-only, e.g. `private/adoption.json` to `/run/pw/adoption.json`, and set PERFORMANCE_INTEGRATION_ADOPTION_FILE to the absolute container path. Maintenance evidence is command-specific.
+Generic performance needs no legacy file. Add the private paths below only for enabled integrations.
 
 **Python + TS source deployment.** Follow the [read-only Linux volume procedure](../docs/python-typescript-operations.md). Verify older images separately before enabling these loaders.
 

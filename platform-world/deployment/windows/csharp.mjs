@@ -1,10 +1,10 @@
-// 仅使用本机核准的 BE-021 与 Python 维护镜像；不构建、不解析远端标签。
+// 单套 C# 使用已核准的本机镜像；共库首装从同一提交构建并核对镜像。
 import {lstatSync} from 'node:fs'
 import {randomBytes} from 'node:crypto'
 import {homedir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {check,digest,docker,hash,inspect,json,manifest,read,save,vacant} from './common.mjs'
+import {check,digest,docker,hash,inspect,json,manifest,read,run,save,vacant} from './common.mjs'
 const base=join(import.meta.dirname,'../csharp-javascript')
 const imageId=/^sha256:[a-f0-9]{64}$/
 export function validateImages(m,commit,get) {
@@ -21,6 +21,20 @@ export function validateImages(m,commit,get) {
   check(maint.Config.Cmd?.join()==='python,main.py' && !maint.Config.Entrypoint?.length &&
     maint.Config.WorkingDir==='/app','Wrong Python maintenance image')
 }
+// 共库首装直接构建同一干净提交的两个镜像，后续使用不可变 ID。
+export function sharedImages(commit) {
+  const root=resolve(import.meta.dirname,'../../..')
+  const git=(...args)=>run('git',['-C',root,...args])
+  check(process.platform==='win32' && git('rev-parse','HEAD')===commit &&
+    !git('status','--porcelain','--untracked-files=all'),'Clean Windows checkout required')
+  const build=name=>{
+    console.log('Building backend-'+name)
+    return docker(['build','--quiet',join(root,'platform-world','backend-'+name)],{timeout:1800000})
+  }
+  const m={commit,platform:'linux/amd64',csharp:build('csharp'),maintenance:build('python')}
+  check(git('rev-parse','HEAD')===commit && !git('status','--porcelain','--untracked-files=all'),'Checkout changed')
+  return verifyImages(m,commit)
+}
 export function materials(site,commit) {
   const path=join(site,'..','PW-images.json')
   const st=lstatSync(path)
@@ -29,6 +43,9 @@ export function materials(site,commit) {
   const endpoint=docker(['context','inspect','desktop-linux','--format','{{.Endpoints.docker.Host}}'])
   check(process.platform==='darwin'?endpoint==='unix://'+homedir()+'/.docker/run/docker.sock':
     process.platform==='win32' && endpoint.toLowerCase()==='npipe:////./pipe/dockerdesktoplinuxengine','Local Desktop required')
+  return verifyImages(m,commit)
+}
+function verifyImages(m,commit) {
   validateImages(m,commit,id=>inspect('image',id))
   const uid=docker(['run','--pull=never','--rm','--network','none','--entrypoint','id',m.csharp,'-u'])
   check(/^[1-9]\d*$/.test(uid),'Non-root app UID required')

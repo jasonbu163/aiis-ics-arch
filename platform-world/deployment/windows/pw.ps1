@@ -2,7 +2,7 @@
 [CmdletBinding(PositionalBinding=$false)]
 param(
   [Parameter(Position=0)][string]$Action,
-  [ValidateSet('python','csharp')][string]$Backend='python',
+  [ValidateSet('python','csharp','shared')][string]$Backend='python',
   [ValidateSet('ts','js')][string]$Frontend='ts',
   [switch]$Help
 )
@@ -13,12 +13,14 @@ if ($Action -ne 'install' -and ($PSBoundParameters.ContainsKey('Frontend') -or $
 if (!$Action -or $Help -or $Action -in @('help','--help','-h')) {
   Write-Output @'
 pw.ps1 install [-Backend python|csharp] [-Frontend ts|js]
+pw.ps1 install -Backend shared  (Python + TS and C# + JS, one new database)
+pw.ps1 start-python | start-csharp  (shared only, stop first)
 pw.ps1 start | stop | update | backup
-Default python + ts. C# requires approved local images and an isolated TLS database. See README before granting installation rights.
+Default python + ts. Standalone C# requires approved local images. Shared builds both images. See README before granting installation rights.
 '@
   exit 0
 }
-if ($Action -notin @('install','start','stop','update','backup')) { throw 'Unknown action. Use pw.ps1 help.' }
+if ($Action -notin @('install','start','stop','update','backup','start-python','start-csharp')) { throw 'Unknown action. Use pw.ps1 help.' }
 if ($PSVersionTable.PSVersion -lt [version]'7.4') { throw 'PowerShell 7.4+ required' }
 $test = $IsMacOS -and $env:PW006_REHEARSAL
 if (!$IsWindows -and !$test) { throw 'Windows or approved macOS rehearsal only' }
@@ -44,10 +46,17 @@ if ($actionName -in @('install','update')) {
     $commit = git -C $PSScriptRoot rev-parse HEAD
     if ($LASTEXITCODE -or $commit -notmatch '^[a-f0-9]{40}$') { throw 'Missing Git HEAD' }
     Write-Host "HEAD $commit"
-    if ((Read-Host 'Confirm approved full commit') -cne $commit) { throw 'Commit mismatch' }
+    if ($choice -ne 'shared' -and (Read-Host 'Confirm approved full commit') -cne $commit) { throw 'Commit mismatch' }
   }
   if ($actionName -eq 'install') {
     if ($test -and !$root.EndsWith("/$choice/$($Frontend.ToLowerInvariant())/$(Split-Path (Split-Path $root) -Leaf)/site")) { throw 'Combination mismatch' }
+    if ($choice -eq 'shared' -and ($test -or $PSBoundParameters.ContainsKey('Frontend'))) { throw 'Shared install fixes both frontend pairs on Windows' }
+    if ($choice -eq 'shared') {
+      if (Test-Path -LiteralPath $root) { throw 'Existing PW directory. Do not reinstall.' }
+      $dirty = git -C $PSScriptRoot status --porcelain --untracked-files=all
+      if ($LASTEXITCODE -or $dirty) { throw 'Use a clean checkout of the approved commit.' }
+      if ((node --version) -ne 'v22.19.0' -or (pnpm --version) -ne '11.11.0') { throw 'Node 22.19.0 and pnpm 11.11.0 required.' }
+    }
     if ($choice -eq 'csharp') {
       & node "$PSScriptRoot/csharp.mjs" $root $commit
       if ($LASTEXITCODE) { throw 'C# local prerequisites unavailable' }
@@ -61,9 +70,17 @@ if ($actionName -in @('install','update')) {
       if ($test -and (($Frontend -eq 'js') -ne ($mode -ceq 'Daily'))) { throw 'Unapproved rehearsal mode' }
     }
     $display=if ($choice -eq 'csharp') { $mode } else { 'DML' }
-    Write-Host "Install $choice + $Frontend, $display, commit $commit"
+    if ($choice -eq 'shared') {
+      Write-Host "Install Python + TS (CRUD), C# + JS (ReadOnly), same new DB, build both images from $commit"
+    } else { Write-Host "Install $choice + $Frontend, $display, commit $commit" }
     Write-Host 'New isolated MySQL. Persistent log-bin-trust-function-creators=ON. Temporary global SELECT, SHOW VIEW, TRIGGER and EVENT. Explicit approval required.'
     if (!$test -and (Read-Host 'Type APPROVED for these rights') -cne 'APPROVED') { throw 'Installation declined' }
+    if ($choice -eq 'shared') {
+      foreach ($image in @('mysql:8.4.6','nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10')) {
+        docker --context desktop-linux pull $image
+        if ($LASTEXITCODE) { throw "Failed to prepare $image" }
+      }
+    }
   }
   $password = if ($test) { [Console]::ReadLine() } else { Read-Host 'admin password (12–20 characters)' -MaskInput }
   if ($password.Length -lt 12 -or $password.Length -gt 20) { throw 'Use 12–20 characters for admin' }

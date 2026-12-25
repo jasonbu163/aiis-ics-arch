@@ -1,5 +1,7 @@
 # AIIS ICS Architecture 后端
 
+[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，Python 读写、C# 只读，分时运行。
+
 [Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
 
 [Python 与 C# 后端配置对照](../docs/backend-configuration-guide.zh-CN.md)

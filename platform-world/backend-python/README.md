@@ -1,5 +1,7 @@
 # AIIS ICS Architecture Backend
 
+[Windows 11 installation · Python + TS and C# + JS on one database](../deployment/windows/shared.md) · Install once and run one pair at a time. Python has CRUD and C# has read-only access.
+
 [Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
 
 [Python and C# backend configuration](../docs/backend-configuration-guide.md)

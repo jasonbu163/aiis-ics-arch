@@ -1,5 +1,7 @@
 # C# 后端开发与隔离验证
 
+[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，Python 读写、C# 只读，分时运行。
+
 [Windows x64 同机运行 JS 与 C#](../deployment/windows-csharp.zh-CN.md) 说明自包含 ZIP 的构建、验包、包外配置和回退。Windows 实机验证待另批。
 
 [Python 与 C# 后端配置对照](../docs/backend-configuration-guide.zh-CN.md)仅供 SharedDev 配置映射参考。旧匿名计划和独立认证说明已过时，启动以本文为准。

@@ -1,5 +1,7 @@
 # C# backend development and isolated verification
 
+[Windows 11 installation · Python + TS and C# + JS on one database](../deployment/windows/shared.md) · Install once and run one pair at a time. Python has CRUD and C# has read-only access.
+
 [JS and C# on Windows x64](../deployment/windows-csharp.md) covers self-contained ZIP builds, integrity checks, external configuration and rollback. Native Windows validation needs separate approval.
 
 [Python and C# backend configuration](../docs/backend-configuration-guide.md) is a reference for SharedDev field mapping only. Its anonymous Plan and standalone authentication instructions are obsolete. Follow the startup steps here.

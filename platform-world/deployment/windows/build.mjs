@@ -10,7 +10,7 @@ const pnpm = (args,cwd) => windows
   ? run('cmd.exe',['/d','/c','pnpm',...args],{cwd})
   : run('pnpm',args,{cwd})
 const profiles = {task:'TASK_INTEGRATION_PROFILE_FILE',obs:'OBSERVATION_PROFILE_FILE',plc:'PLC_FACTS_V2_PROFILE_FILE',
-  consumers:'ACQ_CONSUMPTION_CREDENTIALS_FILE',performance:'PERFORMANCE_INTEGRATION_ADOPTION_FILE'}
+  consumers:'ACQ_CONSUMPTION_CREDENTIALS_FILE'}
 export function settings(dir,cs=false) {
   const files=manifest(dir)
   const {frontend,backend,files:expected,...unknown}=json(join(dir,'settings.json'))
@@ -22,9 +22,7 @@ export function settings(dir,cs=false) {
   }
   const page=['VITE_SUPERVISOR_PAGE_ACCESS_JSON','VITE_OPERATOR_PAGE_ACCESS_JSON','VITE_SCHEDULING_ADOPTED']
   const keys=cs?['SCHEDULING_ADOPTED','ACQUISITION_ADOPTED','SUPERVISOR_API_PERMISSIONS_JSON','OPERATOR_API_PERMISSIONS_JSON']:['SUPERVISOR_API_PERMISSIONS_JSON','OPERATOR_API_PERMISSIONS_JSON','SCHEDULING_ADOPTED','SCHEDULING_LEGACY_WRITES_PAUSED',
-    'PERFORMANCE_MAPPING_INGEST_ID','PERFORMANCE_INTEGRATION_ENABLED','PERFORMANCE_INTEGRATION_EQUIPMENT_IDS_JSON',
-    'PERFORMANCE_INTEGRATION_PRODUCER_IDS_JSON','PERFORMANCE_INTEGRATION_STORAGE_PROFILE','TASK_INTEGRATION_ENABLED',
-    'OBSERVATION_ENABLED','PLC_FACTS_V2_ENABLED',...Object.values(profiles)]
+    'PERFORMANCE_MAPPING_INGEST_ID','TASK_INTEGRATION_ENABLED','OBSERVATION_ENABLED','PLC_FACTS_V2_ENABLED',...Object.values(profiles)]
   for (const [values,allowed] of [[frontend,page],[backend,keys]]) {
     for (const [key,value] of Object.entries(values)) {
       check(allowed.includes(key) && typeof value==='string' && !/['$\r\n\\]/.test(value),'Unsupported setting')
@@ -35,7 +33,7 @@ export function settings(dir,cs=false) {
   check((frontend.VITE_SCHEDULING_ADOPTED??'false')===(backend.SCHEDULING_ADOPTED??'false'),'Scheduling mismatch')
   for (const [name,key] of Object.entries(profiles)) {
     const file=name+'.json'
-    const flag={task:'TASK_INTEGRATION_ENABLED',obs:'OBSERVATION_ENABLED',plc:'PLC_FACTS_V2_ENABLED',performance:'PERFORMANCE_INTEGRATION_ENABLED'}[name]
+    const flag={task:'TASK_INTEGRATION_ENABLED',obs:'OBSERVATION_ENABLED',plc:'PLC_FACTS_V2_ENABLED'}[name]
     if (backend[key] || backend[flag]==='true') check(files[file] && (!backend[key] || backend[key]==='/run/pw/'+file),'Missing or invalid '+file)
     if (files[file]) backend[key]='/run/pw/'+file
   }
@@ -62,7 +60,7 @@ function source(front,commit,cs) {
   }
   return files
 }
-// 两版使用同一公开输入与编译边界。C# 严格离线，不复制原生选择器。
+// 两版使用同一公开输入与编译边界。单套 C# 严格离线，不复制原生选择器。
 export function compileWeb(web,frontend,secretMarkers=[],offline=!windows) {
   const front=web.split(/[\\/]/).at(-1)
   const dist=join(web,'dist')
@@ -134,7 +132,7 @@ export function build(state,site,commit,record,images) {
   } else for (const [kind,name] of [['volume',volume],['image',tag],['network',project+'_default'],['container',project+'-backend-python'],['container',project+'-'+front]]) vacant(kind,name)
   state.candidate=candidate
   record('build')
-  candidate.assets=compileWeb(web,frontend,cs?[read(join(site,'application.secret'))]:[app.JWT_SECRET_KEY,app.MYSQL_PASSWORD],!windows||cs)
+  candidate.assets=compileWeb(web,frontend,cs?[read(join(site,'application.secret'))]:[app.JWT_SECRET_KEY,app.MYSQL_PASSWORD],!windows||(cs&&!state.shared))
   if (cs) {
     candidate.nginx=join(dir,'nginx.conf')
     copyFileSync(join(import.meta.dirname,'../csharp-javascript/nginx.conf'),candidate.nginx)
@@ -142,7 +140,8 @@ export function build(state,site,commit,record,images) {
   }
   candidate.conf=digest([manifest(cfg),hash(read(join(dir,'app.env'))),hash(read(candidate.nginx))])
   console.log('Building Python production image',tag)
-  docker(['build','--pull=false','-t',tag,join(input,'backend-python')])
+  if (state.shared) docker(['tag',state.maintenance,tag])
+  else docker(['build','--pull=false','-t',tag,join(input,'backend-python')])
   candidate.image=inspect('image',tag).Id
   docker(['volume','create','--label','pw.site='+state.id,volume])
   docker(['run','--rm','--network','none','-v',volume+':/out','-v',cfg+':/in:ro',candidate.image,'sh','-ec',
@@ -154,13 +153,8 @@ from app.task.eligibility import get_profile as task
 from app.equipment_observation.profile import get_profile as observation
 from app.plc_facts.v2_config import get_profile as plc
 from app.plc_facts.consumption_config import get_grants
-from app.performance.integration_config import IntegrationConfig
 import json, sys
 expected=json.load(sys.stdin)
-if Path('/run/pw/performance.json').exists():
- config=IntegrationConfig(_env_file='/app/.env')
- target=config.require_ready(json.loads(config.PERFORMANCE_INTEGRATION_EQUIPMENT_IDS_JSON)[0],json.loads(config.PERFORMANCE_INTEGRATION_PRODUCER_IDS_JSON)[0])
- assert target['serverUuid']==expected['uuid'] and target['schema']==expected['id']
 if Path('/run/pw/task.json').exists(): task()
 if Path('/run/pw/consumers.json').exists(): get_grants()
 for name,loader in [('obs',observation),('plc',plc)]:

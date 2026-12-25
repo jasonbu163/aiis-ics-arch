@@ -14,7 +14,7 @@ export function identity(s) {
     (!s.tls || node.Mounts.some(m=>m.Name===s.tls && m.Destination==='/run/mysql-tls' && !m.RW)) &&
     !Object.keys(node.HostConfig.PortBindings??{}).length && net.Id===s.netId && net.Internal &&
     Object.keys(node.NetworkSettings.Networks).join()===s.network &&
-    Object.keys(net.Containers??{}).every(id=>[s.db,s.current?.api,s.candidate?.api].includes(id)),'Database identity or network mismatch')
+    Object.keys(net.Containers??{}).every(id=>[s.db,s.current?.api,s.candidate?.api,s.python?.api].includes(id)),'Database identity or network mismatch')
   return node.State.Running
 }
 export function checkServer(uuid,row) {
@@ -219,6 +219,14 @@ export function initialize(s,site,password,record) {
     }
     grants(s,{MYSQL_PASSWORD:read(join(site,'application.secret'))})
     checkAccess(s)
+    if (s.shared) {
+      const python=parseEnv(read(join(site,'base.env')))
+      check(python.MYSQL_USER==='pwpython' && python.MYSQL_DATABASE===id &&
+        /^[a-f0-9]{48}$/.test(python.MYSQL_PASSWORD),'Invalid Python account')
+      const user="'pwpython'@'"+host+"'"
+      sql(s,`CREATE USER ${user} IDENTIFIED BY '${python.MYSQL_PASSWORD}';
+        GRANT SELECT,INSERT,UPDATE,DELETE ON ${id}.* TO ${user}`)
+    }
     s.layout=layout(s)
     return
   }

@@ -174,3 +174,51 @@ test('C4 interrupted grants are sealed only after revocation and a lock probe',(
     }
   }
 })
+
+import {check,pythonSite,sharedTarget} from './common.mjs'
+test('Fresh templates omit legacy performance and optional private paths',()=>{
+  for (const name of ['.env.example','.env.docker.dev.example','.env.docker.prod.example']) {
+    const template=read(join(import.meta.dirname,'../../backend-python',name))
+    assert.doesNotMatch(template,/^(PERFORMANCE_INTEGRATION_|PERFORMANCE_MAPPING_|\w+_PROFILE_FILE=|ACQ_CONSUMPTION_CREDENTIALS_FILE=)/m)
+  }
+})
+test('Shared install uses one migration, one DB and non-overlapping probes',async()=>{
+  const ops=read(join(import.meta.dirname,'operations.mjs'))
+  const body=ops.slice(ops.indexOf('  if (initial) {'),ops.indexOf("  if (['migration','backup'"))
+  const events=[],files=new Map()
+  const image='sha256:'+'b'.repeat(64)
+  const context={check,join,pythonSite,local:false,initial:true,choice:'shared',site:'site',front:'ts',
+    input:{mode:'ReadOnly',key:'key',commit:'a'.repeat(40)},hex:n=>'a'.repeat(2*n),hash:()=>'',existsSync:()=>false,
+    portFree(){},sharedImages:()=>({maintenance:image}),record(){},mkdirSync(){},
+    read:path=>files.get(path)??'MYSQL_USER=pwapp\nMYSQL_DATABASE=example',save:(path,value)=>files.set(path,value),
+    build(state,site,commit,record){
+      const c={project:state.backend,contract:'same',image:state.backend==='python'?image:'cs',commit}
+      if (state.backend==='csharp') Object.assign(c,{backend:'csharp',mode:state.mode,maintenance:image,frontend:'js'})
+      state.candidate=c
+      record('build')
+      return c
+    },
+    provision(s){events.push('db');Object.assign(s,{db:'a'.repeat(64),host:'10.0.0.0/255.255.255.0',source:'10.0.0.0/24'})},
+    initialize(){events.push('init')},compose(){},halt(s){events.push('stop '+s.backend)},
+    start(s,c){events.push(s.backend+' '+s.port);assert.equal(c.project,s.backend)}}
+  const state=await runInNewContext('(async()=>{let s;await (async()=>{'+body.replaceAll('import.meta.dirname',"'dir'")+'})();return s})()',context)
+  assert.deepEqual(events,['db','init','csharp 18082','stop csharp','python 18081'])
+  assert.match(files.get(join('site','base.env')),/^MYSQL_USER=pwpython/m)
+  validateSite(state,'site',false)
+  const py=pythonSite(state)
+  assert.equal(py.network,state.network)
+  assert.equal(py.id,state.id)
+  assert.equal(py.current,state.python)
+  assert.throws(()=>validateSite({...state,mode:'Daily'},'site',false))
+  assert.throws(()=>validateSite({...state,python:{...py.current,commit:'wrong'}},'site',false))
+  assert.throws(()=>sharedTarget('start-csharp','python',true))
+  assert.throws(()=>sharedTarget('start-python','csharp',true))
+  assert.equal(sharedTarget('start-csharp','python',false),'csharp')
+  assert.equal(sharedTarget('start','python',false),'python')
+})
+import {run} from './common.mjs'
+test('Maintenance errors display missing keys without leaking raw output',()=>{
+  const output=JSON.stringify({stage:'preflight',status:'failed',reason:'missing_environment',missing:['PW_EXPECTED_HOST'],secret:'private-marker'})
+  assert.throws(()=>run(process.execPath,['-e','console.log('+JSON.stringify(output)+');process.exitCode=2']),
+    err=>err.message.includes('preflight missing_environment PW_EXPECTED_HOST') && !err.message.includes('private-marker'))
+})

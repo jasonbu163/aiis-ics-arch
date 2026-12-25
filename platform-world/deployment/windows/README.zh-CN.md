@@ -1,14 +1,18 @@
 # Windows 单机安装与运维
 
+[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](shared.zh-CN.md) · 只安装一次，Python 读写、C# 只读，分时运行。
+
 [English](README.md) · [原手动入口](../windows.zh-CN.md) · [私有文件及准入](../../docs/python-typescript-operations.zh-CN.md#私有配置与准入) · [验证范围](../../plans/ARCH-PW-006-windows-python-web-operations/tasks.md)
 
 本入口仅用于首次创建一套独占环境。原手动栈及已有业务库不能接管。Python + TS（默认）、Python + JS 已在 Mac 上分组演练，Windows 11 实机、Windows Server 和现场接入均待独立批准及验证。C# + JS、C# + TS 当前仅验证了离线前端构建与 Compose 等静态检查，PowerShell、两份后端镜像和真实联调待补。一次只允许一个前端和一个业务后端，不自动切换或补写。
 
 Mac 演练严格禁止访问 GitHub。快照只将 Dockerfile 的 uv 复制来源换为经校验的 PyPI Linux ARM64 uv 0.7.8 二进制。版本一致，来源和制品不同，尚未验证原 GHCR 镜像或 Windows x64 构建。正式 Dockerfile 保持原样。
 
+以下单套安装和更新步骤不适用于共库组合。
+
 ## Python 首装
 
-1. 在获准的 Windows 11 x64 主机，以日常运维用户准备 PowerShell 7.4+、Git、Node 22.19.0、pnpm 11.11.0 和 Docker Desktop Linux 容器。选择本机 desktop-linux，清除 Docker 地址和上下文覆盖。Compose 需要支持 --env-from-file、!reset 和 !override。预置 mysql:8.4.6 和[生产文件](../python-typescript/docker-compose.prod.yml)指定摘要的 Nginx。生产构建需要 [Python Dockerfile](../../backend-python/Dockerfile) 固定的 Python 和 uv、锁定依赖及其来源访问。系统盘至少预留 3 GiB，并另核算 Docker 磁盘、数据增长、候选和备份空间。仅新实例使用未占用的 127.0.0.1:18081。
+1. 在获准的 Windows 11 x64 主机，以日常运维用户准备 PowerShell 7.4+、Git、Node 22.19.0、pnpm 11.11.0 和 Docker Desktop Linux 容器。选择本机 desktop-linux，清除 Docker 地址和上下文覆盖。Compose 需要支持 !reset 和 !override。预置 mysql:8.4.6 和[生产文件](../python-typescript/docker-compose.prod.yml)指定摘要的 Nginx。生产构建需要 [Python Dockerfile](../../backend-python/Dockerfile) 固定的 Python 和 uv、锁定依赖及其来源访问。系统盘至少预留 3 GiB，并另核算 Docker 磁盘、数据增长、候选和备份空间。仅新实例使用未占用的 127.0.0.1:18081。
 2. 独立确认主机和空库初始化授权。创建实例时持续启用 log-bin-trust-function-creators=ON，重启仍生效。仅在空库迁移窗口给来源受限的 migrator 直接全局 SELECT、SHOW VIEW、TRIGGER、EVENT 和目标库 DDL/DML。收权后锁定定义者，仅保留触发器依赖的表权限。日常 pwapp 仅单库 SELECT、INSERT、UPDATE、DELETE。未取得上述明确批准请停止。
 3. 从批准的完整提交准备干净源码。在 PowerShell 进入其目录，任选一条安装命令。输入获批完整 SHA，与显示的 HEAD 一致；输入 APPROVED 确认上述授权。遮蔽输入 admin 密码（12–20 字符，最多 72 个 UTF-8 字节），交密码保管人保管。禁止把口令写进命令、脚本或日志。
 
@@ -56,8 +60,8 @@ Set-Location C:\src\aiis-ics-arch\platform-world\deployment\windows
 ```
 
 - frontend 仅 VITE_SUPERVISOR_PAGE_ACCESS_JSON、VITE_OPERATOR_PAGE_ACCESS_JSON、VITE_SCHEDULING_ADOPTED。按所选前端 manifest 分配页面，操作员是主管子集。backend 的 SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON 按 Python actions 校验。SCHEDULING_ADOPTED 与前端布尔值一致。SCHEDULING_LEGACY_WRITES_PAUSED 仅可在真实停写后声明。
-- [生产样例](../../backend-python/.env.docker.prod.example)中的 TASK_INTEGRATION_ENABLED 对应 task.json，OBSERVATION_ENABLED 对应 obs.json，PLC_FACTS_V2_ENABLED 对应 plc.json。凭据 consumers.json 仅保存高强度凭据摘要及消费者、PLC、DB 和操作白名单。脚本把文件复制到 Linux 私有卷，目录 0700、文件 0600，UID 0，与生产进程相同，挂载 /run/pw 只读。不得用主机任意路径代替。
-- 观测、采集使用已核验目标 schema 和 serverUuid。另核设备范围、读权限、来源登记、v2/v3 和消费授权。任务映射须核生产者和版本。旧实绩接入仅在独立批准后启用 PERFORMANCE_INTEGRATION_ENABLED，同时限定 EQUIPMENT_IDS_JSON 与 PRODUCER_IDS_JSON（均加 PERFORMANCE_INTEGRATION_ 前缀）、STORAGE_PROFILE 为 shanghai-v1 并提供 performance.json 采用证据。旧文件解析通过不代表历史路由恢复。按[准入说明](../../docs/python-typescript-operations.zh-CN.md#私有配置与准入)逐项验证业务读取、授权和禁止路径。
+- [按需配置](../../docs/python-typescript-operations.zh-CN.md)中的 TASK_INTEGRATION_ENABLED 对应 task.json，OBSERVATION_ENABLED 对应 obs.json，PLC_FACTS_V2_ENABLED 对应 plc.json。凭据 consumers.json 仅保存高强度凭据摘要及消费者、PLC、DB 和操作白名单。脚本把文件复制到 Linux 私有卷，目录 0700、文件 0600，UID 0，与生产进程相同，挂载 /run/pw 只读。不得用主机任意路径代替。
+通用实绩上报无需旧接入文件。已使用历史 performance.json 的站点应保留原配置并在更新前单独核查，不要将旧参数写入新站点。采集、观测和任务映射按[独立准入要求](../../docs/python-typescript-operations.zh-CN.md)核对来源及授权。
 
 ## 恢复及中断
 

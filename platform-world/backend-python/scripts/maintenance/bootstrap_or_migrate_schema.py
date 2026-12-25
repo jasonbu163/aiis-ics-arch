@@ -72,7 +72,7 @@ def _check_empty(conn, database, server, account, port):
         grants[match[2]] = set(match[1].split(", "))
     _require(grants == {
         "*.*": {"SELECT", "SHOW VIEW", "TRIGGER", "EVENT"},
-        f"`{database}`.*": {"CREATE", "DROP", "ALTER", "INDEX", "REFERENCES",
+        "`" + database.replace("_", r"\_") + "`.*": {"CREATE", "DROP", "ALTER", "INDEX", "REFERENCES",
                            "LOCK TABLES", "INSERT", "UPDATE", "DELETE"},
     }, "migration_grants")
     _require(set(conn.exec_driver_sql("SHOW DATABASES").scalars()) == {
@@ -89,13 +89,22 @@ def bootstrap_or_migrate_schema() -> int:
     stage = "preflight"
     try:
         env = os.environ
+        required = ("PW_EXPECTED_DATABASE", "PW_EXPECTED_SERVER_UUID", "PW_EXPECTED_ACCOUNT",
+                    "PW_OPERATION_ID", "PW_EXPECTED_PORT", "PW_EXPECTED_HOST",
+                    "PW_WRITES_PAUSED", "ENERGY_CURVE_MULTI_METER_EVIDENCE_FILE")
+        missing = [key for key in required if not env.get(key)]
+        if missing:
+            print(json.dumps({"stage": stage, "status": "failed", "reason": "missing_environment",
+                              "missing": missing, "hint": "Use deployment/windows/pw.ps1 install for a new site"}))
+            return 2
+        _require(hasattr(os, "geteuid"), "use_linux_maintenance_container")
         database = env["PW_EXPECTED_DATABASE"]
         server = env["PW_EXPECTED_SERVER_UUID"]
         account = env["PW_EXPECTED_ACCOUNT"]
         operation = env["PW_OPERATION_ID"]
         port = int(env["PW_EXPECTED_PORT"])
         url = sync_engine.url
-        _require(env["PW_WRITES_PAUSED"] == "1" and re.fullmatch("[A-Za-z0-9]{1,48}", database)
+        _require(env["PW_WRITES_PAUSED"] == "1" and re.fullmatch("[A-Za-z0-9_]{1,48}", database)
                  and database.lower() not in {"mysql", "sys", "information_schema", "performance_schema"}
                  and re.fullmatch("[A-Za-z0-9][A-Za-z0-9._-]{0,63}", operation)
                  and url.get_backend_name() == "mysql" and url.host == env["PW_EXPECTED_HOST"]
