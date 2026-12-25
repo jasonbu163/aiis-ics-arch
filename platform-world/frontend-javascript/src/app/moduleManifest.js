@@ -7,6 +7,7 @@ const own = (value, key) => Object.hasOwn(value, key)
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 const text = value => typeof value === 'string' && value.trim().length > 0
 const fail = message => { throw new Error(`[module-registry] ${message}`) }
+const posixPath = path => path.replaceAll('\\', '/')
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0
 const order = (value, label) => {
   if (value === undefined) return 1000
@@ -47,7 +48,7 @@ const exportName = name => {
 export function assembleGlobalMessages(files) {
   const result = Object.fromEntries(localeCodes.map(locale => [locale, {}]))
   for (const [path, messages] of Object.entries(files)) {
-    const match = path.match(/\/(en-US|zh-CN)\/([^/]+)\.json$/)
+    const match = posixPath(path).match(/\/(en-US|zh-CN)\/([^/]+)\.json$/)
     if (!match || !object(messages)) fail(`Invalid global locale: ${path}`)
     const [, locale, namespace] = match
     if (own(result[locale], namespace)) fail(`Duplicate global namespace: ${namespace}`)
@@ -73,7 +74,7 @@ export function createModuleRegistry(manifestFiles, localeFiles, globalMessages,
   const paths = new Map([['/', null], ['/login', null]])
   const pageIds = new Set()
   const modules = Object.entries(manifestFiles).map(([path, exports]) => {
-    const directory = path.match(/\/app\/([^/]+)\/manifest\.js$/)?.[1]
+    const directory = posixPath(path).match(/\/app\/([^/]+)\/manifest\.js$/)?.[1]
     if (!directory) fail(`Invalid manifest path: ${path}`)
     const manifest = exports.default || exports[exportName(directory)]
     if (!object(manifest) || !Array.isArray(manifest.routes)) fail(`Invalid manifest: ${path}`)
@@ -143,7 +144,7 @@ export function createModuleRegistry(manifestFiles, localeFiles, globalMessages,
   const localeRecords = []
   const localeNamespaces = new Set()
   for (const [path, messages] of Object.entries(localeFiles).sort(([a], [b]) => compare(a, b))) {
-    const match = path.match(/\/app\/([^/]+)\/locales\/(?:(.+)\.)?(en-US|zh-CN)\.json$/)
+    const match = posixPath(path).match(/\/app\/([^/]+)\/locales\/(?:(.+)\.)?(en-US|zh-CN)\.json$/)
     if (!match || !object(messages)) fail(`Invalid module locale: ${path}`)
     const [, moduleName, alias, locale] = match
     // 不含 manifest 的目录不是已注册模块，历史孤立文案不自动获得装配权。

@@ -1,9 +1,9 @@
 Task ID: ARCH-REL-005
 Revision: r4
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: r4 D 推前候选 Q 复核通过。总控按授权整合、快进推送并只读核验后交 Human Owner 终验。r3 及此前记录附后。
+Handoff: Human Owner 已终验 r4 D 的 Q 批次。总控已清退临时材料，按要求保留本地原链归档。r3 及此前记录附后。
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -19,9 +19,19 @@ Classification: independent_fix
 
 macOS arm64、Apple Git 2.50.1、Python 3.9.6，设置 `GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1`。执行 `shasum -a 256`、`git rev-parse`、`git remote get-url --all --push origin`、`git merge-base`、`git log`、`git rev-list`、`git ls-tree`、`git status --porcelain -uall`、`git show`、`git diff --check`、原索引 `git diff --cached --quiet fb549857` 和 `git bundle verify`，均退出 0。内存 `python3 -IB` 初核两次退出 1，分别定位冻结后内部 spec 漂移和状态文件 NUL 分隔。区分内部记录并按 NUL 解析后退出 0，含 pack 校验及 r3 归档摘要。未联网、写 Git、构建或触发 Actions。
 
-**待核。** 正式树尚未整合。总控需保全本次清单等归档后变更，复核目标、远端 P 和本地无漂移，再按授权一次快进 main。推后核验两端与 Q 完整 SHA、公开文件、私有保留项、维护线及标签，交 Human Owner 终验。B3 仍单独使用 P。
+**推前交接时待核。** 正式树尚未整合。总控需保全本次清单等归档后变更，复核目标、远端 P 和本地无漂移，再按授权一次快进 main。推后核验两端与 Q 完整 SHA、公开文件、私有保留项、维护线及标签，交 Human Owner 终验。B3 仍单独使用 P。
 
 Verification 无新增临时资源。保留 `.local/ARCH-REL-005/r4/` 的候选、清单和冻结件至终验及整合核实后定向清退。其下 `private-main.bundle` 为原链恢复依据，须保留至另有可靠副本并获准处置。
+
+## r4 D 推后核验与 Human Owner 终验
+
+据总控确认，本批推送后正式树 main、GitHub main 和本地跟踪引用 origin/main 均为 Q `be48c241d2360e5a8f8a6f0832c078ae427fca29`，左右差为 0/0。维护线和标签未变，190 份原件均保留，未新增 Actions 运行。此后另一次操作推送了含 56 项变更的 `3b58ea1`，不在本批核验和终验范围内。以上为总控反馈，Verification 未另行访问远端。
+
+Human Owner 终验原话如下。
+
+> 好的，验收通过 ARCH-REL-005 r4 D，清退临时资源，保留本地归档。
+
+总控已清退 r4 的候选、清单、冻结件及其他临时材料，仅保留 `.local/ARCH-REL-005/r4/private-main.bundle` 供恢复原本地提交链。按 Owner 要求持续保留，恢复时需具备上文共同基点 H。
 
 ## r3 C 原文归档
 

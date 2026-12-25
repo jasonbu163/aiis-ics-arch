@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import {
-  createModuleRegistry, canAccessRoute, accessibleNavigation, defaultAuthenticatedPath,
+  assembleGlobalMessages, createModuleRegistry, canAccessRoute, accessibleNavigation, defaultAuthenticatedPath,
   resolveNavigationIcon, resolveMessage
 } from '../../src/app/moduleManifest.js'
 import { loadRegistry } from '../../scripts/check-module-manifests.mjs'
@@ -421,4 +421,27 @@ test('adapted modules retain order, owned bilingual titles and current visible l
   for (const locale of ['en-US', 'zh-CN']) {
     assert.equal(resolveMessage(registry.messages[locale], 'quality.control.title'), undefined)
   }
+})
+
+test('Windows backslash file paths assemble the same global and module messages', () => {
+  const root = 'D:\\ics-system\\aiis-ics-arch\\platform-world\\frontend-javascript\\src'
+  const globals = assembleGlobalMessages({
+    [`${root}\\locales\\en-US\\breadcrumb.json`]: { legacy: 'Legacy page' },
+    [`${root}\\locales\\zh-CN\\breadcrumb.json`]: { legacy: '旧页面' }
+  })
+  assert.equal(globals['en-US'].breadcrumb.legacy, 'Legacy page')
+  assert.equal(globals['zh-CN'].breadcrumb.legacy, '旧页面')
+  const dir = `${root}\\app\\example`
+  const registry = createModuleRegistry(
+    { [`${dir}\\manifest.js`]: { default: fixture('example') } },
+    {
+      [`${dir}\\locales\\en-US.json`]: { title: 'Example' },
+      [`${dir}\\locales\\zh-CN.json`]: { title: '示例' }
+    },
+    globals,
+    { requiredModules: [] }
+  )
+  assert.equal(registry.messages['en-US'].breadcrumb.legacy, 'Legacy page')
+  assert.equal(registry.messages['en-US'].example.title, 'Example')
+  assert.equal(registry.messages['zh-CN'].example.title, '示例')
 })

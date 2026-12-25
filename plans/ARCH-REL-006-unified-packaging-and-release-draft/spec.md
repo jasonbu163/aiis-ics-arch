@@ -1,4 +1,29 @@
 Task ID: ARCH-REL-006
+Revision: r4
+Status: draft
+Owner Role: PM
+Allowed Writers: PM, Human Owner
+Handoff: 待 Human Owner 确认 r4 B3。总控负责唯一推送和调度，Development 负责扫描修正、定向测试和记录。
+Workflow Mode: STD
+Execution Mode: agent_team_same_session
+Task Namespace: aiis-ics-arch
+Classification: root
+
+# B3 · 修正 JS 扫描误报并在云端再试一次
+
+[首次运行](https://github.com/jasonbu163/aiis-ics-arch/actions/runs/51527713026) 在 JS 封包时命中 packages.py 第 42 行 BARE，另七项取消，未产生附件。旧产物中的 ECharts 方法赋值可复现误报。云端日志未指明文件或具体值，不能据此排除其他风险。
+
+1. **AC11 · 查证与修正。** 仅改 `.github/scripts/unified-packaging/` 的 `packages.py` 和 `test_offline.py`。从已有产物和源码核实函数赋值、字段后缀和文案。只放行已证实的非凭据语法，禁止跳过 JS、整包或依赖。用小样验证误报消失，裸值、引号值、含前后缀的真实凭据形态和原敏感规则仍拦截。仅记规则、类别和脱敏位置。疑似实值未排除时停止外发。不得本地重建。
+2. **AC12 · 单次云端验证。** 总控确认 `jasonbu163/aiis-ics-arch` 的 main 与本地同为 `3b58ea146890e4234d8c8b8b7b1c348955606639`，仅提交并快进推送上述两文件，不重提已有 56 项和内部记录。核准工作流未变、远端等于新提交且无同批运行后，仅手动触发 Unified packaging 一次，选择 main 并填新提交完整 `expected_sha`。不重跑旧批。结果不明只读核对，不自动补发。
+3. **AC13 · 同批复核。** 沿用 R10 的八包与两份核验文件、标准托管及留存要求。记录 SHA、运行链接、attempt、各包和汇总结果，成功后复核同批下载件与摘要。失败保留证据并报告缺口，不混批、不再构建。不建分支，不改历史、工作流或配置，不加载镜像、推 tag、建 Release、发布或部署。
+
+按 project-governance、aiis、project-tooling、backend-packaging 执行。角色仅追加各自任务记录。Development 交接后 fresh-context Verification 仅复核差异及同批证据，交 Owner 终验。临时资料放 `.local/ARCH-REL-006/r4/`，验收并确认整合、留证后清退。
+
+## r3 原文归档
+
+SHA-256 为 `3aa705dc150e6939cec523198a5e67d9be49f7f3021caa1d23cc8fb725473e41`。
+<!-- ARCH-REL-006-r3-original -->
+Task ID: ARCH-REL-006
 Revision: r3
 Status: owner_approved
 Owner Role: PM
