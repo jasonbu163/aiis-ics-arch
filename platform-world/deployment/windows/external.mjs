@@ -6,7 +6,7 @@ import {parseEnv} from 'node:util'
 import {homedir} from 'node:os'
 import {isIP} from 'node:net'
 import {check,docker,hash,hex,inspect,json,read,run,save} from './common.mjs'
-import {build} from './build.mjs'
+import {build,updateWeb} from './build.mjs'
 import {compose,halt,startWeb,verify} from './application.mjs'
 import {composeCs,checkMounts,verifyImages} from './csharp.mjs'
 
@@ -203,7 +203,8 @@ with sync_engine.connect() as c:
     return
   }
   const s=json(file)
-  check(!commit||s.commit===commit||retryWithFixes(s,action,commit),'Checkout changed')
+  // update-web 只读已部署的源码快照，允许从新提交取得更新工具。
+  check(!commit||s.commit===commit||action==='update-web'||retryWithFixes(s,action,commit),'Checkout changed')
   if (['init-db','bootstrap'].includes(action)) {
     const app=parseEnv(read(join(site,'base.env')))
     check(app.MYSQL_PASSWORD===input.app,'App password differs from check')
@@ -224,6 +225,12 @@ with sync_engine.connect() as c:
   check(['python-ts','csharp-js'].includes(pair),'Invalid pair')
   if (action==='deploy') return deploy(s,input)
   const state=pairState(s,pair), c=state.current
+  if (action==='update-web') {
+    check(c,'Deploy this pair before updating its brand')
+    updateWeb(state,site,next=>save(file,{...s,pairs:{...s.pairs,[pair]:next}}))
+    console.log('Updated web assets',pair,'from deployed source',c.commit)
+    return
+  }
   check(action==='start' && c,'Deploy this pair before starting it')
   if (state.backend==='csharp') checkMounts(c)
   else check(probe(s,parseEnv(read(join(site,c.version,'app.env')))).tables,'Missing schema')

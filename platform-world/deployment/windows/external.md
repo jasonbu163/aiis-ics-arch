@@ -12,7 +12,7 @@ For a verified initialized database on another application host, use `.\external
 
 - **Initialized locally, grants cleaned up, first deploy failed in frontend tests.** Update the checkout below and go to section 4. Keep the Windows user, checkout and site directory. Never rerun init-db, edit external.json or drop the database. A commit change is accepted only before any pair is deployed and only for the two frontends’ path tests, deployment diagnostics and this guide. Stop and inspect differences on Checkout changed.
 - **New installation.** Follow sections 0–4. Skip any mirror already configured. For another app host see attach in section 1.
-- **Already deployed.** Go to section 6. Deploy creates each pair once.
+- **Already deployed.** For branding see section 6. For daily operation see section 7. Deploy creates each pair once.
 
 ### Checkout and tools
 
@@ -230,7 +230,43 @@ Skip section 4 if deploying only C#. Put the public issuing CA at %LOCALAPPDATA%
 
 Open [18082](http://127.0.0.1:18082/login). Daily keeps the existing business write allowlist. Only for optional read-only verification use `deploy csharp-js -ReadOnly` with a separate source-bound pw_ics_ro, REQUIRE SSL and single-schema SELECT. Existing read-only sites retain their mode. Python tooling handles maintenance and deployment checks only.
 
-## 6. Daily operations
+## 6. Replace the production logo or system name
+
+Use the existing frontend files. Source development reads `.env`, Docker development reads `.env.docker.dev`, and external production reads branding overrides from the local frontend `.env.production` only. Leave backend env files, base.env and MySQL unchanged. Use `frontend-typescript` for Python + TS and `frontend-javascript` for C# + JS.
+
+Run from the windows directory in section 0. This example uses a transparent logo.png in Downloads. Keep the demo SVG and edit existing production values in place.
+
+```powershell
+$front = '..\..\frontend-typescript'
+Copy-Item "$env:USERPROFILE\Downloads\logo.png" "$front\src\assets\brand\logo.png"
+if (!(Test-Path "$front\.env.production")) {
+    Copy-Item "$front\.env.production.example" "$front\.env.production"
+}
+notepad "$front\.env.production"
+```
+
+Save these active lines without a leading comment marker. Optional bilingual names, subtitles and glow settings are listed in the template.
+
+```dotenv
+VITE_BRAND_LOGO_FILE=logo.png
+VITE_BRAND_LOGO_ALIGN=center
+```
+
+Use a bare PNG, JPEG, WebP or trusted SVG filename. Only the selected local image is copied. Branding is public. Never include secrets. Custom images and production env files are Git-ignored. For a first deploy continue with section 4 or 5. Remove overrides and rebuild to restore defaults.
+
+For an existing deployment first pull the update-web tooling into a clean checkout. Drain writes, check status and stop any active pair before updating. Use the intended pair below and continue only after each command succeeds.
+
+```powershell
+.\external.ps1 status
+.\external.ps1 stop
+.\external.ps1 update-web python-ts
+if ($LASTEXITCODE -ne 0) { throw 'Web update failed' }
+.\external.ps1 start python-ts
+```
+
+Replace python-ts with csharp-js for C# + JS. The update rebuilds the deployed source snapshot and switches static assets only after a successful build. Containers and application code remain at their installed versions. A failed build leaves the old files intact. Do not repeat deploy, check or init-db. After starting, hard-refresh the login page with Ctrl+F5 and check the expanded sidebar. The favicon is separate.
+
+## 7. Daily operations
 
 For an installed Python + TS pair, drain writes first and run individual commands as needed.
 

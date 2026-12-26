@@ -3,6 +3,11 @@
 .env.*
 !.env.example
 !.env.*.example
+# Public demo stays in Git. Site artwork stays on the host.
+/platform-world/frontend-typescript/src/assets/brand/*
+/platform-world/frontend-javascript/src/assets/brand/*
+!/platform-world/frontend-typescript/src/assets/brand/demo-organization-logo.svg
+!/platform-world/frontend-javascript/src/assets/brand/demo-organization-logo.svg
 *.pfx
 *.p12
 *.pem

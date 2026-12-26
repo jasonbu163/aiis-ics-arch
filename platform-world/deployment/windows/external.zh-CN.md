@@ -8,7 +8,7 @@
 
 - **本机已完成初始化和收权，首次 deploy 在前端测试失败**。更新下面的代码后直接到第 4 节。保留原 Windows 用户、仓库和站点目录。不要重跑 init-db、修改 external.json 或删除数据库。仅在尚无已部署应用、提交差异限于本次两套前端的路径测试、部署诊断和本手册时可跨提交重试。若出现 Checkout changed，停止并核对差异。
 - **首次安装**。依次完成第 0–4 节。已配置好的镜像源无需重复设置。只运行应用的新主机见第 1 节 attach。
-- **已成功部署**。直接到第 6 节启停。deploy 仅用于首次创建该组合。
+- **已成功部署**。换 Logo 见第 6 节，日常启停见第 7 节。deploy 仅用于首次创建该组合。
 
 ### 代码和工具
 
@@ -236,7 +236,43 @@ try {
 
 打开 [18082](http://127.0.0.1:18082/login)，重新登录。仅做只读验证时，可在首次部署改用 `.\external.ps1 deploy csharp-js -ReadOnly`，另备同来源、仅单库 SELECT、REQUIRE SSL 的 pw_ics_ro。已部署的只读站点不会自动提权。
 
-## 6. 日常使用
+## 6. 更换生产 Logo 或系统名称
+
+使用现有前端环境文件。源码开发读 `.env`，Docker 开发读 `.env.docker.dev`，外置生产部署只从本机前端 `.env.production` 取品牌覆盖值。无需改后端 env、站点 base.env 或数据库。两套前端分别配置，Python + TS 用 `frontend-typescript`，C# + JS 用 `frontend-javascript`。
+
+在第 0 节的 windows 目录执行。示例假设新的透明 PNG 已放在下载目录，文件名为 logo.png。保留原始 demo SVG，已有生产配置只编辑对应行。
+
+```powershell
+$front = '..\..\frontend-typescript'
+Copy-Item "$env:USERPROFILE\Downloads\logo.png" "$front\src\assets\brand\logo.png"
+if (!(Test-Path "$front\.env.production")) {
+    Copy-Item "$front\.env.production.example" "$front\.env.production"
+}
+notepad "$front\.env.production"
+```
+
+保存以下有效行，不要保留前面的注释符号。改品牌名称时可同时填写示例中的中英文名称、副标题和光晕项。
+
+```dotenv
+VITE_BRAND_LOGO_FILE=logo.png
+VITE_BRAND_LOGO_ALIGN=center
+```
+
+Logo 只填文件名，支持 PNG、JPEG、WebP 或可信 SVG。生产构建只复制选中的本机图片，图片和文字会公开到浏览器，禁止填写密钥。自定义图片及生产 env 由 Git 忽略。首次部署直接执行第 4 或 5 节。恢复默认时删除或注释覆盖项并重新构建。
+
+已有站点先更新到包含 update-web 的脚本，保持工作区干净。确认已停上游并排空写入，检查 status，若有应用运行先执行 stop（会停止当前运行组合）。只执行下列对应组合，每条成功后继续。
+
+```powershell
+.\external.ps1 status
+.\external.ps1 stop
+.\external.ps1 update-web python-ts
+if ($LASTEXITCODE -ne 0) { throw 'Web update failed' }
+.\external.ps1 start python-ts
+```
+
+C# + JS 将上面的 python-ts 换成 csharp-js。update-web 复用已部署的前端源码快照和现有容器，只切换构建成功的静态文件，不升级业务代码。构建失败时旧页面文件仍在。无需重复 deploy、check、init-db。启动后用 Ctrl+F5 刷新登录页，登录后检查展开的侧栏。浏览器标签页图标单独使用 favicon.svg。
+
+## 7. 日常使用
 
 以已部署的 Python + TS 为例，先停止上游写入，再按需逐条执行。
 

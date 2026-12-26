@@ -43,3 +43,16 @@ bash linux-prod.sh start csharp-js
 ## 3. 日常操作
 
 运行 `bash linux-prod.sh status` 查看状态。停上游、排空写入后运行 `bash linux-prod.sh stop`。重启只用上面的 start 命令。每套仅 deploy 一次。本机分时运行，切换后重新登录，禁止双写或跨端补写。Web 默认仅回环监听，外部访问需受控反代、TLS 和来源限制。数据库备份与升级单独管理。Linux 实机部署待验证。
+
+
+## 更换已部署站点的 Logo
+
+从 platform-world/deployment 操作。将图片放在 `../frontend-typescript/src/assets/brand/logo.png`，在 `../frontend-typescript/.env.production` 中设置 `VITE_BRAND_LOGO_FILE=logo.png`。若文件不存在，先复制同目录 .env.production.example。源码 .env、Docker 开发 .env.docker.dev 和后端配置不变。完整字段与恢复方式见[统一手册第 6 节](windows/external.zh-CN.md)。C# + JS 使用 frontend-javascript 目录和 csharp-js 参数。
+
+先停上游并排空写入。逐条执行，失败就停止。更新只重建已部署版本的前端，复用原容器和数据库。
+
+```bash
+bash linux-prod.sh stop
+bash linux-prod.sh update-web python-ts
+bash linux-prod.sh start python-ts
+```

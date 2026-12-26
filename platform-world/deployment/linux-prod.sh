@@ -6,9 +6,9 @@ umask 077
 cd "$(dirname "$0")"
 action=${1:-help}
 case "$action" in
-  help|-h|--help) echo 'bash linux-prod.sh check|attach HOST [PORT] | init-db | bootstrap | deploy python-ts|csharp-js [--read-only] | start python-ts|csharp-js | stop | status'; exit 0 ;;
+  help|-h|--help) echo 'bash linux-prod.sh check|attach HOST [PORT] | init-db | bootstrap | deploy python-ts|csharp-js [--read-only] | update-web python-ts|csharp-js | start python-ts|csharp-js | stop | status'; exit 0 ;;
   check|attach) [[ $# -ge 2 && $# -le 3 && ${3:-3306} =~ ^[0-9]+$ ]] || exit 2 ;;
-  deploy|start) [[ ${2:-} == python-ts || ${2:-} == csharp-js ]] || exit 2
+  deploy|update-web|start) [[ ${2:-} == python-ts || ${2:-} == csharp-js ]] || exit 2
     [[ $# == 2 || ( $# == 3 && $action == deploy && $2 == csharp-js && $3 == --read-only ) ]] || exit 2 ;;
   init-db|bootstrap|stop|status) [[ $# == 1 ]] || exit 2 ;;
   *) exit 2 ;;
@@ -19,7 +19,7 @@ if [[ $action == check || $action == attach ]]; then mkdir -p "$site"; fi
 [[ -d $site && -O $site && $(stat -c %a "$site") == 700 ]] || { echo 'Check private site directory and run check first'; exit 1; }
 commit=''
 case "$action" in
-  check|attach|init-db|bootstrap|deploy)
+  check|attach|init-db|bootstrap|deploy|update-web)
     commit=$(git rev-parse HEAD)
     dirty=$(git status --porcelain --untracked-files=all)
     [[ -z $dirty ]] || { echo 'Use a clean checkout'; exit 1; } ;;

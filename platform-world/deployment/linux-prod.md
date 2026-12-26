@@ -41,3 +41,16 @@ bash linux-prod.sh start csharp-js
 ```
 
 Deploy each pair once. Use `bash linux-prod.sh status` and drain outstanding writes before `bash linux-prod.sh stop`. Start only one pair at a time and sign in again. Never replay uncertain writes. Loopback only. Use a trusted reverse proxy, TLS and source restrictions before external access. Manage upgrades and backups independently. Linux host verification is pending.
+
+
+## Change a deployed logo
+
+From platform-world/deployment put the image at `../frontend-typescript/src/assets/brand/logo.png` and set `VITE_BRAND_LOGO_FILE=logo.png` in `../frontend-typescript/.env.production`. If missing, first copy .env.production.example from that directory. Keep source .env, Docker development .env.docker.dev and backend settings unchanged. See [section 6 of the guide](windows/external.md) for options and reset. For C# + JS use frontend-javascript and csharp-js.
+
+Drain writes and stop on any failure. Only the installed frontend snapshot is rebuilt, retaining containers and database.
+
+```bash
+bash linux-prod.sh stop
+bash linux-prod.sh update-web python-ts
+bash linux-prod.sh start python-ts
+```

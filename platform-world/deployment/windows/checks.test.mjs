@@ -4,9 +4,12 @@ import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {mkdtempSync,readdirSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
-import {settings} from './build.mjs'
+import {productionBrand,settings} from './build.mjs'
 import {decrypt} from './backup.mjs'
-import {save} from './common.mjs'
+import {save,hash,digest,manifest,json} from './common.mjs'
+import * as fs from 'node:fs'
+import {dirname} from 'node:path'
+import {parseEnv} from 'node:util'
 const base=process.env.PW006_TEST_DIR
 test('Public help and invalid arguments leave the site untouched',{skip:!base || !!spawnSync('pwsh',['-NoProfile','-NonInteractive','-Command','exit 0']).error},()=>{
   const folder=mkdtempSync(join(base,'拒绝 cases '))
@@ -316,4 +319,55 @@ test('Only an initialized, undeployed site may retry across a tests and diagnost
   s.pairs={}
   changes.push('backend-python/main.py')
   assert.equal(retry(),false)
+})
+
+test('Only public production brand values and the selected artwork enter the build', {skip:!base},()=>{
+  const src=mkdtempSync(join(base,'logo-')), web=join(src,'copy')
+  const folder=join(src,'src/assets/brand'), dest=join(web,'src/assets/brand')
+  try {
+    for (const dir of [folder,dest]) fs.mkdirSync(dir,{recursive:true})
+    save(join(src,'.env'),'VITE_SYSTEM_NAME_ZH_CN=development')
+    save(join(src,'.env.docker.dev'),'VITE_BRAND_LOGO_FILE=other.png')
+    assert.deepEqual(productionBrand(src,web),{})
+    for (const name of ['logo.png','other.png']) save(join(folder,name),name)
+    save(join(src,'.env.production'),'VITE_BRAND_LOGO_FILE=logo.png\nVITE_SYSTEM_SUBTITLE_ZH_CN=""\nVITE_API_BASE_URL=private\nVITE_FRONTEND_MOCK_ENABLED=true\nMYSQL_PASSWORD=private')
+    assert.deepEqual(productionBrand(src,web),{VITE_BRAND_LOGO_FILE:'logo.png',VITE_SYSTEM_SUBTITLE_ZH_CN:''})
+    assert.deepEqual(readdirSync(dest),['logo.png'])
+    for (const name of ['../other.png','https://host/logo.png','missing.png','script.js']) {
+      save(join(src,'.env.production'),'VITE_BRAND_LOGO_FILE='+name)
+      assert.throws(()=>productionBrand(src,web),/VITE_BRAND_LOGO_FILE/)
+    }
+  } finally {rmSync(src,{recursive:true,force:true})}
+})
+
+test('Stopped web update swaps only dist and restores it if saving state fails', {skip:!base},()=>{
+  const site=mkdtempSync(join(base,'refresh-')), dir=join(site,'v1')
+  try {
+    const dist=join(dir,'source/frontend-typescript/dist')
+    fs.mkdirSync(dist,{recursive:true})
+    fs.mkdirSync(join(dir,'settings'))
+    save(join(dir,'settings/settings.json'),{frontend:{},backend:{},files:{}})
+    save(join(site,'base.env'),'MYSQL_PASSWORD=fake')
+    save(join(dir,'source/frontend-typescript/index.html'),'source')
+    save(join(dir,'source.json'),{'frontend-typescript/index.html':hash('source')})
+    save(join(dist,'index.html'),'old')
+    const state={backend:'python',variant:'typescript',current:{version:'v1',api:'same',dist,assets:digest(manifest(dist))}}
+    const src=read(join(import.meta.dirname,'build.mjs'))
+    const code=src.slice(src.indexOf('function updateWeb('),src.indexOf('export function compileWeb('))
+    const update=persist=>runInNewContext(code+'\nupdateWeb(state,site,persist)',{
+      ...fs,join,dirname,parseEnv,site,state,persist,settings,json,read,hash,check,digest,manifest,pw:site,productionBrand,
+      compileWeb(web){
+        assert.equal(read(join(web,'index.html')),'source')
+        fs.mkdirSync(join(web,'dist'))
+        save(join(web,'dist/index.html'),'new')
+        return digest(manifest(join(web,'dist')))
+      }})
+    assert.throws(()=>update(()=>{throw Error('save failed')}),/save failed/)
+    assert.equal(read(join(dist,'index.html')),'old')
+    update(next=>{state.current=next})
+    assert.equal(read(join(dist,'index.html')),'new')
+    assert.equal(state.current.assets,digest(manifest(dist)))
+    assert.equal(state.current.api,'same')
+    assert.ok(!readdirSync(dir).some(name=>name.startsWith('web-update-')))
+  } finally {rmSync(site,{recursive:true,force:true})}
 })

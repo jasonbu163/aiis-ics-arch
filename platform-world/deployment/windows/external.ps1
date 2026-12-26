@@ -1,7 +1,7 @@
 # Win11 外置 MySQL。仅管理应用，不启停数据库。
 [CmdletBinding()]
 param(
-  [Parameter(Position=0)][ValidateSet('help','check','attach','init-db','bootstrap','deploy','start','stop','status')][string]$Action='help',
+  [Parameter(Position=0)][ValidateSet('help','check','attach','init-db','bootstrap','deploy','update-web','start','stop','status')][string]$Action='help',
   [Parameter(Position=1)][ValidateSet('python-ts','csharp-js')][string]$Pair,
   [switch]$ReadOnly,
   [string]$DbHost,
@@ -9,11 +9,11 @@ param(
 )
 $ErrorActionPreference='Stop'
 if ($Action -eq 'help') {
-  Write-Output 'external.ps1 check [-DbHost name] [-Port 3306] | attach | init-db | bootstrap | deploy/start python-ts|csharp-js [-ReadOnly] | stop | status'
+  Write-Output 'external.ps1 check [-DbHost name] [-Port 3306] | attach | init-db | bootstrap | deploy/update-web/start python-ts|csharp-js [-ReadOnly] | stop | status'
   exit 0
 }
 if (!$IsWindows -or $PSVersionTable.PSVersion -lt [version]'7.4') { throw 'Windows PowerShell 7.4+ required' }
-if (($Action -in @('deploy','start')) -ne [bool]$Pair) { throw 'Specify a pair only for deploy or start' }
+if (($Action -in @('deploy','update-web','start')) -ne [bool]$Pair) { throw 'Specify a pair only for deploy or start' }
 if ($ReadOnly -and ($Action -ne 'deploy' -or $Pair -ne 'csharp-js')) { throw 'ReadOnly only applies to deploy csharp-js' }
 if ($Action -notin @('check','attach') -and ($PSBoundParameters.ContainsKey('DbHost') -or $PSBoundParameters.ContainsKey('Port'))) { throw 'Host and port are fixed at check' }
 $site=Join-Path $env:LOCALAPPDATA 'AIIS/PW-External'
@@ -28,7 +28,7 @@ $acl=Get-Acl -LiteralPath $site
 if (((Get-Item -LiteralPath $site).Attributes -band [IO.FileAttributes]::ReparsePoint) -or !$acl.AreAccessRulesProtected -or
   @($acl.GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference.Value -ne [Security.Principal.WindowsIdentity]::GetCurrent().User.Value }).Count) { throw 'Private site ACL required' }
 $req=@{action=$Action.ToLowerInvariant();pair="$Pair".ToLowerInvariant();hostName=$DbHost;port=$Port;readOnly=[bool]$ReadOnly}
-if ($Action -in @('check','attach','init-db','bootstrap','deploy')) {
+if ($Action -in @('check','attach','init-db','bootstrap','deploy','update-web')) {
   $req.commit=git -C $PSScriptRoot rev-parse HEAD
   if ($LASTEXITCODE -or $req.commit -notmatch '^[a-f0-9]{40}$') { throw 'Missing Git commit' }
   $dirty=git -C $PSScriptRoot status --porcelain --untracked-files=all

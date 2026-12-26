@@ -1,5 +1,5 @@
 // 按提交或获批的本地快照复制构建输入，生成只包含白名单参数的生产候选。
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 import { check,digest,docker,hash,hex,inspect,json,manifest,read,run,save,vacant } from './common.mjs'
@@ -60,6 +60,67 @@ function source(front,commit,cs) {
   }
   return files
 }
+// 只从本机前端生产配置选取公开品牌字段。开发配置和其他现场图片不进入生产副本。
+export function productionBrand(sourceDir,web) {
+  const file=join(sourceDir,'.env.production')
+  if (!existsSync(file)) return {}
+  check(lstatSync(file).isFile(),'Expected a regular frontend .env.production')
+  const brand={}
+  for (const [key,value] of Object.entries(parseEnv(read(file)))) {
+    if (!/^VITE_(?:SYSTEM_(?:NAME|SUBTITLE)_(?:ZH_CN|EN_US)|BRAND_(?:LOGO_(?:FILE|ALIGN)|GLOW_(?:LEFT|CENTER|RIGHT)))$/.test(key)) continue
+    check(!/['$\\\r\n]/.test(value),'Unsupported character in '+key)
+    brand[key]=value
+  }
+  const name=brand.VITE_BRAND_LOGO_FILE?.trim()
+  if (name && name!=='demo-organization-logo.svg') {
+    check(/^[\p{L}\p{N}_ -][\p{L}\p{N}_. -]*\.(png|svg|webp|jpe?g)$/iu.test(name) && !name.includes('..'),
+      'VITE_BRAND_LOGO_FILE must be a local PNG, SVG, WebP or JPEG filename')
+    const folder=join(sourceDir,'src/assets/brand')
+    const logo=join(folder,name)
+    check(lstatSync(folder).isDirectory() && lstatSync(logo,{throwIfNoEntry:false})?.isFile(),
+      'Missing or linked VITE_BRAND_LOGO_FILE in src/assets/brand')
+    copyFileSync(logo,join(web,'src/assets/brand',name))
+  }
+  return brand
+}
+// 站点已停止。只重建原部署快照的前端，成功后在原 Nginx 挂载路径切换静态包。
+export function updateWeb(state,site,persist) {
+  const c=state.current
+  const dir=join(site,c.version)
+  const front='frontend-'+state.variant
+  const staging=mkdtempSync(join(dir,'web-update-'))
+  const web=join(staging,front)
+  const previous=join(staging,'previous')
+  let installed=false
+  try {
+    for (const [name,sha] of Object.entries(json(join(dir,'source.json')))) {
+      if (!name.startsWith(front+'/')) continue
+      check(!name.split('/').includes('..') && !/[\\:]/.test(name),'Invalid frontend snapshot path')
+      const dest=join(staging,name)
+      mkdirSync(dirname(dest),{recursive:true})
+      copyFileSync(join(dir,'source',name),dest)
+      check(hash(readFileSync(dest))===sha,'Frontend snapshot changed')
+    }
+    const {frontend}=settings(join(dir,'settings'),state.backend==='csharp')
+    Object.assign(frontend,productionBrand(join(pw,front),web))
+    const app=parseEnv(read(join(site,'base.env')))
+    const assets=compileWeb(web,frontend,[app.JWT_SECRET_KEY,app.MYSQL_PASSWORD],false)
+    check(digest(manifest(c.dist))===c.assets,'Web assets changed during build')
+    renameSync(c.dist,previous)
+    try {
+      renameSync(join(web,'dist'),c.dist)
+      persist({...c,assets})
+      installed=true
+    } catch (error) {
+      if (existsSync(c.dist)) renameSync(c.dist,join(web,'dist'))
+      renameSync(previous,c.dist)
+      throw error
+    }
+  } finally {
+    // 若文件系统阻止回滚，保留旧包以便恢复。
+    if (installed || !existsSync(previous)) rmSync(staging,{recursive:true,force:true})
+  }
+}
 // 两版使用同一公开输入与编译边界。单套 C# 严格离线，不复制原生选择器。
 export function compileWeb(web,frontend,secretMarkers=[],offline=!windows) {
   const front=web.split(/[\\/]/).at(-1)
@@ -75,6 +136,15 @@ export function compileWeb(web,frontend,secretMarkers=[],offline=!windows) {
     pnpm(args,web)
   }
   const assets=manifest(dist)
+  // Linux 运维入口使用 umask 077。只让 Nginx 能读取挂载的公开静态文件。
+  if (process.platform==='linux') {
+    chmodSync(dist,0o755)
+    for (const name of Object.keys(assets)) {
+      const file=join(dist,name)
+      chmodSync(file,0o644)
+      for (let dir=dirname(file);dir!==dist;dir=dirname(dir)) chmodSync(dir,0o755)
+    }
+  }
   for (const file of Object.keys(assets).filter(n=>/\.(html|js|css)$/.test(n))) {
     const text=read(join(dist,file))
     check(!/pw006-invalid|127\.0\.0\.1:8000|localhost:8000|127\.0\.0\.1:18108/.test(text) && !secretMarkers.some(v=>text.includes(v)),'Contaminated dist')
@@ -121,6 +191,7 @@ export function build(state,site,commit,record,images,runtimePassword) {
   Object.assign(app,backend)
   if (!cs) save(join(dir,'app.env'),Object.entries(app).map(([key,value])=>key+"='"+value+"'").join('\n')+'\n')
   const web=join(input,front)
+  if (state.external) Object.assign(frontend,productionBrand(join(pw,front),web))
   const tag=cs?images.csharp:state.id+'-'+version+':prod'
   const project=state.id+version
   const volume=project+'-profiles'
