@@ -6,6 +6,7 @@ Current PW tasks link to their original records. See [PW PLAN](../PLAN.md).
 
 | Task | Status | PM scope | Development | Verification |
 | --- | --- | --- | --- | --- |
+| ARCH-PW-007 Linux Docker dev quick start for Python + TS | r1 `owner_accepted` | [r1 spec](ARCH-PW-007-linux-python-ts-dev/spec.md) | [tasks.md](ARCH-PW-007-linux-python-ts-dev/tasks.md) | [checklist.md](ARCH-PW-007-linux-python-ts-dev/checklist.md) |
 | ARCH-PW-006 Windows deployment and operations for Python or C# with TS or JS | r2 A+B `owner_accepted` · r3 C `qa_blocked` | [r3 spec](ARCH-PW-006-windows-python-web-operations/spec.md) | [tasks.md](ARCH-PW-006-windows-python-web-operations/tasks.md) | [checklist.md](ARCH-PW-006-windows-python-web-operations/checklist.md) · C offline checks passed. Runtime verification awaits local pwsh, both images and the matching manifest. |
 | ARCH-PW-005 Python + TS production readiness and full module verification | r3 `owner_accepted` | [r3 spec](ARCH-PW-005-python-ts-production-readiness/spec.md) | [Development](ARCH-PW-005-python-ts-production-readiness/tasks.md) | [Verification](ARCH-PW-005-python-ts-production-readiness/checklist.md) |
 | ARCH-PW-004 Python database compatibility and JS/TS error handling | r1 `owner_accepted` | [r1 spec](ARCH-PW-004-runtime-compatibility-and-error-isolation/spec.md) | [Development](ARCH-PW-004-runtime-compatibility-and-error-isolation/tasks.md) | [Verification](ARCH-PW-004-runtime-compatibility-and-error-isolation/checklist.md) |

@@ -10,6 +10,7 @@ See the [PW task catalog](plans/README.md) for role records.
 
 | Workstream | Status | Record | Boundary |
 | --- | --- | --- | --- |
+| ARCH-PW-007 Linux Docker dev quick start for Python + TS | r1 `owner_accepted` | [r1 spec](plans/ARCH-PW-007-linux-python-ts-dev/spec.md) · [tasks.md](plans/ARCH-PW-007-linux-python-ts-dev/tasks.md) · [checklist.md](plans/ARCH-PW-007-linux-python-ts-dev/checklist.md) | Documentation and static checks only. Linux trial pending. |
 | ARCH-PW-006 Windows deployment and operations for Python or C# with TS or JS | r2 A+B `owner_accepted` · r3 C `qa_blocked` | [r3 spec](plans/ARCH-PW-006-windows-python-web-operations/spec.md) · [tasks.md](plans/ARCH-PW-006-windows-python-web-operations/tasks.md) | [checklist.md](plans/ARCH-PW-006-windows-python-web-operations/checklist.md) · C offline checks passed. Runtime verification awaits local pwsh, both images and the matching manifest. |
 | ARCH-PW-005 Python + TS production readiness and full module verification | r3 `owner_accepted` | [r3 spec](plans/ARCH-PW-005-python-ts-production-readiness/spec.md) | The Human Owner accepted A+B on Mac. All task resources were removed. Windows deployment remains separate. |
 | ARCH-PW-004 Python database compatibility and JS/TS error handling | r1 `owner_accepted` | [r1 spec](plans/ARCH-PW-004-runtime-compatibility-and-error-isolation/spec.md) | The Human Owner accepted stages A and B-Docker. All task resources were removed. Ports 8000, 5190 and 5191 remain closed. |

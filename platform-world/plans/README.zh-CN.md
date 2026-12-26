@@ -6,6 +6,7 @@ PW 在办任务直接链接权威记录。见 [PW PLAN](../PLAN.zh-CN.md)。
 
 | 任务 | 聚合状态 | PM 范围 | Development | Verification |
 | --- | --- | --- | --- | --- |
+| ARCH-PW-007 Linux Python + TS Docker 开发简版手册 | r1 `owner_accepted` | [r1 规格](ARCH-PW-007-linux-python-ts-dev/spec.md) | [tasks.md](ARCH-PW-007-linux-python-ts-dev/tasks.md) | [checklist.md](ARCH-PW-007-linux-python-ts-dev/checklist.md) |
 | ARCH-PW-006 Windows 一键部署与运维（Python、C# × TS、JS） | r2 A+B `owner_accepted` · r3 C `qa_blocked` | [r3 规格](ARCH-PW-006-windows-python-web-operations/spec.md) | [tasks.md](ARCH-PW-006-windows-python-web-operations/tasks.md) | [checklist.md](ARCH-PW-006-windows-python-web-operations/checklist.md) · C 离线复验通过，待本地 pwsh、应用与维护镜像及同批清单。 |
 | ARCH-PW-005 Python + TS 全模块生产部署整改与验证 | r3 `owner_accepted` | [r3 规格](ARCH-PW-005-python-ts-production-readiness/spec.md) | [开发记录](ARCH-PW-005-python-ts-production-readiness/tasks.md) | [独立验证](ARCH-PW-005-python-ts-production-readiness/checklist.md) |
 | ARCH-PW-004 Python 数据库兼容与 JS、TS 异常处理 | r1 `owner_accepted` | [r1 规格](ARCH-PW-004-runtime-compatibility-and-error-isolation/spec.md) | [开发记录](ARCH-PW-004-runtime-compatibility-and-error-isolation/tasks.md) | [独立验证](ARCH-PW-004-runtime-compatibility-and-error-isolation/checklist.md) |

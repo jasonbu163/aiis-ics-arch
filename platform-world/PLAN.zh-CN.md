@@ -10,6 +10,7 @@ PW-003 r2 仅终验 AC01（文档、模板与静态验证）。PW-005 r3 A+B 验
 
 | 工作流 | 状态 | 记录 | 边界 |
 | --- | --- | --- | --- |
+| ARCH-PW-007 Linux Python + TS Docker 开发简版手册 | r1 `owner_accepted` | [r1 规格](plans/ARCH-PW-007-linux-python-ts-dev/spec.md) · [tasks.md](plans/ARCH-PW-007-linux-python-ts-dev/tasks.md) · [checklist.md](plans/ARCH-PW-007-linux-python-ts-dev/checklist.md) | 仅文档与静态检查，Linux 实机待验证。 |
 | ARCH-PW-006 Windows 一键部署与运维（Python、C# × TS、JS） | r2 A+B `owner_accepted` · r3 C `qa_blocked` | [r3 规格](plans/ARCH-PW-006-windows-python-web-operations/spec.md) · [tasks.md](plans/ARCH-PW-006-windows-python-web-operations/tasks.md) | [checklist.md](plans/ARCH-PW-006-windows-python-web-operations/checklist.md) · C 离线复验通过，待本地 pwsh、应用与维护镜像及同批清单。 |
 | ARCH-PW-005 Python + TS 全模块生产部署整改与验证 | r3 `owner_accepted` | [r3 规格](plans/ARCH-PW-005-python-ts-production-readiness/spec.md) | 用户已验收 Mac 上的 A+B，任务临时资源已清退。Windows 现场部署另行执行。 |
 | ARCH-PW-004 Python 数据库兼容与 JS、TS 异常处理 | r1 `owner_accepted` | [r1 规格](plans/ARCH-PW-004-runtime-compatibility-and-error-isolation/spec.md) | 用户已验收 A+B-Docker，任务临时资源已清理，8000、5190、5191 保持关闭。 |
