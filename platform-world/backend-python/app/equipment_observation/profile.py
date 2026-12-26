@@ -28,6 +28,8 @@ class ObservationSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=resolve_env_file(), extra="ignore")
     OBSERVATION_ENABLED: bool = False
     OBSERVATION_PROFILE_FILE: str = ""
+    PW_TARGET_JSON: str = ""
+    OBSERVATION_SCOPES_JSON: str = ""
 
 
 def parse_profile(document):
@@ -168,8 +170,21 @@ def parse_profile(document):
 def get_profile():
     try:
         settings = ObservationSettings()
-        if not settings.OBSERVATION_ENABLED or not settings.OBSERVATION_PROFILE_FILE:
+        def unique_pairs(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError("duplicate key")
+                result[key] = value
+            return result
+        if not settings.OBSERVATION_ENABLED:
             raise ValueError("disabled or missing profile")
+        if not settings.OBSERVATION_PROFILE_FILE:
+            target = json.loads(settings.PW_TARGET_JSON, object_pairs_hook=unique_pairs)
+            scopes = json.loads(settings.OBSERVATION_SCOPES_JSON, object_pairs_hook=unique_pairs)
+            if not isinstance(scopes, dict) or "target" in scopes or not isinstance(target, dict):
+                raise ValueError("invalid observation configuration")
+            return parse_profile({**scopes, "target": {k: v for k, v in target.items() if k != "alias"}})
         requested = Path(settings.OBSERVATION_PROFILE_FILE)
         path = requested.resolve(strict=True)
         backend = Path(__file__).resolve().parents[2]
@@ -185,13 +200,6 @@ def get_profile():
                 raise ValueError("private read-only mount required")
         elif path.is_relative_to(root):
             raise ValueError("external private file required")
-        def unique_pairs(pairs):
-            result = {}
-            for key, value in pairs:
-                if key in result:
-                    raise ValueError("duplicate key")
-                result[key] = value
-            return result
         return parse_profile(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs))
     except (RuntimeError, OSError, ValueError, TypeError, UnicodeError, AttributeError):
         raise ObservationError(503, "not_ready") from None

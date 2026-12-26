@@ -29,13 +29,13 @@ docker compose version
 .\pw.ps1 install -Backend shared
 ```
 
-Confirm the displayed commit. Type APPROVED only with authorization for a new dedicated instance, persistent trigger creation setting, temporary global SELECT, SHOW VIEW, TRIGGER and EVENT, schema changes and administrator creation. After the installer pulls MySQL and Nginx, enter a 12–20 character admin password at the masked prompt. No hand-written env, UUID, SQL, image manifest, host Python or .NET is required. The installer builds both images, creates certificates and credentials, runs Python Alembic once inside Linux and locks the temporary accounts after revocation. The trigger definer retains necessary table rights.
+Confirm the displayed commit. Confirm Daily with DAILY or select ReadOnly. Type APPROVED only with authorization for a new dedicated instance, persistent trigger creation setting, temporary global SELECT, SHOW VIEW, TRIGGER and EVENT, schema changes and administrator creation. After the installer pulls MySQL and Nginx, enter a 12–20 character admin password at the masked prompt. No hand-written env, UUID, SQL, image manifest, host Python or .NET is required. The installer builds both images, creates certificates and credentials, runs Python Alembic once inside Linux and locks the temporary accounts after revocation. The trigger definer retains necessary table rights.
 
 Wait for running and exit 0. Sign in as admin at [Python + TS](http://127.0.0.1:18081/login) and open plans and performances. Empty lists are expected. Move recovery.key from %LOCALAPPDATA%\AIIS\PW to verified offline custody. Keep key.protected, state, evidence, images and volumes. Schedule certificate rotation before one year. Generic performance needs no legacy profile. Optional field connections remain disabled. Keep both sites local.
 
 ## Operate
 
-Drain upstream writes and reconcile outstanding requests first. Run each command only after the previous one succeeds. Python uses pwpython with single-schema CRUD. C# uses pwapp with SELECT and VerifyFull.
+Drain upstream writes and reconcile outstanding requests first. Run each command only after the previous one succeeds. Python uses pwpython with single-schema CRUD. C# uses pwapp with CRUD and VerifyFull by default.
 
 ```powershell
 .\pw.ps1 stop
@@ -49,6 +49,6 @@ Sign in again at [C# + JS](http://127.0.0.1:18082/login). With approved test wri
 if ($LASTEXITCODE -eq 0) { .\pw.ps1 start-python }
 ```
 
-After reboot use `.\pw.ps1 start` to resume the last pair. Only one pair runs at a time. For backup, stop, run `.\pw.ps1 backup`, retain the .pw package and digest separately from the key, then start. Backup captures shared data and C# JS ReadOnly configuration. Retain Python configuration and matching code separately. Recovery verifies an isolated database only. Shared installations reject single-pair update. Review both versions and use approved Python Alembic upgrades for existing databases.
+After reboot use `.\pw.ps1 start` to resume the last pair. Only one pair runs at a time. For backup, stop, run `.\pw.ps1 backup`, retain the .pw package and digest separately from the key, then start. Backup captures shared data and C# JS configuration. Retain Python configuration and matching code separately. Recovery verifies an isolated database only. Shared installations reject single-pair update. Review both versions and use approved Python Alembic upgrades for existing databases.
 
 On failure preserve the stage, exit code and redacted error. Follow [interruption handling](README.md) for migration, bootstrap-csharp or backup after confirming the process exited. Verify revocation and isolation. Never reinstall over state, delete volumes, stamp or patch tables by hand.

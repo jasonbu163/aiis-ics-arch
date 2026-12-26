@@ -1,8 +1,10 @@
 # 初始化与本地验证
 
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](windows/external.zh-CN.md) · [Linux](linux-prod.zh-CN.md)
+
 **[Linux 全套 Docker dev · Python + TS](linux-dev.zh-CN.md)**
 
-[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](windows/shared.zh-CN.md) · 只安装一次，Python 读写、C# 只读，分时运行。
+[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](windows/shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
 
 [Windows x64 同机运行 JS 与 C#](windows-csharp.zh-CN.md) 说明自包含 ZIP 的构建、验包、包外配置和回退。Windows 实机验证待另批。
 

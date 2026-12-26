@@ -1,8 +1,10 @@
 # Initialization and Local Verification
 
+Production with external MySQL, select one pair with CRUD by default · [Win11](windows/external.md) · [Linux](linux-prod.md)
+
 **[Linux Docker dev stack · Python + TS](linux-dev.md)**
 
-[Windows 11 installation · Python + TS and C# + JS on one database](windows/shared.md) · Install once and run one pair at a time. Python has CRUD and C# has read-only access.
+[Windows 11 installation · Python + TS and C# + JS on one database](windows/shared.md) · Install once and run one pair at a time. Both default to single-schema CRUD.
 
 [JS and C# on Windows x64](windows-csharp.md) covers self-contained ZIP builds, integrity checks, external configuration and rollback. Native Windows validation needs separate approval.
 

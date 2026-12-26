@@ -1,5 +1,7 @@
 # Platform World
 
+Production with external MySQL, select one pair with CRUD by default · [Win11](deployment/windows/external.md) · [Linux](deployment/linux-prod.md)
+
 [Windows single-host operations · Python + TS / JS](deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
 
 The standard TS (5191) and JS (5190) development entries default to Python on 8000. BE-020 r5 separately verified an accepted local read-only setup connecting JS on 5190 to native C# on 18108. The defaults remain unchanged.

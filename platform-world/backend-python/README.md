@@ -1,6 +1,10 @@
 # AIIS ICS Architecture Backend
 
-[Windows 11 installation · Python + TS and C# + JS on one database](../deployment/windows/shared.md) · Install once and run one pair at a time. Python has CRUD and C# has read-only access.
+Production with external MySQL, select one pair with CRUD by default · [Win11](../deployment/windows/external.md) · [Linux](../deployment/linux-prod.md)
+
+For private PLC and observation configuration, PW_TARGET_JSON holds the original PLC target object and OBSERVATION_SCOPES_JSON holds the observation document without target. Preserve the enable flags and original grants. Explicit legacy files take precedence. Restart after removing old paths. Never transfer the old database UUID or device grants to a new site.
+
+[Windows 11 installation · Python + TS and C# + JS on one database](../deployment/windows/shared.md) · Install once and run one pair at a time. Both default to single-schema CRUD.
 
 [Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
 

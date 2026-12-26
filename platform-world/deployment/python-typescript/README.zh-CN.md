@@ -1,5 +1,7 @@
 # Python + TS 的 Docker 开发与生产部署
 
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../windows/external.zh-CN.md) · [Linux](../linux-prod.zh-CN.md)
+
 [Windows 单机运维入口 · Python + TS / JS](../windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
 
 [English](README.md) · [部署总览](../README.zh-CN.md) · [宿主机开发](../../docs/python-typescript-development.zh-CN.md) · [运维排障](../../docs/python-typescript-operations.zh-CN.md)

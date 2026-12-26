@@ -1,6 +1,10 @@
 # AIIS ICS Architecture 后端
 
-[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，Python 读写、C# 只读，分时运行。
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../deployment/windows/external.zh-CN.md) · [Linux](../deployment/linux-prod.zh-CN.md)
+
+本机已有 PLC 与观测配置可共用 `PW_TARGET_JSON`（原 PLC 文件的 target 对象），观测范围用 `OBSERVATION_SCOPES_JSON`（原观测文件去掉 target）。两者只放在私有环境中，保留原有开关、目标和授权校验。显式旧文件配置仍优先读取，移除旧路径后重启进程。不要把旧库 UUID 或设备权限复制到新库。
+
+[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
 
 [Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
 

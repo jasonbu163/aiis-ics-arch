@@ -37,7 +37,7 @@ $env:POWERSHELL_TELEMETRY_OPTOUT='1'
 $env:TZ='Asia/Shanghai'
 $env:COREPACK_ENABLE_NETWORK='0'
 $env:PNPM_DISABLE_SELF_UPDATE_CHECK='1'
-$mode='ReadOnly'
+$mode='Daily'
 $choice=if ($actionName -eq 'install') { $Backend.ToLowerInvariant() } else { 'stored' }
 if ($actionName -in @('install','update')) {
   if ($test) {
@@ -57,10 +57,12 @@ if ($actionName -in @('install','update')) {
       if ($LASTEXITCODE -or $dirty) { throw 'Use a clean checkout of the approved commit.' }
       if ((node --version) -ne 'v22.19.0' -or (pnpm --version) -ne '11.11.0') { throw 'Node 22.19.0 and pnpm 11.11.0 required.' }
     }
-    if ($choice -eq 'csharp') {
-      & node "$PSScriptRoot/csharp.mjs" $root $commit
-      if ($LASTEXITCODE) { throw 'C# local prerequisites unavailable' }
-      $selected=if ($test) { [Console]::ReadLine() } else { Read-Host 'Mode [ReadOnly] or Daily' }
+    if ($choice -in @('csharp','shared')) {
+      if ($choice -eq 'csharp') {
+        & node "$PSScriptRoot/csharp.mjs" $root $commit
+        if ($LASTEXITCODE) { throw 'C# local prerequisites unavailable' }
+      }
+      $selected=if ($test) { [Console]::ReadLine() } else { Read-Host 'Mode [Daily] or ReadOnly' }
       if ($selected) { $mode=$selected }
       if ($mode -cnotin @('ReadOnly','Daily')) { throw 'Invalid mode' }
       if ($mode -ceq 'Daily') {
@@ -71,7 +73,7 @@ if ($actionName -in @('install','update')) {
     }
     $display=if ($choice -eq 'csharp') { $mode } else { 'DML' }
     if ($choice -eq 'shared') {
-      Write-Host "Install Python + TS (CRUD), C# + JS (ReadOnly), same new DB, build both images from $commit"
+      Write-Host "Install Python + TS (CRUD), C# + JS ($mode), same new DB, build both images from $commit"
     } else { Write-Host "Install $choice + $Frontend, $display, commit $commit" }
     Write-Host 'New isolated MySQL. Persistent log-bin-trust-function-creators=ON. Temporary global SELECT, SHOW VIEW, TRIGGER and EVENT. Explicit approval required.'
     if (!$test -and (Read-Host 'Type APPROVED for these rights') -cne 'APPROVED') { throw 'Installation declined' }

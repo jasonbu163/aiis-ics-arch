@@ -50,7 +50,7 @@ test('Installation defaults precede I/O and C# escalation requires explicit conf
   const ps=read(join(import.meta.dirname,'pw.ps1'))
   assert.match(ps,/\$Backend='python'/)
   assert.match(ps,/\$Frontend='ts'/)
-  assert.match(ps,/\$mode='ReadOnly'/)
+  assert.match(ps,/\$mode='Daily'/)
   assert.match(ps,/\$answer -cne 'DAILY'/)
   assert.ok(ps.indexOf('Write-Output')<ps.indexOf('Get-ChildItem Env:'))
   assert.ok(ps.indexOf('csharp.mjs')<ps.indexOf('New-Item'))
@@ -221,4 +221,53 @@ test('Maintenance errors display missing keys without leaking raw output',()=>{
   const output=JSON.stringify({stage:'preflight',status:'failed',reason:'missing_environment',missing:['PW_EXPECTED_HOST'],secret:'private-marker'})
   assert.throws(()=>run(process.execPath,['-e','console.log('+JSON.stringify(output)+');process.exitCode=2']),
     err=>err.message.includes('preflight missing_environment PW_EXPECTED_HOST') && !err.message.includes('private-marker'))
+})
+
+test('External pw_ics runs migration and bootstrap once, without DB container operations',()=>{
+  const src=read(join(import.meta.dirname,'external.mjs'))
+  const part=src.slice(src.indexOf('function probe('),src.indexOf('function pairState('))
+  const events=[],s={uuid:'00000000-0000-4000-8000-000000000001',hostName:'host.docker.internal',port:3306}
+  const context={s,check,join,site:'site',file:'state',hex:()=> 'abcd',save(){},Buffer,console:{log(){}},
+    app:{MYSQL_USER:'pw_ics_app'},input:{action:'init-db',admin:'synthetic-password'},head:'e4122104c101',database:'pw_ics',
+    docker(args){assert.deepEqual([...args],['volume','create','extabcd-evidence'])},
+    maintenance(state,env,code){
+      if(code.includes('SHOW GRANTS')) return JSON.stringify(['pw_ics',s.uuid,'pw_ics_app@10.0.0.1','client','8.4.6',28800,1,
+        s.migrated?80:0,['GRANT USAGE ON *.*','GRANT SELECT, INSERT, UPDATE, DELETE ON `pw\\_ics`.*'],['e4122104c101']])
+      if(code.includes('CURRENT_USER()')) return 'pw_ics_mig@10.0.0.1'
+      if(code.includes("run_maintenance('schema')")){
+        assert.equal(env.PW_EXPECTED_SERVER_UUID,s.uuid)
+        assert.equal(env.PW_EXPECTED_DATABASE,'pw_ics')
+        events.push('schema')
+        return '{"revision":"fixture","status":"completed"}\n'.repeat(40)
+      }
+      assert.ok(code.includes("run_maintenance('bootstrap-users')"))
+      events.push('admin')
+      return 'status=created username=admin'
+    }}
+  const run=()=>runInNewContext(part+'\ninitialize(s,input,app)',context)
+  run()
+  assert.ok(s.ready)
+  assert.throws(run,/untouched empty schema/)
+  assert.deepEqual(events,['schema','admin'])
+})
+
+test('External production uses the application account for Daily and preserves explicit read-only',()=>{
+  const source=read(join(import.meta.dirname,'external.mjs'))
+  const script=source.slice(source.indexOf('function pairState('),source.indexOf('function execute('))
+  const app={MYSQL_USER:'pw_ics_app',MYSQL_PASSWORD:'app-fixture'}
+  for(const readOnly of [false,true]){
+    const s={pairs:{},networkId:'net',hostName:'db.example',uuid:'uuid',port:3306}
+    const input={pair:'csharp-js',readOnly,reader:'reader-fixture'}
+    const events=[]
+    const ctx={s,input,join,site:'site',root:'root',database:'pw_ics',check,existsSync:()=>false,
+      read:()=> 'BEGIN CERTIFICATE',parseEnv:()=>app,hash:()=> 'hash',isIP:()=>4,verifyImages:()=>({}),
+      probe:(_,env)=>({tables:40,account:env.MYSQL_USER+'@10.0.0.1'}),inspect:()=>({Id:'net',Architecture:'amd64'}),
+      docker:args=>events.push(args[0]),buildImage:name=>events.push(name),json:()=>({}),secret:()=> 'stub',
+      build:state=>({mode:state.mode}),composeCs:(_,c,dir,doc)=>{ctx.runtime=doc.Runtime},
+      save(){},file:'file',console:{log(){}}}
+    runInNewContext(script+'\ndeploy(s,input)',ctx)
+    assert.equal(ctx.runtime.AccessMode,readOnly?'ReadOnly':'Daily')
+    assert.equal(ctx.runtime.Account,(readOnly?'pw_ics_ro':'pw_ics_app')+'@10.0.0.1')
+    assert.deepEqual(events,['pull','csharp'])
+  }
 })

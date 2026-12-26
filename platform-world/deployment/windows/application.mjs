@@ -50,13 +50,17 @@ export function halt(s,c,site) {
   if (web) docker(['stop','--signal','SIGQUIT','-t','60',c.web])
   if (api) docker(['stop','-t','90',c.api])
   check(!verify(s,c,site).some(Boolean) && [c.web,c.api].every(id=>inspect('container',id).State.ExitCode!==137),'Unclean shutdown, reconcile writes')
-  quiet(s)
+  if (!s.external) quiet(s)
 }
 export function start(s,c,site,password) {
   const [api,web]=verify(s,c,site)
+  if (s.external) throw new Error("Use the external database entry")
   online(s)
   check(layout(s)===s.layout && sql(s,`SELECT COUNT(*) FROM ${s.id}.users WHERE role='admin' AND is_active=1`)!=='0','Schema or admin mismatch')
   if (s.backend==='csharp') { checkAccess(s); checkMounts(c) }
+  startWeb(s,c,site,password,api,web)
+}
+export function startWeb(s,c,site,password,api,web) {
   if (!api) docker(['start',c.api])
   healthy(c.api)
   if (s.backend==='csharp') authenticate(c.api,password)

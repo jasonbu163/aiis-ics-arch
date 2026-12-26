@@ -6,7 +6,7 @@
     "ServerUuid": "REPLACE",
     "SigningKeyBase64": "REPLACE",
     "BindingKeyBase64": "REPLACE",
-    "AccessMode": "ReadOnly"
+    "AccessMode": "Daily"
   },
   "Modules": {
     "User": {

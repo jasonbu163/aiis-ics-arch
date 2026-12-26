@@ -21,6 +21,7 @@ class V2Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=resolve_env_file(), extra='ignore')
     PLC_FACTS_V2_ENABLED: bool = False
     PLC_FACTS_V2_PROFILE_FILE: str = ''
+    PW_TARGET_JSON: str = ''
 
 
 def _unique_pairs(pairs):
@@ -106,7 +107,8 @@ def parse_profile(document):
 def load_profile(settings):
     try:
         if not settings.PLC_FACTS_V2_PROFILE_FILE:
-            raise ValueError('v2 profile missing')
+            target = json.loads(settings.PW_TARGET_JSON, object_pairs_hook=_unique_pairs)
+            return {'target': validate_target(target)}
         requested = Path(settings.PLC_FACTS_V2_PROFILE_FILE)
         path = requested.resolve(strict=True)
         backend = Path(__file__).resolve().parents[2]

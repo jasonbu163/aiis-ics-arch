@@ -1,5 +1,7 @@
 # JS 与 C# 同源站点
 
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../windows/external.zh-CN.md) · [Linux](../linux-prod.zh-CN.md)
+
 从仓根使用 POSIX shell，准备 Docker Engine Linux、Compose v2、Node 22、pnpm 11.11.0、curl 和已获准的现有 MySQL 私网。仅面向回环，外部访问、证书终止和现场切换另行审批。
 
 [部署目录](../README.zh-CN.md) · [C#](../../backend-csharp/README.zh-CN.md) · [授权的空库初始化流程](../python-typescript/README.zh-CN.md)

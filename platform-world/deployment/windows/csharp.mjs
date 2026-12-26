@@ -45,7 +45,7 @@ export function materials(site,commit) {
     process.platform==='win32' && endpoint.toLowerCase()==='npipe:////./pipe/dockerdesktoplinuxengine','Local Desktop required')
   return verifyImages(m,commit)
 }
-function verifyImages(m,commit) {
+export function verifyImages(m,commit) {
   validateImages(m,commit,id=>inspect('image',id))
   const uid=docker(['run','--pull=never','--rm','--network','none','--entrypoint','id',m.csharp,'-u'])
   check(/^[1-9]\d*$/.test(uid),'Non-root app UID required')
@@ -117,7 +117,7 @@ export function runtime(s,password,options,template=json(join(base,'runtime.exam
 export function mountRuntime(s,c,doc,observation) {
   const ca=read(join(s.site,'ca.pem'))
   check(hash(ca)===s.caDigest && doc.Runtime.Database===s.id && doc.Runtime.ServerUuid===s.uuid &&
-    doc.Runtime.Account==='pwapp@'+s.source && doc.Runtime.AccessMode===s.mode,'Wrong runtime identity')
+    doc.Runtime.Account===(s.external?(s.mode==='Daily'?'pw_ics_app@':'pw_ics_ro@'):'pwapp@')+s.source && doc.Runtime.AccessMode===s.mode,'Wrong runtime identity')
   if (observation) {
     const {target}=JSON.parse(observation)
     check(target.schema===s.id && target.serverUuid===s.uuid && Buffer.byteLength(observation)<=1048576,'Observation target mismatch')
@@ -165,9 +165,9 @@ export function csModel(s,c,site) {
     w.volumes.length===2 && w.volumes.every(v=>v.read_only) && w.image.startsWith('nginx:1.27-alpine@sha256:'),'Unsafe C# compose')
   return {cmd,b,w}
 }
-export function composeCs(s,c,site) {
+export function composeCs(s,c,site,externalDoc) {
   const dir=join(site,c.version)
-  const doc=runtime(s,read(join(site,'application.secret')),json(join(dir,'settings/settings.json')).backend)
+  const doc=externalDoc??runtime(s,read(join(site,'application.secret')),json(join(dir,'settings/settings.json')).backend)
   const observation=json(join(dir,'settings/settings.json')).files['observation.json']?read(join(dir,'settings/observation.json')):undefined
   if (observation) doc.Profiles.Observation='observation.json'
   save(join(dir,'runtime.json'),doc)

@@ -69,3 +69,28 @@ def test_profile_loaders_reject_files_and_symlink_targets_in_other_world(
         assert reads == [outside]
     finally:
         load.cache_clear()
+
+
+def test_inline_target_and_scopes_do_not_need_host_paths(monkeypatch):
+    import json
+    target = {"alias": "site", "serverUuid": "00000000-0000-4000-8000-000000000001",
+              "schema": "pw_ics", "schemaRevision": "e4122104c101"}
+    scopes = dict(devices=[], producers=[], readScopes={"operator": []}, historyRules=[], groupSettings=[])
+    for name in ["PLC_FACTS_V2", "OBSERVATION"]:
+        monkeypatch.setenv(name + "_ENABLED", "true")
+        monkeypatch.setenv(name + "_PROFILE_FILE", "")
+    monkeypatch.setenv("PW_TARGET_JSON", json.dumps(target))
+    monkeypatch.setenv("OBSERVATION_SCOPES_JSON", json.dumps(scopes))
+    for loader in [v2_config.get_profile, observation.get_profile]:
+        loader.cache_clear()
+    try:
+        assert v2_config.get_profile() == {"target": target}
+        target.pop("alias")
+        assert observation.get_profile() == observation.parse_profile(dict(scopes, target=target))
+        observation.get_profile.cache_clear()
+        monkeypatch.setenv("OBSERVATION_SCOPES_JSON", json.dumps(dict(scopes, target={})))
+        with pytest.raises(observation.ObservationError):
+            observation.get_profile()
+    finally:
+        v2_config.get_profile.cache_clear()
+        observation.get_profile.cache_clear()

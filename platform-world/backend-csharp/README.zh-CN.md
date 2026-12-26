@@ -1,6 +1,8 @@
 # C# 后端开发与隔离验证
 
-[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，Python 读写、C# 只读，分时运行。
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../deployment/windows/external.zh-CN.md) · [Linux](../deployment/linux-prod.zh-CN.md)
+
+[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
 
 [Windows x64 同机运行 JS 与 C#](../deployment/windows-csharp.zh-CN.md) 说明自包含 ZIP 的构建、验包、包外配置和回退。Windows 实机验证待另批。
 
@@ -17,7 +19,7 @@ C# 全模块隔离候选覆盖 54 组、240 项公开操作，其中 51 项 Inte
 [同源 Docker 教程](../deployment/csharp-javascript/README.zh-CN.md)与[包外配置模板](../deployment/csharp-javascript/runtime.example.json)共用以下约定。部署前分别核准目标和操作权限。
 
 - 仅用 `AIIS_RUNTIME_CONFIG` 指向包外绝对路径 `runtime.json`，同目录存放对应的 `ca.pem`。部署入口不读 User Secrets、.env、管道或命令行配置。运行用户只读访问私有文件，日志另存于程序目录下的 `logs/`。Windows 仅允许当前运行身份、SYSTEM 和管理员组访问私有文件和目录。Linux 容器使用专属 UID，目录 0700，文件 0400 或 0600，挂载只读。禁止链接。文件修改后需重启并重新登录。
-- `Runtime.Account` 为应用账号加 @ 和精确 IP 或规范网段，例如 `pwapp@172.30.248.0/28`。连接串只填 Server、Port、Database、User ID 和 Password。主机名须匹配服务器证书，校验使用 VerifyFull。每次取连接核对实例 UUID、库、账号来源、直接授权及上海会话时间。默认 ReadOnly 仅允许单库 SELECT，显式 Daily 要求同库 SELECT、INSERT、UPDATE、DELETE。库名下划线须在授权时转义。禁用角色、转授和额外授权。签名与绑定密钥各使用至少 32 个独立随机字节后 Base64 编码，交由密钥管理方保管。
+- `Runtime.Account` 为应用账号加 @ 和精确 IP 或规范网段，例如 `pwapp@172.30.248.0/28`。连接串只填 Server、Port、Database、User ID 和 Password。主机名须匹配服务器证书，校验使用 VerifyFull。每次取连接核对实例 UUID、库、账号来源、直接授权及上海会话时间。生产脚本显式生成 Daily，要求单库 SELECT、INSERT、UPDATE、DELETE。显式 ReadOnly 或旧配置缺失模式时仅允许 SELECT。库名下划线须在授权时转义。禁用角色、转授和额外授权。签名与绑定密钥各使用至少 32 个独立随机字节后 Base64 编码，交由密钥管理方保管。
 - 保留模板的模块字段，逐项设置布尔值。User 和 Service 必开。权限模式固定 actions，两角色动作按模块授权，操作员权限不超过主管。沿用本机业务路由上限。只读模式拒绝退出和业务写入。缺首位管理员时按获批初始化流程处理，禁止重置已有账号。可选目录设为 `"Profiles":{"Observation":"observation.json"}`，同目录只允许[非秘密投影](Configuration/LocalObservationCatalog.cs)，核对库名、实例及读范围。留空对象会记录 `catalog_unavailable`，依赖目录的设备、监控与能源查询受限。已指定的文件缺失或无效会拒启。
 - 两个 .NET 环境名必须一致。容器入口需镜像标记及 `--aiis-container`，仅容器内监听 HTTP 18108。宿主部署仅 Production 回环 18108。部署 stdout 和文件均为 JSONL。生产关闭 Swagger UI 和 OpenAPI。内部 `GET /health` 仅报告存活，`GET /ready` 只读核验目标、授权、依赖表列和有效管理员，正常 200，异常 503 或拒启。探针不属于业务 API。
 

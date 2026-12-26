@@ -41,7 +41,7 @@ export function settings(dir,cs=false) {
 }
 function source(front,commit,cs) {
   check(/^[a-f0-9]{40}$/.test(commit),'Invalid source revision')
-  if (!windows) {
+  if (process.platform==='darwin') {
     const snapshot=json(join(root,'snapshot.json'))
     const actual=manifest(pw)
     check(snapshot.commit===commit && digest(actual)===digest(snapshot.files),'Snapshot mismatch')
@@ -81,7 +81,7 @@ export function compileWeb(web,frontend,secretMarkers=[],offline=!windows) {
   }
   return digest(assets)
 }
-export function build(state,site,commit,record,images) {
+export function build(state,site,commit,record,images,runtimePassword) {
   const cs=state.backend==='csharp'
 
   const front='frontend-'+state.variant
@@ -132,7 +132,7 @@ export function build(state,site,commit,record,images) {
   } else for (const [kind,name] of [['volume',volume],['image',tag],['network',project+'_default'],['container',project+'-backend-python'],['container',project+'-'+front]]) vacant(kind,name)
   state.candidate=candidate
   record('build')
-  candidate.assets=compileWeb(web,frontend,cs?[read(join(site,'application.secret'))]:[app.JWT_SECRET_KEY,app.MYSQL_PASSWORD],!windows||(cs&&!state.shared))
+  candidate.assets=compileWeb(web,frontend,cs?[runtimePassword??read(join(site,'application.secret'))]:[app.JWT_SECRET_KEY,app.MYSQL_PASSWORD],process.platform==='darwin'||(cs&&!state.shared))
   if (cs) {
     candidate.nginx=join(dir,'nginx.conf')
     copyFileSync(join(import.meta.dirname,'../csharp-javascript/nginx.conf'),candidate.nginx)

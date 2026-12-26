@@ -1,0 +1,122 @@
+# Win11 外置 MySQL · 初始化 pw_ics，独立部署 Python + TS 或 C# + JS
+
+[English](external.md) · [自带数据库的独立方案](shared.zh-CN.md)
+
+已有 Windows MySQL 和空库 `pw_ics` 时，只用本页的 `external.ps1`。不要执行 `pw.ps1 install`。Docker 负责 Linux 维护工具、应用和 Nginx，不创建、停止或删除 MySQL。两套均为可独立部署的生产版本，默认共用 pw_ics_app 单库 CRUD。只上 Python + TS 做完第 4 节即可，无需 C# 镜像、证书或只读账号。同机安装两套时分时运行。首次实机验证待完成。
+
+## 1. 检查现场
+
+在 Win11 x64 使用 PowerShell 7.4+、Docker Desktop Linux 容器（desktop-linux）、Git、Node 22.19.0 和 pnpm 11.11.0。使用含本入口的干净提交和无空格英文路径，构建需要访问软件源。Compose 支持 !reset 和 !override。所有步骤使用同一 Windows 用户。每条命令成功后再继续。
+
+在 Win11 本机用 MySQL Workbench 或 `mysql -u root -p` 登录，在密码提示中输入口令。无需从 Mac 连接 root，不要开放远程 root。先做以下只读检查。不要重新 CREATE DATABASE、删除账号或清库。
+
+初始化与应用可分机进行。只有已完成迁移、核验业务结构且有有效 admin 的库，才可在另一台新应用主机用 `.\external.ps1 attach -DbHost 数据库主机名`，输入独立核实的 UUID 和应用密码，直接跳到第 4 或 5 节。attach 只核对身份、迁移版本和管理员，不补表或修复半迁移。空库必须走 check 和 init-db。
+
+```sql
+SELECT VERSION(), @@server_uuid, @@port, @@partial_revokes,
+       TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) AS offset_seconds,
+       @@log_bin, @@log_bin_trust_function_creators;
+SHOW DATABASES;
+SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='pw_ics';
+SHOW GRANTS FOR 'pw_ics_mig'@'%';
+SHOW GRANTS FOR 'pw_ics_app'@'%';
+```
+
+现有迁移链要求 MySQL 8.4.6、偏移 28800、除系统库仅有 pw_ics，且无表、视图、例程、触发器或事件。要求 partial_revokes=0。binlog 开启时触发器信任值须为 1。条件不符先停，脚本不会修改全局参数或其他库。若迁移窗口尚未开始，先由 DBA 锁定并收回原迁移账号的全局权限，确认无活动会话。
+
+进入仓库目录，按实际位置改第一行。脚本首次构建 Python 镜像，输入原 pw_ics_app 的密码。默认连接 host.docker.internal:3306。如需指定证书匹配的主机名或 IP，首次就使用 `.\external.ps1 check -DbHost db.example.internal -Port 3306`，后续 check 保持同一参数。
+
+```powershell
+Set-Location C:\src\aiis-ics-arch\platform-world\deployment\windows
+.\external.ps1 check
+```
+
+若原账号是 %，首次输出 client 后会拒绝宽泛授权，这是预期行为。记下 MySQL 看到的 Docker 来源 IPv4。若仅显示主机名，请 DBA 确认真实来源地址。若连不上，先核对监听、受限防火墙、密码及 Docker 到宿主机连通性。不要开放所有来源。
+
+## 2. 仅针对之前手建的两个专用账号
+
+以下 SQL 仅适用于最初的两个 % 账号，确认没有其他使用者。把所有 SOURCE_IP 换成上一步核实的来源 IPv4。先核对现有权限，已改好的账号不要重复执行。库级授权把下划线转义为字面字符。保留原密码。若已临时收权，按实际状态跳过重复撤权。
+
+```sql
+ALTER USER 'pw_ics_mig'@'%' ACCOUNT LOCK;
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'pw_ics_mig'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'pw_ics_app'@'%';
+RENAME USER 'pw_ics_app'@'%' TO 'pw_ics_app'@'SOURCE_IP',
+            'pw_ics_mig'@'%' TO 'pw_ics_mig'@'SOURCE_IP';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `pw\_ics`.* TO 'pw_ics_app'@'SOURCE_IP';
+```
+
+在 MySQL 管理终端执行完 SQL 后，切回 PowerShell，重新运行 `.\external.ps1 check`，应显示正确的 UUID、pw_ics、tables 0 和 Verified application connection。脚本将身份和应用配置写入受限的 %LOCALAPPDATA%\AIIS\PW-External。不要复制 Mac 的 .env，不要提交该目录。
+
+## 3. 首装一次
+
+确认停写、独占实例、迁移权限和管理员创建均已获准。DBA 在场，仅在迁移窗口临时执行：
+
+```sql
+GRANT SELECT, SHOW VIEW, TRIGGER, EVENT ON *.* TO 'pw_ics_mig'@'SOURCE_IP';
+GRANT CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE
+  ON `pw\_ics`.* TO 'pw_ics_mig'@'SOURCE_IP';
+ALTER USER 'pw_ics_mig'@'SOURCE_IP' ACCOUNT UNLOCK;
+```
+
+在 PowerShell 运行：
+
+```powershell
+.\external.ps1 init-db
+```
+
+核对显示的 UUID、地址和库名，输入 `INIT pw_ics`，按提示输入迁移密码、应用密码、12–20 字符的 admin 密码。脚本运行 40 条 Alembic 迁移，目标 e4122104c101，再创建一次 admin。应用密码不能含单引号、反斜杠、美元符或换行。不要把密码放在命令行。
+
+**无论成功、失败或中断，DBA 都要立即锁户、清理残留会话和撤权。** 先确认维护进程已结束。
+
+```sql
+ALTER USER 'pw_ics_mig'@'SOURCE_IP' ACCOUNT LOCK;
+SELECT ID,HOST FROM information_schema.processlist WHERE USER='pw_ics_mig';
+-- 如有残留，由 DBA 确认后 KILL CONNECTION 对应 ID，并复查为零。
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'pw_ics_mig'@'SOURCE_IP';
+SHOW GRANTS FOR 'pw_ics_mig'@'SOURCE_IP';
+```
+
+仅在迁移完整、确认以下 3 个触发器的 DEFINER 都是该迁移账号后，保留锁定账号并补齐触发器运行权限。表级授权使用真实库名。
+
+```sql
+SELECT version_num FROM pw_ics.alembic_version;
+SELECT TRIGGER_NAME, DEFINER FROM information_schema.triggers
+ WHERE trigger_schema='pw_ics' AND event_object_table='acq_plc_facts_history';
+GRANT SELECT, TRIGGER ON pw_ics.acq_plc_facts_history TO 'pw_ics_mig'@'SOURCE_IP';
+GRANT SELECT ON pw_ics.acq_consumption_activation TO 'pw_ics_mig'@'SOURCE_IP';
+GRANT SELECT ON pw_ics.acq_consumption_streams TO 'pw_ics_mig'@'SOURCE_IP';
+GRANT INSERT ON pw_ics.acq_consumption_events TO 'pw_ics_mig'@'SOURCE_IP';
+SHOW GRANTS FOR 'pw_ics_mig'@'SOURCE_IP';
+```
+
+若仅 admin 阶段失败且本机已记录迁移成功，运行 `.\external.ps1 bootstrap`，不会重置已有密码。若已执行部分 DDL、断电、状态未知，保留 external.json、迁移日志和证据卷，停止写入，交 DBA 核对。禁止重跑、删库、stamp、补表或切端重试。此入口不执行已有库升级。
+
+## 4. 部署 Docker prod · Python + TS（当前推荐）
+
+这里使用生产镜像和预构建 TS 静态资源，不启动开发服务器。deploy 只创建应用容器，start 才启动服务。两步都不会运行迁移。
+
+```powershell
+.\external.ps1 deploy python-ts
+.\external.ps1 start python-ts
+```
+
+打开 [18081](http://127.0.0.1:18081/login)，用 admin 登录，检查计划、实绩。通用实绩不需要 PLC 或观测配置。外置首装不会带入 Mac 的任何现场授权。
+
+## 5. 另一种生产选择 · C# + JS
+
+可以直接在第 3 节后执行，或在独立应用机 attach 后执行。默认 Daily 使用 pw_ics_app 和单库 SELECT、INSERT、UPDATE、DELETE，无需第三个账号。C# 按现有服务动作名单及角色权限写入，不开放额外业务接口。数据库初始化与部署预检用 Python 维护镜像，C# 启动及日常运行无需 Python 服务。
+
+将 MySQL 签发 CA 的公开证书放到 `%LOCALAPPDATA%\AIIS\PW-External\ca.pem`。证书 SAN 要匹配 check 或 attach 的地址，不能关闭 VerifyFull。若只部署 Python，本节可全部跳过。若本机已有运行中的应用，先停上游、核清在途请求并运行 `.\external.ps1 stop`。
+
+```powershell
+.\external.ps1 deploy csharp-js
+.\external.ps1 start csharp-js
+.\external.ps1 status
+```
+
+打开 [18082](http://127.0.0.1:18082/login)，重新登录。仅做只读验证时，可在首次部署改用 `.\external.ps1 deploy csharp-js -ReadOnly`，另备同来源、仅单库 SELECT、REQUIRE SSL 的 pw_ics_ro。已部署的只读站点不会自动提权。
+
+## 6. 日常使用
+
+每套只需 deploy 一次。停止前先停上游并核清未决写入。运行 `.\external.ps1 stop` 后再 `.\external.ps1 start python-ts` 或 `.\external.ps1 start csharp-js`，不重跑 init-db。可用获准测试单核对写入和读回。不同主机共库也不要双写或跨端补写。入口仅绑定本机，备份恢复归 MySQL 管理员。Linux 见[生产手册](../linux-prod.zh-CN.md)。

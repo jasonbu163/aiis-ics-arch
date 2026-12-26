@@ -1,5 +1,7 @@
 # Platform World
 
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](deployment/windows/external.zh-CN.md) · [Linux](deployment/linux-prod.zh-CN.md)
+
 [Windows 单机运维入口 · Python + TS / JS](deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
 
 常规 TS 5191 和 JS 5190 开发入口默认指向 Python 8000。BE-020 r5 单独验收了本机 JS 5190 连接 C# 18108 的原生只读配置，未改变通用默认值。

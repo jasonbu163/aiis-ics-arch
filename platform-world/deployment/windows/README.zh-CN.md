@@ -1,6 +1,8 @@
 # Windows 单机安装与运维
 
-[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](shared.zh-CN.md) · 只安装一次，Python 读写、C# 只读，分时运行。
+**[Win11 已安装 MySQL · 使用现有 pw_ics 空库初始化及部署](external.zh-CN.md)**
+
+[Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
 
 [English](README.md) · [原手动入口](../windows.zh-CN.md) · [私有文件及准入](../../docs/python-typescript-operations.zh-CN.md#私有配置与准入) · [验证范围](../../plans/ARCH-PW-006-windows-python-web-operations/tasks.md)
 
@@ -30,7 +32,7 @@ Set-Location C:\src\aiis-ics-arch\platform-world\deployment\windows
 
 1. 沿用上述主机工具、回环端口、磁盘和独占空库授权。每轮核算 Docker 网络余量，覆盖候选和独立恢复网络，不足即停。JS 模块测试遇 URL 编码路径会失败，构建目录请用无空格的纯英文路径。本机预置冻结锁文件对应的 pnpm 缓存、MySQL、[生产代理](../csharp-javascript/docker-compose.prod.yml)、已审核 BE-021 应用镜像与 Python 维护镜像。该路径不拉取镜像或构建后端。
 2. 在 Git 之外将[无秘密样例](images.example.json)复制为 PW 同级的 `%LOCALAPPDATA%\AIIS\PW-images.json`。填入批准的 40 位提交、两个不同的完整本地镜像 ID 和一致的 Linux 平台。须独立比对交付记录核实来源，脚本的镜像元数据检查无法证明出处。两组前端演练使用同一对 ID。
-3. 每个新根仅执行 `.\pw.ps1 install -Backend csharp -Frontend js` 或 `.\pw.ps1 install -Backend csharp -Frontend ts` 之一。按提示确认提交、权限并输入管理员口令。默认 ReadOnly 仅 SELECT。显式选择 Daily 并输入 DAILY 才授单库 SELECT、INSERT、UPDATE、DELETE。仅开放服务名单内动作，只读不持久化退出。禁用户管理写入、机器写入和控制。Python 仅在迁移及初始化窗口运行，独立初始化账号仅 users 表 SELECT、INSERT，不重置密码。上线前核实收权及拒登。
+3. 每个新根仅执行 `.\pw.ps1 install -Backend csharp -Frontend js` 或 `.\pw.ps1 install -Backend csharp -Frontend ts` 之一。按提示确认提交、权限并输入管理员口令。默认 Daily，输入 DAILY 确认单库 SELECT、INSERT、UPDATE、DELETE。可选 ReadOnly 仅 SELECT。仅开放服务名单内动作，只读不持久化退出。禁用户管理写入、机器写入和控制。Python 仅在迁移及初始化窗口运行，独立初始化账号仅 users 表 SELECT、INSERT，不重置密码。上线前核实收权及拒登。
 4. 仅 Web 发布回环端口。检查输出地址、/api/v1/health、匿名 401、登录及 /plan/list 刷新。就绪仅容器内检查。[BE-021 配置](../csharp-javascript/README.zh-CN.md)使用来源限定账号和 REQUIRE SSL，对 mysql 执行 VerifyFull。每实例独立 CA 与服务端证书有效期一年，须提前安排轮换。服务端私钥只进 MySQL TLS 卷。运行文件与 CA 归 app UID，0400，所在卷目录 0700 且只读。检查可写 0700 日志卷和 stdout 的上海时间与脱敏 JSONL，Docker 保留五个 10m 文件。分开保管站点秘密、离线恢复密钥和备份。
 5. 沿用下方 pending 格式和前端键。C# 后端只接受 SCHEDULING_ADOPTED、ACQUISITION_ADOPTED 和两组 API 权限数组字符串。排班采用需前后端一致。主管、操作员页面及动作默认空。仅支持摘要、schema 和 serverUuid 匹配的 observation.json，缺失时无站点观测数据。更新锁定模式、组合及两个审核镜像 ID。密钥轮换及回退后重新登录。遇不兼容或未决写入停止切换。
 6. 恢复时在下方 Node 命令末尾按原组合和模式追加参数，例如 `csharp js Daily` 或 `csharp ts ReadOnly`。须保留两镜像。新实例重建账号口令、密钥、CA 和 UUID，重启后核对维保记录、权限和认证读回。C# 探针不写业务数据。结果不明禁止重放。
@@ -59,7 +61,7 @@ Set-Location C:\src\aiis-ics-arch\platform-world\deployment\windows
 {"frontend":{},"backend":{},"files":{}}
 ```
 
-- frontend 仅 VITE_SUPERVISOR_PAGE_ACCESS_JSON、VITE_OPERATOR_PAGE_ACCESS_JSON、VITE_SCHEDULING_ADOPTED。按所选前端 manifest 分配页面，操作员是主管子集。backend 的 SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON 按 Python actions 校验。SCHEDULING_ADOPTED 与前端布尔值一致。SCHEDULING_LEGACY_WRITES_PAUSED 仅可在真实停写后声明。
+- frontend 仅 VITE_SUPERVISOR_PAGE_ACCESS_JSON、VITE_OPERATOR_PAGE_ACCESS_JSON、VITE_SCHEDULING_ADOPTED。按所选前端 manifest 分配页面，操作员是主管子集。backend 的 SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON 按 Python actions 校验。SCHEDULING_ADOPTED 与前端布尔值一致。
 - [按需配置](../../docs/python-typescript-operations.zh-CN.md)中的 TASK_INTEGRATION_ENABLED 对应 task.json，OBSERVATION_ENABLED 对应 obs.json，PLC_FACTS_V2_ENABLED 对应 plc.json。凭据 consumers.json 仅保存高强度凭据摘要及消费者、PLC、DB 和操作白名单。脚本把文件复制到 Linux 私有卷，目录 0700、文件 0600，UID 0，与生产进程相同，挂载 /run/pw 只读。不得用主机任意路径代替。
 通用实绩上报无需旧接入文件。已使用历史 performance.json 的站点应保留原配置并在更新前单独核查，不要将旧参数写入新站点。采集、观测和任务映射按[独立准入要求](../../docs/python-typescript-operations.zh-CN.md)核对来源及授权。
 

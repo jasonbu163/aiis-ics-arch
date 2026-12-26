@@ -1,5 +1,7 @@
 # Docker development and production for Python + TS
 
+Production with external MySQL, select one pair with CRUD by default · [Win11](../windows/external.md) · [Linux](../linux-prod.md)
+
 [Windows single-host operations · Python + TS / JS](../windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
 
 [中文](README.zh-CN.md) · [Deployment overview](../README.md) · [Host development](../../docs/python-typescript-development.md) · [Operations](../../docs/python-typescript-operations.md)

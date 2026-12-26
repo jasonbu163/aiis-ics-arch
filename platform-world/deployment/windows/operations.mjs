@@ -87,7 +87,7 @@ async function execute() {
     const shared=choice==='shared'
     const cs=shared || choice==='csharp'
     if (shared) {
-      check(!local && input.mode==='ReadOnly' && !existsSync(join(site,'pending')),'New Windows shared installation required')
+      check(!local && !existsSync(join(site,'pending')),'New Windows shared installation required')
       await portFree(18081)
       await portFree(18082)
     }

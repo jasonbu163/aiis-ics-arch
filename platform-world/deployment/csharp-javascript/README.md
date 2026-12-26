@@ -1,5 +1,7 @@
 # Same-origin JS and C# site
 
+Production with external MySQL, select one pair with CRUD by default · [Win11](../windows/external.md) · [Linux](../linux-prod.md)
+
 Run from the repository root using a POSIX shell, Docker Engine for Linux, Compose v2, Node 22, pnpm 11.11.0, curl and an approved existing MySQL private network. Loopback only. External access, TLS termination for the site and field cutover need separate approval.
 
 [Deployment](../README.md) · [C#](../../backend-csharp/README.md) · [Authorized empty database procedure](../python-typescript/README.md)

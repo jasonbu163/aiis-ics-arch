@@ -46,10 +46,11 @@ export function run(command,args,options={}) {
   }
   return result.stdout.trim()
 }
-export const docker = (args,options) => run('docker',['--context','desktop-linux',...(args[0]==='run' && !args.includes('--pull=never')?['run','--pull=never',...args.slice(1)]:args)],options)
+const context=process.platform==='linux'?'default':'desktop-linux'
+export const docker = (args,options) => run('docker',['--context',context,...(args[0]==='run' && !args.includes('--pull=never')?['run','--pull=never',...args.slice(1)]:args)],options)
 export const inspect = (kind,id) => JSON.parse(docker([kind,'inspect',id]))[0]
 export function vacant(kind,id) {
-  const r=spawnSync('docker',['--context','desktop-linux',kind,'inspect',id],{encoding:'utf8'})
+  const r=spawnSync('docker',['--context',context,kind,'inspect',id],{encoding:'utf8'})
   check(r.status===1 && /no such|not found/i.test(r.stderr),'Collision or unavailable: '+id)
 }
 export const pause = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,1000)
@@ -75,7 +76,7 @@ export function validateSite(s,site,local) {
     check(s.port===port,'Unexpected rehearsal port')
   } else check(s.port===(s.shared?18082:18081),'Unexpected Web port')
   if (s.shared) {
-    check(!local && s.backend==='csharp' && s.frontend==='js' && s.mode==='ReadOnly','Invalid shared installation')
+    check(!local && s.backend==='csharp' && s.frontend==='js','Invalid shared installation')
     if (s.current) check(s.python && s.python.image===s.maintenance && s.python.commit===s.current.commit &&
       s.python.project!==s.current.project && ['python','csharp'].includes(s.active),'Inconsistent shared pair')
   }
