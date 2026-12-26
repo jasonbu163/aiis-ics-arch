@@ -1,6 +1,7 @@
 /** 编译实际单价页并替换网络依赖，验证日期筛选、部分写入、上海小时及请求竞态。 */
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import { parse, compileScript } from 'vue/compiler-sfc'
 import * as vue from 'vue'
@@ -17,7 +18,7 @@ const executable = script.replace(/^import\s+(.+?)\s+from\s+['"](.+?)['"];?$/gm,
   return `const ${binding.replace(/\bas\b/g, ':')} = deps[${JSON.stringify(module)}]`
 }).replace('export default', 'return')
 const makeComponent = new Function('deps', executable)
-const registry = await loadRegistry(new URL('../../', import.meta.url).pathname)
+const registry = await loadRegistry(fileURLToPath(new URL('../../', import.meta.url)))
 const water = { itemKey: 'water_feed', nameZh: '工业用水', nameEn: 'Water', unit: '元/m³' }
 const electric = { itemKey: 'electric', nameZh: '电能单价', nameEn: 'Electricity Price', unit: 'CNY/kWh' }
 const definitions = [{ ...water, enabled: true }, { ...electric, enabled: true }]

@@ -2,7 +2,67 @@
 
 [English](external.md) · [自带数据库的独立方案](shared.zh-CN.md)
 
-已有 Windows MySQL 和空库 `pw_ics` 时，只用本页的 `external.ps1`。不要执行 `pw.ps1 install`。Docker 负责 Linux 维护工具、应用和 Nginx，不创建、停止或删除 MySQL。两套均为可独立部署的生产版本，默认共用 pw_ics_app 单库 CRUD。只上 Python + TS 做完第 4 节即可，无需 C# 镜像、证书或只读账号。同机安装两套时分时运行。首次实机验证待完成。
+已有 Windows MySQL 和空库 `pw_ics` 时，只用本页的 `external.ps1`。不要执行 `pw.ps1 install`。Docker 负责 Linux 维护工具、应用和 Nginx，不创建、停止或删除 MySQL。两套均为可独立部署的生产版本，默认共用 pw_ics_app 单库 CRUD。只上 Python + TS 做完第 4 节即可，无需 C# 镜像、证书或只读账号。同机安装两套时分时运行。Windows 全流程仍待现场验证。
+
+## 0. 选择起点，准备 Win11
+
+- **本机已完成初始化和收权，首次 deploy 在前端测试失败**。更新下面的代码后直接到第 4 节。保留原 Windows 用户、仓库和站点目录。不要重跑 init-db、修改 external.json 或删除数据库。仅在尚无已部署应用、提交差异限于本次两套前端的路径测试、部署诊断和本手册时可跨提交重试。若出现 Checkout changed，停止并核对差异。
+- **首次安装**。依次完成第 0–4 节。已配置好的镜像源无需重复设置。只运行应用的新主机见第 1 节 attach。
+- **已成功部署**。直接到第 6 节启停。deploy 仅用于首次创建该组合。
+
+### 代码和工具
+
+先启动 Docker Desktop 并使用 Linux 容器。在 PowerShell 7 里按现场路径执行。已有仓库继续用原来的 origin（GitHub 或 Gitee 镜像）。新主机先用 Git 克隆获准的 main 仓库。
+
+```powershell
+Set-Location D:\ics-system\aiis-ics-arch
+$changes = git status --short
+if ($LASTEXITCODE -ne 0 -or $changes) { throw 'Check local changes' }
+git switch main
+if ($LASTEXITCODE -ne 0) { throw 'Check main' }
+git pull --ff-only origin main
+if ($LASTEXITCODE -ne 0) { throw 'Check origin/main' }
+git log -1 --oneline
+git status --short
+$PSVersionTable.PSVersion
+node -v
+pnpm -v
+docker version
+docker compose version
+docker context show
+Set-Location .\platform-world\deployment\windows
+```
+
+git status 应为空。有本地改动先停下保留现场。确认提交正确、Docker 同时显示 Client 和 Server、上下文为 desktop-linux。此后所有脚本命令均在该 windows 目录运行。部署读取仓库的 `deployment/.env.external.example` 和 `backend-python/.env.docker.prod.example`，自动生成本机配置。不要复制开发机的 .env 或把密码写在命令行。
+
+### 可选：国内下载源
+
+**Docker Hub**。仅使用组织认可的镜像。Docker Desktop → Settings → Docker Engine，先备份原 JSON。保留其他键，把下例的 registry-mirrors 合并到顶层。已有同名数组时加入地址，避免重复键。[Docker 配置](https://docs.docker.com/docker-hub/image-library/mirror/) · [DaoCloud 公共服务与限流](https://github.com/DaoCloud/public-image-mirror)。
+
+```json
+{
+  "registry-mirrors": ["https://docker.m.daocloud.io"]
+}
+```
+
+确认可重启 Docker 后点 Apply & Restart。等引擎重新就绪，验证镜像源并拉取当前 Dockerfile 指定的 Python 镜像。
+
+```powershell
+docker info | Select-String "Registry Mirrors" -Context 0,5
+docker pull python:3.11-slim@sha256:db3ff2e1800a8581e2c48a27c3995339d47bdf046da21c7627accd3d51053a93
+```
+
+看到镜像地址、对应 Digest 和下载成功或已是最新即可。恢复时还原原 JSON 并重启。此设置只覆盖 Docker Hub（Python、Nginx），不覆盖 ghcr.io 的 uv 镜像、Python 依赖或 pnpm。
+
+**pnpm**。先记录原值，再为当前用户设置 [npmmirror](https://npmmirror.com/)。[全局配置](https://pnpm.io/11.x/cli/config)也适用于脚本复制出的构建目录，会影响该用户的其他项目。
+
+```powershell
+pnpm config get -g registry
+pnpm config set -g registry https://registry.npmmirror.com/
+pnpm config get registry
+```
+
+最后一行应返回镜像地址。恢复时用原地址重新设置，原先未设置则执行 `pnpm config delete -g registry`。保留 pnpm-lock.yaml 和 --frozen-lockfile。
 
 ## 1. 检查现场
 
@@ -11,6 +71,8 @@
 在 Win11 本机用 MySQL Workbench 或 `mysql -u root -p` 登录，在密码提示中输入口令。无需从 Mac 连接 root，不要开放远程 root。先做以下只读检查。不要重新 CREATE DATABASE、删除账号或清库。
 
 初始化与应用可分机进行。只有已完成迁移、核验业务结构且有有效 admin 的库，才可在另一台新应用主机用 `.\external.ps1 attach -DbHost 数据库主机名`，输入独立核实的 UUID 和应用密码，直接跳到第 4 或 5 节。attach 只核对身份、迁移版本和管理员，不补表或修复半迁移。空库必须走 check 和 init-db。
+
+尚未建库或创建账号的主机只执行下方第一条 SELECT，再跳到本节的来源地址检查和新建账号步骤。已有账号按实际 Host 查询授权。
 
 ```sql
 SELECT VERSION(), @@server_uuid, @@port, @@partial_revokes,
@@ -29,11 +91,34 @@ SHOW GRANTS FOR 'pw_ics_app'@'%';
 进入仓库目录，按实际位置改第一行。脚本首次构建 Python 镜像，输入原 pw_ics_app 的密码。默认连接 host.docker.internal:3306。如需指定证书匹配的主机名或 IP，首次就使用 `.\external.ps1 check -DbHost db.example.internal -Port 3306`，后续 check 保持同一参数。
 
 ```powershell
-Set-Location C:\src\aiis-ics-arch\platform-world\deployment\windows
+Set-Location D:\ics-system\aiis-ics-arch\platform-world\deployment\windows
 .\external.ps1 check
 ```
 
 若原账号是 %，首次输出 client 后会拒绝宽泛授权，这是预期行为。记下 MySQL 看到的 Docker 来源 IPv4。若仅显示主机名，请 DBA 确认真实来源地址。若连不上，先核对监听、受限防火墙、密码及 Docker 到宿主机连通性。不要开放所有来源。
+
+### 确认来源 IP（新主机或 client 显示 localhost）
+
+排除其他本地 MySQL 连接后，用同一个 PowerShell 窗口一次执行下面三行。短连接仅用于确认 Docker 的来源地址。
+
+```powershell
+docker run -d --rm python:3.11-slim@sha256:db3ff2e1800a8581e2c48a27c3995339d47bdf046da21c7627accd3d51053a93 python -c "import socket,time; s=socket.create_connection(('host.docker.internal',3306)); time.sleep(8)"
+Start-Sleep -Seconds 2
+Get-NetTCPConnection -LocalPort 3306 -State Established | Select-Object LocalAddress,LocalPort,RemoteAddress,RemotePort
+```
+
+仅在确认对应连接的 RemoteAddress 为 127.0.0.1 时，用它替换所有 SOURCE_IP。其他环境按实际来源填写。来源不明时先由 DBA 核实。数据库连接目标仍是 host.docker.internal。
+
+### 新主机尚无库或账号时
+
+已建好的对象跳过。仅由 DBA 在确认来源后按需执行缺少的语句，替换密码占位符。两账号直接限制来源后跳过第 2 节的 % 改名操作，执行第 2 节末尾的 check。
+
+```sql
+CREATE DATABASE pw_ics CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE USER 'pw_ics_mig'@'SOURCE_IP' IDENTIFIED BY '<MIGRATOR_PASSWORD>' ACCOUNT LOCK;
+CREATE USER 'pw_ics_app'@'SOURCE_IP' IDENTIFIED BY '<APP_PASSWORD>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON `pw\_ics`.* TO 'pw_ics_app'@'SOURCE_IP';
+```
 
 ## 2. 仅针对之前手建的两个专用账号
 
@@ -70,24 +155,37 @@ ALTER USER 'pw_ics_mig'@'SOURCE_IP' ACCOUNT UNLOCK;
 
 核对显示的 UUID、地址和库名，输入 `INIT pw_ics`，按提示输入迁移密码、应用密码、12–20 字符的 admin 密码。脚本运行 40 条 Alembic 迁移，目标 e4122104c101，再创建一次 admin。应用密码不能含单引号、反斜杠、美元符或换行。不要把密码放在命令行。
 
+成功提示为 `pw_ics ready. Existing admin passwords are never reset.`。若提示 `Database already initialized`，停止重复初始化，按下方查询核对现状，原 admin 密码仍有效。
+
 **无论成功、失败或中断，DBA 都要立即锁户、清理残留会话和撤权。** 先确认维护进程已结束。
+
+若本次临时从 0 改为 1，DBA 立即执行 `SET GLOBAL log_bin_trust_function_creators = 0;` 并核对原值。
 
 ```sql
 ALTER USER 'pw_ics_mig'@'SOURCE_IP' ACCOUNT LOCK;
 SELECT ID,HOST FROM information_schema.processlist WHERE USER='pw_ics_mig';
 -- 如有残留，由 DBA 确认后 KILL CONNECTION 对应 ID，并复查为零。
+```
+
+结果为空后再执行以下撤权语句。
+
+```sql
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'pw_ics_mig'@'SOURCE_IP';
 SHOW GRANTS FOR 'pw_ics_mig'@'SOURCE_IP';
 ```
-
-若本次临时从 0 改为 1，无论成败，DBA 立即执行 `SET GLOBAL log_bin_trust_function_creators = 0;` 并核对原值。
 
 仅在迁移完整、确认以下 3 个触发器的 DEFINER 都是该迁移账号后，保留锁定账号并补齐触发器运行权限。表级授权使用真实库名。
 
 ```sql
 SELECT version_num FROM pw_ics.alembic_version;
+SELECT username, role, is_active FROM pw_ics.users WHERE username='admin';
 SELECT TRIGGER_NAME, DEFINER FROM information_schema.triggers
  WHERE trigger_schema='pw_ics' AND event_object_table='acq_plc_facts_history';
+```
+
+迁移版本应仅一行 e4122104c101。三个触发器应为 acq006_history_append、acq006_history_immutable、acq006_history_expiry，定义者均为 pw_ics_mig@SOURCE_IP。核对无误后才执行以下授权。部署前另确认有一行 admin、admin、1。
+
+```sql
 GRANT SELECT, TRIGGER ON pw_ics.acq_plc_facts_history TO 'pw_ics_mig'@'SOURCE_IP';
 GRANT SELECT ON pw_ics.acq_consumption_activation TO 'pw_ics_mig'@'SOURCE_IP';
 GRANT SELECT ON pw_ics.acq_consumption_streams TO 'pw_ics_mig'@'SOURCE_IP';
@@ -103,10 +201,26 @@ SHOW GRANTS FOR 'pw_ics_mig'@'SOURCE_IP';
 
 ```powershell
 .\external.ps1 deploy python-ts
+if ($LASTEXITCODE -ne 0) { throw 'Deployment failed' }
 .\external.ps1 start python-ts
+if ($LASTEXITCODE -ne 0) { throw 'Start failed' }
+.\external.ps1 status
+docker ps
 ```
 
 打开 [18081](http://127.0.0.1:18081/login)，用 admin 登录，检查计划、实绩。通用实绩不需要 PLC 或观测配置。外置首装不会带入 Mac 的任何现场授权。
+
+成功时依次看到 Created python-ts 和 python-ts api/web true true。使用首次创建的 admin 密码。若在 test:modules 失败，install 和 check:modules 已通过，无需换源或重建库。错误摘要仅显示命令阶段、错误代码、可识别的相对路径与行号。需要完整输出时在本机复现。
+
+```powershell
+Push-Location ..\..\frontend-typescript
+try {
+  pnpm install --frozen-lockfile
+  if ($LASTEXITCODE -eq 0) { pnpm test:modules }
+} finally { Pop-Location }
+```
+
+若第 1 节构建 Python 镜像失败，在 windows 目录执行 `docker build --progress=plain -t pw-python-prod ../../backend-python` 定位下载阶段。原始日志仅本机查看，分享前移除密码、令牌、连接串及私有路径。
 
 ## 5. 另一种生产选择 · C# + JS
 
@@ -123,5 +237,13 @@ SHOW GRANTS FOR 'pw_ics_mig'@'SOURCE_IP';
 打开 [18082](http://127.0.0.1:18082/login)，重新登录。仅做只读验证时，可在首次部署改用 `.\external.ps1 deploy csharp-js -ReadOnly`，另备同来源、仅单库 SELECT、REQUIRE SSL 的 pw_ics_ro。已部署的只读站点不会自动提权。
 
 ## 6. 日常使用
+
+以已部署的 Python + TS 为例，先停止上游写入，再按需逐条执行。
+
+```powershell
+.\external.ps1 status
+.\external.ps1 stop
+.\external.ps1 start python-ts
+```
 
 每套只需 deploy 一次。停止前先停上游并核清未决写入。运行 `.\external.ps1 stop` 后再 `.\external.ps1 start python-ts` 或 `.\external.ps1 start csharp-js`，不重跑 init-db。可用获准测试单核对写入和读回。不同主机共库也不要双写或跨端补写。入口仅绑定本机，备份恢复归 MySQL 管理员。Linux 见[生产手册](../linux-prod.zh-CN.md)。

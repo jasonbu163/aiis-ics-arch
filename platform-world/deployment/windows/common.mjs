@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { lstatSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { stripVTControlCharacters } from 'node:util'
 export const hex = n => randomBytes(n).toString('hex')
 export const hash = data => createHash('sha256').update(data).digest('hex')
 export function check(ok, why) { if (!ok) throw new Error(why) }
@@ -26,10 +27,58 @@ export function manifest(dir, prefix='') {
   return result
 }
 export const digest = obj => hash(JSON.stringify(obj))
+// 只提取已知诊断字段。命令参数、请求地址、环境变量、断言值和完整堆栈均不回显。
+export function failureSummary(command,args,result) {
+  const pnpm=command==='pnpm' ? args : command==='cmd.exe' && args[2]==='pnpm' ? args.slice(3) : null
+  const step=pnpm && ['--version','install','check:modules','test:modules','check:access','build'].includes(pnpm[0])
+    ? 'pnpm '+pnpm[0] : command==='docker' ? 'docker '+args[2] : command
+  const status=result.status ?? result.error?.code ?? result.signal
+  const base=step+' failed: '+status
+  if (!pnpm && command!=='docker') return base
+  const output=stripVTControlCharacters([result.stderr,result.stdout].join('\n')).replaceAll('\\','/')
+  const details=new Set()
+  for (const [pattern,reason] of [
+    [/failed to resolve source metadata|ERROR.*load metadata for/i,'image metadata lookup failed'],
+    [/failed to solve/i,'Docker build failed'],
+    [/Cannot connect to the Docker daemon|error during connect/i,'Docker daemon unavailable'],
+    [/Access denied for user/i,'MySQL access denied'],
+    [/Unknown database/i,'unknown MySQL database'],
+    [/failed to fetch anonymous token|unauthorized:|authentication required/i,'registry authentication failed'],
+    [/no such host|ENOTFOUND|EAI_AGAIN/i,'DNS lookup failed'],
+    [/i\/o timeout|timed out|ETIMEDOUT|context deadline exceeded/i,'connection timed out'],
+    [/certificate (?:has expired|signed by unknown authority)|CERT_HAS_EXPIRED|SELF_SIGNED_CERT/i,'TLS certificate verification failed'],
+    [/connection refused|ECONNREFUSED/i,'connection refused'],
+    [/no space left on device|ENOSPC/i,'disk full'],
+    [/port is already allocated|address already in use/i,'port in use'],
+    [/Cannot find (?:module|package)/,'missing module or package'],
+    [/EPERM.*symlink/i,'directory link creation denied'],
+    [/ENOENT.*scandir/i,'directory not found'],
+    [/ERR_ASSERTION/,'assertion failed'],
+    [/ERR_PNPM_OUTDATED_LOCKFILE/,'lockfile does not match package.json'],
+    [/not ok \d+|ERR_TEST_FAILURE/,'test failure'],
+  ]) if (pattern.test(output)) details.add(reason)
+  if (pnpm) {
+    for (const match of output.matchAll(/\b(?:ERR_PNPM_[A-Z0-9_]{2,60}|ERR_MODULE_NOT_FOUND|ERR_ASSERTION|ENOENT|ENOTDIR|EPERM|EACCES|EINVAL|ECONNRESET|SyntaxError|ReferenceError|TypeError|TS\d{4,5})\b/g)) {
+      details.add(match[0])
+      if (details.size>=8) break
+    }
+    // TAP 的 location 和堆栈只保留项目中的相对文件名与行号。
+    const paths=output.matchAll(/(?:^|\s|\/frontend-(?:java|type)script\/)((?:tests|src|scripts)\/(?:[\w.-]+\/){0,8}[\w.-]+\.(?:mjs|vue|ts|js))(?::\d+(?::\d+)?|\(\d+,\d+\))?/gm)
+    const files=new Set()
+    for (const [full,name] of paths) {
+      const path=full.slice(full.indexOf(name))
+      if (!path.includes('..') && !path.includes('/node_modules/')) files.add(path)
+      if (files.size===5) break
+    }
+    for (const path of files) details.add(path)
+  }
+  return base+(details.size?' — '+[...details].join(', '):pnpm?' — run this step in the frontend build directory for local details':'')
+}
 export function run(command,args,options={}) {
   const result = spawnSync(command,args,{timeout:600000,encoding:'utf8',maxBuffer:256*1024*1024,...options})
   if (result.status!==0) {
-    const error=new Error(command+' '+(command==='docker' ? args[2] : args[0])+' failed: '+(result.status ?? result.error?.code ?? result.signal))
+    const error=new Error(failureSummary(command,args,result))
+    error.summary=error.message
     error.steps=(result.stdout??'').split('\n').filter(line=>/^\{"revision": "[a-f0-9]{12}", "status": "completed"\}$/.test(line))
     // 维护失败只透出受限错误码，避免打印环境变量或数据库连接信息。
     const diagnostic=(result.stdout??'').split('\n').find(line=>line.startsWith('{"stage":'))

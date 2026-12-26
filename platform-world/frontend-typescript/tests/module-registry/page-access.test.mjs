@@ -131,7 +131,7 @@ test('Vite shared env, local/mode and process priority feed the same checker', a
     await cp(join(root, 'src/config'), join(fixture, 'src/config'), { recursive: true })
     await cp(join(root, 'vite.config.ts'), join(fixture, 'vite.config.ts'))
     const { symlink } = await import('node:fs/promises')
-    await symlink(join(root, 'node_modules'), join(fixture, 'node_modules'))
+    await symlink(join(root, 'node_modules'), join(fixture, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir')
     for (const args of [[], ['build'], ['build', '--mode', 'development']]) {
       const result = spawnSync(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), ...args], { cwd: fixture, encoding: 'utf8' })
       assert.equal(result.status, 1)

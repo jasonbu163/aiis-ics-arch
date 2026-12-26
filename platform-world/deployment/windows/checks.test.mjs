@@ -218,7 +218,7 @@ test('Shared install uses one migration, one DB and non-overlapping probes',asyn
   assert.equal(sharedTarget('start-csharp','python',false),'csharp')
   assert.equal(sharedTarget('start','python',false),'python')
 })
-import {run} from './common.mjs'
+import {run,failureSummary} from './common.mjs'
 test('Maintenance errors display missing keys without leaking raw output',()=>{
   const output=JSON.stringify({stage:'preflight',status:'failed',reason:'missing_environment',missing:['PW_EXPECTED_HOST'],secret:'private-marker'})
   assert.throws(()=>run(process.execPath,['-e','console.log('+JSON.stringify(output)+');process.exitCode=2']),
@@ -277,4 +277,43 @@ test('External production uses the application account for Daily and preserves e
     assert.equal(ctx.runtime.Account,(readOnly?'pw_ics_ro':'pw_ics_app')+'@10.0.0.1')
     assert.deepEqual(events,['pull','csharp'])
   }
+})
+
+test('Windows failures identify the step and source without printing credentials or assertions',()=>{
+  const report=failureSummary('cmd.exe',['/d','/c','pnpm','test:modules'],{
+    status:1,stdout:String.raw`not ok 2 - private-marker
+    location: 'C:\Users\private-marker\frontend-typescript\tests\module-registry\price-page.test.mjs:21:1'
+    actual: 'private-marker'
+    error: 'ENOENT: no such file or directory, scandir private-marker'`,
+    stderr:'Authorization: Bearer private-marker\nMYSQL_PASSWORD=private-marker'})
+  assert.match(report,/pnpm test:modules failed: 1/)
+  assert.match(report,/ENOENT/)
+  assert.match(report,/tests\/module-registry\/price-page.test.mjs:21:1/)
+  assert.doesNotMatch(report,/private-marker|Users|Authorization|MYSQL_PASSWORD/)
+  const pull=failureSummary('docker',['--context','desktop-linux','pull','private-marker'],{
+    status:1,stderr:'failed to resolve source metadata https://user:private-marker@host/token: i/o timeout'})
+  assert.match(pull,/docker pull failed: 1.*timed out/)
+  assert.doesNotMatch(pull,/private-marker|https/)
+  const install=failureSummary('pnpm',['install'],{status:1,stderr:'ERR_PNPM_FETCH_403 private-marker'})
+  assert.match(install,/ERR_PNPM_FETCH_403/)
+  assert.doesNotMatch(install,/private-marker/)
+})
+
+test('Only an initialized, undeployed site may retry across a tests and diagnostics update',()=>{
+  const source=read(join(import.meta.dirname,'external.mjs'))
+  const part=source.slice(source.indexOf('function retryWithFixes('),source.indexOf('function execute('))
+  const s={ready:true,pairs:{},commit:'a'.repeat(40)}
+  let changes=['deployment/windows/common.mjs','frontend-typescript/tests/module-registry/price-page.test.mjs']
+  const run=()=>changes.map(p=>'platform-world/'+p).join('\0')+'\0'
+  const retry=(action='deploy')=>runInNewContext(part+'\nretryWithFixes(s,action,commit)',{s,action,commit:'b'.repeat(40),run,root:'root'})
+  assert.ok(retry())
+  assert.equal(retry('init-db'),false)
+  s.ready=false
+  assert.equal(retry(),false)
+  s.ready=true
+  s.pairs['python-ts']={}
+  assert.equal(retry(),false)
+  s.pairs={}
+  changes.push('backend-python/main.py')
+  assert.equal(retry(),false)
 })

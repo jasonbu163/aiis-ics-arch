@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path'
 import {parseEnv} from 'node:util'
 import {homedir} from 'node:os'
 import {isIP} from 'node:net'
-import {check,docker,hash,hex,inspect,json,read,save} from './common.mjs'
+import {check,docker,hash,hex,inspect,json,read,run,save} from './common.mjs'
 import {build} from './build.mjs'
 import {compose,halt,startWeb,verify} from './application.mjs'
 import {composeCs,checkMounts,verifyImages} from './csharp.mjs'
@@ -50,7 +50,9 @@ with pymysql.connect(ssl=tls,host=os.environ['MYSQL_HOST'],port=int(os.environ['
    result.append([row[0] for row in q.fetchall()])
   result.insert(5,mysql_supported(result[4]))
   print(json.dumps(result))
-`)} catch {throw Error('Cannot inspect pw_ics. Check host/port, MySQL login, TLS and alembic_version if nonempty.')}
+`)} catch (error) {
+    throw Error('Cannot inspect pw_ics. Check host/port, MySQL login, TLS and alembic_version if nonempty. '+(error.summary??''))
+  }
   const [db,uuid,account,client,version,supported,offset,trusted,tables,grants,revisions]=JSON.parse(out)
   console.log(db,uuid,account,'client',client,'MySQL',version,'offset',offset,'trigger policy',trusted,'tables',tables)
   check(db===database && /^[a-f0-9-]{36}$/.test(uuid) && (!s.uuid||s.uuid===uuid),'Wrong MySQL instance')
@@ -153,8 +155,18 @@ function deploy(s,input) {
   if (doc) composeCs(state,c,site,doc)
   else compose(state,c,site)
   s.pairs[pair]=c
+  s.commit=commit
   save(file,s)
   console.log('Created',pair)
+}
+// 已完成首装、尚无应用的站点可以取回测试与诊断修复，不能复用不同业务源码的维护镜像。
+function retryWithFixes(s,action,commit) {
+  if (action!=='deploy' || !s.ready || Object.keys(s.pairs).length ||
+      ![s.commit,commit].every(id=>/^[a-f0-9]{40}$/.test(id))) return false
+  const changed=run('git',['-C',root,'diff','--no-renames','--name-only','-z',s.commit,commit,'--'])
+  return changed.split('\0').filter(Boolean).every(path=>
+    /^platform-world\/frontend-(?:java|type)script\/tests\/module-registry\/(?:price-page|page-access)\.test\.mjs$/.test(path) ||
+    /^platform-world\/deployment\/windows\/(?:common\.mjs|external\.mjs|checks\.test\.mjs|external(?:\.zh-CN)?\.md)$/.test(path))
 }
 function execute(input) {
   const {action,pair,commit}=input
@@ -191,7 +203,7 @@ with sync_engine.connect() as c:
     return
   }
   const s=json(file)
-  check(!commit||s.commit===commit,'Checkout changed')
+  check(!commit||s.commit===commit||retryWithFixes(s,action,commit),'Checkout changed')
   if (['init-db','bootstrap'].includes(action)) {
     const app=parseEnv(read(join(site,'base.env')))
     check(app.MYSQL_PASSWORD===input.app,'App password differs from check')
