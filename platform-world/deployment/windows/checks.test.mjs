@@ -42,6 +42,8 @@ test('Wrong server, extra schema and missing grants are rejected before maintena
   checkSchemas('pwtest',databases)
   assert.throws(()=>checkServer('other',identity))
   assert.throws(()=>checkSchemas('pwtest',databases+'\nother'))
+  checkRights('pwtest','localhost','GRANT USAGE ON *.* TO `migrator`@`localhost`\n'+
+    'GRANT SELECT, SHOW VIEW, TRIGGER, EVENT, CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE ON `pwtest`.* TO `migrator`@`localhost`')
   assert.throws(()=>checkRights('pwtest','localhost','GRANT USAGE ON *.* TO `migrator`@`localhost`'))
 })
 import {read,validateSite} from './common.mjs'
@@ -226,12 +228,13 @@ test('Maintenance errors display missing keys without leaking raw output',()=>{
 test('External pw_ics runs migration and bootstrap once, without DB container operations',()=>{
   const src=read(join(import.meta.dirname,'external.mjs'))
   const part=src.slice(src.indexOf('function probe('),src.indexOf('function pairState('))
+  let trusted=0
   const events=[],s={uuid:'00000000-0000-4000-8000-000000000001',hostName:'host.docker.internal',port:3306}
-  const context={s,check,join,site:'site',file:'state',hex:()=> 'abcd',save(){},Buffer,console:{log(){}},
+  const context={s,check,join,site:'site',file:'state',hex:()=> 'abcd',save(){},Buffer,console:{log(){},warn(){}},
     app:{MYSQL_USER:'pw_ics_app'},input:{action:'init-db',admin:'synthetic-password'},head:'e4122104c101',database:'pw_ics',
     docker(args){assert.deepEqual([...args],['volume','create','extabcd-evidence'])},
     maintenance(state,env,code){
-      if(code.includes('SHOW GRANTS')) return JSON.stringify(['pw_ics',s.uuid,'pw_ics_app@10.0.0.1','client','8.4.6',28800,1,
+      if(code.includes('SHOW GRANTS')) return JSON.stringify(['pw_ics',s.uuid,'pw_ics_app@10.0.0.1','client','8.0.45',true,28800,trusted,
         s.migrated?80:0,['GRANT USAGE ON *.*','GRANT SELECT, INSERT, UPDATE, DELETE ON `pw\\_ics`.*'],['e4122104c101']])
       if(code.includes('CURRENT_USER()')) return 'pw_ics_mig@10.0.0.1'
       if(code.includes("run_maintenance('schema')")){
@@ -245,6 +248,10 @@ test('External pw_ics runs migration and bootstrap once, without DB container op
       return 'status=created username=admin'
     }}
   const run=()=>runInNewContext(part+'\ninitialize(s,input,app)',context)
+  assert.equal(runInNewContext(part+'\nprobe(s,app).tables',context),0)
+  assert.throws(run,/enable trigger creation/)
+  assert.deepEqual(events,[])
+  trusted=1
   run()
   assert.ok(s.ready)
   assert.throws(run,/untouched empty schema/)

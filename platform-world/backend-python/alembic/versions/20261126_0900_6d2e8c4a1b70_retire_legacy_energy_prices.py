@@ -1,4 +1,5 @@
 """清退旧三价来源和小时兼容字段，保留现行价格事实及项目。"""
+from common.mysql_compat import mysql_supported
 import hashlib
 import os
 
@@ -24,9 +25,9 @@ def upgrade():
         raise RuntimeError("energy price retirement requires the confirmed online MySQL target")
     db = op.get_bind()
     if db.dialect.name != "mysql":
-        raise RuntimeError("energy price retirement requires MySQL 8.4")
+        raise RuntimeError("energy price retirement requires MySQL 8 (>= 8.0.17)")
     version, server, schema = db.execute(text("SELECT VERSION(), @@server_uuid, DATABASE()")).one()
-    if (not version.startswith("8.4.") or not schema or schema.lower() in {"mysql", "sys", "information_schema", "performance_schema"}
+    if (not mysql_supported(version) or not schema or schema.lower() in {"mysql", "sys", "information_schema", "performance_schema"}
             or schema != os.getenv("ENERGY_PRICE_RETIRE_EXPECTED_SCHEMA")
             or server != os.getenv("ENERGY_PRICE_RETIRE_EXPECTED_SERVER_UUID")
             or os.getenv("ENERGY_PRICE_RETIRE_WRITE_WINDOW") != f"{schema}:{server}:{down_revision}"):

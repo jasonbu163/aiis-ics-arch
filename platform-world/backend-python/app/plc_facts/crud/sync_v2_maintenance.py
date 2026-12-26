@@ -1,4 +1,5 @@
 """v2 到期候选及条件清理 SQL；调用者持有事务。"""
+from common.mysql_compat import mysql_supported
 import time
 
 from sqlalchemy import UniqueConstraint, bindparam, delete, func, select, text, update
@@ -58,7 +59,7 @@ def check_target(db, target):
     row = db.execute(_TARGET_SQL).one()
     if str(row[0]).lower() != target['serverUuid'] or row[1] != target['schema']:
         reject_target('target_identity')
-    if not str(row[2]).split('-')[0].startswith('8.4.'):
+    if not mysql_supported(row[2]):
         reject_target('mysql_version')
     return checked_clock(row[3], row[4])
 

@@ -34,6 +34,7 @@ function probe(s,app) {
   let out
   try {out=maintenance(s,app,`
 import pymysql,ssl
+from common.mysql_compat import mysql_supported
 tls=ssl.create_default_context(cadata=os.environ['SITE_CA']) if 'SITE_CA' in os.environ else None
 with pymysql.connect(ssl=tls,host=os.environ['MYSQL_HOST'],port=int(os.environ['MYSQL_PORT']),
  user=os.environ['MYSQL_USER'],password=os.environ['MYSQL_PASSWORD'],database='pw_ics',connect_timeout=7) as conn:
@@ -47,27 +48,29 @@ with pymysql.connect(ssl=tls,host=os.environ['MYSQL_HOST'],port=int(os.environ['
   if result[7]:
    q.execute("SELECT version_num FROM alembic_version")
    result.append([row[0] for row in q.fetchall()])
+  result.insert(5,mysql_supported(result[4]))
   print(json.dumps(result))
 `)} catch {throw Error('Cannot inspect pw_ics. Check host/port, MySQL login, TLS and alembic_version if nonempty.')}
-  const [db,uuid,account,client,version,offset,trusted,tables,grants,revisions]=JSON.parse(out)
+  const [db,uuid,account,client,version,supported,offset,trusted,tables,grants,revisions]=JSON.parse(out)
   console.log(db,uuid,account,'client',client,'MySQL',version,'offset',offset,'trigger policy',trusted,'tables',tables)
   check(db===database && /^[a-f0-9-]{36}$/.test(uuid) && (!s.uuid||s.uuid===uuid),'Wrong MySQL instance')
   check(offset===28800,'Expected Shanghai database clock')
+  check(supported,'Expected MySQL 8 (>= 8.0.17)')
   if (!tables) {
-    check(version.split('-')[0]==='8.4.6','Historical migration requires MySQL 8.4.6')
-    check(trusted===1,'DBA must review binlog trigger restrictions before migration')
+    if (!trusted) console.warn('DBA must review binlog trigger restrictions before init-db')
   } else if (!s.ready) check(revisions?.length===1 && revisions[0]===head,'Not an empty DB or expected migrated schema')
   const reader=app.MYSQL_USER==='pw_ics_ro'
   const rights=reader?'SELECT':'SELECT, INSERT, UPDATE, DELETE'
   check(account.startsWith(app.MYSQL_USER+'@') && !account.endsWith('@%') && grants.length===2 && grants.includes('GRANT USAGE ON *.*') &&
     grants.includes('GRANT '+rights+' ON `pw\\_ics`.*'),'Check account and literal pw_ics grants (escape underscore)')
-  return {uuid,account,tables}
+  return {uuid,account,tables,trusted}
 }
 function initialize(s,input,app) {
   const target=probe(s,app)
   check(input.admin && input.admin.length>=12 && input.admin.length<=20 && Buffer.byteLength(input.admin)<=72,'Invalid admin password length')
   if (input.action==='init-db') {
     check(!target.tables && !s.evidence,'Only an untouched empty schema can be initialized')
+    check(target.trusted===1,'DBA must enable trigger creation before init-db')
     const mig={...app,MYSQL_USER:'pw_ics_mig',MYSQL_PASSWORD:input.migration}
     const account=maintenance(s,mig,`
 from database import sync_engine

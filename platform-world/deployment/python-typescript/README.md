@@ -68,7 +68,7 @@ Use `Get-FileHash -Algorithm SHA256 <path>` on every listed file. Require local 
 
 ### 2. Create an exclusive instance
 
-**Require a new exclusive MySQL 8.4.6 instance and fresh volume.** A new schema on a shared or prior business instance is insufficient. An installed service or a remote IP requires independent proof of the same freshness, exclusivity and isolation. Otherwise stop. Use local database-only below without publishing MySQL or connecting to any previous stack.
+For an existing or shared server follow [Windows external MySQL](../windows/external.md) or [Linux production](../linux-prod.md). **This section provisions a new MySQL 8.4.6 container and fresh volume.** Use local database-only below without publishing MySQL or connecting to any previous stack.
 
 In restricted `$root/db.env` the DBA sets `MYSQL_DATABASE` (replace pwexample throughout with a random new name), strong random `MYSQL_ROOT_PASSWORD` and `TZ=Asia/Shanghai`. Set `MYSQL_PORT=3306`, `MYSQL_USER=unused`, `MYSQL_PASSWORD=unused` only for base interpolation. The override must remove both auto-user variables and every port. Check the example subnet is free and adjust grants alongside any subnet change. Require approval of trigger trust at provisioning. Never alter an existing instance's security policy.
 
@@ -232,7 +232,7 @@ docker compose @c run --rm --no-deps backend alembic history
 docker run --rm --network none -v "${ev}:/evidence" $image chmod 700 /evidence
 ```
 
-Repeat every step 2 check from the independent DBA terminal immediately before granting. Only the two registered accounts may have been added. Require no writers and USAGE only for the migrator. Retain redacted grants before, during and after. The four global privileges can read other databases and manage triggers and events. Restrict them to this exclusive window. Never grant ALL, grant option, roles or other privileges. Keep the DBA on watch with an agreed deadline. Terminate and revoke immediately on timeout.
+Repeat every step 2 check from the independent DBA terminal immediately before granting. Only the two registered accounts may have been added. Require no writers and USAGE only for the migrator. Retain redacted grants before, during and after. Limit temporary grants to the target schema. Never grant ALL, grant option, roles or other privileges. Keep the DBA on watch with an agreed deadline. Terminate and revoke immediately on timeout.
 
 ```powershell
 function Invoke-PwAdmin([string]$Sql) {
@@ -250,7 +250,7 @@ function Close-PwMigration {
     }
 }
 try {
-    Invoke-PwAdmin "GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON pwexample.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON *.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; SHOW GRANTS FOR 'pwmigrate'@'172.30.248.0/255.255.255.240';"
+    Invoke-PwAdmin "GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON pwexample.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON pwexample.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; SHOW GRANTS FOR 'pwmigrate'@'172.30.248.0/255.255.255.240';"
     if ((Read-Host 'DBA verified identity, isolation and exact grants? Type YES') -cne 'YES') { throw 'Stop' }
     docker compose @c run --name "${p}-migrate" --rm --no-deps --env-from-file "$site/maintenance.env" -v "${ev}:/evidence" backend python main.py --maintenance schema
     if ($LASTEXITCODE) { throw 'Migration failed' }

@@ -38,7 +38,7 @@ docker compose version
 .\pw.ps1 install -Backend shared
 ```
 
-1. 核对提交，默认 Daily 时输入 DAILY 确认读写，也可选择 ReadOnly。只有已获准新建独占实例、持续开启触发器创建参数、临时迁移授权、建表及创建管理员时才输入 `APPROVED`。迁移期间的全局 SELECT、SHOW VIEW、TRIGGER、EVENT 只授给新实例内的受限来源。
+1. 核对提交，默认 Daily 时输入 DAILY 确认读写，也可选择 ReadOnly。只有已获准新建独占实例、持续开启触发器创建参数、临时迁移授权、建表及创建管理员时才输入 `APPROVED`。迁移期间的目标库 SELECT、SHOW VIEW、TRIGGER、EVENT 只授给新实例内的受限来源。
 2. 等待脚本下载 MySQL 和 Nginx 镜像。在遮蔽提示中输入 12–20 字符的 admin 密码，妥善保管。脚本生成两个应用账号、密钥和证书，构建两套应用。Python 在 Linux 容器内执行一次 Alembic 迁移并初始化管理员。迁移及初始化账号收权并锁定，触发器定义者保留必要表权限。
 3. 等待退出码 0 和最后的 `running`。中途看到 18082 是 C# 登录和计划查询探测。最终打开 [Python 登录页](http://127.0.0.1:18081/login)，用 admin 登录，打开计划和实绩列表。首次空列表正常。健康接口只证明服务存活。
 4. 将 `%LOCALAPPDATA%\AIIS\PW\recovery.key` 单独离线保管，确认可读后移走本机副本。保留 key.protected、state.json、迁移记录、证书、镜像和卷。数据库证书有效期一年，提前安排轮换。

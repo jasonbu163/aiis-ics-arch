@@ -53,19 +53,31 @@ def test_empty_site_underscore_requires_literal_grant():
 
     scope = r"pw\_ics"
     account = "migrator@localhost"
+    global_rights = "USAGE"
 
     def execute(query):
         if query == "SHOW DATABASES":
-            return SimpleNamespace(scalars=lambda: ["pw_ics", "mysql", "sys", "information_schema", "performance_schema"])
+            pytest.fail("Shared servers must not require a schema inventory")
         if query == "SHOW GRANTS":
             return SimpleNamespace(scalars=lambda: [
-                "GRANT SELECT, SHOW VIEW, EVENT, TRIGGER ON *.* TO `migrator`@`localhost`",
-                f"GRANT CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE ON `{scope}`.* TO `migrator`@`localhost`",
+                f"GRANT {global_rights} ON *.* TO `migrator`@`localhost`",
+                f"GRANT SELECT, SHOW VIEW, EVENT, TRIGGER, CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE ON `{scope}`.* TO `migrator`@`localhost`",
             ])
-        return SimpleNamespace(one=lambda: ("pw_ics", "uuid", account, 3306, "8.4.6", 28800, "NONE", 1))
+        return SimpleNamespace(one=lambda: ("pw_ics", "uuid", account, 3306, "8.0.45", 28800, "NONE", 1, 0))
 
     conn = SimpleNamespace(exec_driver_sql=execute, scalar=lambda *_: 0)
     _check_empty(conn, "pw_ics", "uuid", account, 3306)
+    global_rights = "SELECT"
+    with pytest.raises(ValueError, match="migration_grants"):
+        _check_empty(conn, "pw_ics", "uuid", account, 3306)
+    global_rights = "USAGE"
     scope = "pw_ics"
     with pytest.raises(ValueError, match="migration_grants"):
         _check_empty(conn, "pw_ics", "uuid", account, 3306)
+
+
+def test_mysql_compatibility():
+    from common.mysql_compat import mysql_supported
+
+    assert all(map(mysql_supported, ("8.0.17", "8.0.45", "8.4.6-commercial")))
+    assert not any(map(mysql_supported, ("8.0.16", "8.0.45-MariaDB", "9.0.0", "unknown")))

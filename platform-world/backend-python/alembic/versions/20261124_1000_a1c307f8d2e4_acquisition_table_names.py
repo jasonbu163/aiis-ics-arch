@@ -1,4 +1,5 @@
 """ARCH-ACQ-007：受控停写窗口内同库原子更名三张采集表。"""
+from common.mysql_compat import mysql_supported
 import os
 
 from alembic import context, op
@@ -50,7 +51,7 @@ def _target(conn):
         SELECT @@server_uuid, DATABASE(), VERSION(),
                TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(6), CURRENT_TIMESTAMP(6))
     """)).one()
-    if (not str(version).startswith('8.4.') or offset != 28800
+    if (not mysql_supported(version) or offset != 28800
             or not schema or schema.lower() in {'mysql', 'sys', 'performance_schema', 'information_schema'}
             or schema != os.environ.get('ACQ_TABLE_NAMES_EXPECTED_SCHEMA')
             or uuid != os.environ.get('ACQ_TABLE_NAMES_EXPECTED_SERVER_UUID')
@@ -124,7 +125,7 @@ def upgrade():
     with op.get_context().autocommit_block():
         conn = op.get_bind()
         if conn.dialect.name != 'mysql':
-            raise RuntimeError('acquisition rename requires MySQL 8.4')
+            raise RuntimeError('acquisition rename requires MySQL 8 (>= 8.0.17)')
         schema = _target(conn)
         lock = conn.execute(text('SELECT SHA2(CONCAT(:schema, :suffix), 256)'),
                             {'schema': schema, 'suffix': ':acq006'}).scalar_one()

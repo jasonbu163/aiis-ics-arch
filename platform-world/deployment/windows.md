@@ -69,7 +69,7 @@ $uuid = Read-Host 'Verified MySQL server UUID'
 node init-db.mjs init $variant $site $uuid
 ```
 
-Enter the verified UUID. The helper runs the image's `--maintenance schema` on the private network and checks 40 Alembic revisions through `e4122104c101`. Historical migrations temporarily require global SELECT, SHOW VIEW, TRIGGER, EVENT and target schema DDL/DML. The helper locks migrator and revokes temporary privileges. The locked trigger definer keeps only necessary grants on four tables. pwapp gets target schema CRUD only. `--maintenance bootstrap-users` creates only admin.
+Enter the verified UUID. The helper runs the image's `--maintenance schema` on the private network and checks 40 Alembic revisions through `e4122104c101`. Historical migrations temporarily require target-schema SELECT, SHOW VIEW, TRIGGER, EVENT and target schema DDL/DML. The helper locks migrator and revokes temporary privileges. The locked trigger definer keeps only necessary grants on four tables. pwapp gets target schema CRUD only. `--maintenance bootstrap-users` creates only admin.
 
 Require `Temporary grants revoked` and `Admin created`. Retain `identity.txt`, `migration.jsonl` and the `<database>-evidence` volume. On failure or power loss keep the instance isolated. Never resume in place, stamp or start the app. The DBA should use the step 2 socket connection, verify UUID and subnet in `identity.txt`, stop any remaining migration process, lock `'migrator'@'<subnet/netmask>'`, terminate its sessions, run `REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'migrator'@'<subnet/netmask>'` and verify lock, grants and sessions. Preserve the trigger definer. DDL may have committed partially. Preserve evidence and recover using a new project and volume.
 

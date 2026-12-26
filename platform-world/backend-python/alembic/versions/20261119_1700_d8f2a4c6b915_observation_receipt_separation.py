@@ -1,5 +1,6 @@
 """统一观测表名并按目标拆分写入回执，保留原始主键与重放证据。"""
 
+from common.mysql_compat import mysql_supported
 import os
 
 from alembic import context, op
@@ -135,7 +136,7 @@ def _target(connection):
                TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), CURRENT_TIMESTAMP())
     """).one()
     if (
-        not str(version).startswith("8.4.") or not schema or schema.lower() in SYSTEM_SCHEMAS
+        not mysql_supported(version) or not schema or schema.lower() in SYSTEM_SCHEMAS
         or schema != os.environ.get("OBS_RECEIPT_EXPECTED_SCHEMA")
         or server_uuid != os.environ.get("OBS_RECEIPT_EXPECTED_SERVER_UUID") or offset != 28800
         or os.environ.get("OBS_RECEIPT_WINDOW_CONFIRMED") != f"{schema}:{server_uuid}"
@@ -413,9 +414,11 @@ def upgrade():
         raise RuntimeError("OBS receipt separation requires an inspected online maintenance target")
     connection = op.get_bind()
     if connection.dialect.name != "mysql":
-        raise RuntimeError("OBS receipt separation requires MySQL 8.4")
+        raise RuntimeError("OBS receipt separation requires MySQL 8 (>= 8.0.17)")
     schema = _target(connection)
-    _metadata_access(connection)
+    # 同一连接已在空库首装前核验单库授权。已有库升级仍需跨库可见性。
+    if connection.info.get("pw_empty_bootstrap") != (schema, os.environ["OBS_RECEIPT_EXPECTED_SERVER_UUID"]):
+        _metadata_access(connection)
     _preflight(connection, schema)
     _validate_source(connection)
     timeout, expiry = _execute(connection, "SELECT @@SESSION.lock_wait_timeout, @@SESSION.information_schema_stats_expiry").one()

@@ -25,9 +25,11 @@ export function checkSchemas(id,schemas) {
 }
 export function checkRights(id,host,rights) {
   const suffix=' TO `migrator`@`'+host+'`'
-  const expected=['GRANT SELECT, SHOW VIEW, EVENT, TRIGGER ON *.*'+suffix,
-    'GRANT INSERT, UPDATE, DELETE, CREATE, DROP, REFERENCES, INDEX, ALTER, LOCK TABLES ON `'+id+'`.*'+suffix]
-  check(rights.split('\n').sort().join('\n')===expected.sort().join('\n'),'Unexpected migration grants')
+  const lines=rights.split('\n'),target=' ON `'+id+'`.*'+suffix
+  const grant=lines.find(line=>line.startsWith('GRANT ') && line.endsWith(target))
+  const required=['SELECT','INSERT','UPDATE','DELETE','CREATE','DROP','REFERENCES','INDEX','ALTER','LOCK TABLES','SHOW VIEW','EVENT','TRIGGER']
+  check(lines.length===2 && lines.includes('GRANT USAGE ON *.*'+suffix) && grant &&
+    grant.slice(6,-target.length).split(', ').sort().join()===required.sort().join(),'Unexpected migration grants')
 }
 export function online(s) {
   if (!identity(s)) docker(['start',s.db])
@@ -186,7 +188,7 @@ export function initialize(s,site,password,record) {
       fi`])
     quiet(s)
     sql(s,`GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON ${id}.* TO ${account};
-      GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON *.* TO ${account}; ALTER USER ${account} ACCOUNT UNLOCK`)
+      GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON ${id}.* TO ${account}; ALTER USER ${account} ACCOUNT UNLOCK`)
     const rights=sql(s,`SHOW GRANTS FOR ${account}`)
     save(join(site,'migration-grants.txt'),rights)
     checkRights(id,host,rights)

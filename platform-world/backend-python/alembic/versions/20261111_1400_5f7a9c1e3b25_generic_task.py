@@ -5,6 +5,7 @@ Revises: 4e6a8b0d2f14
 DDL is forward-only and not transactional in MySQL. Stop writers and retain the
 approved external evidence / recovery plan before running this online revision.
 """
+from common.mysql_compat import mysql_supported
 from uuid import UUID
 import json
 import os
@@ -182,8 +183,8 @@ def _target(connection):
     """).one()
     if (actual_schema, actual_server) != (expected_schema, expected_server):
         raise RuntimeError('task cutover target mismatch')
-    if str(version).split('-')[0] != '8.4.6' or offset != 28800:
-        raise RuntimeError('task cutover requires MySQL 8.4.6 and Shanghai database clock')
+    if not mysql_supported(version) or offset != 28800:
+        raise RuntimeError('task cutover requires MySQL 8 (>= 8.0.17) and Shanghai database clock')
     if list(_rows(connection, 'SELECT version_num FROM alembic_version').scalars()) != [down_revision]:
         raise RuntimeError('task cutover requires exact single predecessor')
     return expected_schema

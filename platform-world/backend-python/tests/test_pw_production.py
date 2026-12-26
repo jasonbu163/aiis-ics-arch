@@ -45,7 +45,7 @@ async def test_dictionary_duplicate_only(errno, expected):
 def test_reject_incomplete_or_excessive_grants(global_rights):
     conn = Mock()
     result = conn.exec_driver_sql.return_value
-    result.one.return_value = ("pw", "uuid", "m@host", 3306, "8.4.6", 28800, "NONE", 1)
+    result.one.return_value = ("pw", "uuid", "m@host", 3306, "8.4.6", 28800, "NONE", 1, 0)
     result.scalars.return_value = [
         f"GRANT {global_rights} ON *.* TO `m`@`host`",
         "GRANT CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE ON `pw`.* TO `m`@`host`",
@@ -58,11 +58,10 @@ def test_reject_incomplete_or_excessive_grants(global_rights):
 def test_any_object_refused_before_alembic(occupied):
     conn = Mock()
     result = conn.exec_driver_sql.return_value
-    result.one.return_value = ("pw", "uuid", "m@host", 3306, "8.4.6", 28800, "NONE", 1)
+    result.one.return_value = ("pw", "uuid", "m@host", 3306, "8.4.6", 28800, "NONE", 1, 0)
     result.scalars.side_effect = [
-        ["GRANT SELECT, SHOW VIEW, TRIGGER, EVENT ON *.* TO `m`@`host`",
-         "GRANT CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE ON `pw`.* TO `m`@`host`"],
-        ["mysql", "information_schema", "sys", "performance_schema", "pw"],
+        ["GRANT USAGE ON *.* TO `m`@`host`",
+         "GRANT SELECT, SHOW VIEW, TRIGGER, EVENT, CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE ON `pw`.* TO `m`@`host`"],
     ]
     conn.scalar.side_effect = lambda stmt: int(f"information_schema.{occupied} " in str(stmt))
     with pytest.raises(ValueError, match="nonempty_database"):

@@ -15,6 +15,7 @@ PUBLIC_SYMBOLS = {
     "app.user.models.user": ("User",),
     "app.user.schemas.user_out": ("UserResponse",),
     "common.log": ("log_event", "logger"),
+    "common.mysql_compat": ("mysql_supported",),
     "common.async_crud_base": ("BaseService",),
     "common.sync_crud_base": ("SyncBaseCRUD",),
     "projection.registry": ("ProjectionHandlerDescriptor", "ProjectionHandlerInput", "ProjectionHandlerGroupIdentity", "ProjectionInvocationContext"),

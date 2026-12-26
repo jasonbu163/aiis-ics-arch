@@ -1,4 +1,5 @@
 """在已核验的前驱上新增质量结果表与本地字段配置表。"""
+from common.mysql_compat import mysql_supported
 from datetime import datetime
 import os
 from pathlib import Path
@@ -22,7 +23,7 @@ def _preflight(connection):
             "SELECT VERSION(), @@server_uuid, DATABASE(), "
             "TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(6), CURRENT_TIMESTAMP(6))"
         )).one()
-        if (not version.startswith("8.4.") or not schema
+        if (not mysql_supported(version) or not schema
                 or schema.lower() in {"mysql", "sys", "information_schema", "performance_schema"}
                 or schema != os.environ.get("QUALITY_EXPECTED_SCHEMA")
                 or uuid != os.environ.get("QUALITY_EXPECTED_SERVER_UUID") or offset != 28800):

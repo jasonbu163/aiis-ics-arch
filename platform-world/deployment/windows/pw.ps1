@@ -75,7 +75,7 @@ if ($actionName -in @('install','update')) {
     if ($choice -eq 'shared') {
       Write-Host "Install Python + TS (CRUD), C# + JS ($mode), same new DB, build both images from $commit"
     } else { Write-Host "Install $choice + $Frontend, $display, commit $commit" }
-    Write-Host 'New isolated MySQL. Persistent log-bin-trust-function-creators=ON. Temporary global SELECT, SHOW VIEW, TRIGGER and EVENT. Explicit approval required.'
+    Write-Host 'New isolated MySQL. Persistent log-bin-trust-function-creators=ON. Temporary target-schema SELECT, SHOW VIEW, TRIGGER and EVENT. Explicit approval required.'
     if (!$test -and (Read-Host 'Type APPROVED for these rights') -cne 'APPROVED') { throw 'Installation declined' }
     if ($choice -eq 'shared') {
       foreach ($image in @('mysql:8.4.6','nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10')) {

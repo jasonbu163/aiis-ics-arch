@@ -1,5 +1,6 @@
 """清退已核对为空的旧设备、过程和能耗表，保留当前观测回执。"""
 
+from common.mysql_compat import mysql_supported
 import hashlib
 import json
 import os
@@ -68,7 +69,7 @@ def _target(connection):
                TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), CURRENT_TIMESTAMP())
     """).one()
     if (
-        not str(version).startswith("8.4.")
+        not mysql_supported(version)
         or not schema or schema.lower() in SYSTEM_SCHEMAS
         or schema != os.environ.get("OBS_RETIREMENT_EXPECTED_SCHEMA")
         or server_uuid != os.environ.get("OBS_RETIREMENT_EXPECTED_SERVER_UUID")
@@ -301,7 +302,7 @@ def upgrade():
         raise RuntimeError("observation retirement requires inspected online target; offline SQL prohibited")
     connection = op.get_bind()
     if connection.dialect.name != "mysql":
-        raise RuntimeError("observation retirement requires MySQL 8.4")
+        raise RuntimeError("observation retirement requires MySQL 8 (>= 8.0.17)")
     schema = _target(connection)
     _schema_preflight(connection, schema)
 

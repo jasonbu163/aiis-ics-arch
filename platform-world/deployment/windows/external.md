@@ -10,19 +10,21 @@ For a verified initialized database on another application host, use `.\external
 
 ## 1. Inspect the target
 
-In MySQL Workbench as DBA check the existing dedicated instance.
+In MySQL Workbench as DBA check the existing instance.
 
 ```sql
 SELECT VERSION(), @@server_uuid, @@port, @@partial_revokes,
        TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) AS offset_seconds,
        @@log_bin, @@log_bin_trust_function_creators;
-SHOW DATABASES;
+SHOW FULL TABLES FROM pw_ics;
 SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='pw_ics';
 SHOW GRANTS FOR 'pw_ics_mig'@'%';
 SHOW GRANTS FOR 'pw_ics_app'@'%';
 ```
 
-Require 8.4.6, offset 28800, partial_revokes=0, no other non-system databases, no tables, routines, triggers or events in pw_ics. With binlog enabled, trigger trust must already be enabled. Stop on mismatch. Lock and revoke any unused temporary grants promptly.
+Other databases may coexist. Only pw_ics must be empty (no tables, views, routines, triggers or events). The version check accepts MySQL 8 from 8.0.17, including 8.0.45 and 8.4.x. Require offset 28800 and partial_revokes=0. The DBA must rule out external dependencies and prevent concurrent writes or cross-schema DDL involving pw_ics during initialization. Schema grants limit visibility. Existing upgrades retain their dependency audits.
+
+If the migrator has global grants, confirm no active sessions and run the first two statements in section 2 immediately to lock and revoke. The check command can identify the client before trigger trust is enabled. See section 3 before init-db.
 
 Adjust the checkout path. Enter the existing app password. The default host.docker.internal:3306 must match the MySQL certificate SAN for C#. If needed, use `check -DbHost db.example.internal -Port 3306` from the first check onward.
 
@@ -50,11 +52,12 @@ Repeat check. Expect the correct UUID, tables 0 and Verified application connect
 
 ## 3. Initialize once
 
-With DBA present, writes paused and creation authorized, temporarily grant migration rights.
+Pause target writes. If log_bin=1 and log_bin_trust_function_creators=0, the DBA must assess the impact on all databases, record the prior value and run `SET GLOBAL log_bin_trust_function_creators = 1;` only during an approved window. Otherwise stop if the change is required. Scripts never set global variables. Do not grant SUPER.
+
+Grant temporary rights only on the target schema.
 
 ```sql
-GRANT SELECT, SHOW VIEW, TRIGGER, EVENT ON *.* TO 'pw_ics_mig'@'SOURCE_IP';
-GRANT CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE
+GRANT SELECT, SHOW VIEW, TRIGGER, EVENT, CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE
   ON `pw\_ics`.* TO 'pw_ics_mig'@'SOURCE_IP';
 ALTER USER 'pw_ics_mig'@'SOURCE_IP' ACCOUNT UNLOCK;
 ```
@@ -74,6 +77,8 @@ SELECT ID,HOST FROM information_schema.processlist WHERE USER='pw_ics_mig';
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'pw_ics_mig'@'SOURCE_IP';
 SHOW GRANTS FOR 'pw_ics_mig'@'SOURCE_IP';
 ```
+
+If changed from 0 to 1 for this window, the DBA immediately restores and verifies the prior value with `SET GLOBAL log_bin_trust_function_creators = 0;` even on failure.
 
 Only after all 40 revisions through e4122104c101 and confirmation of three triggers owned by the migrator, restore the following definer privileges. Keep the account locked.
 

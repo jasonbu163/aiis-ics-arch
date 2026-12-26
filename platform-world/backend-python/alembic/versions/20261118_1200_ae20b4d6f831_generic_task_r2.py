@@ -3,6 +3,7 @@
 Revision ID: ae20b4d6f831
 Revises: 9d1f3a5c7e20
 """
+from common.mysql_compat import mysql_supported
 from collections import defaultdict
 import json
 import os
@@ -84,7 +85,7 @@ def _target(connection):
     _require(schema and schema not in SYSTEM_SCHEMAS and schema == os.environ.get('TASK_R2_SCHEMA')
              and uuid.lower() == expected_uuid.lower() and re.fullmatch(r'[A-Za-z0-9._-]{1,64}', operation),
              'approved schema, server UUID and operation identifier are required')
-    _require(version.startswith('8.4.') and time_offset == 28800, 'unexpected database version or session time zone')
+    _require(mysql_supported(version) and time_offset == 28800, 'unexpected database version or session time zone')
     _require(os.environ.get('TASK_R2_HISTORY_TIME_VERIFIED') == 'Asia/Shanghai',
              'historical time zone evidence must be confirmed before migration')
     _require(_execute(connection, 'SELECT version_num FROM alembic_version').scalars().all() == [down_revision],

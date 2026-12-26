@@ -14,7 +14,7 @@ For an already initialized database, authorize the new client source, verify the
 bash linux-prod.sh attach db.example.internal 3306
 ```
 
-For an empty pw_ics only, follow the [DBA steps](windows/external.md) for the dedicated MySQL 8.4.6 instance, Shanghai clock, trigger policy, grants and cleanup. Run check, then obtain temporary privileges during an approved write pause. Confirm INIT pw_ics at the prompt.
+For an empty pw_ics only, follow the [DBA steps](windows/external.md) for MySQL 8 (8.0.17 or later, including 8.0.45), Shanghai clock, trigger policy, target-only grants and cleanup. Other schemas may coexist. Run check, then obtain temporary privileges during an approved write pause. Confirm INIT pw_ics at the prompt.
 
 ```bash
 bash linux-prod.sh check db.example.internal 3306

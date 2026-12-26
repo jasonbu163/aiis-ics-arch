@@ -17,6 +17,7 @@ from sqlalchemy import text
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND_ROOT))
 
+from common.mysql_compat import mysql_supported
 from database import sync_engine
 
 
@@ -60,24 +61,22 @@ def _check_empty(conn, database, server, account, port):
     actual = conn.exec_driver_sql(
         "SELECT DATABASE(), @@server_uuid, CURRENT_USER(), @@port, VERSION(), "
         "TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()), CURRENT_ROLE(), "
-        "(@@log_bin=0 OR @@log_bin_trust_function_creators=1)"
+        "(@@log_bin=0 OR @@log_bin_trust_function_creators=1), @@partial_revokes"
     ).one()
     _require(tuple(actual[:4]) == (database, server, account, port)
-             and actual[4].split("-")[0] == "8.4.6" and tuple(actual[5:]) == (28800, "NONE", 1),
-             "identity_version_timezone_or_trigger_policy")
+             and mysql_supported(actual[4]) and tuple(actual[5:]) == (28800, "NONE", 1, 0),
+             "identity_version_timezone_trigger_policy_or_partial_revokes")
     grants = {}
     for grant in conn.exec_driver_sql("SHOW GRANTS").scalars():
         match = re.fullmatch(r"GRANT ([A-Z ,]+) ON (.+) TO `[^`]+`@`[^`]+`", grant)
         _require(match and match[2] not in grants, "unexpected_grant")
         grants[match[2]] = set(match[1].split(", "))
     _require(grants == {
-        "*.*": {"SELECT", "SHOW VIEW", "TRIGGER", "EVENT"},
-        "`" + database.replace("_", r"\_") + "`.*": {"CREATE", "DROP", "ALTER", "INDEX", "REFERENCES",
+        "*.*": {"USAGE"},
+        "`" + database.replace("_", r"\_") + "`.*": {"SELECT", "SHOW VIEW", "TRIGGER", "EVENT",
+                           "CREATE", "DROP", "ALTER", "INDEX", "REFERENCES",
                            "LOCK TABLES", "INSERT", "UPDATE", "DELETE"},
     }, "migration_grants")
-    _require(set(conn.exec_driver_sql("SHOW DATABASES").scalars()) == {
-        database, "mysql", "information_schema", "performance_schema", "sys",
-    }, "nonexclusive_instance")
     for table, column in (("tables", "table_schema"), ("routines", "routine_schema"),
                           ("triggers", "trigger_schema"), ("events", "event_schema")):
         _require(not conn.scalar(text(
@@ -135,6 +134,7 @@ def bootstrap_or_migrate_schema() -> int:
             _require(conn.scalar(text("SELECT GET_LOCK(:name,0)"), lock) == 1, "busy")
             try:
                 _check_empty(conn, database, server, account, int(env.get("PW_EXPECTED_SERVER_PORT", port)))
+                conn.info["pw_empty_bootstrap"] = (database, server)
                 conn.exec_driver_sql("SET SESSION time_zone = '+08:00'")
                 conn.commit()
                 config.attributes["connection"] = conn
@@ -155,6 +155,7 @@ def bootstrap_or_migrate_schema() -> int:
                     conn.commit()
                     print(json.dumps({"revision": stage, "status": "completed"}))
             finally:
+                conn.info.pop("pw_empty_bootstrap", None)
                 conn.rollback()
                 conn.scalar(text("SELECT RELEASE_LOCK(:name)"), lock)
     except Exception as exc:

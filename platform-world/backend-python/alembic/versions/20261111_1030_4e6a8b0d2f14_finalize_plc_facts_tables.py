@@ -1,5 +1,6 @@
 """采集事实表改名与历史来源字段；仅允许经过核对的在线 MySQL 前向迁移。"""
 
+from common.mysql_compat import mysql_supported
 import hashlib
 import json
 import os
@@ -81,7 +82,7 @@ def _execute(connection, sql, parameters=None):
 
 def _target(connection):
     if connection.dialect.name != "mysql":
-        raise RuntimeError("facts migration requires online MySQL 8.4")
+        raise RuntimeError("facts migration requires online MySQL 8 (>= 8.0.17)")
     version, server_uuid, schema, offset = _execute(connection, """
         SELECT VERSION(), @@server_uuid, DATABASE(),
                TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(6), CURRENT_TIMESTAMP(6))
@@ -89,7 +90,7 @@ def _target(connection):
     expected_uuid = os.environ.get("ACQ_FACTS_EXPECTED_SERVER_UUID", "")
     expected_schema = os.environ.get("ACQ_FACTS_EXPECTED_SCHEMA", "")
     operation = os.environ.get("ACQ_FACTS_OPERATION_ID", "")
-    if (not str(version).startswith("8.4.") or not schema or not expected_uuid
+    if (not mysql_supported(version) or not schema or not expected_uuid
             or server_uuid != expected_uuid or schema != expected_schema or offset != 28800
             or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", operation)):
         raise RuntimeError("facts migration target, operation, MySQL version or timezone mismatch")

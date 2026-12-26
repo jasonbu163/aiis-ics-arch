@@ -152,7 +152,7 @@ def verify(args, sql, folder, database, name, network, mysql, data, runner, evid
     try:
         sql(f"GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON {database}.* TO {account}")
         if args.scenario != "denied":
-            sql(f"GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON *.* TO {account}")
+            sql(f"GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON {database}.* TO {account}")
         sql(f"ALTER USER {account} ACCOUNT UNLOCK")
         print("during", sql(f"SHOW GRANTS FOR {account}"), flush=True)
         if args.scenario == "busy":

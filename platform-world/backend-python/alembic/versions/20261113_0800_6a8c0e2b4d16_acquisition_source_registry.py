@@ -5,6 +5,7 @@ Revises: 5f7a9c1e3b25
 MySQL DDL is not transactional. A partial result stops; restore a verified
 predecessor backup after recording the actual objects and revision.
 """
+from common.mysql_compat import mysql_supported
 import os
 from uuid import UUID
 
@@ -32,14 +33,14 @@ def upgrade():
     except ValueError:
         raise RuntimeError('explicit expected UUID and schema required') from None
     if conn.dialect.name != 'mysql':
-        raise RuntimeError('MySQL 8.4 required')
+        raise RuntimeError('MySQL 8 (>= 8.0.17) required')
     conn.execute(text('SET SESSION lock_wait_timeout = 5'))
     conn.execute(text('SET SESSION innodb_lock_wait_timeout = 5'))
     row = conn.execute(text('SELECT @@server_uuid, DATABASE(), VERSION(), '
                             'TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(6), CURRENT_TIMESTAMP(6))')).one()
     revisions = list(conn.execute(text('SELECT version_num FROM alembic_version FOR UPDATE')).scalars())
     if (str(row[0]).lower() != expected_uuid or row[1] != expected_schema
-            or not str(row[2]).split('-')[0].startswith('8.4.') or row[3] != 28800
+            or not mysql_supported(row[2]) or row[3] != 28800
             or revisions != [down_revision]):
         raise RuntimeError('source registry target mismatch')
     existing = set(inspect(conn).get_table_names())

@@ -124,7 +124,7 @@ function init() {
   sql(`CREATE USER ${account} IDENTIFIED BY '${secret}' ACCOUNT LOCK`)
   try {
     sql(`GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON ${id}.* TO ${account};
-        GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON *.* TO ${account};
+        GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON ${id}.* TO ${account};
         ALTER USER ${account} ACCOUNT UNLOCK`)
     const output = maintain('schema', {
       MYSQL_USER: 'migrator', MYSQL_PASSWORD: secret, PW_EXPECTED_ACCOUNT: 'migrator@' + host,

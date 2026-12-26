@@ -68,7 +68,7 @@ pnpm -v
 
 ### 2. 新建独占实例
 
-**仅限全新独占的 MySQL 8.4.6 实例和新空卷。** 共享或旧业务实例上另建空库仍不合格。已有服务或远端 IP 必须独立证明同样的全新性、独占性和网络隔离，否则停止。以下仅用本机 database-only，禁发布数据库端口，禁连接旧端。
+已有 MySQL 可与其他库共存，改用 [Win11 外置库](../windows/external.zh-CN.md)或 [Linux 生产部署](../linux-prod.zh-CN.md)。**本节仅适用于新建的 MySQL 8.4.6 容器和新空卷。**以下仅用本机 database-only，禁发布数据库端口，禁连接旧端。
 
 DBA 在受限 `$root/db.env` 中逐行设置 `MYSQL_DATABASE`（此处以 pwexample 代替随机新库名）、`MYSQL_ROOT_PASSWORD`（强随机）、`TZ=Asia/Shanghai`。为满足基础模板插值，填 `MYSQL_PORT=3306`、`MYSQL_USER=unused`、`MYSQL_PASSWORD=unused`，覆盖必须移除自动建用户的两个变量及全部端口。确认下例子网无冲突，若替换须同步改授权来源。先批准建库时触发器信任条件，不改变现有实例策略。
 
@@ -232,7 +232,7 @@ docker compose @c run --rm --no-deps backend alembic history
 docker run --rm --network none -v "${ev}:/evidence" $image chmod 700 /evidence
 ```
 
-授权前在独立 DBA 终端重做第 2 步所有核验，确认只多出上述两个已登记账号，所有写入者关闭，迁移账号仅 USAGE。留存授权前后和收回后的脱敏差异。四项全局权限可读取其他库并管理触发器、事件，仅限独占窗口。禁止授予 ALL、转授权、角色或其他权限。DBA 必须全程在线，约定截止时间，超时立即终止迁移并收权。
+授权前在独立 DBA 终端重做第 2 步所有核验，确认只多出上述两个已登记账号，所有写入者关闭，迁移账号仅 USAGE。留存授权前后和收回后的脱敏差异。临时权限仅限目标库。禁止授予 ALL、转授权、角色或其他权限。DBA 必须全程在线，约定截止时间，超时立即终止迁移并收权。
 
 ```powershell
 function Invoke-PwAdmin([string]$Sql) {
@@ -250,7 +250,7 @@ function Close-PwMigration {
     }
 }
 try {
-    Invoke-PwAdmin "GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON pwexample.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON *.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; SHOW GRANTS FOR 'pwmigrate'@'172.30.248.0/255.255.255.240';"
+    Invoke-PwAdmin "GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON pwexample.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON pwexample.* TO 'pwmigrate'@'172.30.248.0/255.255.255.240'; SHOW GRANTS FOR 'pwmigrate'@'172.30.248.0/255.255.255.240';"
     if ((Read-Host 'DBA verified identity, isolation and exact grants? Type YES') -cne 'YES') { throw 'Stop' }
     docker compose @c run --name "${p}-migrate" --rm --no-deps --env-from-file "$site/maintenance.env" -v "${ev}:/evidence" backend python main.py --maintenance schema
     if ($LASTEXITCODE) { throw 'Migration failed' }

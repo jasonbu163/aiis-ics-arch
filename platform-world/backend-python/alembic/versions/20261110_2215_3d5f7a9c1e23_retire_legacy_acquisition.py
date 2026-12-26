@@ -1,5 +1,6 @@
 """清退空的旧采集九表；仅在可确认的 MySQL 目标与维护窗口执行。"""
 
+from common.mysql_compat import mysql_supported
 import os
 import re
 
@@ -136,13 +137,13 @@ def upgrade():
         raise RuntimeError("retirement requires online target and data preflight; offline SQL prohibited")
     connection = op.get_bind()
     if connection.dialect.name != "mysql":
-        raise RuntimeError("retirement requires MySQL 8.4")
+        raise RuntimeError("retirement requires MySQL 8 (>= 8.0.17)")
     server_version, server_uuid, schema = _execute(
         connection, "SELECT VERSION(), @@server_uuid, DATABASE()"
     ).one()
     expected_uuid = os.environ.get("ACQ_RETIREMENT_EXPECTED_SERVER_UUID", "")
     expected_schema = os.environ.get("ACQ_RETIREMENT_EXPECTED_SCHEMA", "")
-    if (not str(server_version).startswith("8.4.") or not schema or not expected_uuid
+    if (not mysql_supported(server_version) or not schema or not expected_uuid
             or server_uuid != expected_uuid or schema != expected_schema):
         raise RuntimeError("retirement target, server UUID, schema or MySQL version mismatch")
     revisions = [row[0] for row in _execute(connection, "SELECT version_num FROM alembic_version")]

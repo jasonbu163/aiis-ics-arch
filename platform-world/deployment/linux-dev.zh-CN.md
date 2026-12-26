@@ -118,7 +118,7 @@ read -rp 'Verified MySQL UUID: ' uuid
 node init-db.mjs init ts "$site" "$uuid"
 ```
 
-必须同时看到 `Temporary grants revoked` 和 `Admin created`。助手核实空卷对应的新空库，传入 `PW_EXPECTED_*`（主机、端口、库名、UUID 和账号）、`PW_WRITES_PAUSED=1` 和 `PW_OPERATION_ID`。一次性容器执行 `--maintenance schema`，核对 40 条 Alembic 迁移至 `e4122104c101`。历史迁移临时使用目标库 DDL/DML 及全局 SELECT、SHOW VIEW、TRIGGER、EVENT。收权并锁定 migrator 后，保留三条触发器定义者所需的四张表权限。pwapp 仅获目标库增删改查。`--maintenance bootstrap-users` 仅本次开启 admin 创建。
+必须同时看到 `Temporary grants revoked` 和 `Admin created`。助手核实空卷对应的新空库，传入 `PW_EXPECTED_*`（主机、端口、库名、UUID 和账号）、`PW_WRITES_PAUSED=1` 和 `PW_OPERATION_ID`。一次性容器执行 `--maintenance schema`，核对 40 条 Alembic 迁移至 `e4122104c101`。历史迁移临时使用目标库 DDL/DML 及目标库 SELECT、SHOW VIEW、TRIGGER、EVENT。收权并锁定 migrator 后，保留三条触发器定义者所需的四张表权限。pwapp 仅获目标库增删改查。`--maintenance bootstrap-users` 仅本次开启 admin 创建。
 
 **失败或断电**时保持隔离，不启动应用、不直接重跑、不 stamp、不删卷。保留 `identity.txt`、`migration.jsonl`（如已生成）、数据卷和 `<库名>-evidence` 卷。DBA 通过 `"${db[@]}" exec mysql mysql -uroot -p` 在提示处输入 db.env 中的口令，核对 UUID 和身份文件中的网段，停止残留迁移进程，锁定对应 migrator，断开会话，收回临时权限并复查授权、锁和会话。勿删除触发器定义者。部分 DDL 可能已提交，另行批准后以新项目和新卷恢复。
 

@@ -1,4 +1,5 @@
 """在经核验的 OBS 前驱上仅新增一张来源登记表。"""
+from common.mysql_compat import mysql_supported
 import os
 
 from alembic import context, op
@@ -30,12 +31,12 @@ IDENTITIES = {("equipment_main", "equipment_id"), ("monitor_main", "equipment_id
 
 def _target(connection, expected_revision):
     if context.is_offline_mode() or connection.dialect.name != "mysql":
-        raise RuntimeError("observation write sources require an inspected online MySQL 8.4 target")
+        raise RuntimeError("observation write sources require an inspected online MySQL 8 (>= 8.0.17) target")
     version, uuid, schema, offset = connection.execute(sa.text(
         "SELECT VERSION(), @@server_uuid, DATABASE(), "
         "TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(6), CURRENT_TIMESTAMP(6))"
     )).one()
-    if (not version.startswith("8.4.") or not schema or schema.lower() in
+    if (not mysql_supported(version) or not schema or schema.lower() in
             {"mysql", "sys", "information_schema", "performance_schema"}
             or schema != os.environ.get("OBS_WRITE_EXPECTED_SCHEMA")
             or uuid != os.environ.get("OBS_WRITE_EXPECTED_SERVER_UUID") or offset != 28800):

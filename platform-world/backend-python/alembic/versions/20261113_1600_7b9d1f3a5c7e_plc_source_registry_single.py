@@ -6,6 +6,7 @@ Revises: 6a8c0e2b4d16
 MySQL DDL 会隐式提交。中断后保留现场并按任务恢复步骤核对，
 不能对部分结果执行 stamp 或盲目重跑。
 """
+from common.mysql_compat import mysql_supported
 import hashlib
 import json
 import os
@@ -83,7 +84,7 @@ def upgrade():
     except ValueError:
         raise RuntimeError('explicit expected UUID and schema required') from None
     if conn.dialect.name != 'mysql':
-        raise RuntimeError('MySQL 8.4 required')
+        raise RuntimeError('MySQL 8 (>= 8.0.17) required')
     conn.execute(text('SET SESSION lock_wait_timeout = 5'))
     conn.execute(text('SET SESSION innodb_lock_wait_timeout = 5'))
     target = conn.execute(text(
@@ -92,7 +93,7 @@ def upgrade():
     )).one()
     revisions = list(conn.execute(text('SELECT version_num FROM alembic_version FOR UPDATE')).scalars())
     if (str(target[0]).lower() != expected_uuid or target[1] != expected_schema
-            or not str(target[2]).split('-')[0].startswith('8.4.')
+            or not mysql_supported(target[2])
             or target[3] != 28800 or revisions != [down_revision]):
         raise RuntimeError('PLC source migration target mismatch')
     tables = set(inspect(conn).get_table_names())

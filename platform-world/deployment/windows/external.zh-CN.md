@@ -16,13 +16,15 @@
 SELECT VERSION(), @@server_uuid, @@port, @@partial_revokes,
        TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) AS offset_seconds,
        @@log_bin, @@log_bin_trust_function_creators;
-SHOW DATABASES;
+SHOW FULL TABLES FROM pw_ics;
 SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='pw_ics';
 SHOW GRANTS FOR 'pw_ics_mig'@'%';
 SHOW GRANTS FOR 'pw_ics_app'@'%';
 ```
 
-现有迁移链要求 MySQL 8.4.6、偏移 28800、除系统库仅有 pw_ics，且无表、视图、例程、触发器或事件。要求 partial_revokes=0。binlog 开启时触发器信任值须为 1。条件不符先停，脚本不会修改全局参数或其他库。若迁移窗口尚未开始，先由 DBA 锁定并收回原迁移账号的全局权限，确认无活动会话。
+允许同实例保留其他业务库。首装仅要求目标库 `pw_ics` 为空（无表、视图、例程、触发器或事件）。MySQL 8 从 8.0.17 起通过版本检查，包括 8.0.45 和 8.4.x。要求偏移 28800、partial_revokes=0。DBA 确认无指向目标库的外部依赖，初始化期间禁止并发写入和涉及目标库的跨库 DDL。单库账号看不到全部跨库依赖，已有库升级仍保留原审计要求。
+
+如果之前授过全局权限，确认迁移账号无活动会话后，立即执行第 2 节前两条 SQL 锁户并收权。check 可在触发器信任关闭时查看来源地址，init-db 前按第 3 节处理。
 
 进入仓库目录，按实际位置改第一行。脚本首次构建 Python 镜像，输入原 pw_ics_app 的密码。默认连接 host.docker.internal:3306。如需指定证书匹配的主机名或 IP，首次就使用 `.\external.ps1 check -DbHost db.example.internal -Port 3306`，后续 check 保持同一参数。
 
@@ -50,11 +52,12 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON `pw\_ics`.* TO 'pw_ics_app'@'SOURCE_IP';
 
 ## 3. 首装一次
 
-确认停写、独占实例、迁移权限和管理员创建均已获准。DBA 在场，仅在迁移窗口临时执行：
+确认目标库停写。若 log_bin=1 且 log_bin_trust_function_creators=0，由 DBA 评估实例上所有库的影响。仅在获准的窗口执行 `SET GLOBAL log_bin_trust_function_creators = 1;`，记录原值。未获准时停止。脚本不会自动调整全局变量，迁移账号无需 SUPER。
+
+仅在初始化期间授予以下单库权限。
 
 ```sql
-GRANT SELECT, SHOW VIEW, TRIGGER, EVENT ON *.* TO 'pw_ics_mig'@'SOURCE_IP';
-GRANT CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE
+GRANT SELECT, SHOW VIEW, TRIGGER, EVENT, CREATE, DROP, ALTER, INDEX, REFERENCES, LOCK TABLES, INSERT, UPDATE, DELETE
   ON `pw\_ics`.* TO 'pw_ics_mig'@'SOURCE_IP';
 ALTER USER 'pw_ics_mig'@'SOURCE_IP' ACCOUNT UNLOCK;
 ```
@@ -76,6 +79,8 @@ SELECT ID,HOST FROM information_schema.processlist WHERE USER='pw_ics_mig';
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'pw_ics_mig'@'SOURCE_IP';
 SHOW GRANTS FOR 'pw_ics_mig'@'SOURCE_IP';
 ```
+
+若本次临时从 0 改为 1，无论成败，DBA 立即执行 `SET GLOBAL log_bin_trust_function_creators = 0;` 并核对原值。
 
 仅在迁移完整、确认以下 3 个触发器的 DEFINER 都是该迁移账号后，保留锁定账号并补齐触发器运行权限。表级授权使用真实库名。
 

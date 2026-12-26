@@ -69,7 +69,7 @@ $uuid = Read-Host 'Verified MySQL server UUID'
 node init-db.mjs init $variant $site $uuid
 ```
 
-输入刚核实的 UUID。助手通过私有网络运行镜像内的 `--maintenance schema`，核对 40 条 Alembic 迁移至 `e4122104c101`。历史迁移临时需要全局 SELECT、SHOW VIEW、TRIGGER、EVENT 和目标库 DDL/DML。完成后锁定 migrator、收回临时权限，只给锁定的触发器定义者保留四张表的必要权限。pwapp 只获目标库增删改查。`--maintenance bootstrap-users` 只创建 admin。
+输入刚核实的 UUID。助手通过私有网络运行镜像内的 `--maintenance schema`，核对 40 条 Alembic 迁移至 `e4122104c101`。历史迁移临时需要目标库 SELECT、SHOW VIEW、TRIGGER、EVENT 和目标库 DDL/DML。完成后锁定 migrator、收回临时权限，只给锁定的触发器定义者保留四张表的必要权限。pwapp 只获目标库增删改查。`--maintenance bootstrap-users` 只创建 admin。
 
 必须看到 `Temporary grants revoked` 和 `Admin created`。保存 `identity.txt`、`migration.jsonl` 和 `<库名>-evidence` 卷。若失败或断电，保持隔离，禁止直接重跑、stamp 或启动应用。DBA 用第二步的本地连接，按 `identity.txt` 核对 UUID 和来源网段，停止残留迁移进程，锁定 `'migrator'@'<网段/掩码>'`，断开其连接，执行 `REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'migrator'@'<网段/掩码>'`，复核锁、授权和会话。勿删除触发器定义者。部分 DDL 可能已提交，保留证据，另用新项目和空卷恢复。
 

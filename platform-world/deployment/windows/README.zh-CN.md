@@ -15,7 +15,7 @@ Mac 演练严格禁止访问 GitHub。快照只将 Dockerfile 的 uv 复制来�
 ## Python 首装
 
 1. 在获准的 Windows 11 x64 主机，以日常运维用户准备 PowerShell 7.4+、Git、Node 22.19.0、pnpm 11.11.0 和 Docker Desktop Linux 容器。选择本机 desktop-linux，清除 Docker 地址和上下文覆盖。Compose 需要支持 !reset 和 !override。预置 mysql:8.4.6 和[生产文件](../python-typescript/docker-compose.prod.yml)指定摘要的 Nginx。生产构建需要 [Python Dockerfile](../../backend-python/Dockerfile) 固定的 Python 和 uv、锁定依赖及其来源访问。系统盘至少预留 3 GiB，并另核算 Docker 磁盘、数据增长、候选和备份空间。仅新实例使用未占用的 127.0.0.1:18081。
-2. 独立确认主机和空库初始化授权。创建实例时持续启用 log-bin-trust-function-creators=ON，重启仍生效。仅在空库迁移窗口给来源受限的 migrator 直接全局 SELECT、SHOW VIEW、TRIGGER、EVENT 和目标库 DDL/DML。收权后锁定定义者，仅保留触发器依赖的表权限。日常 pwapp 仅单库 SELECT、INSERT、UPDATE、DELETE。未取得上述明确批准请停止。
+2. 独立确认主机和空库初始化授权。创建实例时持续启用 log-bin-trust-function-creators=ON，重启仍生效。仅在空库迁移窗口给来源受限的 migrator 直接目标库 SELECT、SHOW VIEW、TRIGGER、EVENT 和目标库 DDL/DML。收权后锁定定义者，仅保留触发器依赖的表权限。日常 pwapp 仅单库 SELECT、INSERT、UPDATE、DELETE。未取得上述明确批准请停止。
 3. 从批准的完整提交准备干净源码。在 PowerShell 进入其目录，任选一条安装命令。输入获批完整 SHA，与显示的 HEAD 一致；输入 APPROVED 确认上述授权。遮蔽输入 admin 密码（12–20 字符，最多 72 个 UTF-8 字节），交密码保管人保管。禁止把口令写进命令、脚本或日志。
 
 ```powershell

@@ -1,4 +1,5 @@
 """新增采集消费流；隔离停写窗口中保留原事实并回填索引。"""
+from common.mysql_compat import mysql_supported
 import os
 
 from alembic import context, op
@@ -127,7 +128,7 @@ def _target(conn):
         SELECT @@server_uuid, DATABASE(), VERSION(),
                TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), CURRENT_TIMESTAMP())
     """)).one()
-    if (conn.dialect.name != 'mysql' or not str(version).startswith('8.4.') or offset != 28800
+    if (conn.dialect.name != 'mysql' or not mysql_supported(version) or offset != 28800
             or not schema or schema.lower() in {'mysql', 'sys', 'performance_schema', 'information_schema'}
             or schema != os.environ.get('ACQ_CONSUMPTION_EXPECTED_SCHEMA')
             or uuid != os.environ.get('ACQ_CONSUMPTION_EXPECTED_SERVER_UUID')
@@ -220,7 +221,7 @@ def upgrade():
     with op.get_context().autocommit_block():
         conn = op.get_bind()
         if conn.dialect.name != 'mysql':
-            raise RuntimeError('acquisition consumption requires MySQL 8.4')
+            raise RuntimeError('acquisition consumption requires MySQL 8 (>= 8.0.17)')
         schema = _target(conn)
         lock_name = conn.execute(text('SELECT SHA2(CONCAT(:schema, :suffix), 256)'),
                                  {'schema': schema, 'suffix': ':acq006'}).scalar_one()

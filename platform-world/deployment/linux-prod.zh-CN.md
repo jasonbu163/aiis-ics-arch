@@ -14,7 +14,7 @@ Python + TS 可单独作为 Linux 生产站点。也可单独部署 C# + JS。�
 bash linux-prod.sh attach db.example.internal 3306
 ```
 
-**只有未初始化的全新空库**执行下面两步。依次按[DBA 检查、专用账号、临时授权及收权 SQL](windows/external.zh-CN.md)完成检查与配合。历史链要求独占 MySQL 8.4.6、上海时钟和触发器创建条件。check 只探测数据库并准备配置。确认停写且 DBA 在场后再运行 init-db，按提示输入 INIT pw_ics 和口令。
+**只有未初始化的全新空库**执行下面两步。依次按[DBA 检查、专用账号、临时授权及收权 SQL](windows/external.zh-CN.md)完成检查与配合。可共用 MySQL 8 实例（8.0.17 起，含 8.0.45），仅给目标库临时权限。保持上海时钟并在初始化前确认触发器策略。check 只探测数据库并准备配置。确认停写且 DBA 在场后再运行 init-db，按提示输入 INIT pw_ics 和口令。
 
 ```bash
 bash linux-prod.sh check db.example.internal 3306

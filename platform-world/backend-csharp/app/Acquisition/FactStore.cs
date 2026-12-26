@@ -70,7 +70,10 @@ internal sealed partial class FactStore(DbConnection db, DbTransaction transacti
         var names = string.Join(",", tables.Select(t => "'" + t + "'"));
         var cols = await Rows($"SELECT c.table_name,c.column_name,c.column_type,c.is_nullable,c.collation_name,c.extra,c.column_default,t.engine FROM information_schema.columns c JOIN information_schema.tables t USING(table_schema,table_name) WHERE c.table_schema=DATABASE() AND c.table_name IN ({names})");
         var indexes = await Rows($"SELECT table_name,index_name,GROUP_CONCAT(column_name ORDER BY seq_in_index) AS parts FROM information_schema.statistics WHERE table_schema=DATABASE() AND non_unique=0 AND table_name IN ({names}) GROUP BY table_name,index_name HAVING COUNT(sub_part)=0");
-        if ((await One("SELECT VERSION() AS v"))!.Text("v")?.StartsWith("8.4.") != true) throw Unavailable();
+        var serverVersion = (await One("SELECT VERSION() AS v"))!.Text("v");
+        if (serverVersion is null || serverVersion.Contains("MariaDB", StringComparison.OrdinalIgnoreCase) ||
+            !Version.TryParse(serverVersion.Split('-', '+')[0], out var mysql) ||
+            mysql.Major != 8 || mysql < new Version(8, 0, 17)) throw Unavailable();
         foreach (var name in tables)
         {
             var table = Layout[name];

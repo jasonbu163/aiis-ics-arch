@@ -1,6 +1,6 @@
 """停写并核实备份后，移除空维保表及保养日志的空引用。
 
-真实升级目标为 MySQL 8.4。SQLite 分支只服务历史 Operations 隔离夹具。
+真实升级目标为 MySQL 8。SQLite 分支只服务历史 Operations 隔离夹具。
 """
 import os
 import re
@@ -86,7 +86,9 @@ def dependencies(db):
             elif scope == f"{schema}.*":
                 local_rights.update(privileges.split(", "))
         if "ALL PRIVILEGES" not in global_rights:
-            if not {"SELECT", "SHOW VIEW", "TRIGGER", "EVENT"} <= global_rights:
+            # 仅在核验过的同连接空库首装中使用单库权限。
+            audit_rights = local_rights if getattr(db, "info", {}).get("pw_empty_bootstrap") == (schema, server) else global_rights
+            if not {"SELECT", "SHOW VIEW", "TRIGGER", "EVENT"} <= audit_rights:
                 raise RuntimeError("Insufficient privileges for cross-schema dependency audit")
             if "ALL PRIVILEGES" not in local_rights and not {
                 "ALTER", "DROP", "INDEX", "CREATE", "INSERT", "UPDATE"
