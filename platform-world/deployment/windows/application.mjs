@@ -1,4 +1,5 @@
 // 每个候选使用独立项目。只允许经检查的容器按原 ID 启停。
+import {addresses,matchesContainer,matchesPublished,matchesPort,portOverlay} from './endpoints.mjs'
 import {join} from 'node:path'
 import {check,digest,docker,hash,healthy,inspect,manifest,read,save} from './common.mjs'
 import {composeCs,authenticate,checkMounts} from './csharp.mjs'
@@ -13,13 +14,14 @@ export function compose(s,c,site) {
   save(file,Object.entries(vars).map(([k,v])=>k+"='"+String(v).replaceAll('\\','/')+"'").join('\n')+'\n')
   const cmd=['compose','-p',c.project,'--env-file',file,'-f',join(base,'python-'+s.variant,'docker-compose.prod.yml'),
     '-f',join(base,'docker-compose.app-private.yml'),'-f',join(import.meta.dirname,'application.yml')]
+  portOverlay(cmd,dir,false,c.ports)
   const config=JSON.parse(docker([...cmd,'config','--format','json']))
   const {backend:b,frontend:f}=config.services
-  check(Object.keys(config.services).length===2 && !b.ports && !b.extra_hosts && !b.build && b.image===c.tag &&
+  check(Object.keys(config.services).length===2 && matchesPort(b.ports,c.ports?.api,8000) && !b.extra_hosts && !b.build && b.image===c.tag &&
     b.volumes.length===3 && b.volumes.some(v=>v.target==='/run/pw' && v.read_only && v.source==='private_profiles') &&
     config.volumes.private_profiles.name===c.volume && config.networks.dbnet.name===s.network &&
     Object.keys(b.networks).sort().join()==='dbnet,default' && Object.keys(f.networks).join()==='default' &&
-    f.ports.length===1 && f.ports[0].host_ip==='127.0.0.1' && +f.ports[0].published===s.port && f.ports[0].target===80 &&
+    matchesPort(f.ports,c.ports?.web??{ip:'127.0.0.1',port:s.port},80) &&
     f.volumes.length===2 && f.volumes.every(v=>v.read_only) && f.image.startsWith('nginx:1.27-alpine@sha256:'),'Unsafe application compose')
   c.nginxImage=inspect('image',f.image).Id
   check(inspect('image',c.tag).Id===c.image,'Changed backend image')
@@ -37,9 +39,11 @@ export function verify(s,c,site) {
     [api,web].every(n=>n.Config.Labels['com.docker.compose.project']===c.project) &&
     api.Mounts.some(m=>m.Name===c.volume && m.Destination==='/run/pw' && !m.RW) &&
     inspect('volume',c.volume).Labels['pw.site']===s.id,'Application identity mismatch')
+  if (s.external) check(matchesContainer(web,c.ports?.web??{ip:'127.0.0.1',port:s.port},80) &&
+    matchesContainer(api,c.ports?.api,s.backend==='csharp'?18108:8000),'Unexpected external port bindings')
   if (s.backend==='csharp') {
     check(api.Mounts.length===2 && api.Mounts.some(m=>m.Name===c.logs && m.RW && m.Destination==='/app/logs') &&
-      inspect('volume',c.logs).Labels['pw.site']===s.id && !Object.keys(api.HostConfig.PortBindings??{}).length &&
+      inspect('volume',c.logs).Labels['pw.site']===s.id && (s.external||!Object.keys(api.HostConfig.PortBindings??{}).length) &&
       Object.keys(api.NetworkSettings.Networks).sort().join()===[s.network,c.project+'_app'].sort().join() &&
       Object.keys(web.NetworkSettings.Networks).join()===c.project+'_app' && c.caDigest===s.caDigest,'C# network or mounts')
   }
@@ -63,11 +67,13 @@ export function start(s,c,site,password) {
 export function startWeb(s,c,site,password,api,web) {
   if (!api) docker(['start',c.api])
   healthy(c.api)
+  if (s.external && c.ports) check(matchesPublished(inspect('container',c.api),c.ports.api,s.backend==='csharp'?18108:8000),'API port not published')
   if (s.backend==='csharp') authenticate(c.api,password)
   else pythonProbe(c,site,password)
   if (!web) docker(['start',c.web])
   healthy(c.web)
-  const base='http://127.0.0.1:'+s.port
+  if (s.external && c.ports) check(matchesPublished(inspect('container',c.web),c.ports.web,80),'Web port not published')
+  const base=s.external?addresses(c.ports,s.port):'http://127.0.0.1:'+s.port
   const body=docker(['exec',c.web,'wget','-qO-','http://127.0.0.1/'])
   check(body===read(join(c.dist,'index.html')).trim(),'Web version mismatch')
   docker(['exec',c.web,'wget','-qO-','http://127.0.0.1/api/v1/health'])

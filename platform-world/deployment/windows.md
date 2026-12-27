@@ -1,5 +1,11 @@
 # Windows Docker deployment with Python and TS or JS
 
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](install.md)
+
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](linux-dev.md)
+
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](sources.md)
+
 [中文](windows.zh-CN.md) · [Deployment index](README.md) · [Optional modules and permissions](../docs/python-typescript-operations.md#private-configuration-and-access)
 
 Choose **TS** for a new project. For JS change only `$variant = 'ts'` to `$variant = 'js'` in step 1. Both use the same Python production image, initialization procedure and operations. Install once per environment. Switching frontends does not require a new database.

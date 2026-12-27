@@ -1,8 +1,16 @@
 # Initialization and Local Verification
 
+[Storage, compatibility and recovery](storage.md)
+
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](install.md)
+
+[Production page and API grants, key list and rollback](permissions.md)
+
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](sources.md)
+
 Production with external MySQL, select one pair with CRUD by default · [Win11](windows/external.md) · [Linux](linux-prod.md)
 
-**[Linux Docker dev stack · Python + TS](linux-dev.md)**
+**[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](linux-dev.md)**
 
 [Windows 11 installation · Python + TS and C# + JS on one database](windows/shared.md) · Install once and run one pair at a time. Both default to single-schema CRUD.
 
@@ -16,13 +24,14 @@ Chinese version: [中文](README.zh-CN.md)
 
 [Python + TS](#python-and-typescript) · [TS standalone delivery](standalone/python-typescript/README.md) · [Site requirements](#standalone-delivery)
 
-The Python backend supports the [TypeScript frontend](#python-and-typescript) and the existing JavaScript frontend. Their development stacks use different database entrypoints.
+Python-TS and C#-JS share one internal Docker Dev database. Source and production use independent databases. Python-JS remains a separate legacy option.
 
 | Entry | Runtime environment files | Services |
 | --- | --- | --- |
-| `python-typescript/docker-compose.dev.yml` | `../backend-python/.env`, `../frontend-typescript/.env.docker.dev` | Python and TS with hot reload and the host development database. |
+| `dev.mjs` + `docker-compose.dev.yml` | `.env.dev` / `.env.docker.dev` | [Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](linux-dev.md) |
 | `python-typescript/docker-compose.prod.yml` | [`PW_ENV_FILE`](python-typescript/.env.prod.example) | Python and Nginx with prebuilt TS dist. First migration requires the exclusive database-only network and privilege procedure below. |
 | `python-javascript/docker-compose.dev.yml` | `../backend-python/.env.docker.dev`, `../frontend-javascript/.env.docker.dev` | Python backend and JavaScript frontend with hot reload, plus MySQL. |
+| `database-only.mjs` | `runtime/platform-world/database-only/db.env` | New database, loopback port 3307 by default. |
 | `docker-compose.database-only.yml` | `../backend-python/.env` | MySQL only, with the independent volume `aiis-ics-arch-database-only_mysql_data`. |
 | `docker-compose.database-only.yml` + [private](docker-compose.database-only.private.yml) | `db.env` | Private network for fresh installations, no published database port. The [legacy port mapping](docker-compose.database-only.prod.yml) is unsuitable for first initialization. |
 | `python-javascript/docker-compose.prod.yml` | [`PW_ENV_FILE`](python-javascript/.env.prod.example) | Python and Nginx with prebuilt JS dist. Same first initialization as TS. |
@@ -50,7 +59,7 @@ Use host source for daily development. Choose one workflow below before running 
 
 ### Docker development
 
-[Python + TS hot reload](python-typescript/README.md#docker-development) starts only the application services and uses the development database published by the host. Its default ports 5191 and 8000 overlap with host development. Skip the separate MySQL and shutdown steps for the JS stack below.
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](linux-dev.md) · `node dev.mjs create python-ts` → `node dev.mjs switch csharp-js`
 
 ### Production and standalone delivery
 
@@ -73,8 +82,8 @@ Run the following examples from `platform-world/deployment/`. To check the datab
 | Entry | Service | Container name in the default project |
 | --- | --- | --- |
 | database-only | `mysql` | `aiis-ics-arch-database-only-mysql` |
-| dev | `backend` | `aiis-ics-arch-dev-backend-python` |
-| dev | `frontend` | `aiis-ics-arch-dev-frontend-javascript` |
+| Python-JS (legacy) | `backend` | `aiis-ics-arch-dev-backend-python` |
+| Python-JS (legacy) | `frontend` | `aiis-ics-arch-dev-frontend-javascript` |
 | prod | `backend` | `<id>app-backend-python` |
 | prod | `frontend` | `<id>app-frontend-javascript` |
 
@@ -120,23 +129,14 @@ Use a project-owned non-production environment only when a separately approved r
 
 ## Host-source development with database-only
 
+For a new database follow [Storage, compatibility and recovery](storage.md). The following steps apply only to existing named volumes.
+
 Use this path when MySQL runs in `docker-compose.database-only.yml` while the backend and frontend run with `uv` and `pnpm` on the host. Start in `platform-world/deployment/`. Run lifecycle and database-write commands only against the approved development database; stop after any failure.
 
 1. If absent, copy `../backend-python/.env.example` to `../backend-python/.env` and `../frontend-javascript/.env.example` to `../frontend-javascript/.env`; preserve existing files. Configure the database name, non-root MySQL user/password, root password and JWT secret in `../backend-python/.env`. Use `MYSQL_HOST=127.0.0.1` and `MYSQL_PORT=3307` (or the actual published port). Stop a conflicting full dev stack first; its database volume and users are separate.
-2. Start MySQL and wait until `ps` reports healthy. Skip startup if the intended database-only service is already healthy.
+2. Follow [Restart an existing MySQL database](#restart-an-existing-mysql-database) to verify project, container, original volume and mount first. Stop on missing or mismatched state. Reuse a healthy server or use start for a stopped container. Never use create or up to replace missing data.
+3. Run `uv sync --frozen` from `../backend-python`. Daily restarts require no migration. Use the [controlled maintenance entry](storage.md#compatibility-and-failure-handling) only for an authorized empty schema after checking UUID, schema and version. Direct Alembic bypasses this check. Separately approved upgrades containing da6c32f8a701 require a DBA check for MySQL 8.x at least 8.0.29 before any DDL. Stop otherwise.
 
-   ```bash
-   docker compose -f docker-compose.database-only.yml config --quiet
-   docker compose -f docker-compose.database-only.yml up -d mysql
-   docker compose -f docker-compose.database-only.yml ps
-   ```
-3. Install backend dependencies. Run Alembic for a new database or a separately approved schema upgrade.
-
-   ```bash
-   cd ../backend-python
-   uv sync
-   uv run alembic upgrade head
-   ```
 4. To create application accounts when needed, configure them in `../backend-python/.env` using the following prefixes. For each desired account, temporarily set `<PREFIX>_BOOTSTRAP_ENABLED=True`, choose `<PREFIX>_BOOTSTRAP_USERNAME`, a non-empty strong `<PREFIX>_BOOTSTRAP_PASSWORD`, and `<PREFIX>_BOOTSTRAP_NAME`. Keep `<PREFIX>_BOOTSTRAP_RESET_PASSWORD=False` for initial creation; leave unneeded accounts disabled.
 
    | Prefix         | Default username | `<PREFIX>_BOOTSTRAP_ROLE` |
@@ -182,7 +182,7 @@ For login HTTP 401, first check the bootstrap result and whether the API and mai
 
 ### Restart an existing MySQL database
 
-Run these commands from `platform-world/deployment/` in the Docker context that owns the existing database. For a stopped container that only needs to resume, use `docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml start mysql`. To apply a new container name, use an approved brief downtime window and follow the steps below. Stop if a command fails or a project or volume check differs from the expected result.
+Use the original Docker context from `platform-world/deployment/`. On failure, missing or empty storage or identity mismatch, stop and preserve state. Check the original registration and backups.
 
 1. Confirm MySQL belongs to project `aiis-ics-arch-database-only` and mounts `aiis-ics-arch-database-only_mysql_data` at `/var/lib/mysql`. Use the container ID from the first command in place of `MYSQL_CONTAINER_ID` in the second command. If the first command prints no ID, stop and verify the Docker context and Compose project name.
 
@@ -191,21 +191,15 @@ Run these commands from `platform-world/deployment/` in the Docker context that 
    docker inspect --format '{{json .Mounts}}' MYSQL_CONTAINER_ID
    ```
 
-2. Run plain `down` to retain the named volume. Check that the volume still exists before starting MySQL. The `-v` and `--volumes` options delete the named volume.
+2. Confirm the original volume exists. Have the DBA verify its UUID and integrity. After excluding other writers, start only the original stopped container. Schedule renaming, rebuilding or changing mounts separately with a write pause, backup and recovery plan.
 
    ```text
-   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml down
    docker volume inspect --format '{{.Name}}' aiis-ics-arch-database-only_mysql_data
-   ```
-
-3. Start MySQL and wait for `ps` to show `healthy`. Check that the container is named `aiis-ics-arch-database-only-mysql`, inspect the new container ID as in step 1, and read a known record through the application.
-
-   ```text
-   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml up -d mysql
+   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml start mysql
    docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml ps mysql
    ```
 
-An existing database reuses its schema and accounts. Run migrations for an approved schema upgrade and account initialization when accounts are needed.
+3. Confirm healthy status, UUID, mount and a known business record before reopening access.
 
 ## Source-development stack
 

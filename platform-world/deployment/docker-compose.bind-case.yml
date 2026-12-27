@@ -1,0 +1,6 @@
+# 仅适用于新策略登记的 bind。受控入口逐项核验最终展开的命令。
+services:
+  mysql:
+    command: ${PW_MYSQL_COMMAND:?Use the registered bind launcher}
+    labels:
+      pw.mysql.policy: bind-case-1

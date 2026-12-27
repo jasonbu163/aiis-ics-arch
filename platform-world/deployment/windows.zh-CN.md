@@ -1,5 +1,11 @@
 # Windows 用 Docker 部署 Python + TS 或 JS
 
+[新机器无代理安装指南 · Mac、Win11、Linux](install.zh-CN.md)
+
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](linux-dev.zh-CN.md)
+
+[Mac、Win11、Linux 国内源与官方源切换](sources.zh-CN.md)
+
 [English](windows.md) · [部署总览](README.zh-CN.md) · [可选模块与权限](../docs/python-typescript-operations.zh-CN.md#私有配置与准入)
 
 新项目选 **TS**。要沿用 JS，第一步只把 `$variant = 'ts'` 改成 `$variant = 'js'`。两者复用 Python 生产镜像、数据库初始化和运维命令。每个环境只选一次，切换前端不再建库。

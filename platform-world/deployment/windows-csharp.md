@@ -1,10 +1,14 @@
 # JS and C# on Windows x64
 
+[Storage, compatibility and recovery](storage.md)
+
 Keep the entire directory. The foreground application needs Windows 11 x64, a browser, approved external configuration and a prepared MySQL instance. No shared .NET, Node, Python, Docker or Nginx is required. Native testing requires separate approval. Cross-publishing alone cannot establish Windows operation.
 
 ## Build host
 
-Start a fresh PowerShell 7.4+ terminal at the root of a trusted Git checkout. Use Git, .NET SDK 10.0.403, Node 22, pnpm 11.11.0 and official NuGet and npm sources without personal build overrides. macOS cross-builds use the same command. Choose a new short alphanumeric identifier each time.
+Start a fresh PowerShell 7.4+ terminal at the root of a trusted Git checkout. Use Git, .NET SDK 10.0.403, Node 22, pnpm 11.11.0 with no personal build overrides. Default sources are Huawei Cloud NuGet and npmmirror. macOS cross-builds use the same command. Choose a new short alphanumeric identifier each time.
+
+Run `node sources.mjs check native` in platform-world/deployment on the build host. In PowerShell set `$env:PW_SOURCE="official"` for upstream or `$env:PW_SOURCE="cn"` for mirrors. This covers frontend, normal and win-x64 restores. The target needs no package downloads. See `platform-world/deployment/install.md` in the repository.
 
 ```powershell
 pwsh -NoProfile -File ./platform-world/backend-csharp/scripts/package-windows.ps1 -Build -RunId local01

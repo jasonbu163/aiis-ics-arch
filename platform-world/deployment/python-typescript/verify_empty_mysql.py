@@ -1,5 +1,6 @@
 """在全新隔离实例验证生产镜像的迁移和撤权。仅供已批准的 Mac 验证，默认只显示帮助。"""
 import argparse
+import hashlib
 import ipaddress
 import json
 import os
@@ -13,6 +14,7 @@ import time
 
 DEPLOY = Path(__file__).resolve().parents[1]
 ROOT = DEPLOY.parents[1]
+POLICY = json.loads((DEPLOY / "mysql-policy.json").read_text())
 SYSTEM = {"mysql", "information_schema", "performance_schema", "sys"}
 
 
@@ -29,12 +31,52 @@ def docker(*args, stdin=None, timeout=300):
     return result.stdout.strip()
 
 
+def application_probe(folder, network, image, uuid, seed=False):
+    """在登记的独占内网验证真实应用账号、登录和同一业务样本。"""
+    code = """
+import asyncio, httpx, json, os, sys
+from main import app
+from database import sync_engine
+password, uuid, seed = json.load(sys.stdin)
+with sync_engine.connect() as db:
+    assert db.exec_driver_sql('SELECT @@server_uuid').scalar() == uuid
+    assert db.exec_driver_sql('SELECT CURRENT_USER()').scalar().startswith('pwapp@')
+async def run():
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app),base_url='http://localhost/api/v1/') as c:
+        assert (await c.get('auth/me')).status_code == 401
+        token=(await c.post('auth/login',json={'username':'admin','password':password})).raise_for_status().json()['data']['accessToken']
+        c.headers['Authorization']='Bearer '+token
+        assert (await c.get('auth/me')).raise_for_status().json()['data']['role']=='admin'
+        sample={'taskNo':'PW009-COLD','remark':'synthetic','priority':4}
+        if seed:
+            (await c.post('plans/upsert',json=sample)).raise_for_status()
+        row=(await c.get('plans/by-taskno/'+sample['taskNo'])).raise_for_status().json()['data']
+        assert all(row[k]==v for k,v in sample.items()) and row['productionStatus']=='new'
+        assert row['createdAt'].endswith('+08:00')
+        os.write(1, ('\\nlogin and sample verified '+row['createdAt']+'\\n').encode())
+asyncio.run(run())
+"""
+    output = docker("run", "--rm", "-i", "--network", network,
+                    "--mount", f"type=bind,src={folder}/app.env,dst=/app/.env,readonly",
+                    image, "python", "-c", code,
+                    stdin=json.dumps([(folder / "initial-admin.txt").read_text().strip(), uuid, seed]))
+    result = next((line for line in output.splitlines() if line.startswith("login and sample verified ")), "")
+    require(result, "application login or sample mismatch")
+    print(result, flush=True)
+    return result
+
+
 def validate(args):
     os.umask(0o077)
-    project = "pw005-" + args.role + "-" + secrets.token_hex(5)
-    folder = ROOT / ".local" / "ARCH-PW-005" / args.role / project
+    sample = "archpw009-" + args.role + "-" + secrets.token_hex(5)
+    folder = ROOT / ".local" / "ARCH-PW-009" / args.role / sample
     folder.mkdir(parents=True, mode=0o700)
-    database = "pw" + secrets.token_hex(8)
+    dev = args.layout == "dev"
+    database = "pw" + (hashlib.sha256(sample.encode()).hexdigest()[:12] if dev else secrets.token_hex(8))
+    project = database + "db" if dev else sample
+    if args.subnet:
+        require(ipaddress.ip_network(args.subnet).is_private and
+                re.fullmatch(r"10\.246\.9[45]\.0/24", args.subnet), "expected dedicated rehearsal subnet")
     name = project + "-mysql"
     runner = project + "-migration"
     network = project + "_default"
@@ -44,7 +86,7 @@ def validate(args):
     require(docker("context", "inspect", "desktop-linux", "--format", "{{.Endpoints.docker.Host}}")
             .startswith("unix://"), "local desktop context required")
     require(re.fullmatch(r"sha256:[0-9a-f]{64}", args.image), "pass the reviewed image ID")
-    mysql = docker("image", "inspect", "mysql:8.4.6", "--format", "{{.Id}}")
+    mysql = docker("image", "inspect", "mysql:" + args.version, "--format", "{{.Id}}")
     require(docker("image", "inspect", args.image, "--format", "{{.Id}}") == args.image,
             "unexpected application image")
     for kind, identifiers in [("network", [network]), ("volume", [data, evidence]),
@@ -54,11 +96,12 @@ def validate(args):
                                    capture_output=True, text=True)
             require(check.returncode and re.search("not found|no such", check.stderr, re.I), "resource collision")
     (folder / "db.env").write_text(
-        f"MYSQL_DATABASE={database}\nMYSQL_ROOT_PASSWORD={secrets.token_hex(32)}\n"
+        f"COMPOSE_PROJECT_NAME={project}\nMYSQL_DATABASE={database}\nMYSQL_ROOT_PASSWORD={secrets.token_hex(32)}\n"
         "MYSQL_PORT=3306\nMYSQL_HOST_PORT=3306\nMYSQL_USER=unused\nMYSQL_PASSWORD=unused\n"
     )
     (folder / "override.yml").write_text("""services:
   mysql:
+    image: mysql:VERSION
     ports: !reset []
     environment:
       MYSQL_ROOT_HOST: localhost
@@ -68,26 +111,44 @@ def validate(args):
 networks:
   default:
     internal: true
-""")
+""".replace("VERSION", args.version))
     compose = ["compose", "-p", project, "--env-file", str(folder / "db.env"),
                "-f", str(DEPLOY / "docker-compose.database-only.yml"),
                "-f", str(DEPLOY / "docker-compose.database-only.prod.yml"),
                "-f", str(folder / "override.yml")]
+    if args.layout == "dev":
+        require(args.version == POLICY["managed"], "Dev uses the managed version")
+        compose = compose[:5] + ["-f", str(DEPLOY / "docker-compose.dev.yml")]
+    if args.subnet:
+        overlay = folder / "ipam.yml"
+        overlay.write_text(json.dumps({"networks": {"default": {"ipam": {"config": [{"subnet": args.subnet}]}},
+                                                   **({"web": {"ipam": {"config": [{"subnet": "10.246.103.0/24"}]}}} if dev else {})}}))
+        compose.extend(["-f", str(overlay)])
     config = json.loads(docker(*compose, "config", "--format", "json"))
     service = config["services"]["mysql"]
     variables = service.pop("environment")
     require(set(config["services"]) == {"mysql"} and service["container_name"] == name
-            and service["image"] == "mysql:8.4.6" and not service.get("ports") and not service.get("extra_hosts")
+            and service["image"] == "mysql:" + args.version and not service.get("ports") and not service.get("extra_hosts")
             and set(service["networks"]) == {"default"} and config["networks"]["default"]["internal"]
-            and len(service["volumes"]) == 1 and service["volumes"][0]["source"] == "mysql_data"
+            and len(service["volumes"]) == (2 if args.layout == "dev" else 1) and service["volumes"][0]["source"] == "mysql_data"
             and config["volumes"]["mysql_data"]["name"] == data
             and variables["MYSQL_DATABASE"] == database and variables["MYSQL_ROOT_HOST"] == "localhost"
             and not variables.get("MYSQL_USER") and not variables.get("MYSQL_PASSWORD")
             and variables["MYSQL_ROOT_PASSWORD"] in (folder / "db.env").read_text(), "unsafe compose output")
     (folder / "resources.json").write_text(json.dumps(
-        dict(config=config, runner=runner, lock=runner + "-lock", mysql=mysql, image=args.image, evidence=evidence, scenario=args.scenario),
+        dict(config=config, sample=sample, layout=args.layout, runner=runner, lock=runner + "-lock", mysql=mysql, image=args.image, evidence=evidence, scenario=args.scenario),
         indent=2))
+    if args.layout == "dev":
+        subprocess.run(["node", "--input-type=module", "-e", """
+import {certificates} from './windows/csharp.mjs'
+certificates(JSON.parse(process.argv[1]))
+""", json.dumps(dict(site=str(folder), project=project, tls=database+"-tls", mysql=mysql,
+                    maintenance=args.image))], cwd=DEPLOY, check=True)
     docker(*compose, "up", "--pull", "never", "-d", "--wait", "mysql")
+    registration = folder / "resources.json"
+    registration.write_text(json.dumps({**json.loads(registration.read_text()),
+        "container": docker("inspect", "-f", "{{.Id}}", name),
+        "network": docker("network", "inspect", "-f", "{{.Id}}", network)}, indent=2))
 
     def sql(query):
         return docker("exec", "-i", name, "sh", "-c",
@@ -103,12 +164,13 @@ def verify(args, sql, folder, database, name, network, mysql, data, runner, evid
     node = json.loads(docker("inspect", name))[0]
     net = json.loads(docker("network", "inspect", network))[0]
     require(node["Image"] == mysql and not node["HostConfig"]["PortBindings"]
-            and [v["Name"] for v in node["Mounts"]] == [data]
+            and {v["Name"] for v in node["Mounts"]} ==
+            ({data, database + "-tls"} if args.layout == "dev" else {data})
             and net["Internal"] and set(net["Containers"]) == {node["Id"]}, "isolation mismatch")
     subnet = ipaddress.ip_network(net["IPAM"]["Config"][0]["Subnet"]).with_netmask
     account = f"'migrator'@'{subnet}'"
     uuid = sql("SELECT @@server_uuid")
-    require(re.fullmatch("[a-f0-9-]{36}", uuid) and sql("SELECT @@version") == "8.4.6", "identity")
+    require(re.fullmatch("[a-f0-9-]{36}", uuid) and sql("SELECT @@version") == args.version, "identity")
     (folder / "identity").write_text(f"{database} {uuid} {subnet}\n")
     if args.scenario == "extra":
         sql("CREATE DATABASE pwextra")
@@ -173,7 +235,7 @@ with sync_engine.connect() as c:
                 raise TimeoutError
         docker("run", "-d", "--name", runner, "--network", network, "--env-file", str(path),
                "-v", evidence + ":/evidence", args.image, "python", "main.py", "--maintenance", "schema")
-        for _ in range(180):
+        for _ in range(900):
             if docker("inspect", "-f", "{{.State.Running}}", runner) != "true":
                 break
             if args.scenario == "interrupt" and '"status": "completed"' in docker("logs", runner):
@@ -229,9 +291,49 @@ raise SystemExit(1)
     if args.scenario == "success":
         require(exit_code == "0" and len(versions) == 40 and
                 sql(f"SELECT version_num FROM {database}.alembic_version") == "e4122104c101", "head")
+        source = str(ipaddress.ip_network(subnet)) if args.layout == "dev" else subnet
+        user = f"'pwapp'@'{source}'"
+        password = secrets.token_hex(24)
+        sql(f"CREATE USER {user} IDENTIFIED BY '{password}'; "
+            f"GRANT SELECT,INSERT,UPDATE,DELETE ON {database}.* TO {user}")
+        env.update(MYSQL_USER="pwapp", MYSQL_PASSWORD=password, ADMIN_BOOTSTRAP_ENABLED="True",
+                   ADMIN_BOOTSTRAP_PASSWORD="Aa1!" + secrets.token_hex(8))
+        app = folder / "app.env"
+        app.write_text("".join(f"{key}={value}\n" for key, value in env.items()))
+        result = docker("run", "--rm", "--network", network, "--env-file", str(app), args.image,
+                        "python", "main.py", "--maintenance", "bootstrap-users")
+        require("status=created username=admin" in result, "admin bootstrap")
+        (folder / "initial-admin.txt").write_text(env["ADMIN_BOOTSTRAP_PASSWORD"])
+        env.update(ADMIN_BOOTSTRAP_ENABLED="False", ADMIN_BOOTSTRAP_PASSWORD="", API_PERMISSION_MODE="actions")
+        app.write_text("".join(f"{key}={value}\n" for key, value in env.items()
+                               if not key.startswith(("PW_", "ENERGY_CURVE_MULTI_METER_EVIDENCE_FILE"))))
+        if args.layout == "dev":
+            (folder / "identity.txt").write_text(f"{database} {uuid} {source} {args.image}\n")
+            (folder / "migration.jsonl").write_bytes((folder / "steps.jsonl").read_bytes())
+            subprocess.run(["node", "--input-type=module", "-e", """
+import {runtime} from './windows/csharp.mjs'
+import {docker,read,vacant} from './windows/common.mjs'
+import {parseEnv} from 'node:util'
+const [id,uuid,source,site,image]=process.argv.slice(1)
+const project=id+'db',volume=project+'_cs_private'
+const doc=runtime({id,uuid,source,mode:'Daily'},parseEnv(read(site+'/app.env')).MYSQL_PASSWORD,{})
+vacant('volume',volume)
+docker(['volume','create','--label','com.docker.compose.project='+project,'--label','com.docker.compose.volume=cs_private',volume])
+docker(['run','--rm','-i','--network','none','-v',volume+':/private',image,'sh','-ec',
+ 'umask 077; IFS= read -r config; printf %s "$config" > /private/runtime.json; cat > /private/ca.pem; chmod 400 /private/*; chmod 700 /private'],
+ {input:JSON.stringify(doc)+'\\n'+read(site+'/ca.pem')})
+""", database, uuid, source, str(folder), args.image], cwd=DEPLOY, check=True)
+            (folder / "ready").write_text(uuid)
+            (folder / "pair").write_text("python-ts")
+        print("admin created")
+        if args.version == POLICY["managed"]:
+            application_probe(folder, network, args.image, uuid, seed=True)
     elif args.scenario == "interrupt":
         require(exit_code != "0" and 0 < len(versions) < 40, "interruption")
     else:
+        if args.scenario == "minimum":
+            require(json.loads(versions[-1])["reason"] == "full_chain_requires_mysql_8_0_29_trigger_if_not_exists",
+                    "unexpected refusal")
         if args.scenario == "busy":
             require(json.loads(versions[-1])["reason"] == "busy", "wrong rejection")
         require(exit_code == "2" and not sql(f"USE {database}; SHOW TABLES"), "expected zero DDL")
@@ -239,9 +341,14 @@ raise SystemExit(1)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--subnet", help="registered private rehearsal IPv4 /24")
+    parser.add_argument("--layout", choices=("dev", "database-only"), default="database-only")
+    parser.add_argument("--version", default=POLICY["managed"], choices=(
+        POLICY["managed"], POLICY["externalBaseline"], POLICY["fullChainMinimum"],
+        POLICY["runtimeMinimum"], "8.0.28", "8.0.16"))
     parser.add_argument("--image", required=True, help="reviewed local sha256 image ID")
     parser.add_argument("--role", choices=("dev", "qa"), required=True)
-    parser.add_argument("--scenario", choices=("success", "interrupt", "wrong", "denied", "missing", "extra", "busy"),
+    parser.add_argument("--scenario", choices=("success", "minimum", "interrupt", "wrong", "denied", "missing", "extra", "busy"),
                         required=True)
     if len(sys.argv) == 1:
         parser.print_help()

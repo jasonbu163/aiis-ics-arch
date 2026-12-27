@@ -168,6 +168,33 @@ def parse_profile(document):
 
 @lru_cache(maxsize=1)
 def get_profile():
+    return _load_profile()
+
+
+def display_profile(schema):
+    profile = _load_profile(display_schema=schema)
+    if "target" in profile and profile["target"]["schema"] != schema:
+        reject("not_ready", 503)
+    return profile
+
+
+def _bound_profile(document, *, inline=False):
+    target = document["target"]
+    if not isinstance(target, dict) or set(target) not in (
+        {"serverUuid", "schema"}, {"serverUuid", "schema", "schemaRevision"},
+        {"serverUuid", "schema", "schemaRevision", "alias"},
+    ):
+        raise ValueError("invalid target")
+    if "alias" in target and not valid_identifier(target["alias"], 128):
+        raise ValueError("invalid alias")
+    if "schemaRevision" in target and not re.fullmatch("[0-9a-f]{12}", target["schemaRevision"]):
+        raise ValueError("invalid revision")
+    if inline:
+        target.pop("alias", None)
+    return require_energy_target(parse_profile(document))
+
+
+def _load_profile(*, display_schema=None):
     try:
         settings = ObservationSettings()
         def unique_pairs(pairs):
@@ -180,11 +207,15 @@ def get_profile():
         if not settings.OBSERVATION_ENABLED:
             raise ValueError("disabled or missing profile")
         if not settings.OBSERVATION_PROFILE_FILE:
-            target = json.loads(settings.PW_TARGET_JSON, object_pairs_hook=unique_pairs)
             scopes = json.loads(settings.OBSERVATION_SCOPES_JSON, object_pairs_hook=unique_pairs)
-            if not isinstance(scopes, dict) or "target" in scopes or not isinstance(target, dict):
+            if not isinstance(scopes, dict) or "target" in scopes:
                 raise ValueError("invalid observation configuration")
-            return parse_profile({**scopes, "target": {k: v for k, v in target.items() if k != "alias"}})
+            if display_schema is not None and not settings.PW_TARGET_JSON:
+                profile = parse_profile({**scopes, "target": {}})
+                del profile["target"]
+                return {**profile, "display_schema": display_schema}
+            target = json.loads(settings.PW_TARGET_JSON, object_pairs_hook=unique_pairs)
+            return _bound_profile({**scopes, "target": target}, inline=True)
         requested = Path(settings.OBSERVATION_PROFILE_FILE)
         path = requested.resolve(strict=True)
         backend = Path(__file__).resolve().parents[2]
@@ -200,14 +231,14 @@ def get_profile():
                 raise ValueError("private read-only mount required")
         elif path.is_relative_to(root):
             raise ValueError("external private file required")
-        return parse_profile(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs))
-    except (RuntimeError, OSError, ValueError, TypeError, UnicodeError, AttributeError):
+        return _bound_profile(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs))
+    except (KeyError, RuntimeError, OSError, ValueError, TypeError, UnicodeError, AttributeError):
         raise ObservationError(503, "not_ready") from None
 
 
 def require_energy_target(profile):
     """日常能耗操作只绑定目标库身份，不绑定全库迁移版本。"""
-    target = profile["target"]
+    target = profile.get("target")
     try:
         if (not isinstance(target, dict) or not {"serverUuid", "schema"}.issubset(target)
                 or not isinstance(target["serverUuid"], str)

@@ -1,4 +1,5 @@
 // 仅全新实例允许进入迁移。沿用 init-db 与 verify_empty_mysql 的独占检查和迁移合同。
+import { image as mysqlImage, policy } from '../storage.mjs'
 import { certificates } from './csharp.mjs'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'
@@ -18,7 +19,7 @@ export function identity(s) {
   return node.State.Running
 }
 export function checkServer(uuid,row) {
-  check(row===[uuid,'8.4.6',28800,1].join('\t'),'UUID, version, clock or trigger policy mismatch')
+  check(row===[uuid,policy.managed,28800,1].join('\t'),'UUID, version, clock or trigger policy mismatch')
 }
 export function checkSchemas(id,schemas) {
   check(schemas.split('\n').sort().join()===['mysql','sys','performance_schema','information_schema',id].sort().join(),'Unexpected database')
@@ -51,7 +52,7 @@ export function provision(s,site,record) {
   if (s.tls) compose.push('-f',join(import.meta.dirname,'database-tls.yml'))
   const cfg=JSON.parse(docker([...compose,'config','--format','json']))
   const db=cfg.services.mysql
-  check(Object.keys(cfg.services).join()==='mysql' && db.container_name===name && db.image==='mysql:8.4.6' &&
+  check(Object.keys(cfg.services).join()==='mysql' && db.container_name===name && db.image===mysqlImage &&
     !db.ports?.length && !db.extra_hosts && cfg.networks.default.internal && cfg.networks.default.name===network &&
     cfg.volumes.mysql_data.name===volume && db.volumes.length===(s.tls?2:1) && db.volumes.some(v=>v.source==='mysql_data' && v.target==='/var/lib/mysql') &&
     db.environment.MYSQL_ROOT_HOST==='localhost' && !db.environment.MYSQL_USER && !db.environment.MYSQL_PASSWORD &&

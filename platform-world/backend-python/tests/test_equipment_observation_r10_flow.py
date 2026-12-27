@@ -92,7 +92,7 @@ def app_and_db(monkeypatch):
     async def business_now(db): return datetime(2026,11,17,12,30,0,123456)
     for module in (reads, registered_ingest, write_sources, routes, energy_registered_ingest, energy_write_sources, energy_meters):
         monkeypatch.setattr(module, 'current_clock', business_now)
-    for module in (energy_meters, routes, async_metric_definitions, energy_registered_ingest):
+    for module in (energy_meters, routes, async_metric_definitions, energy_registered_ingest, registered_ingest):
         monkeypatch.setattr(module, 'verify_energy_target', now)
     monkeypatch.setattr(routes, 'get_profile', lambda: profile)
     app = FastAPI()
@@ -115,7 +115,6 @@ async def test_registered_observation_ignores_revision_and_keeps_business_contra
     app, session, profile, _ = app_and_db
     profile['target']['schemaRevision'] = 'a1c307f8d2e4'
     now = datetime(2026, 11, 17, 12, 0)
-    profile['target']['serverUuid'] = 'ignored-by-observation'
     for source, enabled, deleted_at in (('Fixture', True, None), ('Disabled', False, None),
                                          ('Deleted', False, now)):
         session.add(WriteSource(source_key=source, storage_identity=write_sources.storage_identity(source),

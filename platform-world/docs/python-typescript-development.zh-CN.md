@@ -1,22 +1,20 @@
 # Python + TS 本地开发与日常操作
 
+[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/install.zh-CN.md)
+
 [English](python-typescript-development.md) · [Docker 开发](../deployment/python-typescript/README.zh-CN.md#docker-开发) · [运维排障](python-typescript-operations.zh-CN.md)
 
 每个命令块均从仓库根目录开始。使用 uv 和后端锁文件、Node 22.19.0、pnpm 11.11.0。TS 通过 Python 访问数据，只有后端需要数据库凭据。
 
 ## 已有开发库的日常启动
 
-1. 确认 3307 对应的实例。使用仓库自带的 MySQL 服务时，先看下方状态。已健康就直接复用。预期容器已停止时，获准后可用 `docker compose -f platform-world/deployment/docker-compose.database-only.yml start mysql` 启动并复查。找不到容器时先核对项目名和卷。
-
-```sh
-docker compose -f platform-world/deployment/docker-compose.database-only.yml ps -a mysql
-```
+1. 新绑定目录用 `node platform-world/deployment/database-only.mjs status` 核对，获准后用 up。旧命名卷按[原项目重启步骤](../deployment/README.zh-CN.md)核对。已有健康库直接复用。
 
 2. 终端 A 启动后端。已有目标服务监听 8000 时跳过。访问 `http://127.0.0.1:8000/health`，预期 HTTP 200。
 
 ```sh
 cd platform-world/backend-python
-uv run run.py
+uv run --no-sync run.py
 ```
 
 3. 终端 B 启动 Vite。端口冲突时命令直接报错，避免自动换端口后登录状态变化。
@@ -37,8 +35,7 @@ pnpm dev --host 127.0.0.1 --strictPort
 ```sh
 test -f platform-world/backend-python/.env || cp platform-world/backend-python/.env.example platform-world/backend-python/.env
 test -f platform-world/frontend-typescript/.env || cp platform-world/frontend-typescript/.env.example platform-world/frontend-typescript/.env
-(cd platform-world/backend-python && uv sync --frozen)
-pnpm --dir platform-world/frontend-typescript install --frozen-lockfile
+node platform-world/deployment/sources.mjs install python-ts
 ```
 
 - [Python 示例](../backend-python/.env.example)对应 `backend-python/.env`。设置 `MYSQL_HOST=127.0.0.1`、`MYSQL_PORT=3307`、库名、非 root 账号、密码和私有 `JWT_SECRET_KEY`。替换占位值，初始化开关保持关闭。
@@ -47,21 +44,7 @@ pnpm --dir platform-world/frontend-typescript install --frozen-lockfile
 
 ## 仅首次创建空库
 
-确认授权、可用端口、项目 `aiis-ics-arch-database-only` 及专属卷。[开发模板](../deployment/docker-compose.database-only.yml)默认发布 3307，未限制绑定地址，请限制到开发客户端。自定义端口时，在 Compose 终端设置 `MYSQL_HOST_PORT`，后端文件的 `MYSQL_PORT` 填相同值。数据库健康后再执行结构初始化。
-
-```sh
-cd platform-world/deployment
-docker compose -f docker-compose.database-only.yml config --quiet
-docker compose -f docker-compose.database-only.yml up -d --wait mysql
-docker compose -f docker-compose.database-only.yml ps mysql
-```
-
-核实目标为空库后，执行获准的结构初始化。遇错停止，保留卷排查。
-
-```sh
-cd platform-world/backend-python
-uv run python main.py --maintenance schema
-```
+按[存储与恢复](../deployment/storage.zh-CN.md)核对授权、路径及端口。从部署目录执行 `node database-only.mjs create 3307`。该命令不建业务表。由 DBA 另行批准和配置应用及迁移账号，核对 UUID、schema、来源、停写窗口和触发器权限后执行获批的 Python 完整链。
 
 ### 首个网页登录账号
 
@@ -69,7 +52,7 @@ uv run python main.py --maintenance schema
 
 ```sh
 cd platform-world/backend-python
-uv run python main.py --maintenance bootstrap-users
+uv run --no-sync python main.py --maintenance bootstrap-users
 ```
 
 确认 `created` 或预期的 `exists`。无论成功与否，完成后立即关闭初始化并清空初始化密码。MySQL 账号与 Web 登录账号分开管理。回到日常启动步骤。

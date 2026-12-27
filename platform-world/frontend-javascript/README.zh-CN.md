@@ -1,5 +1,9 @@
 # AIIS ICS Architecture 前端（JavaScript）
 
+[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/install.zh-CN.md)
+
+[Mac、Win11、Linux 国内源与官方源切换](../deployment/sources.zh-CN.md)
+
 [Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
 
 应用使用 Ant Design Vue 4.2.6，沿用 PW 主题和共享控件。

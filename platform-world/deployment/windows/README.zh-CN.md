@@ -1,5 +1,7 @@
 # Windows 单机安装与运维
 
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../linux-dev.zh-CN.md)
+
 **[Win11 已安装 MySQL · 使用现有 pw_ics 空库初始化及部署](external.zh-CN.md)**
 
 [Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。

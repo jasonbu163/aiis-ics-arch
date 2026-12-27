@@ -1,8 +1,16 @@
 # 初始化与本地验证
 
+[存储、兼容性与恢复](storage.zh-CN.md)
+
+[新机器无代理安装指南 · Mac、Win11、Linux](install.zh-CN.md)
+
+[生产页面和 API 权限配置、键清单与回滚](permissions.zh-CN.md)
+
+[Mac、Win11、Linux 国内源与官方源切换](sources.zh-CN.md)
+
 生产部署（外置 MySQL，任选一套，默认读写） · [Win11](windows/external.zh-CN.md) · [Linux](linux-prod.zh-CN.md)
 
-**[Linux 全套 Docker dev · Python + TS](linux-dev.zh-CN.md)**
+**[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](linux-dev.zh-CN.md)**
 
 [Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](windows/shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
 
@@ -16,13 +24,14 @@ English version: [English](README.md)
 
 [Python + TS](#python-与-typescript) · [TS 独立交付](standalone/python-typescript/README.zh-CN.md) · [通用现场要求](#独立现场交付)
 
-Python 后端可配 [TypeScript 前端](#python-与-typescript) 或原有 JavaScript 前端。两种开发组合的数据库入口不同。
+Python-TS 和 C#-JS 的 Docker Dev 共用内置库。源码和生产环境分别使用独立数据库。旧 Python-JS 保留兼容入口。
 
 | 入口 | 运行环境文件 | 运行内容 |
 | --- | --- | --- |
-| `python-typescript/docker-compose.dev.yml` | `../backend-python/.env`、`../frontend-typescript/.env.docker.dev` | Python 与 TS 热更新，共用宿主机开发库。 |
+| `dev.mjs` + `docker-compose.dev.yml` | `.env.dev` / `.env.docker.dev` | [Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](linux-dev.zh-CN.md) |
 | `python-typescript/docker-compose.prod.yml` | [`PW_ENV_FILE`](python-typescript/.env.prod.example) | Python 与 Nginx 挂载预构建的 TS dist。首次迁移必须按下方专属 database-only 网络与收权流程操作。 |
 | `python-javascript/docker-compose.dev.yml` | `../backend-python/.env.docker.dev`、`../frontend-javascript/.env.docker.dev` | 支持源码热更新的 Python 后端和 JavaScript 前端，以及 MySQL。 |
+| `database-only.mjs` | `runtime/platform-world/database-only/db.env` | 新独立库，默认本机 3307。 |
 | `docker-compose.database-only.yml` | `../backend-python/.env` | 仅运行 MySQL，使用独立卷 `aiis-ics-arch-database-only_mysql_data`。 |
 | `docker-compose.database-only.yml` + [private](docker-compose.database-only.private.yml) | `db.env` | 新项目专用内网，无数据库发布端口。[旧端口映射](docker-compose.database-only.prod.yml)不适用于首次初始化。 |
 | `python-javascript/docker-compose.prod.yml` | [`PW_ENV_FILE`](python-javascript/.env.prod.example) | Python 与 Nginx 挂载预构建的 JS dist。首次初始化同 TS。 |
@@ -50,7 +59,7 @@ Docker 构建、启停与数据库写入须单独批准运行范围。
 
 ### Docker 开发
 
-[Python + TS 热更新](python-typescript/README.zh-CN.md#docker-开发)只启动应用，复用宿主机发布的开发库。默认与宿主机开发占用相同的 5191、8000。不要照搬下方 JS 全栈的独立 MySQL 和停库步骤。
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](linux-dev.zh-CN.md) · `node dev.mjs create python-ts` → `node dev.mjs switch csharp-js`
 
 ### 生产和独立现场
 
@@ -73,8 +82,8 @@ Python + TS 的 Docker 开发、生产和独立包已做过本机隔离启动验
 | 入口 | 服务键 | 默认项目的容器名 |
 | --- | --- | --- |
 | database-only | `mysql` | `aiis-ics-arch-database-only-mysql` |
-| dev | `backend` | `aiis-ics-arch-dev-backend-python` |
-| dev | `frontend` | `aiis-ics-arch-dev-frontend-javascript` |
+| Python-JS (legacy) | `backend` | `aiis-ics-arch-dev-backend-python` |
+| Python-JS (legacy) | `frontend` | `aiis-ics-arch-dev-frontend-javascript` |
 | prod | `backend` | `<id>app-backend-python` |
 | prod | `frontend` | `<id>app-frontend-javascript` |
 
@@ -120,24 +129,13 @@ pnpm build
 
 ## 宿主机源码开发与 database-only
 
+新建独立库按[存储、兼容性与恢复](storage.zh-CN.md)操作。以下仅适用于旧命名卷。
+
 MySQL 使用 `docker-compose.database-only.yml`、后端和前端分别在宿主机通过 `uv` 与 `pnpm` 运行时，使用本节。从 `platform-world/deployment/` 开始，仅对获批开发数据库执行启停和写入命令；任何步骤失败都先处理再继续。
 
 1. 缺少文件时，将 `../backend-python/.env.example` 复制为 `../backend-python/.env`，将 `../frontend-javascript/.env.example` 复制为 `../frontend-javascript/.env`；保留已有文件。在 `../backend-python/.env` 配置库名、非 root MySQL 用户及密码、root 密码和 JWT secret。宿主机使用 `MYSQL_HOST=127.0.0.1`、`MYSQL_PORT=3307`（或实际发布端口）。先停止端口冲突的完整 dev 栈；它的数据库卷和用户与 database-only 独立。
-2. 启动 MySQL，等待 `ps` 显示 healthy。目标 database-only 服务已健康时可跳过启动。
-
-   ```bash
-   docker compose -f docker-compose.database-only.yml config --quiet
-   docker compose -f docker-compose.database-only.yml up -d mysql
-   docker compose -f docker-compose.database-only.yml ps
-   ```
-
-3. 安装后端依赖。首次建库或单独获批的结构升级执行 Alembic。
-
-   ```bash
-   cd ../backend-python
-   uv sync
-   uv run alembic upgrade head
-   ```
+2. 先按[已有 MySQL 的停启](#已有-mysql-的停启)核对项目、容器、原卷及挂载，缺失或身份不符立即停止。已健康就复用，已停仅用 start。不要使用 create 或 up 补建。
+3. 在 `../backend-python` 执行 `uv sync --frozen`。仅恢复日常运行无需迁移。完整空库初始化只通过[受控维护入口](storage.zh-CN.md#兼容性与失败处理)，先核对授权、UUID、schema 和版本。直接调用 Alembic 不经过该检查。已有库另批升级时，若包含 da6c32f8a701，DBA 必须在任何 DDL 前核对 MySQL 8.x 且至少 8.0.29，否则停止。
 
 4. 需要创建应用登录账号时，按下表前缀在 `../backend-python/.env` 配置。对需要的账号临时设置 `<PREFIX>_BOOTSTRAP_ENABLED=True`，指定 `<PREFIX>_BOOTSTRAP_USERNAME`、非空强密码 `<PREFIX>_BOOTSTRAP_PASSWORD` 和 `<PREFIX>_BOOTSTRAP_NAME`。首次创建保持 `<PREFIX>_BOOTSTRAP_RESET_PASSWORD=False`，不需要的账号保持关闭。
 
@@ -183,7 +181,7 @@ MySQL 使用 `docker-compose.database-only.yml`、后端和前端分别在宿主
 
 ### 已有 MySQL 的停启
 
-在现有数据库所属的 Docker context 中，从 `platform-world/deployment/` 执行。容器已停止且只需恢复运行时，使用 `docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml start mysql`。需要采用新容器名时，在获批的短暂停机窗口按下列步骤操作。若命令失败，或项目、卷的核对结果与预期不符，先停止操作。
+在原 Docker context 的 `platform-world/deployment/` 执行。任何命令失败、原卷缺失、内容为空或身份不符均须停止，保留现状并核对原始登记和备份。
 
 1. 确认 MySQL 属于项目 `aiis-ics-arch-database-only`，并将 `aiis-ics-arch-database-only_mysql_data` 挂载到 `/var/lib/mysql`。将第一条命令显示的容器 ID 填入第二条命令的 `MYSQL_CONTAINER_ID`。若第一条命令未输出 ID，先停止操作，核对 Docker context 和 Compose 项目名。
 
@@ -192,21 +190,15 @@ MySQL 使用 `docker-compose.database-only.yml`、后端和前端分别在宿主
    docker inspect --format '{{json .Mounts}}' MYSQL_CONTAINER_ID
    ```
 
-2. 执行普通 `down` 保留命名卷。重新启动 MySQL 前确认原卷仍存在。`-v` 和 `--volumes` 会删除命名卷。
+2. 只读确认原卷存在，数据库管理员核对原 UUID 和数据完整性。确认无共享写入者后，仅启动已停止的原容器。需要更名、重建或更换挂载时单独安排停写、备份和恢复方案，不在日常启动中执行。
 
    ```text
-   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml down
    docker volume inspect --format '{{.Name}}' aiis-ics-arch-database-only_mysql_data
-   ```
-
-3. 启动 MySQL，等待 `ps` 显示 `healthy`。检查容器名是否为 `aiis-ics-arch-database-only-mysql`，按第 1 步检查新容器 ID 对应的挂载，并通过应用读取一条已知记录。
-
-   ```text
-   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml up -d mysql
+   docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml start mysql
    docker compose -p aiis-ics-arch-database-only -f docker-compose.database-only.yml ps mysql
    ```
 
-已有数据库复用原有结构和账号。获批的结构升级按需执行迁移，需要新增账号时执行账号初始化。
+3. 确认 healthy，复核 UUID、挂载和已知业务记录后再开放访问。
 
 ## 源码开发栈
 

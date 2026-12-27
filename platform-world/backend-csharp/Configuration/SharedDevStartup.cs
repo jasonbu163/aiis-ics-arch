@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration.Json;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 namespace AIIS.Backend.Configuration;
 
 internal static class SharedDevStartup
@@ -28,7 +29,7 @@ internal static class SharedDevStartup
         try
         {
             string[] keys = ["ConnectionString", "Database", "Account", "ServerUuid", "SigningKeyBase64",
-                "BindingKeyBase64", "AllowLogoutInsert", "Isolation"];
+                "BindingKeyBase64", "AllowLogoutInsert", "Isolation", "SslCaPath"];
             var section = config.GetSection("SharedDev");
             if (section.Value != null || section.GetChildren().Any(c =>
                     !keys.Contains(c.Key, StringComparer.OrdinalIgnoreCase) || c.GetChildren().Any()))
@@ -48,6 +49,14 @@ internal static class SharedDevStartup
                 !string.IsNullOrEmpty(config["UserDatabase:ConnectionString"]) ||
                 !string.IsNullOrEmpty(config["UserDatabase:InstanceId"])) throw new ArgumentException();
             var isolation = Read("Isolation", "None");
+            string? localCa = null;
+            if (section.GetChildren().Any(c => c.Key.Equals("SslCaPath", StringComparison.OrdinalIgnoreCase)))
+            {
+                if (isolation != "LocalBusinessDevelopment") throw new ArgumentException();
+                localCa = Read("SslCaPath");
+                var repository = Path.GetFullPath("../..", builder.Environment.ContentRootPath);
+                ValidateCa(localCa, repository);
+            }
             var apiUrl = isolation switch
             {
                 "LocalBusinessDevelopment" => "http://127.0.0.1:18108",
@@ -75,7 +84,7 @@ internal static class SharedDevStartup
                 insert = daily;
             }
             var target = new SharedDatabase(Read("ConnectionString"), Read("Database"), Read("Account"),
-                Guid.ParseExact(Read("ServerUuid"), "D"), isolation, insert, binding);
+                Guid.ParseExact(Read("ServerUuid"), "D"), isolation, insert, binding, localCa: localCa);
             var mode = config["Auth:PermissionMode"];
             if (mode is not ("actions" or "legacy")) throw new ArgumentException();
             var services = builder.Services;
@@ -90,6 +99,17 @@ internal static class SharedDevStartup
         {
             throw new ConfigurationFailure("shared_configuration_invalid", "SharedDev", "Configuration");
         }
+    }
+
+    internal static void ValidateCa(string path, string repository)
+    {
+        if (!Path.IsPathFullyQualified(path) || Path.GetFullPath(path) != path ||
+            path.StartsWith(repository + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException();
+        var pem = System.Text.Encoding.ASCII.GetString(LocalPrivateFile.Read(path));
+        using var certificate = X509Certificate2.CreateFromPem(pem);
+        if (!certificate.Extensions.OfType<X509BasicConstraintsExtension>().Any(e => e.CertificateAuthority))
+            throw new ArgumentException();
     }
 
     internal static void AddServices(IServiceCollection services, SharedDatabase target, byte[] signing)

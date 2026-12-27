@@ -1,4 +1,5 @@
 """v2 私有目标配置；旧来源 JSON 解析仅供历史材料校验。"""
+from dataclasses import dataclass
 from functools import lru_cache
 import json
 import os
@@ -41,18 +42,27 @@ def _db_numbers(values):
     return frozenset(values)
 
 
+@dataclass(frozen=True)
+class DisplaySchema:
+    schema: str
+
+
+def validate_identity(target):
+    identifier(target['schema'])
+    if not isinstance(target['serverUuid'], str) or str(UUID(target['serverUuid'])) != target['serverUuid']:
+        raise ValueError('invalid UUID')
+    return target
+
+
 def validate_target(target, revision=None):
     if not isinstance(target, dict) or set(target) != {'alias', 'serverUuid', 'schema', 'schemaRevision'}:
         raise ValueError('invalid target')
     identifier(target['alias'])
-    identifier(target['schema'])
     supplied_revision = target['schemaRevision']
     if (not isinstance(supplied_revision, str) or not re.fullmatch(r'[0-9a-f]{12}', supplied_revision)
-            or (revision is not None and supplied_revision != revision)
-            or not isinstance(target['serverUuid'], str)
-            or str(UUID(target['serverUuid'])) != target['serverUuid']):
-        raise ValueError('invalid target revision or UUID')
-    return target
+            or (revision is not None and supplied_revision != revision)):
+        raise ValueError('invalid target revision')
+    return validate_identity(target)
 
 
 def parse_profile(document):
@@ -104,10 +114,12 @@ def parse_profile(document):
     return {'target': target, 'instances': instances, 'sources': sources, 'readScope': read_scope}
 
 
-def load_profile(settings):
+def load_profile(settings, *, runtime=False):
     try:
         if not settings.PLC_FACTS_V2_PROFILE_FILE:
             target = json.loads(settings.PW_TARGET_JSON, object_pairs_hook=_unique_pairs)
+            if runtime and isinstance(target, dict) and set(target) == {'schema', 'serverUuid'}:
+                return {'target': validate_identity(target)}
             return {'target': validate_target(target)}
         requested = Path(settings.PLC_FACTS_V2_PROFILE_FILE)
         path = requested.resolve(strict=True)
@@ -135,10 +147,27 @@ def load_profile(settings):
 
 @lru_cache(maxsize=1)
 def get_profile():
-    settings = V2Settings()
+    return load_profile(_enabled_settings(), runtime=True)
+
+
+def _enabled_settings():
+    try:
+        settings = V2Settings()
+    except ValueError:
+        raise V2Error('not_ready', 503) from None
     if not settings.PLC_FACTS_V2_ENABLED:
         raise V2Error('not_ready', 503)
-    return load_profile(settings)
+    return settings
+
+
+def display_profile(schema):
+    settings = _enabled_settings()
+    if not settings.PLC_FACTS_V2_PROFILE_FILE and not settings.PW_TARGET_JSON:
+        return {'target': DisplaySchema(schema)}
+    profile = load_profile(settings, runtime=True)
+    if profile['target']['schema'] != schema:
+        raise V2Error('not_ready', 503)
+    return profile
 
 
 def admit_source(profile, sample):

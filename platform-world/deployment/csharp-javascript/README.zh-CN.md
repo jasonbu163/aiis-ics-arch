@@ -1,5 +1,13 @@
 # JS 与 C# 同源站点
 
+[存储、兼容性与恢复](../storage.zh-CN.md)
+
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../linux-dev.zh-CN.md)。从 `platform-world/deployment` 启动。 `node dev.mjs create csharp-js`
+
+## 手动生产部署
+
+[Mac、Win11、Linux 国内源与官方源切换](../sources.zh-CN.md)
+
 生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../windows/external.zh-CN.md) · [Linux](../linux-prod.zh-CN.md)
 
 从仓根使用 POSIX shell，准备 Docker Engine Linux、Compose v2、Node 22、pnpm 11.11.0、curl 和已获准的现有 MySQL 私网。仅面向回环，外部访问、证书终止和现场切换另行审批。
@@ -36,21 +44,18 @@ export PW_DIST_DIR="$OUT/client/dist"
 
 ## 2. 站点管理员配置
 
-在受控主机准备三个绝对目录与已登记网络。以下仅为示例，先改路径、网络、项目及镜像标识。准备与审核所列镜像，生产直接复用开发构建的不可变版本。禁止使用其他组合的环境文件或挂载数据库管理凭据。
+在受控主机准备三个绝对目录与已登记网络。以下仅为示例，先改路径、网络、项目及镜像标识。准备与审核所列镜像，生产使用审核过的镜像。禁止使用其他组合的环境文件或挂载数据库管理凭据。
 
 ```sh
 unset COMPOSE_ENV_FILES COMPOSE_FILE COMPOSE_PROFILES
 export COMPOSE_DISABLE_ENV_FILE=1
 export PW_RUNTIME_DIR=/srv/pw/private PW_LOG_DIR=/srv/pw/logs PW_DB_NETWORK=pw-db
 export PW_BACKEND_IMAGE="pw-api:$VERSION"
-PROJECT=pw-csharp-dev
 PROD_PROJECT=pw-csharp-prod
-dev() { docker compose -p "$PROJECT" -f "$D/docker-compose.dev.yml" "$@"; }
 prod() { docker compose -p "$PROD_PROJECT" -f "$D/docker-compose.prod.yml" "$@"; }
-dev config --quiet
 prod config --quiet
 docker pull nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
-dev build backend
+docker build --build-arg PW_SOURCE="${PW_SOURCE:-cn}" -t "$PW_BACKEND_IMAGE" platform-world/backend-csharp
 docker image inspect --format '{{.Id}} {{.Config.User}}' "$PW_BACKEND_IMAGE"
 ```
 
@@ -79,17 +84,12 @@ export PW_LOG_DIR="$(docker volume inspect -f '{{.Mountpoint}}' "$logs")"
 
 
 ```sh
-dev up -d --no-build --wait
-curl -fsS http://127.0.0.1:28108/ready
-curl -fsSL http://127.0.0.1:28108/docs -o /dev/null
-curl -fsS http://127.0.0.1:15190/api/v1/health
-dev down
 prod up -d --no-build --wait
 prod ps
 curl -fsS http://127.0.0.1:18082/api/v1/health
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18082/api/v1/auth/me
 ```
 
-浏览器打开 http://127.0.0.1:18082 ，匿名 me 为 401，登录后检查计划页、刷新及角色拒绝。Web 不公开文档与就绪接口。/health 只证存活，就绪由容器检查。异常先用 prod ps 和受限日志核对挂载、UID、CA、证书名、实例及权限，禁止打印展开配置。开发版同样用生产 dist，热更新见 C# 说明。
+浏览器打开 http://127.0.0.1:18082 ，匿名 me 为 401，登录后检查计划页、刷新及角色拒绝。Web 不公开文档与就绪接口。/health 只证存活，就绪由容器检查。异常先用 prod ps 和受限日志核对挂载、UID、CA、证书名、实例及权限，禁止打印展开配置。
 
 换版前记录镜像 ID、配置版本、dist 与 nginx.conf 摘要，确认结构兼容，排空请求。后端源码变更重新构建新标签，前端变更重新生成独立目录。轮换秘密或切换版本时更新上述路径与镜像后执行 `prod up -d --no-build --force-recreate --wait`，重新登录。失败用 `prod down` 停掉本项目，恢复上一兼容镜像、代理、dist 与配置，再执行生产段并复查。禁止自动退库、切端补写或重试结果未知的写入。停用用 `prod down`，不删除外部网络或数据。

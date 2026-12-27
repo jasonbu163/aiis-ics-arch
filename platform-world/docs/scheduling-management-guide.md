@@ -23,6 +23,13 @@ erDiagram
 
 Field definitions determine how users enter and view the two levels of `items`. The lines from field definitions show how they describe field values. Both `items` columns store JSON without foreign keys to the field definition table.
 
+Use synthetic data only in an authorized isolated environment. Shift dates and filters together in Asia/Shanghai. Use past sample times with `+08:00`. Check keys first and replace occupied ones throughout. Records may persist. Submit each event once to one backend. Reconcile uncertain results before further action. Never retry automatically or write via the other backend. Sign in again after switching.
+
+## If the menu is absent
+
+1. Ask operations to check [deployment](../deployment/README.md) for adoption. Both TS and JS builds hide the new entry by default with `VITE_SCHEDULING_ADOPTED` off. Backend adoption is separately opt-in. Check Python `SCHEDULING_ADOPTED` and effective C# `Modules:Scheduling:Adopted` (mapped from the same flag for local business input). Look for `scheduling.not_adopted` and code 503 when off. Private C# responses may carry HTTP 200. These are deployment settings.
+2. Activation needs at least one enabled shift. Enable both for this example. If the date has no shifts check the effective date, disabled state and superseding versions, then refresh. Scheduling uses its own teams and shifts. Order and task fields are text and create no plan. Substitute `GUIDE-A-001` throughout the Web exercise and keep the separate second coil number for integration.
+
 ## 1. Set up Scheduling
 
 Use a platform administrator account or an account with access to the Configuration page and both `scheduling.config` and `scheduling.read`. Loading the Teams and Custom fields lists requires `scheduling.read`. The walkthrough uses synthetic data for `2027-01-20`. In an authorized environment, choose an available Shanghai business date. A new revision can take effect today or on a future date. If you change the date, adjust the subsequent record dates, overnight queries, and example order and task numbers together.
@@ -94,7 +101,7 @@ The list includes both dates, matches source exactly, accepts 1 to 100 rows per 
 Run the terminal example before the disabling steps. Set `BASE` to the authorized backend address and replace the sample IDs with the IDs from the lookups. The push creates a separate schedule, so the sample reuses the order number with another coil, `COIL-20270120-002`. Preserve the case of shift codes and `items` keys. The optional `versionId` rejects a submission based on a stale revision.
 
 ```sh
-BASE='http://127.0.0.1:8000/api/v1/integration/scheduling'
+BASE='https://pw.example.invalid/api/v1/integration/scheduling'
 curl --fail-with-body "$BASE/effective-config?date=2027-01-20"
 curl --fail-with-body "$BASE/teams"
 

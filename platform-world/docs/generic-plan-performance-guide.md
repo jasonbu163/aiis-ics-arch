@@ -6,6 +6,40 @@ Under /api/v1/integration, use GET /plans/by-taskno/{taskNo}, /performances/by-t
 
 This guide describes the current generic-task v2 pages and manual simulations. Check the deployed version, enabled field definitions, and OpenAPI document for the target environment before using it.
 
+[PW docs](README.md)
+
+Use synthetic data only in an authorized isolated environment. Shift dates and filters together in Asia/Shanghai. Use past sample times with `+08:00`. Check keys first and replace occupied ones throughout. Records may persist. Submit each event once to one backend. Reconcile uncertain results before further action. Never retry automatically or write via the other backend. Sign in again after switching.
+
+CA below is the historical name for FFS. If Swagger is unavailable use the supplied trusted backend, the listed methods, full paths and JSON. Send POST with `Content-Type: application/json`.
+
+<a id="plan"></a>
+
+## Plan Management · First order
+
+1. As admin open Plan Management → Shared Field Management, then Local Field Management under Plan Management and Performance Management. Add one row at a time using free slots in each group. Use the labels below. Enable each field and visibility on applicable lists. Order from 1 down the table. Enable Plan editing only for rows 1–3. Keep Performance editing off and leave disabled switches alone. Enable writeback and clearing only for row 4. Leave other applicable switches off. Save and find each key. Verify before reuse or rename throughout. Task number is required and status built in. There is no business required switch to add. A bare order needs only its number. Section 7 uses all five fields.
+
+| Key | 中文 / English | Group and owner | Type and unit |
+|---|---|---|---|
+|`productCode`|产品 / Product|Shared, order snapshot|string|
+|`targetLength`|目标长度 / Target length|Shared, order snapshot|number · m|
+|`customerOrderNo`|订单 / Order|Plan local|string|
+|`completedLength`|已生产长度 / Completed length|Shared, automatic|number · m|
+|`currentSpeed`|速度 / Speed|Performance local, automatic|number · m/min|
+
+2. With `plan.write` as admin or supervisor, check `GUIDE-A-001` is free in Plan, Performance and Quality. Choose either Web or section 7.2. On the Plan List create a plan with that number, `PRODUCT-A`, 120 and `MES-A-001`. Save and find `new` in details. To practice corrections edit the order to `MES-A-002`, requery and restore it.
+
+<a id="performance"></a>
+
+## Performance Management · Report and reconcile
+
+1. Check the table above. Start at 7.4 with plan A or section 8 without a plan. List edits require `performance.write` and an admin, supervisor or operator role, and cover permitted manual content only.
+2. After each step compare both detail views with these reads. First Performance inherits product and target snapshots, excluding the customer order. After completion continue to [Quality Management](quality-management-guide.md).
+
+```http
+GET /api/v1/integration/plans/by-taskno/GUIDE-A-001
+GET /api/v1/integration/performances/by-taskno/GUIDE-A-001
+```
+
 ## 1. Workflow
 
 ```text
@@ -36,7 +70,7 @@ Sign in with access to the relevant pages. Administrators can manage field defin
 
 Each list has a title and actions, a filter area, and a table with pagination. Filter by task number, target, production status, or creation time. The creation time filter accepts either bound on its own. Results include the selected start and end times. Scroll horizontally for wide tables and drag header boundaries to resize columns. Each table's reset action changes a local display preference only. The title help explains the business time zone and time meanings.
 
-To create a Plan manually, select “New plan” on the Plan List, enter a task number and any editable values, and save. Open a row or select “Details” to inspect one record. Editing depends on the account, field scope, and edit switches. The Performance list has no manual creation button: the integration API creates or updates Performance. An authorized user may edit existing manual Performance fields and remarks.
+To create a Plan manually, select “New plan” on the Plan List, enter a task number and any editable values, and save. Open a row or select “Details” to inspect one record. Editing depends on the account, field scope, and edit switches. The Performance List has no manual creation button: the integration API creates or updates Performance. An authorized user may edit existing manual Performance fields and remarks.
 
 ## 3. Field groups and capacity
 
@@ -92,6 +126,8 @@ Add and edit dialogs keep a draft until Save. Cancel or close the dialog to disc
 
 “Field version” identifies the current field-definition version. “Configuration revision” detects concurrent saves or deletes; neither is edited by hand. After a revision conflict, record any unsaved changes if needed, cancel or leave, reload the latest configuration, and review it before editing again. The optional integration request `fieldConfigVersion` is informational and does not switch the current configuration.
 
+Shared fields also support Order snapshot + automatic reporting (`snapshot_auto`). This starts with the Plan value, gives explicit API data priority and allows optional writeback. The example uses plain read-only order snapshots.
+
 ## 5. Add and delete an unused test field
 
 This example changes field configuration and performs reads only; it does not create or update tasks. If another program may write Plans or Performance during the test, coordinate the test window first.
@@ -124,9 +160,9 @@ To try the “used fields cannot be deleted” case, create a separate test fiel
 
 ### 7.1 Preparation
 
-For a local development environment, `http://127.0.0.1:8000/docs` is a common Swagger URL. Use the actual backend address in other environments. The `/api/v1/integration/...` task endpoints use the existing trusted-network contract and do not require the frontend login Bearer. Field management and manual UI edits still require login and appropriate permissions.
+Example only: `https://pw.example.invalid/docs` is a placeholder. Use the actual backend address in other environments. The `/api/v1/integration/...` task endpoints use the existing trusted-network contract and do not require the frontend login Bearer. Field management and manual UI edits still require login and appropriate permissions.
 
-Choose an unused test task number. These tests create or update records in the target database; the ordinary task API does not provide a test-record deletion endpoint. Check the Plan and Performance by-taskno GET endpoints before starting. If either record exists, choose another number and use it consistently in subsequent requests.
+Choose an unused test task number. These tests create or update records in the target database; the ordinary task API does not provide a test-record deletion endpoint. Check the Plan and Performance by-taskno GET endpoints before starting. If either record exists, choose another number and use it consistently in subsequent requests. For a free number both lookups should return business error 404 with `task.not_found`. A wrong route or other failure does not establish availability.
 
 The complete example assumes the following fields are configured and enabled. First query `GET /api/v1/integration/task-field-configs?module=plan` and `module=performance` and check keys, types, and ownership. Do not alter existing business fields just to run an example:
 
@@ -179,6 +215,14 @@ On both creates and updates, the Performance integration POST defaults an omitte
 
 Find A in the Performance List: “Has Plan” should be yes. Open details to inspect its fields. The Plan displays the written-back completed length. Fields not configured as visible in the list can be inspected in details or in the `items` returned by the appropriate by-taskno GET.
 
+Submit the following update to the same Performance POST. Both remain `running` with 120 m completed. Omitted speed stays 0. Order snapshots do not write back.
+
+```json
+{"taskNo":"GUIDE-A-001","productionStatus":"running","items":{"completedLength":120}}
+```
+
+Check `data.planSync.outcome=synced`, `statusChanged=true` and `completedLength` in `fieldsChanged` on the first report. The second changes length alone. Completion changes only status. No change to either yields `unchanged`. Null Performance status is rejected. Plan updates retain omitted status.
+
 ### 7.5 Complete and partially update
 
 Use the same endpoint to send the status when production finishes.
@@ -211,7 +255,7 @@ To simulate this separately, first confirm both Plan and Performance have no `GU
 }
 ```
 
-Query B's Performance. Expected: `hasPlan` is `false`, `planSync.outcome` is `skipped`, and the reason is `no_plan`. Then create a Plan from the Performance details or submit this separate request to the Plan endpoint to explicitly request one-time backfill:
+In B's Performance POST response check `data.performance.hasPlan=false`, `data.planSync.outcome=skipped` and `data.planSync.reason=no_plan`. Then use `GET /api/v1/integration/performances/by-taskno/GUIDE-B-001` to verify `data.hasPlan=false`, `data.items.completedLength=20` and `data.items.currentSpeed=0`. The detail response omits the sync receipt. Create a Plan from Performance details or submit this separate Plan request for one-time backfill:
 
 ```json
 {
@@ -220,7 +264,7 @@ Query B's Performance. Expected: `hasPlan` is `false`, `planSync.outcome` is `sk
 }
 ```
 
-Query both sides again. B's Plan inherits the current Performance status and backfills `completedLength` when writeback is enabled. This request did not provide product code or target length; an existing Performance order snapshot is not automatically recreated when the Plan is added later. Run this example only where test task B may be retained.
+Query both records again by B's number. Performance should show `data.hasPlan=true`. B's Plan inherits the current Performance status and backfills `completedLength` when writeback is enabled. This request did not provide product code or target length; an existing Performance order snapshot is not automatically recreated when the Plan is added later. Run this example only where test task B may be retained.
 
 ## 9. Troubleshooting
 
@@ -229,6 +273,6 @@ Query both sides again. B's Plan inherits the current Performance status and bac
 - **A request is rejected:** Check the key, Enabled, type, Performance ownership, and nullable switch. One invalid item rejects the entire request.
 - **Conflict or unavailable:** A stale configuration revision, conflicting known target, or field in use can return `409`; invalid fields or types can return `422`. For `503 task.commit_unknown`, query the task before taking further action. Handle other unavailable errors according to the actual response.
 - **Values differ between modules:** A shared definition does not make values automatically identical. Confirm the Performance request submitted the field, writeback is enabled, and the same-number Plan exists.
-- **SMA cannot start delivery:** The current SMA configuration stage provides local configuration and pure preview; automatic delivery and real integration have separate tasks and acceptance boundaries.
+
 
 For authoritative API details use the target environment's `/docs` and the [generic task v2 contract candidate](../../contracts/published/http-api/generic-task-workflow-v2/README.md). The [field settings quick guide](FIELD_SETTINGS_GUIDE.zh-CN.md) is available in Chinese. The [historical discussion](../../docs/generic-task-workflow-discussion.md) can retain obsolete proposals and is not the current operation guide. Verification, final acceptance, and real-device integration have separate statuses in the [task record](../../plans/ARCH-TASK-001-generic-plan-performance/checklist.md); this guide does not replace acceptance.

@@ -1,3 +1,4 @@
+registry: https://registry.npmmirror.com/
 pmOnFail: ignore
 allowBuilds:
   esbuild: true

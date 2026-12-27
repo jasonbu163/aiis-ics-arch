@@ -1,5 +1,13 @@
 # Windows 11 · Existing MySQL, one pw_ics database
 
+[Storage, compatibility and recovery](../storage.md)
+
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../install.md)
+
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../linux-dev.md)
+
+[Production page and API grants, key list and rollback](../permissions.md)
+
 [中文](external.zh-CN.md) · [Separate self-contained installation](shared.md)
 
 Use external.ps1 only. Docker runs the maintenance tool and applications. Windows owns MySQL, backups and recovery. Do not use pw.ps1 install. Physical Windows verification is pending. Use one operator, PowerShell 7.4+, Docker Desktop Linux desktop-linux with Compose !reset and !override, Git, Node 22.19.0, pnpm 11.11.0 and a clean approved checkout without spaces. Allow build dependencies. Continue only on success.
@@ -10,9 +18,9 @@ For a verified initialized database on another application host, use `.\external
 
 ## 0. Choose the starting point and prepare Windows
 
-- **Initialized locally, grants cleaned up, first deploy failed in frontend tests.** Update the checkout below and go to section 4. Keep the Windows user, checkout and site directory. Never rerun init-db, edit external.json or drop the database. A commit change is accepted only before any pair is deployed and only for the two frontends’ path tests, deployment diagnostics and this guide. Stop and inspect differences on Checkout changed.
+- **Initialized locally, grants cleaned up, first deploy failed in frontend tests.** Update the checkout below and go to section 4. Keep the Windows user, checkout and site directory. Never rerun init-db, edit external.json or drop the database. Deployment across commits checks migration file changes. Stop and inspect differences on Checkout changed.
 - **New installation.** Follow sections 0–4. Skip any mirror already configured. For another app host see attach in section 1.
-- **Already deployed.** For branding see section 6. For daily operation see section 7. Deploy creates each pair once.
+- **Already deployed.** Go to section 8 for LAN access, independent API ports, updates and rollback. For branding see section 6. For daily operation see section 7. Deploy creates each pair once.
 
 ### Checkout and tools
 
@@ -58,15 +66,7 @@ docker pull python:3.11-slim@sha256:db3ff2e1800a8581e2c48a27c3995339d47bdf046da2
 
 Look for the mirror address, matching digest and a successful or up-to-date pull. Restore the original JSON and restart to revert. This covers Docker Hub (Python and Nginx) only. The uv image on ghcr.io, Python packages and pnpm are separate.
 
-**pnpm**. Record the original value before using [npmmirror](https://npmmirror.com/). The [global setting](https://pnpm.io/11.x/cli/config) applies to the build copy and other projects for this user.
-
-```powershell
-pnpm config get -g registry
-pnpm config set -g registry https://registry.npmmirror.com/
-pnpm config get registry
-```
-
-Expect the mirror URL. Restore the previous value or use `pnpm config delete -g registry` if previously unset. Keep pnpm-lock.yaml and --frozen-lockfile.
+The project defaults to Chinese mirrors. No global pnpm change is needed. Keep existing settings. Use `$env:PW_SOURCE = 'official'` in this PowerShell session for official dependencies. Docker Hub still follows the engine settings above. See [source, Dev and Prod instructions](../sources.md).
 
 ## 1. Inspect the target
 
@@ -84,7 +84,7 @@ SHOW GRANTS FOR 'pw_ics_mig'@'%';
 SHOW GRANTS FOR 'pw_ics_app'@'%';
 ```
 
-Other databases may coexist. Only pw_ics must be empty (no tables, views, routines, triggers or events). The version check accepts MySQL 8 from 8.0.17, including 8.0.45 and 8.4.x. Require offset 28800 and partial_revokes=0. The DBA must rule out external dependencies and prevent concurrent writes or cross-schema DDL involving pw_ics during initialization. Schema grants limit visibility. Existing upgrades retain their dependency audits.
+Other databases may coexist. Only pw_ics must be empty (no tables, views, routines, triggers or events). The runtime check accepts MySQL 8 from 8.0.17 and full initialization requires 8.0.29 or later, including 8.0.45 and 8.4.x. Require offset 28800 and partial_revokes=0. The DBA must rule out external dependencies and prevent concurrent writes or cross-schema DDL involving pw_ics during initialization. Schema grants limit visibility. Existing upgrades retain their dependency audits.
 
 If the migrator has global grants, confirm no active sessions and run the first two statements in section 2 immediately to lock and revoke. The check command can identify the client before trigger trust is enabled. See section 3 before init-db.
 
@@ -232,7 +232,7 @@ Open [18082](http://127.0.0.1:18082/login). Daily keeps the existing business wr
 
 ## 6. Replace the production logo or system name
 
-Use the existing frontend files. Source development reads `.env`, Docker development reads `.env.docker.dev`, and external production reads branding overrides from the local frontend `.env.production` only. Leave backend env files, base.env and MySQL unchanged. Use `frontend-typescript` for Python + TS and `frontend-javascript` for C# + JS.
+Use the existing frontend files. Source development reads `.env`, Docker development reads `.env.docker.dev`, and external production reads branding and page grants from the local frontend `.env.production` only. Leave backend env files, base.env and MySQL unchanged. Use `frontend-typescript` for Python + TS and `frontend-javascript` for C# + JS.
 
 Run from the windows directory in section 0. This example uses a transparent logo.png in Downloads. Keep the demo SVG and edit existing production values in place.
 
@@ -264,7 +264,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Web update failed' }
 .\external.ps1 start python-ts
 ```
 
-Replace python-ts with csharp-js for C# + JS. The update rebuilds the deployed source snapshot and switches static assets only after a successful build. Containers and application code remain at their installed versions. A failed build leaves the old files intact. Do not repeat deploy, check or init-db. After starting, hard-refresh the login page with Ctrl+F5 and check the expanded sidebar. The favicon is separate.
+Replace python-ts with csharp-js for C# + JS. The update builds the current Git frontend with local branding and reuses the backend image. Both containers are replaced. A failed build leaves the old files intact. Do not repeat deploy, check or init-db. After starting, hard-refresh the login page with Ctrl+F5 and check the expanded sidebar. The favicon is separate.
 
 ## 7. Daily operations
 
@@ -276,4 +276,70 @@ For an installed Python + TS pair, drain writes first and run individual command
 .\external.ps1 start python-ts
 ```
 
-Deploy once per pair. Drain requests, stop, start the selected pair and sign in again. Never replay uncertain writes. Only loopback is exposed. External backups belong to the DBA. See [Linux production](../linux-prod.md).
+Deploy once per pair. Drain requests, stop, start the selected pair and sign in again. Never replay uncertain writes. Loopback is the default. See section 8 for LAN access. External backups belong to the DBA. See [Linux production](../linux-prod.md).
+
+## 8. LAN access, direct API, updates and rollback
+
+Configure before first deploy (skip status if no site exists) or use this section directly for an existing external MySQL site. Keep the operator, checkout and site directory. Do not repeat check, init-db or deploy. Pulling or restarting alone preserves legacy bindings.
+
+| Pair | Local settings | Web | Direct API |
+|---|---|---|---|
+| python-ts | `../python-typescript/.env.prod` | 18081 | 18108 |
+| csharp-js | `../csharp-javascript/.env.prod` | 18082 | 18109 |
+
+1. Pull the approved code in the deployment directory and identify the server IPv4. For C# + JS substitute the directory, pair and ports from the table.
+
+```powershell
+Set-Location D:\ics-system\aiis-ics-arch\platform-world\deployment\windows
+git pull --ff-only origin main
+.\external.ps1 status
+ipconfig
+$envFile = '..\python-typescript\.env.prod'
+if (!(Test-Path $envFile)) { Copy-Item "$envFile.example" $envFile }
+notepad $envFile
+```
+
+2. Edit only these four keys. Replace the example IP with the server NIC address. The default 127.0.0.1 is local only. For a specific binding use that address locally too. To keep loopback and LAN together use 0.0.0.0 on the desired services, which binds all IPv4 interfaces. Clients use the actual address. Choose distinct available ports.
+
+```dotenv
+FRONTEND_BIND_IP=192.168.1.100
+FRONTEND_HOST_PORT=18081
+BACKEND_BIND_IP=192.168.1.100
+BACKEND_HOST_PORT=18108
+```
+
+The installer leaves firewall rules alone. Allow only trusted clients to reach these TCP ports. Web still proxies `/api/v1/`. Keep MySQL private and HTTP off the public Internet. Use TLS across untrusted networks. See [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).
+
+If needed, adjust this elevated PowerShell example for the NIC, active profile and approved client IPs. Review wider existing rules. See [Windows Firewall](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule).
+
+```powershell
+New-NetFirewallRule -DisplayName 'PW Python TS LAN' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress 192.168.1.100 -LocalPort 18081,18108 -RemoteAddress 192.168.1.20,192.168.1.21 -Profile Private,Domain
+```
+
+3. Pause upstream traffic and drain writes. Leave the selected pair running or stop the other active pair first. Choose one command. New sites still use deploy and start as above.
+
+| Change | Command |
+|---|---|
+| Bindings only, reuse assets and images | `.\external.ps1 update-ports python-ts` |
+| Frontend or logo | `.\external.ps1 update-web python-ts` |
+| Backend | `.\external.ps1 update-backend python-ts` |
+| Both components | `.\external.ps1 update python-ts` |
+| Restore previous pair and ports | `.\external.ps1 rollback python-ts` |
+
+Updates read the current commit and pair .env.prod. Branding and page grants use frontend .env.production. API actions use backend .env.docker.prod. Backend builds stop for separate compatibility review if migration files changed. Each update prepares both containers before a short switch and health check. A stopped pair also starts briefly for checks and returns to stopped. Use `.\external.ps1 start python-ts` when needed.
+
+A build failure leaves the old version in place. A failed switch attempts recovery. Use `.\external.ps1 status` to inspect api/web, endpoints, versions and previous. For Interrupted switch follow the rollback prompt. If power loss left external.lock in the site directory, confirm no installer is running before moving the stale lock. Each pair supports one previous release after its first update. Rollback leaves Git, local env and data unchanged. Review settings before the next update. Historical containers, images and version directories are retained. Protect current and previous dependencies and avoid global prune.
+
+4. From another approved host open `http://192.168.1.100:18081/login` and expect HTTP 200 from both endpoints.
+
+```powershell
+curl.exe -i http://192.168.1.100:18081/api/v1/health
+curl.exe -i http://192.168.1.100:18108/health
+```
+
+Configure the origin in each agent and check existing upload and mapping targets. Third parties use `http://192.168.1.100:18108/api/v1` according to the API contract. Health checks confirm connectivity only. Credentials, authorization and module settings still apply. Never replay uncertain writes.
+
+```dotenv
+DAA_BACKEND_BASE_URL=http://192.168.1.100:18108
+SMA_BACKEND_BASE_URL=http://192.168.1.100:18108
+```

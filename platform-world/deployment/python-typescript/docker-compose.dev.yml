@@ -1,41 +1,40 @@
-# Python + TS 热更新。复用宿主机 database-only 的发布端口，不建库、不执行迁移。
-name: aiis-ics-arch-python-ts-dev
-
+# 与 deployment/docker-compose.dev.yml 合并，路径相对 deployment。
 services:
   backend:
-    container_name: ${COMPOSE_PROJECT_NAME}-backend-python
+    image: ${COMPOSE_PROJECT_NAME}-python:dev
     build:
-      context: ../../backend-python
+      context: ../backend-python
+      args:
+        PW_SOURCE: "${PW_SOURCE:-cn}"
       dockerfile: Dockerfile.dev
+    networks: [default, web]
+    depends_on:
+      mysql:
+        condition: service_healthy
     environment:
+      DEBUG: "True"
       BACKEND_HOST: 0.0.0.0
       BACKEND_PORT: "8000"
-      MYSQL_HOST: host.docker.internal
-      MYSQL_PORT: "${MYSQL_HOST_PORT:-3307}"
-      # 宿主机私有文件路径不适用于容器。保留数据库读取，关闭可选现场接入。
-      TASK_INTEGRATION_ENABLED: "false"
-      TASK_INTEGRATION_PROFILE_FILE: ""
-      OBSERVATION_ENABLED: "false"
-      OBSERVATION_PROFILE_FILE: ""
-      PLC_FACTS_V2_ENABLED: "false"
-      PLC_FACTS_V2_PROFILE_FILE: ""
-      ACQ_CONSUMPTION_CREDENTIALS_FILE: ""
-      PROJECTION_RUNNER_ENABLED: "false"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      SUPERVISOR_API_PERMISSIONS_JSON: ${DEV_SUPERVISOR:?}
+      OPERATOR_API_PERMISSIONS_JSON: ${DEV_OPERATOR:?}
+      SCHEDULING_ADOPTED: "${DEV_SCHEDULING:-false}"
     volumes:
-      - ../../backend-python:/app
-      - type: bind
-        source: ../../backend-python/.env
-        target: /app/.env
-        read_only: true
-        bind:
-          create_host_path: false
-      - backend_venv:/app/.venv
-      - backend_uv_cache:/root/.cache/uv
+      - ${DEV_APP_FILE:?}:/app/.env:ro
+      - ../backend-python/app:/app/app:ro
+      - ../backend-python/common:/app/common:ro
+      - ../backend-python/config:/app/config:ro
+      - ../backend-python/core:/app/core:ro
+      - ../backend-python/database:/app/database:ro
+      - ../backend-python/projection:/app/projection:ro
+      - ../backend-python/scripts:/app/scripts:ro
+      - ../backend-python/main.py:/app/main.py:ro
+      - ../backend-python/run.py:/app/run.py:ro
+      - ../backend-python/settings.py:/app/settings.py:ro
       - backend_logs:/app/logs
     ports:
-      - "127.0.0.1:${DEV_BACKEND_HOST_PORT:-8000}:8000"
+      - "${DEV_BIND_IP:-127.0.0.1}:${DEV_BACKEND_HOST_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8000/health', timeout=3).raise_for_status()"]
       interval: 5s
@@ -44,25 +43,32 @@ services:
       start_period: 10s
 
   frontend:
-    container_name: ${COMPOSE_PROJECT_NAME}-frontend-typescript
+    image: ${COMPOSE_PROJECT_NAME}-typescript:dev
+    networks: [web]
     build:
-      context: ../../frontend-typescript
+      context: ../frontend-typescript
+      args:
+        PW_SOURCE: "${PW_SOURCE:-cn}"
       dockerfile: Dockerfile.dev
     env_file:
-      - ../../frontend-typescript/.env.docker.dev
+      - ${DEV_WEB_FILE:?Use node dev.mjs}
+    environment:
+      VITE_PROXY_TARGET: http://backend:8000
+      VITE_API_BASE_URL: /api/v1
+      VITE_APP_PORT: "5191"
     depends_on:
       backend:
         condition: service_healthy
     # 只挂载热更新所需源码，避免宿主机 .env 和 node_modules 覆盖容器设置。
     volumes:
-      - ../../frontend-typescript/src:/app/src:ro
-      - ../../frontend-typescript/public:/app/public:ro
-      - ../../frontend-typescript/scripts:/app/scripts:ro
-      - ../../frontend-typescript/index.html:/app/index.html:ro
-      - ../../frontend-typescript/tsconfig.json:/app/tsconfig.json:ro
-      - ../../frontend-typescript/vite.config.ts:/app/vite.config.ts:ro
+      - ../frontend-typescript/src:/app/src:ro
+      - ../frontend-typescript/public:/app/public:ro
+      - ../frontend-typescript/scripts:/app/scripts:ro
+      - ../frontend-typescript/index.html:/app/index.html:ro
+      - ../frontend-typescript/tsconfig.json:/app/tsconfig.json:ro
+      - ../frontend-typescript/vite.config.ts:/app/vite.config.ts:ro
     ports:
-      - "127.0.0.1:${DEV_FRONTEND_HOST_PORT:-5191}:5191"
+      - "${DEV_BIND_IP:-127.0.0.1}:${DEV_FRONTEND_HOST_PORT:-5191}:5191"
     command: ["pnpm", "run", "dev", "--host", "0.0.0.0", "--port", "5191", "--strictPort"]
     healthcheck:
       test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://127.0.0.1:5191/ || exit 1"]
@@ -72,6 +78,4 @@ services:
       start_period: 10s
 
 volumes:
-  backend_venv:
-  backend_uv_cache:
   backend_logs:

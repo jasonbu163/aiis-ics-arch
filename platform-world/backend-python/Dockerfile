@@ -3,9 +3,15 @@
 # ============================================================================
 
 # 基础镜像固定到当前验证过的 Python 3.11 slim manifest，避免浮动 build source。
+ARG PW_SOURCE=cn
+FROM ghcr.m.daocloud.io/astral-sh/uv:0.7.8@sha256:0178a92d156b6f6dbe60e3b52b33b421021f46d634aa9f81f42b91445bb81cdf AS uv-cn
+FROM ghcr.io/astral-sh/uv:0.7.8@sha256:0178a92d156b6f6dbe60e3b52b33b421021f46d634aa9f81f42b91445bb81cdf AS uv-official
+FROM uv-${PW_SOURCE} AS uv
+
 FROM python:3.11-slim@sha256:db3ff2e1800a8581e2c48a27c3995339d47bdf046da21c7627accd3d51053a93
 
 # 设置工作目录
+ARG PW_SOURCE
 WORKDIR /app
 
 # 设置环境变量
@@ -20,13 +26,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 RUN test -f /usr/share/zoneinfo/Asia/Shanghai
 
 # 安装固定版本 uv；不使用浮动标签，保持依赖解析工具可复现。
-COPY --from=ghcr.io/astral-sh/uv:0.7.8@sha256:0178a92d156b6f6dbe60e3b52b33b421021f46d634aa9f81f42b91445bb81cdf /uv /uvx /bin/
+COPY --from=uv /uv /uvx /bin/
 
 # 复制依赖文件
 COPY pyproject.toml uv.lock ./
 
 # 安装 Python 依赖
-RUN uv sync --frozen --no-dev --no-install-project --no-build
+# 仅替换构建副本的地址，保留所有锁定版本与哈希。
+RUN if [ "$PW_SOURCE" = official ]; then \
+      sed -i -e 's|https://mirrors.aliyun.com/pypi/simple/|https://pypi.org/simple/|g' \
+             -e 's|https://mirrors.aliyun.com/pypi/packages/|https://files.pythonhosted.org/packages/|g' pyproject.toml uv.lock; \
+    else test "$PW_SOURCE" = cn; fi && \
+    uv sync --frozen --no-dev --no-install-project --no-build
 
 ENV PATH="/app/.venv/bin:$PATH"
 

@@ -1,8 +1,16 @@
 # AIIS ICS Architecture 后端
 
+[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/install.zh-CN.md)
+
+[Mac、Win11、Linux 国内源与官方源切换](../deployment/sources.zh-CN.md)
+
 生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../deployment/windows/external.zh-CN.md) · [Linux](../deployment/linux-prod.zh-CN.md)
 
-本机已有 PLC 与观测配置可共用 `PW_TARGET_JSON`（原 PLC 文件的 target 对象），观测范围用 `OBSERVATION_SCOPES_JSON`（原观测文件去掉 target）。两者只放在私有环境中，保留原有开关、目标和授权校验。显式旧文件配置仍优先读取，移除旧路径后重启进程。不要把旧库 UUID 或设备权限复制到新库。
+**本机 MySQL 浏览。** 宿主机源码通过 `uv run run.py` 启动、监听回环地址（`127.0.0.1`、`::1` 或 `localhost`）且未启用测试模式时，只需用 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_DATABASE` 配置一次连接。过程监控、设备状态、能耗消费和采集浏览可不设 `PW_TARGET_JSON` 或留空。仍按需配置 `OBSERVATION_ENABLED`、`PLC_FACTS_V2_ENABLED`、权限与私有 `OBSERVATION_SCOPES_JSON`（观测文档去掉 target）。Docker、生产、制品与测试入口保留原目标要求。
+
+**显式绑定。** 登记上报、能耗与 PLC 写入等受保护运行路径使用 `PW_TARGET_JSON={"serverUuid":"<核准的实例 UUID>","schema":"<核准的业务库名>"}`，兼容含 `alias`、`schemaRevision` 的原四字段。维护仍要求完整绑定。空对象不能作为身份。各模块分别优先使用 `OBSERVATION_PROFILE_FILE`（完整文档）或 `PLC_FACTS_V2_PROFILE_FILE`（仅含四字段 target），生效配置非法时拒绝，不降级。浏览不会开放写入。
+
+能耗与 PLC 核对实连库名及显式 UUID。纯观测浏览只对照配置核对显式库名，不查询实例身份。无绑定时无法识别同名换实例或主库误配，建议账号仅授权预期库。切库前停服，独立核准实例、库名及权限，改后重启。不要沿用其他站点的 UUID 或授权。回退代码前恢复四字段绑定及原有范围。
 
 [Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
 
@@ -92,7 +100,7 @@ main.py 是禁用 reload 的应用入口；run.py 是本地开发入口；build.
 
 [Python + TS](../deployment/python-typescript/docker-compose.prod.yml) 与 [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) 复用本目录 Dockerfile。按[Windows 首装手册](../deployment/windows.zh-CN.md)准备 `PW_ENV_FILE` 并只读挂到 `/app/.env`，日志写入 `PW_LOG_DIR`。应用启动不执行迁移，账号初始化默认关闭。
 
-宿主机开发使用 `.env` 和 `127.0.0.1:3307`，TS Docker 开发通过 `host.docker.internal` 访问同一开发库。生产首装使用全新独占实例和私有网络 `mysql:3306`。
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../deployment/linux-dev.zh-CN.md) · `mysql:3306`。宿主机源码和生产部署使用独立数据库。
 
 ## 角色 API 权限
 
@@ -296,12 +304,12 @@ logger.bind(event="task.saved", task_no=task_no, result="success").info(
 
 ### 数据库连接
 
-下表 `MYSQL_HOST` 和 `MYSQL_PORT` 依次对应 `.env.example`、`.env.docker.dev.example`（Python + JS）、`.env.docker.prod.example`。[TS 开发组合](../deployment/python-typescript/docker-compose.dev.yml)读取宿主机开发文件，并将地址覆盖为 `host.docker.internal` 和开发库发布端口。
+下表数据库示例按源码、旧 Python-JS Dev 和生产模板的顺序列出。两套新 Dev 的数据库连接由部署脚本生成。
 
 | key | 用途/类型 | 源码缺省 | 公开模板值 |
 | --- | --- | --- | --- |
-| `MYSQL_HOST` | 应用和 root 维护连接共用的 MySQL 主机。 (str) | 必填，无源码缺省 | `127.0.0.1` / `mysql` / `host.docker.internal` |
-| `MYSQL_PORT` | 应用和 root 维护连接共用的 MySQL TCP 端口。 (int) | 必填，无源码缺省 | `3307` / `3306` / `3307` |
+| `MYSQL_HOST` | 应用和 root 维护连接共用的 MySQL 主机。 (str) | 必填，无源码缺省 | `127.0.0.1` / `mysql` / `mysql` |
+| `MYSQL_PORT` | 应用和 root 维护连接共用的 MySQL TCP 端口。 (int) | 必填，无源码缺省 | `3307` / `3306` / `3306` |
 | `MYSQL_USER` | MySQL 应用账号。 (str) | 必填，无源码缺省 | `devuser` / `appuser` |
 | `MYSQL_PASSWORD` | MySQL 应用口令；保密。 (str) | 必填，无源码缺省 | placeholder |
 | `MYSQL_DATABASE` | MySQL 主应用数据库名。 (str) | 必填，无源码缺省 | `aiis_ics_architecture` |

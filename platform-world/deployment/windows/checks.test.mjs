@@ -1,16 +1,24 @@
 // 无服务回归。临时目录必须由操作人指定到本任务隔离区。
 import {test} from 'node:test'
+import {parseEnv} from 'node:util'
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
 import {mkdtempSync,readdirSync,rmSync} from 'node:fs'
-import {join} from 'node:path'
+import {dirname,join} from 'node:path'
 import {productionBrand,settings} from './build.mjs'
 import {decrypt} from './backup.mjs'
-import {save,hash,digest,manifest,json} from './common.mjs'
+import {buildSource,save,hash,digest,manifest} from './common.mjs'
 import * as fs from 'node:fs'
-import {dirname} from 'node:path'
-import {parseEnv} from 'node:util'
+import {endpoints,matchesPort,matchesContainer,matchesPublished,portOverlay,addresses} from './endpoints.mjs'
+import {stageExternal} from './build.mjs'
 const base=process.env.PW006_TEST_DIR
+test('Builds default to domestic sources and allow only the official alternative',()=>{
+  assert.equal(buildSource({}),'cn')
+  assert.equal(buildSource({PW_SOURCE:'cn'}),'cn')
+  assert.equal(buildSource({PW_SOURCE:'official'}),'official')
+  assert.throws(()=>buildSource({PW_SOURCE:'unknown'}),/PW_SOURCE/)
+})
+
 test('Public help and invalid arguments leave the site untouched',{skip:!base || !!spawnSync('pwsh',['-NoProfile','-NonInteractive','-Command','exit 0']).error},()=>{
   const folder=mkdtempSync(join(base,'拒绝 cases '))
   try {
@@ -269,7 +277,7 @@ test('External production uses the application account for Daily and preserves e
     const s={pairs:{},networkId:'net',hostName:'db.example',uuid:'uuid',port:3306}
     const input={pair:'csharp-js',readOnly,reader:'reader-fixture'}
     const events=[]
-    const ctx={s,input,join,site:'site',root:'root',database:'pw_ics',check,existsSync:()=>false,
+    const ctx={s,input,join,csharpGrants:()=>false,endpoints:()=>({}),addresses:()=>'',site:'site',root:'root',database:'pw_ics',check,existsSync:()=>false,
       read:()=> 'BEGIN CERTIFICATE',parseEnv:()=>app,hash:()=> 'hash',isIP:()=>4,verifyImages:()=>({}),
       probe:(_,env)=>({tables:40,account:env.MYSQL_USER+'@10.0.0.1'}),inspect:()=>({Id:'net',Architecture:'amd64'}),
       docker:args=>events.push(args[0]),buildImage:name=>events.push(name),json:()=>({}),secret:()=> 'stub',
@@ -302,23 +310,30 @@ test('Windows failures identify the step and source without printing credentials
   assert.doesNotMatch(install,/private-marker/)
 })
 
-test('Only an initialized, undeployed site may retry across a tests and diagnostics update',()=>{
+test('External command dispatch accepts a newer checkout for deploy and update only',()=>{
   const source=read(join(import.meta.dirname,'external.mjs'))
-  const part=source.slice(source.indexOf('function retryWithFixes('),source.indexOf('function execute('))
-  const s={ready:true,pairs:{},commit:'a'.repeat(40)}
-  let changes=['deployment/windows/common.mjs','frontend-typescript/tests/module-registry/price-page.test.mjs']
-  const run=()=>changes.map(p=>'platform-world/'+p).join('\0')+'\0'
-  const retry=(action='deploy')=>runInNewContext(part+'\nretryWithFixes(s,action,commit)',{s,action,commit:'b'.repeat(40),run,root:'root'})
-  assert.ok(retry())
-  assert.equal(retry('init-db'),false)
-  s.ready=false
-  assert.equal(retry(),false)
-  s.ready=true
-  s.pairs['python-ts']={}
-  assert.equal(retry(),false)
-  s.pairs={}
-  changes.push('backend-python/main.py')
-  assert.equal(retry(),false)
+  const body=source.slice(source.indexOf('function execute('),source.indexOf('let fd'))
+  const state={ready:true,commit:'old',pairs:{}}
+  const invoke=action=>runInNewContext(body+'\nexecute(input)',{
+    input:{action,pair:'python-ts',commit:'new'},file:'site',json:()=>state,check,
+    updates:['update-ports'],deploy:()=>1,switchPair:()=>2
+  })
+  assert.equal(invoke('deploy'),1)
+  assert.equal(invoke('update-ports'),2)
+  assert.throws(()=>invoke('init-db'),/Checkout changed/)
+})
+
+test('Migration changes block backend replacement without executing SQL',()=>{
+  const source=read(join(import.meta.dirname,'external.mjs'))
+  const part=source.slice(source.indexOf('function checkMigrationFiles('),source.indexOf('const updates='))
+  const inspect=changed=>runInNewContext(part+'\ncheckMigrationFiles(prior,commit)',{
+    check,root:'root',prior:'a'.repeat(40),commit:'b'.repeat(40),run:(cmd,args)=>{
+      assert.equal(cmd,'git')
+      assert.equal(args.at(-1),'backend-python/alembic/versions')
+      return changed
+    }})
+  inspect('')
+  assert.throws(()=>inspect('new.py'),/Migration files changed/)
 })
 
 test('Only public production brand values and the selected artwork enter the build', {skip:!base},()=>{
@@ -340,34 +355,235 @@ test('Only public production brand values and the selected artwork enter the bui
   } finally {rmSync(src,{recursive:true,force:true})}
 })
 
-test('Stopped web update swaps only dist and restores it if saving state fails', {skip:!base},()=>{
-  const site=mkdtempSync(join(base,'refresh-')), dir=join(site,'v1')
+test('Separate host bindings, old loopback, explicit LAN and invalid input', {skip:!base},()=>{
+  const dir=mkdtempSync(join(base,'ports-'))
   try {
-    const dist=join(dir,'source/frontend-typescript/dist')
-    fs.mkdirSync(dist,{recursive:true})
-    fs.mkdirSync(join(dir,'settings'))
-    save(join(dir,'settings/settings.json'),{frontend:{},backend:{},files:{}})
-    save(join(site,'base.env'),'MYSQL_PASSWORD=fake')
-    save(join(dir,'source/frontend-typescript/index.html'),'source')
-    save(join(dir,'source.json'),{'frontend-typescript/index.html':hash('source')})
-    save(join(dist,'index.html'),'old')
-    const state={backend:'python',variant:'typescript',current:{version:'v1',api:'same',dist,assets:digest(manifest(dist))}}
-    const src=read(join(import.meta.dirname,'build.mjs'))
-    const code=src.slice(src.indexOf('function updateWeb('),src.indexOf('export function compileWeb('))
-    const update=persist=>runInNewContext(code+'\nupdateWeb(state,site,persist)',{
-      ...fs,join,dirname,parseEnv,site,state,persist,settings,json,read,hash,check,digest,manifest,pw:site,productionBrand,
-      compileWeb(web){
-        assert.equal(read(join(web,'index.html')),'source')
-        fs.mkdirSync(join(web,'dist'))
-        save(join(web,'dist/index.html'),'new')
-        return digest(manifest(join(web,'dist')))
-      }})
-    assert.throws(()=>update(()=>{throw Error('save failed')}),/save failed/)
-    assert.equal(read(join(dist,'index.html')),'old')
-    update(next=>{state.current=next})
-    assert.equal(read(join(dist,'index.html')),'new')
-    assert.equal(state.current.assets,digest(manifest(dist)))
-    assert.equal(state.current.api,'same')
-    assert.ok(!readdirSync(dir).some(name=>name.startsWith('web-update-')))
+    for (const [pair,name,web,api,target] of [['python-ts','python-typescript',18081,18108,8000],['csharp-js','csharp-javascript',18082,18109,18108]]) {
+      const folder=join(dir,name)
+      fs.mkdirSync(folder)
+      const initial=endpoints(pair,null,dir)
+      assert.equal(initial.web.port,web)
+      assert.equal(initial.api.port,api)
+      assert.equal(initial.api.ip,'127.0.0.1')
+      const file=join(folder,'.env.prod')
+      save(file,'FRONTEND_BIND_IP=0.0.0.0\nFRONTEND_HOST_PORT=8888\nBACKEND_BIND_IP=192.0.2.15\nBACKEND_HOST_PORT=9090')
+      const ports=endpoints(pair,null,dir)
+      assert.match(addresses(ports),/0.0.0.0:8888.*192.0.2.15:9090/)
+      const args=[]
+      portOverlay(args,dir,target===18108,ports)
+      assert.ok(read(args[1]).includes('192.0.2.15:9090:'+target))
+      assert.ok(matchesPort([{published:'9090',host_ip:'192.0.2.15',target,protocol:'tcp'}],ports.api,target))
+      const node={HostConfig:{PortBindings:{[target+'/tcp']:[{HostIp:'192.0.2.15',HostPort:'9090'}]}}}
+      assert.ok(matchesContainer(node,ports.api,target))
+      assert.ok(!matchesContainer(node,null,target))
+      assert.ok(matchesContainer({HostConfig:{}},null,target))
+      for (const value of ['FRONTEND_BIND_IP=x','BACKEND_HOST_PORT=0','BACKEND_HOST_PORT=65536','BACKEND_HOST_PORT='+web]) {
+        save(file,value)
+        assert.throws(()=>endpoints(pair,null,dir))
+      }
+    }
+  } finally {rmSync(dir,{recursive:true,force:true})}
+})
+
+test('Docker Desktop defers NIC mapping until start and may leave a busy port unpublished',()=>{
+  const binding={ip:'192.0.2.15',port:42888}
+  const node={State:{Running:false,Status:'created'},HostConfig:{PortBindings:{
+    '8000/tcp':[{HostIp:'127.0.0.1',HostPort:''}]}},NetworkSettings:{Ports:{'8000/tcp':[]}}}
+  assert.ok(matchesContainer(node,binding,8000))
+  node.State.Status='exited'
+  assert.ok(matchesContainer(node,binding,8000))
+  assert.ok(!matchesContainer(node,{...binding,ip:'127.0.0.1'},8000))
+  assert.ok(!matchesContainer(node,{...binding,ip:'0.0.0.0'},8000))
+  node.State={Running:true,Status:'running'}
+  assert.ok(!matchesContainer(node,binding,8000))
+  node.HostConfig.PortBindings['8000/tcp']=[{HostIp:binding.ip,HostPort:'42888'}]
+  assert.ok(!matchesPublished(node,binding,8000))
+  node.NetworkSettings.Ports['8000/tcp']=[{HostIp:binding.ip,HostPort:'42889'}]
+  assert.ok(!matchesPublished(node,binding,8000))
+  node.NetworkSettings.Ports['8000/tcp']=[{HostIp:binding.ip,HostPort:'42888'}]
+  assert.ok(matchesPublished(node,binding,8000))
+})
+
+test('Both production pairs reject a healthy API or Web container without its published port',()=>{
+  const source=read(join(import.meta.dirname,'application.mjs'))
+  const start=source.slice(source.indexOf('function startWeb('),source.indexOf('function pythonProbe('))
+  for (const backend of ['python','csharp']) for (const missing of ['api','web']) {
+    const ports={api:{ip:'192.0.2.15',port:42888},web:{ip:'192.0.2.15',port:42881}}
+    const context={s:{external:true,backend},c:{api:'api',web:'web',ports},
+      check,matchesPublished,docker(){},healthy(){},authenticate(){},pythonProbe(){},
+      inspect(_,service) {
+        const target=service==='web'?80:backend==='csharp'?18108:8000
+        const key=target+'/tcp',binding=ports[service]
+        const map=[{HostIp:binding.ip,HostPort:String(binding.port)}]
+        return {State:{Running:true},HostConfig:{PortBindings:{[key]:map}},
+          NetworkSettings:{Ports:{[key]:service===missing?[]:map}}}
+      }}
+    assert.throws(()=>runInNewContext(start+'\nstartWeb(s,c)',context),
+      missing==='api'?/API port not published/:/Web port not published/)
+  }
+})
+
+test('Port change keeps installed assets, backend image, volume and private settings for either backend',{skip:!base},()=>{
+  const site=mkdtempSync(join(base,'upgrade-'))
+  try {
+    for (const cs of [false,true]) {
+      const version=cs?'cs':'py', dir=join(site,version), dist=join(dir,'dist'), nginx=join(dir,'nginx.conf')
+      fs.mkdirSync(dist,{recursive:true})
+      fs.mkdirSync(join(dir,'settings'))
+      save(join(dist,'index.html'),'installed')
+      save(nginx,'proxy')
+      save(join(dir,cs?'runtime.json':'app.env'),'unchanged')
+      const current={version,project:'p',image:'image',volume:'private',mode:'ReadOnly',commit:'old',nginx,dist,
+        assets:digest(manifest(dist)),conf:digest([{},hash('unchanged'),hash('proxy')])}
+      const next=stageExternal({id:'site',current,backend:cs?'csharp':'python',variant:cs?'javascript':'typescript'},site,'new',false,null,{})
+      for (const key of ['assets','image','volume','commit','mode','conf']) assert.equal(next[key],current[key])
+      assert.notEqual(next.dist,current.dist)
+      assert.equal(read(join(next.dist,'index.html')),'installed')
+    }
+  } finally {rmSync(site,{recursive:true,force:true})}
+})
+
+test('Switch, rollback and failed health check preserve state and never run two versions',()=>{
+  const source=read(join(import.meta.dirname,'external.mjs'))
+  const body=source.slice(source.indexOf('function restore('),source.indexOf('function execute('))
+  for (const running of [false,true]) for (const fail of [false,true]) {
+    const old={version:'old'},next={version:'next'}
+    let saved={pairs:{'python-ts':old}},live=running?'old':null
+    const ctx={check,running,site:'site',file:'file',console:{log(){},error(){}},addresses:()=>'',prepare:()=>next,
+      save:(_,s)=>{saved=structuredClone(s)},pairState:(s,pair)=>({current:s.pairs[pair]}),
+      verify:(_,c)=>[live===c.version,live===c.version],
+      halt:(_,c)=>{if(live===c.version) live=null},
+      launch:(_,c)=>{assert.equal(live,null);live=c.version;if(fail&&live==='next')throw Error('unhealthy')}}
+    const switchTo=action=>runInNewContext(body+'\nswitchPair(s,input,running)',{...ctx,s:structuredClone(saved),input:{action,pair:'python-ts'}})
+    if (fail) assert.throws(()=>switchTo('update'),/unhealthy/)
+    else {
+      switchTo('update')
+      assert.equal(saved.pairs['python-ts'].version,'next')
+      assert.equal(saved.previous['python-ts'].version,'old')
+      switchTo('rollback')
+    }
+    assert.equal(live,running?'old':null)
+    assert.equal(saved.pairs['python-ts'].version,'old')
+    assert.ok(!saved.switching)
+  }
+})
+
+import {pageGrants,pythonGrants,csharpGrants} from './permissions.mjs'
+test('External page grants are versioned, independent of branding and preserved for legacy updates',{skip:!base},()=>{
+  const dir=mkdtempSync(join(base,'page-grants-'))
+  try {
+    const folder=join(dir,'settings')
+    fs.mkdirSync(folder)
+    const file=join(dir,'.env.production'),cfg=join(folder,'settings.json')
+    save(cfg,{frontend:{},backend:{},files:{}})
+    save(file,'VITE_SYSTEM_NAME_EN_US=Site\nMYSQL_PASSWORD=secret')
+    assert.deepEqual(pageGrants(dir,folder),{})
+    const both={VITE_SUPERVISOR_PAGE_ACCESS_JSON:'["plan.list","performance.list"]',VITE_OPERATOR_PAGE_ACCESS_JSON:'["performance.list"]'}
+    save(file,Object.entries(both).map(([key,value])=>key+"='"+value+"'").join('\n')+'\nVITE_API_BASE_URL=ignored')
+    assert.deepEqual(pageGrants(dir,folder),both)
+    assert.deepEqual(settings(folder).frontend,both)
+    const snapshot=read(cfg)
+    save(file,"VITE_SUPERVISOR_PAGE_ACCESS_JSON='[]'")
+    assert.throws(()=>pageGrants(dir,folder),/subset/)
+    assert.equal(read(cfg),snapshot)
+    save(file,"VITE_OPERATOR_PAGE_ACCESS_JSON='[]'")
+    assert.deepEqual(pageGrants(dir,folder),{...both,VITE_OPERATOR_PAGE_ACCESS_JSON:'[]'})
+    rmSync(file)
+    assert.deepEqual(pageGrants(dir,folder),{})
+    assert.equal(settings(folder).frontend.VITE_SUPERVISOR_PAGE_ACCESS_JSON,both.VITE_SUPERVISOR_PAGE_ACCESS_JSON)
+  } finally {rmSync(dir,{recursive:true,force:true})}
+})
+
+test('Backend grants allow only registered actions and leave site credentials and modes intact',{skip:!base},()=>{
+  const dir=mkdtempSync(join(base,'api-grants-'))
+  try {
+    const file=join(dir,'.env.docker.prod')
+    const old={Runtime:{AccessMode:'ReadOnly',ConnectionString:'private'},Auth:{PermissionMode:'actions',SupervisorPermissionsJson:'[]',OperatorPermissionsJson:'[]'}}
+    const doc=structuredClone(old)
+    assert.deepEqual(pythonGrants(dir,{}),{})
+    assert.equal(csharpGrants(dir,doc),false)
+    save(file,`SUPERVISOR_API_PERMISSIONS_JSON='["performance.write"]'
+OPERATOR_API_PERMISSIONS_JSON='["performance.read"]'
+API_PERMISSION_MODE=legacy
+MYSQL_PASSWORD=ignored
+JWT_SECRET_KEY=ignored
+`)
+    const app=pythonGrants(dir,{})
+    assert.deepEqual(app,{SUPERVISOR_API_PERMISSIONS_JSON:'["performance.write"]',OPERATOR_API_PERMISSIONS_JSON:'["performance.read"]'})
+    assert.ok(csharpGrants(dir,doc))
+    assert.deepEqual(doc.Runtime,old.Runtime)
+    assert.deepEqual(doc.Auth,{PermissionMode:'actions',SupervisorPermissionsJson:'["performance.write"]',OperatorPermissionsJson:'["performance.read"]'})
+    assert.equal(csharpGrants(dir,doc),false)
+    for (const value of ['invalid','["unknown.read"]','["plan.read"]','["performance.write","performance.write"]','["bad-secret-marker"]']) {
+      save(file,"SUPERVISOR_API_PERMISSIONS_JSON='"+value+"'")
+      for (const apply of [()=>pythonGrants(dir,app),()=>csharpGrants(dir,doc)]) {
+        assert.throws(apply,e=>/JSON/.test(e.message)&&!e.message.includes('bad-secret-marker'))
+      }
+    }
+    save(file,"OPERATOR_API_PERMISSIONS_JSON='[]'")
+    assert.ok(csharpGrants(dir,doc))
+    assert.equal(doc.Auth.OperatorPermissionsJson,'[]')
+    assert.equal(doc.Auth.SupervisorPermissionsJson,app.SUPERVISOR_API_PERMISSIONS_JSON)
+    save(file,"SUPERVISOR_API_PERMISSIONS_JSON='[\"control_agent.scopes.read\"]'")
+    assert.throws(()=>csharpGrants(dir,doc),/unsupported API action/)
+    assert.ok(pythonGrants(dir,{}).SUPERVISOR_API_PERMISSIONS_JSON)
+  } finally {rmSync(dir,{recursive:true,force:true})}
+})
+
+test('C# API updates isolate changed Auth in a new private volume, with original logs and rollback intact',()=>{
+  const src=read(join(import.meta.dirname,'external.mjs'))
+  const code=src.slice(src.indexOf('function prepare('),src.indexOf('function restore('))
+  for (const action of ['update-web','update-ports','update-backend','update']) {
+    const old={version:'v1',volume:'private-old',logs:'logs',uid:123,commit:'old'}
+    const next={...old,version:'v2',project:'testv2'}
+    const calls=[]
+    const context={state:{current:old,backend:'csharp',networkId:'net'},input:{action,commit:'new'},check,join,
+      site:'test',root:'root',endpoints:()=>({}),inspect:()=>({Id:'net'}),checkMigrationFiles(){},buildImage:()=> 'image',
+      verifyImages:()=>({uid:123}),stageExternal:()=>next,run:(_,args)=>args.includes('rev-parse')?'new':'',
+      json:()=>({Runtime:{Account:'pw_ics_app@127.0.0.1'}}),checkMounts(){},
+      csharpGrants:()=>{calls.push('read');return true},composeCs:s=>{assert.equal(s.source,'127.0.0.1');calls.push('new')},
+      createCs:()=>calls.push('reuse')}
+    runInNewContext(code+'\nprepare(state,input)',context)
+    const changed=action==='update'||action==='update-backend'
+    assert.deepEqual(calls,changed?['read','new']:['reuse'])
+    assert.equal(next.volume,changed?'testv2-profiles':'private-old')
+    assert.equal(next.logs,old.logs)
+    assert.equal(old.volume,'private-old')
+  }
+})
+
+test('Python update stages both grants without modifying the rollback version or replacing secrets',{skip:!base},()=>{
+  const site=mkdtempSync(join(base,'grants-stage-'))
+  try {
+    const dir=join(site,'old'),cfg=join(dir,'settings'),front=join(site,'frontend-typescript')
+    const api=join(site,'backend-python'),nginx=join(dir,'nginx.conf')
+    fs.mkdirSync(cfg,{recursive:true})
+    fs.mkdirSync(front)
+    fs.mkdirSync(api)
+    save(join(cfg,'settings.json'),{frontend:{},backend:{},files:{}})
+    save(nginx,'proxy')
+    const app="MYSQL_PASSWORD='keep-me'\nJWT_SECRET_KEY='keep-key'\nAPI_PERMISSION_MODE='actions'\nSUPERVISOR_API_PERMISSIONS_JSON='[]'\nOPERATOR_API_PERMISSIONS_JSON='[]'\n"
+    save(join(dir,'app.env'),app)
+    save(join(site,'base.env'),app)
+    save(join(front,'.env.production'),"VITE_SUPERVISOR_PAGE_ACCESS_JSON='[\"plan.list\"]'")
+    save(join(front,'nginx.conf'),'proxy')
+    save(join(api,'.env.docker.prod'),"MYSQL_PASSWORD=ignored\nSUPERVISOR_API_PERMISSIONS_JSON='[\"plan.read\"]'")
+    const code=read(join(import.meta.dirname,'build.mjs'))
+    const stage=code.slice(code.indexOf('function stageExternal('),code.indexOf('function publicAssets('))
+    const write=code.slice(code.indexOf('function saveApp('),code.indexOf('export function build('))
+    const old={version:'old',nginx,conf:digest([manifest(cfg),hash(app),hash('proxy')])}
+    const ctx={site,pw:site,join,dirname,copyFileSync:fs.copyFileSync,cpSync:fs.cpSync,mkdirSync:fs.mkdirSync,readFileSync:fs.readFileSync,hash,read,save,check,digest,manifest,settings,productionBrand,pageGrants,pythonGrants,
+      state:{current:old,backend:'python',variant:'typescript'},hex:()=> 'test',docker(){},
+      parseEnv,source:()=>({'frontend-typescript/nginx.conf':hash('proxy')}),
+      compileWeb:(_,env)=>{assert.equal(env.VITE_SUPERVISOR_PAGE_ACCESS_JSON,'["plan.list"]');return 'built'}}
+    const next=runInNewContext(stage.replaceAll('import.meta.dirname',"'dir'")+write+"\nstageExternal(state,site,'new',true,'image',{})",ctx)
+    const runtime=parseEnv(read(join(site,next.version,'app.env')))
+    assert.equal(runtime.SUPERVISOR_API_PERMISSIONS_JSON,'["plan.read"]')
+    assert.equal(runtime.MYSQL_PASSWORD,'keep-me')
+    assert.equal(runtime.JWT_SECRET_KEY,'keep-key')
+    assert.notEqual(next.conf,old.conf)
+    assert.equal(read(join(dir,'app.env')),app)
+    assert.deepEqual(settings(cfg).frontend,{})
+    assert.equal(settings(join(site,next.version,'settings')).frontend.VITE_SUPERVISOR_PAGE_ACCESS_JSON,'["plan.list"]')
   } finally {rmSync(site,{recursive:true,force:true})}
 })

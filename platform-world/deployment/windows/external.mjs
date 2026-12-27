@@ -6,9 +6,11 @@ import {parseEnv} from 'node:util'
 import {homedir} from 'node:os'
 import {isIP} from 'node:net'
 import {check,docker,hash,hex,inspect,json,read,run,save} from './common.mjs'
-import {build,updateWeb} from './build.mjs'
+import {csharpGrants} from './permissions.mjs'
+import {addresses,endpoints} from './endpoints.mjs'
+import {build,stageExternal} from './build.mjs'
 import {compose,halt,startWeb,verify} from './application.mjs'
-import {composeCs,checkMounts,verifyImages} from './csharp.mjs'
+import {composeCs,createCs,checkMounts,verifyImages} from './csharp.mjs'
 
 const site=process.argv[2]
 if (!site) {console.log('Use external.ps1 help');process.exit(0)}
@@ -119,13 +121,18 @@ sys.exit(run_maintenance('bootstrap-users'))`)
 }
 function pairState(s,pair) {
   const cs=pair==='csharp-js'
-  return {...s,external:true,shared:true,site,backend:cs?'csharp':'python',frontend:cs?'js':'ts',
+  return {...s,database,external:true,shared:true,site,backend:cs?'csharp':'python',frontend:cs?'js':'ts',
     variant:cs?'javascript':'typescript',port:cs?18082:18081,mode:s.pairs[pair]?.mode??'Daily',current:s.pairs[pair]}
 }
 function deploy(s,input) {
   const {pair,commit}=input
   check(!s.pairs[pair] && !existsSync(join(site,'pending')),'Pair already deployed or unexpected pending settings')
   const state=pairState(s,pair)
+  const ports=endpoints(pair)
+  if (s.commit!==commit) {
+    checkMigrationFiles(s.commit,commit)
+    state.maintenance=buildImage('python')
+  }
   const app=parseEnv(read(join(site,'base.env')))
   check(probe(s,app).tables,'Missing schema')
   if (!s.networkId) {
@@ -145,28 +152,103 @@ function deploy(s,input) {
     state.source=login.account.split('@')[1]
     check(isIP(state.source)===4,'C# needs an IP-scoped application account')
     s.caDigest=state.caDigest=hash(ca)
-    images=verifyImages({commit,platform:'linux/'+inspect('image',s.maintenance).Architecture,maintenance:s.maintenance,csharp:buildImage('csharp')},commit)
+    images=verifyImages({commit,platform:'linux/'+inspect('image',state.maintenance).Architecture,maintenance:state.maintenance,csharp:buildImage('csharp')},commit)
     doc=json(join(root,'deployment/csharp-javascript/runtime.example.json'))
+    csharpGrants(join(root,'backend-csharp'),doc)
     doc.Runtime={ConnectionString:'Server='+s.hostName+';Port='+s.port+';Database=pw_ics;User ID='+credentials.MYSQL_USER+';Password="'+credentials.MYSQL_PASSWORD.replaceAll('"','""')+'"',
       Database:database,ServerUuid:s.uuid,Account:login.account,AccessMode:state.mode,SigningKeyBase64:secret(),BindingKeyBase64:secret()}
 
   }
   const c=build(state,site,commit,console.log,images,input.readOnly?input.reader:app.MYSQL_PASSWORD)
+  c.ports=ports
   if (doc) composeCs(state,c,site,doc)
   else compose(state,c,site)
   s.pairs[pair]=c
   s.commit=commit
+  s.maintenance=state.maintenance
   save(file,s)
-  console.log('Created',pair)
+  console.log('Created',pair,addresses(ports,state.port))
 }
-// 已完成首装、尚无应用的站点可以取回测试与诊断修复，不能复用不同业务源码的维护镜像。
-function retryWithFixes(s,action,commit) {
-  if (action!=='deploy' || !s.ready || Object.keys(s.pairs).length ||
-      ![s.commit,commit].every(id=>/^[a-f0-9]{40}$/.test(id))) return false
-  const changed=run('git',['-C',root,'diff','--no-renames','--name-only','-z',s.commit,commit,'--'])
-  return changed.split('\0').filter(Boolean).every(path=>
-    /^platform-world\/frontend-(?:java|type)script\/tests\/module-registry\/(?:price-page|page-access)\.test\.mjs$/.test(path) ||
-    /^platform-world\/deployment\/windows\/(?:common\.mjs|external\.mjs|checks\.test\.mjs|external(?:\.zh-CN)?\.md)$/.test(path))
+// 只比较已部署后端与候选的迁移文件。此入口从不执行迁移或修改数据库。
+function checkMigrationFiles(prior,commit) {
+  check(/^[a-f0-9]{40}$/.test(prior) && /^[a-f0-9]{40}$/.test(commit),'Unsupported revision')
+  const migrations=run('git',['-C',root,'diff','--name-only','--no-renames',prior,commit,'--','backend-python/alembic/versions'])
+  check(!migrations,'Migration files changed. Review database compatibility separately before deploying')
+}
+const updates=['update','update-web','update-backend','update-ports']
+function launch(state,c) {
+  if (state.backend==='csharp') checkMounts(c)
+  else check(probe(state,parseEnv(read(join(site,c.version,'app.env')))).tables,'Missing schema')
+  startWeb(state,c,site,undefined,false,false)
+}
+function prepare(state,{action,commit,pair}) {
+  const cs=state.backend==='csharp', old=state.current
+  const ports=endpoints(pair,old.ports)
+  const web=action==='update'||action==='update-web'
+  const backend=action==='update'||action==='update-backend'
+  check(inspect('network',state.network).Id===state.networkId,'Unexpected network')
+  if (action==='update-ports') check(JSON.stringify(ports)!==JSON.stringify(old.ports),'Port mappings unchanged')
+  let image
+  if (backend) {
+    checkMigrationFiles(old.apiCommit??old.commit,commit)
+    image=buildImage(state.backend)
+    if (cs) {
+      const info=verifyImages({commit,platform:old.platform,maintenance:state.maintenance,csharp:image},commit)
+      check(info.uid===old.uid,'Changed C# runtime UID')
+    }
+  }
+  const next=stageExternal(state,site,commit,web,image,ports)
+  check(run('git',['-C',root,'rev-parse','HEAD'])===commit &&
+    !run('git',['-C',root,'status','--porcelain','--untracked-files=all']),'Checkout changed during update')
+  if (cs) {
+    checkMounts(next)
+    const doc=backend && json(join(site,next.version,'runtime.json'))
+    if (doc && csharpGrants(join(root,'backend-csharp'),doc)) {
+      // 只给候选版创建新配置卷。旧容器、旧密钥和日志卷保持不变。
+      next.volume=next.project+'-profiles'
+      state.source=doc.Runtime.Account.split('@')[1]
+      composeCs(state,next,site,doc)
+    } else createCs(state,next,site)
+  } else compose(state,next,site)
+  return next
+}
+// 切换前保存旧版和候选 ID。中断后必须先停止候选，才能恢复原应用。
+function restore(s,pair) {
+  const state=pairState(s,pair), old=state.current
+  const {next,running}=s.switching
+  halt(state,next,site)
+  const flags=verify(state,old,site)
+  if (running && !flags.every(Boolean)) {
+    if (flags.some(Boolean)) halt(state,old,site)
+    launch(state,old)
+  } else if (!running && flags.some(Boolean)) halt(state,old,site)
+  const saved={...s}
+  delete saved.switching
+  save(file,saved)
+  console.log('Restored',pair,old.version)
+}
+function switchPair(s,input,running) {
+  const {pair,action}=input
+  const state=pairState(s,pair), old=state.current
+  check(old,'Deploy this pair first')
+  const next=action==='rollback'?s.previous?.[pair]:prepare(state,input)
+  check(next,'No previous deployment for this pair')
+  check(!verify(state,next,site).some(Boolean),'Candidate already running')
+  s.switching={pair,next,running}
+  save(file,s)
+  try {
+    if (running) halt(state,old,site)
+    launch(state,next)
+    if (!running) halt(state,next,site)
+    const saved={...s,pairs:{...s.pairs,[pair]:next},previous:{...s.previous,[pair]:old}}
+    delete saved.switching
+    save(file,saved)
+  } catch (error) {
+    console.error('Switch failed, restoring previous deployment')
+    restore(s,pair)
+    throw error
+  }
+  console.log(action,pair,next.version,running?'running':'stopped',addresses(next.ports,state.port))
 }
 function execute(input) {
   const {action,pair,commit}=input
@@ -203,8 +285,14 @@ with sync_engine.connect() as c:
     return
   }
   const s=json(file)
-  // update-web 只读已部署的源码快照，允许从新提交取得更新工具。
-  check(!commit||s.commit===commit||action==='update-web'||retryWithFixes(s,action,commit),'Checkout changed')
+  if (s.switching) {
+    const target=s.switching.pair
+    console.log('Interrupted switch. Recover with rollback',target)
+    if (action==='status') return
+    check(action==='rollback' && pair===target,'Resolve interrupted switch first')
+    return restore(s,pair)
+  }
+  check(!commit||s.commit===commit||updates.includes(action)||action==='deploy','Checkout changed')
   if (['init-db','bootstrap'].includes(action)) {
     const app=parseEnv(read(join(site,'base.env')))
     check(app.MYSQL_PASSWORD===input.app,'App password differs from check')
@@ -216,25 +304,22 @@ with sync_engine.connect() as c:
   for (const [name,c] of Object.entries(s.pairs)) {
     const state=pairState(s,name)
     const flags=verify(state,c,site)
-    console.log(name,'api/web',...flags)
+    console.log(name,'api/web',...flags,addresses(c.ports,state.port),c.version,c.commit,'previous',s.previous?.[name]?.version??'none')
+    if (updates.includes(action)||action==='rollback') check(flags[0]===flags[1],'Partial site. Stop and reconcile first')
     if (flags.some(Boolean)) running.push(name)
     if (action==='stop' && flags.some(Boolean)) halt(state,c,site)
   }
   if (action==='status'||action==='stop') return
-  check(!running.length,'Stop the active pair first')
   check(['python-ts','csharp-js'].includes(pair),'Invalid pair')
+  if (updates.includes(action)||action==='rollback') {
+    check(running.every(name=>name===pair),'Stop the other active pair first')
+    return switchPair(s,input,running.length===1)
+  }
+  check(!running.length,'Stop the active pair first')
   if (action==='deploy') return deploy(s,input)
   const state=pairState(s,pair), c=state.current
-  if (action==='update-web') {
-    check(c,'Deploy this pair before updating its brand')
-    updateWeb(state,site,next=>save(file,{...s,pairs:{...s.pairs,[pair]:next}}))
-    console.log('Updated web assets',pair,'from deployed source',c.commit)
-    return
-  }
   check(action==='start' && c,'Deploy this pair before starting it')
-  if (state.backend==='csharp') checkMounts(c)
-  else check(probe(s,parseEnv(read(join(site,c.version,'app.env')))).tables,'Missing schema')
-  startWeb(state,c,site,undefined,false,false)
+  launch(state,c)
 }
 let fd
 try {

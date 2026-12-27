@@ -23,6 +23,13 @@ erDiagram
 
 字段定义决定两个层级的 `items` 怎样输入和显示。图中的字段定义连线表示字段解释关系，两个 `items` 均为 JSON，不含指向字段定义表的外键。
 
+仅在获准的隔离环境用合成数据演练。按上海时间（Asia/Shanghai）统一替换日期和查询范围，采样用已发生的时间，保留 `+08:00`。先查键，已占用就整组换新，记录可能长期保留。每笔只向一个后端提交一次，结果不明先查单，禁止自动重试或换端补写。切端后重新登录。
+
+## 菜单没有出现时
+
+1. 由运维按[部署说明](../deployment/README.zh-CN.md)核实采用条件。TS、JS 构建的 `VITE_SCHEDULING_ADOPTED` 默认关闭，关闭时不展示新版入口。后端也须单独启用，Python 看 `SCHEDULING_ADOPTED`，C# 核对实际 `Modules:Scheduling:Adopted`（本地业务输入映射前述开关）。未启用拒绝业务，检查 `scheduling.not_adopted` 和业务码 503，C# 私有接口可为 HTTP 200。开关不在网页。
+2. 草稿启用至少要一个启用班次，示例两个都开。若选日无班次，检查生效日、是否停用、是否已有更新版次，再刷新。只用排班本身的班组和班次，订单与任务字段只是文本，不自动建计划。下文网页案例可将任务号统一换成 `GUIDE-A-001`，保留接口第二卷独立编号。
+
 ## 1. 首次配置
 
 使用平台管理员账号，或使用具有配置管理页面访问权及 `scheduling.config`、`scheduling.read` 权限的账号。加载班组列表和自定义字段列表使用 `scheduling.read`。以下为合成演练。示例业务日为 `2027-01-20`，请在获准的环境里选一个尚未被其他版次占用的上海业务日。首次发布从当天或未来日期起生效。换日期时一并替换下文的排班日、凌晨查询日、订单号和任务号示例。
@@ -94,7 +101,7 @@ erDiagram
 以下终端示例在停用操作前运行。`BASE` 请替换为获准访问的后端地址，示例 ID 请换为查询返回的对应 ID。推送是一次独立的排班写入，因此案例使用同一订单的另一卷 `COIL-20270120-002`。班次编码和 `items` 的键保持配置中的大小写。可选的 `versionId` 用于阻止使用过期的配置提交。
 
 ```sh
-BASE='http://127.0.0.1:8000/api/v1/integration/scheduling'
+BASE='https://pw.example.invalid/api/v1/integration/scheduling'
 curl --fail-with-body "$BASE/effective-config?date=2027-01-20"
 curl --fail-with-body "$BASE/teams"
 

@@ -1,22 +1,20 @@
 # Python + TS on a development machine
 
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/install.md)
+
 [中文](python-typescript-development.zh-CN.md) · [Docker development](../deployment/python-typescript/README.md#docker-development) · [Operations](python-typescript-operations.md)
 
 Use the repository root as the starting directory for each block. Use uv with the backend lockfile, Node 22.19.0 and pnpm 11.11.0. The TS browser client connects through Python. Only Python needs database credentials.
 
 ## Daily start with a ready database
 
-1. Confirm which instance owns port 3307. If using the repository's MySQL service, check its status below. Reuse a healthy service. If the expected container is stopped, an authorized operator can run `docker compose -f platform-world/deployment/docker-compose.database-only.yml start mysql` and check again. If it is missing, confirm the project and volume before creating anything.
-
-```sh
-docker compose -f platform-world/deployment/docker-compose.database-only.yml ps -a mysql
-```
+1. Use `node platform-world/deployment/database-only.mjs status` for bind storage and up when approved. Verify [legacy named volumes](../deployment/README.md) separately. Reuse a healthy database.
 
 2. In terminal A start the API. Skip this if the intended process already owns port 8000. Open `http://127.0.0.1:8000/health` and expect HTTP 200.
 
 ```sh
 cd platform-world/backend-python
-uv run run.py
+uv run --no-sync run.py
 ```
 
 3. In terminal B start Vite. A port conflict stops startup so the expected login origin stays fixed.
@@ -37,8 +35,7 @@ Preserve existing files. When reusing an existing database, obtain the matching 
 ```sh
 test -f platform-world/backend-python/.env || cp platform-world/backend-python/.env.example platform-world/backend-python/.env
 test -f platform-world/frontend-typescript/.env || cp platform-world/frontend-typescript/.env.example platform-world/frontend-typescript/.env
-(cd platform-world/backend-python && uv sync --frozen)
-pnpm --dir platform-world/frontend-typescript install --frozen-lockfile
+node platform-world/deployment/sources.mjs install python-ts
 ```
 
 - [Python example](../backend-python/.env.example) → `backend-python/.env`. Set `MYSQL_HOST=127.0.0.1`, `MYSQL_PORT=3307`, database, non-root user, passwords and a private `JWT_SECRET_KEY`. Replace placeholders. Leave bootstrap switches off.
@@ -47,21 +44,7 @@ pnpm --dir platform-world/frontend-typescript install --frozen-lockfile
 
 ## New empty database only
 
-Confirm approval, a free port, project `aiis-ics-arch-database-only` and its dedicated volume. [The template](../deployment/docker-compose.database-only.yml) publishes port 3307 by default without limiting the bind address. Restrict access to development clients. For a custom port set `MYSQL_HOST_PORT` in the Compose shell and the same `MYSQL_PORT` in the backend file. Wait for a healthy database before the schema command.
-
-```sh
-cd platform-world/deployment
-docker compose -f docker-compose.database-only.yml config --quiet
-docker compose -f docker-compose.database-only.yml up -d --wait mysql
-docker compose -f docker-compose.database-only.yml ps mysql
-```
-
-After confirming the target is empty, apply the approved schema. Stop on errors and keep the volume for diagnosis.
-
-```sh
-cd platform-world/backend-python
-uv run python main.py --maintenance schema
-```
+Confirm authorization, path and port in [Storage and recovery](../deployment/storage.md). From deployment run `node database-only.mjs create 3307`. This leaves application tables absent. The DBA must separately provision application and migration accounts and verify UUID, schema, origin, writer pause and trigger grants before the approved Python chain.
 
 ### First web account
 
@@ -69,7 +52,7 @@ Only when needed, temporarily set `ADMIN_BOOTSTRAP_ENABLED=True`, `ADMIN_BOOTSTR
 
 ```sh
 cd platform-world/backend-python
-uv run python main.py --maintenance bootstrap-users
+uv run --no-sync python main.py --maintenance bootstrap-users
 ```
 
 Check for `created` or the expected `exists`. Disable bootstrap and clear the bootstrap password immediately, including after failure. Existing MySQL users and web accounts are separate. Resume daily startup.

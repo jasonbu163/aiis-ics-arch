@@ -78,7 +78,8 @@ if ($actionName -in @('install','update')) {
     Write-Host 'New isolated MySQL. Persistent log-bin-trust-function-creators=ON. Temporary target-schema SELECT, SHOW VIEW, TRIGGER and EVENT. Explicit approval required.'
     if (!$test -and (Read-Host 'Type APPROVED for these rights') -cne 'APPROVED') { throw 'Installation declined' }
     if ($choice -eq 'shared') {
-      foreach ($image in @('mysql:8.4.6','nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10')) {
+      $mysqlVersion = (Get-Content -Raw (Join-Path $PSScriptRoot '../mysql-policy.json') | ConvertFrom-Json).managed
+      foreach ($image in @("mysql:$mysqlVersion",'nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10')) {
         docker --context desktop-linux pull $image
         if ($LASTEXITCODE) { throw "Failed to prepare $image" }
       }

@@ -1,5 +1,9 @@
 # AIIS ICS Architecture Frontend (JavaScript)
 
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/install.md)
+
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/sources.md)
+
 [Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
 
 The application uses Ant Design Vue 4.2.6 with the PW theme and shared controls.

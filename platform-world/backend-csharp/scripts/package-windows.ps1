@@ -5,6 +5,13 @@ param([switch]$Build, [string]$RunId)
 if (!$Build) { Write-Output 'pwsh -NoProfile -File ./platform-world/backend-csharp/scripts/package-windows.ps1 -Build -RunId local01'; return }
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+# 仅当前打包进程选源，原始配置和两份锁文件保持不变。
+$source = $env:PW_SOURCE
+if (!$source) { $source = 'cn' }
+if ($source -cnotin 'cn','official') { throw 'PW_SOURCE must be cn or official' }
+$mirror = 'https://mirrors.huaweicloud.com/repository/nuget/v3/index.json'
+$nuget = if ($source -ceq 'official') { 'https://api.nuget.org/v3/index.json' } else { $mirror }
+$env:pnpm_config_registry = if ($source -ceq 'official') { 'https://registry.npmjs.org/' } else { 'https://registry.npmmirror.com/' }
 if ($RunId -cnotmatch '^[A-Za-z0-9][A-Za-z0-9_-]{0,47}\z' -or $RunId -match '^(CON|PRN|AUX|NUL|COM\d|LPT\d)$') { throw 'Invalid RunId' }
 $repo = (Resolve-Path "$PSScriptRoot/../../..").Path
 $pw = "$repo/platform-world"
@@ -44,6 +51,8 @@ foreach ($file in 'AIIS.Backend.Api.csproj','global.json','Directory.Packages.pr
 }
 foreach ($file in 'package.json','pnpm-lock.yaml','pnpm-workspace.yaml','index.html','vite.config.js') { Copy-Input "frontend-javascript/$file" }
 foreach ($dir in 'backend-csharp/Common','backend-csharp/Configuration','backend-csharp/Infrastructure','backend-csharp/Maintenance','backend-csharp/app','frontend-javascript/public','frontend-javascript/scripts','frontend-javascript/src') {
+    # Git 不保留已清空的 Maintenance 目录。
+    if ($dir -eq 'backend-csharp/Maintenance' -and !(Test-Path -LiteralPath "$pw/$dir")) { continue }
     foreach ($file in Get-RegularFiles "$pw/$dir") {
         $name = [IO.Path]::GetRelativePath($pw,$file.FullName).Replace('\','/')
         if ($name -match '/\.|/(tests?|logs|bin|obj|node_modules|dist)/') { continue }
@@ -88,11 +97,11 @@ Push-Location $api
 try {
     $config = [xml](Get-Content -Raw NuGet.Config)
     if (@($config.configuration.packageSources.add).Count -ne 1 -or !$config.configuration.packageSources.SelectSingleNode('clear')) { throw 'Unexpected sources' }
-    if ((dotnet --version) -ne '10.0.403' -or $config.configuration.packageSources.add.value -cne 'https://api.nuget.org/v3/index.json') { throw 'Check SDK and NuGet source' }
-    dotnet restore AIIS.Backend.Api.csproj --configfile NuGet.Config --locked-mode
+    if ((dotnet --version) -ne '10.0.403' -or $config.configuration.packageSources.add.value -cne $mirror) { throw 'Check SDK and NuGet source' }
+    dotnet restore AIIS.Backend.Api.csproj --configfile NuGet.Config --source $nuget --locked-mode
     # -r 只设 RuntimeIdentifiers。显式固定单数属性，避免锁中混入构建机 RID。
     $env:RuntimeIdentifier = 'win-x64'
-    dotnet restore AIIS.Backend.Api.csproj --configfile NuGet.Config -r win-x64 -p:SelfContained=true -p:Configuration=Release --lock-file-path packages.win-x64.lock --locked-mode
+    dotnet restore AIIS.Backend.Api.csproj --configfile NuGet.Config --source $nuget -r win-x64 -p:SelfContained=true -p:Configuration=Release --lock-file-path packages.win-x64.lock --locked-mode
     dotnet publish AIIS.Backend.Api.csproj -c Release -r win-x64 --self-contained true --no-restore -o $out
 } finally { Pop-Location }
 

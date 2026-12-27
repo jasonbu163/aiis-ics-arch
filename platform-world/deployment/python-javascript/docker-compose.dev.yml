@@ -5,6 +5,8 @@ x-backend-dev: &backend-dev
   image: aiis-ics-arch-dev-backend:local
   build:
     context: ../../backend-python
+    args:
+      PW_SOURCE: "${PW_SOURCE:-cn}"
     dockerfile: Dockerfile.dev
   env_file:
     - ../../backend-python/.env.docker.dev
@@ -77,6 +79,8 @@ services:
     image: aiis-ics-arch-dev-frontend:local
     build:
       context: ../../frontend-javascript
+      args:
+        PW_SOURCE: "${PW_SOURCE:-cn}"
       dockerfile: Dockerfile.dev
     env_file:
       - ../../frontend-javascript/.env.docker.dev

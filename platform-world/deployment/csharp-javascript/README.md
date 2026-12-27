@@ -1,5 +1,13 @@
 # Same-origin JS and C# site
 
+[Storage, compatibility and recovery](../storage.md)
+
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../linux-dev.md). Run from `platform-world/deployment`. `node dev.mjs create csharp-js`
+
+## Manual production deployment
+
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../sources.md)
+
 Production with external MySQL, select one pair with CRUD by default · [Win11](../windows/external.md) · [Linux](../linux-prod.md)
 
 Run from the repository root using a POSIX shell, Docker Engine for Linux, Compose v2, Node 22, pnpm 11.11.0, curl and an approved existing MySQL private network. Loopback only. External access, TLS termination for the site and field cutover need separate approval.
@@ -36,21 +44,18 @@ export PW_DIST_DIR="$OUT/client/dist"
 
 ## 2. Site administrator setup
 
-Prepare absolute directories and the registered network on a controlled host. Replace the sample paths, network, projects and versioned image references. Stage and verify the indicated images. Production reuses the exact development build. Keep other stacks’ environment files and DBA credentials out of this stack.
+Prepare absolute directories and the registered network on a controlled host. Replace the sample paths, network, projects and versioned image references. Stage and verify the indicated images. Use the reviewed image for production. Keep other stacks’ environment files and DBA credentials out of this stack.
 
 ```sh
 unset COMPOSE_ENV_FILES COMPOSE_FILE COMPOSE_PROFILES
 export COMPOSE_DISABLE_ENV_FILE=1
 export PW_RUNTIME_DIR=/srv/pw/private PW_LOG_DIR=/srv/pw/logs PW_DB_NETWORK=pw-db
 export PW_BACKEND_IMAGE="pw-api:$VERSION"
-PROJECT=pw-csharp-dev
 PROD_PROJECT=pw-csharp-prod
-dev() { docker compose -p "$PROJECT" -f "$D/docker-compose.dev.yml" "$@"; }
 prod() { docker compose -p "$PROD_PROJECT" -f "$D/docker-compose.prod.yml" "$@"; }
-dev config --quiet
 prod config --quiet
 docker pull nginx:1.27-alpine@sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
-dev build backend
+docker build --build-arg PW_SOURCE="${PW_SOURCE:-cn}" -t "$PW_BACKEND_IMAGE" platform-world/backend-csharp
 docker image inspect --format '{{.Id}} {{.Config.User}}' "$PW_BACKEND_IMAGE"
 ```
 
@@ -79,17 +84,12 @@ export PW_LOG_DIR="$(docker volume inspect -f '{{.Mountpoint}}' "$logs")"
 
 
 ```sh
-dev up -d --no-build --wait
-curl -fsS http://127.0.0.1:28108/ready
-curl -fsSL http://127.0.0.1:28108/docs -o /dev/null
-curl -fsS http://127.0.0.1:15190/api/v1/health
-dev down
 prod up -d --no-build --wait
 prod ps
 curl -fsS http://127.0.0.1:18082/api/v1/health
 curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:18082/api/v1/auth/me
 ```
 
-Open http://127.0.0.1:18082 in a browser. Anonymous me should return 401. After login check plans, refresh and role denial. The Web endpoint hides docs and readiness. /health indicates liveness only. Readiness is checked inside the container. On failure check prod ps and restricted logs for mounts, UID, CA, certificate name, instance and grants. Never print expanded settings. Development also serves production dist. See C# documentation for hot reload.
+Open http://127.0.0.1:18082 in a browser. Anonymous me should return 401. After login check plans, refresh and role denial. The Web endpoint hides docs and readiness. /health indicates liveness only. Readiness is checked inside the container. On failure check prod ps and restricted logs for mounts, UID, CA, certificate name, instance and grants. Never print expanded settings.
 
 Before updating record the image ID, configuration version and hashes of dist and nginx.conf. Confirm schema compatibility and drain requests. Rebuild backend changes under a new tag and build JS changes into a fresh directory. After rotation or upgrading, update the paths and image and run `prod up -d --no-build --force-recreate --wait`. Sign in again. On failure use `prod down`, restore the previous compatible image, proxy, dist and configuration, then repeat production startup and checks. Never downgrade the database automatically, resubmit to another backend or retry writes with unknown outcomes. Stop with `prod down` without removing external networks or data.

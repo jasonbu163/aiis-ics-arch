@@ -1,0 +1,11 @@
+# 仅由受控入口叠加。禁止 Compose 隐式创建丢失的数据目录。
+services:
+  mysql:
+    labels:
+      pw.mysql.path: ${PW_MYSQL_DIR:?}
+    volumes:
+      - type: bind
+        source: ${PW_MYSQL_DIR:?Use the storage launcher}
+        target: /var/lib/mysql
+        bind:
+          create_host_path: false

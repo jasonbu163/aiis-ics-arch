@@ -28,6 +28,50 @@ internal sealed partial class RecordStore(DbConnection db, DbTransaction transac
         return command;
     }
 
+    internal async Task VerifyLog(string method)
+    {
+        await using var columns = Command("""
+            SELECT COLUMN_NAME FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='maintenance_logs' AND EXTRA NOT LIKE '%INVISIBLE%'
+            """);
+        await using (var rows = await columns.ExecuteReaderAsync(ct))
+            await CheckLogColumns(rows, ct);
+        if (method == "GET") return;
+        var action = method switch
+        {
+            "POST" => "INSERT", "PUT" => "UPDATE", "DELETE" => "DELETE",
+            _ => throw new InvalidOperationException()
+        };
+
+        // 只检查以日志为父表的传播动作。低权限不可见的对象须由 DBA 另核。
+        await using var safety = Command("""
+            SELECT EXISTS(SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
+              AND TABLE_NAME='maintenance_logs' AND ENGINE='InnoDB'),
+                   EXISTS(SELECT 1 FROM information_schema.REFERENTIAL_CONSTRAINTS
+              WHERE UNIQUE_CONSTRAINT_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='maintenance_logs'
+              AND ((@p0='UPDATE' AND UPDATE_RULE IN ('CASCADE','SET NULL','SET DEFAULT'))
+                OR (@p0='DELETE' AND DELETE_RULE IN ('CASCADE','SET NULL','SET DEFAULT')))),
+                   EXISTS(SELECT 1 FROM information_schema.TRIGGERS
+              WHERE EVENT_OBJECT_SCHEMA=DATABASE() AND EVENT_OBJECT_TABLE='maintenance_logs' AND EVENT_MANIPULATION=@p0)
+            """, action);
+        await using var result = await safety.ExecuteReaderAsync(ct);
+        if (!await result.ReadAsync(ct)) throw new InvalidOperationException();
+        CheckLogWrite(result);
+    }
+
+    internal static void CheckLogWrite(DbDataReader result)
+    {
+        if (result.GetInt32(0) != 1 || result.GetInt32(1) != 0 || result.GetInt32(2) != 0)
+            throw new InvalidOperationException();
+    }
+
+    internal static async Task CheckLogColumns(DbDataReader rows, CancellationToken ct)
+    {
+        HashSet<string> required = [.. Log.Data, "id", "created_at", "updated_at", "source", "custom_values"];
+        while (await rows.ReadAsync(ct)) required.Remove(rows.GetString(0));
+        if (required.Count != 0) throw new InvalidOperationException();
+    }
+
     internal async Task<List<Data>> Rows(string sql, params object?[] args)
     {
         await using var cmd = Command(sql, args);

@@ -1,5 +1,9 @@
 # C# 后端开发与隔离验证
 
+[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/install.zh-CN.md)
+
+[Mac、Win11、Linux 国内源与官方源切换](../deployment/sources.zh-CN.md)
+
 生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../deployment/windows/external.zh-CN.md) · [Linux](../deployment/linux-prod.zh-CN.md)
 
 [Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
@@ -30,8 +34,17 @@ C# 全模块隔离候选覆盖 54 组、240 项公开操作，其中 51 项 Inte
 1. 在 `platform-world/backend-csharp/` 确认已有专属 `~/.local/share/aiis/ARCH-BE-025-r5/.microsoft/usersecrets/aiis-ics-arch-backend-dotnet-dev/secrets.json`。从 ARCH-BE-025-r5 起目录归本人且权限 0700，文件 0600，路径无链接。宿主不切换 HOME。缺失或配置冲突先停止，不复制密钥。使用既有 SharedDev、LocalBusinessDevelopment、分离的 SigningKeyBase64 与 BindingKeyBase64，保持 AllowLogoutInsert 关闭。
 2. 仅在另获启用批准后，在该目录按[非秘密样例](.local-business.json.example)创建 `.local-business.json`，执行 `chmod 600 .local-business.json`。二选一。采用 native 时填入已核的 `schedulingAdopted`、`plcFactsV2Enabled`、`observationEnabled` 布尔值和两角色 actions 字符串数组。样例空权限和关闭开关仅示结构，并非现用值。基础动作、顺序和采用开关须与已有授权匹配。启用观测时可增加 `observationProfileFile`，指向仓外本人 0600 无链接的绝对路径，仅含已核的非秘密投影，字段见[目录校验](Configuration/LocalObservationCatalog.cs)。禁止放入生产者密钥或摘要。
 3. 如选择兼容模式，文件全部内容为 `{"source":"compatibility"}`。仅从同级 backend-python/.env 读取 API_PERMISSION_MODE、SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON、SCHEDULING_ADOPTED、PLC_FACTS_V2_ENABLED、OBSERVATION_ENABLED、OBSERVATION_PROFILE_FILE 单行字面量。角色列表为 JSON 数组，模式为 actions。不执行、插值、导入其他设置或自动换源。目录缺失或目标不符提示 `catalog_unavailable`，独立查询仍可用。
-4. 在交互终端执行 `dotnet run`。只读预检通过后监听 [健康入口](http://127.0.0.1:18108/health)，显示 `local_read_only`。按 [JS 说明](../frontend-javascript/README.zh-CN.md) 单独启动。需日常真实提交时先 Ctrl+C 停 API，再由本人执行 `dotnet run -- --local-mode=daily`，核对 `local_daily`。重启裸命令恢复只读，重新登录。退出和保存可能真实写库，重启不能撤销，不重试未知结果。沿用下述 3307 风险。
+4. 在交互终端执行 `dotnet run`。只读预检通过后监听 [健康入口](http://127.0.0.1:18108/health)，显示 `local_read_only`。按 [JS 说明](../frontend-javascript/README.zh-CN.md) 单独启动。需日常真实提交时先 Ctrl+C 停 API，再由本人执行 `dotnet run -- --local-mode=daily`，核对 `local_daily`。重启裸命令恢复只读，重新登录。退出和保存可能真实写库，重启不能撤销，不重试未知结果。
 5. 停止两端，将各自选择文件移出工程后恢复原入口。禁止混用管道、并行占用同一端口或用环境变量替换受保护键。非秘密普通设置按命令行、环境、专属 Secrets、开发 JSON、基础 JSON 的优先级读取。
+
+### 两种源码入口的数据库选择
+
+沿用一个应用账号和专属 User Secrets。`SharedDev:ConnectionString` 仅填 `Server`、`Port`（1–65535，兼容 3307）、`Database`、`User ID`、`Password`，与 `SharedDev:Database`、`Account` 及独立核实的 `ServerUuid` 保持一致。API 仍只监听 `127.0.0.1:18108`。连接与存储方式无关，失败不自动换库。
+
+- 只有精确的 `127.0.0.1` 且未指定 CA 时沿用 TLS Required。仅加密，不核服务端身份，限受信本机。
+- 单个规范 IPv4 或 DNS 主机名（含 `localhost`）须在同一 Secrets 的 `SharedDev:SslCaPath` 填写仓外受信 CA PEM 绝对路径，文件归当前用户、权限 0600、无链接。回环指定 CA 也使用 VerifyFull。连接串内禁止增加 TLS 选项，不从环境变量或命令行覆盖这些字段。暂拒绝 IPv6 字面值，仅有 AAAA 记录的主机未验证。
+- 外置库接入前另批核验可达性、驱动握手、信任链、有效期和 IP 或 DNS SAN 正反例。无法验证时停止。每次连接核 TLS、实例、库名、登录及授权用户名、严格模式、上海时间和事务状态。日常模式要求实例可写。
+- 每个进程在只读事务内核对一次 `users` 和 `token_blacklist` 并回滚。旧启动器的独立检查返回 `target_schema_catalog_ok` 或 `catalog_unavailable`（目录受限，退出码 4）。业务依赖在使用时检查。启动通过不证明授权和全部对象已核实。接入前由 DBA 核对来源、含角色的有效权限及触发器，只授目标库 SELECT，日常按需补 INSERT、UPDATE、DELETE。计划内变更后复核受影响路径再恢复写入。
 
 ## 本机共库入口（原联合启动器）
 
@@ -46,12 +59,12 @@ LOCAL=platform-world/backend-csharp/scripts/local_business.py
 
 - 裸调用只显示帮助。将 `read-only` 换成 `check` 只做配置与真实库只读预检。常规选择只读，确认需要真实提交时由本人在交互终端执行 `"$PY" -IB "$LOCAL" daily`。不要同时运行两种模式或另起同端口服务。
 - 启动器读取双方页面与操作授权所需字段，将经过验证的观测目录投影经管道交给 C#。目录不可用时关联功能受限。正式 JS 使用 Vite 开发 API、Vue、页面权限校验和固定代理，禁用自动环境加载、mock 及演示账号。打开 [JS](http://127.0.0.1:5190/)，相对路径 `/api/v1` 仅转发至回环 18108 的 Release API。首页和健康 200、匿名 me 401 表示通路正常，不证明业务写入。
-- 3307 与 Python 同库同表，现有应用账号有库级广权，应用只读限制依赖服务端。数据库端口可能对外监听，TLS Required 不核服务端身份，仅限受信环境。日常模式的获授权操作和退出会真实写入，禁止双写、重试未知结果或失败换端补写。
+- 旧账号仍可能有广权。日常模式操作和退出可能真实写入，禁止双写、重试未知结果或失败换端补写。
 - 保存操作并确认无在途请求，在所属终端按 Ctrl+C 联合停止。两端口释放后用 `"$PY" -IB "$LOCAL" read-only` 恢复只读。每次重启重新登录，切回只读不能撤销已提交数据。
 
 ## 固定工具链
 
-SDK **10.0.403** / net10.0 / runtime **10.0.14**；FastEndpoints/OpenApi8.3.0、FluentValidation12.1.1、EF Core/Relational10.0.14、Oracle MySql.EntityFrameworkCore10.0.12 / MySql.Data26.10.0、Serilog.AspNetCore10.0.0 / File7.0.0 / Compact3.0.0。测试使用 Test SDK18.11.0、MSTest4.5.2、MVC Testing10.0.14。精确直接版本归 [Directory.Packages.props](Directory.Packages.props)，三个项目分别保留锁文件；global.json 禁止 roll-forward/preview，NuGet.Config 清除继承源、仅官方 nuget.org。
+SDK **10.0.403** / net10.0 / runtime **10.0.14**；FastEndpoints/OpenApi8.3.0、FluentValidation12.1.1、EF Core/Relational10.0.14、Oracle MySql.EntityFrameworkCore10.0.12 / MySql.Data26.10.0、Serilog.AspNetCore10.0.0 / File7.0.0 / Compact3.0.0。测试使用 Test SDK18.11.0、MSTest4.5.2、MVC Testing10.0.14。精确直接版本归 [Directory.Packages.props](Directory.Packages.props)，三个项目分别保留锁文件；global.json 禁止 roll-forward/preview，NuGet.Config 清除继承源，默认使用华为云 NuGet 镜像，可用 --source 切回 nuget.org。
 
 ## 开发启动
 

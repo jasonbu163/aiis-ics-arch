@@ -2,7 +2,7 @@
 
 [中文](energy-management-guide.zh-CN.md) · [PW documentation index](README.md)
 
-Administrators define sampling, charts, and pricing items in **Energy Management → Configuration Management**. Collectors submit readings through the registered write API. Operators verify samples in **Data Management**, inspect charts and period usage in **Energy Statistics**, and consult current and hourly prices in **Energy Pricing**.
+Under **Energy Management**, only administrators can open **Configuration** to define sampling, charts and pricing items or **Data Management** to verify readings submitted through the registered write API. Users with the corresponding page and read grants can inspect charts and usage for authorized meters in **Energy Stats** and consult current and hourly prices in **Energy Price**.
 
 ```mermaid
 flowchart LR
@@ -10,13 +10,34 @@ flowchart LR
     B --> C[Registered sender posts a batch]
     C --> D[Samples and write receipt]
     B --> E[Chart binds meter metrics]
-    D --> F[Data Management and Energy Statistics]
+    D --> F[Data Management and Energy Stats]
     E --> F
     G[Pricing items] --> H[Hourly prices]
     H --> I[Current prices and history]
 ```
 
 Business times use Shanghai time. The sample timestamps below include the `+08:00` offset. The meters and readings in this guide are synthetic examples for an approved test environment.
+
+Use synthetic data only in an authorized isolated environment. Shift dates and filters together in Asia/Shanghai. Use past sample times with `+08:00`. Check keys first and replace occupied ones throughout. Records may persist. Submit each event once to one backend. Reconcile uncertain results before further action. Never retry automatically or write via the other backend. Sign in again after switching.
+
+## First electricity meter
+
+1. Have operations confirm observation enablement, energy target and read scope. As admin open Energy Management → Configuration. Using section 1, add and save enabled sampling group `electricity` (电量 / Electricity, order 10), meter `meter-01` (一号表 / Meter 1, include admin and the viewing role) and enabled write source `training-collector`. Check keys and reuse verified entries first.
+2. Add meter metric `energyInterval` for that meter and group, label 时段电量 / Interval electricity, free slot 2, quantity `energy`, interval, kWh, one decimal. Enable and show the column at order 10. Check the key and `interval` with section 3 discovery first. Collection requires neither price nor chart.
+3. Send one packet to the supplied backend on a trusted network without Bearer. Substitute a finished interval avoiding section 3 timestamps.
+
+```http
+POST /api/v1/integration/energy/consumption/registered-samples
+Content-Type: application/json
+
+{"sourceKey":"training-collector","target":"energy","taskNo":"GUIDE-A-001","observedAt":"2027-01-20T10:15:00+08:00","items":{"electricity":{"meter-01":{"quality":"good","values":{"energyInterval":2.5},"intervalStartAt":"2027-01-20T10:00:00+08:00","intervalEndAt":"2027-01-20T10:15:00+08:00"}}}}
+```
+
+4. Check HTTP 200 and keep `receiptId` and one `recordId`. As admin verify 2.5 in Data Management by meter, group and sampling time. Check energy registration on 403 and meter and enabled metrics on empty discovery. PLC facts and device observations do not populate energy.
+5. For the chart overview enable curve group `guidePower` (时段电量 / Interval electricity, order 10), choose this group and add this meter and metric as an enabled solid line. With statistics page, consumption read and meter access query Energy Stats for 10:00–10:15. Expect 2.5 kWh with complete coverage. Check gaps, boundary crossings and overlaps. Never sum instantaneous kW or count interval and cumulative usage twice.
+6. Pricing follows section 5 separately. As admin enable price item `electric` (电价 / Electricity, CNY/kWh, order 10). Add `"observedAt":"2027-01-20T10:00:00+08:00"` at the price body root. Move both examples to the same free past Shanghai hour and query that date. If 0.78 applies, manually calculate 2.5 × 0.78 = 1.95 CNY. Matching names do not assign tariffs or generate bills. For missing prices check item status, hour and price read access before calculating. Never assume zero.
+
+Signed-in users need the `monitor.energy` page and consumption read permission for statistics, or `auxiliary.price` and price read permission for pricing. An empty meter role array removes read access for every signed-in role.
 
 ## 1. Configure the module
 
@@ -131,8 +152,8 @@ From the controlled internal network, submit JSON to `POST /api/v1/integration/e
 
 1. Register `training-collector` or substitute an existing enabled test source. Select a capture time that source has yet to use. Send the first batch and check HTTP 200 and the seven records in the receipt.
 2. Copy the request with `observedAt` set to `2026-11-30T15:30:00+08:00`. Update the seven readings in legend order to 1235, 950, 565, 244.50, 648.50, 753.20, and 986.50. Retain the metric keys. Check that this batch also returns seven records.
-3. Open the chart overview in **Energy Statistics**. Leave the time range blank for recent samples or explicitly query `2026-11-30 15:00:00` through `15:30:00` Shanghai time. Open each chart’s status details. Expected period use is 35, 23, and 12 kWh for the three electric meters, 4.50 m³ for water, and 8.50, 3.20, and 11.50 Nm³ for hydrogen, argon, and natural gas. The expected results assume valid boundary readings, confirmed continuity, and gaps within the limit.
-4. Open **Data Management** to inspect samples and quality by meter, sampling group, and time. The curves plot recorded readings. Period usage follows the configured calculation rules. If an explicit time range is missing boundary readings, a sample fails the quality check, or a sampling gap exceeds the limit, open the details to inspect the incomplete reason.
+3. With the statistics page, consumption read permission and access to all meters in the chart, open the chart overview in **Energy Stats**. Leave the time range blank for recent samples or explicitly query `2026-11-30 15:00:00` through `15:30:00` Shanghai time. Open each chart’s status details. Expected period use is 35, 23, and 12 kWh for the three electric meters, 4.50 m³ for water, and 8.50, 3.20, and 11.50 Nm³ for hydrogen, argon, and natural gas. The expected results assume valid boundary readings, confirmed continuity, and gaps within the limit.
+4. As admin open **Data Management** to inspect samples and quality by meter, sampling group, and time. The curves plot recorded readings. Period usage follows the configured calculation rules. If an explicit time range is missing boundary readings, a sample fails the quality check, or a sampling gap exceeds the limit, open the details to inspect the incomplete reason.
 
 Replaying the same normalized request for the same source and time returns the original receipt. A request with different contents at a time already used for a successful batch from that source returns 409. Each batch commits as one transaction. A metric validation failure rejects the whole batch. Interval metrics also require `intervalStartAt` and `intervalEndAt`. [Registered write contract](../../contracts/published/http-api/energy-registered-ingest/README.md)
 
@@ -148,7 +169,7 @@ Sample history includes both time boundaries. Task usage checks the range, conti
 
 ## 4. Troubleshoot a registered write with HTTP 422
 
-For `equipment_observation.metric_scope`, open **Configuration Management → Meter metrics**. Check that the meter is in the current catalog and that the submitted meter ID, sampling group key, and metric key match an enabled definition.
+For `equipment_observation.metric_scope`, open **Configuration → Meter metrics**. Check that the meter is in the current catalog and that the submitted meter ID, sampling group key, and metric key match an enabled definition.
 
 | Stored definition | Request fragment | Result |
 | --- | --- | --- |
@@ -159,7 +180,7 @@ In this example `argon-01` identifies the meter. A previous test saved it as the
 
 ## 5. Maintain hourly prices
 
-In **Energy Pricing**, each enabled item shows its own current price and record time. History is grouped by Shanghai hours and can be filtered by day. Readings and pricing items are maintained separately.
+In **Energy Price**, each enabled item shows its own current price and record time. History is grouped by Shanghai hours and can be filtered by day. Readings and pricing items are maintained separately.
 
 Use `POST /api/v1/integration/energy/pricing/hours` to submit only the items you intend to update.
 
@@ -168,6 +189,8 @@ Use `POST /api/v1/integration/energy/pricing/hours` to submit only the items you
 ```
 
 A missing or null `observedAt` uses server time for the price write. If supplied, the timestamp must have an offset and cannot be in the future. The last successful write controls each submitted item for that Shanghai hour. Other items in the hour retain their values and record metadata. Use `GET /api/v1/integration/energy/pricing/current` for current prices. Use `GET /api/v1/integration/energy/pricing/hours?date=2026-11-30` for one Shanghai day, or omit `date` for paginated history across all days. The external pricing endpoints require neither a Bearer token nor write registration on the controlled internal network. [Pricing integration contract](../../contracts/published/http-api/energy-pricing-integration-v1/README.md)
+
+For the hourly POST check `data.hourStart` and `data.values.electric.price=0.78`. For the history GET substitute the Shanghai date of that hour, find the row by `data.items[].hourStart` and check its `values.electric.price`. The `electric` key may be absent for hours without that item. For the current GET find `itemKey=electric` in `data[]`. Its `price` is null without an applicable price and 0 for a zero price. Per item, `observedAt` denotes recording time and `updatedAt` saving time. Filling an earlier hour preserves newer current prices.
 
 ## 6. Data table responsibilities
 

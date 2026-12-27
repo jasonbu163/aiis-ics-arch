@@ -2,7 +2,7 @@
 
 [English](energy-management-guide.md) · [PW 文档索引](README.zh-CN.md)
 
-管理员在「能耗管理 → 配置管理」定义采样、曲线和单价项目。采集方按登记接口提交读数。操作者在「数据管理」核对采集记录，在「能耗统计」看曲线和时段用量，在「能耗单价」查各项目现价和小时历史。
+「能耗管理 → 配置管理」和「数据管理」仅限管理员。管理员在前者定义采样、曲线和单价项目，在后者核对采集方通过登记接口提交的读数。有相应页面和读取权限的用户可在「能耗统计」查看授权表计的曲线和时段用量，在「能耗单价」查现价和小时历史。
 
 ```mermaid
 flowchart LR
@@ -17,6 +17,27 @@ flowchart LR
 ```
 
 所有业务时间按上海时间理解。接口中的示例采集时间带 `+08:00`。本手册的表计和读数为合成示例，请在获准的测试环境操作。
+
+仅在获准的隔离环境用合成数据演练。按上海时间（Asia/Shanghai）统一替换日期和查询范围，采样用已发生的时间，保留 `+08:00`。先查键，已占用就整组换新，记录可能长期保留。每笔只向一个后端提交一次，结果不明先查单，禁止自动重试或换端补写。切端后重新登录。
+
+## 第一块电表
+
+1. 让运维确认已启用观测服务、能耗目标与读取范围。管理员登录能耗管理 → 配置管理。按第 1 节分别新增并保存启用的采样组 `electricity`（电量 / Electricity，排序 10）、表计 `meter-01`（一号表 / Meter 1，可读角色至少保留 admin 并勾选实际查看岗位）和启用的写入登记 `training-collector`。先查同键，已有则核对并沿用。
+2. 在表计指标配置选 `meter-01` 和 `electricity`，新增 `energyInterval`，名称「时段电量 / Interval electricity」，空槽 2，物理量 `energy`、时段增量、kWh、小数 1，启用并显示列，顺序 10。先用第 3 节发现 GET 确认该键和 `interval`。无需单价或曲线即可收数。
+3. 可信内网免 Bearer，向交接后端发一包。替换为已结束的完整区间，避免和第 3 节同刻。
+
+```http
+POST /api/v1/integration/energy/consumption/registered-samples
+Content-Type: application/json
+
+{"sourceKey":"training-collector","target":"energy","taskNo":"GUIDE-A-001","observedAt":"2027-01-20T10:15:00+08:00","items":{"electricity":{"meter-01":{"quality":"good","values":{"energyInterval":2.5},"intervalStartAt":"2027-01-20T10:00:00+08:00","intervalEndAt":"2027-01-20T10:15:00+08:00"}}}}
+```
+
+4. 核对 HTTP 200，保存回执 `receiptId` 和一条 `recordId`。管理员在数据管理按表、组、采集时刻核对 2.5。403 查能耗写入登记，发现为空查表计和启用指标。普通 PLC 事实、设备观测不会自动转入。
+5. 要在曲线概览查看，配置启用曲线组 `guidePower`（时段电量 / Interval electricity，排序 10），选上述组，添加上述表和指标，实线、启用。持统计页面、用量读权及表计范围的用户在能耗统计查 10:00–10:15，完整无重叠应为 2.5 kWh。缺口、跨界或重叠先对区间。瞬时 kW 不能直接累加，用量也不能重复计入累计与增量。
+6. 单价另走第 5 节。管理员先在单价项目配置启用 `electric`（电价 / Electricity，CNY/kWh，排序 10）。将价格正文顶层加 `"observedAt":"2027-01-20T10:00:00+08:00"`，与上例同步换到过去且未占用的上海小时，查该日历史。若该小时适用 0.78，手算 2.5 × 0.78 = 1.95 CNY。系统不按同名自动配价或出账。无价格先核对项目启用、小时和单价读权，不能当零。
+
+登录用户看统计需 `monitor.energy` 页面和用量读取权限，看单价需 `auxiliary.price` 页面和价格读取权限。表计可读角色留空数组会让所有登录角色失去该表读取权。
 
 ## 1. 按顺序配置
 
@@ -131,8 +152,8 @@ flowchart LR
 
 1. 先登记 `training-collector` 或在请求中代入已启用的测试来源。选用该来源尚未占用的采集时间。提交首包，确认 HTTP 200 和回执里的七条记录。
 2. 复制第一包，把时间改为 `2026-11-30T15:30:00+08:00`。按表中图例顺序将七个读数更新为 1235、950、565、244.50、648.50、753.20、986.50，保持指标键不变。确认这包也返回七条记录。
-3. 打开「能耗统计 → 曲线概览」。留空采集时间看近期采样，或明确选择上海时间 `2026-11-30 15:00:00` 至 `15:30:00`。展开各图状态详情。对以上两包，三块电表用量为 35、23、12 kWh，用水为 4.50 m³，氢气、氩气、天然气分别为 8.50、3.20、11.50 Nm³。结果以边界读数有效、连续性确定、间隔合规为前提。
-4. 打开「数据管理」，按表计、采样组及时间查样本和质量。曲线显示的是采集读数，时段用量按统计规则计算。明确时间窗缺少边界读数、读数品质不合格或间隔超限时，查看详情中的不完整原因。
+3. 有统计页面、用量读权及图中所有表计访问权的用户打开「能耗统计 → 曲线概览」。留空采集时间看近期采样，或明确选择上海时间 `2026-11-30 15:00:00` 至 `15:30:00`。展开各图状态详情。对以上两包，三块电表用量为 35、23、12 kWh，用水为 4.50 m³，氢气、氩气、天然气分别为 8.50、3.20、11.50 Nm³。结果以边界读数有效、连续性确定、间隔合规为前提。
+4. 管理员打开「数据管理」，按表计、采样组及时间查样本和质量。曲线显示的是采集读数，时段用量按统计规则计算。明确时间窗缺少边界读数、读数品质不合格或间隔超限时，查看详情中的不完整原因。
 
 相同来源、采集时刻和规范化请求的重发返回原回执。成功批次占用该时刻后，再交不同内容会返回 409。每包在同一事务提交，任一指标失败会拒绝整包。区间量需要 `intervalStartAt`、`intervalEndAt`，更完整的请求约束详见合同。[登记写入合同](../../contracts/published/http-api/energy-registered-ingest/README.zh-CN.md)
 
@@ -164,10 +185,12 @@ GET /api/v1/integration/energy/consumption/task-usage?taskNo=ENERGY-TRAINING-01&
 外部调用 `POST /api/v1/integration/energy/pricing/hours`，可只提交需要更新的项目。
 
 ```json
-{"items":{"electric":{"price":0.78,"remark":"合成电价"}}}
+{"items":{"electric":{"price":0.78,"remark":"Synthetic electricity price"}}}
 ```
 
 单价写入省略或传空 `observedAt` 时使用服务器时间。提供时间时应携带时区，且不得晚于当前时刻。调用重复写入同一上海小时和项目时，以最近成功写入为准。同小时未提交的项目和记录元数据保持不变。使用 `GET /api/v1/integration/energy/pricing/current` 查各项目现价，使用 `GET /api/v1/integration/energy/pricing/hours?date=2026-11-30` 查指定自然日，省略 `date` 则查询全部历史并分页。外部单价接口可在受控内网调用，无需 Bearer 或写入登记。[单价接口合同](../../contracts/published/http-api/energy-pricing-integration-v1/README.zh-CN.md)
+
+小时 POST 核对 `data.hourStart` 和 `data.values.electric.price=0.78`。历史 GET 的日期换成该小时所在上海日期，按 `data.items[].hourStart` 找对应行，核对行内 `values.electric.price`。该小时未录电价时可缺少 `electric` 键。现价 GET 在 `data[]` 找 `itemKey=electric`，无适用价格时 `price` 为 null，零价为 0。逐项 `observedAt` 指记录时间，`updatedAt` 指保存时间。补录旧小时不覆盖较新小时的现价。
 
 ## 6. 数据表职责
 

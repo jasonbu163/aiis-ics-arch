@@ -1,5 +1,9 @@
 # C# backend development and isolated verification
 
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/install.md)
+
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/sources.md)
+
 Production with external MySQL, select one pair with CRUD by default · [Win11](../deployment/windows/external.md) · [Linux](../deployment/linux-prod.md)
 
 [Windows 11 installation · Python + TS and C# + JS on one database](../deployment/windows/shared.md) · Install once and run one pair at a time. Both default to single-schema CRUD.
@@ -30,8 +34,17 @@ For the verified macOS arm64 source host only. Keep the joint launcher until cut
 1. In `platform-world/backend-csharp/`, confirm that `~/.local/share/aiis/ARCH-BE-025-r5/.microsoft/usersecrets/aiis-ics-arch-backend-dotnet-dev/secrets.json` already exists. Use owner-only directories (0700 from ARCH-BE-025-r5), a 0600 file and no links. HOME stays unchanged. Stop on missing or conflicting settings. Never copy keys. Keep SharedDev, LocalBusinessDevelopment, separate SigningKeyBase64 and BindingKeyBase64 and AllowLogoutInsert disabled.
 2. Once authorized, create `.local-business.json` here following the [non-secret example](.local-business.json.example). Run `chmod 600 .local-business.json`. Select one source. For native, supply verified boolean values for `schedulingAdopted`, `plcFactsV2Enabled` and `observationEnabled`, and both role action arrays. Empty lists and disabled flags illustrate the format and do not reflect current values. Base actions, order and adoption must match existing grants. For observation, optionally set `observationProfileFile` to a private, owner-held 0600 absolute file outside the repo with no links. Use only the [validated non-secret projection](Configuration/LocalObservationCatalog.cs). Exclude producer keys and digests.
 3. For compatibility, use only `{"source":"compatibility"}`. Only API_PERMISSION_MODE, SUPERVISOR_API_PERMISSIONS_JSON, OPERATOR_API_PERMISSIONS_JSON, SCHEDULING_ADOPTED, PLC_FACTS_V2_ENABLED, OBSERVATION_ENABLED and OBSERVATION_PROFILE_FILE are parsed as single-line literals from the sibling backend-python/.env. Use actions and JSON arrays. No execution, interpolation, other settings or automatic fallback. Missing or mismatched catalogs report `catalog_unavailable` and leave independent reads available.
-4. Run `dotnet run` interactively. After read-only preflight, expect `local_read_only` and [health](http://127.0.0.1:18108/health). Start [JS](../frontend-javascript/README.md) separately. For authorized real submissions, stop the API with Ctrl+C and personally run `dotnet run -- --local-mode=daily`. Check for `local_daily`. Restart without arguments to restore read-only mode and sign in again. Logout and saves may commit changes. Restart cannot undo them. Never retry an unknown outcome. The 3307 risks below still apply.
+4. Run `dotnet run` interactively. After read-only preflight, expect `local_read_only` and [health](http://127.0.0.1:18108/health). Start [JS](../frontend-javascript/README.md) separately. For authorized real submissions, stop the API with Ctrl+C and personally run `dotnet run -- --local-mode=daily`. Check for `local_daily`. Restart without arguments to restore read-only mode and sign in again. Logout and saves may commit changes. Restart cannot undo them. Never retry an unknown outcome.
 5. Stop both processes and move both selectors outside the projects to restore the original entries. Do not mix stdin, reuse occupied ports or override protected keys. Ordinary settings follow CLI, process environment, dedicated Secrets, development JSON and base JSON in descending priority.
+
+### Database selection for both source launchers
+
+Keep one application account and the existing dedicated User Secrets. Set `SharedDev:ConnectionString` with exactly `Server`, `Port` (1–65535, including 3307), `Database`, `User ID` and `Password`. Match `SharedDev:Database`, `Account` and the independently verified `ServerUuid`. Keep the API on `127.0.0.1:18108`. Storage type does not affect the connection. No automatic fallback occurs.
+
+- Only literal `127.0.0.1` without a CA uses TLS Required. It encrypts traffic without authenticating the server. Use it only on a trusted host.
+- For one canonical IPv4 address or DNS name (including `localhost`), set `SharedDev:SslCaPath` in the same Secrets to an absolute path to a trusted CA PEM outside the repository, owned by the current user, mode 0600, without links. Supplying it on loopback also selects VerifyFull. Do not add TLS options to the connection string or override these fields through environment variables or CLI. IPv6 literals are rejected. AAAA-only hosts remain unverified.
+- Before external use, separately verify reachability, the actual driver handshake, chain, validity and matching IP or DNS SAN, including rejection of the wrong identity. Stop if verification fails. Each connection checks TLS, instance, schema, both usernames, strict SQL, Shanghai time and transaction state. Daily mode requires a writable instance.
+- Each process checks `users` and `token_blacklist` once in a read-only transaction and rolls back. The launcher's separate check returns `target_schema_catalog_ok` or `catalog_unavailable` (exit 4 for restricted catalog access). Modules check dependencies on use. Startup does not certify grants or all database objects. Before adoption have the DBA verify allowed origins, effective role grants and triggers. Limit SELECT to the target schema and add only necessary INSERT, UPDATE and DELETE for daily use. After planned changes, recheck affected paths before resuming writes.
 
 ## Shared local development (original joint launcher)
 
@@ -46,12 +59,12 @@ LOCAL=platform-world/backend-csharp/scripts/local_business.py
 
 - No arguments prints help. Replace `read-only` with `check` for configuration and read-only database preflight alone. Use read-only by default. For real submissions the owner explicitly runs `"$PY" -IB "$LOCAL" daily` in an interactive terminal. Run one mode at a time and keep both ports exclusive.
 - The launcher selects page and action settings and pipes a validated observation catalog projection to C#. Dependent features are restricted if unavailable. The official JS project runs through the Vite development API with Vue, page access validation and a fixed proxy. Automatic environment loading, mocks and demo accounts are disabled. Open [JS](http://127.0.0.1:5190/). Relative `/api/v1` goes only to the loopback Release API on 18108. Home and health 200 plus anonymous me 401 confirm connectivity only.
-- Both backends share tables on 3307. The application account has broad schema grants and read-only restrictions depend on the service. The database port may be externally reachable. TLS Required does not verify server identity. Use a trusted environment only. Authorized daily actions and logout write real data. Never dual-write, retry unknown outcomes or resubmit via another backend.
+- Older accounts may still have broad grants. Daily actions and logout can write real data. Never dual-write, retry unknown outcomes or resubmit via another backend.
 - Save work and wait for pending requests to finish. Press Ctrl+C in the owning terminal to stop both services. Once both ports are free, restore with `"$PY" -IB "$LOCAL" read-only`. Sign in again after every restart. Returning to read-only cannot undo committed data.
 
 ## Fixed toolchain
 
-SDK **10.0.403**, net10.0, runtime **10.0.14**; FastEndpoints/OpenApi 8.3.0, FluentValidation 12.1.1, EF Core/Relational 10.0.14, Oracle MySql.EntityFrameworkCore 10.0.12 / MySql.Data 26.10.0, Serilog.AspNetCore 10.0.0 / File 7.0.0 / Compact 3.0.0. Tests use Test SDK 18.11.0, MSTest 4.5.2, MVC Testing 10.0.14. Direct versions are centralized in [Directory.Packages.props](Directory.Packages.props); all three projects retain lock files. `global.json` disables roll-forward and preview. `NuGet.Config` clears inherited sources and uses only official nuget.org.
+SDK **10.0.403**, net10.0, runtime **10.0.14**; FastEndpoints/OpenApi 8.3.0, FluentValidation 12.1.1, EF Core/Relational 10.0.14, Oracle MySql.EntityFrameworkCore 10.0.12 / MySql.Data 26.10.0, Serilog.AspNetCore 10.0.0 / File 7.0.0 / Compact 3.0.0. Tests use Test SDK 18.11.0, MSTest 4.5.2, MVC Testing 10.0.14. Direct versions are centralized in [Directory.Packages.props](Directory.Packages.props); all three projects retain lock files. `global.json` disables roll-forward and preview. `NuGet.Config` clears inherited sources and defaults to Huawei Cloud. Use --source to select nuget.org.
 
 ## Development startup
 

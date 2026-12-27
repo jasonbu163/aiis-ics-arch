@@ -1,4 +1,6 @@
 // 仅初始化全新、独占的本机 database-only 实例。日常运维直接使用 Compose。
+import { image as mysqlImage, policy, registration, validateMount } from './storage.mjs'
+import { composePath, verifyRunning } from './bind.mjs'
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -7,7 +9,7 @@ import { parseEnv } from 'node:util'
 
 const [action, variant, dir, uuid] = process.argv.slice(2)
 const frontend = { ts: 'typescript', js: 'javascript' }[variant]
-const site = resolve(dir || '.').replaceAll('\\', '/')
+const site = composePath(resolve(dir || '.'))
 const hex = bytes => randomBytes(bytes).toString('hex')
 const read = path => readFileSync(path, 'utf8')
 const save = (name, value) => writeFileSync(join(site, name), value, { flag: 'wx', mode: 0o600 })
@@ -49,7 +51,7 @@ FRONTEND_HOST_PORT=18081
 function docker(args, input, env = {}) {
   try {
     return execFileSync('docker', args, {
-      input, env: { ...process.env, ...env }, stdio: 'pipe', encoding: 'utf8', timeout: 300000
+      input, env: { ...process.env, ...env }, stdio: 'pipe', encoding: 'utf8', timeout: 1200000
     }).trim()
   } catch (error) {
     // 不回显子进程命令、SQL 或含凭据的配置。
@@ -80,9 +82,19 @@ function init() {
   const node = inspect('container', 'inspect', id + 'db-mysql')
   const net = inspect('network', 'inspect', network)
   const data = id + 'db_mysql_data'
-  check(node.State.Health?.Status === 'healthy' && node.Image === inspect('image', 'inspect', 'mysql:8.4.6').Id &&
+  const devBind = action === 'init-dev' && site === composePath(resolve(import.meta.dirname, '../../runtime/platform-world/dev'))
+  if (devBind) {
+    const state = registration(site, id + 'db')
+    check(state.uuid === uuid, 'Expected the verified Dev registration before initialization')
+    validateMount(site, id + 'db', node)
+    verifyRunning(state, node)
+  }
+  check(node.State.Health?.Status === 'healthy' && node.Image === inspect('image', 'inspect', mysqlImage).Id &&
     node.Config.Labels['com.docker.compose.project'] === id + 'db' &&
-    node.Mounts.length === 1 && node.Mounts[0].Name === data && node.Mounts[0].Destination === '/var/lib/mysql' &&
+    (devBind || node.Mounts.some(m => m.Name === data && m.Destination === '/var/lib/mysql')) &&
+    (action === 'init-dev'
+      ? node.Mounts.length === 2 && node.Mounts.some(m => m.Name === id + '-tls' && m.Destination === '/run/mysql-tls' && !m.RW)
+      : node.Mounts.length === 1) &&
     !Object.keys(node.HostConfig.PortBindings || {}).length && net.Internal &&
     Object.keys(node.NetworkSettings.Networks).join() === network &&
     Object.keys(net.Containers).join() === node.Id, 'Expected a healthy, isolated database-only container')
@@ -91,12 +103,14 @@ function init() {
   const mask = Buffer.alloc(4)
   mask.writeUInt32BE((0xffffffff << (32 - bits)) >>> 0)
   const host = address + '/' + mask.join('.')
+  // C# 的运行时账号使用 CIDR。迁移账号沿用独立的点分掩码。
+  const appHost = action === 'init-dev' ? address + '/' + bits : host
   const account = `'migrator'@'${host}'`
   const sql = query => docker(['exec', '-i', node.Id, 'sh', '-ec',
     'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -NB'], query)
   check(/^[a-f0-9-]{36}$/.test(uuid) && sql('SELECT @@server_uuid') === uuid, 'Wrong server UUID')
   check(sql('SELECT @@version,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),@@log_bin=0 OR @@log_bin_trust_function_creators=1')
-    === '8.4.6\t28800\t1', 'Check MySQL version, time zone and trigger policy')
+    === policy.managed + '\t28800\t1', 'Check MySQL version, time zone and trigger policy')
   check(sql('SHOW DATABASES').split('\n').sort().join() ===
     ['mysql','sys','performance_schema','information_schema',id].sort().join() &&
     sql("SELECT CONCAT(user,'@',host,account_locked) FROM mysql.user ORDER BY user") ===
@@ -106,8 +120,9 @@ function init() {
       + (SELECT COUNT(*) FROM information_schema.events WHERE event_schema=DATABASE())
       + (SELECT COUNT(*) FROM information_schema.processlist WHERE id<>connection_id()
           AND NOT (user='event_scheduler' AND command='Daemon'))`) === '0', 'Not a new exclusive empty instance')
-  const volumes = docker(['volume','ls','--format','{{.Name}}']).split('\n')
-  check(!volumes.includes(evidence) && !volumes.includes(profiles), 'Site volumes already exist')
+  for (const name of [profiles, evidence]) {
+    check(!docker(['volume','ls','--filter','name=^'+name+'$','--format','{{.Name}}']), 'Site volume already exists')
+  }
   const runner = inspect('image', 'inspect', image).Id
   for (const volume of [profiles, evidence]) {
     docker(['volume', 'create', volume])
@@ -120,7 +135,7 @@ function init() {
       runner, 'python', 'main.py', '--maintenance', action], undefined, env)
   }
   const secret = hex(24)
-  save('identity.txt', `${id} ${uuid} ${host} ${runner}\n`)
+  save('identity.txt', `${id} ${uuid} ${appHost} ${runner}\n`)
   sql(`CREATE USER ${account} IDENTIFIED BY '${secret}' ACCOUNT LOCK`)
   try {
     sql(`GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON ${id}.* TO ${account};
@@ -150,7 +165,7 @@ function init() {
   check(sql(`SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='${id}'
     AND event_object_table='acq_plc_facts_history' AND definer='migrator@${host}'`) === '3', 'Unexpected triggers')
   // 锁定的触发器定义者仍需以下表级权限。
-  const user = `'pwapp'@'${host}'`
+  const user = `'pwapp'@'${appHost}'`
   sql(`GRANT SELECT,TRIGGER ON ${id}.acq_plc_facts_history TO ${account};
       GRANT SELECT ON ${id}.acq_consumption_activation TO ${account};
       GRANT SELECT ON ${id}.acq_consumption_streams TO ${account};
@@ -167,7 +182,7 @@ function init() {
   console.log('40 migrations completed. Admin created. Protect initial-admin.txt and rotate the password.')
 }
 
-if (!['prepare','init'].includes(action) || !['js','ts'].includes(variant) || !dir ||
+if (!['prepare','init','init-dev'].includes(action) || !['js','ts'].includes(variant) || !dir ||
     process.argv.length !== (action === 'prepare' ? 5 : 6)) {
   console.log('node init-db.mjs prepare ts|js SITE\nnode init-db.mjs init ts|js SITE SERVER_UUID')
   if (action) process.exitCode = 2
@@ -178,7 +193,7 @@ if (!['prepare','init'].includes(action) || !['js','ts'].includes(variant) || !d
     else init()
   } catch (error) {
     console.error(error.message)
-    if (action === 'init') console.error('Stop. Keep isolated. Check the migration account and evidence before recovery.')
+    if (action !== 'prepare') console.error('Stop. Keep isolated. Check the migration account and evidence before recovery.')
     process.exitCode = 1
   }
 }

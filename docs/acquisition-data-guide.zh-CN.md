@@ -1,8 +1,36 @@
 # 采集数据模块原理与使用
 
+[PW 文档](../platform-world/docs/README.zh-CN.md)
+
+仅在获准的隔离环境用合成数据演练。按上海时间（Asia/Shanghai）统一替换日期和查询范围，采样用已发生的时间，保留 `+08:00`。先查键，已占用就整组换新，记录可能长期保留。每笔只向一个后端提交一次，结果不明先查单，禁止自动重试或换端补写。切端后重新登录。
+
+## 第一次模拟 · 普通 v2 流
+
+1. 运维确认采集服务已采用、可信网络可达且目标未绑定消费者。管理员打开采集数据 → 来源配置，查 `PLC-A`，未占用时新增第三方 `external`，实例 `external-a`，PLC `PLC-A`，代次 `gen-a`。保存后复制接入参数。普通来源没有独立启停按钮。未登记、已删除或被接管时停止发送，由管理员核对当前登记，禁止改旧包冒充新来源。
+2. 在交接后端 Swagger 的 Acquisition - Data - Integration 找 `POST /api/v1/integration/plc-facts/samples`，Try it out，粘贴第 6 节首个 JSON，把时间换成刚才上海时刻并核对三标识，Execute 一次。也可直接向同路径 POST UTF-8 `application/json`。普通内网调用免 Bearer。422 检查字符串序号、整数 DB、点类型和时间偏移，正文不传 `sourceType`。
+3. 核对第 6 节回执，再按下表查。最新应为 `42`、`good`。历史从 `data.items` 找 `external-sample-001` 的 `id`，代入详情路径，核对 `data.points`。新流序号从字符串 `"1"` 开始，本例只有一个点。
+
+```http
+GET /api/v1/acquisition-data/latest?plcId=PLC-A&dbNumber=21&pointId=demo_counter
+GET /api/v1/acquisition-data/history?plcId=PLC-A&dbNumber=21
+GET /api/v1/acquisition-data/history/{id}
+```
+
+| 登记及标识 | POST | 结果与查询 |
+|---|---|---|
+|普通来源三标识、DB、样本、点|`/api/v1/integration/plc-facts/samples`|采集历史、上方 latest 和 history|
+|[观测来源](equipment-status-process-monitoring-guide.zh-CN.md) · sourceKey, target, taskNo, groupKey, metricKey|`/api/v1/integration/observations`|设备状态、过程监控 · `GET /api/v1/integration/observations/latest?sourceKey=sma-demo-1&target=latest`（历史目标改用 `target=history`）|
+|[能耗来源](../platform-world/docs/energy-management-guide.zh-CN.md) · sourceKey, groupKey, meterId, metricKey|`/api/v1/integration/energy/consumption/registered-samples`|能耗管理 · `GET /api/v1/integration/energy/consumption/samples`（必填 `meterId`、`from`、`to`，完整查询见能耗分册第 3 节）|
+
+三者不自动互转。消费程序需另行配置读取、语义映射及目标登记投递，核对目标回执。CA 为 FFS 历史名称。现场工具见 [AW](../automation-world/README.zh-CN.md).
+
+## 版本选择 · 普通演练无需迁移
+
+以下 v3 前提由运维另行核对。TS + Python 采集开关为 `PLC_FACTS_V2_ENABLED`，JS + C# 看实际 `Modules:Acquisition:Adopted`，关闭时先找部署负责人。
+
 默认 v2 每份样本最多 512 点。显式选用[整 DB 上报 v3](../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)时，每份样本含 1–1024 点，含空白的 UTF-8 请求原文最多 1,048,576 字节。
 
-先按批准的停写迁移增加历史表可空列 `acq_plc_facts_history.ingest_contract`，升级全部读服务，再启用 v3 写入。启动、重启、换目标或重连后，首发前同源调用 `GET /api/v1/integration/plc-facts/v3/capabilities`，核对 HTTP 200、code 200 和四项能力。ready 仅说明服务和结构就绪，普通来源仍需登记，消费者绑定目标拒绝普通写入。探测失败时暂停并保留队列，禁止拆分或降版。
+仅当采用 v3 时，运维须按批准的停写迁移增加历史表可空列 `acq_plc_facts_history.ingest_contract`，升级全部读服务，再启用 v3 写入。启动、重启、换目标或重连后，首发前同源调用 `GET /api/v1/integration/plc-facts/v3/capabilities`，核对 HTTP 200、code 200 和四项能力。ready 仅说明服务和结构就绪，普通来源仍需登记，消费者绑定目标拒绝普通写入。探测失败时暂停并保留队列，禁止拆分或降版。
 
 历史详情和授权的 next 读取 v3 须传 `fullSample=true`，否则返回 409 `full_sample_required`，游标不动。协商响应必须含 `ingestContract`，null 表示未记录。核对单轮用历史 ID，latest 可跨轮合并，超过 512 点。v3 使用 `POST /api/v1/integration/plc-facts/v3/samples` 和 `contractVersion=plc-facts/v3`。下文示例沿用 v2。
 
@@ -145,7 +173,7 @@ flowchart LR
 | `dataType` | PLC 原值类型，例如 `INT`、`BOOL`、`REAL`，后端按类型校验。 |
 | `value` | 采集值，例如整数 `42` 或布尔值 `true`。质量为 `bad` 时填 `null`。 |
 | `quality` | `good` 表示本次值有效，`bad` 表示采集失败或缺测。 |
-| `observedAt` | 点位的原采集时间，例如 `2026-11-11T17:00:00+08:00`。补传沿用原时间。 |
+| `observedAt` | 点位的原采集时间，例如 `2027-01-20T17:00:00+08:00`。补传沿用原时间。 |
 | `name` | 用于显示的点位名称。 |
 | `reason` | 失败或缺测原因，例如 `missing`。`good` 时可省略或填 `null`。 |
 
@@ -174,7 +202,7 @@ DAA 从已生效的本机采集配置生成样本，保存本机记录并按所�
       "dataType": "INT",
       "value": 42,
       "quality": "good",
-      "observedAt": "2026-11-11T17:00:00+08:00"
+      "observedAt": "2027-01-20T17:00:00+08:00"
     }
   ]
 }
@@ -246,7 +274,7 @@ DAA 从已生效的本机采集配置生成样本，保存本机记录并按所�
 程序读取单点时，调用 `GET /api/v1/acquisition-data/latest` 并传入 `plcId`、`dbNumber` 和 `pointId`。这条命令使用上面的合成标识，运行前将 PLC 改为当前环境已登记且允许读取的值。
 
 ```bash
-curl --get 'http://127.0.0.1:8000/api/v1/acquisition-data/latest' \
+curl --get 'https://pw.example.invalid/api/v1/acquisition-data/latest' \
   --data-urlencode 'plcId=PLC-A' \
   --data-urlencode 'dbNumber=21' \
   --data-urlencode 'pointId=demo_counter'
@@ -259,12 +287,12 @@ curl --get 'http://127.0.0.1:8000/api/v1/acquisition-data/latest' \
 例如查询合成 PLC 的一天历史，再用列表返回的 `id` 查询完整点集；实际使用时替换目标、标识、时间及详情 ID：
 
 ```bash
-curl --get 'http://127.0.0.1:8000/api/v1/acquisition-data/history' \
+curl --get 'https://pw.example.invalid/api/v1/acquisition-data/history' \
   --data-urlencode 'plcId=PLC-A' \
   --data-urlencode 'dbNumber=21' \
-  --data-urlencode 'from=2026-11-11T00:00:00+08:00' \
-  --data-urlencode 'to=2026-11-12T00:00:00+08:00'
-curl 'http://127.0.0.1:8000/api/v1/acquisition-data/history/123'
+  --data-urlencode 'from=2027-01-20T00:00:00+08:00' \
+  --data-urlencode 'to=2027-01-21T00:00:00+08:00'
+curl 'https://pw.example.invalid/api/v1/acquisition-data/history/123'
 ```
 
 | 想做什么 | 接口 |

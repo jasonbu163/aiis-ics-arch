@@ -1,0 +1,9 @@
+# 新登记项目独占卷。卷由启动器预建，丢失时 Compose 不得创建空卷。
+services:
+  mysql:
+    labels:
+      pw.mysql.volume: ${COMPOSE_PROJECT_NAME:?}_mysql_data
+volumes:
+  mysql_data:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME:?}_mysql_data

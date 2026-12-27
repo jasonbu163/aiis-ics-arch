@@ -5,14 +5,20 @@
 #   - Copies only the build output into the read-only Nginx runtime
 #   - Proxies /api/v1 to the backend Compose service
 
-FROM docker.m.daocloud.io/library/node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS build
+FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS build
 
 WORKDIR /app
 
-RUN npm install --global pnpm@11.11.0
+ARG PW_SOURCE=cn
+RUN case "$PW_SOURCE" in \
+      cn) registry=https://registry.npmmirror.com/ ;; \
+      official) registry=https://registry.npmjs.org/ ;; \
+      *) exit 2 ;; \
+    esac && npm install --global --registry="$registry" pnpm@11.11.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN pnpm install --frozen-lockfile
+RUN if [ "$PW_SOURCE" = official ]; then export pnpm_config_registry=https://registry.npmjs.org/; fi && \
+    pnpm install --frozen-lockfile
 
 COPY index.html vite.config.js ./
 COPY public ./public

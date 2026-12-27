@@ -1,0 +1,16 @@
+# System Management · Prepare an operator account
+
+[中文](system-management-guide.zh-CN.md) · [PW docs](README.md)
+
+Use synthetic data only in an authorized isolated environment. Shift dates and filters together in Asia/Shanghai. Use past sample times with `+08:00`. Check keys first and replace occupied ones throughout. Records may persist. Submit each event once to one backend. Reconcile uncertain results before further action. Never retry automatically or write via the other backend. Sign in again after switching.
+
+## 1. Administrator sign-in
+
+1. Obtain the Web address, selected backend, initial administrator account and privately supplied password from operations. Enter the username and password and sign in. Stop if the account is missing, the service is unreachable or login keeps failing. Ask operations to check [deployment and initialization](../deployment/README.md), account status and the target service. Never guess passwords or edit the database.
+2. Open System → User Management (`/system/user`, `system.user`). This is the only menu here. Search by username and role. Admins see supervisors and operators. Supervisors see only operators. Creating, editing, changing account status and resetting passwords also require `user.write`. Only admins can select a role on the form. The list excludes self-management and admin targets. Operators cannot grant access here.
+
+## 2. Assign and verify a role
+
+1. As admin, search for `guideop01`. If free, choose **Add User**, enter `guideop01`, name “Training operator”, role `operator` and a unique password generated and delivered securely (the form allows 6–20 characters, both backends require at least 8 including an ASCII letter and a digit, use 16–20 subject to local policy). Leave phone and email blank. Confirm, search again and verify role and active status. Investigate disabled accounts before an authorized manager selects **Enable** on the row, confirms and rechecks status. Editing locks the username. Admins can change managed roles. For a forgotten password, an authorized manager can select **Reset Password** on a managed row and enter and confirm a new password meeting the creation requirements above.
+2. Have operations check that `VITE_OPERATOR_PAGE_ACCESS_JSON` in each frontend build includes `plan.list`, `performance.list` and `quality.list` and is a subset of `VITE_SUPERVISOR_PAGE_ACCESS_JSON`. Grant only needed pages. Empty arrays grant none. Exclude admin-only pages. Changes require a new build and delivery. The user form assigns roles, with no per-user menu or API checkboxes. Have the backend owner verify role reads and quality writes under the deployed legacy or actions mode. Avoid promoting users to fix missing menus.
+3. Sign out and sign in as the operator. Query the three lists, which may be empty. Open New Quality Result and cancel. Admin-only Local Field Management should be absent. Verify saving with the [quality example](quality-management-guide.md). For missing menus check module, build and role. For blocked writes check login `user.capabilities`, field editability and server grants. Reload to fetch session information and sign in again after grant or role changes. Reauthenticate on 401 and ask the administrator to check grants on 403. Integration network access is separate.

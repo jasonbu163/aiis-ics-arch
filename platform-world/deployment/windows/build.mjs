@@ -1,14 +1,20 @@
 // 按提交或获批的本地快照复制构建输入，生成只包含白名单参数的生产候选。
-import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs'
+import {pageGrants,pythonGrants} from './permissions.mjs'
+import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
-import { check,digest,docker,hash,hex,inspect,json,manifest,read,run,save,vacant } from './common.mjs'
+import { buildSource,check,digest,docker,hash,hex,inspect,json,manifest,read,run,save,vacant } from './common.mjs'
 const root = resolve(import.meta.dirname,'../../..')
 const pw = join(root,'platform-world')
 const windows = process.platform==='win32'
-const pnpm = (args,cwd) => windows
-  ? run('cmd.exe',['/d','/c','pnpm',...args],{cwd})
-  : run('pnpm',args,{cwd})
+function pnpm(args,cwd) {
+  const registry=buildSource()==='official'?'https://registry.npmjs.org/':'https://registry.npmmirror.com/'
+  const options={cwd,env:{...process.env,pnpm_config_registry:registry}}
+  // Vite 进程环境优先于文件，避免终端残留的角色配置覆盖版本快照。
+  delete options.env.VITE_SUPERVISOR_PAGE_ACCESS_JSON
+  delete options.env.VITE_OPERATOR_PAGE_ACCESS_JSON
+  return windows ? run('cmd.exe',['/d','/c','pnpm',...args],options) : run('pnpm',args,options)
+}
 const profiles = {task:'TASK_INTEGRATION_PROFILE_FILE',obs:'OBSERVATION_PROFILE_FILE',plc:'PLC_FACTS_V2_PROFILE_FILE',
   consumers:'ACQ_CONSUMPTION_CREDENTIALS_FILE'}
 export function settings(dir,cs=false) {
@@ -83,42 +89,71 @@ export function productionBrand(sourceDir,web) {
   }
   return brand
 }
-// 站点已停止。只重建原部署快照的前端，成功后在原 Nginx 挂载路径切换静态包。
-export function updateWeb(state,site,persist) {
-  const c=state.current
-  const dir=join(site,c.version)
+// 外置部署始终创建独立的候选目录。未更新的一侧复用已验证的镜像或静态文件。
+export function stageExternal(state,site,commit,refreshWeb,image,ports) {
+  const old=state.current, cs=state.backend==='csharp'
+  const version='v'+hex(6), project=state.id+version
+  const dir=join(site,version), prior=join(site,old.version)
   const front='frontend-'+state.variant
-  const staging=mkdtempSync(join(dir,'web-update-'))
-  const web=join(staging,front)
-  const previous=join(staging,'previous')
-  let installed=false
-  try {
-    for (const [name,sha] of Object.entries(json(join(dir,'source.json')))) {
+  const web=join(dir,'source',front)
+  const cfg=join(dir,'settings'), runtime=cs?'runtime.json':'app.env'
+  const c={...old,version,project,ports,dist:join(web,'dist'),nginx:join(dir,'nginx.conf'),
+    webCommit:refreshWeb?commit:old.webCommit??old.commit,apiCommit:image?commit:old.apiCommit??old.commit}
+  delete c.api
+  delete c.web
+  delete c.fingerprint
+  mkdirSync(dir)
+  cpSync(join(prior,'settings'),cfg,{recursive:true})
+  copyFileSync(join(prior,runtime),join(dir,runtime))
+  const configHash=nginx=>digest([manifest(cfg),hash(read(join(dir,runtime))),hash(read(nginx))])
+  check(configHash(old.nginx)===old.conf,'Runtime changed during update')
+  if (image && !cs) {
+    const file=join(dir,runtime), app=parseEnv(read(file))
+    const grants=pythonGrants(join(pw,'backend-python'),app)
+    if (Object.keys(grants).length) saveApp(file,{...app,...grants})
+  }
+  if (refreshWeb) {
+    const files=source(front,commit,cs)
+    for (const [name,sha] of Object.entries(files)) {
       if (!name.startsWith(front+'/')) continue
-      check(!name.split('/').includes('..') && !/[\\:]/.test(name),'Invalid frontend snapshot path')
-      const dest=join(staging,name)
+      check(!name.split('/').includes('..') && !name.endsWith('/.local-business.json') &&
+        (!/(^|\/)\.env($|\.)/.test(name) || name.endsWith('.example')),'Unexpected frontend input')
+      const dest=join(dir,'source',name)
       mkdirSync(dirname(dest),{recursive:true})
-      copyFileSync(join(dir,'source',name),dest)
-      check(hash(readFileSync(dest))===sha,'Frontend snapshot changed')
+      copyFileSync(join(pw,name),dest)
+      check(hash(readFileSync(dest))===sha,'Source changed during copy')
     }
-    const {frontend}=settings(join(dir,'settings'),state.backend==='csharp')
-    Object.assign(frontend,productionBrand(join(pw,front),web))
+    const {frontend}=settings(cfg,cs)
+    Object.assign(frontend,pageGrants(join(pw,front),cfg),productionBrand(join(pw,front),web))
     const app=parseEnv(read(join(site,'base.env')))
-    const assets=compileWeb(web,frontend,[app.JWT_SECRET_KEY,app.MYSQL_PASSWORD],false)
-    check(digest(manifest(c.dist))===c.assets,'Web assets changed during build')
-    renameSync(c.dist,previous)
-    try {
-      renameSync(join(web,'dist'),c.dist)
-      persist({...c,assets})
-      installed=true
-    } catch (error) {
-      if (existsSync(c.dist)) renameSync(c.dist,join(web,'dist'))
-      renameSync(previous,c.dist)
-      throw error
+    c.assets=compileWeb(web,frontend,[app.JWT_SECRET_KEY,app.MYSQL_PASSWORD],false)
+    copyFileSync(cs?join(import.meta.dirname,'../csharp-javascript/nginx.conf'):join(web,'nginx.conf'),c.nginx)
+  } else {
+    mkdirSync(web,{recursive:true})
+    cpSync(old.dist,c.dist,{recursive:true})
+    const assets=manifest(c.dist)
+    publicAssets(c.dist,assets)
+    check(digest(assets)===old.assets,'Static files changed during copy')
+    copyFileSync(old.nginx,c.nginx)
+  }
+  c.conf=configHash(c.nginx)
+  if (image) {
+    c.image=image
+    c.tag=cs?image:project+':prod'
+    if (!cs) docker(['tag',image,c.tag])
+  }
+  c.commit=c.apiCommit===c.webCommit?c.apiCommit:'api='+c.apiCommit+' web='+c.webCommit
+  return c
+}
+function publicAssets(dist,assets) {
+  // Linux 运维入口使用 umask 077。只让 Nginx 能读取挂载的公开静态文件。
+  if (process.platform==='linux') {
+    chmodSync(dist,0o755)
+    for (const name of Object.keys(assets)) {
+      const file=join(dist,name)
+      chmodSync(file,0o644)
+      for (let dir=dirname(file);dir!==dist;dir=dirname(dir)) chmodSync(dir,0o755)
     }
-  } finally {
-    // 若文件系统阻止回滚，保留旧包以便恢复。
-    if (installed || !existsSync(previous)) rmSync(staging,{recursive:true,force:true})
   }
 }
 // 两版使用同一公开输入与编译边界。单套 C# 严格离线，不复制原生选择器。
@@ -136,20 +171,15 @@ export function compileWeb(web,frontend,secretMarkers=[],offline=!windows) {
     pnpm(args,web)
   }
   const assets=manifest(dist)
-  // Linux 运维入口使用 umask 077。只让 Nginx 能读取挂载的公开静态文件。
-  if (process.platform==='linux') {
-    chmodSync(dist,0o755)
-    for (const name of Object.keys(assets)) {
-      const file=join(dist,name)
-      chmodSync(file,0o644)
-      for (let dir=dirname(file);dir!==dist;dir=dirname(dir)) chmodSync(dir,0o755)
-    }
-  }
+  publicAssets(dist,assets)
   for (const file of Object.keys(assets).filter(n=>/\.(html|js|css)$/.test(n))) {
     const text=read(join(dist,file))
     check(!/pw006-invalid|127\.0\.0\.1:8000|localhost:8000|127\.0\.0\.1:18108/.test(text) && !secretMarkers.some(v=>text.includes(v)),'Contaminated dist')
   }
   return digest(assets)
+}
+function saveApp(file,app) {
+  save(file,Object.entries(app).map(([key,value])=>key+"='"+value+"'").join('\n')+'\n')
 }
 export function build(state,site,commit,record,images,runtimePassword) {
   const cs=state.backend==='csharp'
@@ -189,9 +219,12 @@ export function build(state,site,commit,record,images,runtimePassword) {
   const {frontend,backend,files:privateFiles}=settings(cfg,cs)
   const app=cs?{}:parseEnv(read(join(site,'base.env')))
   Object.assign(app,backend)
-  if (!cs) save(join(dir,'app.env'),Object.entries(app).map(([key,value])=>key+"='"+value+"'").join('\n')+'\n')
+  if (!cs) {
+    if (state.external) Object.assign(app,pythonGrants(join(pw,'backend-python'),app))
+    saveApp(join(dir,'app.env'),app)
+  }
   const web=join(input,front)
-  if (state.external) Object.assign(frontend,productionBrand(join(pw,front),web))
+  if (state.external) Object.assign(frontend,pageGrants(join(pw,front),cfg),productionBrand(join(pw,front),web))
   const tag=cs?images.csharp:state.id+'-'+version+':prod'
   const project=state.id+version
   const volume=project+'-profiles'

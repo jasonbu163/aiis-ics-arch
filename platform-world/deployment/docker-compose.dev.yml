@@ -1,0 +1,32 @@
+# 两套 Dev 共用此项目。dev.mjs 生成独立身份，未发布 MySQL 端口。
+services:
+  mysql:
+    image: mysql:8.4.6
+    container_name: ${COMPOSE_PROJECT_NAME}-mysql
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?Use node dev.mjs}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Use node dev.mjs}
+      MYSQL_ROOT_HOST: localhost
+      TZ: Asia/Shanghai
+    command:
+      - --skip-log-bin
+      - --ssl-ca=/run/mysql-tls/ca.pem
+      - --ssl-cert=/run/mysql-tls/server.pem
+      - --ssl-key=/run/mysql-tls/server.key
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - tls:/run/mysql-tls:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h127.0.0.1 -uroot --silent >/dev/null"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+networks:
+  default:
+    internal: true
+  web: {}
+volumes:
+  mysql_data:
+  tls:
+    external: true
+    name: ${MYSQL_DATABASE:?}-tls

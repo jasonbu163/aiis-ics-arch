@@ -12,6 +12,15 @@ Trusted networks only. Integration allows credential-free reads and creates, wit
 
 **Reading the examples**　“Observed” refers to local checks on 2026-12-18. All times are Shanghai time. The procedures and requests are teaching examples based on the current contract. Use an approved test environment and inspect existing settings and records first. Substitute fresh equipment, line and task codes consistently throughout a run. Use the IDs you receive. Choose either web or API entry for each event. Doing both creates an extra record.
 
+Use synthetic data only in an authorized isolated environment. Shift dates and filters together in Asia/Shanghai. Use past sample times with `+08:00`. Check keys first and replace occupied ones throughout. Records may persist. Submit each event once to one backend. Reconcile uncertain results before further action. Never retry automatically or write via the other backend. Sign in again after switching.
+
+## Start with empty registers
+
+1. As admin check all statuses by code under Maintenance Management → Configuration Management. The standard migration seeds stop options `equipment`, `coilChange`, `material`, `scheduled`, `qualityIssue` and `other`, and maintenance options `daily`, `level1`, `level2` and `level3`. Actual lists may be empty or modified. Verify and reuse matching options. Edit disabled ones to restore after confirmation. Add missing ones per 2.1. `electrical` and `motorLubrication` are examples. Faults need neither list. Extension fields can start empty. Use 2.2 only for additional details.
+2. With write permission choose Add in each register. Use `LINE-A`, `GUIDE-A-001` and 2027-01-20 throughout. Save an `equipment` stop at 11:30, confirm active, then edit the end to 11:55 and check completed, 25 minutes. For the fault enter `MOTOR-A`, “Encoder error”, occurrence 11:30, recovery 11:50 and resolved. For the same equipment record `daily` maintenance with an eight-day cycle. Look up each by line and task. Verify equipment in both logs and next maintenance on January 28. Return to step 1 for missing options. Historical examples below are separate. Avoid duplicate entry.
+
+If both lists are empty and creation is approved, use section 2.1 with `equipment` (设备故障 / Equipment failure) and `daily` (日常保养 / Daily). Set order 0 for each, enable and save. A failed configuration read needs operations support before adding anything.
+
 ## 1 Choose a record
 
 ```mermaid

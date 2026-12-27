@@ -13,7 +13,7 @@ Identify the active project, release, published ports and database first. Perfor
 | Environment | Browser | Health | Database from Python |
 | --- | --- | --- | --- |
 | Host development | `http://127.0.0.1:5191/login` | `http://127.0.0.1:8000/health` | `127.0.0.1:3307` |
-| Docker development | Same default browser and API ports | Direct backend `/health` | `host.docker.internal:3307` |
+| Docker development | Same default browser and API ports | Direct backend `/health` | `mysql:3306` |
 | Production from source | `http://127.0.0.1:18081/login` | Web `/api/v1/health` | Private `mysql:3306` |
 | Standalone container Web | `http://127.0.0.1:18080/login` | Web `/api/v1/health` | Site endpoint in `backend/.env` |
 
@@ -34,15 +34,15 @@ Identify the active project, release, published ports and database first. Perfor
 | Empty list or malformed response | A successful empty result means no matches for the current filters. A failed request gives no count. Check filters, expiry, server version and payload completeness. |
 | Save interrupted or receipt inconsistent | For source registration use [Check registry](../../docs/acquisition-data-guide.md#web-recovery). Keep the input and avoid another submission. |
 
-The [Docker dev template](../deployment/python-typescript/docker-compose.dev.yml) explicitly disables task integration, observation, PLC facts and the projection runner. It clears host profile and consumption credential paths. For enabled acquisition use the configured host Python service. Review [container profile limitations](../deployment/README.md#assemble-the-site-directory) before adopting an integration in production.
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../deployment/linux-dev.md)
 
 ## Logs
 
 For host development use the API terminal and `backend-python/logs/api.log` or `api-error.log` under the configured log directory. For source Docker run the relevant pair from `platform-world/deployment/`. Keep any port overrides used at startup.
 
 ```sh
-docker compose -f python-typescript/docker-compose.dev.yml ps
-docker compose -f python-typescript/docker-compose.dev.yml logs --tail 50 backend frontend
+node dev.mjs status
+node dev.mjs logs
 ```
 
 ```powershell

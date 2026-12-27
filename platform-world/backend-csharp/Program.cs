@@ -104,14 +104,13 @@ if (runtimeSource)
         await RuntimeStartup.Ready(sharedTarget, modules, app.Logger, ct)
             ? Results.Ok(new { status = "ready" }) : Results.StatusCode(503)).ExcludeFromDescription();
 }
-if (localSource)
+if (sharedTarget.LocalOnly)
 {
     var status = await LocalQuerySettings.Verify(sharedTarget);
+    if (args.Contains("--local-check=true")) return status;
     if (status is not (0 or 4)) return 1;
     Console.WriteLine(sharedTarget.Daily ? "local_daily" : "local_read_only");
 }
-if (sharedTarget.LocalBusiness && args.Contains("--local-check=true"))
-    return await LocalQuerySettings.Verify(sharedTarget);
 if (sharedTarget.LocalBusiness)
     app.Use((context, next) => LocalBusinessBoundary.Invoke(context, next, sharedTarget.Daily, runtimeSource));
 if (modules.Scheduling)

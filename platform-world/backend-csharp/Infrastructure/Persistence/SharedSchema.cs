@@ -15,7 +15,7 @@ internal static class SharedSchema
         ["token_blacklist.created_at"] = "datetime", ["token_blacklist.expires_at"] = "datetime"
     };
 
-    internal static async Task Verify(DbCommand command, CancellationToken ct)
+    internal static async Task Verify(DbCommand command, CancellationToken ct, bool? localDaily = null)
     {
         command.CommandText = """
             SELECT CONCAT(c.TABLE_NAME,'.',c.COLUMN_NAME), c.COLUMN_TYPE, c.IS_NULLABLE, c.COLLATION_NAME,
@@ -24,38 +24,61 @@ internal static class SharedSchema
               ON t.TABLE_SCHEMA=c.TABLE_SCHEMA AND t.TABLE_NAME=c.TABLE_NAME
             WHERE c.TABLE_SCHEMA=DATABASE() AND c.TABLE_NAME IN ('users','token_blacklist')
             """;
-        var remaining = new Dictionary<string, string>(Columns);
         await using (var rows = await command.ExecuteReaderAsync(ct))
-        {
-            while (await rows.ReadAsync(ct))
-            {
-                var name = rows.GetString(0);
-                if (!remaining.Remove(name, out var type) || rows.GetString(1) != type ||
-                    rows.GetString(2) != (name is "users.phone" or "users.email" ? "YES" : "NO") ||
-                    type.StartsWith("varchar", StringComparison.Ordinal) && rows.GetString(3) != Collation ||
-                    name.EndsWith(".id", StringComparison.Ordinal) && rows.GetString(4) != "auto_increment" ||
-                    rows.GetString(4).Contains(" GENERATED", StringComparison.Ordinal) ||
-                    name == "token_blacklist.created_at" && rows.GetString(5) is not ("CURRENT_TIMESTAMP" or "now()") ||
-                    name == "token_blacklist.expires_at" && !rows.IsDBNull(5) ||
-                    rows.GetString(6) != "InnoDB" || rows.GetString(7) != Collation)
-                    throw new InvalidOperationException();
-            }
-        }
-        if (remaining.Count != 0) throw new InvalidOperationException();
+            await CheckColumns(rows, localDaily, ct);
         command.CommandText = """
             SELECT TABLE_NAME,INDEX_NAME,COLUMN_NAME,SEQ_IN_INDEX,SUB_PART,IS_VISIBLE
             FROM information_schema.STATISTICS
             WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME IN ('users','token_blacklist') AND NON_UNIQUE=0
             """;
-        var unique = new HashSet<string> { "users.id", "users.username", "token_blacklist.id", "token_blacklist.token" };
         await using var indexes = await command.ExecuteReaderAsync(ct);
+        await CheckIndexes(indexes, localDaily != null, ct);
+    }
+
+    // null 保留隔离及 Runtime 的原始精确结构要求。
+    internal static async Task CheckColumns(DbDataReader rows, bool? localDaily, CancellationToken ct)
+    {
+        var remaining = new Dictionary<string, string>(Columns);
+        if (localDaily == false)
+        {
+            remaining.Remove("token_blacklist.created_at");
+            remaining.Remove("token_blacklist.expires_at");
+        }
+        while (await rows.ReadAsync(ct))
+        {
+            var name = rows.GetString(0);
+            var extra = rows.GetString(4);
+            var generated = extra.Contains(" GENERATED", StringComparison.Ordinal);
+            if (!remaining.Remove(name, out var type))
+            {
+                // users 和 token_blacklist 的 INSERT 均省略附加列。
+                if (localDaily == null || localDaily == true && rows.GetString(2) != "YES" &&
+                    rows.IsDBNull(5) && !generated) throw new InvalidOperationException();
+                continue;
+            }
+            if (rows.GetString(1) != type ||
+                rows.GetString(2) != (name is "users.phone" or "users.email" ? "YES" : "NO") ||
+                type.StartsWith("varchar", StringComparison.Ordinal) && rows.GetString(3) != Collation ||
+                rows.GetString(6) != "InnoDB" ||
+                localDaily != false && (name.EndsWith(".id", StringComparison.Ordinal) && extra != "auto_increment" || generated) ||
+                localDaily == null && (rows.GetString(7) != Collation ||
+                    name == "token_blacklist.created_at" && rows.GetString(5) is not ("CURRENT_TIMESTAMP" or "now()") ||
+                    name == "token_blacklist.expires_at" && !rows.IsDBNull(5)))
+                throw new InvalidOperationException();
+        }
+        if (remaining.Count != 0) throw new InvalidOperationException();
+    }
+
+    internal static async Task CheckIndexes(DbDataReader indexes, bool local, CancellationToken ct)
+    {
+        var unique = new HashSet<string> { "users.id", "users.username", "token_blacklist.id", "token_blacklist.token" };
         while (await indexes.ReadAsync(ct))
         {
             var column = indexes.GetString(2);
             if (!unique.Remove(indexes.GetString(0) + "." + column) || indexes.GetInt32(3) != 1 ||
-                !indexes.IsDBNull(4) || indexes.GetString(5) != "YES" ||
+                !indexes.IsDBNull(4) || !local && indexes.GetString(5) != "YES" ||
                 (column == "id") != (indexes.GetString(1) == "PRIMARY") ||
-                column == "username" && indexes.GetString(1) != "ix_users_username")
+                !local && column == "username" && indexes.GetString(1) != "ix_users_username")
                 throw new InvalidOperationException();
         }
         if (unique.Count != 0) throw new InvalidOperationException();

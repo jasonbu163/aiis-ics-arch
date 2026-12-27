@@ -1,8 +1,16 @@
 # AIIS ICS Architecture Backend
 
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/install.md)
+
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/sources.md)
+
 Production with external MySQL, select one pair with CRUD by default · [Win11](../deployment/windows/external.md) · [Linux](../deployment/linux-prod.md)
 
-For private PLC and observation configuration, PW_TARGET_JSON holds the original PLC target object and OBSERVATION_SCOPES_JSON holds the observation document without target. Preserve the enable flags and original grants. Explicit legacy files take precedence. Restart after removing old paths. Never transfer the old database UUID or device grants to a new site.
+**Local MySQL browsing.** When running host source with `uv run run.py` on loopback (`127.0.0.1`, `::1` or `localhost`) outside testing, set the connection once with `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_DATABASE`. Process monitoring, equipment status, energy consumption and acquisition browsing can omit `PW_TARGET_JSON` or leave it empty. Keep the applicable `OBSERVATION_ENABLED` and `PLC_FACTS_V2_ENABLED` flags, permissions and private `OBSERVATION_SCOPES_JSON` (observation document without target). Docker, production, packaged and test entrypoints keep their target requirements.
+
+**Explicit targets.** Use `PW_TARGET_JSON={"serverUuid":"<approved UUID>","schema":"<approved database>"}` for registered uploads, energy and PLC writes and protected runtime operations. The original four fields including `alias` and `schemaRevision` remain valid. Maintenance keeps its full binding. Empty objects no longer qualify. Each module prefers its own `OBSERVATION_PROFILE_FILE` (full document) or `PLC_FACTS_V2_PROFILE_FILE` (four-field target only). Invalid active settings fail closed. Browsing grants no write capability.
+
+Energy and PLC check the connected database and any explicit UUID. Pure observation browsing checks a supplied schema against configuration without querying the instance. An unbound read cannot detect a replacement instance or a misconfigured main database. Restrict account access to the intended database. Stop the service, verify the instance, database and grants independently, then restart after changing configuration. Never reuse another site's UUID or grants. Restore the four-field binding and original scopes before reverting code.
 
 [Windows 11 installation · Python + TS and C# + JS on one database](../deployment/windows/shared.md) · Install once and run one pair at a time. Both default to single-schema CRUD.
 
@@ -93,7 +101,7 @@ main.py is the reload-disabled application entry; run.py is the local developmen
 
 [Python + TS](../deployment/python-typescript/docker-compose.prod.yml) and [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) share this Dockerfile. Follow the [Windows guide](../deployment/windows.md) to mount `PW_ENV_FILE` read-only at `/app/.env` and write logs to `PW_LOG_DIR`. Startup does not migrate. Account bootstrap defaults to off.
 
-Host development uses `.env` and `127.0.0.1:3307`. TS Docker development reaches that database through `host.docker.internal`. Production initialization uses a fresh exclusive instance on the private network at `mysql:3306`.
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../deployment/linux-dev.md) · `mysql:3306`. Source and production use independent databases.
 
 ## Role API permissions
 
@@ -303,12 +311,12 @@ Examples from existing calls. The suggested terminal fields describe what to inc
 
 ### Database connections
 
-For `MYSQL_HOST` and `MYSQL_PORT` the examples below follow `.env.example`, `.env.docker.dev.example` (Python + JS) and `.env.docker.prod.example` in that order. The [TS development stack](../deployment/python-typescript/docker-compose.dev.yml) reads the host development file and overrides the address with `host.docker.internal` and the published development port.
+Database examples below follow source, legacy Python-JS Dev and production template order. Both current Dev pairs use generated connections.
 
 | Key | Purpose/type | Source default | Public template value |
 | --- | --- | --- | --- |
-| `MYSQL_HOST` | MySQL host shared by application and root maintenance connections. (str) | Required; no source default | `127.0.0.1` / `mysql` / `host.docker.internal` |
-| `MYSQL_PORT` | MySQL TCP port shared by application and root maintenance connections. (int) | Required; no source default | `3307` / `3306` / `3307` |
+| `MYSQL_HOST` | MySQL host shared by application and root maintenance connections. (str) | Required; no source default | `127.0.0.1` / `mysql` / `mysql` |
+| `MYSQL_PORT` | MySQL TCP port shared by application and root maintenance connections. (int) | Required; no source default | `3307` / `3306` / `3306` |
 | `MYSQL_USER` | MySQL application account. (str) | Required; no source default | `devuser` / `appuser` |
 | `MYSQL_PASSWORD` | MySQL application password; keep private. (str) | Required; no source default | placeholder |
 | `MYSQL_DATABASE` | Primary MySQL application database name. (str) | Required; no source default | `aiis_ics_architecture` |

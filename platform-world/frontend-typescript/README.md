@@ -1,5 +1,9 @@
 # PW TypeScript frontend
 
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/install.md)
+
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/sources.md)
+
 [Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
 
 [中文](README.zh-CN.md) · [Module handbook](src/app/README.md) · [Source index](CODE_INDEX.md) · [Plan](PLAN.md)

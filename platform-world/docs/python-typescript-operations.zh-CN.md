@@ -13,7 +13,7 @@
 | 环境 | 浏览器 | 健康检查 | Python 访问的数据库 |
 | --- | --- | --- | --- |
 | 宿主机开发 | `http://127.0.0.1:5191/login` | `http://127.0.0.1:8000/health` | `127.0.0.1:3307` |
-| Docker 开发 | 同上，默认占用相同端口 | 直连后端 `/health` | `host.docker.internal:3307` |
+| Docker 开发 | 同上，默认占用相同端口 | 直连后端 `/health` | `mysql:3306` |
 | 源码生产部署 | `http://127.0.0.1:18081/login` | Web `/api/v1/health` | 私网 `mysql:3306` |
 | 独立交付容器 Web | `http://127.0.0.1:18080/login` | Web `/api/v1/health` | 现场 `backend/.env` 指定的地址 |
 
@@ -34,15 +34,15 @@
 | 列表为空或响应格式异常 | 成功空集表示当前条件没有匹配项。查询失败时条数未知。检查筛选条件、过期时间、服务版本与响应完整性。 |
 | 保存中断或回执矛盾 | 来源配置使用[核对来源登记](../../docs/acquisition-data-guide.zh-CN.md#网页异常恢复)，保留输入，避免重复提交。 |
 
-[Docker 开发模板](../deployment/python-typescript/docker-compose.dev.yml)明确关闭任务集成、观测、PLC 事实和投影运行器，并清空宿主机配置及消费凭据路径。需要已启用的采集功能时使用配置好的宿主机 Python。生产采用前先核对[容器配置路径限制](../deployment/README.zh-CN.md#组装现场目录)。
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../deployment/linux-dev.zh-CN.md)
 
 ## 日志
 
 宿主机开发先看 API 终端和 `backend-python/logs/api.log`、`api-error.log`，实际目录以日志配置为准。源码 Docker 环境从 `platform-world/deployment/` 选择对应的两条命令，沿用启动时的端口变量。
 
 ```sh
-docker compose -f python-typescript/docker-compose.dev.yml ps
-docker compose -f python-typescript/docker-compose.dev.yml logs --tail 50 backend frontend
+node dev.mjs status
+node dev.mjs logs
 ```
 
 ```powershell

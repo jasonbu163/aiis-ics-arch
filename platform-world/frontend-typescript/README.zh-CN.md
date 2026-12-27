@@ -1,5 +1,9 @@
 # PW TypeScript 前端
 
+[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/install.zh-CN.md)
+
+[Mac、Win11、Linux 国内源与官方源切换](../deployment/sources.zh-CN.md)
+
 [Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
 
 [English](README.md) · [模块手册](src/app/README.zh-CN.md) · [源码索引](CODE_INDEX.md) · [计划](PLAN.zh-CN.md)

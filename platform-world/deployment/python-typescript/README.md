@@ -1,5 +1,9 @@
 # Docker development and production for Python + TS
 
+[Storage, compatibility and recovery](../storage.md)
+
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../sources.md)
+
 Production with external MySQL, select one pair with CRUD by default · [Win11](../windows/external.md) · [Linux](../linux-prod.md)
 
 [Windows single-host operations · Python + TS / JS](../windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
@@ -10,25 +14,13 @@ Run the Bash examples from `platform-world/deployment/` in the checkout. Confirm
 
 ## Docker development
 
-The TS stack runs only Python and Vite. Start with a ready host MySQL. Python reads database credentials and the database name from the read-only `../backend-python/.env` mount. Inside Docker it reaches the published port via `host.docker.internal:${MYSQL_HOST_PORT:-3307}`. For custom ports align host `MYSQL_PORT` and Compose interpolation variable `MYSQL_HOST_PORT`. This stack skips the JS dev database at `mysql:3306`, its volume and automatic migrations. Do not start another MySQL for this stack.
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../linux-dev.md). Run from `platform-world/deployment`.
 
 ```sh
-test -f ../frontend-typescript/.env.docker.dev || cp ../frontend-typescript/.env.docker.dev.example ../frontend-typescript/.env.docker.dev
-docker compose -f python-typescript/docker-compose.dev.yml config --quiet
+node dev.mjs create python-ts
+node dev.mjs switch csharp-js
+node dev.mjs stop
 ```
-
-Vite uses the Docker development file and forwards to `http://backend:8000`. Task, observation and PLC integrations requiring private host files are disabled in this stack. Use the host Python API when those sources are required. To coexist with host services prefix the command with `DEV_FRONTEND_HOST_PORT=15191 DEV_BACKEND_HOST_PORT=18000` and check the login page and `/health` on the respective ports. Both paths still write to the same development database.
-
-The [development template](docker-compose.dev.yml) fixes container ports at 5191 and 8000. Check `../backend-python/.env`, the [frontend Docker example](../../frontend-typescript/.env.docker.dev.example) and MySQL health before an authorized start. For parallel use export both port overrides in the same shell for subsequent commands.
-
-```sh
-docker compose -f python-typescript/docker-compose.dev.yml up -d --build --wait
-docker compose -f python-typescript/docker-compose.dev.yml ps
-```
-
-Open `http://127.0.0.1:5191/login` and check `http://127.0.0.1:8000/health` separately. Substitute 15191 and 18000 for parallel use. Sign in and read a known, authorized record. Pause with `docker compose -f python-typescript/docker-compose.dev.yml stop` and resume with `up -d --wait` using the same file. Rebuild after dependency or image definition changes. Leave the shared database running.
-
-Changes to the frontend container environment require recreating the frontend. Check `VITE_PROXY_TARGET=http://backend:8000` inside the Docker development file. Host Vite uses `http://127.0.0.1:8000` instead.
 
 ## Production
 

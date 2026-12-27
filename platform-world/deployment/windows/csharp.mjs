@@ -1,4 +1,5 @@
 // 单套 C# 使用已核准的本机镜像；共库首装从同一提交构建并核对镜像。
+import {matchesPort,portOverlay} from './endpoints.mjs'
 import {lstatSync} from 'node:fs'
 import {randomBytes} from 'node:crypto'
 import {homedir} from 'node:os'
@@ -116,19 +117,22 @@ export function runtime(s,password,options,template=json(join(base,'runtime.exam
 }
 export function mountRuntime(s,c,doc,observation) {
   const ca=read(join(s.site,'ca.pem'))
-  check(hash(ca)===s.caDigest && doc.Runtime.Database===s.id && doc.Runtime.ServerUuid===s.uuid &&
+  check(hash(ca)===s.caDigest && doc.Runtime.Database===(s.external?s.database:s.id) && doc.Runtime.ServerUuid===s.uuid &&
     doc.Runtime.Account===(s.external?(s.mode==='Daily'?'pw_ics_app@':'pw_ics_ro@'):'pwapp@')+s.source && doc.Runtime.AccessMode===s.mode,'Wrong runtime identity')
   if (observation) {
     const {target}=JSON.parse(observation)
-    check(target.schema===s.id && target.serverUuid===s.uuid && Buffer.byteLength(observation)<=1048576,'Observation target mismatch')
+    check(target.schema===(s.external?s.database:s.id) && target.serverUuid===s.uuid && Buffer.byteLength(observation)<=1048576,'Observation target mismatch')
     doc.Profiles.Observation='observation.json'
     c.observationDigest=hash(observation)
   }
-  for (const name of [c.volume,c.logs]) createVolume(name,s.id)
+  const reuseLogs=s.external && c.logs===s.current?.logs
+  createVolume(c.volume,s.id)
+  if (!reuseLogs) createVolume(c.logs,s.id)
   const payload=JSON.stringify(doc)
   docker(['run','--rm','-i','--pull=never','--network','none','--user','0','--entrypoint','sh',
-    '-v',c.volume+':/private','-v',c.logs+':/out',c.image,'-ec',
-    'umask 077; IFS= read -r runtime; printf %s "$runtime" > /private/runtime.json; cat > /private/ca.pem; chmod 400 /private/*; chmod 700 /private /out; chown -R app:app /private /out'],
+    '-v',c.volume+':/private',...(reuseLogs?[]:['-v',c.logs+':/out']),c.image,'-ec',
+    'umask 077; IFS= read -r runtime; printf %s "$runtime" > /private/runtime.json; cat > /private/ca.pem; chmod 400 /private/*; chmod 700 /private; chown -R app:app /private'+
+      (reuseLogs?'':'; chmod 700 /out; chown -R app:app /out')],
     {input:payload+'\n'+ca})
   if (observation) docker(['run','--rm','-i','--pull=never','--network','none','--entrypoint','sh',
     '-v',c.volume+':/private',c.image,'-ec','umask 077; cat > /private/observation.json; chmod 400 /private/observation.json'],{input:observation})
@@ -151,9 +155,10 @@ export function csModel(s,c,site) {
     PW_DIST_DIR:c.dist,PW_LOG_DIR:site,PW_RUNTIME_DIR:site,PW_NGINX:c.nginx,PW_WEB_PORT:s.port}
   save(file,Object.entries(vars).map(([k,v])=>k+"='"+String(v).replaceAll('\\','/')+"'").join('\n')+'\n')
   const cmd=['compose','-p',c.project,'--env-file',file,'-f',join(base,'docker-compose.prod.yml'),'-f',join(import.meta.dirname,'csharp.yml')]
+  portOverlay(cmd,join(site,c.version),true,c.ports)
   const model=JSON.parse(docker([...cmd,'config','--format','json']))
   const {backend:b,web:w}=model.services
-  check(Object.keys(model.services).length===2 && b.image===c.image && !b.build && !b.ports && !b.extra_hosts &&
+  check(Object.keys(model.services).length===2 && b.image===c.image && !b.build && matchesPort(b.ports,c.ports?.api,18108) && !b.extra_hosts &&
     b.pull_policy==='never' && w.pull_policy==='never' && b.environment.DOTNET_ENVIRONMENT==='Production' &&
     b.environment.ASPNETCORE_ENVIRONMENT==='Production' && b.environment.AIIS_RUNTIME_CONFIG==='/run/pw/runtime.json' &&
     Object.keys(b.environment).length===3 && model.networks.database.name===s.network &&
@@ -161,7 +166,7 @@ export function csModel(s,c,site) {
     model.volumes.private.name===c.volume && model.volumes.logs.name===c.logs && b.volumes.length===2 &&
     b.volumes.some(v=>v.target==='/run/pw'&&v.source==='private'&&v.read_only) &&
     b.volumes.some(v=>v.target==='/app/logs'&&v.source==='logs'&&!v.read_only) &&
-    w.ports.length===1 && w.ports[0].host_ip==='127.0.0.1' && +w.ports[0].published===s.port && w.ports[0].target===80 &&
+    matchesPort(w.ports,c.ports?.web??{ip:'127.0.0.1',port:s.port},80) &&
     w.volumes.length===2 && w.volumes.every(v=>v.read_only) && w.image.startsWith('nginx:1.27-alpine@sha256:'),'Unsafe C# compose')
   return {cmd,b,w}
 }
@@ -172,9 +177,12 @@ export function composeCs(s,c,site,externalDoc) {
   if (observation) doc.Profiles.Observation='observation.json'
   save(join(dir,'runtime.json'),doc)
   c.conf=digest([manifest(join(dir,'settings')),hash(read(join(dir,'runtime.json'))),hash(read(c.nginx))])
+  mountRuntime(s,c,doc,observation)
+  createCs(s,c,site)
+}
+export function createCs(s,c,site) {
   const {cmd,b,w}=csModel(s,c,site)
   c.nginxImage=inspect('image',w.image).Id
-  mountRuntime(s,c,doc,observation)
   docker([...cmd,'create','--no-build','--pull','never'])
   c.api=inspect('container',b.container_name).Id
   c.web=inspect('container',w.container_name).Id

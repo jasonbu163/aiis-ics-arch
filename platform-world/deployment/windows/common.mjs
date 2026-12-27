@@ -85,7 +85,7 @@ export function run(command,args,options={}) {
     if (diagnostic) {
       try {
         const {stage,status,reason,missing}=JSON.parse(diagnostic)
-        if (status==='failed' && /^[a-z0-9_]{1,48}$/.test(stage) && /^[a-zA-Z_]{1,64}$/.test(reason)) {
+        if (status==='failed' && /^[a-z0-9_]{1,48}$/.test(stage) && /^[a-zA-Z0-9_]{1,64}$/.test(reason)) {
           error.message+=' '+stage+' '+reason
           if (Array.isArray(missing)) error.message+=' '+missing.filter(k=>/^(PW_|ENERGY_)[A-Z_]+$/.test(k)).join(',')
         }
@@ -96,7 +96,17 @@ export function run(command,args,options={}) {
   return result.stdout.trim()
 }
 const context=process.platform==='linux'?'default':'desktop-linux'
-export const docker = (args,options) => run('docker',['--context',context,...(args[0]==='run' && !args.includes('--pull=never')?['run','--pull=never',...args.slice(1)]:args)],options)
+// 下载源只作用于构建进程，不写入站点运行配置。
+export function buildSource(env=process.env) {
+  const source=env.PW_SOURCE||'cn'
+  check(['cn','official'].includes(source),'PW_SOURCE must be cn or official')
+  return source
+}
+export function docker(args,options) {
+  if (args[0]==='build') args=['build','--build-arg','PW_SOURCE='+buildSource(),...args.slice(1)]
+  if (args[0]==='run' && !args.includes('--pull=never')) args=['run','--pull=never',...args.slice(1)]
+  return run('docker',['--context',context,...args],options)
+}
 export const inspect = (kind,id) => JSON.parse(docker([kind,'inspect',id]))[0]
 export function vacant(kind,id) {
   const r=spawnSync('docker',['--context',context,kind,'inspect',id],{encoding:'utf8'})

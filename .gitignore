@@ -62,7 +62,9 @@ Desktop.ini
 !/resources/README.md
 !/resources/README.zh-CN.md
 /.pnpm-store/
-/runtime/
+/runtime/*
+!/runtime/README.md
+!/runtime/README.zh-CN.md
 /.codex/
 /.trae/
 /.cursor/

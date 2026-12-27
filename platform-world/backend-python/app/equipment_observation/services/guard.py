@@ -32,10 +32,20 @@ async def _verified_clock(db, target):
     return row[3].replace(tzinfo=None)
 
 
-async def verify_energy_target(db, target):
+async def _identity(db):
     if db.get_bind().dialect.name != "mysql":
         raise EvidenceUnavailable()
-    uuid, schema = (await db.execute(text("SELECT @@server_uuid, DATABASE()"))).one()
+    return (await db.execute(text("SELECT @@server_uuid, DATABASE()"))).one()
+
+
+async def verify_display_schema(db, expected):
+    _, schema = await _identity(db)
+    if not expected or schema != expected:
+        raise EvidenceUnavailable()
+
+
+async def verify_energy_target(db, target):
+    uuid, schema = await _identity(db)
     if str(uuid).lower() != target["serverUuid"] or schema != target["schema"]:
         raise EvidenceUnavailable()
 

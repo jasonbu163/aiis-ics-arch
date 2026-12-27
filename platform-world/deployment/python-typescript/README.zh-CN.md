@@ -1,5 +1,9 @@
 # Python + TS 的 Docker 开发与生产部署
 
+[存储、兼容性与恢复](../storage.zh-CN.md)
+
+[Mac、Win11、Linux 国内源与官方源切换](../sources.zh-CN.md)
+
 生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../windows/external.zh-CN.md) · [Linux](../linux-prod.zh-CN.md)
 
 [Windows 单机运维入口 · Python + TS / JS](../windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
@@ -10,25 +14,13 @@
 
 ## Docker 开发
 
-TS 开发组合只启动 Python 和 Vite，依赖已就绪的宿主机 MySQL。Python 通过只读挂载的 `../backend-python/.env` 取得开发库名和凭据，在容器内以 `host.docker.internal:${MYSQL_HOST_PORT:-3307}` 访问宿主机发布端口。用自定义端口时同时核对宿主机 `MYSQL_PORT` 和 Compose 插值变量 `MYSQL_HOST_PORT`。不使用旧 JS dev 的 `mysql:3306`、数据库卷或自动迁移。不要为这个组合启动另一套 MySQL。
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../linux-dev.zh-CN.md)。从 `platform-world/deployment` 启动。
 
 ```sh
-test -f ../frontend-typescript/.env.docker.dev || cp ../frontend-typescript/.env.docker.dev.example ../frontend-typescript/.env.docker.dev
-docker compose -f python-typescript/docker-compose.dev.yml config --quiet
+node dev.mjs create python-ts
+node dev.mjs switch csharp-js
+node dev.mjs stop
 ```
-
-Vite 读取独立的 Docker 开发配置并转发到 `http://backend:8000`。容器中默认关闭需要宿主机私有文件的任务、观测和 PLC 接入，不承诺这些页面的数据可用性。需要现有接入时使用宿主机 Python。与源码服务并行时给命令加 `DEV_FRONTEND_HOST_PORT=15191 DEV_BACKEND_HOST_PORT=18000`，在对应端口验证登录页和 `/health`。两套入口仍写同一开发库。
-
-[开发模板](docker-compose.dev.yml)固定容器端口 5191 和 8000。先核对 `../backend-python/.env`、[Docker 前端示例](../../frontend-typescript/.env.docker.dev.example)及开发库健康状态。仅在获批环境启动。并行示例中的两个变量应在同一终端导出，后续命令沿用。
-
-```sh
-docker compose -f python-typescript/docker-compose.dev.yml up -d --build --wait
-docker compose -f python-typescript/docker-compose.dev.yml ps
-```
-
-默认打开 `http://127.0.0.1:5191/login`，另查 `http://127.0.0.1:8000/health`。并行示例分别改为 15191 和 18000。登录后读取一条已授权的已知记录。日常暂停用 `docker compose -f python-typescript/docker-compose.dev.yml stop`，恢复用同一文件执行 `up -d --wait`。依赖或镜像定义变化时重新构建。不要为停止本组合而关闭共享库。
-
-修改前端容器环境变量后须重建前端容器。Docker 开发文件中核对 `VITE_PROXY_TARGET=http://backend:8000`，宿主机 Vite 使用 `http://127.0.0.1:8000`。
 
 ## 生产部署
 

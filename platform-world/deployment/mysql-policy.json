@@ -1,0 +1,7 @@
+{
+  "managed": "8.4.6",
+  "externalBaseline": "8.0.45",
+  "runtimeMinimum": "8.0.17",
+  "fullChainMinimum": "8.0.29",
+  "major": 8
+}

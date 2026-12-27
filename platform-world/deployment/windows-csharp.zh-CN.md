@@ -1,10 +1,14 @@
 # Windows x64 同机运行 JS 与 C#
 
+[存储、兼容性与恢复](storage.zh-CN.md)
+
 保留完整目录，前台运行。应用机仅需 Windows 11 x64、浏览器、已授权的外置配置和已准备好的 MySQL，不用安装 .NET、Node、Python、Docker 或 Nginx。以下原生操作需单独获批后执行。交叉构建不证明实机通过。
 
 ## 构建机
 
-在可信 Git 工作树根目录，使用 Git、PowerShell 7.4+、.NET SDK 10.0.403、Node 22、pnpm 11.11.0 及官方 NuGet 和 npm 源。可从 macOS 交叉构建。关闭个人构建覆盖，在独立终端执行。每次改用新的短英文数字标识。
+在可信 Git 工作树根目录，使用 Git、PowerShell 7.4+、.NET SDK 10.0.403、Node 22、pnpm 11.11.0。默认使用华为云 NuGet 和 npmmirror。可从 macOS 交叉构建。关闭个人构建覆盖，在独立终端执行。每次改用新的短英文数字标识。
+
+在仓库的 platform-world/deployment 运行 `node sources.mjs check native` 检查构建机。使用官方源时先在当前 PowerShell 执行 `$env:PW_SOURCE="official"`，恢复国内源用 `$env:PW_SOURCE="cn"`。该选择同时作用于前端、普通还原和 win-x64 还原。运行机不需要下载依赖。详见仓库的 `platform-world/deployment/install.zh-CN.md`。
 
 ```powershell
 pwsh -NoProfile -File ./platform-world/backend-csharp/scripts/package-windows.ps1 -Build -RunId local01

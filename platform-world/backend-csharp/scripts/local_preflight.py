@@ -247,11 +247,11 @@ def check():
     if (
         not p.stderr
         and p.returncode == 0
-        and p.stdout.splitlines() == ["target_schema_grants_catalog_ok"]
+        and p.stdout.splitlines() == ["target_schema_catalog_ok"]
     ):
         if not isinstance(json.loads(data).get("profile"), dict):
             raise ValueError
-        print("target_schema_grants_catalog_ok", flush=True)
+        print("target_schema_catalog_ok", flush=True)
         return data
     if (
         not p.stderr

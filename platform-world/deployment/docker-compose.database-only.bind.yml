@@ -1,0 +1,15 @@
+# 只接收专属数据库配置，不向容器传递后端凭据。
+services:
+  mysql:
+    env_file: !reset []
+    ports: !override
+      - "127.0.0.1:${MYSQL_HOST_PORT:?}:3306"
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_HOST: localhost
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?}
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql --protocol=socket -uroot -NBe "SELECT 1" >/dev/null']
+      interval: 3s
+      retries: 60

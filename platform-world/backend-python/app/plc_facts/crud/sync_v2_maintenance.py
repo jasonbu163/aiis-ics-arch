@@ -15,6 +15,7 @@ from ..models.consumption import (
 from ..models.source_registry import PlcSourceRegistry
 
 from ..models.v2 import LatestPointV2, SampleV2
+from ..v2_config import DisplaySchema
 from ..v2_domain import V2Error
 
 
@@ -54,10 +55,16 @@ def reject_target(reason, **evidence):
 
 
 def check_target(db, target):
+    if not isinstance(target, dict) or not target.get('serverUuid'):
+        reject_target('target_identity')
+    return _checked_instance(db, target['schema'], target['serverUuid'])
+
+
+def _checked_instance(db, schema, uuid):
     if db.get_bind().dialect.name != 'mysql':
         reject_target('database_dialect')
     row = db.execute(_TARGET_SQL).one()
-    if str(row[0]).lower() != target['serverUuid'] or row[1] != target['schema']:
+    if not schema or row[1] != schema or (uuid is not None and str(row[0]).lower() != uuid):
         reject_target('target_identity')
     if not mysql_supported(row[2]):
         reject_target('mysql_version')
@@ -92,7 +99,10 @@ _READS = {
 def read_target_now(db, target, operation):
     stage = 'target'
     try:
-        now = check_target(db, target)
+        if isinstance(target, DisplaySchema) and operation != 'sources':
+            now = _checked_instance(db, target.schema, None)
+        else:
+            now = check_target(db, target)
         stage = 'layout'
         check_layout(db, read=_READS[operation])
         return now

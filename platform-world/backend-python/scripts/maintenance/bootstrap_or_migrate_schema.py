@@ -17,7 +17,7 @@ from sqlalchemy import text
 BACKEND_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND_ROOT))
 
-from common.mysql_compat import mysql_supported
+from common.mysql_compat import mysql_bootstrap_supported
 from database import sync_engine
 
 
@@ -64,8 +64,9 @@ def _check_empty(conn, database, server, account, port):
         "(@@log_bin=0 OR @@log_bin_trust_function_creators=1), @@partial_revokes"
     ).one()
     _require(tuple(actual[:4]) == (database, server, account, port)
-             and mysql_supported(actual[4]) and tuple(actual[5:]) == (28800, "NONE", 1, 0),
+             and tuple(actual[5:]) == (28800, "NONE", 1, 0),
              "identity_version_timezone_trigger_policy_or_partial_revokes")
+    _require(mysql_bootstrap_supported(actual[4]), "full_chain_requires_mysql_8_0_29_trigger_if_not_exists")
     grants = {}
     for grant in conn.exec_driver_sql("SHOW GRANTS").scalars():
         match = re.fullmatch(r"GRANT ([A-Z ,]+) ON (.+) TO `[^`]+`@`[^`]+`", grant)
@@ -159,7 +160,7 @@ def bootstrap_or_migrate_schema() -> int:
                 conn.rollback()
                 conn.scalar(text("SELECT RELEASE_LOCK(:name)"), lock)
     except Exception as exc:
-        reason = str(exc) if type(exc) is ValueError and re.fullmatch("[a-z_]+", str(exc)) else type(exc).__name__
+        reason = str(exc) if type(exc) is ValueError and re.fullmatch("[a-z0-9_]+", str(exc)) else type(exc).__name__
         frame = exc.__traceback__
         while frame.tb_next:
             frame = frame.tb_next

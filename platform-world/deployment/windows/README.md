@@ -1,5 +1,7 @@
 # Windows installation and operations
 
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../linux-dev.md)
+
 **[Windows 11 with existing MySQL · initialize an empty pw_ics and deploy](external.md)**
 
 [Windows 11 installation · Python + TS and C# + JS on one database](shared.md) · Install once and run one pair at a time. Both default to single-schema CRUD.

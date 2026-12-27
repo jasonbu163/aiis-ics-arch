@@ -8,6 +8,8 @@ services:
     image: ${PW_BACKEND_IMAGE:?Set a unique backend image name and tag}
     build:
       context: ../../backend-python
+      args:
+        PW_SOURCE: "${PW_SOURCE:-cn}"
       dockerfile: Dockerfile
     restart: unless-stopped
     extra_hosts:

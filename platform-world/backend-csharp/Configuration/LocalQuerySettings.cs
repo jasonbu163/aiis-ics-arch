@@ -47,9 +47,8 @@ internal static class LocalQuerySettings
     }
 
     // 仅查询当前连接和元数据。沿用 SharedDatabase 的每连接验证。
-    internal static async Task<int> Verify(SharedDatabase target)
-    {
-        try
+    internal static Task<int> Verify(SharedDatabase target) =>
+        Verify(async () =>
         {
             using var connection = new MySqlConnection(target.Connection);
             await connection.OpenAsync();
@@ -57,25 +56,16 @@ internal static class LocalQuerySettings
             await using var tx = await connection.BeginTransactionAsync();
             using var cmd = connection.CreateCommand();
             cmd.Transaction = tx;
-            cmd.CommandText = "SHOW GRANTS";
-            List<string> grants = [];
-            using (var r = await cmd.ExecuteReaderAsync())
-                while (await r.ReadAsync()) grants.Add(r.GetString(0));
-            var schema = connection.Database.Replace("_", "\\_");
-            if (grants.Count != 2 || !grants.Any(g => g.StartsWith("GRANT USAGE ON *.* TO ")) ||
-                !grants.Any(g => g.StartsWith($"GRANT ALL PRIVILEGES ON `{schema}`.* TO ")) ||
-                grants.Any(g => g.Contains("WITH GRANT OPTION"))) return 2;
-            var store = new AIIS.Backend.app.Acquisition.FactStore(connection,tx,CancellationToken.None);
-            foreach (var op in new[] { "browse","history","options","history_options","detail","sources" })
-                await store.Verify(op);
-            cmd.CommandText = "SELECT TABLE_NAME,COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE()";
-            HashSet<string> actual = [];
-            using (var r = await cmd.ExecuteReaderAsync())
-                while (await r.ReadAsync()) actual.Add(r.GetString(0)+"."+r.GetString(1));
-            if (!File.ReadLines("read-columns.txt").All(actual.Contains)) return 3;
-            await CheckMetadata(cmd);
+            await SharedSchema.Verify(cmd, CancellationToken.None, target.Daily);
             await tx.RollbackAsync();
-            Console.WriteLine(Profile == null ? "catalog_unavailable" : "target_schema_grants_catalog_ok");
+        });
+
+    internal static async Task<int> Verify(Func<Task> preflight)
+    {
+        try
+        {
+            await preflight();
+            Console.WriteLine(Profile == null ? "catalog_unavailable" : "target_schema_catalog_ok");
             return Profile == null ? 4 : 0;
         }
         catch (Exception e)
@@ -83,23 +73,5 @@ internal static class LocalQuerySettings
             Console.Error.WriteLine(e.GetType().Name);
             return 1;
         }
-    }
-
-    private static async Task CheckMetadata(MySqlCommand cmd)
-    {
-        cmd.CommandText = """
-            SELECT @@session.transaction_read_only=1
-            AND NOT EXISTS(SELECT 1 FROM information_schema.KEY_COLUMN_USAGE
-              WHERE (REFERENCED_TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME='maintenance_logs')
-                 OR (TABLE_SCHEMA=DATABASE() AND TABLE_NAME='maintenance_logs' AND REFERENCED_TABLE_NAME IS NOT NULL))
-            AND NOT EXISTS(SELECT 1 FROM information_schema.TRIGGERS
-              WHERE TRIGGER_SCHEMA=DATABASE() AND EVENT_OBJECT_TABLE<>'acq_plc_facts_history')
-            AND NOT EXISTS(SELECT 1 FROM information_schema.EVENTS WHERE EVENT_SCHEMA=DATABASE())
-            AND NOT EXISTS(SELECT 1 FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=DATABASE())
-            AND NOT EXISTS(SELECT 1 FROM information_schema.VIEWS WHERE TABLE_SCHEMA=DATABASE())
-            AND EXISTS(SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE()
-              AND TABLE_NAME='maintenance_logs' AND ENGINE='InnoDB')
-            """;
-        if (Convert.ToInt32(await cmd.ExecuteScalarAsync()) != 1) throw new InvalidOperationException();
     }
 }

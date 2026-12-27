@@ -21,6 +21,7 @@ internal sealed class RecordService(SharedContext context, TimeProvider clock, I
         object? result;
         try
         {
+            if (context.LocalOnly && !op.Config && kind == Log) await store.VerifyLog(op.Method);
             if (op.Group == "field-configs")
             {
                 if (op.Method == "PUT") await store.SaveFields(kind, (List<Data>)input.Body["fields"]!);

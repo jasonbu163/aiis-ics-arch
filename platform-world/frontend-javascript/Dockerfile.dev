@@ -1,9 +1,14 @@
 # AIIS ICS Architecture Core frontend development image.
 
-FROM docker.m.daocloud.io/library/node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
+FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32
 
 # 安装固定版本 pnpm，避免 corepack 每次查询 latest。
-RUN npm install -g pnpm@11.11.0
+ARG PW_SOURCE=cn
+RUN case "$PW_SOURCE" in \
+      cn) registry=https://registry.npmmirror.com/ ;; \
+      official) registry=https://registry.npmjs.org/ ;; \
+      *) exit 2 ;; \
+    esac && npm install --global --registry="$registry" pnpm@11.11.0
 
 WORKDIR /app
 
@@ -11,7 +16,8 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 # 安装依赖
-RUN pnpm install --frozen-lockfile
+RUN if [ "$PW_SOURCE" = official ]; then export pnpm_config_registry=https://registry.npmjs.org/; fi && \
+    pnpm install --frozen-lockfile
 
 # A separately approved Docker task supplies source mounts and runtime settings.
 

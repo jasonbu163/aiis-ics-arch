@@ -6,6 +6,20 @@ PW 在办任务直接链接权威记录。见 [PW PLAN](../PLAN.zh-CN.md)。
 
 | 任务 | 聚合状态 | PM 范围 | Development | Verification |
 | --- | --- | --- | --- | --- |
+| ARCH-PW-009 PW 统一部署、运行数据持久化与 MySQL 版本兼容治理 | r1 `owner_accepted` | [r1 规格](ARCH-PW-009-runtime-storage-mysql-compatibility/spec.md) | [tasks.md](ARCH-PW-009-runtime-storage-mysql-compatibility/tasks.md) | [checklist.md](ARCH-PW-009-runtime-storage-mysql-compatibility/checklist.md) |
+| ARCH-PW-010 PW 跨平台部署入口、存储与无代理安装 | r2 `owner_accepted` | [r2 规格](ARCH-PW-010-cross-platform-storage-and-sources/spec.md) | [tasks.md](ARCH-PW-010-cross-platform-storage-and-sources/tasks.md) | [checklist.md](ARCH-PW-010-cross-platform-storage-and-sources/checklist.md) |
+| ARCH-PW-011 Mac 现有 database-only 迁移至 bind mount | r13 复用备份与空目标恢复 `owner_accepted` | [r13 规格](ARCH-PW-011-mac-database-only-bind-migration/spec.md#r13-review) | [r13 tasks.md](ARCH-PW-011-mac-database-only-bind-migration/tasks.md) | [r13 checklist.md](ARCH-PW-011-mac-database-only-bind-migration/checklist.md) |
+| ARCH-PW-012 新建独立库时保留原库名 | r1 `owner_accepted` | [r1 规格](ARCH-PW-012-database-only-name-selection/spec.md) | [tasks.md](ARCH-PW-012-database-only-name-selection/tasks.md) | [checklist.md](ARCH-PW-012-database-only-name-selection/checklist.md) |
+| ARCH-PW-013 C# 源码业务入口按配置选择数据库 | r4 `owner_accepted` | [r4 规格](ARCH-PW-013-csharp-local-db-binding/spec.md) | [r4 tasks.md](ARCH-PW-013-csharp-local-db-binding/tasks.md) | [r4 checklist.md](ARCH-PW-013-csharp-local-db-binding/checklist.md) |
+| ARCH-PW-014 C# Prod 数据库校验简化 | r1 `draft` | [r1 规格](ARCH-PW-014-csharp-prod-db-checks/spec.md) | 待批准 | 交接后独立验证 |
+| ARCH-PW-015 外置 MySQL 部署脚本通用化 | r1 `draft` | [r1 规格](ARCH-PW-015-external-db-deployment-scripts/spec.md) | 待批准 | 交接后独立验证 |
+| ARCH-PW-016 C# 源码开发的 .env 和 User Secrets | r1 `draft` | [r1 规格](ARCH-PW-016-csharp-source-env/spec.md) | 待批准 | 交接后独立验证 |
+| ARCH-PW-017 Python + TS 源码验证新库 | r1 `owner_accepted` | [r1 规格](ARCH-PW-017-python-ts-source-bind-verification/spec.md) | [tasks.md](ARCH-PW-017-python-ts-source-bind-verification/tasks.md) | [checklist.md](ARCH-PW-017-python-ts-source-bind-verification/checklist.md) |
+| ARCH-PW-018 独立库组名与源码日常使用 | r3 `owner_accepted` | [r3 规格](ARCH-PW-018-database-only-naming-and-daily-use/spec.md#r3-review) | [tasks.md](ARCH-PW-018-database-only-naming-and-daily-use/tasks.md) | [checklist.md](ARCH-PW-018-database-only-naming-and-daily-use/checklist.md) |
+| ARCH-PW-019 Python + TS 页面加载盘点 | r1 `draft` | [r1 规格](ARCH-PW-019-python-ts-page-inventory/spec.md) | 待批准 | 交接后独立验证 |
+| ARCH-PW-020 Python 数据库目标校验简化 | r2 `owner_accepted` | [r2 规格](ARCH-PW-020-python-database-target-validation/spec.md#r2-review) | [tasks.md](ARCH-PW-020-python-database-target-validation/tasks.md) | [checklist.md](ARCH-PW-020-python-database-target-validation/checklist.md) |
+| ARCH-PW-021 Python 与 TS 主连接四页实测 | r1 `qa_blocked` | [r1 规格](ARCH-PW-021-python-ts-single-target-verification/spec.md) | [tasks.md](ARCH-PW-021-python-ts-single-target-verification/tasks.md) | [checklist.md](ARCH-PW-021-python-ts-single-target-verification/checklist.md) |
+| ARCH-PW-008 PW 首次配置与模块使用手册 | r1 `owner_accepted` | [r1 规格](ARCH-PW-008-first-use-guides/spec.md) | [tasks.md](ARCH-PW-008-first-use-guides/tasks.md) | [checklist.md](ARCH-PW-008-first-use-guides/checklist.md) |
 | ARCH-PW-007 Linux Python + TS Docker 开发简版手册 | r1 `owner_accepted` | [r1 规格](ARCH-PW-007-linux-python-ts-dev/spec.md) | [tasks.md](ARCH-PW-007-linux-python-ts-dev/tasks.md) | [checklist.md](ARCH-PW-007-linux-python-ts-dev/checklist.md) |
 | ARCH-PW-006 Windows 一键部署与运维（Python、C# × TS、JS） | r2 A+B `owner_accepted` · r3 C `qa_blocked` | [r3 规格](ARCH-PW-006-windows-python-web-operations/spec.md) | [tasks.md](ARCH-PW-006-windows-python-web-operations/tasks.md) | [checklist.md](ARCH-PW-006-windows-python-web-operations/checklist.md) · C 离线复验通过，待本地 pwsh、应用与维护镜像及同批清单。 |
 | ARCH-PW-005 Python + TS 全模块生产部署整改与验证 | r3 `owner_accepted` | [r3 规格](ARCH-PW-005-python-ts-production-readiness/spec.md) | [开发记录](ARCH-PW-005-python-ts-production-readiness/tasks.md) | [独立验证](ARCH-PW-005-python-ts-production-readiness/checklist.md) |

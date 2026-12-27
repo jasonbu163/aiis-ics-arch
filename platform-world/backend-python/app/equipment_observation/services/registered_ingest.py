@@ -11,7 +11,8 @@ from common.integration.envelope import fact_time
 from ..domain import ObservationError, identifier, reject, task_no, wire_time
 from ..models import HistorySample, LatestSnapshot, MetricConfig, MetricGroup, Receipt, SlotBinding
 from . import v2_domain, write_sources
-from .guard import current_clock
+from ..profile import require_energy_target
+from .guard import EvidenceUnavailable, current_clock, verify_energy_target
 from .ingest_v2 import _previous
 
 CONTRACT_VERSION = "aiis.observation-write/v1"
@@ -89,8 +90,10 @@ async def submit(db, profile, document):
     request, when, request_digest, event_id = normalize(document)
     target, key, task = request["target"], request["sourceKey"], request["taskNo"]
     result = {field: request[field] for field in ("sourceKey", "target", "taskNo", "observedAt")}
+    require_energy_target(profile)
     for attempt in range(3):
         try:
+            await verify_energy_target(db, profile["target"])
             await write_sources.check_profile(db, profile)
             source = await write_sources.source_row(db, key, lock=True)
             if source is None or source.deleted_at is not None or not source.enabled:
@@ -133,6 +136,9 @@ async def submit(db, profile, document):
                 await db.flush()
             receipt.result_record_id = record.id
             await db.flush()
+        except EvidenceUnavailable:
+            await db.rollback()
+            reject("not_ready", 503)
         except ObservationError:
             await db.rollback()
             raise

@@ -1,4 +1,4 @@
-// 共享库不参与维护。限制 TCP 目标，在请求实际使用的连接上检查加密、实例和表。
+// 共享库不参与维护。限制 TCP 目标，在请求实际使用的连接上检查加密、实例和会话。
 using System.Data.Common;
 using System.Globalization;
 using System.Security.Cryptography;
@@ -15,20 +15,24 @@ internal sealed class SharedDatabase
     internal readonly bool LocalBusiness;
     private readonly string? source;
     internal bool Runtime => source != null;
+    internal bool LocalOnly => LocalBusiness && !Runtime;
     internal bool Daily => LocalBusiness && AllowInsert && (Runtime || AIIS.Backend.Configuration.LocalQuerySettings.Daily);
     private readonly string database, account;
     private readonly Guid instance;
     private readonly byte[] binding;
 
-    internal SharedDatabase(string raw, string database, string account, Guid instance, string isolation, bool insert, byte[] binding, string? ca = null)
+    internal SharedDatabase(string raw, string database, string account, Guid instance, string isolation, bool insert, byte[] binding,
+        string? ca = null, string? localCa = null)
     {
         // 只接受五个规范字段，先检测重复再交给驱动，避免后值覆盖和别名歧义。
+        var local = isolation == "LocalBusinessDevelopment";
+        if (localCa != null && (!local || !Path.IsPathFullyQualified(localCa))) throw new ArgumentException();
         var fields = ca == null ? raw.TrimEnd(';').Split(';').Select(f => f.Split('=', 2)[0].Trim()).ToArray()
             : RuntimeFields(raw);
         if (fields.Length != 5 || !new HashSet<string>(fields, StringComparer.OrdinalIgnoreCase)
                 .SetEquals(["Server", "Port", "User ID", "Database", "Password"])) throw new ArgumentException();
         var cs = new MySqlConnectionStringBuilder(raw);
-        if (ca != null && new DbConnectionStringBuilder { ConnectionString = raw }.Count != 5)
+        if ((ca != null || local) && new DbConnectionStringBuilder { ConnectionString = raw }.Count != 5)
             throw new ArgumentException();
         if (ca != null)
         {
@@ -42,7 +46,8 @@ internal sealed class SharedDatabase
         var allowed = isolation switch
         {
             "Runtime" => Runtime,
-            "LocalBusinessDevelopment" => cs.Port == 3307,
+            "LocalBusinessDevelopment" => cs.Port is > 0 and <= 65535 &&
+                (cs.Server == "127.0.0.1" || localCa != null && ValidHost(cs.Server)),
             "None" => cs.Port == 3307,
             "Development" => cs.Port == 3325 && database == "be025_dev" && account is "be025_dev_ro" or "be025_dev_web",
             "Verification" => cs.Port == 3326 && database == "be025_qa" && account is "be025_qa_ro" or "be025_qa_web",
@@ -52,7 +57,7 @@ internal sealed class SharedDatabase
             "FullApiVerification" => cs.Port == 3330 && database == "be028_qa" && account == "be028_qa_web",
             _ => false
         };
-        if (!allowed || instance == Guid.Empty || !Runtime && cs.Server != "127.0.0.1" || cs.Database != database ||
+        if (!allowed || instance == Guid.Empty || !Runtime && !local && cs.Server != "127.0.0.1" || cs.Database != database ||
             cs.UserID != account || !Regex.IsMatch(database, @"\A[A-Za-z0-9_]{1,64}\z") ||
             !Regex.IsMatch(account, @"\A[A-Za-z0-9_]{1,32}\z") || account.Equals("root", StringComparison.OrdinalIgnoreCase) ||
             string.IsNullOrWhiteSpace(cs.Password)) throw new ArgumentException();
@@ -62,17 +67,17 @@ internal sealed class SharedDatabase
             ConnectionTimeout = 5, DefaultCommandTimeout = 5, ConnectionReset = true,
             SslMode = MySqlSslMode.Required, CharacterSet = "utf8mb4", TreatTinyAsBoolean = false
         };
-        if (ca != null)
+        if ((ca ?? localCa) is string trust)
         {
             connection.SslMode = MySqlSslMode.VerifyFull;
-            connection.SslCa = ca;
+            connection.SslCa = trust;
         }
         Connection = connection.ConnectionString;
         this.database = database;
         this.account = account;
         this.instance = instance;
         this.binding = binding;
-        LocalBusiness = Runtime || isolation == "LocalBusinessDevelopment";
+        LocalBusiness = Runtime || local;
         AllowInsert = insert;
     }
 
@@ -90,6 +95,15 @@ internal sealed class SharedDatabase
             i += match.Length;
         }
         return keys.ToArray();
+    }
+
+    private static bool ValidHost(string host)
+    {
+        if (System.Net.IPAddress.TryParse(host, out var ip))
+            return ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork &&
+                !ip.Equals(System.Net.IPAddress.Any) && ip.ToString() == host;
+        return host.Length is > 0 and <= 253 && !Regex.IsMatch(host, @"\A[0-9.]+\z") &&
+            host.Split('.').All(label => Regex.IsMatch(label, @"\A[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\z"));
     }
 
     private static bool ValidSource(string source)
@@ -120,48 +134,76 @@ internal sealed class SharedDatabase
         return Convert.ToHexString(HMACSHA256.HashData(binding, data.ToArray()));
     }
 
+    internal static void CheckTls(DbDataReader row)
+    {
+        if (string.IsNullOrWhiteSpace(row.GetString(1))) throw new InvalidOperationException();
+    }
+
+    internal void CheckIdentity(DbDataReader row)
+    {
+        bool Matches(string user) => user.LastIndexOf('@') == account.Length && user.StartsWith(account, StringComparison.Ordinal);
+        if (row.GetString(0) != database || Guid.Parse(row.GetString(1)) != instance ||
+            !Matches(row.GetString(2)) || !Matches(row.GetString(3)) ||
+            !row.GetString(4).Split(',').Any(m => m is "STRICT_TRANS_TABLES" or "STRICT_ALL_TABLES") ||
+            row.GetString(5) != "+08:00" || row.GetInt32(6) != 28800) throw new InvalidOperationException();
+    }
+
+    internal static void CheckState(DbDataReader state, bool writable, bool requireWritableServer)
+    {
+        if (state.GetInt32(0) != (writable ? 0 : 1) || state.GetInt32(3) != 1 ||
+            requireWritableServer && (state.GetInt32(1) != 0 || state.GetInt32(2) != 0))
+            throw new InvalidOperationException();
+    }
+
     internal async Task Verify(DbConnection connection, CancellationToken ct, bool preflight = false)
     {
         await using var command = connection.CreateCommand();
         command.CommandText = "SHOW SESSION STATUS LIKE 'Ssl_cipher'";
         await using (var row = await command.ExecuteReaderAsync(ct))
-            if (!await row.ReadAsync(ct) || string.IsNullOrWhiteSpace(row.GetString(1))) throw new InvalidOperationException();
+        {
+            if (!await row.ReadAsync(ct)) throw new InvalidOperationException();
+            CheckTls(row);
+        }
         command.CommandText = "SET SESSION time_zone = '+08:00'";
         await command.ExecuteNonQueryAsync(ct);
         command.CommandText = """
-            SELECT DATABASE(), @@server_uuid, SUBSTRING_INDEX(CURRENT_USER(),'@',1), SUBSTRING_INDEX(USER(),'@',1),
+            SELECT DATABASE(), @@server_uuid, CURRENT_USER(), USER(),
                    @@session.sql_mode, @@session.time_zone, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW())
             """;
         await using (var row = await command.ExecuteReaderAsync(ct))
-            if (!await row.ReadAsync(ct) || row.GetString(0) != database || Guid.Parse(row.GetString(1)) != instance ||
-                row.GetString(2) != account || row.GetString(3) != account ||
-                !row.GetString(4).Split(',').Any(m => m is "STRICT_TRANS_TABLES" or "STRICT_ALL_TABLES") ||
-                row.GetString(5) != "+08:00" || row.GetInt32(6) != 28800) throw new InvalidOperationException();
+        {
+            if (!await row.ReadAsync(ct)) throw new InvalidOperationException();
+            CheckIdentity(row);
+        }
         if (LocalBusiness)
         {
-            command.CommandText = "SELECT CURRENT_USER(), CURRENT_ROLE()";
-            await using (var identity = await command.ExecuteReaderAsync(ct))
-                if (!await identity.ReadAsync(ct) || identity.GetString(0) != account + "@" + (source ?? "%") ||
+            if (Runtime)
+            {
+                command.CommandText = "SELECT CURRENT_USER(), CURRENT_ROLE()";
+                await using var identity = await command.ExecuteReaderAsync(ct);
+                if (!await identity.ReadAsync(ct) || identity.GetString(0) != account + "@" + source ||
                     identity.GetString(1) != "NONE") throw new InvalidOperationException();
+            }
             var writable = Daily && !preflight;
             if (!writable)
             {
                 command.CommandText = "SET SESSION TRANSACTION READ ONLY";
                 await command.ExecuteNonQueryAsync(ct);
             }
-            command.CommandText = "SELECT @@session.transaction_read_only,@@global.read_only,@@global.super_read_only,@@session.autocommit,@@partial_revokes";
+            command.CommandText = "SELECT @@session.transaction_read_only,@@global.read_only,@@global.super_read_only,@@session.autocommit"
+                + (Runtime ? ",@@partial_revokes" : "");
             await using (var state = await command.ExecuteReaderAsync(ct))
-                if (!await state.ReadAsync(ct) || state.GetInt32(0) != (writable ? 0 : 1) ||
-                    state.GetInt32(1) != 0 || state.GetInt32(2) != 0 || state.GetInt32(3) != 1 || state.GetInt32(4) != 0)
-                    throw new InvalidOperationException();
+            {
+                if (!await state.ReadAsync(ct)) throw new InvalidOperationException();
+                CheckState(state, writable, Runtime || Daily);
+                if (Runtime && state.GetInt32(4) != 0) throw new InvalidOperationException();
+            }
+            if (LocalOnly) return; // 本机仅在启动预检事务中核表。
             command.CommandText = "SHOW GRANTS";
             var grants = new List<string>();
             await using (var rows = await command.ExecuteReaderAsync(ct))
                 while (await rows.ReadAsync(ct)) grants.Add(rows.GetString(0));
-            var schema = database.Replace("_", "\\_");
-            if (Runtime ? !RuntimeGrants(grants) : grants.Count != 2 || !grants.Any(g => g.StartsWith("GRANT USAGE ON *.* TO ")) ||
-                !grants.Any(g => g.StartsWith($"GRANT ALL PRIVILEGES ON `{schema}`.* TO ")) ||
-                grants.Any(g => g.Contains("WITH GRANT OPTION"))) throw new InvalidOperationException();
+            if (!RuntimeGrants(grants)) throw new InvalidOperationException();
         }
         await SharedSchema.Verify(command, ct);
     }
@@ -169,6 +211,8 @@ internal sealed class SharedDatabase
 
 internal sealed class SharedContext(DbContextOptions<SharedContext> options, SharedDatabase target) : DbContext(options)
 {
+    internal bool LocalOnly => target.LocalOnly;
+
     internal async Task<DbConnection> Open(CancellationToken ct)
     {
         var connection = Database.GetDbConnection();

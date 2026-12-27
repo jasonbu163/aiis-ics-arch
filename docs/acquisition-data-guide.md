@@ -1,8 +1,36 @@
 # Acquisition Data: Principles and Usage
 
+[PW docs](../platform-world/docs/README.md)
+
+Use synthetic data only in an authorized isolated environment. Shift dates and filters together in Asia/Shanghai. Use past sample times with `+08:00`. Check keys first and replace occupied ones throughout. Records may persist. Submit each event once to one backend. Reconcile uncertain results before further action. Never retry automatically or write via the other backend. Sign in again after switching.
+
+## First simulation · Ordinary v2 stream
+
+1. Ask operations to confirm acquisition adoption, trusted access and a target without consumer binding. As admin open Acquisition Data → Source Configuration, search for `PLC-A` and if free add third party `external`, instance `external-a`, PLC `PLC-A` and generation `gen-a`. Save and copy the connection parameters. Ordinary sources have no separate enable switch. Stop if missing, removed or taken over. Have the admin verify current registration. Never relabel old packets.
+2. In the supplied Swagger UI find `POST /api/v1/integration/plc-facts/samples` under Acquisition - Data - Integration. Choose Try it out, paste the first JSON in section 6, replace time with a recent Shanghai instant and verify all three identifiers. Execute once. Alternatively POST UTF-8 `application/json` to that path. Ordinary trusted calls need no Bearer. On 422 check string sequence, integer DB, point type and offset. Exclude `sourceType` from the body.
+3. Check the section 6 receipt then run the reads below. Expect `42` and `good`. In history use `id` from the `external-sample-001` entry of `data.items` in the detail path and verify `data.points`. This new one-point stream starts at string `"1"`.
+
+```http
+GET /api/v1/acquisition-data/latest?plcId=PLC-A&dbNumber=21&pointId=demo_counter
+GET /api/v1/acquisition-data/history?plcId=PLC-A&dbNumber=21
+GET /api/v1/acquisition-data/history/{id}
+```
+
+| Registration and keys | POST | Results and reads |
+|---|---|---|
+|Ordinary source triple, DB, sample, point|`/api/v1/integration/plc-facts/samples`|Acquisition History, latest and history above|
+|[Observation source](equipment-status-process-monitoring-guide.md) · sourceKey, target, taskNo, groupKey, metricKey|`/api/v1/integration/observations`|Device Status, Process Monitoring · `GET /api/v1/integration/observations/latest?sourceKey=sma-demo-1&target=latest` (use `target=history` for history)|
+|[Energy source](../platform-world/docs/energy-management-guide.md) · sourceKey, groupKey, meterId, metricKey|`/api/v1/integration/energy/consumption/registered-samples`|Energy Management · `GET /api/v1/integration/energy/consumption/samples` (required `meterId`, `from`, `to` — see energy guide section 3 for a complete query)|
+
+No automatic conversion occurs. A consumer must separately read, map semantics and send to a registered destination, then verify its receipt. CA is the historical FFS name. See [AW](../automation-world/README.md).
+
+## Version choice · No migration for this ordinary exercise
+
+Have operations verify v3 prerequisites separately. For TS + Python check `PLC_FACTS_V2_ENABLED`. For JS + C# verify effective `Modules:Acquisition:Adopted`. Contact operations if disabled.
+
 Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](../contracts/published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.
 
-Under an approved write pause, add nullable `acq_plc_facts_history.ingest_contract`, upgrade all readers, then enable v3 writes. Before sending after start, restart, target change or reconnect, call same-origin `GET /api/v1/integration/plc-facts/v3/capabilities`. Check HTTP 200, code 200 and all four capabilities. Ready confirms service and schema readiness only. Ordinary producers still need registration and cannot write to consumer-bound targets. On probe failure pause and retain the queue without splitting or downgrading samples.
+For v3 only, have operations use an approved write pause to add nullable `acq_plc_facts_history.ingest_contract`, upgrade all readers, then enable v3 writes. Before sending after start, restart, target change or reconnect, call same-origin `GET /api/v1/integration/plc-facts/v3/capabilities`. Check HTTP 200, code 200 and all four capabilities. Ready confirms service and schema readiness only. Ordinary producers still need registration and cannot write to consumer-bound targets. On probe failure pause and retain the queue without splitting or downgrading samples.
 
 History detail and authorized next require `fullSample=true` for v3. Otherwise expect 409 `full_sample_required` with no cursor movement. Negotiated responses must include `ingestContract`, null if unrecorded. Reconcile one round by history ID. Latest can merge rounds and exceed 512 points. Use `POST /api/v1/integration/plc-facts/v3/samples` with `contractVersion=plc-facts/v3` for v3. Examples below use v2.
 
@@ -145,7 +173,7 @@ These tables explain the fields. The [API contract](../contracts/published/http-
 | `dataType` | Raw PLC type such as `INT`, `BOOL` or `REAL`, used to validate the value. |
 | `value` | Acquired value, such as integer `42` or boolean `true`; use `null` when quality is `bad`. |
 | `quality` | `good` for a valid value; `bad` for failed or missing acquisition. |
-| `observedAt` | Original observation time, for example `2026-11-11T17:00:00+08:00`; retain it during backfill. |
+| `observedAt` | Original observation time, for example `2027-01-20T17:00:00+08:00`; retain it during backfill. |
 | `name` | Point name for display. |
 | `reason` | Reason for failure or missing data, such as `missing`; omit or use `null` when `good`. |
 
@@ -174,7 +202,7 @@ An administrator first registers the third-party source in Web as `external` and
       "dataType": "INT",
       "value": 42,
       "quality": "good",
-      "observedAt": "2026-11-11T17:00:00+08:00"
+      "observedAt": "2027-01-20T17:00:00+08:00"
     }
   ]
 }
@@ -244,7 +272,7 @@ These steps apply to the TS and JS acquisition pages. Keep source registration s
 For a single point, call `GET /api/v1/acquisition-data/latest` with `plcId`, `dbNumber` and `pointId`. This example uses the synthetic identifiers above; before use, replace the PLC with one registered and readable in the current environment.
 
 ```bash
-curl --get 'http://127.0.0.1:8000/api/v1/acquisition-data/latest' \
+curl --get 'https://pw.example.invalid/api/v1/acquisition-data/latest' \
   --data-urlencode 'plcId=PLC-A' \
   --data-urlencode 'dbNumber=21' \
   --data-urlencode 'pointId=demo_counter'
@@ -257,12 +285,12 @@ Omit `pointId` to obtain all valid latest points in that DB. The list is ordered
 For example, query one day of synthetic PLC history, then use an `id` returned by the list to fetch the complete point set. Replace the target, identifiers, times and detail ID for actual use:
 
 ```bash
-curl --get 'http://127.0.0.1:8000/api/v1/acquisition-data/history' \
+curl --get 'https://pw.example.invalid/api/v1/acquisition-data/history' \
   --data-urlencode 'plcId=PLC-A' \
   --data-urlencode 'dbNumber=21' \
-  --data-urlencode 'from=2026-11-11T00:00:00+08:00' \
-  --data-urlencode 'to=2026-11-12T00:00:00+08:00'
-curl 'http://127.0.0.1:8000/api/v1/acquisition-data/history/123'
+  --data-urlencode 'from=2027-01-20T00:00:00+08:00' \
+  --data-urlencode 'to=2027-01-21T00:00:00+08:00'
+curl 'https://pw.example.invalid/api/v1/acquisition-data/history/123'
 ```
 
 | Task | Endpoint |

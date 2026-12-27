@@ -114,3 +114,22 @@ async def test_item_parent_disappears_at_flush(errno, expected):
     if errno == 1452:
         assert error.value.status_code == 422
         db.rollback.assert_awaited_once()
+
+
+@pytest.mark.parametrize("version,runtime,bootstrap", [
+    ("8.0.16", False, False), ("8.0.17", True, False), ("8.0.28", True, False),
+    ("8.0.29", True, True), ("8.0.45", True, True), ("8.4.6", True, True),
+    ("8.4.6-MariaDB", False, False), ("9.0.0", False, False),
+])
+def test_mysql_policy_before_ddl(version, runtime, bootstrap):
+    from common.mysql_compat import mysql_bootstrap_supported, mysql_supported
+
+    assert mysql_supported(version) is runtime
+    assert mysql_bootstrap_supported(version) is bootstrap
+    if not bootstrap:
+        conn = Mock()
+        conn.exec_driver_sql.return_value.one.return_value = (
+            "pw", "uuid", "m@host", 3306, version, 28800, "NONE", 1, 0)
+        with pytest.raises(ValueError, match="full_chain_requires_mysql_8_0_29"):
+            _check_empty(conn, "pw", "uuid", "m@host", 3306)
+        conn.exec_driver_sql.assert_called_once()
