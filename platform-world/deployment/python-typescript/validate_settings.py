@@ -32,7 +32,7 @@ def validate(payload):
         if not (config.APP_NAME.strip() and config.APP_VERSION.strip() and config.TZ == "Asia/Shanghai"
                 and config.JWT_ALGORITHM == "HS256" and re.fullmatch("[a-f0-9]{64}", config.JWT_SECRET_KEY)
                 and config.ACCESS_TOKEN_EXPIRE_MINUTES > 0 and config.REFRESH_TOKEN_EXPIRE_DAYS > 0
-                and config.API_PERMISSION_MODE == "actions" and not config.ADMIN_BOOTSTRAP_ENABLED
+                and not config.ADMIN_BOOTSTRAP_ENABLED
                 and not config.SUPERVISOR_BOOTSTRAP_ENABLED and not config.OPERATOR_BOOTSTRAP_ENABLED):
             return "settings invalid"
     return "ok"

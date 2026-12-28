@@ -152,11 +152,11 @@ async def test_registered_source_and_exact_point_without_credentials(monkeypatch
     async def latest(_db, plc, number, source, _now, point_id):
         calls.append((plc, number, source, point_id))
         return [row] if point_id == 'point-0' else []
-    monkeypatch.setattr(crud, 'read_now', now)
+    monkeypatch.setattr(crud, 'clock_now', now)
     monkeypatch.setattr(crud, 'latest', latest)
-    actual = await service.latest(object(), value, 'PLC-A', 21, 'point-0')
+    actual = await service.latest(object(), 'PLC-A', 21, 'point-0')
     assert actual['items'][0]['sourceType'] == 'daa'
-    assert (await service.latest(object(), value, 'PLC-A', 21, 'POINT-0'))['items'] == []
+    assert (await service.latest(object(), 'PLC-A', 21, 'POINT-0'))['items'] == []
     assert calls[0][3] == 'point-0'
 
 
@@ -164,7 +164,6 @@ async def test_registered_source_and_exact_point_without_credentials(monkeypatch
 async def test_http_default_optional_filters_limits_and_nullable_history(monkeypatch):
     value = v2_config.parse_profile(mixed_profile())
     install_registry_fixture(monkeypatch, value)
-    monkeypatch.setattr(api, 'get_profile', lambda: value)
     calls = []
     class Session:
         async def close(self): pass
@@ -181,7 +180,7 @@ async def test_http_default_optional_filters_limits_and_nullable_history(monkeyp
         calls.append((plc, number, start, end))
         return 1, [(old, 1)]
     monkeypatch.setattr(api, 'get_db_session', session)
-    monkeypatch.setattr(crud, 'read_now', now)
+    monkeypatch.setattr(crud, 'clock_now', now)
     monkeypatch.setattr(crud, 'browse_latest', browse)
     monkeypatch.setattr(crud, 'history', history)
     async def options(_db, _now, view=None):
@@ -276,12 +275,11 @@ async def test_history_time_ranges_use_exact_sample_instant(monkeypatch):
     async def session():
         return HistorySession()
 
-    async def db_now(_db, _target, _operation):
+    async def db_now(_db):
         return now
 
-    monkeypatch.setattr(api, 'get_profile', lambda: {'target': {}})
     monkeypatch.setattr(api, 'get_db_session', session)
-    monkeypatch.setattr(crud, 'read_now', db_now)
+    monkeypatch.setattr(crud, 'clock_now', db_now)
     app = FastAPI()
     app.include_router(api.router, prefix='/api/v1')
     path = '/api/v1/acquisition-data/history'
@@ -363,12 +361,11 @@ async def test_history_time_ranges_use_exact_sample_instant(monkeypatch):
 @pytest.mark.asyncio
 async def test_http_registered_sources_without_bearer_and_raw_body_policy(monkeypatch):
     value = v2_config.parse_profile(mixed_profile())
-    monkeypatch.setattr(api, 'get_profile', lambda: value)
     digests = []
     class Session:
         async def close(self): pass
     async def session(): return Session()
-    async def write(_db, _profile, body, _document, digest, _boundary):
+    async def write(_db, body, _document, digest, _boundary):
         v2_config.admit_source(value, body)
         digests.append((body.instance_id, body.group_id, body.config_revision, digest))
         return service.receipt(body, 'created')
@@ -476,7 +473,6 @@ async def test_mysql_authorized_ingest_browse_and_cleanup(monkeypatch):
                                          {'plcId': 'PLC-A', 'dbNumbers': [21]}]}}
     configured = v2_config.parse_profile(doc)
     holder = {'profile': configured}
-    monkeypatch.setattr(api, 'get_profile', lambda: holder['profile'])
     app = FastAPI()
     app.include_router(api.router, prefix='/api/v1')
     observed = v2_domain.wire_time(now - timedelta(seconds=5))
@@ -610,7 +606,6 @@ async def test_out_of_range_pages_skip_row_query_without_losing_count(kind, page
 async def test_http_huge_page_retains_count_and_page_for_both_lists(monkeypatch):
     value = v2_config.parse_profile(mixed_profile())
     install_registry_fixture(monkeypatch, value)
-    monkeypatch.setattr(api, 'get_profile', lambda: value)
     sessions = []
     class Counted(SQLCapture):
         async def execute(self, statement):
@@ -623,7 +618,7 @@ async def test_http_huge_page_retains_count_and_page_for_both_lists(monkeypatch)
         return session
     async def now(*_): return NOW
     monkeypatch.setattr(api, 'get_db_session', get_session)
-    monkeypatch.setattr(crud, 'read_now', now)
+    monkeypatch.setattr(crud, 'clock_now', now)
     app = FastAPI()
     app.include_router(api.router, prefix='/api/v1')
     huge = 10**24

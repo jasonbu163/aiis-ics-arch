@@ -18,13 +18,13 @@ const root=resolve(import.meta.dirname,'../..')
 const file=join(site,'external.json'), lock=join(site,'external.lock')
 const external=parseEnv(read(join(root,'deployment/.env.external.example')))
 const database=external.MYSQL_DATABASE, head='e4122104c101'
-const template=()=>parseEnv(read(join(root,'backend-python/.env.docker.prod.example')))
+const template=()=>parseEnv(read(join(root,'deployment/python-typescript/app.env.example')))
 const buildImage=name=>docker(['build','--quiet',join(root,'backend-'+name)],{timeout:1800000})
 const secret=()=>randomBytes(32).toString('base64')
 function application(s,password) {
   check(password && !/['\r\n\\$]/.test(password),'Use a non-empty app password without quotes, backslash, dollar or line breaks')
   return {...template(),...external,MYSQL_HOST:s.hostName,MYSQL_PORT:String(s.port),
-    MYSQL_PASSWORD:password,JWT_SECRET_KEY:hex(32),API_PERMISSION_MODE:'actions'}
+    MYSQL_PASSWORD:password,JWT_SECRET_KEY:hex(32)}
 }
 // 凭据仅通过 stdin 送入一次性维护进程，检查与写入均核对同一目标。
 function maintenance(s,env,code,evidence=false) {
@@ -183,7 +183,7 @@ function launch(state,c) {
 }
 function prepare(state,{action,commit,pair}) {
   const cs=state.backend==='csharp', old=state.current
-  const ports=endpoints(pair,old.ports)
+  const ports=endpoints(pair,old)
   const web=action==='update'||action==='update-web'
   const backend=action==='update'||action==='update-backend'
   check(inspect('network',state.network).Id===state.networkId,'Unexpected network')

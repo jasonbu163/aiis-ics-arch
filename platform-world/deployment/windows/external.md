@@ -1,12 +1,14 @@
 # Windows 11 · Existing MySQL, one pw_ics database
 
-[Storage, compatibility and recovery](../storage.md)
+Before a Python installation or update, check [public routes and isolation](../docs/configuration.md#before-upgrading-python) and [effective grants](../docs/permissions.md). Keep the previous image and matching configuration for rollback.
 
-[Fresh installation without a proxy on Mac, Windows 11 and Linux](../install.md)
+[Storage, compatibility and recovery](../docs/storage.md)
 
-[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../linux-dev.md)
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../docs/install.md)
 
-[Production page and API grants, key list and rollback](../permissions.md)
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../docs/dev.md)
+
+[Production page and API grants, key list and rollback](../docs/permissions.md)
 
 [中文](external.zh-CN.md) · [Separate self-contained installation](shared.md)
 
@@ -18,8 +20,10 @@ For a verified initialized database on another application host, use `.\external
 
 ## 0. Choose the starting point and prepare Windows
 
+The installer prompts for credentials and generates private site settings and the selected `app.env` or `runtime.json`. No local `.env.external` is required. From `platform-world/deployment/windows/`, optional [overrides](../docs/permissions.md) use `../python-typescript/.env.prod` for Python ports and API grants, `../csharp-javascript/.env.prod` for C# ports and `../../backend-csharp/.env.docker.prod` for C# API grants. For C# also prepare `ca.pem`. Page grants belong in the selected frontend’s `.env.production`.
+
 - **Initialized locally, grants cleaned up, first deploy failed in frontend tests.** Update the checkout below and go to section 4. Keep the Windows user, checkout and site directory. Never rerun init-db, edit external.json or drop the database. Deployment across commits checks migration file changes. Stop and inspect differences on Checkout changed.
-- **New installation.** Follow sections 0–4. Skip any mirror already configured. For another app host see attach in section 1.
+- **First application deployment**. For a new empty schema complete sections 0–3, including the DBA grants and revocation. For a verified initialized database on a new host, prepare the host and use `attach` instead. Continue with section 4 for Python + TS or section 5 for C# + JS.
 - **Already deployed.** Go to section 8 for LAN access, independent API ports, updates and rollback. For branding see section 6. For daily operation see section 7. Deploy creates each pair once.
 
 ### Checkout and tools
@@ -45,7 +49,7 @@ docker context show
 Set-Location .\platform-world\deployment\windows
 ```
 
-Expect a clean checkout. Stop and preserve local changes if any. Verify the commit, Docker Client and Server, and desktop-linux context. Run subsequent scripts in this windows directory. The installer reads `deployment/.env.external.example` and `backend-python/.env.docker.prod.example` and generates private host settings. Never copy a development .env or pass passwords on the command line.
+Expect a clean checkout. Stop and preserve local changes if any. Verify the commit, Docker Client and Server, and desktop-linux context. Run subsequent scripts in this windows directory. The installer reads `deployment/.env.external.example` and `deployment/python-typescript/app.env.example` and generates private host settings. Never copy a development .env or pass passwords on the command line.
 
 ### Optional mirrors for mainland China
 
@@ -66,7 +70,7 @@ docker pull python:3.11-slim@sha256:db3ff2e1800a8581e2c48a27c3995339d47bdf046da2
 
 Look for the mirror address, matching digest and a successful or up-to-date pull. Restore the original JSON and restart to revert. This covers Docker Hub (Python and Nginx) only. The uv image on ghcr.io, Python packages and pnpm are separate.
 
-The project defaults to Chinese mirrors. No global pnpm change is needed. Keep existing settings. Use `$env:PW_SOURCE = 'official'` in this PowerShell session for official dependencies. Docker Hub still follows the engine settings above. See [source, Dev and Prod instructions](../sources.md).
+The project defaults to Chinese mirrors. No global pnpm change is needed. Keep existing settings. Use `$env:PW_SOURCE = 'official'` in this PowerShell session for official dependencies. Docker Hub still follows the engine settings above. See [source, Dev and Prod instructions](../docs/sources.md).
 
 ## 1. Inspect the target
 
@@ -276,7 +280,7 @@ For an installed Python + TS pair, drain writes first and run individual command
 .\external.ps1 start python-ts
 ```
 
-Deploy once per pair. Drain requests, stop, start the selected pair and sign in again. Never replay uncertain writes. Loopback is the default. See section 8 for LAN access. External backups belong to the DBA. See [Linux production](../linux-prod.md).
+Deploy once per pair. Drain requests, stop, start the selected pair and sign in again. Never replay uncertain writes. Loopback is the default. See section 8 for LAN access. External backups belong to the DBA. See [Linux production](../docs/linux-prod.md).
 
 ## 8. LAN access, direct API, updates and rollback
 
@@ -326,7 +330,7 @@ New-NetFirewallRule -DisplayName 'PW Python TS LAN' -Direction Inbound -Action A
 | Both components | `.\external.ps1 update python-ts` |
 | Restore previous pair and ports | `.\external.ps1 rollback python-ts` |
 
-Updates read the current commit and pair .env.prod. Branding and page grants use frontend .env.production. API actions use backend .env.docker.prod. Backend builds stop for separate compatibility review if migration files changed. Each update prepares both containers before a short switch and health check. A stopped pair also starts briefly for checks and returns to stopped. Use `.\external.ps1 start python-ts` when needed.
+Updates read the current commit and pair .env.prod. Branding and page grants use frontend .env.production. Python API grants also use `../python-typescript/.env.prod`. Keep existing port entries when changing grants. Omitted bindings retain the installed values. C# continues to use `backend-csharp/.env.docker.prod`. Backend builds stop for separate compatibility review if migration files changed. Each update prepares both containers before a short switch and health check. A stopped pair also starts briefly for checks and returns to stopped. Use `.\external.ps1 start python-ts` when needed.
 
 A build failure leaves the old version in place. A failed switch attempts recovery. Use `.\external.ps1 status` to inspect api/web, endpoints, versions and previous. For Interrupted switch follow the rollback prompt. If power loss left external.lock in the site directory, confirm no installer is running before moving the stale lock. Each pair supports one previous release after its first update. Rollback leaves Git, local env and data unchanged. Review settings before the next update. Historical containers, images and version directories are retained. Protect current and previous dependencies and avoid global prune.
 

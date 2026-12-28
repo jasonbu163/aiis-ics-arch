@@ -5,7 +5,6 @@ from ..domain import reject
 from ..models import EnergyMetric, MetricConfig, MetricGroup, SlotBinding
 from . import energy_write_sources, write_sources
 from .energy_meters import catalog
-from .guard import verify_energy_target
 
 
 def _require_enabled(source):
@@ -31,7 +30,6 @@ async def observation(db, profile, source, target):
 
 
 async def energy(db, profile, source, meter, group):
-    await verify_energy_target(db, profile["target"])
     _require_enabled(await energy_write_sources.source_row(db, source, lock=False))
     if meter not in await catalog(db, profile):
         return {"definitions": []}

@@ -2,6 +2,8 @@
 
 [中文](README.zh-CN.md) · [Registered observations](../../../../contracts/published/http-api/observation-write-sources-v1/README.md) · [Registered energy](../../../../contracts/published/http-api/energy-registered-ingest/README.md)
 
+An explicit private `OBSERVATION_PROFILE_FILE` takes precedence over `OBSERVATION_SCOPES_JSON`. Only business scopes and rules apply. Old file targets are ignored. Absent or blank settings grant no legacy access. Database registrations and meter roles still apply. Invalid, conflicting or unreadable settings block affected operations. Restart after correcting them.
+
 **Machine endpoints retired.** Stop old deliveries, reconcile outstanding receipts, register observation and energy sources separately, refresh SMA or third-party catalogs and rebuild payloads. Do not replay events across contracts. Existing data and receipts are retained.
 
 `equipment_main` keeps the latest complete multi-group snapshot per equipment and task; `monitor_main` appends configured historical measurements for a task; `energy_consumption_main` appends independent meter samples with optional sender-declared task attribution. Events supply their original `observedAt`; the server preserves the event time and converts offset-bearing timestamps to the project time zone. Retry under the registration contract. Latest writes replace the entire snapshot for the source and task, clearing omitted areas.

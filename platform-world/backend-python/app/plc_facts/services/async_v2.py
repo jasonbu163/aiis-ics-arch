@@ -4,6 +4,9 @@ import hmac
 
 from sqlalchemy.exc import IntegrityError
 
+from sqlalchemy.exc import SQLAlchemyError
+from common.log import log_event
+
 from ..consumption_domain import ConsumerError
 from ..crud import async_consumption as consumption_crud
 from ..crud import async_v2 as crud
@@ -11,8 +14,8 @@ from ..crud import async_source_registry as registry
 from ..v2_domain import FLOAT_TYPES, MAX_BODY_V3, V2Error, public_points, real_number, validate_times, wire_time
 
 
-async def capabilities(db, profile):
-    await crud.target_now(db, profile['target'])
+async def capabilities(db):
+    await crud.runtime_now(db)
     return {'contractVersion': 'plc-facts/v3', 'maxPoints': 1024, 'maxBodyBytes': MAX_BODY_V3,
             'samplePath': '/api/v1/integration/plc-facts/v3/samples'}
 
@@ -46,12 +49,12 @@ async def verify_sample_event(db, sample, history_id, expires_at, first_seq, las
         crud.reject_target('sample_event_mismatch')
 
 
-async def write_sample(db, profile, sample, document, digest, boundary):
+async def write_sample(db, sample, document, digest, boundary):
     from . import async_consumption as consumption
 
     request = boundary.get('target_write')
     try:
-        await crud.target_now(db, profile['target'])
+        await crud.runtime_now(db)
         source_type = await registry.admit(db, sample)
         seq = await consumption.reserve_sample_event(db, sample, digest, request, source_type)
         now = await crud.clock_now(db)
@@ -80,7 +83,7 @@ async def write_sample(db, profile, sample, document, digest, boundary):
                 raise V2Error('commit_outcome_unknown', 503) from None
         try:
             await db.rollback()
-            await crud.target_now(db, profile['target'])
+            await crud.runtime_now(db)
             source_type = await registry.admit(db, sample)
             stream = await consumption_crud.lock_stream(db, crud.key(sample.plc_id), sample.db_number)
             await consumption.enforce_target(db, sample, digest, request, source_type)
@@ -96,13 +99,16 @@ async def write_sample(db, profile, sample, document, digest, boundary):
         except (V2Error, ConsumerError):
             await db.rollback()
             raise
-        except Exception:
+        except Exception as failure:
+            await db.rollback()
+            log_event('WARNING', 'acquisition_replay_failed', reason='query' if isinstance(failure, SQLAlchemyError) else 'unknown')
             raise V2Error('not_ready', 503) from None
         raise V2Error('not_ready', 503) from None
     except (V2Error, ConsumerError):
         await db.rollback()
         raise
-    except Exception:
+    except Exception as failure:
+        log_event("WARNING", "acquisition_write_failed", reason='query' if isinstance(failure, SQLAlchemyError) else 'unknown')
         unknown = boundary.get('commit_attempted', False)
         try:
             await db.rollback()
@@ -135,8 +141,8 @@ def summary(row, count):
     }
 
 
-async def options(db, profile, view=None):
-    now = await crud.read_now(db, profile['target'], 'options' if view != 'history' else 'history_options')
+async def options(db, view=None):
+    now = await crud.clock_now(db)
     rows = await crud.options(db, now, view)
     grouped = {}
     for plc, number in rows:
@@ -157,9 +163,9 @@ def latest_item(row, source_type):
     }
 
 
-async def latest(db, profile, plc, number, point_id=None):
-    now = await crud.read_now(db, profile['target'], 'latest')
-    profile = await registry.read_profile(db, profile['target'])
+async def latest(db, plc, number, point_id=None):
+    now = await crud.clock_now(db)
+    profile = await registry.read_profile(db)
     allowed_scope(profile, plc, number)
     source = profile['sources'].get(plc)
     if source is None:
@@ -173,9 +179,9 @@ def page_result(items, total, page, page_size):
             'totalPages': (total + page_size - 1) // page_size}
 
 
-async def browse_latest(db, profile, plc, number, search, page, page_size):
-    now = await crud.read_now(db, profile['target'], 'browse')
-    profile = await registry.read_profile(db, profile['target'])
+async def browse_latest(db, plc, number, search, page, page_size):
+    now = await crud.clock_now(db)
+    profile = await registry.read_profile(db)
     scope = matching_scope(profile, plc, number)
     total, rows = await crud.browse_latest(db, scope, profile['sources'], search, page, page_size, now)
     items = []
@@ -186,20 +192,20 @@ async def browse_latest(db, profile, plc, number, search, page, page_size):
     return page_result(items, total, page, page_size)
 
 
-async def history(db, profile, plc, number, start, end, page, page_size, *, end_inclusive=False):
+async def history(db, plc, number, start, end, page, page_size, *, end_inclusive=False):
     if (start is None) != (end is None):
         raise V2Error('invalid_request', 422)
     if start is not None and (end < start or (end == start and not end_inclusive)
                               or end - start > timedelta(days=7)):
         raise V2Error('invalid_request', 422)
-    now = await crud.read_now(db, profile['target'], 'history')
+    now = await crud.clock_now(db)
     total, rows = await crud.history(db, plc, number, start, end, page, page_size, now,
                                     end_inclusive=end_inclusive)
     return page_result([summary(row, count) for row, count in rows], total, page, page_size)
 
 
-async def detail(db, profile, identity, full_sample=False):
-    now = await crud.read_now(db, profile['target'], 'detail')
+async def detail(db, identity, full_sample=False):
+    now = await crud.clock_now(db)
     row = await crud.detail(db, identity, now)
     if row is None:
         raise V2Error('not_found', 404)

@@ -8,9 +8,8 @@ import pytest
 
 from app.scheduling.api.contract import (
     InvalidSchedulingInput, RequestValidationFailure, SchedulingConflict,
-    SchedulingNotAdopted, SchedulingNotFound,
+    SchedulingNotFound,
 )
-from app.scheduling.config import scheduling_settings
 from app.scheduling.crud.async_records import SchedulingStore
 from core.registrar import create_app
 from database import get_db
@@ -29,7 +28,6 @@ def api(monkeypatch):
         return None
 
     app.dependency_overrides[get_db] = lambda: SimpleNamespace(scalar=absent)
-    monkeypatch.setattr(scheduling_settings, "SCHEDULING_ADOPTED", True)
     return TestClient(app)
 
 
@@ -79,8 +77,6 @@ def test_live_error_shapes_are_documented(api, monkeypatch):
     check_response(doc, conflict, "post", "/records", 409, SchedulingConflict)
     check_response(doc, api.post(records, json={}), "post", "/records", 422, RequestValidationFailure)
 
-    monkeypatch.setattr(scheduling_settings, "SCHEDULING_ADOPTED", False)
-    check_response(doc, api.get(records), "get", "/records", 503, SchedulingNotAdopted)
 
 
 def test_published_openapi_matches_running_route_contract(api):

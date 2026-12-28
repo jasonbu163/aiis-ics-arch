@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from ..domain import identifier, reject
 from ..models import EnergyMeter
-from .guard import current_clock, verify_display_schema, verify_energy_target
+from .guard import current_clock
 from .write_sources import commit
 
 
@@ -29,10 +29,6 @@ async def catalog(db, profile):
 
 
 async def effective_profile(db, profile):
-    if "display_schema" in profile and "target" not in profile:
-        await verify_display_schema(db, profile["display_schema"])
-    else:
-        await verify_energy_target(db, profile["target"])
     scopes = {}
     definitions = {}
     for key, meter in (await catalog(db, profile)).items():

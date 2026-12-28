@@ -29,7 +29,7 @@ def parse_permission_array(raw: str, variable: str) -> frozenset[str]:
 
 
 def build_role_api_permissions(
-    supervisor_raw, operator_raw, manifests, *, mode="legacy", legacy_present=False, warn,
+    supervisor_raw, operator_raw, manifests, *, mode=None, legacy_present=False, warn,
 ):
     """先校验原始子集，再按所有 owner 状态过滤；诊断由组合根注入。"""
     if legacy_present:
@@ -39,28 +39,24 @@ def build_role_api_permissions(
         )
     supervisor = parse_permission_array(supervisor_raw, SUPERVISOR_VARIABLE)
     operator = parse_permission_array(operator_raw, OPERATOR_VARIABLE)
-    if mode not in {"legacy", "actions"}:
-        raise ValueError("API_PERMISSION_MODE: expected legacy or actions")
-    if mode == "actions":
-        supervisor = expand_actions(supervisor)
-        operator = expand_actions(operator)
+    if mode not in (None, "actions"):
+        raise ValueError("API_PERMISSION_MODE retired: migrate role grants to actions")
+    if mode is None:
+        for variable, keys in ((SUPERVISOR_VARIABLE, supervisor), (OPERATOR_VARIABLE, operator)):
+            if keys & {"scheduling.write", "scheduling.config"} and "scheduling.read" not in keys:
+                raise ValueError(f"{variable}: confirm scheduling.read explicitly before migrating")
+    supervisor = expand_actions(supervisor)
+    operator = expand_actions(operator)
     missing = operator - supervisor
     if missing:
         raise ValueError(
-            f"{OPERATOR_VARIABLE}: permissions {sorted(missing)!r} "
+            f"{OPERATOR_VARIABLE}: actions "
             f"are absent from {SUPERVISOR_VARIABLE}"
         )
 
-    owners = {
-        "system": [("user", True)],
-        "control-agent-read": [("control_agent", True)],
-        "control-agent": [("control_agent", True)],
-    }
-    if mode == "actions":
-        owners = {key: [(module, True)] for key, module in EXPLICIT_ACTIONS.items()}
+    owners = {key: [(module, True)] for key, module in EXPLICIT_ACTIONS.items()}
     for manifest in manifests:
-        keys = manifest.action_permissions if mode == "actions" else manifest.permissions
-        for permission in keys:
+        for permission in manifest.action_permissions:
             owners.setdefault(permission, []).append((manifest.name, manifest.enabled))
 
     effective = {}
@@ -71,18 +67,18 @@ def build_role_api_permissions(
         granted = set()
         for permission in sorted(configured):
             declarations = owners.get(permission, [])
-            if not declarations and mode == "actions":
-                raise ValueError(f"{variable}: unknown action {permission!r}")
+            if not declarations:
+                raise ValueError(f"{variable}: unknown action, migrate to supported action keys")
             if any(enabled for _, enabled in declarations):
                 granted.add(permission)
             else:
                 warn(
                     variable=variable,
                     permission=permission,
-                    reason="disabled_module" if declarations else "unknown_permission",
+                    reason="disabled_module",
                     modules=sorted({name for name, _ in declarations}),
                 )
-        if mode == "actions" and role == "operator":
+        if role == "operator":
             granted.difference_update(OPERATOR_EXCLUDED)
         effective[role] = frozenset(granted)
     return MappingProxyType(effective)
@@ -130,18 +126,15 @@ def expand_actions(keys):
     return keys | {key.rsplit(".", 1)[0] + ".read" for key in keys if key.endswith((".write", ".config"))}
 
 
-def build_capabilities(policy, manifests, mode):
-    """按实际挂载域和角色上限返回只读会话能力。旧模式不继承读权限。"""
+def build_capabilities(policy, manifests):
+    """按实际挂载域和角色上限返回只读会话能力。"""
     enabled = set(EXPLICIT_ACTIONS)
     for manifest in manifests:
         if manifest.enabled:
             enabled.update(manifest.action_permissions)
     result = {"admin": tuple(sorted(enabled))}
     for role, keys in policy.items():
-        granted = keys if mode == "actions" else {
-            action_for(key, method) for key in keys for method in ("GET", "POST")
-        }
-        available = enabled.intersection(granted)
+        available = enabled.intersection(keys)
         if role == "operator":
             available.difference_update(OPERATOR_EXCLUDED)
         result[role] = tuple(sorted(available))

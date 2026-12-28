@@ -1,6 +1,6 @@
 # Python + TS standalone delivery
 
-[中文](README.zh-CN.md) · [Source deployment](../../python-typescript/README.md) · [Site requirements](../../README.md#standalone-delivery) · [Operations](../../../docs/python-typescript-operations.md)
+[中文](README.zh-CN.md) · [Source deployment](../../python-typescript/README.md) · [Site requirements](../../python-javascript/README.md#standalone-delivery) · [Operations](../../../docs/python-typescript-operations.md)
 
 Prepare images, TS static files and templates on a build machine. The site runs Docker Compose from a separate folder with preloaded images. It needs no checkout, Node or uv. MySQL runs separately. The default publishes only Web at `127.0.0.1:18080`.
 
@@ -22,7 +22,7 @@ cp -R ../frontend-typescript/dist/. "$SITE/wwwroot/"
 cp ../frontend-typescript/nginx.conf "$SITE/nginx/nginx.conf"
 cp standalone/python-typescript/compose.yml standalone/python-typescript/compose.backend-port.yml "$SITE/"
 cp standalone/python-typescript/.env.example "$SITE/site.env"
-cp ../backend-python/.env.docker.prod.example "$SITE/backend/.env.example"
+cp python-typescript/app.env.example "$SITE/backend/.env.example"
 ```
 
 On the authorized build host use the same shell. The Web reference below matches the [production Compose file](../../python-typescript/docker-compose.prod.yml). Check it again when changing release. Record the source revision, frontend build inputs, image IDs, tags and platform in the release manifest.
@@ -72,7 +72,7 @@ test -f backend/.env || (umask 077 && cp backend/.env.example backend/.env)
 ```
 
 1. In `site.env` set `PW_BACKEND_IMAGE=pw-backend:site-a-001` and `PW_WEB_IMAGE=pw-nginx:site-a-001` to the actual imported tags. Keep `PW_WEB_IP=127.0.0.1` and `PW_WEB_PORT=18080` for a local reverse proxy. These are Compose variables. Check that the shell does not override them.
-2. In `backend/.env` set `BACKEND_HOST=0.0.0.0`, `BACKEND_PORT=8000`, `LOG_DIR=logs`, the approved MySQL host, port, database, application credentials, private JWT key and permissions. Replace placeholders and disable debug, mock, optional integrations and bootstrap. Allow the service to read the private file and write `logs/backend/`. See [private profile limitations](../../README.md#assemble-the-site-directory).
+2. In `backend/.env` set `BACKEND_HOST=0.0.0.0`, `BACKEND_PORT=8000`, `LOG_DIR=logs`, the approved MySQL host, port, database, application credentials, private JWT key and permissions. Replace placeholders and disable debug, mock and bootstrap. Apply the [Python isolation and upgrade checks](../../docs/configuration.md#before-upgrading-python) before starting. Allow the service to read the private file and write `logs/backend/`. See [private profile limitations](../../python-javascript/README.md#assemble-the-site-directory).
 3. Use a MySQL endpoint reachable **from the container**. With a separately provisioned [database-only production instance](../../python-typescript/README.md#production), use its published port. On Docker Desktop verify `host.docker.internal`. This standalone template does not add a Linux host gateway alias. On Linux provide a reachable restricted address or DNS name and check the MySQL binding and firewall. Container loopback points to the container itself. Never assume `mysql:3306` exists.
 4. Check the target before any initialization. The query below prints the database, server name and instance UUID in the local terminal. Compare with the approved instance and record only redacted results. For an existing database follow its migration plan.
 
@@ -96,4 +96,4 @@ curl -sSI http://127.0.0.1:18080/assets/missing-check.js
 
 Wait for backend health and a running frontend. Retry the checks once startup finishes. Expect HTTP 200 for health and HTTP 404 with `Cache-Control: no-store` for the missing asset. Open `http://127.0.0.1:18080/login`, sign in, refresh a deep link and read a known record. If needed use `docker compose --env-file site.env -p pw-ts-site-a -f compose.yml logs --tail 50 backend frontend`. Pause with the same project and `stop`. Resume with the offline startup command.
 
-For **native Web** use the [backend port override](compose.backend-port.yml) and [native proxy instructions](../../README.md#offline-operation-after-approval) instead of starting both containers. Keep the TS `wwwroot/`. Follow the [update and rollback procedure](../../../docs/python-typescript-operations.md) when replacing a running version.
+For **native Web** use the [backend port override](compose.backend-port.yml) and [native proxy instructions](../../python-javascript/README.md#offline-operation-after-approval) instead of starting both containers. Keep the TS `wwwroot/`. Follow the [update and rollback procedure](../../../docs/python-typescript-operations.md) when replacing a running version.

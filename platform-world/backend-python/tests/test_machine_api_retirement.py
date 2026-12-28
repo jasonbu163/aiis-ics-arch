@@ -169,7 +169,6 @@ async def test_energy_definitions_and_multi_meter_batch(app_and_db, monkeypatch)
     app, session, profile, _ = app_and_db
     profile["producers"].clear()
     metrics(session)
-    monkeypatch.setattr(energy_public_reads, "verify_energy_target", async_metric_definitions.verify_energy_target)
     session.execute(text("UPDATE energy_sampling_groups SET enabled=0"))
     session.commit()
     async with client_for(app) as client:

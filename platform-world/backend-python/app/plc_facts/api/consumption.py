@@ -8,6 +8,7 @@ from fastapi.security import HTTPBearer
 from starlette.responses import JSONResponse, Response
 
 from common.response import StandardResponse
+from sqlalchemy.exc import SQLAlchemyError
 from database import get_db_session
 from ..consumption_config import authorize
 from ..consumption_domain import (
@@ -16,7 +17,6 @@ from ..consumption_domain import (
 )
 from ..schemas import consumption as schema
 from ..services import async_consumption as service
-from ..v2_config import get_profile
 from ..v2_domain import V2Error, json_bytes
 from .v2 import emit, success
 
@@ -63,7 +63,7 @@ class ConsumptionRoute(APIRoute):
                                                        PATH_PERMISSIONS[action])
                 response = await handler(request)
                 if boundary['commit_attempted']:
-                    emit('acquisition_consumer_transition', action=action, consumer_id=identity)
+                    emit('acquisition_consumer_transition', action=action)
                 return response
             except ConsumerError as failure:
                 error = failure
@@ -71,7 +71,8 @@ class ConsumptionRoute(APIRoute):
                 error = ConsumerError('invalid_request', 422)
             except V2Error:
                 error = ConsumerError('not_ready', 503)
-            except Exception:
+            except Exception as failure:
+                emit("acquisition_consumer_failed", action=action, reason='query' if isinstance(failure, SQLAlchemyError) else 'unknown')
                 error = ConsumerError('commit_outcome_unknown' if boundary['commit_attempted'] else 'not_ready', 503)
             emit('acquisition_consumer_rejected', action=action, status=error.status, error_code=error.key)
             return JSONResponse(status_code=error.status, content={
@@ -87,10 +88,9 @@ router = APIRouter(prefix='/acquisition-consumers', tags=['Acquisition - Consume
 
 
 async def execute(request, action, *args):
-    profile = get_profile()
     db = await get_db_session()
     try:
-        data = await service.dispatch(db, profile, request.state.acq006_boundary, action,
+        data = await service.dispatch(db, request.state.acq006_boundary, action,
                                       request.state.acq006_grant, *args)
         return success(data)
     finally:

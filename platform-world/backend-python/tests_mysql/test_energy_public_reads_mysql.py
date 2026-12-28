@@ -102,9 +102,9 @@ async def test_public_reads_on_mysql_and_loopback_http(target, monkeypatch):
             assert snapshot(engine) == before
             await check_concurrent_insert(client, engine, async_engine)
 
-            profile["target"]["serverUuid"] = "00000000-0000-4000-8000-000000000001"
-            assert (await client.get(LATEST)).status_code == 503
-            profile["target"]["serverUuid"] = target_profile["serverUuid"]
+            profile["target"] = {"serverUuid": "00000000-0000-4000-8000-000000000001"}
+            assert (await client.get(LATEST)).status_code == 200
+            del profile["target"]
             query(engine, "RENAME TABLE energy_metric_configs TO fixture_unavailable_metrics")
             for endpoint, params in ((LATEST, None), (HISTORY, HISTORY_QUERY)):
                 response = await client.get(endpoint, params=params)

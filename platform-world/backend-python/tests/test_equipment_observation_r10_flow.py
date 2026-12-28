@@ -88,12 +88,9 @@ def app_and_db(monkeypatch):
                'meters':{'meter1':{'meterId':'meter1','nameZh':'表1','nameEn':'Meter 1'},
                          'meter2':{'meterId':'meter2','nameZh':'表2','nameEn':'Meter 2'}},
                'meterReadScopes':{'admin':['meter1','meter2']}}
-    async def now(db, target): return datetime(2026,11,17,12,30)
     async def business_now(db): return datetime(2026,11,17,12,30,0,123456)
     for module in (reads, registered_ingest, write_sources, routes, energy_registered_ingest, energy_write_sources, energy_meters):
         monkeypatch.setattr(module, 'current_clock', business_now)
-    for module in (energy_meters, routes, async_metric_definitions, energy_registered_ingest, registered_ingest):
-        monkeypatch.setattr(module, 'verify_energy_target', now)
     monkeypatch.setattr(routes, 'get_profile', lambda: profile)
     app = FastAPI()
     app.include_router(routes.router, prefix='/api/v1')
@@ -151,10 +148,10 @@ async def test_registered_observation_ignores_revision_and_keeps_business_contra
             assert invalid.status_code == 422
             assert invalid.json()['errorCode'] == f'equipment_observation.{code}'
         assert (await client.get('/equipment/write-sources')).status_code == 200
-        # Missing or malformed energy target identity still fails independent of its migration revision.
+        profile.pop('target', None)
         energy = await client.get('/energy/consumption/options')
-        assert energy.status_code == 503
-        assert energy.json()['errorCode'] == 'equipment_observation.not_ready'
+        assert energy.status_code == 200
+        assert {meter['meterId'] for meter in energy.json()['data']} == {'meter1', 'meter2'}
 
 
 @pytest.mark.asyncio
@@ -331,7 +328,7 @@ async def test_meter_configuration_ingest_and_separate_statistics(app_and_db):
 @pytest.mark.asyncio
 async def test_ordinary_energy_reader_is_limited_to_granted_meters_and_cannot_manage(app_and_db):
     app, session, profile, producer = app_and_db
-    app.state.role_api_permissions = {'operator': {'energy-consumption-read'}}
+    app.state.role_api_permissions = {'operator': {'energy.consumption.read'}}
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(role='operator')
     profile['meterReadScopes']['operator'] = ['meter1']
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://test/api/v1') as client:
@@ -416,7 +413,7 @@ async def test_energy_latest_target_uses_capture_time_filters_and_the_readable_m
             assert found.json()['data']['groupKey'] == 'water'
         assert (await client.get(path, params={'metricKey': 'missing'})).json()['data'] is None
 
-        app.state.role_api_permissions = {'operator': {'energy-consumption-read'}}
+        app.state.role_api_permissions = {'operator': {'energy.consumption.read'}}
         app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(role='operator')
         profile['meterReadScopes']['operator'] = ['meter1']
         assert (await client.get(path)).json()['data']['meterId'] == 'meter1'
@@ -542,7 +539,7 @@ async def test_history_default_context_uses_latest_drawable_sample_within_source
     connection.connection.driver_connection.create_function('json_type', 1, json_type)
     connection.exec_driver_sql('CREATE INDEX ix_obs_history_equipment_time_v2 ON monitor_main (equipment_id, observed_at, id)')
     connection.exec_driver_sql('CREATE INDEX ix_obs_history_task_time_v2 ON monitor_main (task_no, observed_at, id)')
-    app.state.role_api_permissions = {'operator': {'monitor-observation-read'}}
+    app.state.role_api_permissions = {'operator': {'monitor.read'}}
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(role='operator')
     profile['devices'].update({key: {'equipmentId': key} for key in ('empty', 'hidden')})
     profile['readScopes']['operator'] = ['line', 'empty']

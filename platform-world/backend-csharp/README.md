@@ -1,14 +1,14 @@
 # C# backend development and isolated verification
 
-[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/install.md)
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/docs/install.md)
 
-[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/sources.md)
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/docs/sources.md)
 
-Production with external MySQL, select one pair with CRUD by default · [Win11](../deployment/windows/external.md) · [Linux](../deployment/linux-prod.md)
+Production with external MySQL, select one pair with CRUD by default · [Win11](../deployment/windows/external.md) · [Linux](../deployment/docs/linux-prod.md)
 
 [Windows 11 installation · Python + TS and C# + JS on one database](../deployment/windows/shared.md) · Install once and run one pair at a time. Both default to single-schema CRUD.
 
-[JS and C# on Windows x64](../deployment/windows-csharp.md) covers self-contained ZIP builds, integrity checks, external configuration and rollback. Native Windows validation needs separate approval.
+[JS and C# on Windows x64](../deployment/docs/windows-csharp.md) covers self-contained ZIP builds, integrity checks, external configuration and rollback. Native Windows validation needs separate approval.
 
 [Python and C# backend configuration](../docs/backend-configuration-guide.md) is a reference for SharedDev field mapping only. Its anonymous Plan and standalone authentication instructions are obsolete. Follow the startup steps here.
 

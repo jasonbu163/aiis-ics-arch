@@ -1,12 +1,14 @@
 # Win11 外置 MySQL · 初始化 pw_ics，独立部署 Python + TS 或 C# + JS
 
-[存储、兼容性与恢复](../storage.zh-CN.md)
+Python 安装或更新前核对[公开路径与隔离](../docs/configuration.zh-CN.md#python-换版前检查)及[有效授权](../docs/permissions.zh-CN.md)。保留原镜像和配套配置供回退。
 
-[新机器无代理安装指南 · Mac、Win11、Linux](../install.zh-CN.md)
+[存储、兼容性与恢复](../docs/storage.zh-CN.md)
 
-[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../linux-dev.zh-CN.md)
+[新机器无代理安装指南 · Mac、Win11、Linux](../docs/install.zh-CN.md)
 
-[生产页面和 API 权限配置、键清单与回滚](../permissions.zh-CN.md)
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../docs/dev.zh-CN.md)
+
+[生产页面和 API 权限配置、键清单与回滚](../docs/permissions.zh-CN.md)
 
 [English](external.md) · [自带数据库的独立方案](shared.zh-CN.md)
 
@@ -14,8 +16,10 @@
 
 ## 0. 选择起点，准备 Win11
 
+安装器交互读取凭据，生成站点私有配置和对应 `app.env` 或 `runtime.json`，无需另建 `.env.external`。从 `platform-world/deployment/windows/` 操作，按需[覆盖设置](../docs/permissions.zh-CN.md)。Python 的端口和 API 权限填在 `../python-typescript/.env.prod`，C# 的端口填在 `../csharp-javascript/.env.prod`，API 权限填在 `../../backend-csharp/.env.docker.prod`。C# 还要准备 `ca.pem`。页面权限填在所选前端的 `.env.production`。
+
 - **本机已完成初始化和收权，首次 deploy 在前端测试失败**。更新下面的代码后直接到第 4 节。保留原 Windows 用户、仓库和站点目录。不要重跑 init-db、修改 external.json 或删除数据库。跨提交部署会检查迁移文件差异。若出现 Checkout changed，停止并核对差异。
-- **首次安装**。依次完成第 0–4 节。已配置好的镜像源无需重复设置。只运行应用的新主机见第 1 节 attach。
+- **首次安装**。全新空库按第 0–3 节准备、检查、初始化并与 DBA 完成授权和收权。新主机接入已核实的已初始化库时，准备主机后用 `attach` 跳过初始化。随后选择第 4 节 Python + TS 或第 5 节 C# + JS。
 - **已成功部署**。局域网、独立 API、更新和回滚直接看第 8 节。换 Logo 见第 6 节，日常启停见第 7 节。deploy 仅用于首次创建该组合。
 
 ### 代码和工具
@@ -41,7 +45,7 @@ docker context show
 Set-Location .\platform-world\deployment\windows
 ```
 
-git status 应为空。有本地改动先停下保留现场。确认提交正确、Docker 同时显示 Client 和 Server、上下文为 desktop-linux。此后所有脚本命令均在该 windows 目录运行。部署读取仓库的 `deployment/.env.external.example` 和 `backend-python/.env.docker.prod.example`，自动生成本机配置。不要复制开发机的 .env 或把密码写在命令行。
+git status 应为空。有本地改动先停下保留现场。确认提交正确、Docker 同时显示 Client 和 Server、上下文为 desktop-linux。此后所有脚本命令均在该 windows 目录运行。部署读取仓库的 `deployment/.env.external.example` 和 `deployment/python-typescript/app.env.example`，自动生成本机配置。不要复制开发机的 .env 或把密码写在命令行。
 
 ### 可选：国内下载源
 
@@ -62,7 +66,7 @@ docker pull python:3.11-slim@sha256:db3ff2e1800a8581e2c48a27c3995339d47bdf046da2
 
 看到镜像地址、对应 Digest 和下载成功或已是最新即可。恢复时还原原 JSON 并重启。此设置只覆盖 Docker Hub（Python、Nginx），不覆盖 ghcr.io 的 uv 镜像、Python 依赖或 pnpm。
 
-项目默认使用国内源，pnpm 无需再做全局设置。已有配置可以保留。当前 PowerShell 设置 `$env:PW_SOURCE = 'official'` 可切回官方依赖源，Docker Hub 仍遵循上面的引擎设置。详见[源码、Dev 和 Prod 切源手册](../sources.zh-CN.md)。
+项目默认使用国内源，pnpm 无需再做全局设置。已有配置可以保留。当前 PowerShell 设置 `$env:PW_SOURCE = 'official'` 可切回官方依赖源，Docker Hub 仍遵循上面的引擎设置。详见[源码、Dev 和 Prod 切源手册](../docs/sources.zh-CN.md)。
 
 ## 1. 检查现场
 
@@ -282,7 +286,7 @@ C# + JS 将上面的 python-ts 换成 csharp-js。update-web 使用当前 Git �
 .\external.ps1 start python-ts
 ```
 
-每套只需 deploy 一次。停止前先停上游并核清未决写入。运行 `.\external.ps1 stop` 后再 `.\external.ps1 start python-ts` 或 `.\external.ps1 start csharp-js`，不重跑 init-db。可用获准测试单核对写入和读回。不同主机共库也不要双写或跨端补写。默认仅绑定本机，局域网配置见第 8 节，备份恢复归 MySQL 管理员。Linux 见[生产手册](../linux-prod.zh-CN.md)。
+每套只需 deploy 一次。停止前先停上游并核清未决写入。运行 `.\external.ps1 stop` 后再 `.\external.ps1 start python-ts` 或 `.\external.ps1 start csharp-js`，不重跑 init-db。可用获准测试单核对写入和读回。不同主机共库也不要双写或跨端补写。默认仅绑定本机，局域网配置见第 8 节，备份恢复归 MySQL 管理员。Linux 见[生产手册](../docs/linux-prod.zh-CN.md)。
 
 ## 8. 局域网访问、独立 API、更新与回滚
 
@@ -332,7 +336,7 @@ New-NetFirewallRule -DisplayName 'PW Python TS LAN' -Direction Inbound -Action A
 | 前后端一起 | `.\external.ps1 update python-ts` |
 | 恢复上一版前后端和端口 | `.\external.ps1 rollback python-ts` |
 
-更新读取当前提交和对应的 .env.prod。品牌和页面授权用前端 .env.production，API 授权用对应后端 .env.docker.prod。涉及后端构建时若迁移文件变化，先单独评估数据库兼容性。所有更新都先准备新容器，再短暂停服切换并检查健康状态。原先停机的组合也会短暂启动检查，完成后保持停机，需要时执行 `.\external.ps1 start python-ts`。
+更新读取当前提交和对应的 .env.prod。品牌和页面授权用前端 .env.production，Python 的 API 授权也在 `../python-typescript/.env.prod`。只改授权时保留已有端口行，省略的绑定沿用站点值。C# 仍读 `backend-csharp/.env.docker.prod`。涉及后端构建时若迁移文件变化，先单独评估数据库兼容性。所有更新都先准备新容器，再短暂停服切换并检查健康状态。原先停机的组合也会短暂启动检查，完成后保持停机，需要时执行 `.\external.ps1 start python-ts`。
 
 构建失败保留旧版，切换失败尝试自动恢复。用 `.\external.ps1 status` 查看 api/web、地址、版本及 previous。若提示 Interrupted switch，按提示执行 rollback。若意外断电留下 external.lock，先确认没有部署进程再移走站点目录中的残留锁。每套可回滚到紧邻的上一版，首次更新前没有回滚点。回滚不改 Git、本机 env 或数据库，下次更新前核对配置。历史容器、镜像和版本目录不自动删除，保留当前和上一版依赖，勿执行全局 prune。
 

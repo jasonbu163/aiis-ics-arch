@@ -56,7 +56,7 @@ def install_registry_fixture(monkeypatch, value):
     async def admit(_db, body):
         v2_config.admit_source(value, body)
         return value['instances'][body.instance_id]
-    async def read(_db, _target):
+    async def read(_db):
         return {**value, 'sourceTypes': {plc: value['instances'][source[0]] for plc, source in value['sources'].items()}}
     monkeypatch.setattr(service.registry, 'admit', admit)
     monkeypatch.setattr(service.registry, 'read_profile', read)
@@ -223,7 +223,7 @@ async def test_success_ack_occurs_after_commit_and_unknown_is_not_success(monkey
         events.append('history')
         return 1
     async def advance(*_): events.append('latest')
-    monkeypatch.setattr(async_v2, 'target_now', now)
+    monkeypatch.setattr(async_v2, 'runtime_now', now)
     monkeypatch.setattr(async_v2, 'clock_now', now)
     monkeypatch.setattr(async_v2, 'insert_sample', put)
     monkeypatch.setattr(async_v2, 'advance_latest', advance)
@@ -231,13 +231,13 @@ async def test_success_ack_occurs_after_commit_and_unknown_is_not_success(monkey
         async def commit(self): events.append('commit')
         async def rollback(self): events.append('rollback')
     boundary = {}
-    result = await service.write_sample(Session(), v2_config.parse_profile(profile()), parsed, document, digest, boundary)
+    result = await service.write_sample(Session(), parsed, document, digest, boundary)
     assert events == ['history', 'latest', 'commit']
     assert boundary['committed'] and result['data']['outcome'] == 'created'
     class Lost(Session):
         async def commit(self): raise OSError('synthetic lost ACK')
     with pytest.raises(v2_domain.V2Error) as error:
-        await service.write_sample(Lost(), v2_config.parse_profile(profile()), parsed, document, digest, {})
+        await service.write_sample(Lost(), parsed, document, digest, {})
     assert error.value.key == 'plc_facts_v2.commit_outcome_unknown'
 
 
@@ -251,17 +251,17 @@ async def test_unique_conflict_reopens_transaction_for_duplicate_or_conflict(mon
     row = SimpleNamespace(ingest_contract=None, instance_id=b'daa-a', sample_id=b'sample-102-db21', content_hash=digest, id=1,
                           expires_at=min(v2_domain.validate_times(parsed, NOW)[1]))
     async def identities(*_): return [row]
-    monkeypatch.setattr(async_v2, 'target_now', now)
+    monkeypatch.setattr(async_v2, 'runtime_now', now)
     monkeypatch.setattr(async_v2, 'clock_now', now)
     monkeypatch.setattr(async_v2, 'insert_sample', collision)
     monkeypatch.setattr(async_v2, 'identities', identities)
     class Session:
         async def rollback(self): pass
-    result = await service.write_sample(Session(), v2_config.parse_profile(profile()), parsed, document, digest, {})
+    result = await service.write_sample(Session(), parsed, document, digest, {})
     assert result['data']['outcome'] == 'duplicate'
     row.content_hash = b'x' * 32
     with pytest.raises(v2_domain.V2Error) as error:
-        await service.write_sample(Session(), v2_config.parse_profile(profile()), parsed, document, digest, {})
+        await service.write_sample(Session(), parsed, document, digest, {})
     assert error.value.status == 409
 
 
@@ -293,14 +293,14 @@ async def test_no_created_or_duplicate_receipt_without_matching_event(monkeypatc
         insert.side_effect = IntegrityError('synthetic', {}, Exception('duplicate'))
     fact = SimpleNamespace(id=1, ingest_contract=None, instance_id=parsed.instance_id.encode(), sample_id=parsed.sample_id.encode(),
                            content_hash=digest, expires_at=min(v2_domain.validate_times(parsed, NOW)[1]))
-    monkeypatch.setattr(async_v2, 'target_now', target)
+    monkeypatch.setattr(async_v2, 'runtime_now', target)
     monkeypatch.setattr(async_v2, 'clock_now', AsyncMock(return_value=NOW))
     monkeypatch.setattr(async_v2, 'identities', AsyncMock(return_value=[fact]))
     monkeypatch.setattr(async_v2, 'insert_sample', insert)
     monkeypatch.setattr(async_v2, 'advance_latest', advance)
     db = SimpleNamespace(commit=AsyncMock(), rollback=AsyncMock())
     with pytest.raises(v2_domain.V2Error, match='not_ready'):
-        await service.write_sample(db, configured, parsed, document, digest, {})
+        await service.write_sample(db, parsed, document, digest, {})
     db.commit.assert_not_awaited()
     advance.assert_not_awaited()
     assert db.rollback.await_count == target.await_count == (2 if duplicate else 1)
@@ -325,12 +325,12 @@ async def test_duplicate_and_new_sample_recheck_clock_after_wait(monkeypatch):
     readings = iter((before, cutoff))
     async def probe(*_): return before
     async def now(*_): return next(readings)
-    monkeypatch.setattr(async_v2, 'target_now', probe)
+    monkeypatch.setattr(async_v2, 'runtime_now', probe)
     monkeypatch.setattr(async_v2, 'clock_now', now)
     monkeypatch.setattr(async_v2, 'insert_sample', collision)
     monkeypatch.setattr(async_v2, 'identities', identities)
     with pytest.raises(v2_domain.V2Error) as expired:
-        await service.write_sample(db, v2_config.parse_profile(profile()), parsed, document, digest, {})
+        await service.write_sample(db, parsed, document, digest, {})
     assert expired.value.status == 410 and db.commits == 0
     readings = iter((before, cutoff))
     async def insert(*_): return 1
@@ -338,7 +338,7 @@ async def test_duplicate_and_new_sample_recheck_clock_after_wait(monkeypatch):
     monkeypatch.setattr(async_v2, 'insert_sample', insert)
     monkeypatch.setattr(async_v2, 'advance_latest', advance)
     with pytest.raises(v2_domain.V2Error) as expired:
-        await service.write_sample(db, v2_config.parse_profile(profile()), parsed, document, digest, {})
+        await service.write_sample(db, parsed, document, digest, {})
     assert expired.value.status == 410 and db.commits == 0
 
 
@@ -355,14 +355,14 @@ async def test_history_detail_independent_from_current_registration(monkeypatch)
         return SimpleNamespace(id=1, instance_id=b'old', sample_id=b'sample', plc_id=b'PLC-Z',
             db_number=21, group_id=None, config_revision=None, source_type=None,
             source_generation=b'old-gen', source_seq=1, sampled_at=NOW, stored_at=NOW, ingest_contract=None, points_json=[])
-    monkeypatch.setattr(async_v2, 'read_now', now)
+    monkeypatch.setattr(async_v2, 'clock_now', now)
     monkeypatch.setattr(async_v2, 'latest', latest)
     monkeypatch.setattr(async_v2, 'detail', detail)
-    assert await service.latest(object(), value, 'PLC-A', 21) == {'items': []}
+    assert await service.latest(object(), 'PLC-A', 21) == {'items': []}
     assert len(calls) == 1
-    assert (await service.detail(object(), value, 1))['plcId'] == 'PLC-Z'
+    assert (await service.detail(object(), 1))['plcId'] == 'PLC-Z'
     with pytest.raises(v2_domain.V2Error) as denied:
-        await service.latest(object(), value, 'PLC-Z', 21)
+        await service.latest(object(), 'PLC-Z', 21)
     assert denied.value.status == 403
 
 
@@ -448,13 +448,12 @@ async def test_real_numeric_tokens_roundtrip_storage_and_http(monkeypatch):
         async def close(self): pass
     async def get_session(): return Session()
     received = []
-    async def write(_db, _profile, body, _document, _digest, _boundary):
+    async def write(_db, body, _document, _digest, _boundary):
         received.extend(str(point.value) for point in body.points)
         return service.receipt(body, 'created')
-    monkeypatch.setattr(api, 'get_profile', lambda: profile_value)
     monkeypatch.setattr(api, 'get_db_session', get_session)
     monkeypatch.setattr(service, 'write_sample', write)
-    monkeypatch.setattr(async_v2, 'read_now', now)
+    monkeypatch.setattr(async_v2, 'clock_now', now)
     monkeypatch.setattr(async_v2, 'latest', latest)
     monkeypatch.setattr(async_v2, 'detail', detail)
     app = FastAPI()
@@ -792,11 +791,10 @@ async def test_b_http_clients_ignore_proxy_environment(monkeypatch):
 @pytest.mark.asyncio
 async def test_http_source_scope_body_limit_and_detail_path(monkeypatch):
     profile_value = v2_config.parse_profile(profile())
-    monkeypatch.setattr(api, 'get_profile', lambda: profile_value)
     class Session:
         async def close(self): pass
     async def session(): return Session()
-    async def write(_db, _profile, body, _document, _digest, _boundary):
+    async def write(_db, body, _document, _digest, _boundary):
         v2_config.admit_source(profile_value, body)
         return service.receipt(body, 'created')
     monkeypatch.setattr(service, 'write_sample', write)
@@ -828,7 +826,7 @@ async def test_http_source_scope_body_limit_and_detail_path(monkeypatch):
         response = await client.post('/api/v1/integration/plc-facts/samples', json=malformed)
         assert response.status_code == 422
         assert response.json()['errorCode'] == 'plc_facts_v2.invalid_request'
-        monkeypatch.setattr(api, 'get_profile', lambda: (_ for _ in ()).throw(v2_domain.V2Error('not_ready', 503)))
+        monkeypatch.setattr(api, 'get_db_session', AsyncMock(side_effect=OSError()))
         response = await client.post('/api/v1/integration/plc-facts/samples', json=sample())
         assert response.status_code == 503
         assert response.json()['errorCode'] == 'plc_facts_v2.not_ready'
@@ -837,7 +835,6 @@ async def test_http_source_scope_body_limit_and_detail_path(monkeypatch):
 @pytest.mark.asyncio
 async def test_http_success_uses_frozen_body_and_reports_close_failure(monkeypatch):
     profile_value = v2_config.parse_profile(profile())
-    monkeypatch.setattr(api, 'get_profile', lambda: profile_value)
     seen = []
     class Session:
         fail_close = False
@@ -846,7 +843,7 @@ async def test_http_success_uses_frozen_body_and_reports_close_failure(monkeypat
                 raise OSError('synthetic close failure')
     session = Session()
     async def get_session(): return session
-    async def write(_db, _profile, parsed, _document, digest, boundary):
+    async def write(_db, parsed, _document, digest, boundary):
         seen.append(digest)
         boundary['commit_attempted'] = True
         boundary['committed'] = True
@@ -985,7 +982,6 @@ async def test_v3_cannot_write_consumer_targets_or_use_consumer_headers(monkeypa
 
     app = FastAPI()
     app.include_router(api.router, prefix='/api/v1')
-    monkeypatch.setattr(api, 'get_profile', profile)
     session = AsyncMock()
     monkeypatch.setattr(api, 'get_db_session', session)
     async with AsyncClient(transport=ASGITransport(app=app), base_url='http://fixture', trust_env=False) as client:
@@ -997,27 +993,42 @@ async def test_v3_cannot_write_consumer_targets_or_use_consumer_headers(monkeypa
     session.assert_not_awaited()
 
 
-@pytest.mark.parametrize('operation,tables', [
-    ('sources', 'R'), ('options', 'RHL'), ('history_options', 'H'),
-    ('latest', 'RL'), ('browse', 'RL'), ('history', 'H'), ('detail', 'H'),
-])
-def test_read_dependencies(monkeypatch, operation, tables):
-    guard = sync_v2_maintenance
-    calls = []
-    monkeypatch.setattr(guard, 'check_target', lambda *_: NOW)
-    monkeypatch.setattr(guard, 'check_layout', lambda _, *, read: calls.append(read))
-    assert guard.read_target_now(object(), {}, operation) == NOW
-    assert len(calls) == 1
-    assert set(calls[0]) == {getattr(guard, '_' + name) for name in tables}
-    if 'H' in tables:
-        assert ('ingest_contract' in calls[0][guard._H]) == (operation == 'detail')
+@pytest.mark.asyncio
+async def test_read_clock_requires_shanghai_offset():
+    db = SimpleNamespace(execute=AsyncMock(return_value=SimpleNamespace(one=lambda: (NOW, 0))))
+    with pytest.raises(v2_domain.V2Error, match='not_ready'):
+        await async_v2.clock_now(db)
 
 
-@pytest.mark.parametrize('identity,offset', [('other', 28800), ('fixture', 0)])
-def test_read_fails_closed(identity, offset):
-    db = SimpleNamespace(get_bind=lambda: SimpleNamespace(dialect=SimpleNamespace(name='mysql')),
-                         execute=lambda _: SimpleNamespace(one=lambda: ('uuid', identity, '8.4.6', NOW, offset)))
-    with pytest.raises(v2_domain.V2Error) as failure:
-        sync_v2_maintenance.read_target_now(db, {'schema': 'fixture', 'serverUuid': 'uuid'}, 'sources')
-    assert failure.value.status == 503
-    assert str(failure.value) == 'plc_facts_v2.not_ready'
+@pytest.mark.asyncio
+async def test_unbound_anonymous_browse_capabilities_and_both_sample_versions(monkeypatch):
+    from tests.test_acquisition_schema_compatibility import LayoutProbe
+
+    monkeypatch.setenv("PLC_FACTS_V2_ENABLED", "false")
+    monkeypatch.setenv("PLC_FACTS_V2_PROFILE_FILE", "/absent")
+    monkeypatch.setenv("PW_TARGET_JSON", '{"schema":"other","serverUuid":"stale"}')
+    probe = LayoutProbe()
+    db = SimpleNamespace(run_sync=probe.run_sync, commit=AsyncMock(), rollback=AsyncMock(), close=AsyncMock())
+    install_registry_fixture(monkeypatch, v2_config.parse_profile(profile()))
+    monkeypatch.setattr(api, "get_db_session", AsyncMock(return_value=db))
+    monkeypatch.setattr(async_v2, "clock_now", AsyncMock(return_value=NOW))
+    monkeypatch.setattr(async_v2, "options", AsyncMock(return_value=[(b"PLC-A", 21)]))
+    monkeypatch.setattr(async_v2, "insert_sample", AsyncMock(return_value=1))
+    monkeypatch.setattr(async_v2, "advance_latest", AsyncMock())
+    app = FastAPI()
+    app.include_router(api.router)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://fixture") as http:
+        options = await http.get("/acquisition-data/options")
+        assert options.json()["data"]["items"] == [{"plcId": "PLC-A", "dbNumbers": [21]}]
+        capability = await http.get("/integration/plc-facts/v3/capabilities")
+        assert capability.json()["data"]["maxPoints"] == 1024
+        for version, path in [("v2", "/integration/plc-facts/samples"), ("v3", "/integration/plc-facts/v3/samples")]:
+            body = dict(sample(1), contractVersion="plc-facts/" + version, sampleId="sample-" + version)
+            parsed, _, _ = v2_domain.parse_sample(encoded(body), v3=version == "v3")
+            install_consumption_fixture(monkeypatch, parsed)
+            denied = await http.post(path, json=dict(body, sourceGeneration="stale"))
+            assert denied.status_code == 403
+            saved = await http.post(path, json=body)
+            assert saved.json()["data"] == service.receipt(parsed, "created")["data"]
+    assert db.commit.await_count == db.rollback.await_count == 2
+    assert not any("server_uuid" in sql or "alembic_version" in sql for sql in probe.calls)

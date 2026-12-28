@@ -33,8 +33,9 @@ def test_69_original_public_assignments_preserved_plus_three_empty_scopes():
 def test_retired_equipment_and_monitor_mapping_settings_absent():
     from pathlib import Path
     root = Path(__file__).resolve().parents[1]
-    for name in ('.env.example','.env.docker.dev.example','.env.docker.prod.example'):
-        assignments = dict(line.split('=',1) for line in (root/name).read_text().splitlines()
+    deploy = root.parent / "deployment"
+    for path in (root / ".env.example", deploy / "python-typescript/app.env.example"):
+        assignments = dict(line.split('=',1) for line in path.read_text().splitlines()
                            if line and not line.startswith('#') and '=' in line)
         assert 'EQUIPMENT_MAPPING_INGEST_ID' not in assignments
         assert 'MONITOR_MAPPING_INGEST_ID' not in assignments

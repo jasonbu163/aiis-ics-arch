@@ -1,6 +1,6 @@
 # Local runtime data
 
-[中文](README.zh-CN.md) · [PW storage and recovery](../platform-world/deployment/storage.md)
+[中文](README.zh-CN.md) · [PW storage and recovery](../platform-world/deployment/docs/storage.md)
 
 Keep only these two README files in Git. Let the PW launcher create the private
 site directories under `runtime/`.

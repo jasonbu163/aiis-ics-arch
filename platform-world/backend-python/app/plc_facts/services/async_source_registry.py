@@ -1,7 +1,8 @@
 """PLC 来源登记事务、冲突仲裁和提交结果。"""
 from uuid import uuid4
 
-from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import SQLAlchemyError
 from common.log import log_event
 
 from ..crud import async_source_registry as crud
@@ -15,13 +16,12 @@ class RegistryError(Exception):
         super().__init__(self.key)
 
 
-async def ensure_ready(db, profile):
-    await async_v2.target_now(db, profile['target'])
+async def ensure_ready(db):
+    await async_v2.runtime_now(db)
 
 
-async def list_sources(db, profile, page, page_size):
+async def list_sources(db, page, page_size):
     try:
-        await async_v2.read_now(db, profile['target'], 'sources')
         return await crud.page(db, page, page_size)
     except Exception as error:
         log_event('WARNING', 'acquisition_read_failed', operation='sources', stage='list',
@@ -35,12 +35,12 @@ def matches(binding, body):
             and binding.source_type == body.source_type)
 
 
-async def register(db, profile, body):
+async def register(db, body):
     # Two missing-key inserts can deadlock on MySQL gap locks.
     for attempt in range(3):
         commit_attempted = False
         try:
-            await ensure_ready(db, profile)
+            await ensure_ready(db)
             binding = await crud.binding_for_update(db, body.plc_id)
             if binding is not None and not matches(binding, body):
                 raise RegistryError('source_conflict', 409)
@@ -79,10 +79,10 @@ async def register(db, profile, body):
     raise RegistryError('not_ready', 503)
 
 
-async def update(db, profile, body):
+async def update(db, body):
     commit_attempted = False
     try:
-        await ensure_ready(db, profile)
+        await ensure_ready(db)
         binding = await crud.binding_for_update(db, body.plc_id)
         if binding is None:
             raise RegistryError('not_found', 404)

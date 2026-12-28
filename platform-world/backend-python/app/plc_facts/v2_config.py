@@ -1,6 +1,4 @@
 """v2 私有目标配置；旧来源 JSON 解析仅供历史材料校验。"""
-from dataclasses import dataclass
-from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -20,7 +18,6 @@ TABLE_NAMES_REVISION = 'a1c307f8d2e4'
 
 class V2Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=resolve_env_file(), extra='ignore')
-    PLC_FACTS_V2_ENABLED: bool = False
     PLC_FACTS_V2_PROFILE_FILE: str = ''
     PW_TARGET_JSON: str = ''
 
@@ -40,11 +37,6 @@ def _db_numbers(values):
     if len(values) != len(set(values)):
         raise ValueError('duplicate DB numbers')
     return frozenset(values)
-
-
-@dataclass(frozen=True)
-class DisplaySchema:
-    schema: str
 
 
 def validate_identity(target):
@@ -114,12 +106,11 @@ def parse_profile(document):
     return {'target': target, 'instances': instances, 'sources': sources, 'readScope': read_scope}
 
 
-def load_profile(settings, *, runtime=False):
+def load_profile(settings):
+    """仅供显式维护和来源导入，业务请求不读取目标。"""
     try:
         if not settings.PLC_FACTS_V2_PROFILE_FILE:
             target = json.loads(settings.PW_TARGET_JSON, object_pairs_hook=_unique_pairs)
-            if runtime and isinstance(target, dict) and set(target) == {'schema', 'serverUuid'}:
-                return {'target': validate_identity(target)}
             return {'target': validate_target(target)}
         requested = Path(settings.PLC_FACTS_V2_PROFILE_FILE)
         path = requested.resolve(strict=True)
@@ -143,31 +134,6 @@ def load_profile(settings, *, runtime=False):
         return {'target': validate_target(document['target'])}
     except (RuntimeError, ValueError, TypeError, OSError, UnicodeError, V2Error):
         raise V2Error('not_ready', 503) from None
-
-
-@lru_cache(maxsize=1)
-def get_profile():
-    return load_profile(_enabled_settings(), runtime=True)
-
-
-def _enabled_settings():
-    try:
-        settings = V2Settings()
-    except ValueError:
-        raise V2Error('not_ready', 503) from None
-    if not settings.PLC_FACTS_V2_ENABLED:
-        raise V2Error('not_ready', 503)
-    return settings
-
-
-def display_profile(schema):
-    settings = _enabled_settings()
-    if not settings.PLC_FACTS_V2_PROFILE_FILE and not settings.PW_TARGET_JSON:
-        return {'target': DisplaySchema(schema)}
-    profile = load_profile(settings, runtime=True)
-    if profile['target']['schema'] != schema:
-        raise V2Error('not_ready', 503)
-    return profile
 
 
 def admit_source(profile, sample):

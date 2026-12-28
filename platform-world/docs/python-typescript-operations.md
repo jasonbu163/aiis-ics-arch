@@ -4,7 +4,7 @@
 
 [中文](python-typescript-operations.zh-CN.md) · [Development](python-typescript-development.md) · [Docker](../deployment/python-typescript/README.md) · [Standalone](../deployment/standalone/python-typescript/README.md)
 
-For the [Windows quick guide](../deployment/windows.md#daily-operations), restore `$site`, `@db` and `@c` from that section. Use `PW_BACKEND_IMAGE` and `PW_PRIVATE_VOLUME` in `compose.env` for `$image` and `$vol` in the private configuration steps. Select a fresh name when replacing a volume.
+For the [Windows quick guide](../deployment/docs/windows.md#daily-operations), restore `$site`, `@db` and `@c` from that section. Use `PW_BACKEND_IMAGE` and `PW_PRIVATE_VOLUME` in `compose.env` for `$image` and `$vol` in the private configuration steps. Select a fresh name when replacing a volume.
 
 ## Check a running deployment
 
@@ -60,13 +60,13 @@ For standalone check `logs/backend/` and the [site commands](../deployment/stand
 
 ## Private configuration and access
 
-For manual deployment reuse the PowerShell variables from [source deployment](../deployment/python-typescript/README.md#production). Place only approved files below in `$site/profiles/` on the host. Follow each loader's schema using independently registered target values. Limit each file to 1 MiB. Code defaults to empty paths and disabled switches. The production example pre-fills the first three paths. Set switches and container paths only for approved capabilities.
+Use [source deployment](../deployment/python-typescript/README.md#production) variables and place approved private files up to 1 MiB in `$site/profiles/`. The application uses the main connection. Check the [anonymous routes](../deployment/README.md) before starting.
 
 | Host file → container | Application settings | Check and failure symptom |
 | --- | --- | --- |
 | `task.json` → `/run/pw/task.json` | `TASK_INTEGRATION_ENABLED`, `TASK_INTEGRATION_PROFILE_FILE` | [get_profile](../backend-python/app/task/eligibility.py) checks mapping eligibility. Failure blocks that eligibility. Generic plans remain separate. |
-| `obs.json` → `/run/pw/obs.json` | `OBSERVATION_ENABLED`, `OBSERVATION_PROFILE_FILE` | [get_profile](../backend-python/app/equipment_observation/profile.py) checks equipment, monitoring and energy targets and scope. Missing or mismatched targets block dependent operations. |
-| `plc.json` → `/run/pw/plc.json` | `PLC_FACTS_V2_ENABLED`, `PLC_FACTS_V2_PROFILE_FILE` | [load_profile](../backend-python/app/plc_facts/v2_config.py) checks source and target. Diagnose 503 separately for registration, v2/v3, consumption and browsing. |
+| `obs.json` → `/run/pw/obs.json` | `OBSERVATION_PROFILE_FILE` | Overrides `OBSERVATION_SCOPES_JSON` for business scopes and rules. Invalid input blocks affected operations. Neither setting grants rights by default. Database registrations and meter roles remain active. |
+| PLC facts | Main connection | No target file. Keep source, generation, business target and credential checks. |
 | `consumers.json` → `/run/pw/consumers.json` | `ACQ_CONSUMPTION_CREDENTIALS_FILE` | [get_grants](../backend-python/app/plc_facts/consumption_config.py) checks digest, consumer, PLC, DB and permissions. Missing configuration or incorrect credentials block access. |
 
 Docker Desktop can expose broad NTFS permissions. Copy only to a fresh Linux volume, even for an empty directory. Verify UID 0, directory 700, files 400 and a read-only volume. Reject links, missing or malformed files and escaped paths. Source mode requires private files outside the checkout.

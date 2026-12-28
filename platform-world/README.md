@@ -1,10 +1,12 @@
 # Platform World
 
-Production with external MySQL, select one pair with CRUD by default · [Win11](deployment/windows/external.md) · [Linux](deployment/linux-prod.md)
+Production with external MySQL, select one pair with CRUD by default · [Win11](deployment/windows/external.md) · [Linux](deployment/docs/linux-prod.md)
 
 [Windows single-host operations · Python + TS / JS](deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
 
-The standard TS (5191) and JS (5190) development entries default to Python on 8000. BE-020 r5 separately verified an accepted local read-only setup connecting JS on 5190 to native C# on 18108. The defaults remain unchanged.
+[Docker Dev](deployment/linux-dev.md) supports Python + TS and C# + JS. Python + JS retains [production deployment](deployment/python-javascript/README.md) and host-source development.
+
+On the host, TS (5191) and JS (5190) default to Python on 8000. BE-020 r5 separately verified an accepted local read-only setup connecting JS on 5190 to native C# on 18108. The defaults remain unchanged.
 
 Implement and verify new features in TS + Python first. Independently reproduce them in JS + C# against the same business specification, API contract and acceptance cases. Record results and differences separately. A pass covers only the version tested. Test only authorized persistence paths. When both sides may read and write, use separate samples for Python writes read by C# and C# writes read by Python. With one writer, test only that direction. Compare business keys, fields, permissions, state, time and error semantics where applicable.
 

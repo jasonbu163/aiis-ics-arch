@@ -102,9 +102,9 @@ async def first_event(db, item, now):
     return event, sample
 
 
-async def dispatch(db, profile, boundary, action, grant, *args):
-    """统一目标守卫及提交未知；纯查询关闭会话时归还行锁。"""
-    await facts.target_now(db, profile['target'])
+async def dispatch(db, boundary, action, grant, *args):
+    """统一激活检查及提交未知；纯查询关闭会话时归还行锁。"""
+    await facts.runtime_now(db)
     result = await action(db, grant, *args)
     if action in (create, set_run_state, change_lease, mark_pending, acknowledge):
         boundary['commit_attempted'] = True

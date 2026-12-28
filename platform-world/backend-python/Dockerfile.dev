@@ -37,7 +37,7 @@ COPY --from=uv /uv /uvx /bin/
 # 复制依赖文件
 COPY pyproject.toml uv.lock ./
 
-# 安装 Python 依赖。运行时会使用 named volume 保留 /app/.venv。
+# 安装 Python 依赖。Compose 分项只读挂载源码，沿用镜像内的 /app/.venv。
 # 仅替换构建副本的地址，保留所有锁定版本与哈希。
 RUN if [ "$PW_SOURCE" = official ]; then \
       sed -i -e 's|https://mirrors.aliyun.com/pypi/simple/|https://pypi.org/simple/|g' \

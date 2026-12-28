@@ -12,10 +12,12 @@ source topology or important entrypoints change.
 - `automation-world/field-flow-studio/` — Tauri workflow editor, versioning, selected-node tests and JSON exchange, with legacy CA compatibility entries.
 - `automation-world/field-flow-{rust,python,csharp}/` — independent runtime projects. [C++](automation-world/field-flow-cpp/README.md) is planned.
 - [Windows PowerShell operations](platform-world/deployment/windows/pw.ps1) — Python or [C# adapter](platform-world/deployment/windows/csharp.mjs) with TS/JS for install, start, stop, update and backup.
-- [PW source selection and connectivity](platform-world/deployment/sources.mjs) — [target engine preparation](platform-world/deployment/prepare.mjs), [fresh installation guide](platform-world/deployment/install.md) and [locked Windows packaging](platform-world/backend-csharp/scripts/package-windows.ps1).
-- [PW storage](platform-world/deployment/storage.md) — [policy](platform-world/deployment/mysql-policy.json), [registration](platform-world/deployment/storage.mjs), [bind checks](platform-world/deployment/bind.mjs), [new bind policy](platform-world/deployment/docker-compose.bind-case.yml), [exclusive volume](platform-world/deployment/docker-compose.volume.yml), [database-only](platform-world/deployment/database-only.mjs), [offline Settings check](platform-world/deployment/python-typescript/validate_settings.py) and [isolated recovery](platform-world/deployment/python-typescript/rehearse_storage.py).
+- [PW source selection and connectivity](platform-world/deployment/sources.mjs) — [target engine preparation](platform-world/deployment/lib/prepare.mjs), [fresh installation guide](platform-world/deployment/docs/install.md) and [locked Windows packaging](platform-world/backend-csharp/scripts/package-windows.ps1).
+- [PW storage](platform-world/deployment/docs/storage.md) — [policy](platform-world/deployment/mysql-policy.json), [registration](platform-world/deployment/lib/storage.mjs), [bind checks](platform-world/deployment/lib/bind.mjs), [new bind policy](platform-world/deployment/docker-compose.bind-case.yml), [exclusive volume](platform-world/deployment/docker-compose.volume.yml), [database-only](platform-world/deployment/database-only.mjs), [offline Settings check](platform-world/deployment/python-typescript/validate_settings.py) and [isolated recovery](platform-world/deployment/python-typescript/rehearse_storage.py).
+- [PW Compose project naming](platform-world/deployment/lib/project.mjs) — shared naming rules for Docker Dev, database-only and single-site Prod.
+- [Initial administrator](platform-world/deployment/lib/bootstrap.mjs) — Docker Dev and single-site Prod bootstrap inputs and [offline checks](platform-world/deployment/tests/bootstrap.test.mjs).
 - [Docker Dev](platform-world/deployment/dev.mjs) — [Mac and Linux](platform-world/deployment/dev.sh), [Windows](platform-world/deployment/dev.ps1), [internal MySQL](platform-world/deployment/docker-compose.dev.yml) and [pair switching](platform-world/deployment/linux-dev.md).
-- [PW deployment](platform-world/deployment/README.md) — host-source development, database-only and Python + JavaScript deployments.
+- [PW deployment](platform-world/deployment/README.md) — host-source development, database-only and Python + JavaScript production compatibility.
 - [Python + TypeScript](platform-world/deployment/README.md#python-and-typescript) — [shared development database](platform-world/deployment/python-typescript/docker-compose.dev.yml), [production dist](platform-world/deployment/python-typescript/docker-compose.prod.yml) and [standalone site](platform-world/deployment/standalone/python-typescript/compose.yml).
 - [PW TypeScript frontend](platform-world/frontend-typescript/CODE_INDEX.md) — Vue application, typed registry, module APIs and standalone build.
 - [AI World](ai-world/README.md) — planning documentation only.
@@ -101,9 +103,9 @@ source topology or important entrypoints change.
 - [Acquisition development OpenAPI](contracts/published/http-api/plc-facts-v2/openapi-acquisition-dev.json) — current v2 sample uploads and scoped reads without Bearer credentials. [Accepted r2 snapshot](contracts/published/http-api/plc-facts-v2/openapi-acquisition-r2.json)
 - `platform-world/backend-python/projection/registry.py` — shared handler descriptors used by current business modules.
 - `platform-world/backend-python/alembic/` — single `d4e6f8a0b2c4` Core root migration for fourteen tables plus static parity coverage.
-- `platform-world/backend-python/scripts/` — generic maintenance and smoke helpers.
-- `platform-world/backend-python/Dockerfile` — reproducible source-built backend image used by the prod deployment entry.
-- `platform-world/backend-python/Dockerfile.dev` — pinned dependency image for the source-mounted backend development service.
+- [Backend scripts](platform-world/backend-python/scripts/README.md) — six tool groups, access requirements and write effects.
+- `platform-world/backend-python/Dockerfile` — Python production and shared maintenance image with the backend `.dockerignore` allowlist.
+- `platform-world/backend-python/Dockerfile.dev` — dependency image built with `Dockerfile.dev.dockerignore` for the source-mounted development service.
 
 ## Frontend entrypoints
 
@@ -150,11 +152,11 @@ Manifest-driven navigation shares the Registry and consumer-supplied page access
 
 ## Docker entrypoints
 
-- `platform-world/deployment/python-javascript/docker-compose.dev.yml` — fixed-name MySQL `8.4.6` development stack with backend/frontend source hot reload,
-  one-shot migration and an opt-in, default-off bootstrap profile.
+- [Python container settings](platform-world/deployment/python-typescript/app.env.example) — shared application template for Dev and Prod. [Dev settings](platform-world/deployment/.env.dev.example) and [managed production settings](platform-world/deployment/python-typescript/.env.prod.example) carry optional Python API grants.
+- [Docker Dev launcher](platform-world/deployment/dev.mjs) — [Python + TS](platform-world/deployment/python-typescript/docker-compose.dev.yml) and [C# + JS](platform-world/deployment/csharp-javascript/docker-compose.dev.yml) share the same private MySQL instance and switch one pair at a time.
 - `platform-world/deployment/docker-compose.database-only.yml` — base MySQL 8.4.6 service and original development volume.
 - [Isolated MySQL verification](platform-world/deployment/python-typescript/verify_empty_mysql.py) — run an approved fresh-instance migration or refusal scenario against a reviewed production image. [Compose settings](platform-world/deployment/python-typescript/.env.prod.example).
-- [Windows installation](platform-world/deployment/windows.md) — [private MySQL](platform-world/deployment/docker-compose.database-only.private.yml), [application network](platform-world/deployment/docker-compose.app-private.yml) and [first initialization](platform-world/deployment/init-db.mjs) for Python with TS or [JS](platform-world/deployment/python-javascript/README.md).
+- [Windows installation](platform-world/deployment/docs/windows.md) — [private MySQL](platform-world/deployment/docker-compose.database-only.private.yml), [application network](platform-world/deployment/docker-compose.app-private.yml) and [first initialization](platform-world/deployment/init-db.mjs) for Python with TS or [JS](platform-world/deployment/python-javascript/README.md).
 - [Legacy database-only port override](platform-world/deployment/docker-compose.database-only.prod.yml) — separate project, MySQL settings and persistent volume for [Python + TS production](platform-world/deployment/README.md#production-and-standalone-delivery).
 - `platform-world/deployment/python-javascript/docker-compose.prod.yml` — image-built backend and Nginx with prebuilt host dist and external MySQL.
 - [Standalone Compose](platform-world/deployment/standalone/python-javascript/compose.yml), [backend port override](platform-world/deployment/standalone/python-javascript/compose.backend-port.yml) and [interpolation example](platform-world/deployment/standalone/python-javascript/.env.example) — offline image delivery.
@@ -366,7 +368,7 @@ documentation initialization in this repository.
 ## PLC acquisition data
 
 - `platform-world/backend-python/app/plc_facts/manifest.py` — v2 route, model and error code registration.
-- `platform-world/backend-python/app/plc_facts/{v2_config,v2_domain}.py`, `api/v2.py`, `schemas/v2.py` — source admission, strict sample rules, write and scoped read surfaces.
+- `platform-world/backend-python/app/plc_facts/{v2_config,v2_domain}.py`, `api/v2.py`, `schemas/v2.py` — explicit maintenance profiles, strict samples and registry-backed reads and writes on the primary connection.
 - `platform-world/backend-python/app/plc_facts/models/v2.py`, `crud/{async_v2,sync_v2_maintenance}.py`, `services/{async_v2,sync_v2_maintenance}.py` — two value tables, atomic sample/latest persistence and bounded cleanup.
 - `platform-world/backend-python/scripts/plc_facts_maintenance/main.py` — explicit `cleanup-v2` command with JSON Lines evidence.
 - `platform-world/backend-python/alembic/versions/20261104_1200_0a2c4e6f8b10_add_plc_facts_integration.py` — historical migration that introduced seven v1 tables.
@@ -456,7 +458,7 @@ Package `__init__.py` files, `mocks/` and `seeds/` are import-safe and do not ex
 
 ## Scheduling
 
-- `platform-world/backend-python/app/scheduling/` — registry, private and public routes, version selection, snapshots, field policy and SQLAlchemy models.
+- `platform-world/backend-python/app/scheduling/` — manifest-controlled private and public routes, version selection, snapshots, field policy and SQLAlchemy models.
 - `platform-world/backend-python/scripts/scheduling_migration/main.py` — target-checked legacy backfill and reconciliation.
 - `platform-world/frontend-javascript/src/app/scheduling/` — official calendar, data management, configuration and module translations.
 - [Scheduling HTTP contract](contracts/published/http-api/scheduling-v1/README.md).

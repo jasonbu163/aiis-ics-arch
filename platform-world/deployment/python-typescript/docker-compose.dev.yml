@@ -19,7 +19,6 @@ services:
       MYSQL_PORT: "3306"
       SUPERVISOR_API_PERMISSIONS_JSON: ${DEV_SUPERVISOR:?}
       OPERATOR_API_PERMISSIONS_JSON: ${DEV_OPERATOR:?}
-      SCHEDULING_ADOPTED: "${DEV_SCHEDULING:-false}"
     volumes:
       - ${DEV_APP_FILE:?}:/app/.env:ro
       - ../backend-python/app:/app/app:ro
@@ -34,7 +33,7 @@ services:
       - ../backend-python/settings.py:/app/settings.py:ro
       - backend_logs:/app/logs
     ports:
-      - "${DEV_BIND_IP:-127.0.0.1}:${DEV_BACKEND_HOST_PORT:-8000}:8000"
+      - "${DEV_BIND_IP:-0.0.0.0}:${DEV_BACKEND_HOST_PORT:-8000}:8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import httpx; httpx.get('http://127.0.0.1:8000/health', timeout=3).raise_for_status()"]
       interval: 5s
@@ -68,7 +67,7 @@ services:
       - ../frontend-typescript/tsconfig.json:/app/tsconfig.json:ro
       - ../frontend-typescript/vite.config.ts:/app/vite.config.ts:ro
     ports:
-      - "${DEV_BIND_IP:-127.0.0.1}:${DEV_FRONTEND_HOST_PORT:-5191}:5191"
+      - "${DEV_BIND_IP:-0.0.0.0}:${DEV_FRONTEND_HOST_PORT:-5191}:5191"
     command: ["pnpm", "run", "dev", "--host", "0.0.0.0", "--port", "5191", "--strictPort"]
     healthcheck:
       test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://127.0.0.1:5191/ || exit 1"]

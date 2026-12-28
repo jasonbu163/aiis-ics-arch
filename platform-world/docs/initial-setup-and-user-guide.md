@@ -22,7 +22,7 @@ Use synthetic data only in an authorized isolated environment. Shift dates and f
 |[Plan Management](generic-plan-performance-guide.md#plan)|Write grant, example uses shared and local fields|Web or integration → Plan List|Performance only|
 |[Performance Management](generic-plan-performance-guide.md#performance)|Configure reported automatic keys, plan optional|Integration → Performance List|Planning only|
 |[Quality](quality-management-guide.md)|Independent, local fields for measurements|Web or integration → Quality List|No testing|
-|[Scheduling](scheduling-management-guide.md)|Separate adoption, configure teams and effective version with shifts|Records → Schedule calendar|No roster|
+|[Scheduling](scheduling-management-guide.md)|Check menu access and Python network isolation, configure teams and effective version with shifts|Records → Schedule calendar|No roster|
 |[Maintenance Management](maintenance-management-guide.md)|Independent, check stop and service options in Configuration Management|Add in register → search line and task|No logs|
 |[Acquisition Data](../../docs/acquisition-data-guide.md)|Adopt acquisition and register ordinary source|Sample POST → Realtime Data and Acquisition History|No raw facts|
 |[Device Status](../../docs/equipment-status-process-monitoring-guide.md#device)|Enable observation, configure source, area, metric, latest slot and card|latest → Temp Process|History only|

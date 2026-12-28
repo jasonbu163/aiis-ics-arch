@@ -110,7 +110,9 @@ async def client():
         app = FastAPI()
         for router in (field_router, plan_router, performance_router):
             app.include_router(router)
-        app.state.role_api_permissions = {'supervisor': ('plan', 'performance'), 'operator': ('performance',)}
+        app.state.api_permission_mode = 'actions'
+        app.state.role_api_permissions = {'supervisor': ('plan.read', 'plan.write', 'performance.read', 'performance.write'),
+                                          'operator': ('performance.read', 'performance.write')}
         app.dependency_overrides[get_current_user] = user
         app.dependency_overrides[get_db] = sqlite_session
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://fixture') as http:

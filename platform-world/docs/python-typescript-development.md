@@ -1,6 +1,8 @@
 # Python + TS on a development machine
 
-[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/install.md)
+Use the 18 source settings with a single application connection and no root credentials. Check [anonymous route isolation](../deployment/README.md) before launch. An existing migrated bind requires no initialization.
+
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/docs/install.md)
 
 [中文](python-typescript-development.zh-CN.md) · [Docker development](../deployment/python-typescript/README.md#docker-development) · [Operations](python-typescript-operations.md)
 
@@ -44,7 +46,7 @@ node platform-world/deployment/sources.mjs install python-ts
 
 ## New empty database only
 
-Confirm authorization, path and port in [Storage and recovery](../deployment/storage.md). From deployment run `node database-only.mjs create 3307`. This leaves application tables absent. The DBA must separately provision application and migration accounts and verify UUID, schema, origin, writer pause and trigger grants before the approved Python chain.
+Confirm authorization, path and port in [Storage and recovery](../deployment/docs/storage.md). From deployment run `node database-only.mjs create 3307`. This leaves application tables absent. The DBA must separately provision application and migration accounts and verify UUID, schema, origin, writer pause and trigger grants before the approved Python chain.
 
 ### First web account
 

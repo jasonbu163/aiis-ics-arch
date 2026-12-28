@@ -10,14 +10,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..services.guard import EvidenceUnavailable, current_clock, verify_energy_target
+from ..services.guard import current_clock
 from common.log import log_event
 from common.integration.http import IntegrationPayloadError, strict_json
 from core.deps import get_current_active_admin, require_permissions
 from database import get_db
 from ..domain import ObservationError, identifier, reject, response
 from ..models import CardConfig, CurveGroup, MetricGroup
-from ..profile import allowed_meter, display_profile, get_profile, require_energy_target
+from ..profile import allowed_meter, get_profile
 from ..schemas import (Card, CardPatch, Curve, CurvePatch, EnergyMetric as EnergyMetricInput,
                        EnergyMetricPatch, Group, GroupPatch, HistoryReview, Metric, MetricPatch, Remark, Slot, SlotPatch)
 from ..services import (async_energy_curve_groups, async_energy_task_usage, configuration, energy_meters, energy_public_reads, energy_reads, energy_registered_ingest, energy_sampling_groups, energy_write_sources,
@@ -73,15 +73,14 @@ class ObservationRoute(APIRoute):
                         raise
                     reject()
                 except DBAPIError:
+                    log_event("WARNING", "observation.database_failed", operation=self.name,
+                              reason='query')
                     reject("not_ready", 503)
-            except EvidenceUnavailable:
-                return JSONResponse(status_code=503, content={"code": 503, "message": "equipment_observation.not_ready",
-                                    "data": None, "errorCode": "equipment_observation.not_ready"})
             except ObservationError as exc:
                 code = f"equipment_observation.{exc.reason}"
                 try:
                     log_event("WARNING", "observation.request_rejected", status=exc.status,
-                              reason=exc.reason, method=request.method)
+                              reason=exc.reason, method=request.method, operation=self.name)
                 except Exception:
                     pass
                 return JSONResponse(status_code=exc.status, content={"code": exc.status, "message": code,
@@ -101,17 +100,6 @@ router = APIRouter(route_class=ObservationRoute)
 equipment_reader = require_permissions("equipment-observation-read")
 monitor_reader = require_permissions("monitor-observation-read")
 energy_reader = require_permissions("energy-consumption-read")
-
-
-def energy_profile():
-    return require_energy_target(get_profile())
-
-
-def browse_profile(request, *, energy=False):
-    schema = getattr(request.state, "local_mysql_schema", None)
-    if schema is not None:
-        return display_profile(schema)
-    return energy_profile() if energy else get_profile()
 
 
 def admin_scope(_user):
@@ -151,8 +139,7 @@ async def registered_observation_definitions(
 ):
     if len(request.query_params.multi_items()) != 2:
         reject()
-    profile = require_energy_target(get_profile())
-    await verify_energy_target(db, profile["target"])
+    profile = get_profile()
     return response(await async_metric_definitions.observation(db, profile, source, target))
 
 
@@ -168,7 +155,7 @@ async def registered_energy_definitions(
         reject()
     identifier(meter)
     identifier(group)
-    return response(await async_metric_definitions.energy(db, energy_profile(), source, meter, group))
+    return response(await async_metric_definitions.energy(db, get_profile(), source, meter, group))
 
 
 @router.get("/integration/energy/latest", include_in_schema=False, responses=LATEST_ENERGY_READ, openapi_extra={"security": []},
@@ -179,7 +166,7 @@ async def registered_energy_definitions(
 async def public_energy_latest(meter: str | None = Query(None, alias="meterId", min_length=1, max_length=64),
                                group: str | None = Query(None, alias="groupKey", min_length=1, max_length=64),
                                db: AsyncSession = Depends(get_db)):
-    return response(await energy_public_reads.latest(db, energy_profile(), meter, group))
+    return response(await energy_public_reads.latest(db, get_profile(), meter, group))
 
 
 @router.get("/integration/energy/samples", include_in_schema=False, responses=ENERGY_HISTORY_READ, openapi_extra={"security": []},
@@ -192,7 +179,7 @@ async def public_energy_history(meter: str = Query(alias="meterId", min_length=1
                                 start: str = Query(alias="from"), end: str = Query(alias="to"),
                                 page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100, alias="pageSize"),
                                 db: AsyncSession = Depends(get_db)):
-    return response(await energy_public_reads.history(db, energy_profile(), meter, group, start, end, page, size))
+    return response(await energy_public_reads.history(db, get_profile(), meter, group, start, end, page, size))
 
 
 @router.get("/integration/energy/task-usage", include_in_schema=False, responses=ENERGY_TASK_USAGE_READ, openapi_extra={"security": []},
@@ -207,7 +194,7 @@ async def public_energy_task_usage(taskNo: str,
                                    group: str | None = Query(None, alias="groupKey", min_length=1, max_length=64),
                                    metric: str | None = Query(None, alias="metricKey", min_length=1, max_length=64),
                                    db: AsyncSession = Depends(get_db)):
-    return response(await async_energy_task_usage.summarize(db, energy_profile(), taskNo, meter, group, metric))
+    return response(await async_energy_task_usage.summarize(db, get_profile(), taskNo, meter, group, metric))
 
 
 @router.post("/integration/observations", tags=["Observation - Samples - Integration"], openapi_extra=WRITE_REQUEST)
@@ -215,8 +202,7 @@ async def write_observation(request: Request, db: AsyncSession = Depends(get_db)
     document = await strict_body(request)
     result = await registered_ingest.submit(db, get_profile(), document)
     try:
-        log_event("INFO", "observation.registered_ingest", target=result["target"],
-                  source_key=result["sourceKey"], outcome=result["outcome"])
+        log_event("INFO", "observation.registered_ingest", outcome=result["outcome"])
     except Exception:
         pass
     return response(result)
@@ -262,13 +248,13 @@ async def delete_write_source(source_key: Annotated[str, Path(alias="sourceKey")
 @router.get("/equipment/observation-options", tags=["Equipment - Observation"])
 async def equipment_options(request: Request, include_deleted: bool = Query(False, alias="includeDeleted"), user=Depends(equipment_reader),
                             db: AsyncSession = Depends(get_db)):
-    return response(await reads.options(db, browse_profile(request), user, include_deleted))
+    return response(await reads.options(db, get_profile(), user, include_deleted))
 
 
 @router.get("/monitor/observation-options", tags=["Monitor - Observation"])
 async def monitor_options(request: Request, include_deleted: bool = Query(False, alias="includeDeleted"), user=Depends(monitor_reader),
                           db: AsyncSession = Depends(get_db)):
-    return response(await reads.options(db, browse_profile(request), user, include_deleted))
+    return response(await reads.options(db, get_profile(), user, include_deleted))
 
 
 @router.get("/equipment/latest-cards", tags=["Equipment - Observation"])
@@ -276,12 +262,12 @@ async def monitor_options(request: Request, include_deleted: bool = Query(False,
 async def latest_cards(request: Request, equipment_id: str = Query(alias="equipmentId"),
                        page_key: str = Query(alias="pageKey"), taskNo: str | None = None, user=Depends(equipment_reader),
                        db: AsyncSession = Depends(get_db)):
-    return response(await reads.latest_cards(db, browse_profile(request), user, equipment_id, page_key, language(request), taskNo))
+    return response(await reads.latest_cards(db, get_profile(), user, equipment_id, page_key, language(request), taskNo))
 
 
 @router.get("/equipment/sampled-tasks", tags=["Equipment - Observation"])
 async def sampled_tasks(request: Request, equipment_id: str = Query(alias="equipmentId"), user=Depends(equipment_reader), db: AsyncSession = Depends(get_db)):
-    return response(await reads.task_candidates(db, browse_profile(request), user, equipment_id))
+    return response(await reads.task_candidates(db, get_profile(), user, equipment_id))
 
 
 @router.get("/equipment/metric-groups", tags=["Equipment - Observation"])
@@ -310,10 +296,9 @@ async def patch_metric_group(key: str, item: GroupPatch, user=Depends(get_curren
              summary="Public — Write registered energy samples by group")
 async def write_registered_energy(request: Request, db: AsyncSession = Depends(get_db)):
     document = await strict_body(request)
-    result = await energy_registered_ingest.submit(db, energy_profile(), document, group_first=True)
+    result = await energy_registered_ingest.submit(db, get_profile(), document, group_first=True)
     try:
-        log_event("INFO", "energy.registered_ingest", source_key=result["sourceKey"],
-                  outcome=result["outcome"], sample_count=len(result["records"]))
+        log_event("INFO", "energy.registered_ingest", outcome=result["outcome"], sample_count=len(result["records"]))
     except Exception:
         pass
     return response(result)
@@ -322,7 +307,7 @@ async def write_registered_energy(request: Request, db: AsyncSession = Depends(g
 @router.get("/energy/sampling-groups", tags=["Energy - Configuration"], summary="Management — List energy sampling groups",
             response_model=EnergySamplingGroupListResponse, responses=GROUP_READ_ERRORS)
 async def list_energy_sampling_groups(user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
-    await verify_energy_target(db, energy_profile()["target"])
+    get_profile()
     return response(await energy_sampling_groups.list_groups(db))
 
 
@@ -330,7 +315,7 @@ async def list_energy_sampling_groups(user=Depends(get_current_active_admin), db
              response_model=EnergySamplingGroupResponse, responses=GROUP_CREATE_ERRORS)
 async def add_energy_sampling_group(item: CreateEnergySamplingGroup, user=Depends(get_current_active_admin),
                                     db: AsyncSession = Depends(get_db)):
-    await verify_energy_target(db, energy_profile()["target"])
+    get_profile()
     return response(await energy_sampling_groups.create(db, item))
 
 
@@ -339,20 +324,20 @@ async def add_energy_sampling_group(item: CreateEnergySamplingGroup, user=Depend
 async def patch_energy_sampling_group(item: PatchEnergySamplingGroup,
                                       group_key: str = Query(alias="groupKey", min_length=1, max_length=64),
                                       user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
-    await verify_energy_target(db, energy_profile()["target"])
+    get_profile()
     return response(await energy_sampling_groups.patch(db, group_key, item))
 
 
 @router.get("/energy/write-sources", tags=["Energy - Configuration"], summary="Management — List energy write sources")
 async def list_energy_write_sources(user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
-    await verify_energy_target(db, energy_profile()["target"])
+    get_profile()
     return response(await energy_write_sources.list_sources(db))
 
 
 @router.post("/energy/write-sources", tags=["Energy - Configuration"], summary="Management — Add energy write source")
 async def add_energy_write_source(item: CreateWriteSource, user=Depends(get_current_active_admin),
                                   db: AsyncSession = Depends(get_db)):
-    await verify_energy_target(db, energy_profile()["target"])
+    get_profile()
     return response(await energy_write_sources.create(db, item.source_key, item.name, item.enabled))
 
 
@@ -362,22 +347,21 @@ async def patch_energy_write_source(source_key: Annotated[str, Path(alias="sourc
     changes = item.model_dump(exclude_unset=True)
     if not changes or ("enabled" in changes and changes["enabled"] is None):
         reject()
-    await verify_energy_target(db, energy_profile()["target"])
+    get_profile()
     return response(await energy_write_sources.change(db, _source_path_key(source_key), changes))
 
 
 @router.delete("/energy/write-sources/{sourceKey}", tags=["Energy - Configuration"], summary="Management — Delete energy write source")
 async def delete_energy_write_source(source_key: Annotated[str, Path(alias="sourceKey")],
                                      user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
-    await verify_energy_target(db, energy_profile()["target"])
+    get_profile()
     return response(await energy_write_sources.change(db, _source_path_key(source_key), {}, delete=True))
 
 
 @router.get("/energy/meters", tags=["Energy - Configuration"], summary="Management — List energy meters",
             response_model=EnergyMeterListResponse, responses=METER_READ_ERRORS)
 async def list_energy_meters(user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
-    profile = energy_profile()
-    await verify_energy_target(db, profile["target"])
+    profile = get_profile()
     meters = await energy_meters.catalog(db, profile)
     return response([meters[key] for key in sorted(meters)])
 
@@ -387,8 +371,7 @@ async def list_energy_meters(user=Depends(get_current_active_admin), db: AsyncSe
                  409: {"description": "Duplicate meter ID", "model": EnergyMeterError}})
 async def add_energy_meter(item: CreateEnergyMeter, user=Depends(get_current_active_admin),
                            db: AsyncSession = Depends(get_db)):
-    profile = energy_profile()
-    await verify_energy_target(db, profile["target"])
+    profile = get_profile()
     return response(await energy_meters.create(db, profile, item.meter_id, item.model_dump(exclude={"meter_id"})))
 
 
@@ -397,8 +380,7 @@ async def add_energy_meter(item: CreateEnergyMeter, user=Depends(get_current_act
                   404: {"description": "Meter not found", "model": EnergyMeterError}})
 async def patch_energy_meter(item: PatchEnergyMeter, user=Depends(get_current_active_admin),
                              db: AsyncSession = Depends(get_db)):
-    profile = energy_profile()
-    await verify_energy_target(db, profile["target"])
+    profile = get_profile()
     changes = item.model_dump(exclude={"meter_id"}, exclude_unset=True)
     return response(await energy_meters.change(db, profile, item.meter_id, changes))
 
@@ -408,7 +390,7 @@ async def patch_energy_meter(item: PatchEnergyMeter, user=Depends(get_current_ac
 async def list_energy_curve_groups(meter_id: str | None = Query(None, alias="meterId"),
                                    user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
     return response(await async_energy_curve_groups.list_groups(
-        db, energy_profile(), user, meter_id, enabled_only=False))
+        db, get_profile(), user, meter_id, enabled_only=False))
 
 
 @router.post("/energy/curve-configs", tags=["Energy - Configuration"], summary="Management — Add energy curve group",
@@ -416,7 +398,7 @@ async def list_energy_curve_groups(meter_id: str | None = Query(None, alias="met
                  409: {"description": "Duplicate curve group key", "model": EnergyCurveError}})
 async def add_energy_curve_group(item: EnergyCurveCreate, user=Depends(get_current_active_admin),
                                  db: AsyncSession = Depends(get_db)):
-    return response(await async_energy_curve_groups.create(db, energy_profile(), user, item))
+    return response(await async_energy_curve_groups.create(db, get_profile(), user, item))
 
 
 @router.patch("/energy/curve-configs/{curveGroupKey:path}", tags=["Energy - Configuration"], summary="Management — Update energy curve group",
@@ -426,7 +408,7 @@ async def patch_energy_curve_group(request: Request, curve_group_key: Annotated[
                                    item: EnergyCurvePatch, user=Depends(get_current_active_admin),
                                    db: AsyncSession = Depends(get_db)):
     key = decoded_curve_key(request, curve_group_key)
-    return response(await async_energy_curve_groups.patch(db, energy_profile(), user, key, item))
+    return response(await async_energy_curve_groups.patch(db, get_profile(), user, key, item))
 
 
 def decoded_curve_key(request, key):
@@ -442,7 +424,7 @@ def decoded_curve_key(request, key):
 async def energy_consumption_curve_groups(request: Request, meter_id: str | None = Query(None, alias="meterId"),
                                           user=Depends(energy_reader), db: AsyncSession = Depends(get_db)):
     return response(await async_energy_curve_groups.list_groups(
-        db, browse_profile(request, energy=True), user, meter_id, enabled_only=True))
+        db, get_profile(), user, meter_id, enabled_only=True))
 
 
 @router.get("/energy/curve-configs-v2", tags=["Energy - Configuration"], summary="Management — List energy curve groups with meter bindings",
@@ -450,7 +432,7 @@ async def energy_consumption_curve_groups(request: Request, meter_id: str | None
 async def list_energy_curve_groups_v2(meter_id: str | None = Query(None, alias="meterId"),
                                       user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
     return response(await async_energy_curve_groups.list_groups(
-        db, energy_profile(), user, meter_id, enabled_only=False, v2=True))
+        db, get_profile(), user, meter_id, enabled_only=False, v2=True))
 
 
 @router.post("/energy/curve-configs-v2", tags=["Energy - Configuration"], summary="Management — Add energy curve group with meter bindings",
@@ -458,7 +440,7 @@ async def list_energy_curve_groups_v2(meter_id: str | None = Query(None, alias="
                  409: {"description": "Duplicate curve group key", "model": EnergyCurveError}})
 async def add_energy_curve_group_v2(item: EnergyCurveCreateV2, user=Depends(get_current_active_admin),
                                     db: AsyncSession = Depends(get_db)):
-    return response(await async_energy_curve_groups.create(db, energy_profile(), user, item, v2=True))
+    return response(await async_energy_curve_groups.create(db, get_profile(), user, item, v2=True))
 
 
 @router.patch("/energy/curve-configs-v2/{curveGroupKey:path}", tags=["Energy - Configuration"], summary="Management — Update energy curve group with meter bindings",
@@ -468,7 +450,7 @@ async def patch_energy_curve_group_v2(request: Request, curve_group_key: Annotat
                                       item: EnergyCurvePatchV2, user=Depends(get_current_active_admin),
                                       db: AsyncSession = Depends(get_db)):
     key = decoded_curve_key(request, curve_group_key)
-    return response(await async_energy_curve_groups.patch(db, energy_profile(), user, key, item, v2=True))
+    return response(await async_energy_curve_groups.patch(db, get_profile(), user, key, item, v2=True))
 
 
 @router.get("/energy/consumption/curve-configs-v2", tags=["Energy - Consumption"], summary="List enabled energy curve groups with meter bindings",
@@ -476,26 +458,26 @@ async def patch_energy_curve_group_v2(request: Request, curve_group_key: Annotat
 async def energy_consumption_curve_groups_v2(request: Request, meter_id: str | None = Query(None, alias="meterId"),
                                              user=Depends(energy_reader), db: AsyncSession = Depends(get_db)):
     return response(await async_energy_curve_groups.list_groups(
-        db, browse_profile(request, energy=True), user, meter_id, enabled_only=True, v2=True))
+        db, get_profile(), user, meter_id, enabled_only=True, v2=True))
 
 
 @router.get("/energy/consumption/options", tags=["Energy - Consumption"])
 async def energy_options(request: Request, user=Depends(energy_reader), db: AsyncSession = Depends(get_db)):
-    profile = await energy_meters.effective_profile(db, browse_profile(request, energy=True))
+    profile = await energy_meters.effective_profile(db, get_profile())
     return response([profile["meters"][key] for key in sorted(profile["meterReadScopes"].get(user.role, []))])
 
 
 @router.get("/energy/consumption/definitions", tags=["Energy - Consumption"])
 async def energy_read_definitions(request: Request, meter_id: str | None = Query(None, alias="meterId"), user=Depends(energy_reader),
                                   db: AsyncSession = Depends(get_db)):
-    return response(await energy_reads.definitions(db, browse_profile(request, energy=True), user, meter_id))
+    return response(await energy_reads.definitions(db, get_profile(), user, meter_id))
 
 
 @router.get("/energy/metric-configs", tags=["Energy - Configuration"], summary="Management — List energy metric configurations")
 async def energy_configs(meter_id: str | None = Query(None, alias="meterId"),
                          group_key: str | None = Query(None, alias="groupKey"),
                          user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
-    profile = await energy_meters.effective_profile(db, energy_profile())
+    profile = await energy_meters.effective_profile(db, get_profile())
     if meter_id is not None:
         allowed_meter(profile, user, meter_id)
         meter_ids = (meter_id,)
@@ -506,7 +488,7 @@ async def energy_configs(meter_id: str | None = Query(None, alias="meterId"),
 
 @router.post("/energy/metric-configs", tags=["Energy - Configuration"], summary="Management — Add energy metric configuration")
 async def add_energy_config(item: EnergyMetricInput, user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
-    profile = await energy_meters.effective_profile(db, energy_profile())
+    profile = await energy_meters.effective_profile(db, get_profile())
     allowed_meter(profile, user, item.meter_id)
     return response(await configuration.save_energy_metric(db, item))
 
@@ -515,7 +497,7 @@ async def add_energy_config(item: EnergyMetricInput, user=Depends(get_current_ac
               summary="Management — Update energy metric configuration")
 async def patch_energy_config(meter_id: str, group_key: str, metric_key: str, item: EnergyMetricPatch,
                               user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db)):
-    profile = await energy_meters.effective_profile(db, energy_profile())
+    profile = await energy_meters.effective_profile(db, get_profile())
     allowed_meter(profile, user, meter_id)
     return response(await configuration.save_energy_metric(db, item, (meter_id, group_key, metric_key)))
 
@@ -538,7 +520,7 @@ async def energy_samples(request: Request, meter_id: str = Query(alias="meterId"
                          start: str | None = Query(None, alias="from"), end: str | None = Query(None, alias="to"),
                          page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100, alias="pageSize"),
                          user=Depends(energy_reader), db: AsyncSession = Depends(get_db)):
-    return response(await energy_reads.samples(db, browse_profile(request, energy=True), user, meter_id, group_key, start, end, page, size))
+    return response(await energy_reads.samples(db, get_profile(), user, meter_id, group_key, start, end, page, size))
 
 
 @router.get("/energy/consumption/latest-target", tags=["Energy - Consumption"], summary="Resolve the latest readable energy sampling group")
@@ -547,14 +529,14 @@ async def energy_latest_target(request: Request, meter_id: str | None = Query(No
                                metric_key: str | None = Query(None, alias="metricKey", min_length=1, max_length=64),
                                start: str | None = Query(None, alias="from"), end: str | None = Query(None, alias="to"),
                                user=Depends(energy_reader), db: AsyncSession = Depends(get_db)):
-    return response(await energy_reads.latest_target(db, browse_profile(request, energy=True), user, meter_id, group_key, metric_key, start, end))
+    return response(await energy_reads.latest_target(db, get_profile(), user, meter_id, group_key, metric_key, start, end))
 
 
 @router.get("/energy/consumption/summary", tags=["Energy - Consumption"])
 async def energy_summary(request: Request, meter_id: str = Query(alias="meterId"), group_key: str = Query(alias="groupKey"),
                          metric_key: str = Query(alias="metricKey"), start: str = Query(alias="from"),
                          end: str = Query(alias="to"), user=Depends(energy_reader), db: AsyncSession = Depends(get_db)):
-    return response(await energy_reads.summary(db, browse_profile(request, energy=True), user, meter_id, group_key, metric_key, start, end))
+    return response(await energy_reads.summary(db, get_profile(), user, meter_id, group_key, metric_key, start, end))
 
 
 @router.get("/energy/admin/consumption-samples", tags=["Energy - Consumption"], summary="Management — List energy consumption samples")
@@ -565,13 +547,13 @@ async def energy_admin_samples(
     page: int = Query(1, ge=1), size: int = Query(20, ge=1, le=100, alias="pageSize"),
     user=Depends(get_current_active_admin), db: AsyncSession = Depends(get_db),
 ):
-    return response(await energy_reads.samples(db, energy_profile(), user, meter_id or None, group_key, start, end, page, size))
+    return response(await energy_reads.samples(db, get_profile(), user, meter_id or None, group_key, start, end, page, size))
 
 
 @router.patch("/energy/admin/consumption-samples/{identity}", tags=["Energy - Consumption"], summary="Management — Update energy sample review")
 async def patch_energy_sample(identity: int, item: HistoryReview, user=Depends(get_current_active_admin),
                               db: AsyncSession = Depends(get_db)):
-    row = await energy_reads.detail(db, energy_profile(), user, identity)
+    row = await energy_reads.detail(db, get_profile(), user, identity)
     changes = item.model_dump(exclude_unset=True)
     if any(getattr(row, key) != value for key, value in changes.items()):
         for key, value in changes.items():
@@ -694,7 +676,7 @@ async def history_samples(request: Request, equipment_id: str | None = Query(Non
                           user=Depends(monitor_reader), db: AsyncSession = Depends(get_db)):
     filters = dict(equipment=equipment_id, group=group_key, task=taskNo, start=start, end=end,
                    category=category, metric_key=metric_key)
-    return response(await reads.samples(db, browse_profile(request), user, "history", filters, page, size))
+    return response(await reads.samples(db, get_profile(), user, "history", filters, page, size))
 
 
 @router.get("/monitor/history-default-context", tags=["Monitor - Observation"])
@@ -703,7 +685,7 @@ async def history_default_context(request: Request, category: Literal["temperatu
                                   equipment_id: str | None = Query(None, alias="equipmentId", min_length=1),
                                   taskNo: str | None = None,
                                   user=Depends(monitor_reader), db: AsyncSession = Depends(get_db)):
-    return response(await reads.history_default_context(db, browse_profile(request), user, category, equipment_id, taskNo))
+    return response(await reads.history_default_context(db, get_profile(), user, category, equipment_id, taskNo))
 
 
 @router.get("/monitor/history-curves", tags=["Monitor - Observation"])
@@ -712,7 +694,7 @@ async def history_curves(request: Request, equipment_id: str = Query(alias="equi
                          category: str = Query(), start: str = Query(alias="from"), end: str = Query(alias="to"),
                          taskNo: str | None = None, user=Depends(monitor_reader),
                          db: AsyncSession = Depends(get_db)):
-    return response(await reads.curves(db, browse_profile(request), user, equipment_id, category, taskNo, start, end, language(request)))
+    return response(await reads.curves(db, get_profile(), user, equipment_id, category, taskNo, start, end, language(request)))
 
 
 async def admin_list(target, equipment_id, group_key, task, start, end, page, size, user, db):

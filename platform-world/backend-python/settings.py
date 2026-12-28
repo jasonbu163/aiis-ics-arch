@@ -25,7 +25,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=resolve_env_file(),
         case_sensitive=True,
-        extra="ignore"
+        extra="ignore",
+        hide_input_in_errors=True,
     )
     
     APP_NAME: str
@@ -57,8 +58,8 @@ class Settings(BaseSettings):
     MYSQL_DATABASE: str
     TEST_MYSQL_DATABASE: str = "aiis_ics_architecture_test"
     
-    MYSQL_ROOT_USER: str
-    MYSQL_ROOT_PASSWORD: str
+    MYSQL_ROOT_USER: str = ""
+    MYSQL_ROOT_PASSWORD: str = ""
     
     POSTGRES_HOST: str | None = None
     POSTGRES_PORT: int | None = None
@@ -184,7 +185,15 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int
     # Only non-admin role grants are deployment configuration. Administrator
     # privilege is fixed in core.deps and never sourced from this setting.
-    API_PERMISSION_MODE: str = "legacy"
+    API_PERMISSION_MODE: str | None = None  # 只识别旧 actions 输入，缺省时检查排班歧义。
+
+    @field_validator("API_PERMISSION_MODE")
+    @classmethod
+    def validate_compatibility_mode(cls, value):
+        if value not in (None, "actions"):
+            raise ValueError("API_PERMISSION_MODE retired: migrate role grants to actions")
+        return value
+
     SUPERVISOR_API_PERMISSIONS_JSON: str = '[]'
     OPERATOR_API_PERMISSIONS_JSON: str = '[]'
     legacy_role_api_permissions_present: bool = Field(default=False, exclude=True, repr=False)

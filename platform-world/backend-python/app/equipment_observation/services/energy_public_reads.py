@@ -5,7 +5,6 @@ from sqlalchemy.orm import aliased
 from common.integration.envelope import fact_time
 from ..domain import identifier, reject, wire_time
 from ..models import EnergyMetric, EnergySample
-from .guard import verify_energy_target
 from .v2_domain import observed_time
 
 
@@ -50,7 +49,6 @@ async def _items(db, rows, meter, group):
 
 async def latest(db, profile, meter, group):
     conditions = _scope(EnergySample, meter, group)
-    await verify_energy_target(db, profile["target"])
     rank = func.row_number().over(
         partition_by=(EnergySample.meter_id, EnergySample.group_key),
         order_by=(EnergySample.observed_at.desc(), EnergySample.id.desc()),
@@ -69,7 +67,6 @@ async def history(db, profile, meter, group, start, end, page, size):
     if beginning > ending:
         reject("invalid_time_range")
     conditions.extend((EnergySample.observed_at >= beginning, EnergySample.observed_at <= ending))
-    await verify_energy_target(db, profile["target"])
     offset = min((page - 1) * size, (1 << 63) - 1)
     page_rows = (
         select(EnergySample).where(*conditions).order_by(EnergySample.observed_at.desc(), EnergySample.id.desc())

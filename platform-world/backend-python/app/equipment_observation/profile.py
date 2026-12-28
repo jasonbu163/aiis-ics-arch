@@ -4,15 +4,12 @@ import json
 import os
 from pathlib import Path
 import re
-from uuid import UUID
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from settings import resolve_env_file
+from common.log import log_event
 from common.integration.envelope import identifier as core_identifier
-from .domain import ObservationError, reject
-
-WRITE_SOURCES_REVISION = "e9f3b5d7c021"
-REVISIONS = (WRITE_SOURCES_REVISION, "f0a2b4c6d8e1")
+from .domain import ObservationError
 
 
 def valid_identifier(value, limit=64):
@@ -26,20 +23,15 @@ def valid_identifier(value, limit=64):
 
 class ObservationSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=resolve_env_file(), extra="ignore")
-    OBSERVATION_ENABLED: bool = False
     OBSERVATION_PROFILE_FILE: str = ""
-    PW_TARGET_JSON: str = ""
     OBSERVATION_SCOPES_JSON: str = ""
 
 
 def parse_profile(document):
-    required_top = {"target", "devices", "readScopes", "producers", "historyRules", "groupSettings"}
+    required_top = {"devices", "readScopes", "producers", "historyRules", "groupSettings"}
     if (not isinstance(document, dict) or not required_top.issubset(document)
-            or not set(document).issubset(required_top | {"meters", "meterReadScopes"})):
+            or not set(document).issubset(required_top | {"target", "meters", "meterReadScopes"})):
         raise ValueError("invalid profile")
-    target = document["target"]
-    if not isinstance(target, dict):
-        raise ValueError("invalid target")
     devices = {}
     identity = {"equipmentId", "nameZh", "nameEn"}
     legacy = {"plcId", "dbNumber", "taskPointId", "idleValue", "maxTaskAgeSeconds"}
@@ -162,7 +154,7 @@ def parse_profile(document):
         if key in groups:
             raise ValueError("duplicate group settings")
         groups[key] = entry
-    return {"target": target, "devices": devices, "readScopes": read_scopes, "producers": producers,
+    return {"devices": devices, "readScopes": read_scopes, "producers": producers,
             "historyRules": rules, "groupSettings": groups, "meters": meters, "meterReadScopes": meter_scopes}
 
 
@@ -171,30 +163,7 @@ def get_profile():
     return _load_profile()
 
 
-def display_profile(schema):
-    profile = _load_profile(display_schema=schema)
-    if "target" in profile and profile["target"]["schema"] != schema:
-        reject("not_ready", 503)
-    return profile
-
-
-def _bound_profile(document, *, inline=False):
-    target = document["target"]
-    if not isinstance(target, dict) or set(target) not in (
-        {"serverUuid", "schema"}, {"serverUuid", "schema", "schemaRevision"},
-        {"serverUuid", "schema", "schemaRevision", "alias"},
-    ):
-        raise ValueError("invalid target")
-    if "alias" in target and not valid_identifier(target["alias"], 128):
-        raise ValueError("invalid alias")
-    if "schemaRevision" in target and not re.fullmatch("[0-9a-f]{12}", target["schemaRevision"]):
-        raise ValueError("invalid revision")
-    if inline:
-        target.pop("alias", None)
-    return require_energy_target(parse_profile(document))
-
-
-def _load_profile(*, display_schema=None):
+def _load_profile():
     try:
         settings = ObservationSettings()
         def unique_pairs(pairs):
@@ -204,18 +173,14 @@ def _load_profile(*, display_schema=None):
                     raise ValueError("duplicate key")
                 result[key] = value
             return result
-        if not settings.OBSERVATION_ENABLED:
-            raise ValueError("disabled or missing profile")
-        if not settings.OBSERVATION_PROFILE_FILE:
+        if not settings.OBSERVATION_PROFILE_FILE.strip():
+            if not settings.OBSERVATION_SCOPES_JSON.strip():
+                return parse_profile({"devices": [], "readScopes": {}, "producers": [],
+                                      "historyRules": [], "groupSettings": []})
             scopes = json.loads(settings.OBSERVATION_SCOPES_JSON, object_pairs_hook=unique_pairs)
             if not isinstance(scopes, dict) or "target" in scopes:
                 raise ValueError("invalid observation configuration")
-            if display_schema is not None and not settings.PW_TARGET_JSON:
-                profile = parse_profile({**scopes, "target": {}})
-                del profile["target"]
-                return {**profile, "display_schema": display_schema}
-            target = json.loads(settings.PW_TARGET_JSON, object_pairs_hook=unique_pairs)
-            return _bound_profile({**scopes, "target": target}, inline=True)
+            return parse_profile(scopes)
         requested = Path(settings.OBSERVATION_PROFILE_FILE)
         path = requested.resolve(strict=True)
         backend = Path(__file__).resolve().parents[2]
@@ -231,23 +196,10 @@ def _load_profile(*, display_schema=None):
                 raise ValueError("private read-only mount required")
         elif path.is_relative_to(root):
             raise ValueError("external private file required")
-        return _bound_profile(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs))
+        return parse_profile(json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_pairs))
     except (KeyError, RuntimeError, OSError, ValueError, TypeError, UnicodeError, AttributeError):
+        log_event("WARNING", "observation.invalid_scope")
         raise ObservationError(503, "not_ready") from None
-
-
-def require_energy_target(profile):
-    """日常能耗操作只绑定目标库身份，不绑定全库迁移版本。"""
-    target = profile.get("target")
-    try:
-        if (not isinstance(target, dict) or not {"serverUuid", "schema"}.issubset(target)
-                or not isinstance(target["serverUuid"], str)
-                or str(UUID(target["serverUuid"])) != target["serverUuid"]
-                or not valid_identifier(target["schema"])):
-            raise ValueError("invalid target")
-    except (TypeError, ValueError, AttributeError):
-        reject("not_ready", 503)
-    return profile
 
 
 def allowed_devices(profile, user):

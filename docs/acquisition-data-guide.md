@@ -26,7 +26,7 @@ No automatic conversion occurs. A consumer must separately read, map semantics a
 
 ## Version choice · No migration for this ordinary exercise
 
-Have operations verify v3 prerequisites separately. For TS + Python check `PLC_FACTS_V2_ENABLED`. For JS + C# verify effective `Modules:Acquisition:Adopted`. Contact operations if disabled.
+For v3 check the enabled Python acquisition manifest, primary connection, schema and [network isolation](../platform-world/deployment/README.md). JS + C# still requires effective `Modules:Acquisition:Adopted`.
 
 Use v2 by default for up to 512 points per sample. Opt into [Full DB upload v3](../contracts/published/http-api/plc-facts-v3/README.md) for 1–1024 points with a limit of 1,048,576 UTF-8 request bytes including whitespace.
 
@@ -244,7 +244,7 @@ The [DAA manual check](../automation-world/data-acquisition-agent/USER_GUIDE.md#
 | `409` | While the source is admitted and the sample unexpired, check sample ID, sequence and original bytes. For a management conflict, check the active identity, generation or registration version as indicated. |
 | `410 plc_facts_v2.expired_unconfirmed` | The sample reached its cutoff. Retain the original record for retention and reconciliation; do not invent a receipt or change its observation time. |
 | `422` | Check required fields, value types and observation time. |
-| `503 acquisition_sources.not_ready` | The source management target is unavailable or does not match; check service and database. This differs from a `403` for an unregistered source. |
+| `503 acquisition_sources.not_ready` | For Python check the service, main database connection, schema and grants. This differs from a `403` for an unregistered source. |
 | `503 plc_facts_v2.not_ready` | Acquisition data service or target database is not ready; check the target and retain local samples. |
 | Management commit outcome unknown | On `acquisition_sources.commit_outcome_unknown`, GET the registration list before deciding whether to retry unchanged; do not assume success. |
 | Missing sample receipt or `503 plc_facts_v2.commit_outcome_unknown` | Retain the local record and frozen original body, check the target and current source, then retry under the original identity and bytes as appropriate. Do not rewrite the sample or fabricate a receipt. |

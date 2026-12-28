@@ -1,0 +1,76 @@
+# Mac、Win11、Linux 的 Docker Dev
+
+> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/deployment/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
+
+也可以填写本机某张网卡的 IPv4，仅发布到该地址。保留已有显式配置，文件优先于同名 shell 变量。缺文件、缺键或空值均使用新默认值，升级后执行 `up`、`switch` 或 `rebuild` 重新发布时可能扩大访问范围。仅更新同一 Python 组合的角色权限时，未填写的地址和端口沿用已核实的绑定。修改后对当前组合执行 `up`。
+
+下表回环地址适用于全部网卡或回环绑定。指定网卡时本机也使用该地址。其他机器使用可达的宿主机 IPv4 和发布端口，能否访问取决于路由和防火墙。浏览器不要使用 `0.0.0.0`。
+
+新建默认 `aiis-ics-arch-dev`。例如 `node dev.mjs create python-ts --task ARCH-PW-022 --round 01 --storage volume` 生成 `aiis-ics-arch-dev-pw022-01`。两套组合、dev.sh 和 dev.ps1 参数一致。仅 create 接受完整任务号 ARCH-PW-001 至 ARCH-PW-999，指定任务后可选轮次 01 至 99，不自动递增。两套组合共用一个随机库名、同一个项目。后续命令只用原登记。轮次不解除每工作树一个站点、目录锁与端口互斥。串行操作，遇冲突保留原站。
+
+[存储、兼容性与恢复](storage.zh-CN.md)。仅全新环境使用 create。旧 .local/pw-dev 与命名卷保留，继续用 up。新站点默认独占 bind，固定 lower_case_table_names=1。首次创建可追加 `--storage volume` 选用命名卷。两套组合均先准备镜像，再建库。
+
+[新机器无代理安装指南 · Mac、Win11、Linux](install.zh-CN.md)
+
+[English](dev.md) · [部署总览](../README.zh-CN.md) · [国内源和官方源](sources.zh-CN.md) · [权限键](permissions.zh-CN.md)
+
+任选 `python-ts` 或 `csharp-js`。两套组合分时使用同一工作目录的内置 MySQL 8.4.6，无需预填 env 或 SQL 凭据。首次创建自动生成 `db.env` 中的库名和 root 密码，在 `app.env` 中写入同一库名、应用凭据和 JWT 密钥，随后初始化配套库、执行 Python Alembic 迁移、创建 MySQL 应用账号 `pwapp` 和系统管理员账号。MySQL 不发布宿主机端口。
+
+如需自定账号或密码，在 `create` 前按[首装规则](configuration.zh-CN.md#首装管理员)填写 `platform-world/deployment/.env.dev` 的 `ADMIN_BOOTSTRAP_USERNAME` 和 `ADMIN_BOOTSTRAP_PASSWORD`。用户名默认 `admin`。未填密码时生成随机密码，保存在仓库根目录的 `runtime/platform-world/dev/initial-admin.txt`，仅自定用户名也适用。显式密码不另写文件。`create` 自动继续启动应用，收到初始化成功提示后，请手动清空 `.env.dev` 的输入密码，脚本不会改写该文件。失败时保留现场，不重复初始化。
+
+## 首次启动
+
+准备 Git、Node.js 22.19 和支持 `up --wait` 的 Docker Compose v2.24.4+ 或 v5。无需在宿主机安装 MySQL、Python、.NET 或 pnpm。无代理时先按[下载源说明](sources.zh-CN.md)配置 Docker Hub 镜像。端口有冲突时先按下节修改。
+
+在仓库根目录执行 `cd platform-world/deployment`。首次创建只选一种方式，运行表中对应系统的脚本，或运行表下的 Node 创建命令。若先用 C# + JS，将所选命令中的 `python-ts` 换成 `csharp-js`。
+
+| 系统 | 准备 | 启动 Python-TS |
+| --- | --- | --- |
+| Mac | Docker Desktop，desktop-linux，终端进入 `platform-world/deployment` | `./dev.sh create python-ts` |
+| Win11 | Docker Desktop 切至 Linux 容器，PowerShell 7 进入 `platform-world/deployment` | `.\dev.ps1 create python-ts` |
+| Linux | 本机 Docker Engine，default，当前用户可运行 docker，进入 `platform-world/deployment` | `./dev.sh create python-ts` |
+
+三个系统都可使用以下 Node 命令。已运行表中脚本的用户只需执行第二行 `node dev.mjs status` 检查状态。
+
+```sh
+node dev.mjs create python-ts
+node dev.mjs status
+```
+
+等 mysql、backend、frontend 都显示 healthy。使用首装账号和初始密码登录，立即改密。随机密码文件不会随改密更新。切换组合后重新登录。
+
+| 组合 | 登录页 | 独立 API 检查 |
+| --- | --- | --- |
+| Python-TS | http://127.0.0.1:5191/login | http://127.0.0.1:8000/health |
+| C#-JS | http://127.0.0.1:5190/login | http://127.0.0.1:18108/ready |
+
+## 配置与更新
+
+- 默认无需 `.env.dev`。在 `platform-world/deployment/` 下按需新建或编辑该文件，参考[示例](../.env.dev.example)只添加要改的项。保留已有绑定，不用示例覆盖现有文件。
+- 前端使用 `frontend-typescript` 或 `frontend-javascript` 下的 `.env.docker.dev`，缺少时从示例复制。配置品牌和页面权限。代理统一走 /api/v1，Compose 为当前后端指定内部地址。
+- Python + TS 的 `SUPERVISOR_API_PERMISSIONS_JSON`、`OPERATOR_API_PERMISSIONS_JSON` 也放在 `.env.dev`。每个角色首次默认空，更新省略沿用，显式 `[]` 撤权。[迁移旧授权](permissions.zh-CN.md)后再升级。
+- 生成文件保存在 `runtime/platform-world/dev/`。启动器使用[应用模板](../python-typescript/app.env.example)，MySQL root 凭据保存在 `db.env`。不要手改生成文件。启动前核对 [Python 隔离要求](configuration.zh-CN.md#python-换版前检查)。C# 从 `../backend-csharp/.env.docker.dev` 或[示例](../../backend-csharp/.env.docker.dev.example)读取角色动作、`SCHEDULING_ADOPTED` 和 `ACQUISITION_ADOPTED`。
+- 配置变化后重新执行 up。两个前端和 Python 支持源码热更新。改了 C#、依赖或 Dockerfile 后执行 rebuild。构建默认使用国内源，切换官方源时在当前终端设置 PW_SOURCE=official 后重建，见[分系统命令](sources.zh-CN.md)。
+
+## 日常操作
+
+已有站点用 `node dev.mjs up python-ts` 或 `node dev.mjs up csharp-js` 启动。`up` 与 `switch` 都会先构建缺少的镜像再替换前后端。`stop` 保留数据，`rebuild` 只重建所选应用镜像，保留 MySQL 和凭据。切换后重新登录。
+
+```sh
+node dev.mjs switch csharp-js
+node dev.mjs switch python-ts
+node dev.mjs rebuild csharp-js
+node dev.mjs logs
+node dev.mjs stop
+node dev.mjs up csharp-js
+```
+
+不要单独运行组合目录的 Dev YAML。保留 `runtime/platform-world/dev/` 和 Docker 卷，勿提交、分享、跨机器复制或执行 down -v。构建下载失败可修正源后重试。若初始化中断并提示不完整，保留现场，检查迁移输出及该目录下的 migration.jsonl（如有），不要重复初始化。已初始化的库不自动升级，遇到结构变化先备份并单独安排迁移。
+
+## 已有环境
+
+保留 identity.txt 所列的 Python 维护镜像。启动器在无网络、只读容器中用真实 Settings 检查 app.env 和 Python 组合的生效覆盖项，API_V1_PREFIX 固定为 /api/v1。缺失容器、镜像或私有状态时 up、switch 和 rebuild 都会停止。先按[存储与恢复](storage.zh-CN.md)核对原登记和备份，禁止用 create、直接 Compose up 或重生成密钥补救。
+
+退役的 Python + JS 旧站保留原版本、数据和凭据。新 Dev 建立空库，禁止复用旧卷。端口冲突时为新站另选端口，或经批准后用原启动器停止发生冲突的应用。
+
+[源码开发](../../docs/python-typescript-development.zh-CN.md)与生产部署（[Win11](../windows/external.zh-CN.md)、[Linux](linux-prod.zh-CN.md)）继续使用独立的 database-only 或外部 MySQL，分别管理初始化、升级和备份。不要将生产凭据或数据放入 Dev。

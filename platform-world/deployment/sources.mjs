@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {localEngine,prepare} from './prepare.mjs'
+import {localEngine,prepare} from './lib/prepare.mjs'
 import {buildSource} from './windows/common.mjs'
 
 const root=resolve(import.meta.dirname,'..')

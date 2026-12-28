@@ -1,5 +1,5 @@
 // 仅全新实例允许进入迁移。沿用 init-db 与 verify_empty_mysql 的独占检查和迁移合同。
-import { image as mysqlImage, policy } from '../storage.mjs'
+import { image as mysqlImage, policy } from '../lib/storage.mjs'
 import { certificates } from './csharp.mjs'
 import { join } from 'node:path'
 import { parseEnv } from 'node:util'

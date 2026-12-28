@@ -9,7 +9,6 @@ import httpx
 import pytest
 from sqlalchemy import func, select, text
 
-from app.scheduling.config import scheduling_settings
 from app.scheduling.models import Assignment, Record, Shift, Team, Version
 from app.scheduling.schemas.records import PushRecord
 from app.scheduling.services.async_records import SchedulingService
@@ -75,7 +74,6 @@ async def record_counts():
 @pytest.mark.asyncio
 async def test_r2_public_scheduling_mysql(monkeypatch):
     version, team, accounts, suffix = await qa_fixture()
-    monkeypatch.setattr(scheduling_settings, "SCHEDULING_ADOPTED", True)
     app = create_app()
     try:
         async with httpx.AsyncClient(
@@ -177,7 +175,4 @@ async def exercise_routes(client, version, team, accounts, suffix, monkeypatch):
     rejected = await client.post(public_records, json={**request, "externalRef": "disabled-" + suffix})
     assert rejected.status_code == 422 and rejected.json()["errorCode"] == "scheduling.invalid"
 
-    monkeypatch.setattr(scheduling_settings, "SCHEDULING_ADOPTED", False)
-    assert (await client.get(public_teams)).json()["errorCode"] == "scheduling.not_adopted"
-    stopped = await client.post(public_records, json=request)
-    assert stopped.status_code == 503 and stopped.json()["errorCode"] == "scheduling.not_adopted"
+    assert (await client.get(public_teams)).status_code == 200

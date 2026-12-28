@@ -164,13 +164,13 @@ async def test_takeover_checks_revision_and_commits_one_new_generation(monkeypat
         'expected': {'instanceId': 'inst', 'sourceGeneration': 'gen-1', 'registrationRevision': 'revision'},
         'replacement': {'sourceType': 'external', 'instanceId': 'new', 'sourceGeneration': 'gen-2'},
         'confirmTakeover': True})
-    outcome, _, previous = await service.update(Session(), {}, body)
+    outcome, _, previous = await service.update(Session(), body)
     assert outcome == 'replaced' and previous['sourceType'] == 'daa'
     assert events == ['ready', 'locked', 'generation', 'replace', 'commit']
     events.clear()
     binding.registration_revision = 'other'
     with pytest.raises(service.RegistryError) as conflict:
-        await service.update(Session(), {}, body)
+        await service.update(Session(), body)
     assert conflict.value.key == 'acquisition_sources.revision_conflict'
     assert events == ['ready', 'locked', 'rollback']
 
@@ -190,13 +190,13 @@ async def test_confirmed_delete_checks_revision_and_returns_deleted_snapshot(mon
         'confirmDelete': True}
     with pytest.raises(ValidationError):
         UpdateIn.model_validate({**raw, 'confirmDelete': False})
-    outcome, result, previous = await service.update(db, {}, UpdateIn.model_validate(raw))
+    outcome, result, previous = await service.update(db, UpdateIn.model_validate(raw))
     assert outcome == 'deleted' and result == previous == source()
     deleted.assert_awaited_once_with(db, binding)
     db.commit.assert_awaited_once()
     binding.registration_revision = 'changed'
     with pytest.raises(service.RegistryError) as conflict:
-        await service.update(db, {}, UpdateIn.model_validate(raw))
+        await service.update(db, UpdateIn.model_validate(raw))
     assert conflict.value.status == 409
     assert deleted.await_count == 1
 
@@ -206,7 +206,6 @@ async def test_admin_routes_and_response_envelopes(monkeypatch):
     app = FastAPI()
     app.include_router(api.router, prefix='/api/v1')
     app.dependency_overrides[get_current_active_admin] = lambda: SimpleNamespace(id=4, role='admin')
-    monkeypatch.setattr(api, 'get_profile', lambda: {'target': {}})
     class Session:
         async def close(self): pass
     async def session(): return Session()
@@ -332,14 +331,14 @@ async def test_initial_registration_rejects_historical_generation_but_repeat_is_
     body = RegistrationIn.model_validate({'sourceType': 'external', 'instanceId': 'inst',
         'plcId': 'plc', 'sourceGeneration': 'gen'})
     with pytest.raises(service.RegistryError) as rejected:
-        await service.register(db, {}, body)
+        await service.register(db, body)
     assert rejected.value.key == 'acquisition_sources.generation_reused'
     exists.assert_awaited_once_with(db, 'plc', 'gen')
     inserted.assert_not_awaited()
     db.commit.assert_not_awaited()
     locked.return_value = binding
     monkeypatch.setattr(crud, 'source', AsyncMock(return_value=source()))
-    outcome, _ = await service.register(db, {}, body)
+    outcome, _ = await service.register(db, body)
     assert outcome == 'unchanged'
     assert exists.await_count == 1
     db.commit.assert_awaited_once()
@@ -357,7 +356,6 @@ async def test_post_commit_unknown_is_retained_if_rollback_also_fails(monkeypatc
         rollback=AsyncMock(side_effect=RuntimeError('rollback failed') if rollback_fails else None),
         close=AsyncMock())
     monkeypatch.setattr(api, 'get_db_session', AsyncMock(return_value=db))
-    monkeypatch.setattr(api, 'get_profile', lambda: {})
     monkeypatch.setattr(service, 'ensure_ready', AsyncMock())
     monkeypatch.setattr(crud, 'binding_for_update', AsyncMock(return_value=binding))
     monkeypatch.setattr(crud, 'source', AsyncMock(return_value=source()))
@@ -429,6 +427,6 @@ async def test_registry_labels_are_per_plc_even_for_a_shared_instance():
         def __iter__(self): return iter(rows)
     class Session:
         async def execute(self, _statement): return Result()
-    profile = await crud.read_profile(Session(), {'schema': 'fixture'})
+    profile = await crud.read_profile(Session())
     assert profile['sources'] == {'PLC-A': ('shared', 'gen-a'), 'PLC-B': ('shared', 'gen-b')}
     assert profile['sourceTypes'] == {'PLC-A': 'daa', 'PLC-B': 'external'}

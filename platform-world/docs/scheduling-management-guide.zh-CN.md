@@ -27,7 +27,7 @@ erDiagram
 
 ## 菜单没有出现时
 
-1. 由运维按[部署说明](../deployment/README.zh-CN.md)核实采用条件。TS、JS 构建的 `VITE_SCHEDULING_ADOPTED` 默认关闭，关闭时不展示新版入口。后端也须单独启用，Python 看 `SCHEDULING_ADOPTED`，C# 核对实际 `Modules:Scheduling:Adopted`（本地业务输入映射前述开关）。未启用拒绝业务，检查 `scheduling.not_adopted` 和业务码 503，C# 私有接口可为 HTTP 200。开关不在网页。
+1. 核对[部署隔离](../deployment/README.zh-CN.md)。TS、JS 菜单由 `VITE_SCHEDULING_ADOPTED` 控制。Python 默认装配排班，与菜单状态独立。C# 保留 `Modules:Scheduling:Adopted`。
 2. 草稿启用至少要一个启用班次，示例两个都开。若选日无班次，检查生效日、是否停用、是否已有更新版次，再刷新。只用排班本身的班组和班次，订单与任务字段只是文本，不自动建计划。下文网页案例可将任务号统一换成 `GUIDE-A-001`，保留接口第二卷独立编号。
 
 ## 1. 首次配置
@@ -85,7 +85,7 @@ erDiagram
 
 ### 公有接口
 
-现行 Swagger 使用 Scheduling - Configuration - Integration（GET /effective-config）、Scheduling - Records - Integration（POST /records、GET /records、GET /records/{id}）、Scheduling - Shifts - Integration（GET /current-shift）与 Scheduling - Teams - Integration（GET /teams）。前缀为 `/api/v1/integration/scheduling`。启用 `SCHEDULING_ADOPTED` 后，可达调用方可免凭据读写。部署网络决定可达范围，接入前应确认调用方所在网络获准访问。公有班组响应不含联系方式。
+现行 Swagger 使用 Scheduling - Configuration - Integration（GET /effective-config）、Scheduling - Records - Integration（POST /records、GET /records、GET /records/{id}）、Scheduling - Shifts - Integration（GET /current-shift）与 Scheduling - Teams - Integration（GET /teams）。前缀为 `/api/v1/integration/scheduling`。Python 装配该 manifest 后，可达调用方可免凭据读写。部署网络决定可达范围，接入前应确认调用方所在网络获准访问。公有班组响应不含联系方式。
 
 | 方法及相对路径 | 用途 |
 | --- | --- |
@@ -160,7 +160,7 @@ curl --fail-with-body --get --data-urlencode 'at=2027-01-21T02:00:00+08:00' "$BA
 | 404 | `scheduling.not_found` 时检查记录 ID。旧排班 API 已退役并返回 HTTP 404。 |
 | 409 | `scheduling.no_version` 检查日期是否有生效版次。`scheduling.stale_version` 重查当天配置。`scheduling.replay_conflict` 核对同号原请求。`scheduling.frozen_version` 时从已发布版次复制草稿。普通 `scheduling.conflict` 检查重复配置或并发写入。 |
 | 422 | 有 `detail` 数组时按字段位置修正参数或请求体。`scheduling.invalid` 时检查日期范围、启用班次与班组、必填及字段类型和作用范围。 |
-| 503 | `scheduling.not_adopted` 时核对后端采用开关及目标环境。前端菜单还取决于 `VITE_SCHEDULING_ADOPTED` 与权限。 |
+| 503 | C# 的 `scheduling.not_adopted` 核采用开关，Python 核实际依赖和日志。 |
 
 旧前端书签 `/auxiliary/shift` 通过原页面守卫后，会在启用新版且具备看板权限时跳转到新版看板。维保旧书签独立保留。运行状态与维护步骤参阅[排班后端说明](../backend-python/app/scheduling/README.zh-CN.md)。
 

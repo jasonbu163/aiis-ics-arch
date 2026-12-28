@@ -1,6 +1,6 @@
 # 本机运行数据
 
-[English](README.md) · [PW 存储与恢复](../platform-world/deployment/storage.zh-CN.md)
+[English](README.md) · [PW 存储与恢复](../platform-world/deployment/docs/storage.zh-CN.md)
 
 本目录只将两份 README 纳入 Git。请让 PW 部署脚本在 `runtime/` 下创建站点私有目录。
 

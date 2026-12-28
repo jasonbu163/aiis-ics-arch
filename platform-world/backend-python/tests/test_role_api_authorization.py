@@ -16,7 +16,7 @@ def request_with_policy(policy=None):
     app = FastAPI()
     if policy is not None:
         app.state.role_api_permissions = policy
-    return Request({"type": "http", "app": app})
+    return Request({"type": "http", "app": app, "method": "GET"})
 
 
 @pytest.mark.parametrize("raw", ['not-json', '', '{}', 'null', '"monitor"', '[1]', '[null]', '[""]', '["  "]'])
@@ -41,31 +41,31 @@ def test_original_operator_subset_checked_before_filter(key):
 
 def test_shared_owners_explicit_boundaries_and_filtered_grants():
     manifests = [
-        ModuleManifest(name='disabled', enabled=False, permissions=('shared', 'off')),
-        ModuleManifest(name='enabled', permissions=('shared',)),
+        ModuleManifest(name='disabled', enabled=False, action_permissions=('shared', 'off')),
+        ModuleManifest(name='enabled', action_permissions=('shared',)),
     ]
     warnings = []
     policy = build_role_api_permissions(
-        '["shared","off","missing","*","system","control-agent","control-agent-read"]',
+        '["shared","off","user.read","control_agent.scopes.read"]',
         '["shared","off"]', manifests, warn=lambda **w: warnings.append(w),
     )
-    assert policy['supervisor'] == {'shared', 'system', 'control-agent', 'control-agent-read'}
+    assert policy['supervisor'] == {'shared', 'user.read', 'control_agent.scopes.read'}
     assert policy['operator'] == {'shared'}
-    assert {w['reason'] for w in warnings} == {'unknown_permission', 'disabled_module'}
+    assert {w['reason'] for w in warnings} == {'disabled_module'}
     assert next(w for w in warnings if w['permission'] == 'off')['modules'] == ['disabled']
-    assert len(warnings) == 4
+    assert len(warnings) == 2
     with pytest.raises(TypeError):
         policy['operator'] = frozenset({'off'})
     request = request_with_policy(policy)
     for _ in range(3):
         assert get_role_permissions('operator', request) == ['shared']
         assert get_role_permissions('unknown', request) == []
-    assert len(warnings) == 4
+    assert len(warnings) == 2
 
 
 @pytest.mark.asyncio
 async def test_permission_guard_admin_bypass_and_nonadmin_fail_closed():
-    policy = build_role_api_permissions('["system"]', '[]', [], warn=lambda **w: None)
+    policy = build_role_api_permissions('["user.read"]', '[]', [], warn=lambda **w: None)
     request = request_with_policy(policy)
     guard = require_permissions('system')
     for role in ['admin', 'supervisor']:
@@ -89,14 +89,15 @@ async def test_guard_grants_do_not_bypass_independent_business_constraints():
     from app.control_agent.services.async_authorization import ControlAgentAuthorizationService
     from common.exceptions import BusinessException
 
-    policy = build_role_api_permissions('["system","control-agent"]', '[]', [], warn=lambda **w: None)
+    policy = build_role_api_permissions('["user.read","control_agent.scopes.read"]', '[]', [], warn=lambda **w: None)
     request = request_with_policy(policy)
     admin = SimpleNamespace(role='admin')
     supervisor = SimpleNamespace(role='supervisor')
     assert await require_permissions('system')(request=request, current_user=admin) is admin
     with pytest.raises(BusinessException):
         UserService._ensure_can_manage_target(admin, admin)
-    assert await require_permissions('control-agent')(request=request, current_user=supervisor) is supervisor
+    with pytest.raises(HTTPException):
+        await require_permissions('control-agent')(request=request, current_user=supervisor)
     with pytest.raises(PermissionError, match='requires_admin'):
         ControlAgentAuthorizationService()._ensure_highest_privilege_user(supervisor)
 
@@ -125,7 +126,7 @@ def test_action_expansion_precedes_filtering_and_respects_operator_ceiling():
         resolve("[]", '["plan.read"]', [disabled])
     partial = resolve('["plan.write"]', '["plan.read"]', [disabled])
     assert not partial["operator"] and not partial["supervisor"]
-    assert "plan.read" not in build_capabilities(partial, [disabled], "actions")["admin"]
+    assert "plan.read" not in build_capabilities(partial, [disabled])["admin"]
     for single, other in (("config", "write"), ("write", "config")):
         raw = f'["scheduling.{single}","plan.write","user.write"]'
         effective = resolve(raw, raw, [scheduling, plan])
@@ -136,17 +137,16 @@ def test_action_expansion_precedes_filtering_and_respects_operator_ceiling():
         assert resolve(raw, '["scheduling.read"]', [scheduling, plan])["operator"] == {"scheduling.read"}
 
 
-def test_legacy_capabilities_never_infer_reads():
-    from app.energy.manifest import manifest as pricing
-    from app.scheduling.manifest import manifest as scheduling
-    from app.equipment_observation.manifest import manifest as observation
-    from core.role_permissions import build_capabilities
-    manifests = [pricing, scheduling, observation]
-    keys = '["energy-price-manage","scheduling.config","scheduling.write","control-agent","energy-consumption-manage"]'
-    policy = build_role_api_permissions(keys, "[]", manifests, warn=pytest.fail)
-    caps = build_capabilities(policy, manifests, "legacy")
-    assert caps["supervisor"] == ("energy.pricing.write", "scheduling.config", "scheduling.write")
-    assert caps["operator"] == ()
+@pytest.mark.parametrize("action", ["scheduling.write", "scheduling.config"])
+def test_ambiguous_scheduling_migration_requires_explicit_read(action):
+    from app.scheduling.manifest import manifest
+    raw = f'["{action}"]'
+    explicit = f'["{action}","scheduling.read"]'
+    for supervisor, operator in [(raw, "[]"), (explicit, raw)]:
+        with pytest.raises(ValueError, match="confirm scheduling.read"):
+            build_role_api_permissions(supervisor, operator, [manifest], warn=pytest.fail)
+    old = build_role_api_permissions(raw, raw, [manifest], mode="actions", warn=pytest.fail)
+    assert build_role_api_permissions(explicit, explicit, [manifest], warn=pytest.fail) == old
 
 
 @pytest.mark.asyncio

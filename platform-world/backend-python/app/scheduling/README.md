@@ -6,7 +6,7 @@ The registry mounts user operations under `/api/v1/scheduling`. Grant `schedulin
 
 ## Explicit adoption
 
-Confirm the target, backup, and migration path in the database maintenance window. The Scheduling migration adds six tables and the default `workContent` field. Confirm network reachability for the credential-free public API before setting `SCHEDULING_ADOPTED=true` and enabling the frontend. Publish a version for the intended date with an authorized user.
+Confirm the target, backup, and migration path in the database maintenance window. The Scheduling migration adds six tables and the default `workContent` field. The manifest defaults to enabled. Restrict anonymous reads and writes before upgrading. TS controls its menu independently with `VITE_SCHEDULING_ADOPTED`. Publish a version for the intended date with an authorized user.
 
 ## Legacy Scheduling retirement
 

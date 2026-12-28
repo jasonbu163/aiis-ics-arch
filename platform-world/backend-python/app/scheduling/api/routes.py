@@ -8,7 +8,6 @@ from fastapi.routing import APIRoute
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.scheduling.api.contract import AUTH_RESPONSES, SchedulingNotAdopted, public_contract, user_contract
-from app.scheduling.api.security import adopted
 from app.scheduling.models import FieldDefinition, Record, Shift, Team, Version
 from app.scheduling.schemas.records import (
     ActivateInput, CalendarDay, MatchInstant, Created, CreateRecord, DisableInput, EffectiveConfig, EnabledInput,
@@ -41,11 +40,11 @@ class IntegrationRoute(APIRoute):
 router = APIRouter()
 private = APIRouter(
     prefix="/scheduling",
-    dependencies=[Depends(adopted)], responses=AUTH_RESPONSES,
+    responses=AUTH_RESPONSES,
 )
 public = APIRouter(
     prefix="/integration/scheduling",
-    route_class=IntegrationRoute, dependencies=[Depends(adopted)],
+    route_class=IntegrationRoute,
     responses={
         503: {"model": SchedulingNotAdopted, "description": "Scheduling has not been adopted."},
     },

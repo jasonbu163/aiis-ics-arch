@@ -6,7 +6,6 @@ from alembic.script import ScriptDirectory
 import pytest
 
 from app.equipment_observation.models import EnergyReceipt, EnergySample, HistorySample, LatestSnapshot, Receipt, SlotBinding
-from app.equipment_observation.profile import REVISIONS
 
 pytestmark = pytest.mark.no_db
 
@@ -30,6 +29,6 @@ def test_single_linear_observation_migration_and_guard():
     revision = graph.get_revision("d8f2a4c6b915")
     assert revision.down_revision == "da6c32f8a701"
     assert graph.get_revision(revision.down_revision).down_revision == "c9e1a3b5d720"
-    assert graph.get_revision(REVISIONS[0]).down_revision == revision.revision
+    assert graph.get_revision("e9f3b5d7c021").down_revision == revision.revision
     with pytest.raises(RuntimeError, match="forward-only"):
         revision.module.downgrade()

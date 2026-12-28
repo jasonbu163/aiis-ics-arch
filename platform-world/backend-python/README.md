@@ -1,16 +1,14 @@
 # AIIS ICS Architecture Backend
 
-[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/install.md)
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/docs/install.md)
 
-[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/sources.md)
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/docs/sources.md)
 
-Production with external MySQL, select one pair with CRUD by default · [Win11](../deployment/windows/external.md) · [Linux](../deployment/linux-prod.md)
+Production with external MySQL, select one pair with CRUD by default · [Win11](../deployment/windows/external.md) · [Linux](../deployment/docs/linux-prod.md)
 
-**Local MySQL browsing.** When running host source with `uv run run.py` on loopback (`127.0.0.1`, `::1` or `localhost`) outside testing, set the connection once with `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_USER`, `MYSQL_PASSWORD` and `MYSQL_DATABASE`. Process monitoring, equipment status, energy consumption and acquisition browsing can omit `PW_TARGET_JSON` or leave it empty. Keep the applicable `OBSERVATION_ENABLED` and `PLC_FACTS_V2_ENABLED` flags, permissions and private `OBSERVATION_SCOPES_JSON` (observation document without target). Docker, production, packaged and test entrypoints keep their target requirements.
+**Primary database.** Start with the 18 MySQL settings in [.env.example](.env.example). Login, manual edits and automated uploads share the primary connection across source, container and packaged entrypoints. Startup creates no root engine, tables, migrations or accounts. Runtime ignores `PW_TARGET_JSON` and `PLC_FACTS_V2_PROFILE_FILE`. Explicit imports and maintenance still verify the target and revision. See [consumer credentials](app/plc_facts/README.md) and [observation scopes](app/equipment_observation/README.md).
 
-**Explicit targets.** Use `PW_TARGET_JSON={"serverUuid":"<approved UUID>","schema":"<approved database>"}` for registered uploads, energy and PLC writes and protected runtime operations. The original four fields including `alias` and `schemaRevision` remain valid. Maintenance keeps its full binding. Empty objects no longer qualify. Each module prefers its own `OBSERVATION_PROFILE_FILE` (full document) or `PLC_FACTS_V2_PROFILE_FILE` (four-field target only). Invalid active settings fail closed. Browsing grants no write capability.
-
-Energy and PLC check the connected database and any explicit UUID. Pure observation browsing checks a supplied schema against configuration without querying the instance. An unbound read cannot detect a replacement instance or a misconfigured main database. Restrict account access to the intended database. Stop the service, verify the instance, database and grants independently, then restart after changing configuration. Never reuse another site's UUID or grants. Restore the four-field binding and original scopes before reverting code.
+Misconfiguration or a replacement instance with the same schema name can redirect writes. Stop writes and independently verify the instance, schema, least privilege, timezone, layout and sources. Read before writing. To roll back, stop writes, reconcile, restore matching software, deployment scripts, permissions, configuration and bindings, then verify before reopening. Never replay or switch databases with an unknown outcome.
 
 [Windows 11 installation · Python + TS and C# + JS on one database](../deployment/windows/shared.md) · Install once and run one pair at a time. Both default to single-schema CRUD.
 
@@ -47,7 +45,7 @@ Every ordinary module opts in with app/<module>/manifest.py. enabled=False hides
 
 Both backends use the same MySQL database and tables in each environment. Keep no permanent second database. Only explicitly approved Python Alembic migrations may change the shared schema. C# uses EF Core to map existing tables without automatic creation, migration or a separate migration chain. The existing schema-maintenance actions `initialize` and `upgrade` create whole missing tables directly from SQLAlchemy metadata without calling Alembic. They cannot substitute for shared database migrations. Existing authorizations for isolated use and non-DDL maintenance remain unchanged.
 
-The old collector status, monitor history and PLC DB-block raw/latest endpoints have retired. For process history, use [equipment_observation](app/equipment_observation/README.md) with `monitor-observation-read` and the configured device scope. HMI and customer-specific rules/data remain in consuming projects. Public modules may own reusable domain Models / Schemas / Services / CRUD and business APIs; [energy](app/energy/README.md) owns prices and scheduling owns teams and shifts and maintenance owns stop, fault and maintenance records, without customer data or rules.
+The old collector status, monitor history and PLC DB-block raw/latest endpoints have retired. For process history, use [equipment_observation](app/equipment_observation/README.md) with `monitor.read` and the configured device scope. HMI and customer-specific rules/data remain in consuming projects. Public modules may own reusable domain Models / Schemas / Services / CRUD and business APIs; [energy](app/energy/README.md) owns prices and scheduling owns teams and shifts and maintenance owns stop, fault and maintenance records, without customer data or rules.
 
 ## Runtime boundaries
 
@@ -67,11 +65,17 @@ The API-only `plc_facts` owner exposes v2 and v3 sample ingestion and acquisitio
 
 ## Local checks
 
+Use `pyproject.toml` and `uv.lock` in place of `requirements.txt`. Prepare local settings and replace `start.sh` with `uv run run.py`. Startup does not run migrations. Replace `run_tests.sh` with the pytest command below. See [six script groups and write requirements](scripts/README.md).
+
+Use isolated placeholder settings. `no_db` skips shared database setup. The full suite can create a database and users, grant privileges, drop tables and recreate them. Use only a separately approved isolated MySQL instance and verify that `TEST_MYSQL_DATABASE` differs from `MYSQL_DATABASE`.
+
 ~~~bash
-uv sync
-uv run python -m compileall -q app core database projection scripts tests main.py build.py
-uv run pytest -q
+uv sync --frozen
+uv run python -m compileall -q app core database projection scripts tests main.py run.py settings.py build.py
+uv run pytest -q -m no_db
 ~~~
+
+The frozen C2 case also needs `ARCH_ACQ002_HISTORICAL_BACKEND` pointing to an isolated copy of the pre-retirement source. See [application checks](app/README.md).
 
 Static migration checks may run `uv run alembic heads`, `uv run alembic history` and offline SQL rendering with
 placeholder settings. Do not run migrations against a real database as part of a source-only check. Use a separately
@@ -87,7 +91,7 @@ disposable MySQL `8.4.6` volume; the smoke env is ignored and must be removed af
 
 For Python + TS with a ready database, check `.env` and run `uv run run.py` here. Use the [development guide](../docs/python-typescript-development.md) for new databases and account setup. Neither Alembic nor normal API startup creates login accounts. The bootstrap switches apply to explicit maintenance only.
 
-A healthy process can still reject a particular read. When a PLC view returns 503, consult [read dependencies](app/plc_facts/README.md#read-dependencies). Verify the active profile, target, clock and required layout. Unrelated changes to the global revision do not require profile edits. Back up and approve changes to affected tables before migration.
+A healthy process can still reject a particular read. When a PLC view returns 503, consult [read dependencies](app/plc_facts/README.md#read-dependencies). Verify the primary database, clock and required layout. Unrelated changes to the global revision do not require profile edits. Back up and approve changes to affected tables before migration.
 
 `uv run run.py` keeps hot reload enabled and shows readable text in the terminal. API logs still go to
 `logs/api.log` and `logs/api-error.log` as JSON Lines under the configured `LOG_DIR`. Set `LOG_LEVEL=DEBUG`
@@ -99,17 +103,17 @@ main.py is the reload-disabled application entry; run.py is the local developmen
 
 ## Single-host Docker entry
 
-[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) and [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) share this Dockerfile. Follow the [Windows guide](../deployment/windows.md) to mount `PW_ENV_FILE` read-only at `/app/.env` and write logs to `PW_LOG_DIR`. Startup does not migrate. Account bootstrap defaults to off.
+[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) and [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) share this Dockerfile. Follow the [Windows guide](../deployment/docs/windows.md) to mount `PW_ENV_FILE` read-only at `/app/.env` and write logs to `PW_LOG_DIR`. Startup does not migrate. Account bootstrap defaults to off.
 
-[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../deployment/linux-dev.md) · `mysql:3306`. Source and production use independent databases.
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../deployment/linux-dev.md) · `mysql:3306`. Source and production may share a separately managed database.
+
+Python + TS needs only the source `.env` in this directory. Docker Dev accepts ports and API grants in `deployment/.env.dev`. Manual Compose Prod uses the private `app.env` selected by `PW_ENV_FILE` for grants. Managed Windows/Linux installations with external MySQL take grants from `deployment/python-typescript/.env.prod` and generate versioned settings. See [configuration sources](../docs/backend-configuration-guide.md) and [grant migration](../deployment/docs/permissions.md).
 
 ## Role API permissions
 
-The default is `API_PERMISSION_MODE=legacy`. Both modes use the two arrays below. Login returns `data.user.capabilities` and GET `/api/v1/auth/me` returns `data.capabilities`. These actions reflect role limits on enabled modules. Page IDs, row and field rules, equipment scopes, scheduling canWrite, machine credentials and admin checks still apply independently. Reload capabilities on session refresh. Aliases retain the same authorization in either mode.
+Use only `SUPERVISOR_API_PERMISSIONS_JSON` and `OPERATOR_API_PERMISSIONS_JSON`. An omitted array or explicit `[]` grants no business actions. Login and `/auth/me` expose enabled role capabilities. Requests still enforce permissions, data scopes, business rules and administrator boundaries.
 
-### Actions mode
-
-Set `API_PERMISSION_MODE=actions` explicitly. Both arrays accept only the actions below. Ordinary manifests declare `action_permissions`. User and Control Agent remain explicitly registered. Write and config each imply read within the same domain, independently of each other. Expand both sets, check that Operator is a subset of Supervisor, then filter disabled modules. Unknown modes, mixed legacy keys, case mismatches and wildcards stop startup. Empty arrays grant no business actions.
+Both arrays accept only the actions below. Ordinary manifests declare `action_permissions`. User and Control Agent remain explicitly registered. Write and config each imply read within the same domain, independently of each other. Expand both sets, check that Operator is a subset of Supervisor, then filter disabled modules. Unknown modes, mixed legacy keys, case mismatches and wildcards stop startup. Empty arrays grant no business actions.
 
 | Legacy key | Actions key or domain |
 | --- | --- |
@@ -121,108 +125,52 @@ Set `API_PERMISSION_MODE=actions` explicitly. Both arrays accept only the action
 | equipment-observation-read, monitor-observation-read, energy-consumption-read | equipment.read, monitor.read, energy.consumption.read. There is no ordinary write action for energy-consumption-manage. |
 | control-agent-read | control_agent.scopes.read. A legacy control-agent grant alone confers no scope read. Token issuance remains admin-only. |
 
-Compare each role before migrating. Migrating energy-price-manage, scheduling.write or scheduling.config without the matching read grant adds domain reads. Avoid automatic conversion. To roll back, restore legacy and both original arrays together and restart. Neither mode requires database changes.
+Compare each role’s old effective grants with the proposed actions, including previously ignored keys. An omitted mode previously meant legacy. Explicit legacy, retired `ROLE_API_PERMISSIONS_JSON`, legacy-only keys, mixtures, malformed and unknown keys fail without conversion. Existing explicit `API_PERMISSION_MODE=actions` remains readable. List all implied reads before removing it. Without a mode, `scheduling.write` or `scheduling.config` requires explicit `scheduling.read` for that role. Stop if this would add unapproved access. Check process overrides, restart and verify. Use an explicit empty array to revoke grants.
 
-### Legacy mode
+## Anonymous routes
 
-`SUPERVISOR_API_PERMISSIONS_JSON` grants API permission keys to supervisor accounts;
-`OPERATOR_API_PERMISSIONS_JSON` grants them to operator accounts. Each is a JSON array of non-blank
-strings and defaults to `[]` (no configured grants). Keys match exactly and are case-sensitive: they are
-backend permission keys, not frontend pageIds, URLs or arbitrary module names. Duplicate keys are deduplicated;
-`*` is an unknown key, not a wildcard. Only these two roles use the arrays; unknown roles fail closed.
+Scheduling, acquisition and observation use enabled manifests by default. False or omitted `SCHEDULING_ADOPTED`, `PLC_FACTS_V2_ENABLED`, `OBSERVATION_ENABLED` and absent database bindings no longer isolate these routes. TS uses `VITE_SCHEDULING_ADOPTED` only for its menu. Before upgrading, restrict callers by method and path at the gateway or network, or disable the corresponding manifest. Stop if isolation is unavailable. Paths below use the default `/api/v1` prefix. Consumer-bound targets still require dedicated credentials and leases.
 
-~~~dotenv
-SUPERVISOR_API_PERMISSIONS_JSON='["monitor-observation-read","control-agent-read"]'
-OPERATOR_API_PERMISSIONS_JSON='["monitor-observation-read"]'
-~~~
-
-Operator's **original configured keys must be a subset of supervisor's original keys**. Both arrays must
-explicitly contain each operator grant; supervisor is never automatically granted a missing key. This is
-checked before unknown/disabled filtering, so even an unknown or disabled operator-only key prevents startup.
-Admin needs no array and bypasses `require_permissions()`; authentication, parameter validation, user-management
-actor/target rules and CA gate-token rules still apply. Empty arrays
-do not change authenticated-only APIs or admin-only guards. Granting one key never implies another key.
-
-| Key | Current API surface and boundary |
-| --- | --- |
-| `system` | Explicit user-management reads and writes; independent actor/target restrictions remain. It is not all system-module access. |
-| `system-dict` | System dictionary queries **and maintenance** share this key. |
-| `monitor-observation-read` | Process history within the configured device scope. The old `monitor` grant has retired. |
-| `control-agent-read` | CA action-scope catalog queries. |
-| `control-agent` | Gate-token issuance permission guard; does not remotely execute device actions and retains independent role restrictions. |
-| `energy-price-read` | Energy price project, current and history GET. |
-| `energy-price-manage` | Energy price writes. Project configuration also requires admin. |
-| `equipment-temperature-read` | Historical permission for retired temperature sample routes. |
-| `equipment-temperature-ingest` | Historical permission for retired temperature sample routes. |
-| `aiis_demo` | Default-disabled reference manifest; a configured grant warns and is ignored. The array does not enable it. |
-
-`schema_maintenance` has no configurable permission key: it uses an admin-only guard. CA authorization verify
-uses its gate-token contract. These independent boundaries cannot be replaced by the arrays.
-
-Ordinary modules declare `enabled` and `permissions` in `app/<module>/manifest.py`. `enabled=False` removes
-that manifest's whole route group and OpenAPI entries on restart/full process reload. All roles, including
-admin, receive the normal 404 for its absent exclusive paths. It does not drop tables/data, prevent model
-metadata imports or change Alembic. `user/auth` and `control_agent` remain explicitly mounted and have no
-ordinary-module switch. Frontend and backend switches are independent. Where several owners declare one key,
-any enabled owner makes it available; it is disabled only when all ordinary owners are off. Explicit user/CA
-boundary permissions count as available owners.
-
-Configuration is parsed, checked and filtered once per API composition, including `create_app(testing=True)`.
-Requests consume that application's effective policy; changes require restart/full process reload.
-
-| Condition | Result |
-| --- | --- |
-| Missing variable or `[]` | Valid, no grants for that role. |
-| Empty string, invalid JSON, non-array, non-string or blank member | Startup fails with variable/member position; configuration contents are not echoed. |
-| Operator key missing from supervisor | Startup fails and identifies the missing key and both variables. |
-| Unknown permission | `WARNING`, reason `unknown_permission`; key ignored, startup continues. |
-| Key owned only by disabled modules | `WARNING`, reason `disabled_module`, with owner names; key ignored, startup continues. |
-| Active retired `ROLE_API_PERMISSIONS_JSON`, even `{}` or empty | Startup fails with a migration instruction. Commented lines do not count. |
-
-Warnings identify the variable and permission, and modules where applicable. They occur at composition, not
-on every request. Ignored permissions cannot grant access. A login 401 indicates authentication failure;
-an authenticated caller missing a permission receives 403; an unregistered disabled-module path receives 404.
-
-### Configuration source and migration
-
-Settings keeps the existing source precedence: explicit Settings initialization, process environment, the
-single runtime `.env`, then file secrets/defaults. Source execution reads `platform-world/backend-python/.env`; packaged execution
-reads `.env` beside the executable. Docker uses the env mounted at `/app/.env` by its selected entry. Process
-environment overrides dotenv for new arrays. An active old key in either source is rejected even when new
-keys coexist; there is no compatibility merge or old/new priority. The three public example files use safe
-empty arrays. Real `.env`, `.env.docker.dev` and `.env.docker.prod` are not automatically migrated.
-
-Before restarting, manually migrate the configuration used by your selected entry:
-
-1. Review the old object and keep each role's members unchanged. For example:
-
-   ~~~dotenv
-   ROLE_API_PERMISSIONS_JSON='{"supervisor":["monitor-observation-read","control-agent-read"],"operator":["monitor-observation-read"]}'
-   ~~~
-
-2. Remove/comment the old assignment in dotenv and remove it from the process environment; write the two
-   arrays shown above. Confirm operator is a subset, and review permission names and module `enabled` states.
-3. Restart/reload the backend and check startup diagnostics. Invalid input or hierarchy now fails before
-   service readiness instead of silently becoming empty grants/403 at request time. Unknown/disabled keys
-   now warn and are filtered. Valid equivalent migration preserves the same role grants.
-
-`main.py` composes the app before dispatching `--maintenance schema` or `--maintenance bootstrap-users`;
-these entries therefore also fail before the maintenance action for blocking configuration errors, while
-unknown/disabled warnings allow dispatch to continue. This does not mean direct scripts or Alembic CLI use
-the same API validation. Maintenance/database operations still require their own authorization.
-
-Bootstrap remains an explicit account-maintenance action: these arrays neither create/delete accounts nor
-change passwords. Keep using the [host-source initialization tutorial](../docs/python-typescript-development.md).
+```text
+GET  /integration/scheduling/effective-config
+GET  /integration/scheduling/current-shift
+GET  /integration/scheduling/teams
+GET  /integration/scheduling/records
+GET  /integration/scheduling/records/{id}
+POST /integration/scheduling/records
+GET  /acquisition-data/options
+GET  /acquisition-data/latest
+GET  /acquisition-data/latest/browse
+GET  /acquisition-data/history
+GET  /acquisition-data/history/{id}
+POST /integration/plc-facts/samples
+GET  /integration/plc-facts/v3/capabilities
+POST /integration/plc-facts/v3/samples
+GET  /integration/observations/metric-definitions
+POST /integration/observations
+GET  /integration/observations/latest
+GET  /integration/observations/latest/by-taskno/{taskNo}
+GET  /integration/energy/consumption/metric-definitions
+POST /integration/energy/consumption/registered-samples
+POST /integration/energy/registered-samples
+GET  /integration/energy/consumption/latest
+GET  /integration/energy/latest
+GET  /integration/energy/consumption/samples
+GET  /integration/energy/samples
+GET  /integration/energy/consumption/task-usage
+GET  /integration/energy/consumption/task-usage/by-taskno/{taskNo}
+GET  /integration/energy/task-usage
+```
 
 ## Configuration reference
 
-These tables describe the historical 69-key BE003 configuration surface. Public examples omit retired v1 and Projection runner settings; current defaults are described below. Source defaults come from Settings; required fields fail configuration loading when absent. Template values show distinct public host/dev/prod values, merging equal entries; passwords/secrets are shown only as placeholder. Templates are not local effective configuration. Use True/False for booleans, single or double quotes for strings, and outer single quotes with inner double quotes for JSON arrays.
+Start with the [18 source settings](.env.example) or the [shared Dev and Prod container template](../deployment/python-typescript/app.env.example). The tables also illustrate optional settings and maintenance inputs. Defaults come from Settings. Missing required fields prevent loading. Secrets appear as placeholders. Use True/False for booleans, single or double quotes for strings, and outer single quotes with inner double quotes for JSON arrays.
 
 ### App/API
 
-| Key | Purpose/type | Source default | Public template value |
+| Key | Purpose/type | Source default | Example value |
 | --- | --- | --- | --- |
-| `APP_NAME` | Application display name. (str) | Required; no source default | `AIIS ICS Architecture` |
+| `APP_NAME` | Application display name. (str) | Required; no source default | `AIIS` / `AIIS ICS Architecture` |
 | `APP_VERSION` | Application version reported by API metadata. (str) | Required; no source default | `1.0.0` |
 | `APP_DESCRIPTION` | Application description in API metadata. (str) | `'AIIS ICS Architecture Core Backend'` | `AIIS ICS Architecture Core Backend` |
 | `API_V1_PREFIX` | Prefix for versioned API routes. (str) | Required; no source default | `/api/v1` |
@@ -232,7 +180,7 @@ These tables describe the historical 69-key BE003 configuration surface. Public 
 
 ### Runtime
 
-| Key | Purpose/type | Source default | Public template value |
+| Key | Purpose/type | Source default | Example value |
 | --- | --- | --- | --- |
 | `DEBUG` | Enable diagnostic error detail; disable for production. (bool) | Required; no source default | `True` / `False` |
 | `TESTING` | Use the separate MySQL test database. (bool) | `False` | `False` |
@@ -241,19 +189,18 @@ These tables describe the historical 69-key BE003 configuration surface. Public 
 
 ### Auth/permissions
 
-| Key | Purpose/type | Source default | Public template value |
+| Key | Purpose/type | Source default | Example value |
 | --- | --- | --- | --- |
 | `JWT_SECRET_KEY` | JWT signing secret; replace the public placeholder and keep private. (str) | Required; no source default | placeholder |
 | `JWT_ALGORITHM` | JWT signing and verification algorithm, normally HS256. (str) | Required; no source default | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access-token lifetime in minutes. (int) | Required; no source default | `120` |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh-token lifetime in days. (int) | Required; no source default | `7` |
-| `API_PERMISSION_MODE` | Permission mode, legacy or actions. | `legacy` | `legacy` |
 | `SUPERVISOR_API_PERMISSIONS_JSON` | Supervisor API permission keys as a JSON string array; default [] grants none. (str) | `'[]'` | `[]` |
 | `OPERATOR_API_PERMISSIONS_JSON` | Operator API permission keys as a JSON string array; must be a supervisor subset. (str) | `'[]'` | `[]` |
 
 ### Logging
 
-| Key | Purpose/type | Source default | Public template value |
+| Key | Purpose/type | Source default | Example value |
 | --- | --- | --- | --- |
 | `LOG_DIR` | Directory for JSON Lines log files. (str) | `'logs'` | `logs` |
 | `LOG_LEVEL` | Log threshold such as DEBUG, INFO, WARNING or ERROR. (str) | `'INFO'` | `INFO` |
@@ -300,7 +247,7 @@ Examples from existing calls. The suggested terminal fields describe what to inc
 
 ### Database routing
 
-| Key | Purpose/type | Source default | Public template value |
+| Key | Purpose/type | Source default | Example value |
 | --- | --- | --- | --- |
 | `PRIMARY_DATABASE` | Primary database selector: mysql, postgresql, sqlite or mssql. (str \| None) | `None` | `mysql` |
 | `DATABASE_TYPE` | Legacy database selector used when PRIMARY_DATABASE is empty. (str) | `'mysql'` | `mysql` |
@@ -311,18 +258,24 @@ Examples from existing calls. The suggested terminal fields describe what to inc
 
 ### Database connections
 
-Database examples below follow source, legacy Python-JS Dev and production template order. Both current Dev pairs use generated connections.
+Optional overrides follow. Choose one group and retain required base settings. Install the selected drivers first. Module support varies by database.
 
-| Key | Purpose/type | Source default | Public template value |
+- PostgreSQL (`asyncpg`, `psycopg2`) · `PRIMARY_DATABASE=postgresql`, `POSTGRES_ENABLED=true`, `POSTGRES_HOST=127.0.0.1`, `POSTGRES_PORT=5432`, `POSTGRES_DATABASE=app_db`, `POSTGRES_USER=app_user`, `POSTGRES_PASSWORD=<password>`
+- SQLite (`aiosqlite`, `sqlite3`) · `PRIMARY_DATABASE=sqlite`, `SQLITE_ENABLED=true`, `SQLITE_DATABASE_PATH=./data/app.db`
+- MSSQL (`aioodbc`, `pyodbc`, ODBC Driver 18 for SQL Server) · `PRIMARY_DATABASE=mssql`, `MSSQL_ENABLED=true`, `MSSQL_HOST=127.0.0.1`, `MSSQL_PORT=1433`, `MSSQL_DATABASE=app_db`, `MSSQL_USER=app_user`, `MSSQL_PASSWORD=<password>`
+
+The MySQL examples show the source and container templates, in that order. The launcher generates database settings for both Docker Dev pairs.
+
+| Key | Purpose/type | Source default | Example value |
 | --- | --- | --- | --- |
-| `MYSQL_HOST` | MySQL host shared by application and root maintenance connections. (str) | Required; no source default | `127.0.0.1` / `mysql` / `mysql` |
-| `MYSQL_PORT` | MySQL TCP port shared by application and root maintenance connections. (int) | Required; no source default | `3307` / `3306` / `3306` |
-| `MYSQL_USER` | MySQL application account. (str) | Required; no source default | `devuser` / `appuser` |
+| `MYSQL_HOST` | MySQL host shared by application and root maintenance connections. (str) | Required; no source default | `127.0.0.1` / `mysql` |
+| `MYSQL_PORT` | MySQL TCP port shared by application and root maintenance connections. (int) | Required; no source default | `3307` / `3306` |
+| `MYSQL_USER` | MySQL application account. (str) | Required; no source default | `app_user` / `pwapp` |
 | `MYSQL_PASSWORD` | MySQL application password; keep private. (str) | Required; no source default | placeholder |
-| `MYSQL_DATABASE` | Primary MySQL application database name. (str) | Required; no source default | `aiis_ics_architecture` |
-| `MYSQL_ROOT_USER` | MySQL account for root maintenance connections, not application requests. (str) | Required; no source default | `root` |
-| `MYSQL_ROOT_PASSWORD` | MySQL root maintenance password; keep private. (str) | Required; no source default | placeholder |
-| `POSTGRES_HOST` | PostgreSQL host, required when selected. (str \| None) | `None` | `localhost` / `postgres` |
+| `MYSQL_DATABASE` | Primary MySQL application database name. (str) | Required; no source default | `app_db` / `pwexample` |
+| `MYSQL_ROOT_USER` | Only for explicit maintenance when required. | Empty | Supply for maintenance as needed |
+| `MYSQL_ROOT_PASSWORD` | Only for explicit maintenance when required. | Empty | Supply for maintenance as needed |
+| `POSTGRES_HOST` | PostgreSQL host, required when selected. (str \| None) | `None` | `postgres` |
 | `POSTGRES_PORT` | PostgreSQL TCP port, required when selected. (int \| None) | `None` | `5432` |
 | `POSTGRES_USER` | PostgreSQL application account, required when selected. (str \| None) | `None` | `devuser` / `appuser` |
 | `POSTGRES_PASSWORD` | PostgreSQL application password; keep private. (str \| None) | `None` | placeholder |
@@ -338,7 +291,7 @@ Database examples below follow source, legacy Python-JS Dev and production templ
 
 ### Bootstrap
 
-| Key | Purpose/type | Source default | Public template value |
+| Key | Purpose/type | Source default | Example value |
 | --- | --- | --- | --- |
 | `ADMIN_BOOTSTRAP_ENABLED` | Enable this account only for the explicit bootstrap maintenance action. (bool) | `False` | `False` |
 | `ADMIN_BOOTSTRAP_USERNAME` | Username to locate or create during bootstrap. (str) | `'admin'` | `admin` |
@@ -362,8 +315,7 @@ Database examples below follow source, legacy Python-JS Dev and production templ
 
 ### Entry and side-effect notes
 
-Source execution reads this directory's `.env`; dev/prod Docker entries supply their selected env as
-`/app/.env`, and packaged execution reads beside the executable. Review process environment overrides and
+Source reads this directory's `.env`. Packaged builds read `.env` beside the executable. Python + TS Dev and Prod mount private settings at `/app/.env`. Python + JS uses this directory’s `.env` for host-source development and mounts private settings via `PW_ENV_FILE` for production Compose. Review process environment overrides and
 remove any active retired permission variable there before restarting yourself. Editing these files alone
 does not prove that a running service has loaded them. Env comments are English; this reference has a
 [Chinese counterpart](README.zh-CN.md#配置逐项说明).
@@ -391,7 +343,7 @@ It does not replace an existing non-empty role/name. Keep reset off after the in
 Grant arrays neither create accounts nor update their passwords. Maintenance is a database write requiring its
 own operational authorization; its entry first performs the permission configuration checks documented above.
 
-Process reads require `monitor-observation-read`, device reads require `equipment-observation-read`, and meter reads require `energy-consumption-read`, each with its configured device or meter scope. Review and remove a retired `monitor` grant during approved maintenance. This change adds no replacement grants automatically.
+Process reads require `monitor.read`, device reads require `equipment.read`, and meter reads require `energy.consumption.read`, each with its configured device or meter scope. Review and remove a retired `monitor` grant during approved maintenance. This change adds no replacement grants automatically.
 
 Explicit successor `6d2e8c4a1b70` follows `7cb6e40f3d19` and retires the fixed three-price sources and compatibility metadata. See the [module adoption instructions](app/energy/README.md) for the structural migration and separately approved data cleanup.
 
@@ -407,7 +359,7 @@ The [equipment module](app/equipment/README.md) adds independent async POST/GET 
 
 ### Module-local temperature scope
 
-| Key | Purpose/type | Source default | Public template value |
+| Key | Purpose/type | Source default | Example value |
 | --- | --- | --- | --- |
 | `EQUIPMENT_TEMPERATURE_PILOT_ID` | One exact business equipment key for the new sample APIs; empty/invalid denies every caller including admin. Module-local BaseSettings, restart to adopt. (str) | `''` | `''` |
 
@@ -462,7 +414,7 @@ The fixed compatibility profile covers 13 old tables / 41 calendar columns. Awar
 
 ## PLC facts v2 and retirement
 
-[plc_facts](app/plc_facts/README.md) defaults to disabled. Ordinary sample POST and five GETs need no Bearer after adoption. Register the stream first. A consumer-bound target also requires a service Bearer, both lease headers, X-Consumer-Id and X-Delivery-Id. The historical v1 provider contract remains published for its fixed old source only.
+[plc_facts](app/plc_facts/README.md) defaults to enabled. Ordinary sample POST and five GETs need no Bearer after adoption. Register the stream first. A consumer-bound target also requires a service Bearer, both lease headers, X-Consumer-Id and X-Delivery-Id. The historical v1 provider contract remains published for its fixed old source only.
 
 `3d5f7a9c1e23` follows `2c4e6a8b0d12` and is forward-only. Its online MySQL migration requires the explicitly checked `ACQ_RETIREMENT_EXPECTED_SERVER_UUID` and `ACQ_RETIREMENT_EXPECTED_SCHEMA` environment values, the complete expected table set, nine empty InnoDB tables, and no visible dependencies. It takes a bounded write lock on those tables before rechecking and dropping them. External preflight must establish complete dependency visibility, exclusive maintenance and a restoration record; the migration cannot prove those external facts. A partial or uncertain DDL state requires the recovery procedure in the [approved task](../../plans/ARCH-ACQ-002-legacy-projection-retirement/spec.md); a revision-registration-only retry requires confirmed evidence and an unchanged protected-data audit. Source changes alone do not establish database migration or adoption.
 
@@ -480,7 +432,7 @@ Equipment and process observations share the `observation_metric_*` configuratio
 
 The [Plan and Performance v2 candidate](../../contracts/published/http-api/generic-task-workflow-v2/README.md) uses current field definitions, partial writes and ordinary paginated plan reads. A valid automatic performance report synchronizes the same-number plan in one transaction when present. Plan, Performance and Task own the HTTP routes and configuration. R1 dispatch and action data remain available for historical reconciliation and the [v1 contract](../../contracts/published/http-api/generic-task-workflow-v1/README.md) remains available for existing clients.
 
-The forward-only candidate `ae20b4d6f831` follows `9d1f3a5c7e20`. It requires the exact target and reviewed timezone/dependency/history evidence. It creates field-configuration usage evidence and updates task constraints. MySQL DDL may commit in stages. Follow the [task cutover proposal](../../plans/ARCH-TASK-001-generic-plan-performance/tasks.md) before any data or service operation. PLC Facts, equipment observation and business-time adoption still require matching target profiles and valid evidence.
+The forward-only candidate `ae20b4d6f831` follows `9d1f3a5c7e20`. It requires the exact target and reviewed timezone/dependency/history evidence. It creates field-configuration usage evidence and updates task constraints. MySQL DDL may commit in stages. Follow the [task cutover proposal](../../plans/ARCH-TASK-001-generic-plan-performance/tasks.md) before any data or service operation. Business-time adoption still require matching target profiles and valid evidence.
 
 Generic task integration uses the project's trusted network boundary. The r1 task integration profile and dispatch/producer admission are historical. Login roles still apply to frontend APIs, and configuration changes require admin.
 
@@ -492,4 +444,4 @@ The former coil-inspection and defect endpoints are retired in the source. Exist
 
 ## Scheduling
 
-The standalone [Scheduling module](app/scheduling/README.md) requires explicit adoption and retains a legacy migration and compatibility path.
+The standalone [Scheduling module](app/scheduling/README.md) is enabled by its manifest and retains a legacy migration and compatibility path.

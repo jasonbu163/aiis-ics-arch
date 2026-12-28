@@ -107,10 +107,9 @@ async function execute() {
     }
     record('prepare')
     mkdirSync(join(site,'logs'))
-    const template=read(join(import.meta.dirname,'../../backend-python/.env.docker.prod.example'))
+    const template=read(join(import.meta.dirname,'../python-typescript/app.env.example'))
     save(join(site,cs?'maintenance.env':'base.env'),template.replace(/^MYSQL_DATABASE=.*$/m,'MYSQL_DATABASE='+id)
-      .replace(/^MYSQL_PASSWORD=.*$/m,'MYSQL_PASSWORD='+hex(24)).replace(/^JWT_SECRET_KEY=.*$/m,'JWT_SECRET_KEY='+hex(32))
-      .replace(/^API_PERMISSION_MODE=.*$/m,'API_PERMISSION_MODE=actions'))
+      .replace(/^MYSQL_PASSWORD=.*$/m,'MYSQL_PASSWORD='+hex(24)).replace(/^JWT_SECRET_KEY=.*$/m,'JWT_SECRET_KEY='+hex(32)))
     const c=build(s,site,input.commit,record,images)
     if (shared) {
       save(join(site,'base.env'),read(join(site,'maintenance.env')).replace(/^MYSQL_USER=.*$/m,'MYSQL_USER=pwpython')

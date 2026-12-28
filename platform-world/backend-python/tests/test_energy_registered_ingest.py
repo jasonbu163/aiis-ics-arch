@@ -57,7 +57,7 @@ def install_auth(app):
             raise HTTPException(401, "login required")
         return SimpleNamespace(role=header.split()[1].split("-")[0], is_active=True)
     app.dependency_overrides[get_current_user] = jwt_fixture
-    app.state.role_api_permissions = {"operator": {"energy-consumption-read"}}
+    app.state.role_api_permissions = {"operator": {"energy.consumption.read"}}
 
 
 def client_for(app):
@@ -194,10 +194,6 @@ def test_canonical_keys_offsets_and_exact_decimal():
 async def test_energy_task_path_reuses_registered_samples(app_and_db, monkeypatch):
     from app.equipment_observation.services import async_energy_task_usage
 
-    async def fixture_target(_db, _target):
-        pass
-
-    monkeypatch.setattr(async_energy_task_usage, "verify_energy_target", fixture_target)
     app, session, _, _ = app_and_db
     install_auth(app)
     metrics(session)

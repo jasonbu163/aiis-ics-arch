@@ -190,7 +190,7 @@ def verify(args, sql, folder, database, name, network, mysql, data, runner, evid
                 "WHERE event_schema=DATABASE())") == "0", "not an empty database")
     secret = secrets.token_hex(24)
     expected = "00000000-0000-0000-0000-000000000000" if args.scenario == "wrong" else uuid
-    source = (DEPLOY.parent / "backend-python/.env.docker.prod.example").read_text()
+    source = Path(__file__).with_name("app.env.example").read_text()
     env = {k: v.strip('"').strip("'") for k, v in (line.split("=", 1) for line in source.splitlines()
                                                    if line and not line.startswith("#") and "=" in line)}
     env.update(MYSQL_HOST="mysql", MYSQL_PASSWORD=secret, MYSQL_USER="migrator", MYSQL_DATABASE=database,
@@ -304,7 +304,7 @@ raise SystemExit(1)
                         "python", "main.py", "--maintenance", "bootstrap-users")
         require("status=created username=admin" in result, "admin bootstrap")
         (folder / "initial-admin.txt").write_text(env["ADMIN_BOOTSTRAP_PASSWORD"])
-        env.update(ADMIN_BOOTSTRAP_ENABLED="False", ADMIN_BOOTSTRAP_PASSWORD="", API_PERMISSION_MODE="actions")
+        env.update(ADMIN_BOOTSTRAP_ENABLED="False", ADMIN_BOOTSTRAP_PASSWORD="")
         app.write_text("".join(f"{key}={value}\n" for key, value in env.items()
                                if not key.startswith(("PW_", "ENERGY_CURVE_MULTI_METER_EVIDENCE_FILE"))))
         if args.layout == "dev":

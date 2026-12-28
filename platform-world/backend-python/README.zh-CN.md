@@ -1,16 +1,14 @@
 # AIIS ICS Architecture 后端
 
-[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/install.zh-CN.md)
+[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/docs/install.zh-CN.md)
 
-[Mac、Win11、Linux 国内源与官方源切换](../deployment/sources.zh-CN.md)
+[Mac、Win11、Linux 国内源与官方源切换](../deployment/docs/sources.zh-CN.md)
 
-生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../deployment/windows/external.zh-CN.md) · [Linux](../deployment/linux-prod.zh-CN.md)
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../deployment/windows/external.zh-CN.md) · [Linux](../deployment/docs/linux-prod.zh-CN.md)
 
-**本机 MySQL 浏览。** 宿主机源码通过 `uv run run.py` 启动、监听回环地址（`127.0.0.1`、`::1` 或 `localhost`）且未启用测试模式时，只需用 `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_DATABASE` 配置一次连接。过程监控、设备状态、能耗消费和采集浏览可不设 `PW_TARGET_JSON` 或留空。仍按需配置 `OBSERVATION_ENABLED`、`PLC_FACTS_V2_ENABLED`、权限与私有 `OBSERVATION_SCOPES_JSON`（观测文档去掉 target）。Docker、生产、制品与测试入口保留原目标要求。
+**业务主库。** 按 [.env.example](.env.example) 的 18 项配置 MySQL。源码、容器和打包入口的登录、人工操作和自动上报共用主连接。日常启动不创建 root 引擎，不建表、迁移或补账号。运行时忽略 `PW_TARGET_JSON` 和 `PLC_FACTS_V2_PROFILE_FILE`，显式导入和维护仍核目标与版本。专用消费授权见[采集说明](app/plc_facts/README.zh-CN.md)。观测范围按[档案规则](app/equipment_observation/README.zh-CN.md)处理。
 
-**显式绑定。** 登记上报、能耗与 PLC 写入等受保护运行路径使用 `PW_TARGET_JSON={"serverUuid":"<核准的实例 UUID>","schema":"<核准的业务库名>"}`，兼容含 `alias`、`schemaRevision` 的原四字段。维护仍要求完整绑定。空对象不能作为身份。各模块分别优先使用 `OBSERVATION_PROFILE_FILE`（完整文档）或 `PLC_FACTS_V2_PROFILE_FILE`（仅含四字段 target），生效配置非法时拒绝，不降级。浏览不会开放写入。
-
-能耗与 PLC 核对实连库名及显式 UUID。纯观测浏览只对照配置核对显式库名，不查询实例身份。无绑定时无法识别同名换实例或主库误配，建议账号仅授权预期库。切库前停服，独立核准实例、库名及权限，改后重启。不要沿用其他站点的 UUID 或授权。回退代码前恢复四字段绑定及原有范围。
+错配或同名换实例可能导致写错库。切换前停写，独立核实实例、库名、最小权限、时区、结构与来源，先读后写。回退前停写对账，恢复配套应用、部署脚本、授权、配置与旧绑定，复核后开放。结果未知时禁止补写或直接切库。
 
 [Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
 
@@ -47,7 +45,7 @@ app/
 
 同一环境两端共用一个 MySQL 业务库和同一组表，不设常驻第二库。共享库结构变更只走显式获批的 Python Alembic 迁移链。C# EF Core 仅映射既有结构，不自动建表、迁移或另建迁移链。现有 schema-maintenance 的 `initialize` 和 `upgrade` 直接按 SQLAlchemy metadata 补建缺失整表，不调用 Alembic，不得替代共享库迁移。已授权的隔离场景和非 DDL 维护范围不变。
 
-旧采集器状态、monitor 历史及 PLC DB-block raw/latest 接口均已退役。过程历史改由 [equipment_observation](app/equipment_observation/README.zh-CN.md) 提供，需 `monitor-observation-read` 和对应设备范围。客户专属HMI、规则与真实数据仍归消费项目。公共模块允许包含可复用领域 Model / Schema / Service / CRUD 与业务 API；[energy](app/energy/README.zh-CN.md) 唯一归属能源价，scheduling 归属班组和班次，maintenance归属停机、故障与保养记录，不包含客户数据或独有规则。
+旧采集器状态、monitor 历史及 PLC DB-block raw/latest 接口均已退役。过程历史改由 [equipment_observation](app/equipment_observation/README.zh-CN.md) 提供，需 `monitor.read` 和对应设备范围。客户专属HMI、规则与真实数据仍归消费项目。公共模块允许包含可复用领域 Model / Schema / Service / CRUD 与业务 API；[energy](app/energy/README.zh-CN.md) 唯一归属能源价，scheduling 归属班组和班次，maintenance归属停机、故障与保养记录，不包含客户数据或独有规则。
 
 ## 运行边界
 
@@ -68,11 +66,17 @@ API-only `plc_facts` owner 提供 v2 和 v3 样本写入与采集查询。源码
 
 ## 本地检查
 
+从旧入口切换时，用 `pyproject.toml` 和 `uv.lock` 替代 `requirements.txt`，用 `uv run run.py` 替代 `start.sh`。先准备本地配置，启动不会自动迁移。下方测试命令替代 `run_tests.sh`。其他操作见[六组脚本及写入条件](scripts/README.zh-CN.md)。
+
+使用隔离的占位配置。`no_db` 跳过公共数据库准备步骤。全量测试可能建库、创建用户、授权、删除并重建测试库中的表，仅限另行获批的隔离 MySQL 实例。确认 `TEST_MYSQL_DATABASE` 与 `MYSQL_DATABASE` 不同。
+
 ~~~bash
-uv sync
-uv run python -m compileall -q app core database projection scripts tests main.py build.py
-uv run pytest -q
+uv sync --frozen
+uv run python -m compileall -q app core database projection scripts tests main.py run.py settings.py build.py
+uv run pytest -q -m no_db
 ~~~
+
+其中冻结的 C2 用例还需要通过 `ARCH_ACQ002_HISTORICAL_BACKEND` 指定清退前的独立源码，见[应用检查说明](app/README.zh-CN.md)。
 
 静态迁移检查可以在占位环境下运行 `uv run alembic heads`、`uv run alembic history` 和 offline SQL render。
 源码检查不应连接真实数据库或执行在线迁移；Schema 工作必须使用单独获批的非生产数据库任务。
@@ -98,17 +102,17 @@ main.py 是禁用 reload 的应用入口；run.py 是本地开发入口；build.
 
 ## 单机 Docker 入口
 
-[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) 与 [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) 复用本目录 Dockerfile。按[Windows 首装手册](../deployment/windows.zh-CN.md)准备 `PW_ENV_FILE` 并只读挂到 `/app/.env`，日志写入 `PW_LOG_DIR`。应用启动不执行迁移，账号初始化默认关闭。
+[Python + TS](../deployment/python-typescript/docker-compose.prod.yml) 与 [Python + JS](../deployment/python-javascript/docker-compose.prod.yml) 复用本目录 Dockerfile。按[Windows 首装手册](../deployment/docs/windows.zh-CN.md)准备 `PW_ENV_FILE` 并只读挂到 `/app/.env`，日志写入 `PW_LOG_DIR`。应用启动不执行迁移，账号初始化默认关闭。
 
-[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../deployment/linux-dev.zh-CN.md) · `mysql:3306`。宿主机源码和生产部署使用独立数据库。
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../deployment/linux-dev.zh-CN.md) · `mysql:3306`。源码和生产可共用另行管理的数据库。
+
+Python + TS 在本目录只需维护源码 `.env`。Docker Dev 可在 `deployment/.env.dev` 覆盖端口和角色授权。手工 Compose Prod 在 `PW_ENV_FILE` 指向的私有 `app.env` 中设置授权，Win/Linux 外置托管 Prod 从 `deployment/python-typescript/.env.prod` 接收授权并生成版本配置。详见[配置归属表](../docs/backend-configuration-guide.zh-CN.md)和[旧授权迁移](../deployment/docs/permissions.zh-CN.md)。
 
 ## 角色 API 权限
 
-缺省 `API_PERMISSION_MODE=legacy`。两个模式都使用下述两个数组。登录返回 `data.user.capabilities`，GET `/api/v1/auth/me` 返回 `data.capabilities`。数组只反映已启用模块内的角色操作上限，页面 pageId、行与字段限制、设备范围、排班 canWrite、机器凭据和管理员检查继续独立执行。登录态刷新后重新读取。两个模式均保留原有接口别名的鉴权。
+只用 `SUPERVISOR_API_PERMISSIONS_JSON` 和 `OPERATOR_API_PERMISSIONS_JSON` 两组动作数组，缺省或显式 `[]` 均不授业务动作。登录与 `/auth/me` 返回已启用模块的角色能力，逐请求还要核权限、数据范围和业务前提。管理员边界不变。
 
-### actions 模式
-
-显式设置 `API_PERMISSION_MODE=actions` 后，两个权限数组只接受下表动作。普通模块在 manifest 的 `action_permissions` 声明新版键，用户和控制代理仍显式注册。仅限同域 write 或 config 含 read，write 和 config 不互含。先展开，再校验 Operator 是 Supervisor 的子集，然后过滤禁用模块。未知模式、混入旧键、大小写不符或通配符均阻止启动。空数组不授予业务动作。
+普通模块在 manifest 的 `action_permissions` 声明新版键，用户和控制代理仍显式注册。仅限同域 write 或 config 含 read，write 和 config 不互含。先展开，再校验 Operator 是 Supervisor 的子集，然后过滤禁用模块。未知模式、混入旧键、大小写不符或通配符均阻止启动。空数组不授予业务动作。
 
 | legacy 键 | actions 键或域 |
 | --- | --- |
@@ -120,103 +124,52 @@ main.py 是禁用 reload 的应用入口；run.py 是本地开发入口；build.
 | equipment-observation-read、monitor-observation-read、energy-consumption-read | equipment.read、monitor.read、energy.consumption.read。energy-consumption-manage 无对应普通写入。 |
 | control-agent-read | control_agent.scopes.read。control-agent 单独配置不自动获得目录读取，签发仍限 Admin。 |
 
-迁移前逐角色比较。仅有 energy-price-manage、scheduling.write 或 scheduling.config 时，改用对应动作会新增同域读取。不要自动转换。回退时同时恢复 legacy 和原两数组，再重启。两模式都不修改数据库。
+升级前逐角色比对旧有效权限和拟用动作，包括原先被忽略的键。旧版未填模式按 legacy 核对。拒绝显式 legacy、退役 `ROLE_API_PERMISSIONS_JSON`、旧专用键、混用、非法或未知键，不自动转换。旧显式 `API_PERMISSION_MODE=actions` 可读，去行前补全各角色已有隐含读权。省略模式且有 `scheduling.write` 或 `scheduling.config` 时，必须显式列出 `scheduling.read`。若旧权限没有读权，先获批准再调整，否则停止升级。核对进程环境覆盖并重启验证，撤权用明确的空数组。
 
-### legacy 模式
+## 免凭据路径
 
-`SUPERVISOR_API_PERMISSIONS_JSON` 为 supervisor 账号授予 API permission；
-`OPERATOR_API_PERMISSIONS_JSON` 为 operator 账号授予 API permission。两者均为非空白字符串的
-JSON 数组，缺省 `[]`（不授予配置型权限）。key 精确、区分大小写匹配，是后端 permission，
-不是前端 pageId、URL 或任意模块名。重复项按集合去重；`*` 是未知 key，不是通配符。
-只有这两个角色使用数组；未知角色拒绝授权。
+排班、采集和观测由默认启用的 manifest 装配。旧 `SCHEDULING_ADOPTED`、`PLC_FACTS_V2_ENABLED`、`OBSERVATION_ENABLED` 的 false、缺省或缺绑定均不再隔离这些路径。TS 的 `VITE_SCHEDULING_ADOPTED` 仅控制菜单。升级前按方法和路径在网关或网络限制来源，或禁用对应 manifest。无法隔离不得换版。以下相对默认前缀 `/api/v1`，消费者绑定的目标仍要求专用凭据和租约。
 
-~~~dotenv
-SUPERVISOR_API_PERMISSIONS_JSON='["monitor-observation-read","control-agent-read"]'
-OPERATOR_API_PERMISSIONS_JSON='["monitor-observation-read"]'
-~~~
-
-operator 的**原始配置集合必须是 supervisor 原始配置集合的子集**。operator 获得的每个 key
-必须在两数组中显式填写，不自动给 supervisor 补权限。先做此校验再过滤 unknown/disabled，
-所以 operator 独有的未知或已关闭 key 也会阻止启动。
-admin 无需数组，直接通过 `require_permissions()`；认证、参数校验、用户管理 actor/目标用户
-约束及 CA gate-token 规则仍然执行。空数组不改变仅登录接口或
-admin-only guard；授予一个 key 不会自动授予另一个 key。
-
-| key | 当前接口表面与边界 |
-| --- | --- |
-| `system` | 显式用户管理查询与写入；actor/目标用户限制仍独立执行，不等于整个 system 模块权限。 |
-| `system-dict` | 系统字典查询**和维护**共用该 key。 |
-| `monitor-observation-read` | 读取配置设备范围内的过程历史，原 `monitor` 权限已退役。 |
-| `control-agent-read` | CA action-scope 目录查询。 |
-| `control-agent` | gate-token 签发 permission guard；不会远程执行设备动作，仍有独立角色限制。 |
-| `energy-price-read` | 单价项目、现价和历史 GET。 |
-| `energy-price-manage` | 能源单价写入，配置项目另需管理员。 |
-| `equipment-temperature-read` | 历史权限，原温度样本接口已退役。 |
-| `equipment-temperature-ingest` | 历史权限，原温度样本接口已退役。 |
-| `aiis_demo` | 默认关闭示例 manifest；配置后告警并忽略，数组不会启用该模块。 |
-
-`schema_maintenance` 没有配置型 permission，使用 admin-only guard；CA authorization verify
-使用其 gate-token 合同。两个数组不能代替这些独立边界。
-
-普通模块在 `app/<module>/manifest.py` 声明 `enabled` 和 `permissions`。`enabled=False`
-在重启/整个进程 reload 后移除该 manifest 的整组路由和 OpenAPI 项。所有角色（包括 admin）
-请求其不存在的专属路径均得到正常 404。关闭不删表/数据、不阻止 model metadata 导入、不改变
-Alembic。`user/auth` 和 `control_agent` 保持显式挂载，没有普通模块开关；前后端开关独立。
-多个 owner 声明同一个 key 时，任一 owner 启用就可用；仅当所有普通 owner 都关闭时才视为
-禁用。显式 user/CA 边界的 permission 视为可用 owner。
-
-每次 API 组合只解析、校验和过滤一次，包括 `create_app(testing=True)`。请求消费本应用的
-有效策略；修改配置需要重启/整个进程 reload。
-
-| 情况 | 结果 |
-| --- | --- |
-| 变量缺失或 `[]` | 合法，该角色不获得配置型权限。 |
-| 空字符串、坏 JSON、非数组、非字符串或空白成员 | 启动失败，指出变量/成员位置，不回显配置全文。 |
-| operator key 不在 supervisor 中 | 启动失败，指出缺失 key 和两个变量。 |
-| 未知 permission | `WARNING`，原因 `unknown_permission`；忽略该 key，允许启动。 |
-| key 仅由关闭模块声明 | `WARNING`，原因 `disabled_module`，包含 owner 名称；忽略该 key，允许启动。 |
-| 活动退役变量 `ROLE_API_PERMISSIONS_JSON`，即使 `{}` 或空值 | 启动失败，提示迁移；注释行不算活动配置。 |
-
-告警包含变量名、permission 及适用模块名，只在组合期记录，不在每次请求重复。被忽略权限
-不能授权。登录 401 表示认证失败；已认证但缺少权限返回 403；模块关闭后未注册路径返回 404。
-
-### 配置来源与迁移
-
-Settings 保持原来源优先级：显式 Settings 初始化、进程环境、唯一运行 `.env`、file secrets/默认值。
-源码读取 `platform-world/backend-python/.env`；打包读取可执行文件同目录 `.env`；Docker 使用所选入口挂载到
-`/app/.env` 的配置。新数组的进程环境覆盖 dotenv。任一来源存在活动旧 key 都拒绝，即使新
-key 同时存在；不兼容合并、不选择新旧优先级。三份公开示例使用安全空数组。真实 `.env`、
-`.env.docker.dev`、`.env.docker.prod` 不会自动迁移。
-
-重启前，人工迁移所选运行入口实际使用的配置：
-
-1. 审核旧对象，保持各角色成员不变。例如：
-
-   ~~~dotenv
-   ROLE_API_PERMISSIONS_JSON='{"supervisor":["monitor-observation-read","control-agent-read"],"operator":["monitor-observation-read"]}'
-   ~~~
-
-2. 删除/注释 dotenv 的旧赋值，并从进程环境移除旧变量；写入上方两个数组。确认 operator 是
-   子集，审核 permission 名称和模块 `enabled` 状态。
-3. 重启/reload 后查看诊断。非法输入或等级错误由过去请求时空授权/403 变为服务就绪前失败；
-   unknown/disabled 改为告警并过滤。合法等值迁移保持原角色授权不变。
-
-`main.py` 在分发 `--maintenance schema` 或 `--maintenance bootstrap-users` 前先组合 app，
-所以阻断错误也会发生在维护动作之前，unknown/disabled 告警则允许继续分发。这不表示所有
-直接脚本或 Alembic CLI 都执行相同 API 校验；维护/数据库动作仍需要独立授权。
-
-Bootstrap 继续是显式账号维护动作：数组不会创建/删除账号或修改密码。继续按
-[宿主机源码初始化教程](../docs/python-typescript-development.zh-CN.md)操作。
+```text
+GET  /integration/scheduling/effective-config
+GET  /integration/scheduling/current-shift
+GET  /integration/scheduling/teams
+GET  /integration/scheduling/records
+GET  /integration/scheduling/records/{id}
+POST /integration/scheduling/records
+GET  /acquisition-data/options
+GET  /acquisition-data/latest
+GET  /acquisition-data/latest/browse
+GET  /acquisition-data/history
+GET  /acquisition-data/history/{id}
+POST /integration/plc-facts/samples
+GET  /integration/plc-facts/v3/capabilities
+POST /integration/plc-facts/v3/samples
+GET  /integration/observations/metric-definitions
+POST /integration/observations
+GET  /integration/observations/latest
+GET  /integration/observations/latest/by-taskno/{taskNo}
+GET  /integration/energy/consumption/metric-definitions
+POST /integration/energy/consumption/registered-samples
+POST /integration/energy/registered-samples
+GET  /integration/energy/consumption/latest
+GET  /integration/energy/latest
+GET  /integration/energy/consumption/samples
+GET  /integration/energy/samples
+GET  /integration/energy/consumption/task-usage
+GET  /integration/energy/consumption/task-usage/by-taskno/{taskNo}
+GET  /integration/energy/task-usage
+```
 
 ## 配置逐项说明
 
-以下表格描述历史BE003的69项配置面。当前公开 example 已移除旧 Projection runner 与 v1 事实配置；其余配置见下文。源码缺省来自 Settings；“必填”表示缺失会在配置加载时失败。模板列列出 host/dev/prod 的公开值差异（相同值合并），口令/秘密只标为 placeholder；公开模板不是本机实际配置。bool 使用 True/False，字符串可单/双引号包裹；JSON 数组用外层单引号、内部双引号。
+源码采用 [18 项示例](.env.example)，Dev 和 Prod 共用[容器模板](../deployment/python-typescript/app.env.example)。下表也列出可选项和维护示例，按需填写。源码缺省来自 Settings，必填项缺失时加载失败。密码和密钥用 placeholder 表示。布尔值使用 True/False，字符串可用单引号或双引号，JSON 数组用外层单引号、内部双引号。
 
 ### 应用/API
 
-| key | 用途/类型 | 源码缺省 | 公开模板值 |
+| key | 用途/类型 | 源码缺省 | 示例值 |
 | --- | --- | --- | --- |
-| `APP_NAME` | 应用显示名称。 (str) | 必填，无源码缺省 | `AIIS ICS Architecture` |
+| `APP_NAME` | 应用显示名称。 (str) | 必填，无源码缺省 | `AIIS` / `AIIS ICS Architecture` |
 | `APP_VERSION` | API 元信息报告的应用版本。 (str) | 必填，无源码缺省 | `1.0.0` |
 | `APP_DESCRIPTION` | API 元信息中的应用描述。 (str) | `'AIIS ICS Architecture Core Backend'` | `AIIS ICS Architecture Core Backend` |
 | `API_V1_PREFIX` | 版本化 API 路由前缀。 (str) | 必填，无源码缺省 | `/api/v1` |
@@ -226,7 +179,7 @@ Bootstrap 继续是显式账号维护动作：数组不会创建/删除账号或
 
 ### 运行
 
-| key | 用途/类型 | 源码缺省 | 公开模板值 |
+| key | 用途/类型 | 源码缺省 | 示例值 |
 | --- | --- | --- | --- |
 | `DEBUG` | 启用诊断错误详情；生产应关闭。 (bool) | 必填，无源码缺省 | `True` / `False` |
 | `TESTING` | 使用独立 MySQL 测试数据库。 (bool) | `False` | `False` |
@@ -235,19 +188,18 @@ Bootstrap 继续是显式账号维护动作：数组不会创建/删除账号或
 
 ### 认证/权限
 
-| key | 用途/类型 | 源码缺省 | 公开模板值 |
+| key | 用途/类型 | 源码缺省 | 示例值 |
 | --- | --- | --- | --- |
 | `JWT_SECRET_KEY` | JWT 签名秘密；替换公开占位符并保密。 (str) | 必填，无源码缺省 | placeholder |
 | `JWT_ALGORITHM` | JWT 签发与验证算法，通常 HS256。 (str) | 必填，无源码缺省 | `HS256` |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token 有效期，分钟。 (int) | 必填，无源码缺省 | `120` |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh token 有效期，天。 (int) | 必填，无源码缺省 | `7` |
-| `API_PERMISSION_MODE` | 权限模式 legacy 或 actions。 | `legacy` | `legacy` |
 | `SUPERVISOR_API_PERMISSIONS_JSON` | Supervisor API permission 字符串数组；缺省 [] 不授权。 (str) | `'[]'` | `[]` |
 | `OPERATOR_API_PERMISSIONS_JSON` | Operator API permission 字符串数组；必须是 supervisor 子集。 (str) | `'[]'` | `[]` |
 
 ### 日志
 
-| key | 用途/类型 | 源码缺省 | 公开模板值 |
+| key | 用途/类型 | 源码缺省 | 示例值 |
 | --- | --- | --- | --- |
 | `LOG_DIR` | JSON Lines 日志文件目录。 (str) | `'logs'` | `logs` |
 | `LOG_LEVEL` | 日志阈值，例如 DEBUG、INFO、WARNING、ERROR。 (str) | `'INFO'` | `INFO` |
@@ -293,7 +245,7 @@ logger.bind(event="task.saved", task_no=task_no, result="success").info(
 
 ### 数据库路由
 
-| key | 用途/类型 | 源码缺省 | 公开模板值 |
+| key | 用途/类型 | 源码缺省 | 示例值 |
 | --- | --- | --- | --- |
 | `PRIMARY_DATABASE` | 主数据库选择：mysql、postgresql、sqlite 或 mssql。 (str \| None) | `None` | `mysql` |
 | `DATABASE_TYPE` | PRIMARY_DATABASE 为空时使用的兼容数据库选择。 (str) | `'mysql'` | `mysql` |
@@ -304,18 +256,24 @@ logger.bind(event="task.saved", task_no=task_no, result="success").info(
 
 ### 数据库连接
 
-下表数据库示例按源码、旧 Python-JS Dev 和生产模板的顺序列出。两套新 Dev 的数据库连接由部署脚本生成。
+下列为按需覆盖示例，每次选一组。保留基础配置中的必填字段。先具备所列驱动，不保证各业务模块跨库可用。
 
-| key | 用途/类型 | 源码缺省 | 公开模板值 |
+- PostgreSQL (`asyncpg`, `psycopg2`) · `PRIMARY_DATABASE=postgresql`, `POSTGRES_ENABLED=true`, `POSTGRES_HOST=127.0.0.1`, `POSTGRES_PORT=5432`, `POSTGRES_DATABASE=app_db`, `POSTGRES_USER=app_user`, `POSTGRES_PASSWORD=<password>`
+- SQLite (`aiosqlite`, `sqlite3`) · `PRIMARY_DATABASE=sqlite`, `SQLITE_ENABLED=true`, `SQLITE_DATABASE_PATH=./data/app.db`
+- MSSQL (`aioodbc`, `pyodbc`, ODBC Driver 18 for SQL Server) · `PRIMARY_DATABASE=mssql`, `MSSQL_ENABLED=true`, `MSSQL_HOST=127.0.0.1`, `MSSQL_PORT=1433`, `MSSQL_DATABASE=app_db`, `MSSQL_USER=app_user`, `MSSQL_PASSWORD=<password>`
+
+下表 MySQL 示例依次对应源码和容器模板。两套 Docker Dev 的数据库连接均由启动器生成。
+
+| key | 用途/类型 | 源码缺省 | 示例值 |
 | --- | --- | --- | --- |
-| `MYSQL_HOST` | 应用和 root 维护连接共用的 MySQL 主机。 (str) | 必填，无源码缺省 | `127.0.0.1` / `mysql` / `mysql` |
-| `MYSQL_PORT` | 应用和 root 维护连接共用的 MySQL TCP 端口。 (int) | 必填，无源码缺省 | `3307` / `3306` / `3306` |
-| `MYSQL_USER` | MySQL 应用账号。 (str) | 必填，无源码缺省 | `devuser` / `appuser` |
+| `MYSQL_HOST` | 应用和 root 维护连接共用的 MySQL 主机。 (str) | 必填，无源码缺省 | `127.0.0.1` / `mysql` |
+| `MYSQL_PORT` | 应用和 root 维护连接共用的 MySQL TCP 端口。 (int) | 必填，无源码缺省 | `3307` / `3306` |
+| `MYSQL_USER` | MySQL 应用账号。 (str) | 必填，无源码缺省 | `app_user` / `pwapp` |
 | `MYSQL_PASSWORD` | MySQL 应用口令；保密。 (str) | 必填，无源码缺省 | placeholder |
-| `MYSQL_DATABASE` | MySQL 主应用数据库名。 (str) | 必填，无源码缺省 | `aiis_ics_architecture` |
-| `MYSQL_ROOT_USER` | MySQL root 维护连接账号，不用于应用请求。 (str) | 必填，无源码缺省 | `root` |
-| `MYSQL_ROOT_PASSWORD` | MySQL root 维护口令；保密。 (str) | 必填，无源码缺省 | placeholder |
-| `POSTGRES_HOST` | PostgreSQL 主机，选用时必填。 (str \| None) | `None` | `localhost` / `postgres` |
+| `MYSQL_DATABASE` | MySQL 主应用数据库名。 (str) | 必填，无源码缺省 | `app_db` / `pwexample` |
+| `MYSQL_ROOT_USER` | 仅显式维护按需提供，应用免填。 | 空 | 按维护任务提供 |
+| `MYSQL_ROOT_PASSWORD` | 仅显式维护按需提供，应用免填。 | 空 | 按维护任务提供 |
+| `POSTGRES_HOST` | PostgreSQL 主机，选用时必填。 (str \| None) | `None` | `postgres` |
 | `POSTGRES_PORT` | PostgreSQL TCP 端口，选用时必填。 (int \| None) | `None` | `5432` |
 | `POSTGRES_USER` | PostgreSQL 应用账号，选用时必填。 (str \| None) | `None` | `devuser` / `appuser` |
 | `POSTGRES_PASSWORD` | PostgreSQL 应用口令；保密。 (str \| None) | `None` | placeholder |
@@ -331,7 +289,7 @@ logger.bind(event="task.saved", task_no=task_no, result="success").info(
 
 ### 账号初始化
 
-| key | 用途/类型 | 源码缺省 | 公开模板值 |
+| key | 用途/类型 | 源码缺省 | 示例值 |
 | --- | --- | --- | --- |
 | `ADMIN_BOOTSTRAP_ENABLED` | 仅为显式 bootstrap 维护动作启用该账号。 (bool) | `False` | `False` |
 | `ADMIN_BOOTSTRAP_USERNAME` | Bootstrap 查找或创建的用户名。 (str) | `'admin'` | `admin` |
@@ -355,8 +313,7 @@ logger.bind(event="task.saved", task_no=task_no, result="success").info(
 
 ### 入口与副作用说明
 
-源码运行读取本目录 `.env`；dev/prod Docker 入口把所选 env 提供为 `/app/.env`；打包读取可执行
-文件同目录配置。操作者需审查进程环境覆盖，并移除其中活动旧权限变量后自行重启。修改文件
+源码读取本目录 `.env`，打包版读取可执行文件旁的 `.env`。Python + TS 的 Dev 和 Prod 将私有配置挂载至 `/app/.env`。Python + JS 源码联调使用本目录的 `.env`，兼容生产 Compose 通过 `PW_ENV_FILE` 挂载私有配置。操作者需审查进程环境覆盖，并移除其中活动旧权限变量后自行重启。修改文件
 本身不代表运行服务已加载。env 注释统一英文，本说明提供[英文对应版本](README.md#configuration-reference)。
 
 `PRIMARY_DATABASE` 优先于兼容项 `DATABASE_TYPE`；支持 `postgres`/`pg`、
@@ -378,7 +335,7 @@ MySQL root 维护通过 `MYSQL_ROOT_USER`/`MYSQL_ROOT_PASSWORD` 和 `MYSQL_HOST`
 应关闭 reset。授权数组不创建账号、不更新口令。维护是需要独立操作授权的数据库写入；其入口
 会先执行上方说明的权限配置校验。
 
-过程读取使用 `monitor-observation-read`，设备状态读取使用 `equipment-observation-read`，表计读取使用 `energy-consumption-read`，并分别核对设备或表计范围。部署配置中若还有旧 `monitor` 权限，应在获批维护中审查并移除；本次没有自动添加替代权限。
+过程读取使用 `monitor.read`，设备状态读取使用 `equipment.read`，表计读取使用 `energy.consumption.read`，并分别核对设备或表计范围。部署配置中若还有旧 `monitor` 权限，应在获批维护中审查并移除；本次没有自动添加替代权限。
 
 可配置单价的后继 `6d2e8c4a1b70` 接续 `7cb6e40f3d19`，清退固定三价来源和兼容字段。[模块采用说明](app/energy/README.zh-CN.md) 记录结构变更和目标数据清理的独立条件。
 
@@ -394,7 +351,7 @@ MySQL root 维护通过 `MYSQL_ROOT_USER`/`MYSQL_ROOT_PASSWORD` 和 `MYSQL_HOST`
 
 ### 模块本地温控scope
 
-| key | 用途/类型 | 源码缺省 | 公开模板值 |
+| key | 用途/类型 | 源码缺省 | 示例值 |
 | --- | --- | --- | --- |
 | `EQUIPMENT_TEMPERATURE_PILOT_ID` | 新样本API唯一精确业务设备key；空/非法值拒绝所有caller含admin。模块本地BaseSettings，重启采用。 (str) | `''` | `''` |
 
@@ -443,7 +400,7 @@ Numeric保持声明的小数位；FLOAT采用有界binary32规范化，相对误
 
 ## PLC 事实 v2 与清退
 
-[plc_facts](app/plc_facts/README.zh-CN.md)默认关闭。采用后普通样本 POST 和五个 GET 免 Bearer。上报先登记来源。消费者绑定目标另须服务 Bearer、两个租约头、X-Consumer-Id 和 X-Delivery-Id。v1 provider 合同只作为固定旧源码的历史工件保留。
+[plc_facts](app/plc_facts/README.zh-CN.md)默认启用。普通样本 POST 和五个 GET 免 Bearer。上报先登记来源。消费者绑定目标另须服务 Bearer、两个租约头、X-Consumer-Id 和 X-Delivery-Id。v1 provider 合同只作为固定旧源码的历史工件保留。
 
 `3d5f7a9c1e23` 接续 `2c4e6a8b0d12`，只允许前向迁移。在线 MySQL 迁移要求显式提供并精确核对 `ACQ_RETIREMENT_EXPECTED_SERVER_UUID` 与 `ACQ_RETIREMENT_EXPECTED_SCHEMA`，核实完整表清单、九张 InnoDB 空表和无可见依赖；同连接有界获取九表写锁，再复核并清退。完整依赖可见性、独占维护窗口和恢复材料必须外部预检，迁移本身无法证明。部分或不确定 DDL 状态按[获批任务](../../plans/ARCH-ACQ-002-legacy-projection-retirement/spec.md)的恢复流程处理；仅登记 revision 的受控重跑须有已确认的证据和未变的保留数据对账。源码变更不代表数据库已迁移或采用。
 
@@ -461,7 +418,7 @@ Numeric保持声明的小数位；FLOAT采用有界binary32规范化，相对误
 
 [计划与实绩 v2 候选](../../contracts/published/http-api/generic-task-workflow-v2/README.zh-CN.md)按当前字段定义处理部分更新，计划支持普通分页查询。有效的自动实绩请求在存在同号计划时同事务回写。计划、实绩和任务模块分别维护业务入口与字段配置。r1 下发和动作数据可供历史对账，[v1 合同](../../contracts/published/http-api/generic-task-workflow-v1/README.zh-CN.md)继续作为历史调用依据。
 
-仅向前的后继候选 `ae20b4d6f831` 接续 `9d1f3a5c7e20`。执行前须精确识别目标，并核实历史、依赖与时区证据。它补录字段配置使用证据并调整任务约束。MySQL DDL 可能分段提交，操作前按[任务切换提案](../../plans/ARCH-TASK-001-generic-plan-performance/tasks.md)取得相应授权。采集事实、设备观测及业务时间采用仍要求 profile 和真实目标匹配，并具备有效证据。
+仅向前的后继候选 `ae20b4d6f831` 接续 `9d1f3a5c7e20`。执行前须精确识别目标，并核实历史、依赖与时区证据。它补录字段配置使用证据并调整任务约束。MySQL DDL 可能分段提交，操作前按[任务切换提案](../../plans/ARCH-TASK-001-generic-plan-performance/tasks.md)取得相应授权。业务时间采用仍要求 profile 和真实目标匹配，并具备有效证据。
 
 通用任务集成依赖项目可信网络边界。r1 任务集成 profile、下发与来源登记属历史流程。网页入口仍要求登录及角色授予，字段设置仅管理员可写入。
 
@@ -473,4 +430,4 @@ Numeric保持声明的小数位；FLOAT采用有界binary32规范化，相对误
 
 ## 排班管理
 
-独立[排班管理](app/scheduling/README.zh-CN.md)需显式采用。旧辅助排班保留迁移和兼容路径。
+独立[排班管理](app/scheduling/README.zh-CN.md)由 manifest 默认启用。旧辅助排班保留迁移和兼容路径。

@@ -69,30 +69,28 @@ def test_composition_rejects_invalid_input_before_registration(monkeypatch, test
     assert called == []
 
 
-def test_warnings_once_and_apps_keep_separate_policy(monkeypatch):
+def test_apps_keep_separate_policy(monkeypatch):
     events = []
     monkeypatch.setattr(registrar, 'log_event', lambda *args, **kw: events.append((args, kw)))
-    monkeypatch.setattr(settings, 'SUPERVISOR_API_PERMISSIONS_JSON', '["equipment-observation-read","aiis_demo","monitor"]')
+    monkeypatch.setattr(settings, 'SUPERVISOR_API_PERMISSIONS_JSON', '["equipment.read"]')
     first = registrar.create_app(testing=True)
     first_request = Request({'type': 'http', 'app': first})
-    assert get_role_permissions('supervisor', first_request) == ['equipment-observation-read']
-    assert len(events) == 2
-    assert all(args[0] == 'WARNING' for args, _ in events)
-    assert {kw['reason'] for _, kw in events} == {'unknown_permission', 'disabled_module'}
+    assert get_role_permissions('supervisor', first_request) == ['equipment.read']
+    assert events == []
     monkeypatch.setattr(settings, 'SUPERVISOR_API_PERMISSIONS_JSON', '[]')
     second = registrar.create_app(testing=True)
     assert get_role_permissions('supervisor', Request({'type': 'http', 'app': second})) == []
-    monkeypatch.setattr(settings, 'OPERATOR_API_PERMISSIONS_JSON', '["equipment-observation-read"]')
+    monkeypatch.setattr(settings, 'OPERATOR_API_PERMISSIONS_JSON', '["equipment.read"]')
     with pytest.raises(ValueError):
         registrar.create_app(testing=True)
     for _ in range(3):
-        assert get_role_permissions('supervisor', first_request) == ['equipment-observation-read']
-    assert len(events) == 2
+        assert get_role_permissions('supervisor', first_request) == ['equipment.read']
+    assert events == []
 
 
 @pytest.mark.asyncio
 async def test_requests_disabled_routes_and_authenticated_only(monkeypatch):
-    monkeypatch.setattr(settings, 'SUPERVISOR_API_PERMISSIONS_JSON', '["equipment-observation-read"]')
+    monkeypatch.setattr(settings, 'SUPERVISOR_API_PERMISSIONS_JSON', '["equipment.read"]')
     app = registrar.create_app(testing=True)
 
     @app.get('/permission-probe', dependencies=[])
@@ -126,7 +124,7 @@ def test_main_maintenance_composes_before_stub_action(monkeypatch, action, inval
     setattr(stub, function_name, lambda: calls.append(action) or 0)
     monkeypatch.setitem(sys.modules, module_name, stub)
     monkeypatch.setattr(sys, 'argv', ['main.py', '--maintenance', action])
-    monkeypatch.setattr(settings, 'SUPERVISOR_API_PERMISSIONS_JSON', 'broken' if invalid else '["unknown"]')
+    monkeypatch.setattr(settings, 'SUPERVISOR_API_PERMISSIONS_JSON', 'broken' if invalid else '["monitor.read"]')
     if invalid:
         with pytest.raises(ValueError):
             runpy.run_module('main', run_name='__main__')
@@ -185,17 +183,14 @@ def test_derived_legacy_fact_does_not_change_grant_precedence(tmp_path, monkeypa
     assert not configuration.legacy_role_api_permissions_present
 
 
-@pytest.mark.parametrize("mode", ["legacy", "actions"])
+@pytest.mark.parametrize("mode", [None, "actions"])
 def test_capabilities_and_denied_requests(monkeypatch, mode):
     from fastapi.testclient import TestClient
     from app.user.services.async_user import UserService
     from database import get_db
-    from app.scheduling.config import scheduling_settings
 
-    monkeypatch.setattr(scheduling_settings, "SCHEDULING_ADOPTED", True)
     monkeypatch.setattr(settings, "API_PERMISSION_MODE", mode)
-    raw = ('["plan","system","energy-price-manage","scheduling.config"]' if mode == "legacy" else
-           '["plan.write","user.write","energy.pricing.write","scheduling.config","control_agent.scopes.read"]')
+    raw = '["plan.write","user.write","energy.pricing.write","scheduling.config","scheduling.read","control_agent.scopes.read"]'
     for key in ("SUPERVISOR_API_PERMISSIONS_JSON", "OPERATOR_API_PERMISSIONS_JSON"):
         monkeypatch.setattr(settings, key, raw)
     app = registrar.create_app(testing=True)
@@ -214,8 +209,7 @@ def test_capabilities_and_denied_requests(monkeypatch, mode):
     caps = client.get("/api/v1/auth/me").json()["data"]["capabilities"]
     assert login.json()["data"]["user"]["capabilities"] == caps
     expected = {"plan.read", "user.read", "energy.pricing.write", "scheduling.config"}
-    if mode == "actions":
-        expected.update({"energy.pricing.read", "scheduling.read", "control_agent.scopes.read"})
+    expected.update({"energy.pricing.read", "scheduling.read", "control_agent.scopes.read"})
     assert set(caps) == expected
     client.headers["Authorization"] = "Bearer fixture"
     for path in ("/sys-dict", "/system/dictionaries", "/sys-dict-items", "/system/dictionary-items",

@@ -24,7 +24,7 @@ async def admit(db, sample):
     return source_type
 
 
-async def read_profile(db, target):
+async def read_profile(db):
     """只读取得当前 PLC 绑定及每台 PLC 的展示标签。"""
     sources, source_types = {}, {}
     for row in (await db.execute(select(
@@ -33,7 +33,7 @@ async def read_profile(db, target):
         plc = row.plc_id.decode('utf-8')
         sources[plc] = (row.instance_id.decode('utf-8'), row.source_generation.decode('utf-8'))
         source_types[plc] = row.source_type
-    return {'target': target, 'sources': sources, 'sourceTypes': source_types}
+    return {'sources': sources, 'sourceTypes': source_types}
 
 
 async def binding_for_update(db, plc):

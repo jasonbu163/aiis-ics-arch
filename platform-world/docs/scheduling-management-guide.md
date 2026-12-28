@@ -27,7 +27,7 @@ Use synthetic data only in an authorized isolated environment. Shift dates and f
 
 ## If the menu is absent
 
-1. Ask operations to check [deployment](../deployment/README.md) for adoption. Both TS and JS builds hide the new entry by default with `VITE_SCHEDULING_ADOPTED` off. Backend adoption is separately opt-in. Check Python `SCHEDULING_ADOPTED` and effective C# `Modules:Scheduling:Adopted` (mapped from the same flag for local business input). Look for `scheduling.not_adopted` and code 503 when off. Private C# responses may carry HTTP 200. These are deployment settings.
+1. Check [deployment isolation](../deployment/README.md). TS and JS menus depend on `VITE_SCHEDULING_ADOPTED`. Python mounts scheduling by default regardless of menu state. C# retains `Modules:Scheduling:Adopted`.
 2. Activation needs at least one enabled shift. Enable both for this example. If the date has no shifts check the effective date, disabled state and superseding versions, then refresh. Scheduling uses its own teams and shifts. Order and task fields are text and create no plan. Substitute `GUIDE-A-001` throughout the Web exercise and keep the separate second coil number for integration.
 
 ## 1. Set up Scheduling
@@ -85,7 +85,7 @@ Time queries take an RFC 3339 timestamp with an explicit offset and match saved 
 
 ### Public API
 
-In current Swagger, use Scheduling - Configuration - Integration (GET /effective-config), Scheduling - Records - Integration (POST /records, GET /records, GET /records/{id}), Scheduling - Shifts - Integration (GET /current-shift) and Scheduling - Teams - Integration (GET /teams). The prefix is `/api/v1/integration/scheduling`. After `SCHEDULING_ADOPTED` is enabled, clients that can reach the API can read and create schedules without credentials. Deployment network controls determine reachability. Confirm that the caller is on an authorized network before integrating. The public team response omits phone numbers.
+In current Swagger, use Scheduling - Configuration - Integration (GET /effective-config), Scheduling - Records - Integration (POST /records, GET /records, GET /records/{id}), Scheduling - Shifts - Integration (GET /current-shift) and Scheduling - Teams - Integration (GET /teams). The prefix is `/api/v1/integration/scheduling`. When Python mounts this manifest, clients that can reach the API can read and create schedules without credentials. Deployment network controls determine reachability. Confirm that the caller is on an authorized network before integrating. The public team response omits phone numbers.
 
 | Method and relative path | Use |
 | --- | --- |
@@ -160,7 +160,7 @@ Private business failures can use HTTP 200 with an error envelope. Read `code` a
 | 404 | For `scheduling.not_found`, check the record ID. The retired scheduling APIs return HTTP 404. |
 | 409 | For `scheduling.no_version`, check the effective revision for the date. For `scheduling.stale_version`, reload that day's configuration. For `scheduling.replay_conflict`, check the original request with that reference. For `scheduling.frozen_version`, copy the published revision to a draft. For `scheduling.conflict`, check duplicate configuration or concurrent writes. |
 | 422 | Use the field locations in `detail` to correct query parameters or the request body. For `scheduling.invalid`, verify the date range, enabled shift and team, required values, field types, and scopes. |
-| 503 | For `scheduling.not_adopted`, check the backend adoption setting and target environment. Frontend navigation also depends on `VITE_SCHEDULING_ADOPTED` and page access. |
+| 503 | For C# `scheduling.not_adopted` check adoption. For Python check dependencies and logs. |
 
 The old `/auxiliary/shift` bookmark first applies the existing page guard. It opens the new schedule calendar when Scheduling is enabled and the user has calendar access. The maintenance bookmark is independent. See [Scheduling backend operations](../backend-python/app/scheduling/README.md).
 

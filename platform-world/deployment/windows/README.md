@@ -1,12 +1,12 @@
 # Windows installation and operations
 
-[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../linux-dev.md)
+[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../docs/dev.md)
 
 **[Windows 11 with existing MySQL · initialize an empty pw_ics and deploy](external.md)**
 
 [Windows 11 installation · Python + TS and C# + JS on one database](shared.md) · Install once and run one pair at a time. Both default to single-schema CRUD.
 
-[中文](README.zh-CN.md) · [Manual installation](../windows.md) · [Private profiles and adoption](../../docs/python-typescript-operations.md) · [Development evidence](../../plans/ARCH-PW-006-windows-python-web-operations/tasks.md)
+[中文](README.zh-CN.md) · [Manual installation](../docs/windows.md) · [Private profiles and adoption](../../docs/python-typescript-operations.md) · [Development evidence](../../plans/ARCH-PW-006-windows-python-web-operations/tasks.md)
 
 Use this entrypoint for one new dedicated installation. Existing databases and manual stacks cannot be adopted. Python + TS (default) and Python + JS have separate Mac rehearsals. Windows 11 hardware, Windows Server and field operation require separate approval and verification. C# + JS and C# + TS have offline Web builds and Compose checks only. PowerShell, both backend images and live integration remain pending. Only one frontend and one business backend may be online. There is no automatic backend switch or replay.
 
@@ -28,7 +28,7 @@ Set-Location C:\src\aiis-ics-arch\platform-world\deployment\windows
 ```
 
 4. Move %LOCALAPPDATA%\AIIS\PW\recovery.key to secure offline custody after checking readability. Keep key.protected under the current user's DPAPI protection. This private root holds state, versions, logs, migration JSONL and backups. Restrict Docker administration. Do not share this directory, add links, upload configuration or modify live files. Installation creates only admin. Never reinstall to reset credentials. After running and exit 0 open http://127.0.0.1:18081, sign in and check authorization and /api/v1/health. Only Web publishes a loopback port.
-5. Scheduling, task mapping, legacy performance ingestion, observation, acquisition and consumers are off by default. Production uses /api/v1 with mocks and demo accounts off. Supervisor and operator have no default page or API grants.
+5. Python scheduling, observation and acquisition follow the enabled manifests. Review [access before upgrading](../docs/configuration.md#before-upgrading-python). Task mapping and consumers still require configuration. Production uses /api/v1 with mocks and demo accounts off. Supervisor and operator have no default page or API grants.
 
 ## C# installation and recovery differences
 
@@ -57,14 +57,14 @@ Use the same account from a folder containing pw.ps1 and its companion files. Af
 
 ## Python configuration updates
 
-Create pending under the private root and provide settings.json and only the required private files. The example resets the defaults. Values are strings, including JSON-encoded arrays. Each files entry maps an exact filename to the lowercase SHA256 of its bytes. No extra files or links. Run update, verify the result, then move pending away. Correct rejected candidates separately from live configuration.
+Create pending under the private root and provide settings.json and only the required private files. Missing API arrays preserve previous grants. Use [] to revoke. Values are strings, including JSON-encoded arrays. Each files entry maps an exact filename to the lowercase SHA256 of its bytes. No extra files or links. Run update, verify the result, then move pending away. Correct rejected candidates separately from live configuration.
 
 ```json
 {"frontend":{},"backend":{},"files":{}}
 ```
 
-- frontend accepts VITE_SUPERVISOR_PAGE_ACCESS_JSON, VITE_OPERATOR_PAGE_ACCESS_JSON and VITE_SCHEDULING_ADOPTED. Use page IDs from the selected manifest, with operator a subset of supervisor. Python actions separately validate SUPERVISOR_API_PERMISSIONS_JSON and OPERATOR_API_PERMISSIONS_JSON under backend. SCHEDULING_ADOPTED must match the frontend.
-- The [optional settings guide](../../docs/python-typescript-operations.md) maps TASK_INTEGRATION_ENABLED to task.json, OBSERVATION_ENABLED to obs.json and PLC_FACTS_V2_ENABLED to plc.json. Use consumers.json only for strong credential digests and exact consumer, PLC, DB and operation grants. The script copies them to a Linux volume with UID 0 matching the image, mode 0700 for the directory and 0600 for files, mounted read-only at /run/pw.
+- frontend accepts VITE_SUPERVISOR_PAGE_ACCESS_JSON, VITE_OPERATOR_PAGE_ACCESS_JSON and VITE_SCHEDULING_ADOPTED. Use page IDs from the selected manifest, with operator a subset of supervisor. Python actions separately validate SUPERVISOR_API_PERMISSIONS_JSON and OPERATOR_API_PERMISSIONS_JSON under backend.
+- The [optional settings guide](../../docs/python-typescript-operations.md) maps TASK_INTEGRATION_ENABLED to task.json, OBSERVATION_PROFILE_FILE to obs.json (preferred over OBSERVATION_SCOPES_JSON). Remove obsolete plc.json from new candidates. Use consumers.json only for strong credential digests and exact consumer, PLC, DB and operation grants. The script copies them to a Linux volume with UID 0 matching the image, mode 0700 for the directory and 0600 for files, mounted read-only at /run/pw.
 Generic performance needs no legacy profile. Preserve old performance.json configurations for separate review before updating existing sites. Follow the [operations guide](../../docs/python-typescript-operations.md) for optional acquisition, observation and task mapping.
 
 ## Isolated recovery and interruption

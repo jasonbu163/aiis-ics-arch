@@ -5,20 +5,23 @@ import {join} from 'node:path'
 import {parseEnv} from 'node:util'
 import {check,read,save} from './common.mjs'
 
-export function endpoints(pair,previous,base=join(import.meta.dirname,'..')) {
+export function endpoints(pair,current,base=join(import.meta.dirname,'..')) {
+  const previous=current?.ports
   const cs=pair==='csharp-js'
   const file=join(base,cs?'csharp-javascript':'python-typescript','.env.prod')
   if (!existsSync(file) && previous) return previous
   const env=existsSync(file)?parseEnv(read(file)):{}
-  function binding(prefix,port) {
-    const ip=env[prefix+'_BIND_IP']??'127.0.0.1'
-    const value=env[prefix+'_HOST_PORT']??String(port)
+  // 只迁移角色时，旧版仅由 Web 代理的站点也不能新增 API 映射。
+  if (!cs && current && !Object.keys(env).some(k=>/^(FRONTEND|BACKEND)_(BIND_IP|HOST_PORT)$/.test(k))) return previous
+  function binding(prefix,port,prior) {
+    const ip=env[prefix+'_BIND_IP']??prior?.ip??'127.0.0.1'
+    const value=env[prefix+'_HOST_PORT']??String(prior?.port??port)
     check(isIPv4(ip),'Invalid '+prefix+'_BIND_IP in .env.prod')
     check(/^[1-9]\d{0,4}$/.test(value)&&Number(value)<=65535,'Invalid '+prefix+'_HOST_PORT in .env.prod')
     return {ip,port:Number(value)}
   }
-  const web=binding('FRONTEND',cs?18082:18081)
-  const api=binding('BACKEND',cs?18109:18108)
+  const web=binding('FRONTEND',cs?18082:18081,cs?undefined:previous?.web)
+  const api=binding('BACKEND',cs?18109:18108,cs?undefined:previous?.api)
   check(web.port!==api.port,'Use different frontend and backend ports')
   return {web,api}
 }

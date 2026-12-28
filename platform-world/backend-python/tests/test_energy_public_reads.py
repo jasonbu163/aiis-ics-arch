@@ -123,10 +123,6 @@ async def check_history(client):
 async def test_public_read_filters_and_values(app_and_db, monkeypatch):
     app, session, _, _ = app_and_db
 
-    async def fixture_target(_db, _target):
-        pass
-
-    monkeypatch.setattr(energy_public_reads, "verify_energy_target", fixture_target)
     seed_samples(session)
     async with client_for(app) as client:
         await check_latest(client)

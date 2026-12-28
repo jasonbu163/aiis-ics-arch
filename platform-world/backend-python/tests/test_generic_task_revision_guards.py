@@ -7,7 +7,6 @@ import pytest
 
 from app.equipment_observation import profile as observation
 from app.equipment_observation.domain import ObservationError
-from app.equipment_observation.services.guard import EvidenceUnavailable, probe_target
 from app.plc_facts import v2_config
 from app.plc_facts.crud import sync_v2_maintenance
 from app.plc_facts.v2_domain import V2Error
@@ -58,26 +57,8 @@ class SyncProbe:
         if 'alembic_version' in sql:
             assert 'FOR SHARE' in sql
             return Result(self.revisions)
-        if 'information_schema.COLUMNS' in sql:
-            return Result([
-                ("source_key", "varchar(64)", "NO", "utf8mb4_bin", None),
-                ("storage_identity", "varchar(64)", "NO", "utf8mb4_bin", None),
-                ("name", "varchar(128)", "YES", "utf8mb4_0900_ai_ci", None),
-                ("enabled", "tinyint(1)", "NO", None, "1"),
-                ("created_at", "datetime(6)", "NO", None, None),
-                ("updated_at", "datetime(6)", "NO", None, None),
-                ("deleted_at", "datetime(6)", "YES", None, None),
-            ])
-        if 'information_schema.STATISTICS' in sql:
-            return Result([("InnoDB", "PRIMARY", 0, 1, "source_key", None),
-                           ("InnoDB", "uq_obs_write_source_identity", 0, 1, "storage_identity", None)])
         assert '@@server_uuid' in sql and 'UTC_TIMESTAMP' in sql
         return Result(self.row)
-
-
-class AsyncProbe(SyncProbe):
-    async def execute(self, statement):
-        return super().execute(statement)
 
 
 @pytest.mark.parametrize('revision', ('7b9d1f3a5c7e', '8c0e2a4d6f18', PREDECESSOR, TASK_SUCCESSOR, RETIREMENT, ACQUISITION, RECEIPT_SEPARATION, SUCCESSOR))
@@ -100,14 +81,10 @@ def observation_document(revision):
 
 
 @pytest.mark.asyncio
-async def test_observation_exact_target_and_device_timing():
+async def test_observation_ignores_target_and_preserves_device_timing():
     for revision in ('8c0e2a4d6f18', PREDECESSOR, TASK_SUCCESSOR, RETIREMENT, ACQUISITION, RECEIPT_SEPARATION):
         observed = observation.parse_profile(observation_document(revision))
-        assert observed['target']['schemaRevision'] == revision
-        assert observation.require_energy_target(observed) is observed
-    document = observation_document(SUCCESSOR)
-    parsed = observation.parse_profile(document)
-    assert await probe_target(AsyncProbe([SUCCESSOR]), parsed['target']) == NOW
+        assert 'target' not in observed
     for missing in ({'staleAfterSeconds'}, {'futureToleranceSeconds'}, {'staleAfterSeconds', 'futureToleranceSeconds'}):
         incomplete = observation_document(SUCCESSOR)
         for field in missing:
@@ -129,22 +106,16 @@ async def test_observation_exact_target_and_device_timing():
 async def test_all_target_guards_reject_mismatches(revision, revisions, metadata):
     with pytest.raises(V2Error, match='not_ready'):
         sync_v2_maintenance.target_now(SyncProbe(revisions, **metadata), target(revision))
-    with pytest.raises(EvidenceUnavailable):
-        await probe_target(AsyncProbe(revisions, **metadata), target(revision))
 
 
-def test_unknown_profile_revision_and_disabled_facts_stay_rejected(monkeypatch, tmp_path):
+def test_unknown_revision_rejected_only_by_explicit_maintenance(tmp_path):
     path = tmp_path / 'v2.json'
     path.write_text(json.dumps({'target': {**target('unrecognized'), 'alias': 'fixture'}}))
-    config = SimpleNamespace(PLC_FACTS_V2_PROFILE_FILE=path, PLC_FACTS_V2_ENABLED=False)
+    config = SimpleNamespace(PLC_FACTS_V2_PROFILE_FILE=path)
     with pytest.raises(V2Error, match='not_ready'):
         v2_config.load_profile(config)
-    v2_config.get_profile.cache_clear()
-    monkeypatch.setattr(v2_config, 'V2Settings', lambda: config)
-    with pytest.raises(V2Error, match='not_ready'):
-        v2_config.get_profile()
     observed = observation.parse_profile(observation_document('unrecognized'))
-    assert observation.require_energy_target(observed) is observed
+    assert 'target' not in observed
 
 
 def test_new_observation_revision_preserves_profile_and_user_scopes():

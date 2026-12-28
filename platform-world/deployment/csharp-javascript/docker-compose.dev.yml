@@ -14,7 +14,7 @@ services:
       mysql:
         condition: service_healthy
     ports:
-      - "${DEV_BIND_IP:-127.0.0.1}:${DEV_CSHARP_HOST_PORT:-18108}:18108"
+      - "${DEV_BIND_IP:-0.0.0.0}:${DEV_CSHARP_HOST_PORT:-18108}:18108"
     volumes:
       - cs_private:/run/pw:ro
       - cs_logs:/app/logs
@@ -45,7 +45,7 @@ services:
       - ../frontend-javascript/index.html:/app/index.html:ro
       - ../frontend-javascript/vite.config.js:/app/vite.config.js:ro
     ports:
-      - "${DEV_BIND_IP:-127.0.0.1}:${DEV_JS_HOST_PORT:-5190}:5190"
+      - "${DEV_BIND_IP:-0.0.0.0}:${DEV_JS_HOST_PORT:-5190}:5190"
     command: ["pnpm", "run", "dev", "--host", "0.0.0.0", "--port", "5190", "--strictPort"]
     healthcheck:
       test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://127.0.0.1:5190/ || exit 1"]

@@ -1,14 +1,16 @@
 # Same-origin JS and C# site
 
-[Storage, compatibility and recovery](../storage.md)
+[Storage, compatibility and recovery](../docs/storage.md)
 
-[Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../linux-dev.md). Run from `platform-world/deployment`. `node dev.mjs create csharp-js`
+> **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/deployment/.env.dev` before startup or upgrade.
+
+[Docker Dev](../docs/dev.md) shares one internal database with Python + TS. From `platform-world/deployment` use `node dev.mjs create csharp-js` once on a new site, `node dev.mjs up csharp-js` on an initialized site or `node dev.mjs switch csharp-js` to switch. Check `node dev.mjs status` and sign in at `http://127.0.0.1:5190/login`.
 
 ## Manual production deployment
 
-[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../sources.md)
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../docs/sources.md)
 
-Production with external MySQL, select one pair with CRUD by default · [Win11](../windows/external.md) · [Linux](../linux-prod.md)
+Production with external MySQL, select one pair with CRUD by default · [Win11](../windows/external.md) · [Linux](../docs/linux-prod.md)
 
 Run from the repository root using a POSIX shell, Docker Engine for Linux, Compose v2, Node 22, pnpm 11.11.0, curl and an approved existing MySQL private network. Loopback only. External access, TLS termination for the site and field cutover need separate approval.
 

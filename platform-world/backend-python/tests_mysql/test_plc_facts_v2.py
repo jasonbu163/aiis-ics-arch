@@ -65,7 +65,7 @@ from app.plc_facts.crud.sync_maintenance import verify_profile
 from app.plc_facts.crud.sync_v2_maintenance import target_now
 from app.plc_facts.models.v2 import LatestPointV2, SampleV2
 from app.plc_facts.services import async_v2
-from app.plc_facts.v2_config import get_profile
+from app.plc_facts.v2_config import V2Settings, load_profile
 from app.plc_facts.v2_domain import expiry, parse_sample, wire_time
 
 HTTP = 'http://127.0.0.1:' + http_port
@@ -83,7 +83,7 @@ async def dispose_async_pool():
 
 @pytest.fixture(scope='module')
 def target():
-    profile = get_profile()
+    profile = load_profile(V2Settings())
     assert profile['target'] == {'alias': alias, 'schema': schema, 'serverUuid': server_uuid,
                                  'schemaRevision': '2c4e6a8b0d12'}
     db = create_sync_session()
@@ -136,7 +136,7 @@ def migration_run(action, revision):
         raise RuntimeError('isolated migration guard rejected configuration')
     db = create_sync_session()
     try:
-        target_now(db, get_profile()['target'])
+        target_now(db, load_profile(V2Settings())['target'])
         db.rollback()
     finally:
         db.close()
@@ -165,7 +165,7 @@ def test_empty_downgrade_and_upgrade(target):
     assert up.returncode == 0
     db = create_sync_session()
     try:
-        target_now(db, get_profile()['target'])
+        target_now(db, load_profile(V2Settings())['target'])
         assert len(set(inspect(db.connection()).get_table_names()) - {'alembic_version'}) == 77
         db.rollback()
     finally:
@@ -219,7 +219,7 @@ def test_nonempty_downgrade_is_rejected(target):
     assert counts() == before
     db = create_sync_session()
     try:
-        target_now(db, get_profile()['target'])
+        target_now(db, load_profile(V2Settings())['target'])
         db.rollback()
     finally:
         db.close()
@@ -239,7 +239,7 @@ async def test_commit_then_lost_ack_can_be_recovered(target):
     from app.plc_facts.v2_domain import V2Error
     try:
         with pytest.raises(V2Error) as error:
-            await async_v2.write_sample(db, get_profile(), parsed, payload, digest, {})
+            await async_v2.write_sample(db, parsed, payload, digest, {})
         assert error.value.key == 'plc_facts_v2.commit_outcome_unknown'
     finally:
         await db.close()
@@ -262,7 +262,7 @@ async def test_failure_before_commit_rolls_back_both_tables(target):
     from app.plc_facts.v2_domain import V2Error
     try:
         with pytest.raises(V2Error) as error:
-            await async_v2.write_sample(db, get_profile(), parsed, payload, digest, {})
+            await async_v2.write_sample(db, parsed, payload, digest, {})
         assert error.value.key == 'plc_facts_v2.commit_outcome_unknown'
     finally:
         await db.close()

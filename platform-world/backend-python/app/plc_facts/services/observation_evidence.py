@@ -7,7 +7,6 @@ from sqlalchemy import select
 from ..crud import async_v2 as crud
 from ..models.source_registry import PlcSourceRegistry
 from ..models.v2 import LatestPointV2, SampleV2
-from ..v2_config import get_profile
 from ..v2_domain import V2Error, parse_time, wire_time
 
 TASK_NO = re.compile(r"^[A-Z0-9_.-]{1,50}$")
@@ -17,16 +16,9 @@ class EvidenceUnavailable(Exception):
     """事实 provider 不可用或目标未就绪。"""
 
 
-def _profile():
+async def probe_target(db, target=None):
     try:
-        return get_profile()
-    except V2Error as exc:
-        raise EvidenceUnavailable() from exc
-
-
-async def probe_target(db, target):
-    try:
-        return await crud.target_now(db, target)
+        return await crud.clock_now(db)
     except V2Error as exc:
         raise EvidenceUnavailable() from exc
 
@@ -68,8 +60,7 @@ def _task_value(point, binding, when):
 
 
 async def current_task(db, binding):
-    profile = _profile()
-    now = await probe_target(db, profile["target"])
+    now = await probe_target(db)
     source = await _source(db, binding)
     if source is None:
         return {"state": "unknown", "taskNo": None}
@@ -95,8 +86,7 @@ def _evidence(row, point_id, observed_at):
 
 
 async def confirm_task(db, binding, task_no, sampled_at, refs, caller_type):
-    profile = _profile()
-    now = await probe_target(db, profile["target"])
+    now = await probe_target(db)
     source = await _source(db, binding)
     if source is None:
         return False

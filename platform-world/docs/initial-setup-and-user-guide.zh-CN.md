@@ -22,7 +22,7 @@
 |[计划管理](generic-plan-performance-guide.zh-CN.md#plan)|写权，案例用共享与本地字段管理|网页或集成建单 → 计划列表|只报实绩|
 |[实绩管理](generic-plan-performance-guide.zh-CN.md#performance)|自动字段按上报键配置，计划可选|集成上报 → 实绩列表|只下计划|
 |[质量管理](quality-management-guide.zh-CN.md)|独立，检验值用本地字段管理|网页或集成 → 质量列表|无检验|
-|[排班管理](scheduling-management-guide.zh-CN.md)|独立启用，配置管理建班组、有效版次和班次|数据管理新增 → 排班看板|无班表|
+|[排班管理](scheduling-management-guide.zh-CN.md)|核菜单权限与 Python 网络隔离，配置管理建班组、有效版次和班次|数据管理新增 → 排班看板|无班表|
 |[维保管理](maintenance-management-guide.zh-CN.md)|独立，配置管理查停机类型和保养项目|台账新增 → 按产线、任务查|无需台账|
 |[采集数据](../../docs/acquisition-data-guide.zh-CN.md)|采集已采用，来源配置登记普通流|样本 POST → 实时数据与采集历史|不保存原值|
 |[设备状态](../../docs/equipment-status-process-monitoring-guide.zh-CN.md#device)|观测已启用，配置管理登记来源、区域、指标、实时槽和卡片|latest → 温控工艺|只看历史|

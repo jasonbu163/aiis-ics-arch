@@ -79,11 +79,11 @@ Follow the [PW source validation sequence](platform-world/deployment/README.md#s
 
 ## Host-source startup
 
-For Python + TS, see [local development on 5191 and 8000](platform-world/deployment/README.md#python-and-typescript) and [production with independent MySQL](platform-world/deployment/README.md#production-and-standalone-delivery). For JS, follow [PW host-source development](platform-world/deployment/README.md#host-source-development-with-database-only) with the source entrypoints in the [Python backend](platform-world/backend-python/README.md) and [JavaScript frontend](platform-world/frontend-javascript/README.md).
+For Python + TS, see [local development on 5191 and 8000](platform-world/deployment/README.md#python-and-typescript) and [production with independent MySQL](platform-world/deployment/README.md#production-and-standalone-delivery). For Python + JS, follow [PW host-source development](platform-world/deployment/README.md#host-source-development-with-database-only) with the source entrypoints in the [Python backend](platform-world/backend-python/README.md) and [JavaScript frontend](platform-world/frontend-javascript/README.md).
 
 ## Docker surfaces
 
-See [PW deployment](platform-world/deployment/README.md) for Compose modes, working directories and environment files.
+[Docker Dev](platform-world/deployment/linux-dev.md) runs Python + TS or C# + JS against the same bundled MySQL, one pair at a time. For other Compose modes and configuration files, see [PW deployment](platform-world/deployment/README.md).
 
 ## Governance
 
@@ -91,7 +91,7 @@ Read [AGENTS.md](AGENTS.md) before making changes. The [root PLAN](PLAN.md) trac
 
 ## Single-host deployment
 
-Python + TS has separate instructions for [production from source](platform-world/deployment/python-typescript/README.md#production), [standalone delivery](platform-world/deployment/standalone/python-typescript/README.md) and [operations](platform-world/docs/python-typescript-operations.md). For Python + JS use [single-host deployment](platform-world/deployment/README.md#single-host-deployment). Verify the selected version on its target host.
+Python + TS has separate instructions for [production from source](platform-world/deployment/python-typescript/README.md#production), [standalone delivery](platform-world/deployment/standalone/python-typescript/README.md) and [operations](platform-world/docs/python-typescript-operations.md). Existing Python + JS deployments can use the [production compatibility guide](platform-world/deployment/python-javascript/README.md). Verify the selected version on its target host.
 
 The [C# backend](platform-world/backend-csharp/README.md) supports shared development, local read-only startup and external deployment configuration. It refuses DDL when tables are missing. The isolated candidate registered 240 public operations in 54 groups, including 51 Integration operations. [BE-028 r6 QA2](platform-world/plans/ARCH-BE-028-csharp-full-api-parity/checklist.md) found different error precedence for missing parameters and absent configuration on PW145 and PW146. Full API parity failed verification.
 

@@ -34,7 +34,10 @@ test('Public help and invalid arguments leave the site untouched',{skip:!base ||
 test('Pending rejects unsafe configuration',{skip:!base},()=>{
   const folder=mkdtempSync(join(base,'配置 '))
   try {
-    for (const [frontend,backend] of [[{VITE_SCHEDULING_ADOPTED:'true'},{}],[{VITE_API_BASE_URL:'other'},{}],
+    save(join(folder,'settings.json'),{backend:{},frontend:{VITE_SCHEDULING_ADOPTED:'true'},files:{}})
+    assert.equal(settings(folder).frontend.VITE_SCHEDULING_ADOPTED,'true')
+    assert.throws(()=>settings(folder,true),/Scheduling mismatch/)
+    for (const [frontend,backend] of [[{VITE_API_BASE_URL:'other'},{}],
       [{},{MYSQL_HOST:'other'}],[{},{PLC_FACTS_V2_ENABLED:'true'}],[{},{OBSERVATION_ENABLED:'true'}]]) {
       save(join(folder,'settings.json'),{backend,frontend,files:{}})
       assert.throws(()=>settings(folder))
@@ -190,8 +193,8 @@ test('C4 interrupted grants are sealed only after revocation and a lock probe',(
 
 import {check,pythonSite,sharedTarget} from './common.mjs'
 test('Fresh templates omit legacy performance and optional private paths',()=>{
-  for (const name of ['.env.example','.env.docker.dev.example','.env.docker.prod.example']) {
-    const template=read(join(import.meta.dirname,'../../backend-python',name))
+  for (const name of ['../../backend-python/.env.example','../python-typescript/app.env.example']) {
+    const template=read(join(import.meta.dirname,name))
     assert.doesNotMatch(template,/^(PERFORMANCE_INTEGRATION_|PERFORMANCE_MAPPING_|\w+_PROFILE_FILE=|ACQ_CONSUMPTION_CREDENTIALS_FILE=)/m)
   }
 })
@@ -203,7 +206,7 @@ test('Shared install uses one migration, one DB and non-overlapping probes',asyn
   const context={check,join,pythonSite,local:false,initial:true,choice:'shared',site:'site',front:'ts',
     input:{mode:'ReadOnly',key:'key',commit:'a'.repeat(40)},hex:n=>'a'.repeat(2*n),hash:()=>'',existsSync:()=>false,
     portFree(){},sharedImages:()=>({maintenance:image}),record(){},mkdirSync(){},
-    read:path=>files.get(path)??'MYSQL_USER=pwapp\nMYSQL_DATABASE=example',save:(path,value)=>files.set(path,value),
+    read:path=>files.get(path)??read(join(import.meta.dirname,'..',path)),save:(path,value)=>files.set(path,value),
     build(state,site,commit,record){
       const c={project:state.backend,contract:'same',image:state.backend==='python'?image:'cs',commit}
       if (state.backend==='csharp') Object.assign(c,{backend:'csharp',mode:state.mode,maintenance:image,frontend:'js'})
@@ -216,7 +219,12 @@ test('Shared install uses one migration, one DB and non-overlapping probes',asyn
     start(s,c){events.push(s.backend+' '+s.port);assert.equal(c.project,s.backend)}}
   const state=await runInNewContext('(async()=>{let s;await (async()=>{'+body.replaceAll('import.meta.dirname',"'dir'")+'})();return s})()',context)
   assert.deepEqual(events,['db','init','csharp 18082','stop csharp','python 18081'])
-  assert.match(files.get(join('site','base.env')),/^MYSQL_USER=pwpython/m)
+  const app=parseEnv(files.get(join('site','base.env')))
+  assert.equal(app.MYSQL_USER,'pwpython')
+  assert.equal(app.MYSQL_DATABASE,state.id)
+  assert.equal(app.MYSQL_PASSWORD,'a'.repeat(48))
+  assert.equal(app.JWT_SECRET_KEY,'a'.repeat(64))
+  assert.equal(app.ADMIN_BOOTSTRAP_ENABLED,'False')
   validateSite(state,'site',false)
   const py=pythonSite(state)
   assert.equal(py.network,state.network)
@@ -468,7 +476,7 @@ test('Switch, rollback and failed health check preserve state and never run two 
   }
 })
 
-import {pageGrants,pythonGrants,csharpGrants} from './permissions.mjs'
+import {pageGrants,pythonGrants,csharpGrants,pythonActions,pythonApplication,checkPythonMigration} from './permissions.mjs'
 test('External page grants are versioned, independent of branding and preserved for legacy updates',{skip:!base},()=>{
   const dir=mkdtempSync(join(base,'page-grants-'))
   try {
@@ -497,10 +505,10 @@ test('External page grants are versioned, independent of branding and preserved 
 test('Backend grants allow only registered actions and leave site credentials and modes intact',{skip:!base},()=>{
   const dir=mkdtempSync(join(base,'api-grants-'))
   try {
-    const file=join(dir,'.env.docker.prod')
+    const file=join(dir,'.env.prod'), csFile=join(dir,'.env.docker.prod')
     const old={Runtime:{AccessMode:'ReadOnly',ConnectionString:'private'},Auth:{PermissionMode:'actions',SupervisorPermissionsJson:'[]',OperatorPermissionsJson:'[]'}}
     const doc=structuredClone(old)
-    assert.deepEqual(pythonGrants(dir,{}),{})
+    assert.deepEqual(pythonGrants(dir,{}),{SUPERVISOR_API_PERMISSIONS_JSON:'[]',OPERATOR_API_PERMISSIONS_JSON:'[]'})
     assert.equal(csharpGrants(dir,doc),false)
     save(file,`SUPERVISOR_API_PERMISSIONS_JSON='["performance.write"]'
 OPERATOR_API_PERMISSIONS_JSON='["performance.read"]'
@@ -508,23 +516,29 @@ API_PERMISSION_MODE=legacy
 MYSQL_PASSWORD=ignored
 JWT_SECRET_KEY=ignored
 `)
+    assert.throws(()=>pythonGrants(dir,{}),/Migrate/)
+    save(file,read(file).replace('API_PERMISSION_MODE=legacy',''))
     const app=pythonGrants(dir,{})
     assert.deepEqual(app,{SUPERVISOR_API_PERMISSIONS_JSON:'["performance.write"]',OPERATOR_API_PERMISSIONS_JSON:'["performance.read"]'})
+    assert.equal(csharpGrants(dir,doc),false)
+    save(csFile,read(file))
     assert.ok(csharpGrants(dir,doc))
     assert.deepEqual(doc.Runtime,old.Runtime)
     assert.deepEqual(doc.Auth,{PermissionMode:'actions',SupervisorPermissionsJson:'["performance.write"]',OperatorPermissionsJson:'["performance.read"]'})
     assert.equal(csharpGrants(dir,doc),false)
     for (const value of ['invalid','["unknown.read"]','["plan.read"]','["performance.write","performance.write"]','["bad-secret-marker"]']) {
       save(file,"SUPERVISOR_API_PERMISSIONS_JSON='"+value+"'")
+      save(csFile,read(file))
       for (const apply of [()=>pythonGrants(dir,app),()=>csharpGrants(dir,doc)]) {
         assert.throws(apply,e=>/JSON/.test(e.message)&&!e.message.includes('bad-secret-marker'))
       }
     }
-    save(file,"OPERATOR_API_PERMISSIONS_JSON='[]'")
+    save(csFile,"OPERATOR_API_PERMISSIONS_JSON='[]'")
     assert.ok(csharpGrants(dir,doc))
     assert.equal(doc.Auth.OperatorPermissionsJson,'[]')
     assert.equal(doc.Auth.SupervisorPermissionsJson,app.SUPERVISOR_API_PERMISSIONS_JSON)
     save(file,"SUPERVISOR_API_PERMISSIONS_JSON='[\"control_agent.scopes.read\"]'")
+    save(csFile,read(file))
     assert.throws(()=>csharpGrants(dir,doc),/unsupported API action/)
     assert.ok(pythonGrants(dir,{}).SUPERVISOR_API_PERMISSIONS_JSON)
   } finally {rmSync(dir,{recursive:true,force:true})}
@@ -556,10 +570,10 @@ test('Python update stages both grants without modifying the rollback version or
   const site=mkdtempSync(join(base,'grants-stage-'))
   try {
     const dir=join(site,'old'),cfg=join(dir,'settings'),front=join(site,'frontend-typescript')
-    const api=join(site,'backend-python'),nginx=join(dir,'nginx.conf')
+    const api=join(site,'deployment','python-typescript'),nginx=join(dir,'nginx.conf')
     fs.mkdirSync(cfg,{recursive:true})
     fs.mkdirSync(front)
-    fs.mkdirSync(api)
+    fs.mkdirSync(api,{recursive:true})
     save(join(cfg,'settings.json'),{frontend:{},backend:{},files:{}})
     save(nginx,'proxy')
     const app="MYSQL_PASSWORD='keep-me'\nJWT_SECRET_KEY='keep-key'\nAPI_PERMISSION_MODE='actions'\nSUPERVISOR_API_PERMISSIONS_JSON='[]'\nOPERATOR_API_PERMISSIONS_JSON='[]'\n"
@@ -567,18 +581,20 @@ test('Python update stages both grants without modifying the rollback version or
     save(join(site,'base.env'),app)
     save(join(front,'.env.production'),"VITE_SUPERVISOR_PAGE_ACCESS_JSON='[\"plan.list\"]'")
     save(join(front,'nginx.conf'),'proxy')
-    save(join(api,'.env.docker.prod'),"MYSQL_PASSWORD=ignored\nSUPERVISOR_API_PERMISSIONS_JSON='[\"plan.read\"]'")
+    save(join(api,'.env.prod'),"MYSQL_PASSWORD=ignored\nSUPERVISOR_API_PERMISSIONS_JSON='[\"plan.read\"]'")
     const code=read(join(import.meta.dirname,'build.mjs'))
     const stage=code.slice(code.indexOf('function stageExternal('),code.indexOf('function publicAssets('))
     const write=code.slice(code.indexOf('function saveApp('),code.indexOf('export function build('))
     const old={version:'old',nginx,conf:digest([manifest(cfg),hash(app),hash('proxy')])}
-    const ctx={site,pw:site,join,dirname,copyFileSync:fs.copyFileSync,cpSync:fs.cpSync,mkdirSync:fs.mkdirSync,readFileSync:fs.readFileSync,hash,read,save,check,digest,manifest,settings,productionBrand,pageGrants,pythonGrants,
+    const ctx={site,pw:site,join,dirname,copyFileSync:fs.copyFileSync,cpSync:fs.cpSync,mkdirSync:fs.mkdirSync,readFileSync:fs.readFileSync,hash,read,save,check,digest,manifest,settings,productionBrand,pageGrants,pythonGrants,pythonApplication,
       state:{current:old,backend:'python',variant:'typescript'},hex:()=> 'test',docker(){},
       parseEnv,source:()=>({'frontend-typescript/nginx.conf':hash('proxy')}),
-      compileWeb:(_,env)=>{assert.equal(env.VITE_SUPERVISOR_PAGE_ACCESS_JSON,'["plan.list"]');return 'built'}}
+      compileWeb:(_,env)=>{assert.deepEqual(Object.keys(env),['VITE_SUPERVISOR_PAGE_ACCESS_JSON','VITE_OPERATOR_PAGE_ACCESS_JSON'])
+        assert.equal(env.VITE_SUPERVISOR_PAGE_ACCESS_JSON,'["plan.list"]');return 'built'}}
     const next=runInNewContext(stage.replaceAll('import.meta.dirname',"'dir'")+write+"\nstageExternal(state,site,'new',true,'image',{})",ctx)
     const runtime=parseEnv(read(join(site,next.version,'app.env')))
     assert.equal(runtime.SUPERVISOR_API_PERMISSIONS_JSON,'["plan.read"]')
+    assert.equal(runtime.API_PERMISSION_MODE,undefined)
     assert.equal(runtime.MYSQL_PASSWORD,'keep-me')
     assert.equal(runtime.JWT_SECRET_KEY,'keep-key')
     assert.notEqual(next.conf,old.conf)
@@ -586,4 +602,132 @@ test('Python update stages both grants without modifying the rollback version or
     assert.deepEqual(settings(cfg).frontend,{})
     assert.equal(settings(join(site,next.version,'settings')).frontend.VITE_SUPERVISOR_PAGE_ACCESS_JSON,'["plan.list"]')
   } finally {rmSync(site,{recursive:true,force:true})}
+})
+
+test('Python authorization migration preserves existing reads and distinguishes omission from revocation',()=>{
+  const S='SUPERVISOR_API_PERMISSIONS_JSON',O='OPERATOR_API_PERMISSIONS_JSON'
+  const old={API_PERMISSION_MODE:'actions',[S]:'["scheduling.config","performance.write"]',[O]:'["performance.read"]',
+    JWT_SECRET_KEY:'private',MYSQL_PASSWORD:'secret',OBSERVATION_SCOPES_JSON:'{"devices":[]}',
+    ACQ_CONSUMPTION_CREDENTIALS_FILE:'/run/pw/consumers.json',OBSERVATION_PROFILE_FILE:'',
+    PLC_FACTS_V2_PROFILE_FILE:'/old',PW_TARGET_JSON:'stale',OBSERVATION_ENABLED:'false'}
+  const next=pythonApplication(old,pythonActions({},old))
+  assert.deepEqual(next,{[S]:'["scheduling.config","performance.write","scheduling.read","performance.read"]',
+    [O]:old[O],JWT_SECRET_KEY:'private',MYSQL_PASSWORD:'secret',OBSERVATION_SCOPES_JSON:old.OBSERVATION_SCOPES_JSON,
+    ACQ_CONSUMPTION_CREDENTIALS_FILE:old.ACQ_CONSUMPTION_CREDENTIALS_FILE})
+  assert.deepEqual(pythonActions({[O]:'[]'},next),{[S]:next[S],[O]:'[]'})
+  assert.throws(()=>pythonActions({[S]:'[]'},next),/subset/)
+  for (const key of ['scheduling.write','scheduling.config']) {
+    assert.throws(()=>pythonActions({[S]:JSON.stringify([key])},old),/confirm scheduling.read/)
+    assert.throws(()=>pythonActions({API_PERMISSION_MODE:'actions'},{[S]:JSON.stringify([key])}),/confirm/)
+  }
+  for (const env of [{API_PERMISSION_MODE:'legacy'},{ROLE_API_PERMISSIONS_JSON:'{}'},{[S]:'["plan","plan.read"]'}])
+    assert.throws(()=>pythonActions(env))
+})
+
+test('Python recovery reuses exact credentials, business profiles and actions across both probes',()=>{
+  const src=read(join(import.meta.dirname,'recover.mjs'))
+  const code=src.slice(src.indexOf('  const profiles='),src.indexOf("  record('verified-offline')"))
+  const calls=[],files={}
+  const app={JWT_SECRET_KEY:'original',MYSQL_PASSWORD:'password',SUPERVISOR_API_PERMISSIONS_JSON:'["plan.read"]',
+    OBSERVATION_PROFILE_FILE:'/run/pw/obs.json',ACQ_CONSUMPTION_CREDENTIALS_FILE:'/run/pw/consumers.json'}
+  const b={settings:{'obs.json':'rules','consumers.json':'grants','plc.json':'retired'}}
+  runInNewContext(code,{app,b,check,join,dir:'site',cs:false,process:{env:{}},password:'masked',image:'original-image',
+    s:{network:'private'},id:'sample',mkdirSync(){},save:(path,value)=>files[path]=value,
+    counts(){},reconciliation(){},layout(){},checkTrigger(){},online(){},
+    docker(args,opts){if(args[0]==='run')calls.push({args,env:opts.env})}})
+  assert.equal(calls.length,2)
+  assert.deepEqual(files,{[join('site','profiles','obs.json')]:'rules',[join('site','profiles','consumers.json')]:'grants'})
+  for (const {args,env} of calls) {
+    assert.ok(args.includes(join('site','profiles')+':/run/pw:ro'))
+    assert.deepEqual({...env},{...app,MYSQL_DATABASE:'sample',MYSQL_HOST:'mysql',MYSQL_PORT:'3306',
+      MYSQL_USER:'pwapp',BACKEND_WORKERS:'1',TASK_INTEGRATION_ENABLED:'false'})
+  }
+})
+
+test('Managed Python applies only the two role overrides and preserves omitted host bindings',{skip:!base},()=>{
+  const dir=mkdtempSync(join(base,'python-ports-'))
+  try {
+    const folder=join(dir,'python-typescript'),file=join(folder,'.env.prod')
+    fs.mkdirSync(folder)
+    const S='SUPERVISOR_API_PERMISSIONS_JSON',O='OPERATOR_API_PERMISSIONS_JSON'
+    const ports={web:{ip:'192.0.2.3',port:8888},api:{ip:'192.0.2.5',port:9090}}
+    const app={[S]:'["plan.read","monitor.read"]',[O]:'["monitor.read"]'}
+    save(join(folder,'.env.docker.prod'),S+"='[]'")
+    assert.deepEqual(pythonGrants(folder,app),app)
+    const example=read(join(import.meta.dirname,'../python-typescript/.env.prod.example'))
+    save(file,example)
+    assert.deepEqual(pythonGrants(folder,app),app)
+    save(file,O+"='[]'\nPW_ENV_FILE=ignored\nMYSQL_PASSWORD=ignored\nJWT_SECRET_KEY=ignored")
+    assert.deepEqual(pythonGrants(folder,app),{...app,[O]:'[]'})
+    assert.deepEqual(endpoints('python-ts',{ports},dir),ports)
+    assert.equal(endpoints('python-ts',{version:'old'},dir),undefined)
+    save(file,"FRONTEND_HOST_PORT=9443\n"+S+"='[\"monitor.read\"]'")
+    assert.deepEqual(endpoints('python-ts',{ports},dir),{...ports,web:{...ports.web,port:9443}})
+    assert.deepEqual(pythonGrants(folder,app),{...app,[S]:'["monitor.read"]'})
+    assert.deepEqual(pythonGrants(folder,{}),{[S]:'["monitor.read"]',[O]:'[]'})
+    save(file,S+"='[]'")
+    assert.throws(()=>pythonGrants(folder,app),/subset/)
+  } finally {rmSync(dir,{recursive:true,force:true})}
+})
+
+test('Explicit migration check compares only effective role overrides and reveals no secrets',{skip:!base},()=>{
+  const dir=mkdtempSync(join(base,'role-migration-'))
+  try {
+    const api=join(dir,'backend-python'),deploy=join(dir,'deployment'),prod=join(deploy,'python-typescript')
+    fs.mkdirSync(api)
+    fs.mkdirSync(prod,{recursive:true})
+    const S='SUPERVISOR_API_PERMISSIONS_JSON',O='OPERATOR_API_PERMISSIONS_JSON'
+    for (const mode of ['dev','prod']) {
+      const old=join(api,'.env.docker.'+mode), next=mode==='dev'?join(deploy,'.env.dev'):join(prod,'.env.prod')
+      assert.throws(()=>checkPythonMigration(mode,deploy),/No previous/)
+      save(old,'MYSQL_PASSWORD=ignored')
+      assert.throws(()=>checkPythonMigration(mode,deploy),/No previous/)
+      save(old,"MYSQL_PASSWORD=ignored\nAPI_PERMISSION_MODE=actions\n"+O+"='[\"scheduling.write\"]'")
+      assert.throws(()=>checkPythonMigration(mode,deploy),/missing or conflicting/)
+      save(next,O+"='[\"scheduling.write\"]'")
+      assert.throws(()=>checkPythonMigration(mode,deploy),/confirm scheduling.read/)
+      save(next,O+"='[\"scheduling.read\",\"scheduling.write\"]'")
+      const original=manifest(dir)
+      checkPythonMigration(mode,deploy)
+      assert.deepEqual(manifest(dir),original)
+      save(next,O+"='[]'")
+      assert.throws(()=>checkPythonMigration(mode,deploy),/missing or conflicting/)
+      save(old,S+"='[\"plan.write\"]'\n"+O+"='[]'")
+      save(next,S+"='[\"plan.read\",\"plan.write\"]'\n"+O+"='[]'")
+      checkPythonMigration(mode,deploy)
+      save(next,S+"='[\"plan.write\"]'\n"+O+"='[\"private-marker\"]'")
+      assert.throws(()=>checkPythonMigration(mode,deploy),e=>/JSON/.test(e.message)&&!e.message.includes('private-marker'))
+    }
+    assert.throws(()=>checkPythonMigration('invalid',deploy))
+  } finally {rmSync(dir,{recursive:true,force:true})}
+})
+
+test('External Python first install keeps credentials in the private application file',{skip:!base},()=>{
+  const pw=mkdtempSync(join(base,'first-python-'))
+  try {
+    const source=read(join(import.meta.dirname,'external.mjs'))
+    const setup=source.slice(source.indexOf('const external='),source.indexOf('function maintenance('))
+    const app=runInNewContext(setup+"\napplication({hostName:'example.invalid',port:3307},'secret-marker')",{
+      root:join(import.meta.dirname,'../..'),join,read,parseEnv,check,hex:n=>'a'.repeat(n*2)})
+    assert.equal(app.MYSQL_HOST,'example.invalid')
+    assert.equal(app.MYSQL_PORT,'3307')
+    assert.equal(app.MYSQL_USER,'pw_ics_app')
+    assert.equal(app.MYSQL_DATABASE,'pw_ics')
+    assert.equal(app.ADMIN_BOOTSTRAP_ENABLED,'False')
+    const deployment=join(pw,'deployment','python-typescript')
+    fs.mkdirSync(deployment,{recursive:true})
+    save(join(deployment,'.env.prod'),"MYSQL_PASSWORD=ignored\nJWT_SECRET_KEY=ignored\nSUPERVISOR_API_PERMISSIONS_JSON='[\"plan.read\"]'\nFRONTEND_HOST_PORT=9999")
+    const code=read(join(import.meta.dirname,'build.mjs'))
+    const write=code.slice(code.indexOf('function saveApp('),code.indexOf('export function build('))
+    const stage=code.slice(code.indexOf('  let app=cs?'),code.indexOf('  const web=join(input,front)'))
+    save(join(pw,'base.env'),Object.entries(app).map(([k,v])=>k+"='"+v+"'").join('\n'))
+    runInNewContext(write+stage,{pw,site:pw,dir:pw,cs:false,active:null,backend:{},state:{external:true},
+      join,read,save,parseEnv,check,pythonActions,pythonApplication,pythonGrants})
+    const result=parseEnv(read(join(pw,'app.env')))
+    assert.equal(result.SUPERVISOR_API_PERMISSIONS_JSON,'["plan.read"]')
+    assert.equal(result.OPERATOR_API_PERMISSIONS_JSON,'[]')
+    assert.equal(result.JWT_SECRET_KEY,'a'.repeat(64))
+    assert.equal(result.MYSQL_PASSWORD,'secret-marker')
+    assert.equal(result.FRONTEND_HOST_PORT,undefined)
+  } finally {rmSync(pw,{recursive:true,force:true})}
 })

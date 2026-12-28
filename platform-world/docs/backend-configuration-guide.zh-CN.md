@@ -9,12 +9,16 @@
 | 运行位置 | 配置来源和目标 |
 | --- | --- |
 | Python 宿主机 | [模板](../backend-python/.env.example)对应 `backend-python/.env`。[settings.py](../backend-python/settings.py) 优先取同名进程变量。冻结版在可执行文件旁找 `.env`。API 示例端口 8000，MySQL 示例 `127.0.0.1:3307`。 |
-| 仅 MySQL 在 Docker | [开发](../deployment/docker-compose.database-only.yml)通过 `env_file` 注入 Python 的 `.env`，`MYSQL_HOST_PORT` 默认映射 3307 → 3306。[新项目](../deployment/docker-compose.database-only.private.yml)使用私网，不发布数据库端口。[旧版端口叠加文件](../deployment/docker-compose.database-only.prod.yml)清除开发 env_file，发布端口取指定生产 `--env-file` 的 `MYSQL_PORT`。 |
-| Docker Dev | [Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../deployment/linux-dev.zh-CN.md) · `mysql:3306` |
-| [Python + JS 开发](../deployment/python-javascript/docker-compose.dev.yml) | 按[模板](../backend-python/.env.docker.dev.example)准备 `backend-python/.env.docker.dev`，通过 `env_file` 注入后端和同栈 MySQL。容器内示例为 `mysql:3306`，宿主机发布端口由 `DEV_MYSQL_HOST_PORT` 控制，默认 3307。 |
-| Python 生产 [TS](../deployment/python-typescript/docker-compose.prod.yml) / [JS](../deployment/python-javascript/docker-compose.prod.yml) | 按[首装手册](../deployment/windows.zh-CN.md)从[模板](../backend-python/.env.docker.prod.example)准备 `PW_ENV_FILE`，只读挂载到 `/app/.env`，私网连接 `mysql:3306`。独立包 [TS](../deployment/standalone/python-typescript/compose.yml) / [JS](../deployment/standalone/python-javascript/compose.yml) 的外层 `.env` 与挂载的 `backend/.env` 分开。 |
+| 仅 MySQL 在 Docker | [开发](../deployment/docker-compose.database-only.yml)仅为非托管旧站保留原 Python `.env` 入口，新站使用[专属 db.env](../deployment/docs/storage.zh-CN.md)，`MYSQL_HOST_PORT` 默认映射 3307 → 3306。[新项目](../deployment/docker-compose.database-only.private.yml)使用私网，不发布数据库端口。[旧版端口叠加文件](../deployment/docker-compose.database-only.prod.yml)清除开发 env_file，发布端口取指定生产 `--env-file` 的 `MYSQL_PORT`。 |
+| [Docker Dev](../deployment/linux-dev.zh-CN.md) | Python + TS 和 C# + JS 分时共用 `mysql:3306`。默认免填，`deployment/.env.dev` 按需设置绑定和 Python API 授权。首次创建生成私有 `db.env`、`app.env` 和配套账号。C# 沿用 `backend-csharp/.env.docker.dev` 或其示例读取授权，启动器生成 `runtime.json`。 |
+| [Python + JS 源码联调](../deployment/README.zh-CN.md#宿主机源码开发与-database-only) | 在宿主机分别使用 `backend-python/.env` 和 `frontend-javascript/.env`。保留旧站版本、配置和数据，新 Dev 不接管旧卷。 |
+| 手工 Compose 生产 [TS](../deployment/python-typescript/docker-compose.prod.yml) / [JS](../deployment/python-javascript/docker-compose.prod.yml) | 用组合目录的 `.env.prod` 或原站点 `compose.env` 指定镜像、端口和 `PW_ENV_FILE`。按[容器模板](../deployment/python-typescript/app.env.example)在其指向的私有 `app.env` 配置主库、JWT 与 API 授权，容器只读挂载到 `/app/.env`。TS 复用已有 database-only 时，在[私网叠加配置](../deployment/docker-compose.app-private.yml)中用 `PW_DB_NETWORK` 指定原网络。 |
+| [外置 MySQL 托管 Python + TS](../deployment/docs/permissions.zh-CN.md) | Win/Linux 的端口和 API 授权放 `deployment/python-typescript/.env.prod`。沿用获准的接库流程，安装器生成每版 `app.env`，勿手改或在部署参数里重填密码。 |
+| 独立交付 [TS](../deployment/standalone/python-typescript/compose.yml) / [JS](../deployment/standalone/python-javascript/compose.yml) | 现场私有 `backend/.env` 与外层 Compose 部署参数分开。 |
 | C# 宿主机 | [开发配置](../backend-csharp/Properties/launchSettings.json)选择 Development。[appsettings.json](../backend-csharp/appsettings.json) 保存非秘密默认值，监听 `127.0.0.1:18108`。User 默认关闭，[启动校验](../backend-csharp/Configuration/StartupConfiguration.cs)会拒启。[Program.cs](../backend-csharp/Program.cs) 的 `/health` 仅证明进程存活。 |
 | [JS](../frontend-javascript/.env.example) 5190 / [TS](../frontend-typescript/.env.example) 5191 | `VITE_API_BASE_URL` 指定 API 路径，`VITE_PROXY_TARGET` 指定开发代理上游，示例仍指向 Python 8000。`VITE_*` 不放数据库凭据或后端密钥。页面权限不能授权 API。 |
+
+Mac Docker Desktop 手工 Python + TS Prod 复用本机已登记的 database-only bind 时，先按[接入步骤](../deployment/python-typescript/README.zh-CN.md#mac-接入已迁移的-database-only-bind)核对原挂载与回环发布。源码用 `127.0.0.1:3307`，手工 Prod 仅在私有 `app.env` 改用 `host.docker.internal:3307`，原内网部署保留 `mysql:3306`。叠加 app-private 后先做双网只读探测，核验通过再启动并独立登录。目标不符或拒绝即停。
 
 ## C# 先选模式，再对字段
 
@@ -29,7 +33,7 @@
 | `MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_DATABASE`、`MYSQL_USER`、`MYSQL_PASSWORD` | 依次对应 `SharedDev:ConnectionString` 的 `Server`、`Port`、`Database`、`User ID`、`Password`，只允许这五项各一次。按访问位置核对，[当前实现](../backend-csharp/Infrastructure/Persistence/SharedDatabase.cs)仅接受 `127.0.0.1`。库名、账号须匹配 `SharedDev:Database`、`SharedDev:Account`，另核实例 `SharedDev:ServerUuid` 和目标限制 `SharedDev:Isolation`。不能直接填 SQLAlchemy URL。运行时口令来自获准使用的 MySQL 应用账号，由本人私下提供。 |
 | `MYSQL_ROOT_USER`、`MYSQL_ROOT_PASSWORD`、用户登录密码 | 管理凭据禁止用于应用连接。用户登录密码只用于应用认证。 |
 | `JWT_SECRET_KEY` | 禁止复制。独立随机生成 `SharedDev:SigningKeyBase64` 与 `SharedDev:BindingKeyBase64`，须不同，解码后各至少 32 字节。`Auth:SigningKeyBase64`、`UserDatabase:ConnectionString`、`UserDatabase:InstanceId` 保持为空。切换后重新登录。 |
-| `API_PERMISSION_MODE`、`SUPERVISOR_API_PERMISSIONS_JSON`、`OPERATOR_API_PERMISSIONS_JSON` | 依次核对 `Auth:PermissionMode`、`Auth:SupervisorPermissionsJson`、`Auth:OperatorPermissionsJson`。Python 模板为 legacy，C# 默认 actions，逐角色核对实际操作，不能假定等权。 |
+| `SUPERVISOR_API_PERMISSIONS_JSON`、`OPERATOR_API_PERMISSIONS_JSON` | 与 C# 的 `Auth:SupervisorPermissionsJson`、`Auth:OperatorPermissionsJson` 逐角色核对。Python 固定校验[动作权限](../deployment/docs/permissions.zh-CN.md)。 |
 | [Python 业务时间](../backend-python/common/integration/envelope.py) | 核对 [C#](../backend-csharp/Common/Time/BusinessTime.cs) 的 `BusinessTimeZone` 为 `Asia/Shanghai`、MySQL 会话为 `+08:00`、业务 DATETIME 保存上海本地时间。系统时区或端口相同不足以证明一致。 |
 
 ## 授权边界

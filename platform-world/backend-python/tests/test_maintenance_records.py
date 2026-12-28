@@ -140,7 +140,11 @@ def isolated(request):
 
     app.dependency_overrides[get_db] = session
     app.dependency_overrides[get_current_user] = user
-    app.state.role_api_permissions = {"operator": {"maintenance"}, "supervisor": {"auxiliary"}}
+    app.state.api_permission_mode = "actions"
+    app.state.role_api_permissions = {
+        "operator": {"maintenance.records.read", "maintenance.records.write"},
+        "supervisor": {"maintenance.stop_records.read", "maintenance.stop_records.write"},
+    }
     try:
         yield TestClient(app), engine
     finally:
@@ -150,16 +154,8 @@ def isolated(request):
 ADMIN = {"x-test-role": "admin"}
 
 
-@pytest.fixture(params=["legacy", "actions"])
-def ledger(request, isolated):
-    """以等价的单域权限分别复验台账。这里注入守卫输入，子集校验由启动测试覆盖。"""
-    client, _ = isolated
-    client.app.state.api_permission_mode = request.param
-    if request.param == "actions":
-        client.app.state.role_api_permissions = {
-            "operator": {"maintenance.records.read", "maintenance.records.write"},
-            "supervisor": {"maintenance.stop_records.read", "maintenance.stop_records.write"},
-        }
+@pytest.fixture
+def ledger(isolated):
     return isolated
 
 
@@ -876,7 +872,7 @@ def test_quick_log_and_manual_fault_examples(ledger):
     assert client.get(PUBLIC + "/stop-records").json()["data"]["total"] == 1
 
 
-@pytest.mark.parametrize("mode", ["legacy", "actions"])
+@pytest.mark.parametrize("mode", [None, "actions"])
 def test_retired_items_and_manifest(monkeypatch, mode):
     from settings import settings
     monkeypatch.setattr(settings, "API_PERMISSION_MODE", mode)

@@ -1,10 +1,11 @@
 // 新独立开发库，旧命名卷仍使用原始 Compose。不会执行应用迁移。
+import {unusedProject} from './lib/project.mjs'
 import {lstatSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseEnv} from 'node:util'
-import {composePath,exclusive,mysqlCommand,checkOwners,checkCase,checkModel} from './bind.mjs'
-import {localEngine,prepare} from './prepare.mjs'
-import {root,prepareRoot,directory,storage,storageMode,freePorts,dataMount,checkBind,policy,image,privateText,registration,validateMount} from './storage.mjs'
+import {composePath,exclusive,mysqlCommand,checkOwners,checkCase,checkModel} from './lib/bind.mjs'
+import {localEngine,prepare} from './lib/prepare.mjs'
+import {root,prepareRoot,directory,storage,storageMode,freePorts,dataMount,checkBind,policy,image,privateText,registration,validateMount} from './lib/storage.mjs'
 import {check,docker,hex,inspect} from './windows/common.mjs'
 
 function loopback(ports,port) {
@@ -21,8 +22,8 @@ function validDatabase(name) {
 
 function validProject(project,state) {
   return /^pw[a-f0-9]{12}db$/.test(project) ||
-    (project==='aiis-ics-arch-database-only-bind' && state?.project===project &&
-      state.mode==='bind' && !state.pending && Boolean(state.uuid && state.network))
+    (state?.project===project && ['bind','volume'].includes(state.mode) &&
+      project==='aiis-ics-arch-database-only-'+state.mode && !state.pending && Boolean(state.uuid && state.network))
 }
 
 function registered(site,vars) {
@@ -133,10 +134,11 @@ function operate(site,file,action,port,requested,platform,create,database) {
     check(!lstatSync(site,{throwIfNoEntry:false}),'New site required')
     freePorts('127.0.0.1',[port])
     if (requested==='bind') checkOwners(join(site,'mysql'),null,true)
+    unusedProject('aiis-ics-arch-database-only-'+requested)
     prepared=prepare(null,platform)
     if (requested==='bind') probe=checkBind(prepared.mysql)
     directory(site,true)
-    writeFileSync(file,`COMPOSE_PROJECT_NAME=pw${hex(6)}db
+    writeFileSync(file,`COMPOSE_PROJECT_NAME=aiis-ics-arch-database-only-${requested}
 MYSQL_DATABASE=${database}
 MYSQL_ROOT_PASSWORD=${hex(32)}
 MYSQL_HOST_PORT=${port}
@@ -156,7 +158,7 @@ MYSQL_HOST_PORT=${port}
     /^[1-9]\d{3,4}$/.test(vars.MYSQL_HOST_PORT) && +vars.MYSQL_HOST_PORT>=1024 && +vars.MYSQL_HOST_PORT<=65535,
     'Invalid database registration')
   const state=create?null:registered(site,vars)
-  check(validProject(project,state),'Invalid database project')
+  check(create?project==='aiis-ics-arch-database-only-'+requested:validProject(project,state),'Invalid database project')
   if (create) check(vars.MYSQL_DATABASE===database,'Create configuration changed')
   else check(diagnostic||!state.pending,'Incomplete registration')
   const original=create?null:target(site,vars,diagnostic)
@@ -202,7 +204,8 @@ MYSQL_HOST_PORT=${port}
     !service.entrypoint && Object.keys(service.networks).join()==='default' && model.networks.default.name===project+'_default' &&
     service.volumes.length===1 && mount.type===mode && mount.target==='/var/lib/mysql' && !mount.read_only &&
     (mode==='volume'?mount.source==='mysql_data' && model.volumes.mysql_data.external===true &&
-      model.volumes.mysql_data.name===project+'_mysql_data':
+      service.labels['pw.mysql.volume']===project+'_mysql_data' && !service.labels['pw.mysql.path'] &&
+      !service.labels['pw.mysql.policy'] && model.volumes.mysql_data.name===project+'_mysql_data':
       composePath(mount.source)===env.PW_MYSQL_DIR && mount.bind?.create_host_path===false) &&
     service.ports.length===1 && published.target===3306 && published.protocol==='tcp' &&
     published.host_ip==='127.0.0.1' && published.published===vars.MYSQL_HOST_PORT &&
@@ -239,4 +242,4 @@ MYSQL_HOST_PORT=${port}
     throw Error('Verification failed')
   }
 }
-try {main(process.argv.slice(2))} catch { console.error('Database-only operation failed. Verify configuration and ownership manually.'); process.exitCode=1 }
+try {main(process.argv.slice(2))} catch { console.error('Database-only operation failed. Verify ownership. Use the original site for occupied resources.'); process.exitCode=1 }

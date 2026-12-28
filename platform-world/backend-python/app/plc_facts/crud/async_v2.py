@@ -7,26 +7,25 @@ from sqlalchemy.orm import load_only
 from ..models.v2 import LatestPointV2, SampleV2
 from ..models.source_registry import PlcSourceRegistry
 from ..v2_domain import stored_points, stored_value
-from .sync_v2_maintenance import SUMMARY_FIELDS, CLOCK_SQL, checked_clock, reject_target, runtime_target_now, read_target_now
+from .sync_v2_maintenance import SUMMARY_FIELDS, CLOCK_SQL, checked_clock, reject_target, runtime_now as sync_runtime_now
 
 
 def key(value):
     return value.encode('utf-8')
 
 
-async def target_now(db, target):
-    return await db.run_sync(runtime_target_now, target)
-
-
-async def read_now(db, target, operation):
-    return await db.run_sync(read_target_now, target, operation)
+async def runtime_now(db):
+    try:
+        return await db.run_sync(sync_runtime_now)
+    except SQLAlchemyError:
+        reject_target('query')
 
 
 async def clock_now(db):
     try:
         return checked_clock(*(await db.execute(CLOCK_SQL)).one())
     except SQLAlchemyError:
-        reject_target('database_clock_probe_failed')
+        reject_target('query')
 
 
 async def identities(db, sample):

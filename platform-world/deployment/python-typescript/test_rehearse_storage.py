@@ -16,7 +16,7 @@ steps = lru_cache(maxsize=1)(tool.expected_steps)
 
 class RecoveryGuards(unittest.TestCase):
     def setUp(self):
-        root = Path(__file__).resolve().parents[3] / ".local/ARCH-PW-009"
+        root = Path(__file__).resolve().parents[3] / ".local/ARCH-PW-023/dev"
         root.mkdir(exist_ok=True, parents=True)
         directory = TemporaryDirectory(dir=root)
         self.addCleanup(directory.cleanup)
@@ -42,9 +42,9 @@ class RecoveryGuards(unittest.TestCase):
                                             "MYSQL_ROOT_PASSWORD="+"a"*64)
         (self.folder / "app.env").write_text(f"MYSQL_DATABASE={self.database}\nMYSQL_HOST=mysql\n"
                                              "API_V1_PREFIX=/api/v1\nAPP_NAME=test\nAPP_VERSION=1\nDEBUG=False\nTESTING=False\nTZ=Asia/Shanghai\n"
-                                             "MYSQL_ROOT_USER=\nMYSQL_ROOT_PASSWORD=\nPRIMARY_DATABASE=mysql\nDATABASE_TYPE=mysql\n"
+                                             "PRIMARY_DATABASE=mysql\nDATABASE_TYPE=mysql\n"
                                              "ACCESS_TOKEN_EXPIRE_MINUTES=120\nREFRESH_TOKEN_EXPIRE_DAYS=7\nJWT_ALGORITHM=HS256\n"
-                                             "MYSQL_ENABLED=True\nAPI_PERMISSION_MODE=actions\n"
+                                             "MYSQL_ENABLED=True\n"
                                              "ADMIN_BOOTSTRAP_ENABLED=False\nJWT_SECRET_KEY="+"d"*64+"\n"
                                              "MYSQL_USER=pwapp\nMYSQL_PORT=3306\nMYSQL_PASSWORD="+"b"*48)
         (self.folder / "initial-admin.txt").write_text("synthetic")
@@ -93,11 +93,11 @@ class RecoveryGuards(unittest.TestCase):
 
     def test_actual_settings_template_and_overrides(self):
         app = self.folder / "app.env"
-        doc = (self.backend / ".env.docker.prod.example").read_text()
-        values = dict(MYSQL_DATABASE=self.database, MYSQL_PASSWORD="b"*48, JWT_SECRET_KEY="d"*64,
-                      API_PERMISSION_MODE="actions")
+        doc = Path(__file__).with_name("app.env.example").read_text()
+        values = dict(MYSQL_DATABASE=self.database, MYSQL_PASSWORD="b"*48, JWT_SECRET_KEY="d"*64)
         app.write_text("\n".join(k+"="+values[k] if k in values else line for line in doc.splitlines()
                                   for k in [line.partition("=")[0]]))
+        self.assertNotIn("API_PERMISSION_MODE", app.read_text())
         tool.rehearse(self.source, self.target, True)
         self.assertFalse(self.path.exists())
         script = Path(__file__).with_name("validate_settings.py").read_text()
@@ -107,8 +107,41 @@ class RecoveryGuards(unittest.TestCase):
             return self.local_settings(script, json.dumps(payload))
 
         self.assertEqual(validate(dict(DEBUG="True", BACKEND_PORT="8000")), "ok")
-        for overrides in (dict(API_V1_PREFIX="/other"), dict(BACKEND_WORKERS=0), dict(LOG_MAX_BYTES="bad")):
+        self.assertEqual(validate(dict(API_PERMISSION_MODE="actions")), "ok")
+        # 初始化程序仅临时覆盖自举凭据，日常模板继续使用安全的账号与日志默认值。
+        self.local_settings("""
+from settings import Settings, settings
+assert settings.BACKEND_WORKERS == 4 and not settings.TESTING and not settings.BACKEND_MOCK_ENABLED
+assert settings.LOG_DIR == "logs" and settings.LOG_LEVEL == "INFO"
+assert settings.ADMIN_BOOTSTRAP_ENABLED is False and not settings.ADMIN_BOOTSTRAP_PASSWORD
+boot = Settings(ADMIN_BOOTSTRAP_ENABLED=True, ADMIN_BOOTSTRAP_PASSWORD="synthetic")
+assert boot.ADMIN_BOOTSTRAP_USERNAME == boot.ADMIN_BOOTSTRAP_ROLE == "admin"
+assert boot.ADMIN_BOOTSTRAP_ENABLED and boot.ADMIN_BOOTSTRAP_PASSWORD == "synthetic"
+assert not (boot.ADMIN_BOOTSTRAP_RESET_PASSWORD or boot.SUPERVISOR_BOOTSTRAP_ENABLED or boot.OPERATOR_BOOTSTRAP_ENABLED)
+""", "")
+        for overrides in (dict(API_PERMISSION_MODE="legacy"), dict(MYSQL_ROOT_USER="root"),
+                          dict(API_V1_PREFIX="/other"), dict(BACKEND_WORKERS=0), dict(LOG_MAX_BYTES="bad")):
             self.assertNotEqual(validate(overrides), "ok")
+
+    def test_database_only_and_manual_production_env_paths(self):
+        import yaml
+        deploy = Path(__file__).resolve().parents[1]
+        def services(name):
+            return yaml.safe_load((deploy / name).read_text())["services"]
+
+        mysql = services("docker-compose.database-only.yml")["mysql"]
+        self.assertEqual(mysql["env_file"], ["${PW_DB_ENV_FILE:-../backend-python/.env}"])
+        for pair in ("python-typescript", "python-javascript"):
+            prod = services(f"{pair}/docker-compose.prod.yml")
+            self.assertEqual(set(prod), {"backend", "frontend"})
+            mount, = [v for v in prod["backend"]["volumes"] if v["target"] == "/app/.env"]
+            self.assertTrue(mount["read_only"] and mount["source"].startswith("${PW_ENV_FILE:?"))
+
+        standalone = services("standalone/python-javascript/compose.yml")
+        self.assertEqual(set(standalone), {"backend", "frontend"})
+        mount, = [v for v in standalone["backend"]["volumes"] if v["target"] == "/app/.env"]
+        self.assertTrue(mount["read_only"])
+        self.assertEqual(mount["source"], "./backend/.env")
 
     def test_all_required_and_invalid_settings(self):
         app = self.folder / "app.env"

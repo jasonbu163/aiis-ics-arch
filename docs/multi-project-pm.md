@@ -705,9 +705,9 @@ aiis-ics-l2-<project-id>::UPGRADE-001
 
 ## 21. Architecture 长期 Docker dev 环境
 
-本节记录本次迁移完成后的长期 Core 开发入口。现行命令见 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。它使用 `platform-world/deployment/python-javascript/docker-compose.dev.yml`、MySQL `8.4.6`、
-backend/frontend 源码 bind mount、一次性 migration 服务和 named volumes。该环境用于本地开发，
-不等于 production readiness，也不替代后续 release gate。
+当前 [Docker Dev](../platform-world/deployment/linux-dev.zh-CN.md) 支持 Python + TS 和 C# + JS，分时共用内置 MySQL。Python + JS 保留[宿主机源码联调](../platform-world/deployment/README.zh-CN.md#宿主机源码开发与-database-only)和[生产兼容部署](../platform-world/deployment/python-javascript/README.zh-CN.md)。
+
+以下保留 ARCH-DEV-001 的迁移和验证记录。当时的 Python + JS 独立开发栈使用 MySQL `8.4.6`、源码 bind mount、一次性 migration 服务和命名卷。已有站点保留原版本、配置和数据，新 Dev 不接管旧卷。
 
 ### 21.1 本次 env 迁移事实
 
@@ -727,11 +727,11 @@ Human Owner 将旧 Vibe 环境中的 backend/frontend dev env 复制到 Architec
 
 ### 21.2 首次启动准备
 
-当前 env 模板、文件作用域和首次准备见 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。
+当前首装和已有站点启动步骤见 [Docker Dev 手册](../platform-world/deployment/linux-dev.zh-CN.md)。
 
 ### 21.3 首次构建和启动
 
-以下 Docker Desktop 容器显示名记录 ARCH-DEV-001 当时的配置。现行名称见 [PW 部署说明](../platform-world/deployment/README.zh-CN.md#命令起点)。
+以下 Docker Desktop 容器显示名记录 ARCH-DEV-001 当时的配置。当前 Dev 按工作目录分配独立的项目名。
 
 ```text
 aiis-ics-arch-dev-mysql
@@ -740,19 +740,19 @@ aiis-ics-arch-dev-backend
 aiis-ics-arch-dev-frontend
 ```
 
-`bootstrap` 是按需的一次性维护容器。固定名称使同一 daemon 无法同时运行第二套同名 dev 栈。迁移和启动使用 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。
+旧栈的 `bootstrap` 是按需的一次性维护容器。当时的固定名称限制了同一 daemon 上的并行部署。
 
 ### 21.4 日常开发
 
-源码通过 bind mount 使用 Uvicorn reload 和 Vite HMR。依赖、镜像或模块拓扑变更后的操作见 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈)。模块 Registry 不建表，结构变更需显式迁移。
+旧栈通过源码 bind mount 使用 Uvicorn reload 和 Vite HMR。模块 Registry 不建表，结构变更需显式迁移。
 
 ### 21.5 可选本地管理员
 
-采用 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈) 的显式 bootstrap 步骤。不要默认启用 supervisor/operator，也不要把项目权限矩阵复制回 Architecture Core。
+旧栈显式运行 bootstrap。当前 Docker Dev 在首次创建时自动初始化 admin。不要默认启用 supervisor/operator，也不要把项目权限矩阵复制回 Architecture Core。
 
 ### 21.6 停止、保留和清空
 
-采用 [PW 源码开发栈](../platform-world/deployment/README.zh-CN.md#源码开发栈) 的停止方式并保留命名卷。旧验证曾区分停止服务和重建本地 dev 数据卷。已有 MySQL 卷建立后，仅修改 env 不会自动修改数据库内部账号。
+当前 Docker Dev 通过 `node dev.mjs stop` 停止并保留数据。旧验证曾区分停止服务和重建本地 dev 数据卷。已有 MySQL 卷建立后，仅修改 env 不会自动修改数据库内部账号。
 
 ### 21.7 执行 1.0.0 手工定版前的人工 gate
 

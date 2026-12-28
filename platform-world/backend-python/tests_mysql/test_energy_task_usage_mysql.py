@@ -290,8 +290,8 @@ async def test_task_usage_http_snapshot_and_registered_atomicity(fixture_mysql, 
             before = query(engine, "SELECT id,task_no,local_values FROM energy_consumption_main ORDER BY id")
             await usage("000A")
             assert query(engine, "SELECT id,task_no,local_values FROM energy_consumption_main ORDER BY id") == before
-            monkeypatch.setattr(routes, "get_profile", lambda: {**profile, "target": {**profile["target"], "serverUuid": str(uuid4())}})
-            assert (await client.get(USAGE, params={"taskNo":"000A"})).status_code == 503
+            monkeypatch.setattr(routes, "get_profile", lambda: {**profile, "target": {"serverUuid": str(uuid4())}})
+            assert (await client.get(USAGE, params={"taskNo":"000A"})).status_code == 200
             monkeypatch.setattr(routes, "get_profile", lambda: profile)
             with monkeypatch.context() as closed:
                 from app.equipment_observation.domain import reject

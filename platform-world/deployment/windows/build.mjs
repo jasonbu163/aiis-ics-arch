@@ -1,5 +1,5 @@
 // 按提交或获批的本地快照复制构建输入，生成只包含白名单参数的生产候选。
-import {pageGrants,pythonGrants} from './permissions.mjs'
+import {pageGrants,pythonGrants,pythonActions,pythonApplication} from './permissions.mjs'
 import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
@@ -15,7 +15,7 @@ function pnpm(args,cwd) {
   delete options.env.VITE_OPERATOR_PAGE_ACCESS_JSON
   return windows ? run('cmd.exe',['/d','/c','pnpm',...args],options) : run('pnpm',args,options)
 }
-const profiles = {task:'TASK_INTEGRATION_PROFILE_FILE',obs:'OBSERVATION_PROFILE_FILE',plc:'PLC_FACTS_V2_PROFILE_FILE',
+const profiles = {task:'TASK_INTEGRATION_PROFILE_FILE',obs:'OBSERVATION_PROFILE_FILE',
   consumers:'ACQ_CONSUMPTION_CREDENTIALS_FILE'}
 export function settings(dir,cs=false) {
   const files=manifest(dir)
@@ -27,20 +27,23 @@ export function settings(dir,cs=false) {
     check(json(join(dir,name))?.constructor===Object,'Expected JSON object')
   }
   const page=['VITE_SUPERVISOR_PAGE_ACCESS_JSON','VITE_OPERATOR_PAGE_ACCESS_JSON','VITE_SCHEDULING_ADOPTED']
-  const keys=cs?['SCHEDULING_ADOPTED','ACQUISITION_ADOPTED','SUPERVISOR_API_PERMISSIONS_JSON','OPERATOR_API_PERMISSIONS_JSON']:['SUPERVISOR_API_PERMISSIONS_JSON','OPERATOR_API_PERMISSIONS_JSON','SCHEDULING_ADOPTED','SCHEDULING_LEGACY_WRITES_PAUSED',
-    'PERFORMANCE_MAPPING_INGEST_ID','TASK_INTEGRATION_ENABLED','OBSERVATION_ENABLED','PLC_FACTS_V2_ENABLED',...Object.values(profiles)]
+  const keys=cs?['SCHEDULING_ADOPTED','ACQUISITION_ADOPTED','SUPERVISOR_API_PERMISSIONS_JSON','OPERATOR_API_PERMISSIONS_JSON']:['SUPERVISOR_API_PERMISSIONS_JSON','OPERATOR_API_PERMISSIONS_JSON','OBSERVATION_SCOPES_JSON','SCHEDULING_LEGACY_WRITES_PAUSED',
+    'PERFORMANCE_MAPPING_INGEST_ID','TASK_INTEGRATION_ENABLED',...Object.values(profiles)]
   for (const [values,allowed] of [[frontend,page],[backend,keys]]) {
     for (const [key,value] of Object.entries(values)) {
       check(allowed.includes(key) && typeof value==='string' && !/['$\r\n\\]/.test(value),'Unsupported setting')
-      if (key.endsWith('_JSON')) check(Array.isArray(JSON.parse(value)),'Expected JSON array')
+      // 观测范围由候选镜像的实际加载器验证，显式私有文件具有优先权。
+      if (key.endsWith('_JSON') && key!=='OBSERVATION_SCOPES_JSON') {
+        try { check(Array.isArray(JSON.parse(value)),'Expected JSON array') }
+        catch { throw Error(key+': expected JSON array') }
+      }
       if (/_(ENABLED|ADOPTED|PAUSED)$/.test(key)) check(['true','false'].includes(value),'Expected boolean string')
     }
   }
-  check((frontend.VITE_SCHEDULING_ADOPTED??'false')===(backend.SCHEDULING_ADOPTED??'false'),'Scheduling mismatch')
+  if (cs) check((frontend.VITE_SCHEDULING_ADOPTED??'false')===(backend.SCHEDULING_ADOPTED??'false'),'Scheduling mismatch')
   for (const [name,key] of Object.entries(profiles)) {
     const file=name+'.json'
-    const flag={task:'TASK_INTEGRATION_ENABLED',obs:'OBSERVATION_ENABLED',plc:'PLC_FACTS_V2_ENABLED'}[name]
-    if (backend[key] || backend[flag]==='true') check(files[file] && (!backend[key] || backend[key]==='/run/pw/'+file),'Missing or invalid '+file)
+    if (backend[key] || (name==='task' && backend.TASK_INTEGRATION_ENABLED==='true')) check(files[file] && (!backend[key] || backend[key]==='/run/pw/'+file),'Missing or invalid '+file)
     if (files[file]) backend[key]='/run/pw/'+file
   }
   return {frontend,backend,files}
@@ -59,6 +62,7 @@ function source(front,commit,cs) {
   const deployment='platform-world/deployment/'
   const selected=['platform-world/'+front,'platform-world/backend-python',deployment+'windows',
     deployment+'python-'+front.slice(9)+'/docker-compose.prod.yml',deployment+'docker-compose.app-private.yml',
+    deployment+'python-typescript/app.env.example',
     deployment+'docker-compose.database-only.yml',deployment+'docker-compose.database-only.prod.yml']
   if (cs) selected.push(deployment+'csharp-javascript')
   for (const path of git('ls-files','-z','--',...selected).split('\0').filter(Boolean)) {
@@ -109,8 +113,8 @@ export function stageExternal(state,site,commit,refreshWeb,image,ports) {
   check(configHash(old.nginx)===old.conf,'Runtime changed during update')
   if (image && !cs) {
     const file=join(dir,runtime), app=parseEnv(read(file))
-    const grants=pythonGrants(join(pw,'backend-python'),app)
-    if (Object.keys(grants).length) saveApp(file,{...app,...grants})
+    const grants=pythonGrants(join(pw,'deployment','python-typescript'),app)
+    saveApp(file,pythonApplication(app,grants))
   }
   if (refreshWeb) {
     const files=source(front,commit,cs)
@@ -217,10 +221,17 @@ export function build(state,site,commit,record,images,runtimePassword) {
   }
   else { mkdirSync(cfg); save(join(cfg,'settings.json'),{frontend:{},backend:{},files:{}}) }
   const {frontend,backend,files:privateFiles}=settings(cfg,cs)
-  const app=cs?{}:parseEnv(read(join(site,'base.env')))
-  Object.assign(app,backend)
-  if (!cs) {
-    if (state.external) Object.assign(app,pythonGrants(join(pw,'backend-python'),app))
+  let app=cs?{}:parseEnv(read(join(site,'base.env')))
+  if (cs) Object.assign(app,backend)
+  else {
+    const prior=active?parseEnv(read(join(site,active.version,'app.env'))):app
+    for (const key of ['OBSERVATION_PROFILE_FILE','ACQ_CONSUMPTION_CREDENTIALS_FILE']) {
+      check(!prior[key] || backend[key],'Retain approved private files in pending settings')
+    }
+    if (prior.OBSERVATION_SCOPES_JSON && !Object.hasOwn(backend,'OBSERVATION_SCOPES_JSON'))
+      app.OBSERVATION_SCOPES_JSON=prior.OBSERVATION_SCOPES_JSON
+    app=pythonApplication({...app,...backend},pythonActions(backend,prior))
+    if (state.external) Object.assign(app,pythonGrants(join(pw,'deployment','python-typescript'),app))
     saveApp(join(dir,'app.env'),app)
   }
   const web=join(input,front)
@@ -255,18 +266,12 @@ export function build(state,site,commit,record,images,runtimePassword) {
 from pathlib import Path
 from app.task.eligibility import get_profile as task
 from app.equipment_observation.profile import get_profile as observation
-from app.plc_facts.v2_config import get_profile as plc
 from app.plc_facts.consumption_config import get_grants
-import json, sys
-expected=json.load(sys.stdin)
 if Path('/run/pw/task.json').exists(): task()
 if Path('/run/pw/consumers.json').exists(): get_grants()
-for name,loader in [('obs',observation),('plc',plc)]:
- if Path('/run/pw/'+name+'.json').exists():
-  target=loader()['target']
-  assert target['serverUuid']==expected['uuid'] and target['schema']==expected['id']
+observation()
 `
   docker(['run','-i','--rm','--network','none','-v',volume+':/run/pw:ro','-v',join(dir,'app.env')+':/app/.env:ro',
-    candidate.image,'python','-c',validate],{input:JSON.stringify({uuid:state.uuid,id:state.id})})
+    candidate.image,'python','-c',validate])
   return candidate
 }

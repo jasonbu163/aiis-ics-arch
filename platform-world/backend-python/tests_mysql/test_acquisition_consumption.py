@@ -31,12 +31,11 @@ from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 
-from app.equipment_observation.services import guard as observation_guard
 from app.plc_facts.api import consumption, source_registry, v2
 from app.plc_facts.consumption_config import get_grants
 from app.plc_facts.crud import async_v2
 from app.plc_facts.services import async_consumption, observation_evidence, sync_v2_maintenance
-from app.plc_facts.v2_config import CONSUMPTION_REVISION, TABLE_NAMES_REVISION, load_profile
+from app.plc_facts.v2_config import CONSUMPTION_REVISION, TABLE_NAMES_REVISION
 from app.plc_facts.v2_domain import V2Error, wire_time
 from core.registrar import create_app
 
@@ -389,11 +388,9 @@ async def runtime(isolated, runtime_credentials, monkeypatch, tmp_path):
     profile_path = tmp_path / 'old-facts-profile.json'
     profile_bytes = bytes_body(profile)
     profile_path.write_bytes(profile_bytes)
-    profile_settings = SimpleNamespace(PLC_FACTS_V2_PROFILE_FILE=profile_path)
     for module in (consumption, source_registry, v2):
-        monkeypatch.setattr(module, 'get_profile', lambda: load_profile(profile_settings))
         monkeypatch.setattr(module, 'get_db_session', session)
-    monkeypatch.setattr(observation_evidence, 'get_profile', lambda: load_profile(profile_settings))
+    monkeypatch.setenv('PLC_FACTS_V2_PROFILE_FILE', str(profile_path))
     app = create_app(testing=True)
     app.dependency_overrides[source_registry.get_current_active_admin] = lambda: SimpleNamespace(id=1)
     credentials = tmp_path / 'consumer-credential-digests.json'
@@ -466,10 +463,6 @@ async def test_stale_profile_source_management_and_observation_evidence(runtime)
     binding = {'plcId': plc, 'dbNumber': 21, 'taskPointId': 'task', 'idleValue': '',
                'maxTaskAgeSeconds': 600}
     async with await v2.get_db_session() as db:
-        target = {'schema': schema, 'serverUuid': SERVER, 'schemaRevision': TABLE_NAMES_PREDECESSOR}
-        with pytest.raises(observation_guard.EvidenceUnavailable):
-            await observation_guard.probe_target(db, target)
-        await db.rollback()
         assert await observation_evidence.current_task(db, binding) == {
             'state': 'active', 'taskNo': 'ORDER-001', 'observedAt': wire_time(now),
         }
@@ -501,15 +494,14 @@ async def test_stale_profile_source_management_and_observation_evidence(runtime)
     ('DELETE FROM acq_consumption_activation WHERE id=1',
      'INSERT INTO acq_consumption_activation (id, cutoff_at, ready) VALUES (1, %s, 1)'),
 ), ids=('table', 'column', 'type', 'unique', 'inactive', 'missing-ready'))
-async def test_incompatible_layout_declines_read_and_write(runtime, break_layout, restore_layout):
+async def test_consumer_layout_does_not_block_unrelated_read_but_blocks_write(runtime, break_layout, restore_layout):
     http, schema, now, *_ = runtime
     plc = 'layout-' + uuid4().hex[:12]
     add_source(schema, plc)
     cutoff = run_sql(schema, 'SELECT cutoff_at FROM acq_consumption_activation WHERE id=1')[0][0]
     run_sql(schema, break_layout)
     try:
-        response(await http.get('/api/v1/acquisition-data/latest', params={'plcId': plc, 'dbNumber': 21}),
-                 503, 'plc_facts_v2.not_ready')
+        assert response(await http.get('/api/v1/acquisition-data/latest', params={'plcId': plc, 'dbNumber': 21})) == {'items': []}
         response(await push(http, sample(plc, 1, now)), 503, 'plc_facts_v2.not_ready')
         for table in ('acq_plc_facts_history', 'acq_plc_facts_latest', 'acq_consumption_events',
                       'acq_consumption_streams'):
@@ -523,17 +515,13 @@ async def test_exact_maintenance_revision_identity_and_live_clock(runtime, runti
     _, schema, _, *_ = runtime
     valid = {'schema': schema, 'serverUuid': SERVER, 'schemaRevision': UNRELATED_FIXTURE_REVISION}
     async with await v2.get_db_session() as db:
-        for bad in ({'schema': 'other-schema'}, {'serverUuid': str(uuid4())}):
-            with pytest.raises(V2Error, match='not_ready'):
-                await async_v2.target_now(db, {**valid, **bad})
-            await db.rollback()
         await db.execute(text("SET time_zone = '+00:00'"))
         try:
             with pytest.raises(V2Error, match='not_ready'):
-                await async_v2.target_now(db, valid)
+                await async_v2.runtime_now(db)
         finally:
             await db.execute(text("SET time_zone = '+08:00'"))
-        await async_v2.target_now(db, valid)
+        await async_v2.runtime_now(db)
     engine = create_engine(URL.create('mysql+pymysql', username='root', password=PASSWORD,
                                       host='127.0.0.1', port=int(PORT), database=schema))
     try:

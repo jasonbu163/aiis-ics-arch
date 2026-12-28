@@ -1,14 +1,16 @@
 # JS 与 C# 同源站点
 
-[存储、兼容性与恢复](../storage.zh-CN.md)
+[存储、兼容性与恢复](../docs/storage.zh-CN.md)
 
-[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../linux-dev.zh-CN.md)。从 `platform-world/deployment` 启动。 `node dev.mjs create csharp-js`
+> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/deployment/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
+
+[Docker Dev](../docs/dev.zh-CN.md) 与 Python + TS 分时共用内置库。从 `platform-world/deployment` 操作。新站只执行一次 `node dev.mjs create csharp-js`，已有站用 `node dev.mjs up csharp-js`，切换用 `node dev.mjs switch csharp-js`。执行 `node dev.mjs status` 后在 `http://127.0.0.1:5190/login` 登录。
 
 ## 手动生产部署
 
-[Mac、Win11、Linux 国内源与官方源切换](../sources.zh-CN.md)
+[Mac、Win11、Linux 国内源与官方源切换](../docs/sources.zh-CN.md)
 
-生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../windows/external.zh-CN.md) · [Linux](../linux-prod.zh-CN.md)
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../windows/external.zh-CN.md) · [Linux](../docs/linux-prod.zh-CN.md)
 
 从仓根使用 POSIX shell，准备 Docker Engine Linux、Compose v2、Node 22、pnpm 11.11.0、curl 和已获准的现有 MySQL 私网。仅面向回环，外部访问、证书终止和现场切换另行审批。
 

@@ -116,7 +116,7 @@ def built(tmp_path, monkeypatch):
     app = create_app(testing=True)
     app.dependency_overrides[get_db] = get_fixture_db
     app.dependency_overrides[get_current_user] = user
-    app.state.role_api_permissions = {"supervisor": ("quality",), "operator": ("quality",)}
+    app.state.role_api_permissions = {"supervisor": ("quality.read", "quality.write"), "operator": ("quality.read", "quality.write")}
     yield engine, app, identity
     engine.dispose()
 

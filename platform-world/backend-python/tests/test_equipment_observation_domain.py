@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from app.equipment_observation.domain import ObservationError, scalar, task_no
-from app.equipment_observation.profile import parse_profile, require_energy_target
+from app.equipment_observation.profile import parse_profile
 from app.equipment_observation.services.guard import current_clock
 from app.equipment_observation.services.reads import freshness
 
@@ -38,13 +38,11 @@ def test_task_no_ascii_and_numeric_domain():
             scalar(invalid, "number")
 
 
-def test_nonstring_uuid_is_ignored_by_observation_and_rejected_for_energy():
+def test_nonstring_uuid_is_ignored_by_observation_and_energy():
     profile = {"target": {"serverUuid": 123, "schema": "fixture", "schemaRevision": "e9f3b5d7c021"},
                "devices": [], "readScopes": {}, "producers": [], "historyRules": [], "groupSettings": []}
     parsed = parse_profile(profile)
-    assert parsed["target"] == profile["target"]
-    with pytest.raises(ObservationError, match="not_ready"):
-        require_energy_target(parsed)
+    assert "target" not in parsed
 
 
 def test_entire_bundle_uses_device_stale_threshold_not_task_age():

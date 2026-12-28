@@ -1,4 +1,4 @@
-# 与 docker-compose.database-only.yml 叠加使用，--env-file 指向生产后端配置。
+# 与 docker-compose.database-only.yml 叠加使用，--env-file 指向独立数据库 db.env。
 # 单独的项目名隔离数据卷。仅传入 MySQL 初始化变量，不加载开发 .env 或应用密钥。
 name: aiis-ics-arch-database-only-prod
 

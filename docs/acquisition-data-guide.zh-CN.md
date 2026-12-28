@@ -26,7 +26,7 @@ GET /api/v1/acquisition-data/history/{id}
 
 ## 版本选择 · 普通演练无需迁移
 
-以下 v3 前提由运维另行核对。TS + Python 采集开关为 `PLC_FACTS_V2_ENABLED`，JS + C# 看实际 `Modules:Acquisition:Adopted`，关闭时先找部署负责人。
+v3 由运维核对 Python 采集 manifest、主连接、结构和[网络隔离](../platform-world/deployment/README.zh-CN.md)。JS + C# 仍核对实际 `Modules:Acquisition:Adopted`。
 
 默认 v2 每份样本最多 512 点。显式选用[整 DB 上报 v3](../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)时，每份样本含 1–1024 点，含空白的 UTF-8 请求原文最多 1,048,576 字节。
 
@@ -246,7 +246,7 @@ DAA 从已生效的本机采集配置生成样本，保存本机记录并按所�
 | `409` | 来源仍被准入且样本未过期时，核对样本 ID、采样序号和原始正文；来源管理的冲突则按提示核对活跃身份、代次或登记版本。 |
 | `410 plc_facts_v2.expired_unconfirmed` | 样本已到有效截止，发送方应保留原记录，按实际保留和对账流程处理，不伪造回执或改采集时间重新冒充原样本。 |
 | `422` | 核对必填字段、值类型和采集时间。 |
-| `503 acquisition_sources.not_ready` | 来源管理的目标不可用或目标不匹配；先核对服务和库。它与来源未登记导致的 `403` 是不同问题。 |
+| `503 acquisition_sources.not_ready` | Python 先核对服务、主连接、库结构和授权。它与来源未登记导致的 `403` 是不同问题。 |
 | `503 plc_facts_v2.not_ready` | 采集数据服务或目标库未就绪；先检查目标状态，保留本地样本。 |
 | 管理提交结果未知 | 若返回 `acquisition_sources.commit_outcome_unknown`，先 GET 来源列表核对登记，再决定是否原样重试，不直接当成成功。 |
 | 样本回执缺失或 `503 plc_facts_v2.commit_outcome_unknown` | 保留本机记录和原冻结正文，先核对目标与当前来源，再按原身份和原字节处理重试；不要改写原样本或伪造回执。 |

@@ -1,6 +1,6 @@
 # Python + TS 独立打包与现场交付
 
-[English](README.md) · [源码部署](../../python-typescript/README.zh-CN.md) · [现场通用要求](../../README.zh-CN.md#独立现场交付) · [运维排障](../../../docs/python-typescript-operations.zh-CN.md)
+[English](README.md) · [源码部署](../../python-typescript/README.zh-CN.md) · [现场通用要求](../../python-javascript/README.zh-CN.md#独立现场交付) · [运维排障](../../../docs/python-typescript-operations.zh-CN.md)
 
 在构建机准备镜像、TS 静态文件和模板。现场用 Docker Compose 在独立目录中运行已导入的镜像，无需仓库源码、Node 或 uv。MySQL 独立提供。默认只发布 Web 到 `127.0.0.1:18080`。
 
@@ -22,7 +22,7 @@ cp -R ../frontend-typescript/dist/. "$SITE/wwwroot/"
 cp ../frontend-typescript/nginx.conf "$SITE/nginx/nginx.conf"
 cp standalone/python-typescript/compose.yml standalone/python-typescript/compose.backend-port.yml "$SITE/"
 cp standalone/python-typescript/.env.example "$SITE/site.env"
-cp ../backend-python/.env.docker.prod.example "$SITE/backend/.env.example"
+cp python-typescript/app.env.example "$SITE/backend/.env.example"
 ```
 
 在获准的构建机沿用同一终端。下方 Web 镜像引用与[生产 Compose](../../python-typescript/docker-compose.prod.yml)一致，换版时重新核对。在交付清单中记录源码版本、前端构建参数、镜像 ID、标签及平台。
@@ -72,7 +72,7 @@ test -f backend/.env || (umask 077 && cp backend/.env.example backend/.env)
 ```
 
 1. 在 `site.env` 中按实际导入标签设置 `PW_BACKEND_IMAGE=pw-backend:site-a-001` 和 `PW_WEB_IMAGE=pw-nginx:site-a-001`。同机入口代理可保留 `PW_WEB_IP=127.0.0.1`、`PW_WEB_PORT=18080`。这些变量供 Compose 插值，检查终端是否覆盖。
-2. 在 `backend/.env` 设置 `BACKEND_HOST=0.0.0.0`、`BACKEND_PORT=8000`、`LOG_DIR=logs`、获准的 MySQL 主机、端口、库名、应用凭据、私有 JWT 密钥及权限。替换占位值，关闭调试、Mock、可选接入和账号初始化。确保服务能读取私有文件并写入 `logs/backend/`。参见[私有配置挂载限制](../../README.zh-CN.md#组装现场目录)。
+2. 在 `backend/.env` 设置 `BACKEND_HOST=0.0.0.0`、`BACKEND_PORT=8000`、`LOG_DIR=logs`、获准的 MySQL 主机、端口、库名、应用凭据、私有 JWT 密钥及权限。替换占位值，关闭调试、Mock 和账号初始化。启动前落实 [Python 隔离与换版要求](../../docs/configuration.zh-CN.md#python-换版前检查)。确保服务能读取私有文件并写入 `logs/backend/`。参见[私有配置挂载限制](../../python-javascript/README.zh-CN.md#组装现场目录)。
 3. MySQL 地址须从**容器内部**可达。若已单独准备 [database-only 生产库](../../python-typescript/README.zh-CN.md#生产部署)，使用实际发布端口。Docker Desktop 下核验 `host.docker.internal`。独立模板未添加 Linux 宿主机网关别名，Linux 应提供受限且可达的地址或 DNS，并复核 MySQL 绑定及防火墙。容器回环地址只指向自身，不能假定存在 `mysql:3306`。
 4. 初始化前先核对目标。以下查询在本地终端显示库名、服务器名和实例 UUID，须与批准的实例核对，留档时脱敏。已有库按对应迁移方案处理。
 
@@ -96,4 +96,4 @@ curl -sSI http://127.0.0.1:18080/assets/missing-check.js
 
 等待 backend 健康、frontend 运行后复查。健康应返回 HTTP 200，缺失资源应返回 HTTP 404 和 `Cache-Control: no-store`。打开 `http://127.0.0.1:18080/login`，登录、刷新深层路由、读取一条已知记录。需要时查看 `docker compose --env-file site.env -p pw-ts-site-a -f compose.yml logs --tail 50 backend frontend`。暂停用同一项目的 `stop`，恢复用上面的离线启动命令。
 
-采用**原生 Web** 时，保留 TS 的 `wwwroot/`，按[后端端口覆盖](compose.backend-port.yml)和[原生代理步骤](../../README.zh-CN.md#获批后的离线操作)仅启动后端。替换运行版本时按[更新与回退流程](../../../docs/python-typescript-operations.zh-CN.md)操作。
+采用**原生 Web** 时，保留 TS 的 `wwwroot/`，按[后端端口覆盖](compose.backend-port.yml)和[原生代理步骤](../../python-javascript/README.zh-CN.md#获批后的离线操作)仅启动后端。替换运行版本时按[更新与回退流程](../../../docs/python-typescript-operations.zh-CN.md)操作。

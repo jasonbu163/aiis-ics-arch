@@ -2,6 +2,8 @@
 
 [English](README.md) · [登记观测](../../../../contracts/published/http-api/observation-write-sources-v1/README.zh-CN.md) · [登记能耗](../../../../contracts/published/http-api/energy-registered-ingest/README.zh-CN.md)
 
+显式私有档案 `OBSERVATION_PROFILE_FILE` 优先于 `OBSERVATION_SCOPES_JSON`，只取业务范围和规则，忽略档案里的旧 target。两者缺省或留空不授旧权限，仍加载库内登记的来源和表计角色。非法、冲突或不可读时拒绝相关操作，修正后重启。
+
 **旧机器接口已退役。** 停止原有投递，核清未确认回执，分别登记观测与能耗来源，刷新 SMA 或第三方目录，按新合同重新组包。旧事件不自动转换，不要跨合同重放。保留已有数据和回执。
 
 `equipment_main` 按设备和任务保存最新的多区域完整快照；`monitor_main` 为任务追加配置为留存的过程数据；`energy_consumption_main` 为表计追加独立能耗样本，可保留发送方声明的任务号。事件须传入真实 `observedAt`；服务端保留事件时间，并将带偏移的时间转换为项目时区。登记来源按各自合同重试。实时上报覆盖同来源同任务整包，省略区域会清空已有值。

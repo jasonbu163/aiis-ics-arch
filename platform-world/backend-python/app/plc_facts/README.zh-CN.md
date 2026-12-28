@@ -2,17 +2,17 @@
 
 ## ARCH-ACQ-004 r3 来源管理
 
-运行配置仅含 `target`，其中原 `schemaRevision` 字段保留供诊断。管理员在「采集数据 → 来源配置」每台 PLC 登记 `plcId`、`instanceId`、`sourceGeneration` 和展示类型 `sourceType`。样本只匹配前三项，DB 随样本发送；实时读取需要当前登记，未过期历史独立于登记读取。[管理 OpenAPI](../../../../contracts/published/http-api/plc-facts-v2/openapi-acquisition-sources-r4.json) · [迁移与恢复](../../scripts/plc_facts_maintenance/README.zh-CN.md#r3-单表迁移与恢复)
+运行时统一用主连接。管理员在「采集数据 → 来源配置」每台 PLC 登记 `plcId`、`instanceId`、`sourceGeneration` 和展示类型 `sourceType`。样本只匹配前三项，DB 随样本发送；实时读取需要当前登记，未过期历史独立于登记读取。[管理 OpenAPI](../../../../contracts/published/http-api/plc-facts-v2/openapi-acquisition-sources-r4.json) · [迁移与恢复](../../scripts/plc_facts_maintenance/README.zh-CN.md#r3-单表迁移与恢复)
 
-旧版本的精确 revision 要求适用于当时的切换。当前浏览按[读取依赖](#读取依赖)核对结构。显式维护仍可要求精确 revision。观测通过内部证据服务读取，保留独立保护。
+旧版本的精确 revision 要求适用于当时的切换。当前浏览按[读取依赖](#读取依赖)查询业务数据。显式维护仍可要求精确 revision。观测通过内部证据服务读取，保留独立保护。
 
-样本 POST 和五个 GET 按开发合同免 Bearer，管理 API 需要 active admin。来源登记不验证设备身份。Web 可复制已提交行的三个标识；接管需要版本校验、明确确认和该 PLC 的新代次，旧队列须先核对，历史不会改写。 [操作说明](../../../../docs/acquisition-data-guide.zh-CN.md)
+样本 POST 和五个 GET 免 Bearer，管理 API 需要 active admin。来源登记不验证设备身份。Web 可复制已提交行的三个标识；接管需要版本校验、明确确认和该 PLC 的新代次，旧队列须先核对，历史不会改写。 [操作说明](../../../../docs/acquisition-data-guide.zh-CN.md)
 
 确认删除会移除来源登记并停止其上报，不删除历史。登记行中的退役代次也会删除；当相关事实和最新值已不存在时，旧代次可能无法识别。重新登记同一 PLC 应使用从未使用的新代次。
 
 ## v2 样本入口
 
-`ARCH-BE-012 r4` 新增单 PLC/DB 样本写入、逐点最新值、历史列表及详情。默认 `PLC_FACTS_V2_ENABLED=False`，`PLC_FACTS_V2_PROFILE_FILE` 为空。以下为前驱版本 `5f7a9c1e3b25` 的历史配置格式，仅供冻结 r2 工具在 r3 迁移前导入。
+`ARCH-BE-012 r4` 新增单 PLC/DB 样本写入、逐点最新值、历史列表及详情。以下为前驱版本 `5f7a9c1e3b25` 的历史配置格式，仅供冻结 r2 工具在 r3 迁移前导入。
 
 ```json
 {
@@ -35,17 +35,17 @@
 
 `da6c32f8a701` 为每个 PLC/DB 保留提交顺序和到期缺口元数据。消费者以服务身份访问新 API，选择「现在」或「仍保留的历史」起点，经租约、待投递和 ACK 管理进度。后端不重复保存点值或 POST 正文。 [消费者合同](../../../../contracts/published/http-api/acquisition-consumers-v1/README.zh-CN.md)
 
-`ACQ_CONSUMPTION_CREDENTIALS_FILE` 指向仓外私有 JSON 文件，留空时没有可用凭据。文件仅允许所有者访问。每项授权含 `sha256`（高强度 Bearer 的小写十六进制摘要）、`consumerId`、精确的 `plcId` 和 `dbNumber` 及 `permissions` 数组。权限值可用 `create`、`read`、`run`、`lease`、`pending`、`ack`、`target`。重启服务加载文件变化。普通采集配置保持原有格式。
+`ACQ_CONSUMPTION_CREDENTIALS_FILE` 指向仓外私有 JSON 文件，留空时没有可用凭据。文件仅允许所有者访问。每项授权含 `sha256`（高强度 Bearer 的小写十六进制摘要）、`consumerId`、精确的 `plcId` 和 `dbNumber` 及 `permissions` 数组。权限值可用 `create`、`read`、`run`、`lease`、`pending`、`ack`、`target`。重启服务加载文件变化。普通采集运行时无需目标档案。
 
-后继迁移要求一个确切维护目标，先停写和清理、隔离旧进程及直库写入并等待在途事务结束。目标审批后，交由维护方提供 `ACQ_CONSUMPTION_EXPECTED_SCHEMA`、`ACQ_CONSUMPTION_EXPECTED_SERVER_UUID` 和 `ACQ_CONSUMPTION_WINDOW_CONFIRMED`（`<schema>:<serverUuid>`）。这三个值声明已核查目标及停写窗口，数据库账号仍须按部署隔离及最小权限管理。迁移保留原事实、latest 和登记，先安装阻断未跟踪历史写入的数据库守卫，再固定回填截止时刻。确认事件对账、触发器和后继 revision 后才恢复写入，运行 profile 必须精确改为已采用的后继。新清理路径保留事件的到期证据。中断后保持停写，复核目标、守卫和异常结构，修复冲突后从同一前驱和截止时刻重跑。禁止用清空事实或 Alembic stamp 代替恢复。
+后继迁移要求一个确切维护目标，先停写和清理、隔离旧进程及直库写入并等待在途事务结束。目标审批后，交由维护方提供 `ACQ_CONSUMPTION_EXPECTED_SCHEMA`、`ACQ_CONSUMPTION_EXPECTED_SERVER_UUID` 和 `ACQ_CONSUMPTION_WINDOW_CONFIRMED`（`<schema>:<serverUuid>`）。这三个值声明已核查目标及停写窗口，数据库账号仍须按部署隔离及最小权限管理。迁移保留原事实、latest 和登记，先安装阻断未跟踪历史写入的数据库守卫，再固定回填截止时刻。确认事件对账、触发器和后继 revision 后才恢复写入，显式维护仍须给出准确的后继版本。新清理路径保留事件的到期证据。中断后保持停写，复核目标、守卫和异常结构，修复冲突后从同一前驱和截止时刻重跑。禁止用清空事实或 Alembic stamp 代替恢复。
 
 ## ARCH-ACQ-007 运行表结构
 
-经批准的表名切换完成后，源码使用 `acq_plc_source_registry`、`acq_plc_facts_history`、`acq_plc_facts_latest` 和原有六张消费表。样本写入、来源变更、v3 能力探测、消费和证据仍核对九张 InnoDB 表、键约束及消费启用状态。旧 profile revision 或无关的全库后继迁移不影响结构兼容的目标。新写入和重复成功回执均须核对匹配的消费事件。显式清理仍确认实际 Alembic revision。 [切换与恢复](../../scripts/plc_facts_maintenance/README.zh-CN.md#arch-acq-007-表名切换)
+经批准的表名切换完成后，源码使用 `acq_plc_source_registry`、`acq_plc_facts_history`、`acq_plc_facts_latest` 和原有六张消费表。样本写入、来源变更、v3 能力探测、消费仍核对九张 InnoDB 表、键约束及消费启用状态。旧 profile revision 或无关的全库后继迁移不影响结构兼容的目标。新写入和重复成功回执均须核对匹配的消费事件。显式清理仍确认实际 Alembic revision。 [切换与恢复](../../scripts/plc_facts_maintenance/README.zh-CN.md#arch-acq-007-表名切换)
 
 ## 读取依赖
 
-[运行时检查](crud/sync_v2_maintenance.py)核对配置的实例 UUID、库名、MySQL 8.4 和 UTC+08:00 时钟。每个读取只检查所需的 InnoDB 表、字段和主键。仅凭全库 Alembic revision 无法判断可用性。以下路径相对 `/api/v1`。
+普通读取直接查询业务表，不逐次检查实例、全库版本或扫描元数据。保留采集时钟、来源代次和有效期校验。以下路径相对 `/api/v1`。
 
 | GET | 所需数据 |
 | --- | --- |
@@ -60,6 +60,6 @@
 
 ## v3 整份样本
 
-先按[维护说明](../../scripts/plc_facts_maintenance/README.zh-CN.md#历史合同扩列)扩列，再切换所有读服务，最后开放 [v3 能力探测和写入](../../../../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)。运行时按实际结构、目标和上海时钟判定兼容性，无关迁移不影响运行。缺少必需列时，依赖该列的操作返回 503。v2 仍为 512 点、524288 字节，v3 为 1024 点、1048576 字节。两版共用身份、事件和事务。消费者目标只接受有授权的 v2。
+先按[维护说明](../../scripts/plc_facts_maintenance/README.zh-CN.md#历史合同扩列)扩列，再切换所有读服务，最后开放 [v3 能力探测和写入](../../../../contracts/published/http-api/plc-facts-v3/README.zh-CN.md)。运行时按实际结构和上海时钟判定兼容性，无关迁移不影响运行。缺少必需列时，依赖该列的操作返回 503。v2 仍为 512 点、524288 字节，v3 为 1024 点、1048576 字节。两版共用身份、事件和事务。消费者目标只接受有授权的 v2。
 
 历史详情和授权 next 读取 v3 时须传 `fullSample=true`，否则返回 409。显式请求的样本含 `ingestContract`，null 表示未记录。latest 按当前来源、代次及逐点有效期合并，可超过单轮上限。需要核对整轮时请使用历史 ID。

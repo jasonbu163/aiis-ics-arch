@@ -1,14 +1,14 @@
 # C# 后端开发与隔离验证
 
-[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/install.zh-CN.md)
+[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/docs/install.zh-CN.md)
 
-[Mac、Win11、Linux 国内源与官方源切换](../deployment/sources.zh-CN.md)
+[Mac、Win11、Linux 国内源与官方源切换](../deployment/docs/sources.zh-CN.md)
 
-生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../deployment/windows/external.zh-CN.md) · [Linux](../deployment/linux-prod.zh-CN.md)
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../deployment/windows/external.zh-CN.md) · [Linux](../deployment/docs/linux-prod.zh-CN.md)
 
 [Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](../deployment/windows/shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
 
-[Windows x64 同机运行 JS 与 C#](../deployment/windows-csharp.zh-CN.md) 说明自包含 ZIP 的构建、验包、包外配置和回退。Windows 实机验证待另批。
+[Windows x64 同机运行 JS 与 C#](../deployment/docs/windows-csharp.zh-CN.md) 说明自包含 ZIP 的构建、验包、包外配置和回退。Windows 实机验证待另批。
 
 [Python 与 C# 后端配置对照](../docs/backend-configuration-guide.zh-CN.md)仅供 SharedDev 配置映射参考。旧匿名计划和独立认证说明已过时，启动以本文为准。
 

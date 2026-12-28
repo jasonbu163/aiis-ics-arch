@@ -44,9 +44,8 @@ def require_permissions(*required_permissions: str):
 
         user_permissions = get_role_permissions(current_user.role, request)
 
-        actions = getattr(request.app.state, "api_permission_mode", "legacy") == "actions"
         for perm in required_permissions:
-            required = action_for(perm, request.method) if actions else perm
+            required = action_for(perm, request.method)
             if required is None or required not in user_permissions:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,

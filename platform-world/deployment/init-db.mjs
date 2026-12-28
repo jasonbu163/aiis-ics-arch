@@ -1,76 +1,67 @@
-// 仅初始化全新、独占的本机 database-only 实例。日常运维直接使用 Compose。
-import { image as mysqlImage, policy, registration, validateMount } from './storage.mjs'
-import { composePath, verifyRunning } from './bind.mjs'
+// 全新独占生产实例用 prepare / init，ts、js 分别选择对应的 Python 生产 Compose。
+// 统一 Dev 的两套组合由 dev.mjs 准备文件，内部调用 init-dev ts。已有库不走此入口。
+import { clearBootstrapShell, createAdmin, initialAdmin } from './lib/bootstrap.mjs'
+import { image as mysqlImage, policy, registration, validateMount } from './lib/storage.mjs'
+import { composePath, verifyRunning } from './lib/bind.mjs'
 import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { prepareSite, projectOptions, siteProjects } from './lib/project.mjs'
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 
+clearBootstrapShell()
 const [action, variant, dir, uuid] = process.argv.slice(2)
 const frontend = { ts: 'typescript', js: 'javascript' }[variant]
 const site = composePath(resolve(dir || '.'))
 const hex = bytes => randomBytes(bytes).toString('hex')
 const read = path => readFileSync(path, 'utf8')
 const save = (name, value) => writeFileSync(join(site, name), value, { flag: 'wx', mode: 0o600 })
-const template = () => read(join(import.meta.dirname, '../backend-python/.env.docker.prod.example'))
+const template = () => read(join(import.meta.dirname, 'python-typescript/app.env.example'))
 function check(condition, message) {
   if (!condition) throw new Error(message)
 }
 
-function prepare() {
-  const id = 'pw' + hex(6)
-  mkdirSync(site, { mode: 0o700 })
-  mkdirSync(join(site, 'logs'), { mode: 0o700 })
-  mkdirSync(join(site, 'profiles'), { mode: 0o700 })
-  save('db.env', `COMPOSE_PROJECT_NAME=${id}db
-COMPOSE_PATH_SEPARATOR=|
-COMPOSE_FILE=docker-compose.database-only.yml|docker-compose.database-only.private.yml
-MYSQL_DATABASE=${id}
-MYSQL_ROOT_PASSWORD=${hex(32)}
-PW_TRUST_CREATORS=OFF
-`)
-  save('compose.env', `COMPOSE_PROJECT_NAME=${id}app
-COMPOSE_PATH_SEPARATOR=|
-COMPOSE_FILE=python-${frontend}/docker-compose.prod.yml|docker-compose.app-private.yml
-PW_DB_NETWORK=${id}db_default
-PW_BACKEND_IMAGE=${id}-backend:initial
-PW_ENV_FILE='${site}/app.env'
-PW_LOG_DIR='${site}/logs'
-PW_PRIVATE_VOLUME=${id}-profiles
-FRONTEND_BIND_IP=127.0.0.1
-FRONTEND_HOST_PORT=18081
-`)
-  save('app.env', template().replace(/^MYSQL_DATABASE=.*$/m, 'MYSQL_DATABASE=' + id)
-    .replace(/^MYSQL_PASSWORD=.*$/m, 'MYSQL_PASSWORD=' + hex(24))
-    .replace(/^JWT_SECRET_KEY=.*$/m, 'JWT_SECRET_KEY=' + hex(32))
-    .replace(/^API_PERMISSION_MODE=.*$/m, 'API_PERMISSION_MODE=actions'))
-  console.log(`Prepared ${id} (${frontend}). Review db.env before starting MySQL.`)
-}
-
 function docker(args, input, env = {}) {
   try {
-    return execFileSync('docker', args, {
+    const output = execFileSync('docker', args, {
       input, env: { ...process.env, ...env }, stdio: 'pipe', encoding: 'utf8', timeout: 1200000
-    }).trim()
+    })
+    return args.includes('bootstrap-users') ? output : output.trim()
   } catch (error) {
     // 不回显子进程命令、SQL 或含凭据的配置。
-    const failure = error.stdout?.split('\n').findLast(line => line.startsWith('{"stage":'))
+    const failure = args.includes('bootstrap-users') ? '' : error.stdout?.split('\n').findLast(line => line.startsWith('{"stage":'))
     throw new Error(`docker ${args[0]} failed (${error.status ?? error.code}). ${failure || ''}`)
   }
 }
 
 function init() {
-  const db = parseEnv(read(join(site, 'db.env')))
-  const config = parseEnv(read(join(site, 'compose.env')))
-  const app = parseEnv(read(join(site, 'app.env')))
+  check(/^[a-f0-9-]{36}$/.test(uuid),'Expected server UUID')
+  const dbSource = read(join(site, 'db.env'))
+  const db = parseEnv(dbSource)
+  const compose = join(site, 'compose.env')
+  const source = read(compose)
+  const config = parseEnv(source)
+  const appSource = read(join(site, 'app.env'))
+  const app = parseEnv(appSource)
+  check(app.ADMIN_BOOTSTRAP_ENABLED === 'False' &&
+    !/\$\{?ADMIN_BOOTSTRAP_(USERNAME|PASSWORD)/i.test(dbSource + '\n' + appSource) &&
+    ![db,app].some(config => Object.keys(config).some(key => /^ADMIN_BOOTSTRAP_(USERNAME|PASSWORD)$/i.test(key))),
+    'Keep runtime bootstrap disabled and initial credentials out of app.env and db.env')
   const id = db.MYSQL_DATABASE
-  const network = id + 'db_default'
+  const project = db.COMPOSE_PROJECT_NAME
+  const dev = action === 'init-dev'
+  check(!dev || variant === 'ts' && site === composePath(resolve(import.meta.dirname, '../../runtime/platform-world/dev')),
+    'Expected registered Dev location')
+  siteProjects(id, project, config.COMPOSE_PROJECT_NAME, dev)
+  const admin = dev ? initialAdmin(read(0), true) : initialAdmin(source, false, lstatSync(compose))
+  const network = project + '_default'
   const image = id + '-backend:initial'
   const profiles = id + '-profiles'
   const evidence = id + '-evidence'
-  check(/^pw[a-f0-9]{12}$/.test(id) && db.COMPOSE_PROJECT_NAME === id + 'db' &&
-    config.COMPOSE_PROJECT_NAME === id + 'app' && config.PW_DB_NETWORK === network &&
+  check(db.COMPOSE_FILE === 'docker-compose.database-only.yml|docker-compose.database-only.private.yml' &&
+    db.COMPOSE_PATH_SEPARATOR === '|' && config.COMPOSE_PATH_SEPARATOR === '|' &&
+    config.PW_DB_NETWORK === network &&
     config.PW_PRIVATE_VOLUME === profiles && config.PW_BACKEND_IMAGE === image &&
     config.PW_ENV_FILE === site + '/app.env' &&
     config.COMPOSE_FILE === `python-${frontend}/docker-compose.prod.yml|docker-compose.app-private.yml` &&
@@ -79,19 +70,22 @@ function init() {
   check(!process.env.DOCKER_HOST && /^(unix|npipe):\/\//.test(
     docker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'])), 'Local Docker only')
   const inspect = (...args) => JSON.parse(docker(args))[0]
-  const node = inspect('container', 'inspect', id + 'db-mysql')
+  const node = inspect('container', 'inspect', project + '-mysql')
   const net = inspect('network', 'inspect', network)
-  const data = id + 'db_mysql_data'
-  const devBind = action === 'init-dev' && site === composePath(resolve(import.meta.dirname, '../../runtime/platform-world/dev'))
-  if (devBind) {
-    const state = registration(site, id + 'db')
+  const data = project + '_mysql_data'
+  if (dev) {
+    const state = registration(site, project)
     check(state.uuid === uuid, 'Expected the verified Dev registration before initialization')
-    validateMount(site, id + 'db', node)
+    validateMount(site, project, node)
     verifyRunning(state, node)
   }
-  check(node.State.Health?.Status === 'healthy' && node.Image === inspect('image', 'inspect', mysqlImage).Id &&
-    node.Config.Labels['com.docker.compose.project'] === id + 'db' &&
-    (devBind || node.Mounts.some(m => m.Name === data && m.Destination === '/var/lib/mysql')) &&
+  check(node.Name === '/' + project + '-mysql' && node.Config.Labels['com.docker.compose.service'] === 'mysql' &&
+    net.Labels['com.docker.compose.project'] === project && net.Labels['com.docker.compose.network'] === 'default' &&
+    node.NetworkSettings.Networks[network]?.NetworkID === net.Id &&
+    docker(['ps','-a','--filter','label=com.docker.compose.project='+project,'--format','{{.Names}}']) === project+'-mysql' &&
+    node.State.Health?.Status === 'healthy' && node.Image === inspect('image', 'inspect', mysqlImage).Id &&
+    node.Config.Labels['com.docker.compose.project'] === project &&
+    (dev || node.Mounts.some(m => m.Type === 'volume' && m.RW && m.Name === data && m.Destination === '/var/lib/mysql')) &&
     (action === 'init-dev'
       ? node.Mounts.length === 2 && node.Mounts.some(m => m.Name === id + '-tls' && m.Destination === '/run/mysql-tls' && !m.RW)
       : node.Mounts.length === 1) &&
@@ -108,7 +102,7 @@ function init() {
   const account = `'migrator'@'${host}'`
   const sql = query => docker(['exec', '-i', node.Id, 'sh', '-ec',
     'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -NB'], query)
-  check(/^[a-f0-9-]{36}$/.test(uuid) && sql('SELECT @@server_uuid') === uuid, 'Wrong server UUID')
+  check(sql('SELECT @@server_uuid') === uuid, 'Wrong server UUID')
   check(sql('SELECT @@version,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),@@log_bin=0 OR @@log_bin_trust_function_creators=1')
     === policy.managed + '\t28800\t1', 'Check MySQL version, time zone and trigger policy')
   check(sql('SHOW DATABASES').split('\n').sort().join() ===
@@ -123,16 +117,18 @@ function init() {
   for (const name of [profiles, evidence]) {
     check(!docker(['volume','ls','--filter','name=^'+name+'$','--format','{{.Name}}']), 'Site volume already exists')
   }
-  const runner = inspect('image', 'inspect', image).Id
+  const backend = inspect('image', 'inspect', image)
+  check(!backend.Config.Entrypoint?.length, 'Expected the Python maintenance image without an entrypoint')
+  const runner = backend.Id
   for (const volume of [profiles, evidence]) {
     docker(['volume', 'create', volume])
     docker(['run', '--rm', '--network', 'none', '-v', volume + ':/out', runner, 'chmod', '700', '/out'])
   }
-  const maintain = (action, overrides) => {
+  const maintain = (overrides, command, input) => {
     const env = { ...parseEnv(template()), MYSQL_DATABASE: id, JWT_SECRET_KEY: app.JWT_SECRET_KEY, ...overrides }
     return docker(['run', '--rm', '--network', network, ...Object.keys(env).flatMap(k => ['-e', k]),
-      ...(action === 'schema' ? ['-v', evidence + ':/evidence'] : []),
-      runner, 'python', 'main.py', '--maintenance', action], undefined, env)
+      ...(input ? ['-i', '--log-driver=none'] : ['-v', evidence + ':/evidence']),
+      runner, ...command], input, env)
   }
   const secret = hex(24)
   save('identity.txt', `${id} ${uuid} ${appHost} ${runner}\n`)
@@ -141,12 +137,12 @@ function init() {
     sql(`GRANT CREATE,DROP,ALTER,INDEX,REFERENCES,LOCK TABLES,INSERT,UPDATE,DELETE ON ${id}.* TO ${account};
         GRANT SELECT,SHOW VIEW,TRIGGER,EVENT ON ${id}.* TO ${account};
         ALTER USER ${account} ACCOUNT UNLOCK`)
-    const output = maintain('schema', {
+    const output = maintain({
       MYSQL_USER: 'migrator', MYSQL_PASSWORD: secret, PW_EXPECTED_ACCOUNT: 'migrator@' + host,
       PW_EXPECTED_HOST: 'mysql', PW_EXPECTED_PORT: '3306', PW_EXPECTED_DATABASE: id,
       PW_EXPECTED_SERVER_UUID: uuid, PW_WRITES_PAUSED: '1', PW_OPERATION_ID: id,
       ENERGY_CURVE_MULTI_METER_EVIDENCE_FILE: '/evidence/energy.json'
-    })
+    }, ['python', 'main.py', '--maintenance', 'schema'])
     const steps = output.split('\n').filter(line => line.startsWith('{"revision":'))
     save('migration.jsonl', steps.join('\n') + '\n')
     check(steps.length === 40 && sql(`SELECT version_num FROM ${id}.alembic_version`) === 'e4122104c101',
@@ -172,24 +168,21 @@ function init() {
       GRANT INSERT ON ${id}.acq_consumption_events TO ${account};
       CREATE USER ${user} IDENTIFIED BY '${app.MYSQL_PASSWORD}';
       GRANT SELECT,INSERT,UPDATE,DELETE ON ${id}.* TO ${user}`)
-  const password = 'Aa1!' + hex(8)
-  save('initial-admin.txt', password + '\n')
-  const result = maintain('bootstrap-users', {
-    MYSQL_USER: 'pwapp', MYSQL_PASSWORD: app.MYSQL_PASSWORD,
-    ADMIN_BOOTSTRAP_ENABLED: 'True', ADMIN_BOOTSTRAP_PASSWORD: password
-  })
-  check(result.includes('status=created username=admin'), 'Check bootstrap result')
-  console.log('40 migrations completed. Admin created. Protect initial-admin.txt and rotate the password.')
+  createAdmin(admin, save, (command, input) => maintain({
+    MYSQL_USER: 'pwapp', MYSQL_PASSWORD: app.MYSQL_PASSWORD
+  }, command, input))
+  if (!admin.password) console.log('Protect the site password file initial-admin.txt.')
+  console.log('40 migrations completed. Admin created. Clear any initial password in the input file before app startup and change it at first login.')
 }
 
 if (!['prepare','init','init-dev'].includes(action) || !['js','ts'].includes(variant) || !dir ||
-    process.argv.length !== (action === 'prepare' ? 5 : 6)) {
-  console.log('node init-db.mjs prepare ts|js SITE\nnode init-db.mjs init ts|js SITE SERVER_UUID')
+    dir.startsWith('--') || (action !== 'prepare' && process.argv.length !== 6)) {
+  console.log('node init-db.mjs prepare ts|js SITE [--task ARCH-PW-NNN [--round NN]]\nnode init-db.mjs init ts|js SITE SERVER_UUID')
   if (action) process.exitCode = 2
 } else {
   try {
     check(!/['\r\n$]/.test(site), 'Choose a plain site path')
-    if (action === 'prepare') prepare()
+    if (action === 'prepare') prepareSite(site, frontend, projectOptions('prod', process.argv.slice(5)).project)
     else init()
   } catch (error) {
     console.error(error.message)

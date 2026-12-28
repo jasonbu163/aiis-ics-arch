@@ -78,11 +78,11 @@ TS 和 JS 前端均支持 route 和 locale 自动发现。[ARCH-FE-001 r3](plans
 
 ## 宿主机源码启动
 
-Python + TS 参见[本地开发 5191 / 8000](platform-world/deployment/README.zh-CN.md#python-与-typescript)与[生产部署及独立 MySQL](platform-world/deployment/README.zh-CN.md#生产和独立现场)。原有 JS 组合参照 [PW 宿主机源码开发](platform-world/deployment/README.zh-CN.md#宿主机源码开发与-database-only)，使用 [Python 后端](platform-world/backend-python/README.zh-CN.md)与 [JavaScript 前端](platform-world/frontend-javascript/README.zh-CN.md)的源码入口。
+Python + TS 参见[本地开发 5191 / 8000](platform-world/deployment/README.zh-CN.md#python-与-typescript)与[生产部署及独立 MySQL](platform-world/deployment/README.zh-CN.md#生产和独立现场)。Python + JS 联调参照 [PW 宿主机源码开发](platform-world/deployment/README.zh-CN.md#宿主机源码开发与-database-only)，使用 [Python 后端](platform-world/backend-python/README.zh-CN.md)与 [JavaScript 前端](platform-world/frontend-javascript/README.zh-CN.md)的源码入口。
 
 ## Docker 表面
 
-各 Compose 入口的用途、工作目录和环境文件见 [PW 部署说明](platform-world/deployment/README.zh-CN.md)。
+[Docker Dev](platform-world/deployment/linux-dev.zh-CN.md) 支持 Python + TS 和 C# + JS，两套分时共用内置 MySQL。其他 Compose 入口和环境文件见 [PW 部署说明](platform-world/deployment/README.zh-CN.md)。
 
 ## 治理入口
 
@@ -90,7 +90,7 @@ Python + TS 参见[本地开发 5191 / 8000](platform-world/deployment/README.zh
 
 ## 单机部署
 
-Python + TS 按环境选择[源码生产部署](platform-world/deployment/python-typescript/README.zh-CN.md#生产部署)、[独立交付](platform-world/deployment/standalone/python-typescript/README.zh-CN.md)和[运行排障](platform-world/docs/python-typescript-operations.zh-CN.md)。Python + JS 保留[单机部署](platform-world/deployment/README.zh-CN.md#单机部署)入口。具体版本须在目标主机核验。
+Python + TS 按环境选择[源码生产部署](platform-world/deployment/python-typescript/README.zh-CN.md#生产部署)、[独立交付](platform-world/deployment/standalone/python-typescript/README.zh-CN.md)和[运行排障](platform-world/docs/python-typescript-operations.zh-CN.md)。Python + JS 保留[生产兼容部署](platform-world/deployment/python-javascript/README.zh-CN.md)入口。具体版本须在目标主机核验。
 
 [C# 后端](platform-world/backend-csharp/README.zh-CN.md)区分共享开发、本机原生只读和包外配置入口，缺表时不执行 DDL。隔离候选登记了 54 组、240 项公开操作，其中 51 项 Integration。[BE-028 r6 QA2](platform-world/plans/ARCH-BE-028-csharp-full-api-parity/checklist.md) 发现 PW145、PW146 缺参和配置缺失时错误返回顺序不同，全量一致性未通过。
 

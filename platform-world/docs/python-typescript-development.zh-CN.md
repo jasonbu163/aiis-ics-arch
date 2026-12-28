@@ -1,6 +1,8 @@
 # Python + TS 本地开发与日常操作
 
-[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/install.zh-CN.md)
+源码只配 18 项，使用一个应用连接，无需 root。启动前核对[免凭据路径隔离](../deployment/README.zh-CN.md)。已有已迁移的 bind 无需初始化。
+
+[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/docs/install.zh-CN.md)
 
 [English](python-typescript-development.md) · [Docker 开发](../deployment/python-typescript/README.zh-CN.md#docker-开发) · [运维排障](python-typescript-operations.zh-CN.md)
 
@@ -44,7 +46,7 @@ node platform-world/deployment/sources.mjs install python-ts
 
 ## 仅首次创建空库
 
-按[存储与恢复](../deployment/storage.zh-CN.md)核对授权、路径及端口。从部署目录执行 `node database-only.mjs create 3307`。该命令不建业务表。由 DBA 另行批准和配置应用及迁移账号，核对 UUID、schema、来源、停写窗口和触发器权限后执行获批的 Python 完整链。
+按[存储与恢复](../deployment/docs/storage.zh-CN.md)核对授权、路径及端口。从部署目录执行 `node database-only.mjs create 3307`。该命令不建业务表。由 DBA 另行批准和配置应用及迁移账号，核对 UUID、schema、来源、停写窗口和触发器权限后执行获批的 Python 完整链。
 
 ### 首个网页登录账号
 

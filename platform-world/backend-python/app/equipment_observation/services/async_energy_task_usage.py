@@ -7,7 +7,6 @@ from sqlalchemy import and_, case, func, literal, or_, select
 from ..domain import ObservationError, identifier, task_no, wire_time
 from ..models import EnergyMetric, EnergySample
 from . import energy_statistics, v2_domain
-from .guard import verify_energy_target
 
 
 def _snapshot_query(task, meter, group, metric):
@@ -131,7 +130,6 @@ def _item(config, samples, others):
 async def summarize(db, profile, task, meter, group, metric):
     task = task_no(task)
     meter, group, metric = (identifier(value) if value is not None else None for value in (meter, group, metric))
-    await verify_energy_target(db, profile["target"])
     rows = (await db.execute(_snapshot_query(task, meter, group, metric))).all()
     own, other, configs = defaultdict(list), defaultdict(list), []
     for row in rows:

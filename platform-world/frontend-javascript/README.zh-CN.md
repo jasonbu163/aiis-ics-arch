@@ -1,8 +1,8 @@
 # AIIS ICS Architecture 前端（JavaScript）
 
-[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/install.zh-CN.md)
+[新机器无代理安装指南 · Mac、Win11、Linux](../deployment/docs/install.zh-CN.md)
 
-[Mac、Win11、Linux 国内源与官方源切换](../deployment/sources.zh-CN.md)
+[Mac、Win11、Linux 国内源与官方源切换](../deployment/docs/sources.zh-CN.md)
 
 [Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
 
@@ -92,8 +92,10 @@ pnpm build
 
 从实绩详情补建计划同时要求 `plan.list` 和 `plan.write`。排班记录变更同时要求 `scheduling.write` 和记录接口返回的 `canWrite`，配置管理使用 `scheduling.config`。保留原有行、角色和字段限制。字典请求使用 `/system/dictionaries` 和 `/system/dictionary-items`，质量详情使用 `/quality/results/by-taskno/{taskNo}`，均相对于配置的 API 根路径。
 
-宿主机 `pnpm dev` 与 `pnpm build` 共用 Git 忽略的 `.env`，[Windows 生产部署](../deployment/windows.zh-CN.md)另复制 [.env.production.example](.env.production.example) 为 `.env.production`，覆盖 API 前缀、模拟和演示开关。
-Docker dev 沿用 `.env.docker.dev`；复制对应 example 后调整项目值。Vite 在启动时读取 `.env`、
+宿主机 `pnpm dev` 与 `pnpm build` 共用 Git 忽略的 `.env`，[Windows 生产部署](../deployment/docs/windows.zh-CN.md)另复制 [.env.production.example](.env.production.example) 为 `.env.production`，覆盖 API 前缀、模拟和演示开关。
+[C# + JS Docker Dev](../deployment/linux-dev.zh-CN.md) 继续使用本目录的 `.env.docker.dev`，缺失时启动器从[示例](.env.docker.dev.example)复制。Python + JS 联调使用[宿主机源码](../deployment/README.zh-CN.md#宿主机源码开发与-database-only)。
+
+Vite 在启动时读取 `.env`、
 `.env.local`、`.env.[mode]`、`.env.[mode].local`（后者覆盖前者），现有进程变量优先。
 `dev` 默认 development、`build` 默认 production；已有 mode/local 文件仍按此规则生效。
 
@@ -286,7 +288,7 @@ runtime。runtime 不挂载源码或 `node_modules`，`/api/v1` 反向代理到 
 
 ## 预构建 dist 部署
 
-部署目录的 [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) 使用固定版本 Nginx 和本目录现有 `nginx.conf`，把 `dist` 只读挂载到 `/usr/share/nginx/html/current`。启动前使用已提交的 pnpm 锁文件构建；缺少 `dist/index.html` 会明确启动失败。交付命令使用 `/api/v1`，显式关闭 mock 和演示账号。独立前端 Dockerfile 即使收到值为 `true` 的构建参数，也沿用生产构建的演示账号剔除规则。prod 使用宿主机构建的 dist。详见[部署准备](../deployment/README.zh-CN.md#单机部署)。
+Python + JS 兼容部署的 [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) 使用固定版本 Nginx 和本目录现有 `nginx.conf`，把 `dist` 只读挂载到 `/usr/share/nginx/html/current`。启动前使用已提交的 pnpm 锁文件构建；缺少 `dist/index.html` 会明确启动失败。交付命令使用 `/api/v1`，显式关闭 mock 和演示账号。独立前端 Dockerfile 即使收到值为 `true` 的构建参数，也沿用生产构建的演示账号剔除规则。prod 使用宿主机构建的 dist。详见[部署准备](../deployment/python-javascript/README.zh-CN.md)。
 
 
 ## 业务观测来源选择

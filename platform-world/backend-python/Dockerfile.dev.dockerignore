@@ -1,4 +1,4 @@
-# File Path: /backend/Dockerfile.dev.dockerignore
+# File Path: /platform-world/backend-python/Dockerfile.dev.dockerignore
 # Docker-dev image contains dependencies only; Compose supplies the source mount.
 *
 !Dockerfile.dev

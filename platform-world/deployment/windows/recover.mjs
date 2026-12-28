@@ -3,6 +3,7 @@ import {existsSync,lstatSync,mkdirSync,readFileSync} from 'node:fs'
 import {homedir} from 'node:os'
 import {join,resolve} from 'node:path'
 import {parseEnv} from 'node:util'
+import {pythonActions} from './permissions.mjs'
 import {authenticate,checkMounts,mountRuntime,runtime,validateImages} from './csharp.mjs'
 import {check,docker,hash,healthy,hex,inspect,read,save,vacant} from './common.mjs'
 import {counts,decrypt,reconciliation,recoveryInput} from './backup.mjs'
@@ -28,6 +29,9 @@ try {
       dir.includes('/mac/csharp/'+frontend+'/'),'Wrong rehearsal destination')
   }
   check(/^pw[a-f0-9]{12}$/.test(b.database) && password && /^sha256:[a-f0-9]{64}$/.test(b.version.image),'Invalid manifest')
+  // 恢复固定使用备份的原镜像及同版授权，旧 actions 标记随原输入读取。
+  const app=cs?{MYSQL_PASSWORD:hex(24)}:parseEnv(b.app)
+  if (!cs) pythonActions({},app)
   const endpoint=docker(['context','inspect','desktop-linux','--format','{{.Endpoints.docker.Host}}'])
   check(process.platform==='darwin' ? endpoint==='unix://'+homedir()+'/.docker/run/docker.sock' :
     process.platform==='win32' && endpoint.toLowerCase()==='npipe:////./pipe/dockerdesktoplinuxengine','Local Docker required')
@@ -83,7 +87,6 @@ try {
     revoke(s,'migrator',pwd)
   }
   if (cs) record('import-closed')
-  const app=cs?{MYSQL_PASSWORD:hex(24)}:parseEnv(b.app)
   grants(s,app)
   if (cs) {
     checkAccess(s)
@@ -103,6 +106,13 @@ try {
     }
     mountRuntime(s,c,doc,observation)
     save(join(dir,'runtime.json'),doc)
+  }
+  const profiles=join(dir,'profiles')
+  if (!cs) {
+    mkdirSync(profiles,{mode:0o700})
+    for (const name of ['task.json','obs.json','consumers.json']) {
+      if (Object.hasOwn(b.settings,name)) save(join(profiles,name),b.settings[name])
+    }
   }
   const probe=()=>{
     check(counts(s)===b.counts && reconciliation(s)===b.reconciliation,'Restored schema, keys or counts differ')
@@ -126,9 +136,8 @@ try {
       return
     }
     checkTrigger(s,app,image)
-    const env={...app,BACKEND_WORKERS:'1',MYSQL_DATABASE:id,MYSQL_HOST:'mysql',MYSQL_PORT:'3306',MYSQL_USER:'pwapp',
-      TASK_INTEGRATION_ENABLED:'false',OBSERVATION_ENABLED:'false',PLC_FACTS_V2_ENABLED:'false',ACQ_CONSUMPTION_CREDENTIALS_FILE:''}
-    docker(['run','--rm','-i','--network',s.network,...Object.keys(env).flatMap(k=>['-e',k]),image,'python','-c',`
+    const env={...app,BACKEND_WORKERS:'1',MYSQL_DATABASE:id,MYSQL_HOST:'mysql',MYSQL_PORT:'3306',MYSQL_USER:'pwapp',TASK_INTEGRATION_ENABLED:'false'}
+    docker(['run','--rm','-i','--network',s.network,'-v',profiles+':/run/pw:ro',...Object.keys(env).flatMap(k=>['-e',k]),image,'python','-c',`
 import sys,subprocess,time,httpx
 server=subprocess.Popen(['python','main.py'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 try:

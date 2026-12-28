@@ -56,6 +56,8 @@ class LayoutProbe:
     def execute(self, statement, params=None):
         sql = str(statement)
         self.calls.append(sql)
+        if sql == str(sync_v2_maintenance.CLOCK_SQL):
+            return Rows([self.target_row[3:]])
         if '@@server_uuid' in sql:
             return Rows([self.target_row])
         if 'alembic_version' in sql:
@@ -102,9 +104,9 @@ class LayoutProbe:
 @pytest.mark.asyncio
 async def test_stale_profile_and_unrelated_head_run_without_version_or_trigger_lookup():
     db = LayoutProbe()
-    assert await async_v2.target_now(db, TARGET) == NOW
+    assert await async_v2.runtime_now(db) == NOW
     assert len(db.calls) == 5
-    assert not any('alembic_version' in call or 'TRIGGER' in call for call in db.calls)
+    assert not any('alembic_version' in call or 'TRIGGER' in call or '@@server_uuid' in call for call in db.calls)
 
     with pytest.raises(V2Error, match='not_ready'):
         sync_v2_maintenance.target_now(db, TARGET, require_layout=True)
@@ -112,11 +114,11 @@ async def test_stale_profile_and_unrelated_head_run_without_version_or_trigger_l
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('fault', ('uuid', 'schema', 'version', 'clock', 'dialect', 'engine', 'table', 'column',
+@pytest.mark.parametrize('fault', ('clock', 'dialect', 'engine', 'table', 'column',
                                   'type', 'nullable', 'default', 'pk', 'unique', 'prefix', 'permission', 'no_ready_row', 'inactive'))
 async def test_runtime_fails_closed_before_business_sql(fault):
     with pytest.raises(V2Error, match='not_ready'):
-        await async_v2.target_now(LayoutProbe(fault=fault), TARGET)
+        await async_v2.runtime_now(LayoutProbe(fault=fault))
 
 
 def test_rename_revision_is_forward_only_and_has_the_inspected_quality_parent():
@@ -193,6 +195,8 @@ def test_rename_statement_is_guarded_and_interruption_does_not_repair(monkeypatc
         nonlocal renamed
         sql = ' '.join(str(statement).split())
         calls.append(sql)
+        if sql == str(sync_v2_maintenance.CLOCK_SQL):
+            return Rows([self.target_row[3:]])
         if '@@server_uuid' in sql:
             return Rows([(TARGET['serverUuid'], TARGET['schema'], '8.4.6', 28800)])
         if any(token in sql for token in ('SHA2(', 'GET_LOCK', 'RELEASE_LOCK', 'SELECT @@SESSION.')):

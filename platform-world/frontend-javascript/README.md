@@ -1,8 +1,8 @@
 # AIIS ICS Architecture Frontend (JavaScript)
 
-[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/install.md)
+[Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/docs/install.md)
 
-[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/sources.md)
+[Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/docs/sources.md)
 
 [Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
 
@@ -92,8 +92,10 @@ Page access and action permissions are separate. Login returns `user.capabilitie
 
 Creating a missing plan from performance details requires both `plan.list` and `plan.write`. Scheduling changes require both `scheduling.write` and the records response’s `canWrite`. Configuration uses `scheduling.config`. Row, role and field restrictions still apply. Dictionary requests use `/system/dictionaries` and `/system/dictionary-items`. Quality details use `/quality/results/by-taskno/{taskNo}` under the configured API root.
 
-Host `pnpm dev` and `pnpm build` share the Git-ignored `.env`. For [Windows production](../deployment/windows.md), also copy [.env.production.example](.env.production.example) to `.env.production` to override the API prefix, mocks and demos.
-Docker dev keeps `.env.docker.dev`; copy the matching example and adjust project values. Vite reads `.env`,
+Host `pnpm dev` and `pnpm build` share the Git-ignored `.env`. For [Windows production](../deployment/docs/windows.md), also copy [.env.production.example](.env.production.example) to `.env.production` to override the API prefix, mocks and demos.
+[C# + JS Docker Dev](../deployment/linux-dev.md) uses this directory’s `.env.docker.dev`. The launcher copies the [example](.env.docker.dev.example) only when the file is missing. For Python + JS, use [host-source development](../deployment/README.md#host-source-development-with-database-only).
+
+Vite reads `.env`,
 `.env.local`, `.env.[mode]`, `.env.[mode].local` at startup (later files override earlier ones); existing
 process variables have priority. Default modes are development for dev and production for build. Existing
 mode/local files still follow this precedence.
@@ -304,7 +306,7 @@ an Nginx runtime image. The runtime has no source or `node_modules` bind mount a
 
 ## Prebuilt dist deployment
 
-The deployment [`docker-compose.prod.yml`](../deployment/python-javascript/docker-compose.prod.yml) uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and explicitly disable mocks and demo accounts in the delivery command. The frontend Dockerfile uses the same build exclusion for demo accounts, including when its build argument is set to `true`. Prod uses the host-built dist. See [deployment preparation](../deployment/README.md#single-host-deployment).
+The Python + JS production [Compose file](../deployment/python-javascript/docker-compose.prod.yml) uses pinned Nginx with this directory's existing `nginx.conf` and mounts `dist` read-only at `/usr/share/nginx/html/current`. Build with the checked-in pnpm lockfile before startup; a missing `dist/index.html` fails startup explicitly. Use `/api/v1` and explicitly disable mocks and demo accounts in the delivery command. The frontend Dockerfile uses the same build exclusion for demo accounts, including when its build argument is set to `true`. Prod uses the host-built dist. See [deployment preparation](../deployment/python-javascript/README.md).
 
 
 ## Business observation source selection

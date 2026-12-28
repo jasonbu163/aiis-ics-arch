@@ -69,14 +69,14 @@ from app.plc_facts.crud import async_v2 as facts_crud  # noqa: E402
 from app.plc_facts.crud.sync_v2_maintenance import target_now  # noqa: E402
 from app.plc_facts.schemas.source_registry import UpdateIn  # noqa: E402
 from app.plc_facts.services import async_source_registry as registry_service, async_v2 as facts_service  # noqa: E402
-from app.plc_facts.v2_config import REVISION, get_profile  # noqa: E402
+from app.plc_facts.v2_config import REVISION, V2Settings, load_profile  # noqa: E402
 from app.plc_facts.v2_domain import parse_sample  # noqa: E402
 from settings import settings  # noqa: E402
 
 
 @pytest.fixture(scope='module')
 def target():
-    profile = get_profile()
+    profile = load_profile(V2Settings())
     assert profile['target'] == {'alias':alias, 'schema':schema, 'serverUuid':server_uuid, 'schemaRevision':REVISION}
     db = create_sync_session()
     try:
@@ -220,11 +220,11 @@ async def test_two_running_apis_register_commit_takeover_and_serialize(target, m
         parsed, document, digest = parse_sample(wire(second))
         async def write():
             session = await get_db_session()
-            try: return await facts_service.write_sample(session, target['profile'], parsed, document, digest, {})
+            try: return await facts_service.write_sample(session, parsed, document, digest, {})
             finally: await session.close()
         async def takeover():
             session = await get_db_session()
-            try: return await registry_service.update(session, target['profile'], UpdateIn.model_validate(request))
+            try: return await registry_service.update(session, UpdateIn.model_validate(request))
             finally: await session.close()
         writer = asyncio.create_task(write())
         try:

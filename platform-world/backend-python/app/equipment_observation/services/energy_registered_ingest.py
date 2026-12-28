@@ -3,6 +3,7 @@ import hashlib
 
 from sqlalchemy import select, tuple_
 from sqlalchemy.exc import DBAPIError
+from common.log import log_event
 
 from common.integration.canonical import canonical_bytes
 from common.integration.envelope import fact_time
@@ -10,7 +11,7 @@ from ..domain import ObservationError, identifier, reject, task_no, wire_time
 from ..models import EnergyMetric, EnergyReceipt, EnergySample
 from . import energy_write_sources, v2_domain
 from .energy_meters import catalog
-from .guard import current_clock, verify_energy_target
+from .guard import current_clock
 from .ingest_v2 import _previous
 from .write_sources import commit, source_key
 
@@ -117,7 +118,6 @@ async def submit(db, profile, document, *, group_first=False):
     task = result.pop("taskNo", None)
     for attempt in range(3):
         try:
-            await verify_energy_target(db, profile["target"])
             source = await energy_write_sources.source_row(db, result["sourceKey"])
             if source is None or source.deleted_at is not None or not source.enabled:
                 reject("source_not_enabled", 403)
@@ -162,6 +162,7 @@ async def submit(db, profile, document, *, group_first=False):
         except DBAPIError as exc:
             await db.rollback()
             if attempt == 2 or (getattr(exc.orig, "args", ()) or (None,))[0] not in (1062, 1205, 1213):
+                log_event("WARNING", "observation.write_failed", operation=__name__, reason='query')
                 reject("not_ready", 503)
             continue
         await commit(db)

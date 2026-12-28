@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 
 from settings import settings
 from database import async_engine, sync_engine
+from database.engine import failure_reason
 from common.exceptions import BusinessException
 from common.response import ErrorResponse
 
@@ -52,7 +53,8 @@ def register_exception_handlers(app: FastAPI) -> None:
     
     @app.exception_handler(Exception)
     async def global_exception_handler(request: Request, exc: Exception):
-        logger.opt(exception=exc).error("请求错误 - Path: {}", request.url.path)
+        log_event("ERROR", "backend.request_failed", reason=failure_reason(exc),
+                  operation=getattr(request.scope.get("route"), "name", "unknown"))
         
         detail = str(exc) if settings.DEBUG else "服务器内部错误，请稍后重试"
         
@@ -75,6 +77,19 @@ def register_routers(app: FastAPI) -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """应用生命周期管理"""
+    exposed = sorted(
+        f"{method} {route.path}"
+        for route in app.routes
+        if route.path.startswith(tuple(settings.API_V1_PREFIX + path for path in (
+            "/integration/scheduling/", "/integration/plc-facts/", "/acquisition-data/",
+            "/integration/observations", "/integration/energy/",
+        )))
+        if not route.path.startswith(settings.API_V1_PREFIX + "/integration/energy/pricing/")
+        for method in route.methods
+    )
+    if exposed:
+        logger.warning("Legacy switches and database bindings no longer isolate anonymous routes. "
+                       "Restrict callers before upgrade or disable their manifests: {}", ", ".join(exposed))
     try:
         yield
     finally:
@@ -131,8 +146,8 @@ def create_app(testing: bool | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.role_api_permissions = policy
-    app.state.api_permission_mode = settings.API_PERMISSION_MODE
-    app.state.capabilities = build_capabilities(policy, manifests, settings.API_PERMISSION_MODE)
+    app.state.api_permission_mode = "actions"
+    app.state.capabilities = build_capabilities(policy, manifests)
     app.state.testing = is_testing
     register_middleware(app)
     register_exception_handlers(app)

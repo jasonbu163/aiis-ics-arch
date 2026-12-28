@@ -1,12 +1,12 @@
 # Windows 单机安装与运维
 
-[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../linux-dev.zh-CN.md)
+[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../docs/dev.zh-CN.md)
 
 **[Win11 已安装 MySQL · 使用现有 pw_ics 空库初始化及部署](external.zh-CN.md)**
 
 [Win11 首装与切换 · Python + TS 和 C# + JS 共用一个库](shared.zh-CN.md) · 只安装一次，两套默认均可读写，分时运行。
 
-[English](README.md) · [原手动入口](../windows.zh-CN.md) · [私有文件及准入](../../docs/python-typescript-operations.zh-CN.md#私有配置与准入) · [验证范围](../../plans/ARCH-PW-006-windows-python-web-operations/tasks.md)
+[English](README.md) · [原手动入口](../docs/windows.zh-CN.md) · [私有文件及准入](../../docs/python-typescript-operations.zh-CN.md#私有配置与准入) · [验证范围](../../plans/ARCH-PW-006-windows-python-web-operations/tasks.md)
 
 本入口仅用于首次创建一套独占环境。原手动栈及已有业务库不能接管。Python + TS（默认）、Python + JS 已在 Mac 上分组演练，Windows 11 实机、Windows Server 和现场接入均待独立批准及验证。C# + JS、C# + TS 当前仅验证了离线前端构建与 Compose 等静态检查，PowerShell、两份后端镜像和真实联调待补。一次只允许一个前端和一个业务后端，不自动切换或补写。
 
@@ -28,7 +28,7 @@ Set-Location C:\src\aiis-ics-arch\platform-world\deployment\windows
 ```
 
 4. 将 %LOCALAPPDATA%\AIIS\PW\recovery.key 单独转存到受控离线保管位置，核对可读后移走本机副本。key.protected 由当前用户 DPAPI 保护，不能删除或换钥。状态、版本、日志、迁移 JSONL 和备份均在同一受限根目录。保护 Docker 管理权限，禁止共享该目录、放链接、上传配置或直接编辑运行文件。首次安装仅生成 admin，禁止重装重置。看到 running 和退出码 0 后打开 http://127.0.0.1:18081，确认登录、权限和同源 /api/v1/health。仅 Web 发布回环端口，数据库不发布端口。
-5. 基础服务默认关闭排班、任务映射准入、旧实绩接入、观测、采集和消费者。生产构建固定 /api/v1，关闭 Mock 与演示账号。主管和操作员默认无页面或 API 授权，额外权限需独立审批。
+5. Python 排班、观测和采集由已启用的 manifest 装配，先核对[换版访问范围](../docs/configuration.zh-CN.md#python-换版前检查)。任务映射和消费仍需专用配置。生产构建固定 /api/v1，关闭 Mock 与演示账号。主管和操作员默认无页面或 API 授权，额外权限需独立审批。
 
 ## C# 首装及恢复差异
 
@@ -57,14 +57,14 @@ Set-Location C:\src\aiis-ics-arch\platform-world\deployment\windows
 
 ## Python 配置更新
 
-在受限根目录新建 pending。按完整候选写入 settings.json 和仅本次所需私有文件。下例恢复默认关闭状态。所有设置值使用字符串，数组使用 JSON 字符串，files 按文件名填写原始字节的 SHA256 小写十六进制。禁止额外文件和目录链接。运行 update，验证成功后移走 pending。失败时修正候选，原配置保留。
+在受限根目录新建 pending。按完整候选写入 settings.json 和仅本次所需私有文件。省略 API 数组保留已有授权，显式 [] 撤权。所有设置值使用字符串，数组使用 JSON 字符串，files 按文件名填写原始字节的 SHA256 小写十六进制。禁止额外文件和目录链接。运行 update，验证成功后移走 pending。失败时修正候选，原配置保留。
 
 ```json
 {"frontend":{},"backend":{},"files":{}}
 ```
 
-- frontend 仅 VITE_SUPERVISOR_PAGE_ACCESS_JSON、VITE_OPERATOR_PAGE_ACCESS_JSON、VITE_SCHEDULING_ADOPTED。按所选前端 manifest 分配页面，操作员是主管子集。backend 的 SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON 按 Python actions 校验。SCHEDULING_ADOPTED 与前端布尔值一致。
-- [按需配置](../../docs/python-typescript-operations.zh-CN.md)中的 TASK_INTEGRATION_ENABLED 对应 task.json，OBSERVATION_ENABLED 对应 obs.json，PLC_FACTS_V2_ENABLED 对应 plc.json。凭据 consumers.json 仅保存高强度凭据摘要及消费者、PLC、DB 和操作白名单。脚本把文件复制到 Linux 私有卷，目录 0700、文件 0600，UID 0，与生产进程相同，挂载 /run/pw 只读。不得用主机任意路径代替。
+- frontend 仅 VITE_SUPERVISOR_PAGE_ACCESS_JSON、VITE_OPERATOR_PAGE_ACCESS_JSON、VITE_SCHEDULING_ADOPTED。按所选前端 manifest 分配页面，操作员是主管子集。backend 的 SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON 按 Python actions 校验。
+- [按需配置](../../docs/python-typescript-operations.zh-CN.md)中的 TASK_INTEGRATION_ENABLED 对应 task.json，OBSERVATION_PROFILE_FILE 对应 obs.json，优先于 OBSERVATION_SCOPES_JSON。新候选移除旧 plc.json。凭据 consumers.json 仅保存高强度凭据摘要及消费者、PLC、DB 和操作白名单。脚本把文件复制到 Linux 私有卷，目录 0700、文件 0600，UID 0，与生产进程相同，挂载 /run/pw 只读。不得用主机任意路径代替。
 通用实绩上报无需旧接入文件。已使用历史 performance.json 的站点应保留原配置并在更新前单独核查，不要将旧参数写入新站点。采集、观测和任务映射按[独立准入要求](../../docs/python-typescript-operations.zh-CN.md)核对来源及授权。
 
 ## 恢复及中断

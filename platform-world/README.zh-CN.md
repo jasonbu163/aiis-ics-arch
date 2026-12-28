@@ -1,10 +1,12 @@
 # Platform World
 
-生产部署（外置 MySQL，任选一套，默认读写） · [Win11](deployment/windows/external.zh-CN.md) · [Linux](deployment/linux-prod.zh-CN.md)
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](deployment/windows/external.zh-CN.md) · [Linux](deployment/docs/linux-prod.zh-CN.md)
 
 [Windows 单机运维入口 · Python + TS / JS](deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
 
-常规 TS 5191 和 JS 5190 开发入口默认指向 Python 8000。BE-020 r5 单独验收了本机 JS 5190 连接 C# 18108 的原生只读配置，未改变通用默认值。
+[Docker Dev](deployment/linux-dev.zh-CN.md) 支持 Python + TS 和 C# + JS。Python + JS 保留[生产兼容部署](deployment/python-javascript/README.zh-CN.md)和宿主机源码联调。
+
+宿主机源码运行时，TS 5191 和 JS 5190 默认指向 Python 8000。BE-020 r5 单独验收了本机 JS 5190 连接 C# 18108 的原生只读配置，未改变通用默认值。
 
 新功能先由 TS + Python 实现并验证，再由 JS + C# 按同一业务规范、API 合同和验收用例独立复现。分版记录结果和差异，单侧通过只证明该侧。持久化只验授权方向。两端都获准读写时，用不同样本分别验证 Python 写、C# 读和 C# 写、Python 读。单方有写权时只测该方向。按适用范围核对业务键、字段、权限、状态、时间与错误语义。
 

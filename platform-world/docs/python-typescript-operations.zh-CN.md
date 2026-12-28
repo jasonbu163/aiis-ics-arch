@@ -4,7 +4,7 @@
 
 [English](python-typescript-operations.md) · [本地开发](python-typescript-development.zh-CN.md) · [Docker](../deployment/python-typescript/README.zh-CN.md) · [独立交付](../deployment/standalone/python-typescript/README.zh-CN.md)
 
-使用 [Windows 简版](../deployment/windows.zh-CN.md#日常启停)时，先恢复该节的 `$site`、`@db` 和 `@c`。私有配置步骤中的 `$image` 和 `$vol` 分别取自 `compose.env` 的 `PW_BACKEND_IMAGE` 和 `PW_PRIVATE_VOLUME`。换卷时另取新卷名。
+使用 [Windows 简版](../deployment/docs/windows.zh-CN.md#日常启停)时，先恢复该节的 `$site`、`@db` 和 `@c`。私有配置步骤中的 `$image` 和 `$vol` 分别取自 `compose.env` 的 `PW_BACKEND_IMAGE` 和 `PW_PRIVATE_VOLUME`。换卷时另取新卷名。
 
 ## 检查运行中的环境
 
@@ -60,13 +60,13 @@ docker compose @c logs --tail 50 backend frontend
 
 ## 私有配置与准入
 
-手工部署时沿用[源码部署](../deployment/python-typescript/README.zh-CN.md#生产部署)的 PowerShell 变量。宿主机 `$site/profiles/` 只放获准的下列文件，按对应加载器的数据模型填写，使用真实目标的独立登记值，文件不超过 1 MiB。代码默认路径为空，生产样例预填前三项路径，开关默认 false。仅对已批准的项设置开关和容器绝对路径。
+沿用[源码部署](../deployment/python-typescript/README.zh-CN.md#生产部署)变量，获准私有文件放入 `$site/profiles/`，每份不超过 1 MiB。应用统一使用主连接。启动前核对[免凭据路径](../deployment/README.zh-CN.md)。
 
 | 宿主文件 → 容器 | 应用配置 | 检查点及失败表现 |
 | --- | --- | --- |
 | `task.json` → `/run/pw/task.json` | `TASK_INTEGRATION_ENABLED`, `TASK_INTEGRATION_PROFILE_FILE` | [get_profile](../backend-python/app/task/eligibility.py) 校验映射准入。失败时旧准入不可用，通用计划路由不据此关闭。 |
-| `obs.json` → `/run/pw/obs.json` | `OBSERVATION_ENABLED`, `OBSERVATION_PROFILE_FILE` | [get_profile](../backend-python/app/equipment_observation/profile.py) 核设备、监控、能耗目标和范围。缺失或错库时相关访问受阻。 |
-| `plc.json` → `/run/pw/plc.json` | `PLC_FACTS_V2_ENABLED`, `PLC_FACTS_V2_PROFILE_FILE` | [load_profile](../backend-python/app/plc_facts/v2_config.py) 核来源与目标。分别检查登记、v2/v3、消费及浏览，按各自依赖排查 503。 |
+| `obs.json` → `/run/pw/obs.json` | `OBSERVATION_PROFILE_FILE` | 优先于 `OBSERVATION_SCOPES_JSON`，仅取业务范围与规则。非法配置阻断受影响操作。两项缺省不授旧权限，仍读取库内登记和表计角色。 |
+| 采集 | 主连接 | 无需目标档案，仍核对来源、代次、业务目标和凭据。 |
 | `consumers.json` → `/run/pw/consumers.json` | `ACQ_CONSUMPTION_CREDENTIALS_FILE` | [get_grants](../backend-python/app/plc_facts/consumption_config.py) 核摘要、消费者、PLC、DB 和动作。配置缺失或凭据不符时消费受阻。 |
 
 Docker Desktop 映射 NTFS 权限可能过宽。只在新卷执行下列复制，空目录也可用。核对 UID 0、目录 700、文件 400、卷只读。拒绝链接、缺失、错误格式或越界。源码模式私有文件必须在仓外。

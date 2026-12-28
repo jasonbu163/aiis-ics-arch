@@ -1,10 +1,33 @@
 # Python + TS 的 Docker 开发与生产部署
 
-[存储、兼容性与恢复](../storage.zh-CN.md)
+新建手工单站应用在私有参数文件填 `COMPOSE_PROJECT_NAME=aiis-ics-arch-prod`，隔离任务示例为 `aiis-ics-arch-prod-pw026-01`。按[手工冲突检查](../docs/storage.zh-CN.md#手工-compose-首次构建与启动)确认最终项目名与资源。复用外置或已登记独立库只建应用组，沿用原库及网络。已有站点和自定义 DBA 栈沿用原参数。
 
-[Mac、Win11、Linux 国内源与官方源切换](../sources.zh-CN.md)
+## Mac 接入已迁移的 database-only bind
 
-生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../windows/external.zh-CN.md) · [Linux](../linux-prod.zh-CN.md)
+从 `platform-world/deployment/` 开始。按 [Python 换版要求](../docs/configuration.zh-CN.md#python-换版前检查)核对隔离。执行 `node database-only.mjs status`，结合已有站点登记核对项目、挂载、UUID、网络和发布端口。保留原实例。接入应用禁止 create、rebuild、prepare、init、迁移或 bootstrap。
+
+只读对照前，两端均须关闭 mock 和演示登录，排除 bootstrap、后台写入、定时清理及令牌黑名单变更。每端由用户在独立会话手动登录一次，仅允许必要会话副作用。登录后只发同源只读请求，以相同筛选、上海时间窗和样本核对业务响应与页面值。缺证或无法限定副作用立即停止。
+
+如需对照[宿主机源码](../../docs/python-typescript-development.zh-CN.md)，使用 [18 项示例](../../backend-python/.env.example)和获准凭据经 `127.0.0.1:3307` 连接。在 `backend-python` 执行 `uv run run.py`，在 `frontend-typescript` 执行 `pnpm dev`。读取已知样本，停止两个应用，保留 MySQL。
+
+1. 仅当 Mac Docker Desktop 的原登记 bind 库确认发布在宿主回环 3307 时使用下面的参数。其他已获内网授权的部署仍用 `mysql:3306`。两种路径不得自动切换。
+2. 参考[应用示例](app.env.example)准备私有 `app.env`，保留原库名、应用凭据、私有 JWT 密钥及两组角色权限。仅替换 `MYSQL_HOST=host.docker.internal` 和 `MYSQL_PORT=3307`，勿追加重复键。连接与秘密只放在该文件中。
+3. 新应用项目将[部署示例](.env.prod.example)复制为 `python-typescript/.env.prod`，把 Windows 示例路径换成 Mac 绝对路径。设置独立项目名、`PW_BACKEND_IMAGE`、`PW_ENV_FILE`（私有应用文件）、`PW_LOG_DIR`、`PW_DB_NETWORK`（现有网络）、`PW_PRIVATE_VOLUME`（已有私有配置卷，不存放 MySQL 数据）。`PW_DIST_DIR` 指向构建后的 TS dist，使用默认路径时可省略。仅发布回环 Web 端口。已有站点沿用原部署参数文件，包括首装时已生成的 `compose.env`。
+4. 同版构建 Python 镜像与 TS dist（`pnpm --dir ../frontend-typescript build`）。用以下命令核对叠加结果，避免输出秘密。
+
+```sh
+docker compose --env-file python-typescript/.env.prod -f python-typescript/docker-compose.prod.yml -f docker-compose.app-private.yml config --quiet
+```
+
+叠加会清除 `extra_hosts`。`config --quiet` 仅检查配置。启动前用实际后端镜像和私有配置，在 default 与原库网络同时连接的临时后端容器中做一次只读探测。核对宿主名解析、实例 UUID、业务库、应用账号及精确来源、库级授权和上海时区。缺证、不符或遇 MySQL 1130 等拒绝立即停止并清退临时资源，不换路、不扩权。仅 Nginx 发布回环 Web 端口。
+
+获准部署后，新应用项目沿用相同参数，将 `config --quiet` 换为 `up -d --wait`。已停止的现有项目用原文件和 `start`。登录 Web，核对获准的记录。[外置 MySQL 托管安装器](../docs/permissions.zh-CN.md)从 `.env.prod` 读取 Python API 授权并自动生成应用文件。下方新装另行批准。
+
+[存储、兼容性与恢复](../docs/storage.zh-CN.md)
+
+[Mac、Win11、Linux 国内源与官方源切换](../docs/sources.zh-CN.md)
+
+生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../windows/external.zh-CN.md) · [Linux](../docs/linux-prod.zh-CN.md)
 
 [Windows 单机运维入口 · Python + TS / JS](../windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
 
@@ -14,17 +37,13 @@
 
 ## Docker 开发
 
-[Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../linux-dev.zh-CN.md)。从 `platform-world/deployment` 启动。
+> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/deployment/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
 
-```sh
-node dev.mjs create python-ts
-node dev.mjs switch csharp-js
-node dev.mjs stop
-```
+[Docker Dev](../docs/dev.zh-CN.md) 与 C# + JS 分时共用内置库。从 `platform-world/deployment` 操作。新站只执行一次 `node dev.mjs create python-ts`，已有站用 `node dev.mjs up python-ts`，切换用 `node dev.mjs switch python-ts`。执行 `node dev.mjs status` 后在 `http://127.0.0.1:5191/login` 登录。
 
 ## 生产部署
 
-**新项目优先使用 [Windows 简版手册](../windows.zh-CN.md)**，选择 `ts`。以下为 DBA 手工部署参考，使用另一套参数。已按简版初始化的环境请跳过下文。
+**新项目优先使用 [Windows 简版手册](../docs/windows.zh-CN.md)**，选择 `ts`。以下为 DBA 手工部署参考，使用另一套参数。已按简版初始化的环境请跳过下文。
 
 首次 Windows x64 源码部署使用全新目录、项目、凭据和空库。每步单独获准后执行，失败或身份不明立即停。此流程不证明现场已采用。旧库与旧栈不盘点、不连接、不迁移、不参与恢复。以下命令在同一 PowerShell 7.4+ 会话逐段运行。
 
@@ -60,7 +79,7 @@ pnpm -v
 
 ### 2. 新建独占实例
 
-已有 MySQL 可与其他库共存，改用 [Win11 外置库](../windows/external.zh-CN.md)或 [Linux 生产部署](../linux-prod.zh-CN.md)。**本节仅适用于新建的 MySQL 8.4.6 容器和新空卷。**以下仅用本机 database-only，禁发布数据库端口，禁连接旧端。
+已有 MySQL 可与其他库共存，改用 [Win11 外置库](../windows/external.zh-CN.md)或 [Linux 生产部署](../docs/linux-prod.zh-CN.md)。**本节仅适用于新建的 MySQL 8.4.6 容器和新空卷。**以下仅用本机 database-only，禁发布数据库端口，禁连接旧端。
 
 DBA 在受限 `$root/db.env` 中逐行设置 `MYSQL_DATABASE`（此处以 pwexample 代替随机新库名）、`MYSQL_ROOT_PASSWORD`（强随机）、`TZ=Asia/Shanghai`。为满足基础模板插值，填 `MYSQL_PORT=3306`、`MYSQL_USER=unused`、`MYSQL_PASSWORD=unused`，覆盖必须移除自动建用户的两个变量及全部端口。确认下例子网无冲突，若替换须同步改授权来源。先批准建库时触发器信任条件，不改变现有实例策略。
 
@@ -142,7 +161,7 @@ $ev = "${p}-evidence"
 $image = "${p}-backend:$sha"
 New-Item -ItemType Directory -Path $site,"$site/logs","$site/profiles" | Out-Null
 icacls $site /inheritance:r /grant:r "$([Security.Principal.WindowsIdentity]::GetCurrent().Name):(OI)(CI)F"
-Copy-Item ../backend-python/.env.docker.prod.example "$site/app.env"
+Copy-Item python-typescript/app.env.example "$site/app.env"
 Copy-Item ../frontend-typescript/.env.example ../frontend-typescript/.env
 Copy-Item ../frontend-typescript/.env.production.example ../frontend-typescript/.env.production
 @"
@@ -156,21 +175,19 @@ FRONTEND_HOST_PORT=18081
 $c = @('-p',$p,'--env-file',"$site/compose.env",'-f','python-typescript/docker-compose.prod.yml','-f',"$root/app-network.yml")
 ```
 
-在 `$site/app.env` 设置 `MYSQL_HOST=mysql, MYSQL_PORT=3306, MYSQL_DATABASE=pwexample, MYSQL_USER=pwapp, MYSQL_PASSWORD` 各项为上述应用连接值，保留必填键 `MYSQL_ROOT_USER=""`、`MYSQL_ROOT_PASSWORD=""` 为空，不填维护密码。用密码管理器新建至少 32 字节随机 `JWT_SECRET_KEY`。保持 `BACKEND_HOST=0.0.0.0`、`BACKEND_PORT=8000`、`LOG_DIR=logs`，关闭 DEBUG、TESTING、Mock 和所有 bootstrap。下例只开计划读取，更多页面与动作按授权清单逐项增补。默认 legacy 使用模块键，actions 使用动作键，空数组不给相应授权，操作员须为主管子集，管理员专页不可授予。
+在 `$site/app.env` 设置 `MYSQL_HOST=mysql, MYSQL_PORT=3306, MYSQL_DATABASE=pwexample, MYSQL_USER=pwapp, MYSQL_PASSWORD` 各项为上述应用连接值，不填 root 和维护密码。用密码管理器新建至少 32 字节随机 `JWT_SECRET_KEY`。保持 `BACKEND_HOST=0.0.0.0`、`BACKEND_PORT=8000`、`LOG_DIR=logs`，关闭 DEBUG、TESTING、Mock 和所有 bootstrap。下例只开计划读取，更多页面与动作按授权清单逐项增补。只用动作键，空数组不给相应授权，操作员须为主管子集，管理员专页不可授予。
 
 ```dotenv
 # site/app.env
-API_PERMISSION_MODE=actions
 SUPERVISOR_API_PERMISSIONS_JSON='["plan.read"]'
 OPERATOR_API_PERMISSIONS_JSON='["plan.read"]'
-SCHEDULING_ADOPTED=true
 # ../frontend-typescript/.env
 VITE_SUPERVISOR_PAGE_ACCESS_JSON='["plan.list"]'
 VITE_OPERATOR_PAGE_ACCESS_JSON='["plan.list"]'
 VITE_SCHEDULING_ADOPTED=true
 ```
 
-替换已有行。排班不用时两端同时关闭。错配可能隐藏页面或返回 503。Vite 后者优先，`.env → .env.local → .env.production → .env.production.local → 进程`。仅用两份样例，确保生产 `VITE_API_BASE_URL=/api/v1`、`VITE_FRONTEND_MOCK_ENABLED=false`、`VITE_LOGIN_DEMO_ACCOUNTS_ENABLED=false`，公开值无密钥。此组合挂载 dist，Vite 开发代理与独立 Web Dockerfile 参数均不参与。
+替换已有行。排班菜单与 Python 独立。Vite 后者优先，`.env → .env.local → .env.production → .env.production.local → 进程`。仅用两份样例，确保生产 `VITE_API_BASE_URL=/api/v1`、`VITE_FRONTEND_MOCK_ENABLED=false`、`VITE_LOGIN_DEMO_ACCOUNTS_ENABLED=false`，公开值无密钥。此组合挂载 dist，Vite 开发代理与独立 Web Dockerfile 参数均不参与。
 
 生产构建只向浏览器公开 API、超时、品牌、角色页面、排班及 Mock 开关。开发代理 `VITE_PROXY_TARGET` 只用于 Vite 开发服务。检查 dist 无该键或开发地址后再启动。
 
