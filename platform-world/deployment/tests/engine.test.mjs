@@ -52,7 +52,7 @@ test('only Dev enables the current user Linux Desktop socket, with no default fa
 })
 
 test('same names on the other daemon cannot take over a registered site',()=>{
-  const base=resolve(import.meta.dirname,'../../../.local/ARCH-PW-033')
+  const base=resolve(import.meta.dirname,'../../../.local/ARCH-PW-034')
   mkdirSync(base,{recursive:true})
   const site=mkdtempSync(join(base,'engine-'))
   try {

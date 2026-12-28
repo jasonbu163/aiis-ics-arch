@@ -131,7 +131,7 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
     const model=structuredClone(original),events=[]
     change(model)
     const stop=()=>{events.push('write'); throw Error('unexpected write')}
-    const context={siteEngine:()=>{},isIPv4,siteProjects,pythonActions,pythonApplication,composePath,check,join,resolve,parseEnv,Buffer,mysqlCommand,exclusive,verifyRunning,registration:()=>({data:'/new/dev/mysql'}),storage:()=>{},localEngine:()=> 'linux/amd64',dataMount,validateMount:(_,__,node)=>check(node.Mounts[0].Source==='/new/dev/mysql','bind'),root:'/new',mysqlImage:image,buildSource:()=> 'cn',
+    const context={buildOptions:()=>{},siteEngine:()=>{},isIPv4,siteProjects,pythonActions,pythonApplication,composePath,check,join,resolve,parseEnv,Buffer,mysqlCommand,exclusive,verifyRunning,registration:()=>({data:'/new/dev/mysql'}),storage:()=>{},localEngine:()=> 'linux/amd64',dataMount,validateMount:(_,__,node)=>check(node.Mounts[0].Source==='/new/dev/mysql','bind'),root:'/new',mysqlImage:image,buildSource:()=> 'cn',
       process:{platform:'linux',argv:['node','dev.mjs','up','python-ts'],env:{}},
       existsSync:path=>!legacy || !path.startsWith('/new'),lstatSync:path=>!legacy && path.endsWith('/pw-dev')?undefined:{isFile:()=>true,nlink:1},
       directory:()=>check(!model.link,'link'),read:path=>model.files[path.split('/').pop()]||'',
@@ -371,7 +371,7 @@ for(const dev of [false,true]) for(const mode of ['bind','volume']) test((dev?'D
 })
 
 test('bind identity, case probe, link aliases, stale or concurrent locks and legacy state',()=>{
-  const base=resolve(cwd,'../../.local/ARCH-PW-033')
+  const base=resolve(cwd,'../../.local/ARCH-PW-034')
   mkdirSync(base,{recursive:true})
   const parent=mkdtempSync(join(base,'test-')),site=join(parent,'dev'),data=join(site,'mysql'),alias=join(parent,'alias')
   const project='pw000000000001db',uuid='a'.repeat(36),id='b'.repeat(64)
@@ -722,7 +722,7 @@ test('Unified Dev rejects python-js before accessing the Docker engine',()=>{
 
 for (const variant of ['ts','js']) test('Python templates and prepare separate database secrets from runtime settings: '+variant,()=>{
   const source=file=>readFileSync(resolve(cwd,file),'utf8')
-  const root=resolve(cwd,'../../.local/ARCH-PW-033')
+  const root=resolve(cwd,'../../.local/ARCH-PW-034')
   mkdirSync(root,{recursive:true})
   const dir=mkdtempSync(join(root,'prepare-')),site=join(dir,'site')
   try {
@@ -789,7 +789,7 @@ test('Mac manual Prod keeps deployment parameters separate from private connecti
 })
 
 test('ARCH-PW-027 new Dev and single-site Prod names, invalid inputs and legacy pairs',()=>{
-  const root=resolve(cwd,'../../.local/ARCH-PW-033')
+  const root=resolve(cwd,'../../.local/ARCH-PW-034')
   mkdirSync(root,{recursive:true})
   const base=mkdtempSync(join(root,'names-'))
   try {
@@ -846,7 +846,7 @@ test('ARCH-PW-027 Dev create passes the chosen name to both pairs before any bui
   const code=source.slice(source.indexOf('const cwd='),source.indexOf('try { main()')).replace('import.meta.dirname','"/test/deployment"')+'\nmain()'
   for(const pair of ['python-ts','csharp-js']) {
     const events=[]
-    const context={isIPv4,check,parseEnv,resolve,join,projectOptions,storageMode,exclusive,pythonActions,composePath,root:'/test',
+    const context={buildOptions:()=>{},buildSource:()=>"cn",isIPv4,check,parseEnv,resolve,join,projectOptions,storageMode,exclusive,pythonActions,composePath,root:'/test',
       process:{argv:['node','dev.mjs','create',pair,'--storage','volume','--task','ARCH-PW-078','--round','02']},
       localEngine:()=>{},prepareRoot:()=>{},lstatSync:()=>undefined,existsSync:()=>false,read:()=>'',
       freePorts:()=>{},randomBytes:()=>Buffer.alloc(6),unusedProject:(project,id)=>events.push(['check',project,id]),
@@ -890,7 +890,7 @@ test('ARCH-PW-028 create probes the published IPv4 and ports for both pairs',()=
         'csharp-keys.json':JSON.stringify({signing:Buffer.alloc(32).toString('base64'),binding:Buffer.alloc(32,1).toString('base64')})
       }
       let probe,env
-      const context={Buffer,isIPv4,check,parseEnv,resolve,join,initialAdmin,projectOptions,siteProjects,storageMode,exclusive,pythonActions,composePath,root:'/test',
+      const context={buildOptions:()=>{},Buffer,isIPv4,check,parseEnv,resolve,join,initialAdmin,projectOptions,siteProjects,storageMode,exclusive,pythonActions,composePath,root:'/test',
         process:{argv:['node','dev.mjs','create',pair,'--storage','volume'],env:{DEV_BIND_IP:'203.0.113.1'}},
         localEngine:()=>{},prepareRoot:()=>{},lstatSync:path=>basename(path) in files?{isFile:()=>true,nlink:1}:undefined,
         existsSync:path=>basename(path)==='.env.dev' && ip!==undefined,read:path=>files[basename(path)]||'',

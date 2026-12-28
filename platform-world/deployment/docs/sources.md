@@ -16,7 +16,7 @@ node sources.mjs prepare dev csharp-js
 node sources.mjs prepare database-only
 ```
 
-Create repeats preparation, reuses BuildKit cache for matching inputs and installs from the prepared images. Local image verified means a local hit. Pull completed may reuse layers. CACHED counts cached steps. Success does not establish cold or offline installation or connectivity at another site. Review tags and sizes with `docker image ls 'pw-prepare-*'`. Layers can be shared. Only remove an approved unused tag with docker image rm and its exact name. Never prune shared caches.
+By default create repeats preparation, reuses BuildKit cache for matching inputs and installs from the prepared images. Local image verified means a local hit. Pull completed may reuse layers. CACHED counts cached steps. Success does not establish cold or offline installation or connectivity at another site. Review tags and sizes with `docker image ls 'pw-prepare-*'`. Layers can be shared. Only remove an approved unused tag with docker image rm and its exact name. Never prune shared caches.
 
 ### Docker Dev image selection
 
@@ -91,3 +91,23 @@ dotnet restore AIIS.Backend.Api.csproj --source https://api.nuget.org/v3/index.j
 ## 4. Troubleshooting
 
 Check the failing hostname. For Docker Hub timeouts see section 1. For missing digests, architectures or packages, try the official source in section 2 or 3. pnpm metadata checks can require network access. Keep locks, versions, hashes and certificate checks. Stop and investigate integrity mismatches. Keep credentials out of URLs.
+
+## Optional Python + TS Dev downloads
+
+Applies to actual builds during prepare, ordinary create, missing image replacement and rebuild. If images and trusted records already exist, [Dev first creation](dev.md) can skip preparation without check or prepare. See [Fangde troubleshooting](troubleshooting.md#fangde).
+
+| Process variable | Scope and default |
+| --- | --- |
+| PW_BUILD_NETWORK | default keeps normal networking. Select host only for trusted builds to pass --network=host to Buildx. Unset on failure. Compose, proxies and DNS are unchanged. |
+| PW_PYTHON_SOURCE / PW_NPM_SOURCE | Choose cn or official independently. Both inherit PW_SOURCE. The former selects uv package downloads in both Python images. The latter controls npm installation of pinned pnpm and pnpm install. Base images, uv tool and Debian follow PW_SOURCE. |
+| PW_UV_CONCURRENCY / PW_UV_TIMEOUT_SECONDS | uv downloads and timeout in seconds. Omit for uv defaults. |
+| PW_PNPM_CONCURRENCY / PW_PNPM_TIMEOUT_MS | Only pnpm install, default concurrency 6 with original timeout and retry policy. Installation of pnpm itself is unaffected. |
+
+Download numbers must be positive safe integers. Use a disposable shell or set the equivalent environment variables in a new PowerShell terminal. Check probes host HTTPS metadata only. Tarballs, CDN and build networking remain untested. To build afterwards run `node sources.mjs prepare dev python-ts` in the same terminal. Close the terminal to restore defaults.
+
+```sh
+export PW_SOURCE=cn PW_BUILD_NETWORK=host PW_PYTHON_SOURCE=cn PW_NPM_SOURCE=official
+export PW_UV_CONCURRENCY=1 PW_UV_TIMEOUT_SECONDS=120
+export PW_PNPM_CONCURRENCY=1 PW_PNPM_TIMEOUT_MS=120000
+node sources.mjs check dev python-ts
+```

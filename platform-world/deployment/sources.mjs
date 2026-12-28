@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
-import {localEngine,prepare} from './lib/prepare.mjs'
+import {localEngine,prepare,buildOptions} from './lib/prepare.mjs'
 import {library} from './lib/images.mjs'
 import {buildSource} from './windows/common.mjs'
 
@@ -24,6 +24,11 @@ export function feeds(source) {
 
 export function endpoints(mode,pair,source,hub) {
   const f=feeds(source),urls=[]
+  if (mode==='dev' && pair==='python-ts') {
+    const {effective}=buildOptions(source)
+    f.npm=feeds(effective.PW_NPM_SOURCE).npm
+    f.python=feeds(effective.PW_PYTHON_SOURCE).python
+  }
   const docker=['dev','prod','database-only'].includes(mode)
   if (docker) urls.push(hub)
   if (mode==='dev' && source==='cn') urls.push('https://'+library.split('/')[0]+'/v2/')
@@ -39,6 +44,8 @@ export function endpoints(mode,pair,source,hub) {
 }
 
 export async function check(mode,pair,source) {
+  if (mode==='dev' && pair==='python-ts')
+    console.log('Dev downloads',buildOptions(source).effective,'Registry metadata only, not tarballs, CDN or build networking.')
   if (mode==='dev') localEngine('check')
   let hub='https://registry-1.docker.io/v2/'
   if (['dev','prod','database-only'].includes(mode)) {

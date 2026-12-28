@@ -34,10 +34,15 @@ COPY pyproject.toml uv.lock ./
 
 # 安装 Python 依赖
 # 仅替换构建副本的地址，保留所有锁定版本与哈希。
-RUN if [ "$PW_SOURCE" = official ]; then \
+ARG PW_PYTHON_SOURCE
+ARG PW_UV_CONCURRENCY
+ARG PW_UV_TIMEOUT_SECONDS
+RUN if [ "${PW_PYTHON_SOURCE:-$PW_SOURCE}" = official ]; then \
       sed -i -e 's|https://mirrors.aliyun.com/pypi/simple/|https://pypi.org/simple/|g' \
              -e 's|https://mirrors.aliyun.com/pypi/packages/|https://files.pythonhosted.org/packages/|g' pyproject.toml uv.lock; \
-    else test "$PW_SOURCE" = cn; fi && \
+    else test "${PW_PYTHON_SOURCE:-$PW_SOURCE}" = cn; fi && \
+    if [ -n "$PW_UV_CONCURRENCY" ]; then export UV_CONCURRENT_DOWNLOADS="$PW_UV_CONCURRENCY"; fi && \
+    if [ -n "$PW_UV_TIMEOUT_SECONDS" ]; then export UV_HTTP_TIMEOUT="$PW_UV_TIMEOUT_SECONDS"; fi && \
     uv sync --frozen --no-dev --no-install-project --no-build
 
 ENV PATH="/app/.venv/bin:$PATH"

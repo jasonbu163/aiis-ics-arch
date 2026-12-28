@@ -36,7 +36,7 @@ function cli(...args) {
 }
 
 export function localEngine(request,call=cli,host=process.platform,env=process.env) {
-  const {action,pair}=typeof request==='object'?request:{action:request}
+  const {action,pair,reuse}=typeof request==='object'?request:{action:request}
   requireLocal(!env.DOCKER_HOST,'Unset DOCKER_HOST and select the local Docker context')
   const selected=call('context','show')
   requireLocal(selected==='default' || selected==='desktop-linux','Select a supported local Docker context')
@@ -56,6 +56,7 @@ export function localEngine(request,call=cli,host=process.platform,env=process.e
       const required=[['config','--format'],up]
       if (action==='create') up.push('--pull')
       else required.push(['start','--wait'])
+      if (reuse) required.push(['create','--no-build','--no-recreate','--pull'],['start','--wait'])
       if (pair==='csharp-js') required.push(['create','--no-build','--no-recreate'])
       for (const [cmd,...flags] of required) {
         const help=target('compose',cmd,'--help')

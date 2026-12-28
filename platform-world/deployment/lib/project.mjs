@@ -3,10 +3,17 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {check,docker,hex,read,vacant} from '../windows/common.mjs'
 
-export function projectOptions(kind,args) {
+export function projectOptions(kind,args,pair) {
   const options=new Map()
-  for(let i=0;i<args.length;i+=2) {
-    const key=args[i],value=args[i+1]
+  let reuse=false
+  for(let i=0;i<args.length;) {
+    const key=args[i++]
+    if (key==='--use-prepared') {
+      check(kind==='dev' && pair==='python-ts' && !reuse,'Only create python-ts accepts --use-prepared once')
+      reuse=true
+      continue
+    }
+    const value=args[i++]
     check(value && !options.has(key) && (key==='--task'||key==='--round'||kind==='dev' && key==='--storage'),
       'Missing, duplicate or unknown project option')
     options.set(key,value)
@@ -15,7 +22,7 @@ export function projectOptions(kind,args) {
   check(!task || /^ARCH-PW-(?!000)[0-9]{3}$/.test(task),'Expected --task ARCH-PW-NNN (001-999)')
   check(!round || task && /^(?!00)[0-9]{2}$/.test(round),'Expected --round 01-99 with --task')
   const project='aiis-ics-arch-'+kind+(task?'-pw'+task.slice(-3):'')+(round?'-'+round:'')
-  return {project,storage:options.has('--storage')?['--storage',options.get('--storage')]:[]}
+  return {project,...(reuse?{reuse}:{}),storage:options.has('--storage')?['--storage',options.get('--storage')]:[]}
 }
 
 export function siteProjects(id,db,app,dev) {

@@ -263,3 +263,30 @@ test('inconclusive order between stderr and stdout prevents an alternate pull',t
   assert.throws(()=>prepare('python-ts',f.start()),/unconfirmed registry failure/)
   assert.equal(pulls,1)
 })
+
+test('Python TS per-stage downloads, host network and explicit rebuild stay out of C# JS',t=>{
+  const f=fake(t)
+  f.warm()
+  Object.assign(process.env,{PW_BUILD_NETWORK:'host',PW_PYTHON_SOURCE:'cn',PW_NPM_SOURCE:'official',
+    PW_UV_CONCURRENCY:'1',PW_UV_TIMEOUT_SECONDS:'120',PW_PNPM_CONCURRENCY:'1',PW_PNPM_TIMEOUT_MS:'120000'})
+  const platform=f.start()
+  prepare('python-ts',platform)
+  prepare('python-ts',platform,undefined,'existing')
+  prepare('csharp-js',platform)
+  for (const [i,args] of f.builds().entries()) {
+    const ts=args.at(-1).endsWith('frontend-typescript')
+    assert.equal(args.includes('--network=host'),i<5)
+    assert(args.includes('PW_SOURCE=cn'))
+    for (const key of ['PW_UV_CONCURRENCY','PW_UV_TIMEOUT_SECONDS','PW_PYTHON_SOURCE','PW_NPM_SOURCE','PW_PNPM_CONCURRENCY','PW_PNPM_TIMEOUT_MS'])
+      assert.equal(args.includes(key+'='+process.env[key]),i<5 && ts===/^PW_(NPM|PNPM)/.test(key))
+  }
+  assert.equal(f.builds().length,8)
+})
+
+test('unsupported host network identifies the build stage and recovery without retrying',t=>{
+  const f=fake(t,{fault:a=>a.includes('--network=host')?'network host is not supported':null})
+  process.env.PW_BUILD_NETWORK='host'
+  f.warm()
+  assert.throws(()=>prepare('python-ts',f.start()),/Build maintenance .*unset PW_BUILD_NETWORK/)
+  assert.equal(f.pulls().length,0)
+})

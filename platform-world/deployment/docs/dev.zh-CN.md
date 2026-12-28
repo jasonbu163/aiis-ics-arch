@@ -77,3 +77,17 @@ node dev.mjs up csharp-js
 退役的 Python + JS 旧站保留原版本、数据和凭据。新 Dev 建立空库，禁止复用旧卷。端口冲突时为新站另选端口，或经批准后用原启动器停止发生冲突的应用。
 
 [源码开发](../../docs/python-typescript-development.zh-CN.md)与生产部署（[Win11](../windows/external.zh-CN.md)、[Linux](linux-prod.zh-CN.md)）继续使用独立的 database-only 或外部 MySQL，分别管理初始化、升级和备份。不要将生产凭据或数据放入 Dev。
+
+## 首建时复用三个应用镜像
+
+仅全新的 Python + TS 站点可选。先确认允许建库、端口和访问范围。留在原工作树、原本机引擎、相同架构和原 `PW_SOURCE`（默认 cn）。在部署目录用 `git rev-parse HEAD` 查看当前提交，用 `docker image ls --no-trunc 'pw-prepare-*'` 核对同一前缀下的 maintenance、python、typescript，另确认本地 MySQL 8.4.6。先核实原可信构建回执，无法确认时停止。标签仅按工作目录、全局源和平台定位，不能证明提交、实际源、下载参数或签名。
+
+在一次性终端按回执设置 `PW_PREPARED_COMMIT`（原构建的 40 位 Git 提交）及 `PW_PREPARED_MAINTENANCE`、`PW_PREPARED_PYTHON`、`PW_PREPARED_TYPESCRIPT`（三个不同的完整 `sha256:` 加 64 位小写十六进制 ID）。使用 shell 的 `export` 或 PowerShell 的 `$env:`，勿把当前标签值自动填作回执。只执行一次：
+
+```sh
+node dev.mjs create python-ts --use-prepared
+```
+
+dev.sh 和 dev.ps1 转发同一参数，可追加原有存储、任务与轮次选项。默认 bind。原提交须在本地且为 HEAD 或祖先。工具核对构建文件、依赖、锁、维护镜像复制的源码和迁移，并按完整 ID 在无网络、无现场挂载的只读容器内比对文件。Dev 运行时挂载的前端源码不进入镜像比较。仅下载参数升级、已知等价源替换和混合源不要求重建。无需基础层标签或 Buildx，仍需支持 create 的 --pull never、--no-build、--no-recreate 和 start 的 --wait。
+
+结束后关闭一次性终端。复用失败不回退到构建。首次登记后失败请保留现场和迁移证据，勿重跑 create 或删卷。成功后正常 stop/up，显式 rebuild 仍从源码构建。[方德排障](troubleshooting.zh-CN.md#fangde)

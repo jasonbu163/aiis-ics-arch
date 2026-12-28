@@ -5,7 +5,8 @@ FROM ${PW_LIBRARY}node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f
 
 # 安装固定版本 pnpm，避免 corepack 每次查询 latest。
 ARG PW_SOURCE=cn
-RUN case "$PW_SOURCE" in \
+ARG PW_NPM_SOURCE
+RUN case "${PW_NPM_SOURCE:-$PW_SOURCE}" in \
       cn) registry=https://registry.npmmirror.com/ ;; \
       official) registry=https://registry.npmjs.org/ ;; \
       *) exit 2 ;; \
@@ -17,8 +18,10 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 
 # 限制并发并短间隔重试，避免临时断连中断锁文件校验和依赖下载。
-RUN if [ "$PW_SOURCE" = official ]; then export pnpm_config_registry=https://registry.npmjs.org/; fi && \
-    pnpm install --frozen-lockfile --network-concurrency=6 \
+ARG PW_PNPM_CONCURRENCY=6
+ARG PW_PNPM_TIMEOUT_MS
+RUN if [ "${PW_NPM_SOURCE:-$PW_SOURCE}" = official ]; then export pnpm_config_registry=https://registry.npmjs.org/; fi && \
+    pnpm install --frozen-lockfile --network-concurrency="$PW_PNPM_CONCURRENCY" ${PW_PNPM_TIMEOUT_MS:+--config.fetch-timeout="$PW_PNPM_TIMEOUT_MS"} \
     --config.fetch-retries=12 --config.fetch-retry-mintimeout=1000 --config.fetch-retry-maxtimeout=4000
 
 # A separately approved Docker task supplies source mounts and runtime settings.

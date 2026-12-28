@@ -19,3 +19,16 @@
 | 权限拒绝 | 分别对照当前角色的[页面可见性和 API 动作](permissions.zh-CN.md)，再查数据库授权。禁止放宽权限绕过。 |
 
 更多见[运行期运维](../../docs/python-typescript-operations.zh-CN.md)。写入结果未知先停写对账。恢复、迁移或清退须核实目标、授权、备份和回退方案。禁止全局清理和反复重试。
+
+<a id="fangde"></a>
+## 方德 V5 Linux Desktop 现场记录
+
+按行排查。只保留脱敏的阶段、域名、包名和错误类型。以下为此前用户回执，尚未验证数据库首建和服务启动。
+
+| 现象 | 最小检查 | 现场已验证 | 限制与恢复顺序 |
+| --- | --- | --- | --- |
+| Compose 2.5 缺参数、旧 CLI 格式化 info 报错、没有 docker.service | `docker context show`、`docker version` 的 Server、`docker info`、`docker compose create --help` | 当前用户打开 Desktop 后 desktop-linux 可用，用户级 Compose 5.6 识别参数。 | 原生 Linux 看 default。勿改系统 socket。Desktop 4.8、Engine 20.10、Buildx 0.8.2 的实际构建能力单独核对。 |
+| Hub 超时、配置 mirror 但引擎未显示、DaoCloud 401 | 在选定引擎查看 Registry Mirrors 和 `docker image ls --digests --no-trunc` | 原机直拉四个基础镜像成功。短名摘要空时可核对源仓库的 RepoDigests 和同一完整 ID。 | 401 仅证明认证挑战可达。区分基础镜像校验、BuildKit 缓存和三个应用成品。先核摘要、身份和架构，再处理缺项。 |
+| uv 轮流卡在不同包，pnpm downloaded 0 或长期重试 | 分别检查宿主机、普通容器、构建网络上失败的实际压缩包域名，区分 EAI_AGAIN、连接超时和取消。 | 默认网络下淘宝 CDN、腾讯源曾解析失败。host 单包成功后整批仍失败。 | ping、npm view、版本提示或跨平台可选依赖不能证明安装完成。先查 DNS 和包地址，再按[下载选项](sources.zh-CN.md)逐项调整。 |
+| 宿主机同包结果不同 | 比较同一包在不同源的响应与完整性。 | 淘宝域名曾失败，npm 官方返回 200。TS 最终用 host、官方 npm 和原并发成功。两份 Python 镜像用国内源、uv 并发 1 和 120 秒成功。 | 无法确定单一根因或保证长期可用性。保留 TLS 和锁，关闭一次性终端恢复默认。 |
+| 三个标签齐全仍构建，旧版拒绝开关 | 核对 Git 提交、`node dev.mjs` 帮助、工作树、引擎和原始回执。 | 普通 prepare 仍调用构建，旧版不识别 --use-prepared。 | 仅新站可按 [Dev](dev.zh-CN.md) 显式复用。默认 Web/API 向全部 IPv4 开放，先限制访问。登记后失败保留数据和证据，勿重跑首建。成功后日常用 up。 |

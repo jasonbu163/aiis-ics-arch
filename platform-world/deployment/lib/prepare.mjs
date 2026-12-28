@@ -34,6 +34,7 @@ export function failure(output) {
     [/(?:^|[ :]|ERR_PNPM_FETCH_)429\b|too many requests|toomanyrequests|rate limit/i,'rate limited'],
     [/(?:^|[ :]|ERR_PNPM_FETCH_)40[13]\b|unauthorized|authentication required|access denied/i,'authentication or access denied'],
     [/(?:^|[ :]|ERR_PNPM_FETCH_)404\b|not found|unable to locate package|no matching distribution|NU1101|manifest unknown/i,'missing image or package'],
+    [/cancelled|canceled|SIGINT/i,'cancelled'],
     [/no space left|ENOSPC/i,'disk full']
   ]
   // BuildKit 在末尾回显完整 RUN（常同时含两个源）。只消费诊断，排除命令及其 URL。
@@ -93,6 +94,7 @@ function execute(args,stage) {
         (args[0]==='pull' || args.includes('--load') && /failed to resolve source metadata/i.test(output))) {
       summary='download or build failed · unconfirmed registry failure, inspect the final error before retrying'
     }
+    if (args.includes('--network=host')) summary+=' · unset PW_BUILD_NETWORK to restore default networking'
     const error=Error(stage+' · '+summary+(args[0]==='buildx' && !args.includes('--load')?
       ' · verify the selected docker driver and install a compatible Buildx plugin':''))
     error.registryUnavailable=network && /^(DNS|timeout|connection refused)/.test(summary)
@@ -101,6 +103,31 @@ function execute(args,stage) {
   if (args.includes('--load')) console.log(stage,'BuildKit cached steps:',output.match(/^#\d+ CACHED$/gm)?.length||0,
     'metadata steps:',output.match(/load metadata for/g)?.length||0)
   return r.stdout.trim()
+}
+
+export function buildOptions(source,env=process.env) {
+  const values={}
+  for (const key of ['PW_PYTHON_SOURCE','PW_NPM_SOURCE','PW_UV_CONCURRENCY','PW_UV_TIMEOUT_SECONDS',
+    'PW_PNPM_CONCURRENCY','PW_PNPM_TIMEOUT_MS']) {
+    const value=env[key]
+    if (value===undefined) continue
+    check(key.endsWith('_SOURCE')?['cn','official'].includes(value):
+      /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)),'Invalid '+key)
+    values[key]=value
+  }
+  const network=env.PW_BUILD_NETWORK??'default'
+  check(['default','host'].includes(network),'PW_BUILD_NETWORK must be default or host')
+  const effective={PW_PYTHON_SOURCE:source,PW_NPM_SOURCE:source,PW_PNPM_CONCURRENCY:'6',...values,PW_BUILD_NETWORK:network}
+  const args=role=>[
+    ...(network==='host'?['--network=host']:[]),
+    ...Object.entries(values).filter(([k])=>/^(PW_NPM_|PW_PNPM_)/.test(k)===(role==='typescript'))
+      .flatMap(([k,v])=>['--build-arg',k+'='+v])
+  ]
+  return {effective,args}
+}
+
+export function candidate(root,source,platform) {
+  return 'pw-prepare-'+hash([root,source,platform].join('\n')).slice(0,16)
 }
 
 export function prepare(pair,platform,run=execute,project) {
@@ -113,10 +140,12 @@ export function prepare(pair,platform,run=execute,project) {
     console.log(stage,cached?'local image verified':'pull completed',mysql)
     return {mysql}
   }
+  const options=pair==='python-ts'?buildOptions(source):null
+  if (options) console.log('Dev downloads',options.effective)
   const plan=buildPlan(pair).slice(project?1:0)
   const pins=inputs(root,plan,source)
   builder(platform,run)
-  const tag='pw-prepare-'+hash([root,source,platform].join('\n')).slice(0,16)
+  const tag=candidate(root,source,platform)
   const result={}
   let prefix=source==='cn' && !accelerated?library:''
   // 仅基础仓库连通性失败时可换等价路径。完整性、平台和依赖下载失败均停止。
@@ -135,7 +164,7 @@ export function prepare(pair,platform,run=execute,project) {
     const step=['Build',role,dir+'/'+file,source,platform].join(' ')
     console.log(step,name)
     attempt(()=>run(['buildx','build','--builder',context,'--load','--progress=plain','--platform',platform,
-      '--build-arg','PW_SOURCE='+source,...(dir==='backend-csharp'?[]:['--build-arg','PW_LIBRARY='+prefix]),
+      ...(options?.args(role)||[]),'--build-arg','PW_SOURCE='+source,...(dir==='backend-csharp'?[]:['--build-arg','PW_LIBRARY='+prefix]),
       '-f',join(root,dir,file),'-t',name,join(root,dir)],step+' '+(prefix||'Docker Hub')))
     result[role]=inspectImage(run,name,step,platform).Id
   }

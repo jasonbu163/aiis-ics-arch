@@ -19,3 +19,16 @@ Record the stage, exit code and redacted error only. Never share full configurat
 | Access denied | Compare [page visibility and API actions](permissions.md) with the current role, then check database grants separately. Never grant broad access as a workaround. |
 
 For [runtime operations](../../docs/python-typescript-operations.md), freeze writes on uncertainty. Require a verified target, approval, backup and rollback plan for recovery, migration or retirement. Avoid global cleanup and repeated retries.
+
+<a id="fangde"></a>
+## Fangde V5 Linux Desktop field notes
+
+Work down the table. Retain only redacted stage, domain, package and error type. Earlier operator reports do not establish database creation or service startup.
+
+| Symptom | Minimal check | Field observation | Limits and recovery order |
+| --- | --- | --- | --- |
+| Compose 2.5 missing flags, old formatted info errors, no docker.service | `docker context show`, Server in `docker version`, `docker info`, `docker compose create --help` | Opening Desktop as the current user made desktop-linux available. User-level Compose 5.6 recognized the flags. | Native Linux uses default. Leave system sockets alone. Verify actual builder support separately for Desktop 4.8, Engine 20.10 and Buildx 0.8.2. |
+| Hub timeout, configured mirror absent in engine, DaoCloud 401 | Check Registry Mirrors on the selected engine and `docker image ls --digests --no-trunc`. | Direct pulls of all four base images succeeded. A short name with no digest can be checked against origin RepoDigests and the same full ID. | 401 confirms only an authentication challenge. Distinguish verified base images, BuildKit cache and three finished application images. Verify digest, identity and architecture before replacing missing items. |
+| uv fails on different packages, pnpm downloaded 0 or repeated retries | Check the actual tarball host separately from the host OS, ordinary containers and build network. Distinguish EAI_AGAIN, connection timeout and cancellation. | Taobao CDN and Tencent feeds had resolution failures on the default network. One host-network download succeeded before batch failure. | Ping, npm view, version notices and optional cross-platform packages cannot establish installation. Check DNS and artifact location, then adjust [download options](sources.md) individually. |
+| Host results vary for one package | Compare response and integrity for the same package across feeds. | Taobao once failed while official npm returned 200. TS succeeded with host, official npm and original concurrency. Both Python images succeeded with domestic feeds, uv concurrency 1 and 120 seconds. | No single cause or future availability established. Keep TLS and locks. Close the disposable terminal to reset. |
+| All tags present but still building, old tool rejects flag | Check Git commit, `node dev.mjs` help, original checkout, engine and build record. | Ordinary prepare still builds. The older tool rejected --use-prepared. | Only new sites may explicitly reuse via [Dev](dev.md). Web/API default to all IPv4 interfaces. Restrict access first. Preserve data and evidence after registration failure. Never repeat creation. Use up after success. |

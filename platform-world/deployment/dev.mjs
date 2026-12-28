@@ -9,7 +9,8 @@ import {join,resolve} from 'node:path'
 import {parseEnv} from 'node:util'
 import {composePath,exclusive,mysqlCommand,checkOwners,checkCase,checkModel,verifyRunning} from './lib/bind.mjs'
 import {siteEngine} from './lib/engine.mjs'
-import {localEngine,prepare} from './lib/prepare.mjs'
+import {guardPrepared,receipt,reuseImages} from './lib/prepared.mjs'
+import {localEngine,prepare,buildOptions} from './lib/prepare.mjs'
 import {root,prepareRoot,directory,storage,storageMode,checkBind,freePorts,dataMount,registration,control,validateMount,image as mysqlImage,policy} from './lib/storage.mjs'
 import {buildSource,check,read,save,inspect} from './windows/common.mjs'
 import {pythonActions,pythonApplication} from './windows/permissions.mjs'
@@ -22,7 +23,7 @@ let site=join(root,'dev')
 const file=name=>join(site,name)
 const [action,pair,...args]=process.argv.slice(2)
 const pairs=['python-ts','csharp-js']
-const usage='node dev.mjs create python-ts|csharp-js [--storage volume|bind] [--task ARCH-PW-NNN [--round NN]]  |  up|switch|rebuild python-ts|csharp-js  |  stop  |  status  |  logs'
+const usage='node dev.mjs create python-ts|csharp-js [--use-prepared (python-ts only)] [--storage volume|bind] [--task ARCH-PW-NNN [--round NN]]  |  up|switch|rebuild python-ts|csharp-js  |  stop  |  status  |  logs'
 const envFile=path=>parseEnv(read(existsSync(path)?path:path+'.example'))
 function run(cmd,args,env=process.env,io='inherit') {
   try {
@@ -163,12 +164,14 @@ function main() {
     if (action) process.exitCode=2
     return
   }
-  const options=action==='create'?projectOptions('dev',args):null
+  const options=action==='create'?projectOptions('dev',args,pair):null
   const requested=options?storageMode(options.storage):null
   const path=join(cwd,'.env.dev')
   const devSource=start && existsSync(path)?read(path):''
   const admin=options && devSource?initialAdmin(devSource,true,lstatSync(path)):null
-  const platform=localEngine({action,pair})
+  if (options?.reuse) options.record=receipt()
+  else if (pair==='python-ts' && (action==='create' || action==='rebuild')) buildOptions(buildSource())
+  const platform=localEngine({action,pair,reuse:options?.reuse})
   const legacy=!!lstatSync(old,{throwIfNoEntry:false}),create=action==='create'
   check(!legacy || !existsSync(site),'Conflicting legacy and current Dev state')
   if (legacy) site=old
@@ -185,6 +188,7 @@ function main() {
 
 function operate(start,create,legacy,requested,platform,options,devSource,admin) {
   let prepared,probe
+  const reuse=options?.reuse
   const config=parseEnv(devSource)
   const bindIp=config.DEV_BIND_IP||'0.0.0.0'
   check(isIPv4(bindIp),'Invalid DEV_BIND_IP. Specify a host IPv4 address')
@@ -197,8 +201,9 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     if (requested==='bind') checkOwners(file('mysql'),null,true)
     const id='pw'+randomBytes(6).toString('hex')
     unusedProject(options.project,id)
-    prepared=prepare(pair,platform)
+    prepared=reuse?reuseImages(platform,options.record):prepare(pair,platform)
     if (requested==='bind') probe=checkBind(prepared.mysql)
+    if (reuse) guardPrepared(prepared,options.project,id,false)
     prepareSite(composePath(site),'dev',options.project,id)
     save(file('engine.json'),siteEngine(site,true))
     save(file('csharp-keys.json'),{signing:randomBytes(32).toString('base64'),binding:randomBytes(32).toString('base64')})
@@ -223,6 +228,7 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     check((!create || project===options.project) && app.PW_DB_NETWORK===project+'_default' &&
       app.PW_BACKEND_IMAGE===id+'-backend:initial' && app.PW_PRIVATE_VOLUME===id+'-profiles','Invalid Dev parameters')
   }
+  const guard=()=>{ if (reuse) guardPrepared(prepared,project,id) }
   const present=name=>!!lstatSync(file(name),{throwIfNoEntry:false})
   const active=present('pair')?state('pair').trim():null
   if (!start) {
@@ -240,7 +246,7 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     const mysql=verifyTarget({id,project,db,legacy,query,source:identity?.[2],uuid:identity?.[1]||record?.uuid,diagnostic:true})
     return control(action,[...applications(project,active,query),mysql])
   }
-  const shell=Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^(COMPOSE_|DEV_BIND_IP$)/i.test(key)))
+  const shell=Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^(COMPOSE_|DEV_BIND_IP$|PW_(PREPARED_|UV_|PNPM_|BUILD_NETWORK$|PYTHON_SOURCE$|NPM_SOURCE$))/i.test(key)))
   const env={...shell,COMPOSE_DISABLE_ENV_FILE:'1',PW_SOURCE:buildSource(),
     MYSQL_DATABASE:id,MYSQL_ROOT_PASSWORD:db.MYSQL_ROOT_PASSWORD,DEV_APP_FILE:composePath(file('app.env'))}
   for (const key of Object.keys(parseEnv(read(join(cwd,'.env.dev.example'))))) {
@@ -348,6 +354,10 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     check(!existsSync(file('identity.txt')),'Incomplete initialization. Keep Dev data and inspect migration.jsonl.')
     const image=id+'-backend:initial'
     maintenance=prepared.maintenance
+    if (reuse) {
+      check(model.services.mysql.image===mysqlImage,'Unexpected MySQL tag')
+      guardPrepared(prepared,project,id,false)
+    }
     for (const [role,ref] of Object.entries(prepared)) {
       if (role==='mysql') continue
       const tag=role==='maintenance'?image:project+'-'+role+':dev'
@@ -355,9 +365,13 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
       query('image','tag',ref,tag)
       check(inspect('image',tag).Id===ref,'Prepared image changed')
     }
+    guard()
     validateSettings(maintenance,db,parseEnv(state('app.env')),overrides)
+    guard()
     storage(site,project,true,null,mode,prepared.mysql,probe)
-    if (!existsSync(file('ca.pem'))) certificates({site,project,tls:id+'-tls',mysql:mysqlImage,maintenance:image})
+    guard()
+    if (!existsSync(file('ca.pem'))) certificates({site,project,tls:id+'-tls',
+      mysql:reuse?prepared.mysql:mysqlImage,maintenance:reuse?maintenance:image})
   } else validateSettings(maintenance,db,parseEnv(state('app.env')),overrides)
   if (!create && (action==='rebuild'||!query('image','ls','-q',project+(cs?'-csharp':'-python')+':dev') ||
       !query('image','ls','-q',project+(cs?'-javascript':'-typescript')+':dev'))) prepare(pair,platform,undefined,project)
@@ -369,11 +383,32 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     const current=registration(site,project)
     checkOwners(current.data,original,current.probe.caseMode==='insensitive')
   }
-  if (ready) {
+  // 先只创建，按实际 Image 检查后才启动，避免标签在 Compose 解析时被替换。
+  function startPrepared(services) {
+    guard()
+    dc('create','--no-build','--pull','never','--no-recreate',...services)
+    const verify=running=>{
+      guard()
+      for (const service of services) {
+        const role={mysql:'mysql',backend:'python',frontend:'typescript'}[service]
+        const node=inspect('container',service==='mysql'?mysql:project+'-'+service+'-1')
+        if (service==='mysql' && !running) prepared.mysqlContainer=node.Id
+        check(node.Id && (service!=='mysql' || node.Id===prepared.mysqlContainer) && node.Image===prepared[role] && node.Config.Labels['com.docker.compose.project']===project &&
+          node.Config.Labels['com.docker.compose.service']===service &&
+          (!running || node.State.Running && node.State.Health?.Status==='healthy'),'Unexpected prepared container '+service)
+      }
+    }
+    verify(false)
+    dc('start','--wait',...services)
+    verify(true)
+  }
+  if (reuse) startPrepared(['mysql'])
+  else if (ready) {
     check(inspect('container',mysql).Id===original,'Dev container changed')
     dc('start','--wait','mysql')
   } else dc('up','-d','--wait','--pull','never','--no-recreate','mysql')
   const node=inspect('container',mysql)
+  if (reuse) check(node.Id===prepared.mysqlContainer && node.Image===prepared.mysql,'Unexpected prepared MySQL target')
   if (!legacy) validateMount(site,project,node)
   check(node.State.Running && node.State.Health?.Status==='healthy' && (!ready || original===node.Id),
     'Unexpected Dev MySQL start')
@@ -382,13 +417,16 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
   check(version===policy.managed,'MySQL version changed')
   if (modern) checkCase(registration(site,project),uuid,value,filesystem)
   if (create) validateMount(site,project,node,uuid)
+  guard()
   if (!ready) {
     const input=admin?`ADMIN_BOOTSTRAP_USERNAME=${admin.username}\nADMIN_BOOTSTRAP_PASSWORD='${admin.password}'\n`:''
     try {
       execFileSync(process.execPath,['init-db.mjs','init-dev','ts',site,uuid],
-        {cwd,input,stdio:['pipe','inherit','inherit']})
+        {cwd,input,env:{...process.env,PW_INIT_IMAGES:reuse?JSON.stringify(prepared):''},stdio:['pipe','inherit','inherit']})
     } catch { throw Error('Dev initialization failed. Preserve the site for recovery.') }
+    guard()
     save(file('ready'),uuid)
+    guard()
   }
   check(read(file('ready'))===uuid,'Dev database UUID changed')
   const [database,expected,source]=read(file('identity.txt')).split(' ')
@@ -412,7 +450,8 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
         {input,stdio:'pipe'})
     } catch { throw Error('Could not prepare C# Dev credentials') }
   }
-  dc('up','-d','--wait','--no-build','--no-recreate','backend','frontend')
+  if (reuse) startPrepared(['backend','frontend'])
+  else dc('up','-d','--wait','--no-build','--no-recreate','backend','frontend')
   if (!cs) {
     const previous=state('app.env')
     const updated=saveDevGrants(previous,opts)

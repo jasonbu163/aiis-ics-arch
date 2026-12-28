@@ -143,7 +143,7 @@ test('failed preparation cannot register a site and leaves the same create comma
         if(failed && operation===fault)throw Error('simulated '+fault)
         return synthetic(args,failed && fault==='platform'?'amd64':'arm64')
       }
-      const ctx={join,resolve,check,pythonActions,storageMode,projectOptions,isIPv4,randomBytes,
+      const ctx={buildOptions:()=>{},buildSource:()=>'cn',join,resolve,check,pythonActions,storageMode,projectOptions,isIPv4,randomBytes,
         unusedProject:(name,id)=>unusedProject(name,id,()=>'',()=>{}),root:'/new',localEngine:()=> 'linux/arm64',
         process:{argv:['node','dev','create',pair],env:{}},prepareRoot:()=>{},exclusive:(_,fn)=>fn(),
         lstatSync:()=>undefined,existsSync:()=>false,read:()=>'',parseEnv:()=>({}),freePorts:()=>{},checkOwners:()=>{},
@@ -200,5 +200,28 @@ test('BuildKit download diagnostics follow the failed request and ignore echoed 
     assert.deepEqual(report.split(' · ').slice(0,3),[reason,host,name])
     assert(!report.includes(other))
     assert.doesNotMatch(report,/SECRET|token|user:|PW_SOURCE|https:/)
+  }
+})
+
+test('Python TS validates process overrides and distinguishes npm from base and apt routes',async()=>{
+  const {buildOptions}=await import('../lib/prepare.mjs')
+  for (const key of ['PW_UV_CONCURRENCY','PW_UV_TIMEOUT_SECONDS','PW_PNPM_CONCURRENCY','PW_PNPM_TIMEOUT_MS']) {
+    for (const invalid of ['0','-1','1.2','9007199254740992','','1; echo','1e3',' 1'])
+      assert.throws(()=>buildOptions('cn',{[key]:invalid}),new RegExp(key))
+  }
+  for (const key of ['PW_BUILD_NETWORK','PW_PYTHON_SOURCE','PW_NPM_SOURCE'])
+    assert.throws(()=>buildOptions('cn',{[key]:'https://example.invalid/'}),new RegExp(key))
+  assert.deepEqual(buildOptions('official',{PW_BUILD_NETWORK:'default'}).args('python'),[])
+  const old=process.env.PW_NPM_SOURCE
+  try {
+    process.env.PW_NPM_SOURCE='official'
+    const selected=endpoints('dev','python-ts','cn','local')
+    assert(selected.includes(feeds('official').npm+'pnpm/11.11.0'))
+    assert(selected.includes(feeds('cn').python+'aiomysql/'))
+    assert(selected.includes(feeds('cn').apt+'dists/stable/InRelease'))
+    assert(endpoints('prod','python-ts','cn','local').includes(feeds('cn').npm+'pnpm/11.11.0'))
+  } finally {
+    if (old===undefined) delete process.env.PW_NPM_SOURCE
+    else process.env.PW_NPM_SOURCE=old
   }
 })

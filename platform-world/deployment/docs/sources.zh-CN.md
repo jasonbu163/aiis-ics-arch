@@ -16,7 +16,7 @@ node sources.mjs prepare dev csharp-js
 node sources.mjs prepare database-only
 ```
 
-create 自动重复此检查，按实际输入复用 BuildKit 缓存并用已准备镜像首装。local image verified 表示本地命中，pull completed 仍可能复用层，CACHED 计数仅表示缓存步骤。普通成功无法证明无缓存冷装、离线重装或目标网络可用。用 `docker image ls 'pw-prepare-*'` 查看标签和大小，层可共享。结束后仅在确认无依赖且获批时用 docker image rm 加准确标签移除，禁止全局清缓存。
+默认 create 自动重复此检查，按实际输入复用 BuildKit 缓存并用已准备镜像首装。local image verified 表示本地命中，pull completed 仍可能复用层，CACHED 计数仅表示缓存步骤。普通成功无法证明无缓存冷装、离线重装或目标网络可用。用 `docker image ls 'pw-prepare-*'` 查看标签和大小，层可共享。结束后仅在确认无依赖且获批时用 docker image rm 加准确标签移除，禁止全局清缓存。
 
 ### Docker Dev 的镜像选择
 
@@ -91,3 +91,23 @@ dotnet restore AIIS.Backend.Api.csproj --source https://api.nuget.org/v3/index.j
 ## 4. 排查
 
 先看失败域名。Docker Hub 超时查第 1 节。镜像站缺少指定摘要、平台或包时，按第 2 或 3 节切换官方源。pnpm 校验元数据也可能需要联网。保留锁文件、版本、哈希与证书校验。若出现哈希不一致，停止并核对来源。不要在地址中填写密钥。
+
+## Python + TS Dev 的可选下载参数
+
+仅用于实际构建，包括 prepare、普通 create、缺镜像时补建和 rebuild。已有镜像且有可信回执时，可改按 [Dev 首建复用](dev.zh-CN.md) 跳过准备，不必先 check 或 prepare。见[方德排障](troubleshooting.zh-CN.md#fangde)。
+
+| 进程变量 | 作用域和默认值 |
+| --- | --- |
+| PW_BUILD_NETWORK | default 保持原网络。仅在可信构建环境显式选 host，向 Buildx 传 --network=host。失败时清除此变量，不改变 Compose、代理或 DNS。 |
+| PW_PYTHON_SOURCE / PW_NPM_SOURCE | 各自选 cn 或 official，默认继承 PW_SOURCE。前者仅影响两份 Python 镜像的 uv 包下载。后者同时控制 npm 安装固定 pnpm 和 pnpm install。基础镜像、uv 工具及 Debian 仍按 PW_SOURCE。 |
+| PW_UV_CONCURRENCY / PW_UV_TIMEOUT_SECONDS | uv 并发与秒超时，省略沿用 uv 默认。 |
+| PW_PNPM_CONCURRENCY / PW_PNPM_TIMEOUT_MS | 仅 pnpm install，默认并发 6、原超时和重试策略，不影响安装 pnpm 本身。 |
+
+下载数值只接受正安全整数。示例使用一次性 shell 设置，PowerShell 可在新终端逐项设置同名环境变量。check 只测宿主 HTTPS 元数据，未验证压缩包、CDN 或构建网络。检查后如需构建，在同一终端执行 `node sources.mjs prepare dev python-ts`。关闭终端恢复默认。
+
+```sh
+export PW_SOURCE=cn PW_BUILD_NETWORK=host PW_PYTHON_SOURCE=cn PW_NPM_SOURCE=official
+export PW_UV_CONCURRENCY=1 PW_UV_TIMEOUT_SECONDS=120
+export PW_PNPM_CONCURRENCY=1 PW_PNPM_TIMEOUT_MS=120000
+node sources.mjs check dev python-ts
+```

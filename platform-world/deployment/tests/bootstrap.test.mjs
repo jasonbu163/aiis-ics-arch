@@ -75,7 +75,7 @@ test('Dev pairs reject invalid file before the engine or resource creation',()=>
     for(const ready of [true,false]) {
       const calls=[]
       const admin=initialAdmin(credentials+'DEV_FRONTEND_HOST_PORT=18111',true)
-      runInNewContext(launch,{pair,ready,admin,cwd,site:'/synthetic',uuid,process:{execPath:'node'},file:k=>k,
+      runInNewContext(launch,{reuse:false,guard:()=>{},pair,ready,admin,cwd,site:'/synthetic',uuid,process:{execPath:'node'},file:k=>k,
         save:k=>calls.push(k),execFileSync:(_,args,{input})=>{
           assert.deepEqual([...args],['init-db.mjs','init-dev','ts','/synthetic',uuid])
           assert(input===credentials)
@@ -92,7 +92,7 @@ test('Dev pairs reject invalid file before the engine or resource creation',()=>
 })
 
 test('Dev and both single-site templates isolate credentials and check maintenance output',t=>{
-  const base=resolve(cwd,'../../.local/ARCH-PW-033')
+  const base=resolve(cwd,'../../.local/ARCH-PW-034')
   mkdirSync(base,{recursive:true})
   const temp=mkdtempSync(join(base,'test-'))
   t.after(()=>rmSync(temp,{recursive:true,force:true}))

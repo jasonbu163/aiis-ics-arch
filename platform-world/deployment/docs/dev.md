@@ -77,3 +77,17 @@ Keep the Python maintenance image identified in identity.txt. A read-only contai
 Keep retired Python + JS sites on the original release and preserve their data and credentials. New Dev starts empty. Never reuse the old volumes. For legacy sites with conflicting ports, choose different ports or use the original launcher to stop the affected applications after approval.
 
 [Source development](../../docs/python-typescript-development.md) and production ([Windows](../windows/external.md), [Linux](linux-prod.md)) continue to use database-only or external MySQL with independent initialization, upgrades and backups. Keep production data and credentials outside Dev.
+
+## Reuse three application images on first creation
+
+Only for a new Python + TS site. Confirm database authorization, ports and access first. Keep the original checkout, local engine, architecture and original `PW_SOURCE` (default cn). From deployment, check the current commit with `git rev-parse HEAD` and the maintenance, python and typescript roles under one prefix with `docker image ls --no-trunc 'pw-prepare-*'`. Confirm local MySQL 8.4.6 too. Stop without a trusted original build record. The tag locates a directory, global source and platform. It cannot prove the commit, actual feeds, download parameters or a signature.
+
+In a disposable terminal set `PW_PREPARED_COMMIT` (original 40-digit Git commit) and `PW_PREPARED_MAINTENANCE`, `PW_PREPARED_PYTHON`, `PW_PREPARED_TYPESCRIPT` (three distinct full IDs, each `sha256:` plus 64 lowercase hex digits) from that record. Use shell `export` or PowerShell `$env:`. Never populate approval values automatically from live tags. Run once.
+
+```sh
+node dev.mjs create python-ts --use-prepared
+```
+
+dev.sh and dev.ps1 forward the same arguments. Existing storage, task and round options still apply. Bind is the default. The original commit must be locally available and equal to HEAD or an ancestor. Checks cover recipes, dependencies, locks, maintenance source and migrations. Read-only containers use the exact IDs with no network or site mounts to compare files. Frontend runtime source mounts are outside the image comparison. Download-only changes in this update, known equivalent feed substitutions and mixed sources allow reuse. Base layer tags and Buildx are unnecessary. Compose must support create with --pull never, --no-build and --no-recreate and start with --wait.
+
+Close the disposable terminal afterwards. A failed reuse never falls back to building. After registration preserve the site and migration evidence on failure. Never rerun create or delete volumes. After success use stop/up normally. Explicit rebuild still builds from source. [Fangde troubleshooting](troubleshooting.md#fangde)

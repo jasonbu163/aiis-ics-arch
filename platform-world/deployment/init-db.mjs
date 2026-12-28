@@ -1,5 +1,6 @@
 // 全新独占生产实例用 prepare / init，ts、js 分别选择对应的 Python 生产 Compose。
 // 统一 Dev 的两套组合由 dev.mjs 准备文件，内部调用 init-dev ts。已有库不走此入口。
+import {guardPrepared} from './lib/prepared.mjs'
 import {localEngine,siteEngine} from './lib/engine.mjs'
 import { clearBootstrapShell, createAdmin, initialAdmin } from './lib/bootstrap.mjs'
 import { image as mysqlImage, policy, registration, validateMount } from './lib/storage.mjs'
@@ -55,6 +56,8 @@ function init() {
   check(!dev || variant === 'ts' && site === composePath(resolve(import.meta.dirname, '../../runtime/platform-world/dev')),
     'Expected registered Dev location')
   siteProjects(id, project, config.COMPOSE_PROJECT_NAME, dev)
+  const pinned = dev && process.env.PW_INIT_IMAGES ? JSON.parse(process.env.PW_INIT_IMAGES) : null
+  const guard = () => { if (pinned) guardPrepared(pinned, project, id) }
   const admin = dev ? initialAdmin(read(0), true) : initialAdmin(source, false, lstatSync(compose))
   const network = project + '_default'
   const image = id + '-backend:initial'
@@ -71,10 +74,13 @@ function init() {
   if (dev) {
     localEngine(action)
     siteEngine(site)
+    guard()
   } else check(!process.env.DOCKER_HOST && /^(unix|npipe):\/\//.test(
     docker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'])), 'Local Docker only')
   const inspect = (...args) => JSON.parse(docker(args))[0]
   const node = inspect('container', 'inspect', project + '-mysql')
+  check(!pinned || pinned.mysqlContainer && node.Id === pinned.mysqlContainer && node.Image === pinned.mysql,
+    'Unexpected prepared MySQL target')
   const net = inspect('network', 'inspect', network)
   const data = project + '_mysql_data'
   if (dev) {
@@ -124,17 +130,21 @@ function init() {
   const backend = inspect('image', 'inspect', image)
   check(!backend.Config.Entrypoint?.length, 'Expected the Python maintenance image without an entrypoint')
   const runner = backend.Id
+  check(!pinned || runner === pinned.maintenance && node.Image === pinned.mysql, 'Prepared initialization images changed')
+  guard()
   for (const volume of [profiles, evidence]) {
     docker(['volume', 'create', volume])
-    docker(['run', '--rm', '--network', 'none', '-v', volume + ':/out', runner, 'chmod', '700', '/out'])
+    docker(['run', '--rm', ...(pinned ? ['--pull=never'] : []), '--network', 'none', '-v', volume + ':/out', runner, 'chmod', '700', '/out'])
   }
   const maintain = (overrides, command, input) => {
+    guard()
     const env = { ...parseEnv(template()), MYSQL_DATABASE: id, JWT_SECRET_KEY: app.JWT_SECRET_KEY, ...overrides }
-    return docker(['run', '--rm', '--network', network, ...Object.keys(env).flatMap(k => ['-e', k]),
+    return docker(['run', '--rm', ...(pinned ? ['--pull=never'] : []), '--network', network, ...Object.keys(env).flatMap(k => ['-e', k]),
       ...(input ? ['-i', '--log-driver=none'] : ['-v', evidence + ':/evidence']),
       runner, ...command], input, env)
   }
   const secret = hex(24)
+  guard()
   save('identity.txt', `${id} ${uuid} ${appHost} ${runner}\n`)
   sql(`CREATE USER ${account} IDENTIFIED BY '${secret}' ACCOUNT LOCK`)
   try {
@@ -162,10 +172,12 @@ function init() {
       sql(`SHOW GRANTS FOR ${account}`).split(' TO ')[0] === 'GRANT USAGE ON *.*', 'Verify revocation immediately')
     console.log('Migrator locked. Temporary grants revoked.')
   }
+  guard()
   check(sql(`SELECT COUNT(*) FROM information_schema.triggers WHERE trigger_schema='${id}'
     AND event_object_table='acq_plc_facts_history' AND definer='migrator@${host}'`) === '3', 'Unexpected triggers')
   // 锁定的触发器定义者仍需以下表级权限。
   const user = `'pwapp'@'${appHost}'`
+  guard()
   sql(`GRANT SELECT,TRIGGER ON ${id}.acq_plc_facts_history TO ${account};
       GRANT SELECT ON ${id}.acq_consumption_activation TO ${account};
       GRANT SELECT ON ${id}.acq_consumption_streams TO ${account};
@@ -175,6 +187,7 @@ function init() {
   createAdmin(admin, save, (command, input) => maintain({
     MYSQL_USER: 'pwapp', MYSQL_PASSWORD: app.MYSQL_PASSWORD
   }, command, input))
+  guard()
   if (!admin.password) console.log('Protect the site password file initial-admin.txt.')
   console.log('40 migrations completed. Admin created. Clear any initial password in the input file before app startup and change it at first login.')
 }
