@@ -18,9 +18,17 @@ node sources.mjs prepare database-only
 
 create 自动重复此检查，按实际输入复用 BuildKit 缓存并用已准备镜像首装。local image verified 表示本地命中，pull completed 仍可能复用层，CACHED 计数仅表示缓存步骤。普通成功无法证明无缓存冷装、离线重装或目标网络可用。用 `docker image ls 'pw-prepare-*'` 查看标签和大小，层可共享。结束后仅在确认无依赖且获批时用 docker image rm 加准确标签移除，禁止全局清缓存。
 
+### Docker Dev 的镜像选择
+
+四种引擎共用流程。Dev 的 cn 模式在没有 daemon mirror 时优先直接使用 `docker.m.daocloud.io/library/` 的 MySQL、Python 和 Node。有加速时优先保留 Hub 路径。基础仓库连接失败时可再试另一条路径，保留版本和固定摘要。uv 使用 `ghcr.m.daocloud.io`。official 只向原上游请求，Hub 仍遵循引擎设置。保留现有代理。check 的 Hub 或 DaoCloud 单路失败不阻断另一条，其他依赖源仍须可达。
+
+MySQL 8.4.6 按受管标签、MYSQL_VERSION 和平台核对，未固定摘要。Python、Node、uv 按 Dockerfile 清单摘要、完整镜像 ID 和系统架构核对。同 ID 的官方或指定镜像仓库 RepoDigest 可复用。短名 DIGEST 为 none 时仍可通过另一仓库证明。仅标签、ID 或不同的平台子清单不足以证明索引，缺失时按摘要补拉。
+
+prepare、create 和日常重建共用 Buildx 输入，重建只处理两个应用。即使基础镜像命中，BuildKit 仍可向所选仓库请求相同摘要的元数据。metadata steps 只表示解析步骤，无法推断网络次数。源码、Dockerfile 或锁变更可能触发依赖下载。无法联网时请先准备获准的同架构镜像与可达依赖源，导入后重新核验摘要。普通 save/load 可能丢失 RepoDigest，不能保证离线构建。
+
 准备失败先核对阶段、镜像、平台与包名，按 DNS、证书、超时、认证、限流或缺包提示修复。当前 shell 用 `export PW_SOURCE=official`，PowerShell 用 `$env:PW_SOURCE='official'`，恢复时替换为 cn。切源不更改系统、Git 或 Docker Hub。准备阶段失败可重试相同命令。若已有站点登记或初始化已开始，保留现场，按[恢复步骤](storage.zh-CN.md)处理。
 
-## 1. Docker Hub 只配置一次
+## 1. 可选的 Docker Hub 加速
 
 Python、Node、Nginx、MySQL 使用 Docker Hub 镜像名。需要加速时，备份并合并下列键，保留其他设置。Mac 和 Win11 打开 Docker Desktop → Settings → Docker Engine。Linux 常规系统服务使用 `/etc/docker/daemon.json`。在允许中断 Docker 服务的窗口应用并重启，Linux 可用 `sudo systemctl restart docker`。用 `docker info` 检查 Registry Mirrors。切回直连时还原原配置并重启。项目不会替你改全局设置。[Docker 说明](https://docs.docker.com/docker-hub/image-library/mirror/)
 

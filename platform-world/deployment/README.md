@@ -16,6 +16,8 @@ If ownership, mount, UUID, version or port differs, stop. Preserve the original 
 
 > **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/deployment/.env.dev` before startup or upgrade.
 
+Docker Dev accepts Mac, Windows 11 and Linux Desktop or native Linux Engine. [Prepare images separately](docs/sources.md) before setup. Linux Desktop support applies only to Dev.
+
 ## Deployment combinations
 
 The operations entry has separate evidence. Python + TS and Python + JS were rehearsed separately on Mac. Both C# combinations await PowerShell, the application and Python maintenance images and matching manifests for runtime checks. Native Windows and site validation remain open. Standalone delivery uses external MySQL with approved Python Alembic migrations only.

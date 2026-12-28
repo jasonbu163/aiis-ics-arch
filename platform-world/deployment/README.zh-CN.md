@@ -16,6 +16,8 @@ English version: [English](README.md)
 
 > **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/deployment/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
 
+Docker Dev 可使用 Mac、Windows 11 和 Linux 的 Docker Desktop 或 Linux 原生引擎。可以先[单独准备镜像](docs/sources.zh-CN.md)。Linux Desktop 仅扩展 Dev。
+
 ## 部署组合
 
 统一运维入口另有验证范围。Python + TS 和 Python + JS 已在 Mac 分组演练，C# 两组均待补 PowerShell、应用与 Python 维护镜像及同批清单后实测。Windows 实机及现场另验。独立部署使用外置 MySQL，结构变更只走获批的 Python Alembic。

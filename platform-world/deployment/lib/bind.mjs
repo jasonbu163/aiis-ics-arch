@@ -1,6 +1,7 @@
 // 新 bind 的本机目录互斥、挂载冲突与大小写约定。宿主文件锁不能代替容器归属检查。
 import {lstatSync,statSync,mkdirSync,rmdirSync,realpathSync} from 'node:fs'
 import {basename,dirname,join,resolve,sep} from 'node:path'
+import {linuxDesktop} from './engine.mjs'
 import {check,docker} from '../windows/common.mjs'
 
 const devCommand=['--skip-log-bin','--ssl-ca=/run/mysql-tls/ca.pem',
@@ -39,7 +40,7 @@ export function composePath(path,host=process.platform) {
 }
 
 function hostPath(path,host=process.platform) {
-  if (host==='linux') return path
+  if (host==='linux' && !linuxDesktop) return path
   const local=composePath(path,host)
   const normalized=local.replace(/^\/(?:host_mnt|run\/desktop\/mnt\/host)(?=\/|$)/,'')||'/'
   return host==='win32'?normalized.replace(/^\/([a-z])\//i,'$1:/'):normalized
@@ -51,15 +52,15 @@ function driveCase(path,host=process.platform) {
 
 // 目标只认原路径和相应 Desktop 表示形式。别名、大小写与 inode 仅用于排除其他写者。
 export function matchesSource(source,data,host=process.platform) {
-  if (host==='linux') return source===data
-  if (!['darwin','win32'].includes(host) || typeof source!=='string') return false
+  if (host==='linux' && !linuxDesktop) return source===data
+  if (!['darwin','win32','linux'].includes(host) || typeof source!=='string') return false
   return driveCase(hostPath(source,host),host)===driveCase(composePath(data,host),host)
 }
 
 export function overlaps(source,data,insensitive) {
   const normalize=s=>insensitive?s.normalize('NFD').toLowerCase():driveCase(s)
   const target=normalize(resolve(data))
-  const candidatePath=insensitive && process.platform!=='linux'?
+  const candidatePath=insensitive && (process.platform!=='linux' || linuxDesktop)?
     source.replace(/^\/(?:host_mnt|run\/desktop\/mnt\/host)(?=\/|$)/i,s=>s.toLowerCase()):source
   let path=resolve(hostPath(candidatePath))
   // 缺失的叶子也可能经过符号链接父目录。只核对路径与文件系统元数据。

@@ -1,5 +1,6 @@
 // 全新独占生产实例用 prepare / init，ts、js 分别选择对应的 Python 生产 Compose。
 // 统一 Dev 的两套组合由 dev.mjs 准备文件，内部调用 init-dev ts。已有库不走此入口。
+import {localEngine,siteEngine} from './lib/engine.mjs'
 import { clearBootstrapShell, createAdmin, initialAdmin } from './lib/bootstrap.mjs'
 import { image as mysqlImage, policy, registration, validateMount } from './lib/storage.mjs'
 import { composePath, verifyRunning } from './lib/bind.mjs'
@@ -67,7 +68,10 @@ function init() {
     config.COMPOSE_FILE === `python-${frontend}/docker-compose.prod.yml|docker-compose.app-private.yml` &&
     app.MYSQL_DATABASE === id && app.MYSQL_HOST === 'mysql' && app.MYSQL_PORT === '3306' &&
     app.MYSQL_USER === 'pwapp' && /^[0-9a-f]{48}$/.test(app.MYSQL_PASSWORD), 'Unexpected site settings')
-  check(!process.env.DOCKER_HOST && /^(unix|npipe):\/\//.test(
+  if (dev) {
+    localEngine(action)
+    siteEngine(site)
+  } else check(!process.env.DOCKER_HOST && /^(unix|npipe):\/\//.test(
     docker(['context', 'inspect', '--format', '{{.Endpoints.docker.Host}}'])), 'Local Docker only')
   const inspect = (...args) => JSON.parse(docker(args))[0]
   const node = inspect('container', 'inspect', project + '-mysql')

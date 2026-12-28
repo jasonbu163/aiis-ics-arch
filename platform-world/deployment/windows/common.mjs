@@ -95,7 +95,7 @@ export function run(command,args,options={}) {
   }
   return result.stdout.trim()
 }
-const context=process.platform==='linux'?'default':'desktop-linux'
+import {context} from '../lib/engine.mjs'
 // 下载源只作用于构建进程，不写入站点运行配置。
 export function buildSource(env=process.env) {
   const source=env.PW_SOURCE||'cn'

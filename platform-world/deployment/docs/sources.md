@@ -18,9 +18,17 @@ node sources.mjs prepare database-only
 
 Create repeats preparation, reuses BuildKit cache for matching inputs and installs from the prepared images. Local image verified means a local hit. Pull completed may reuse layers. CACHED counts cached steps. Success does not establish cold or offline installation or connectivity at another site. Review tags and sizes with `docker image ls 'pw-prepare-*'`. Layers can be shared. Only remove an approved unused tag with docker image rm and its exact name. Never prune shared caches.
 
+### Docker Dev image selection
+
+All four engines share this flow. In cn mode without a daemon mirror, Dev tries `docker.m.daocloud.io/library/` first for MySQL, Python and Node. With a mirror it prefers Hub. Registry connectivity failures can trigger the alternate route with the same versions and pins. uv uses `ghcr.m.daocloud.io`. Official mode requests upstream names. Hub still follows daemon settings. Existing proxies remain intact. Either Hub or DaoCloud can satisfy the cn host check. Dependency sources are checked separately.
+
+MySQL 8.4.6 uses the managed tag, MYSQL_VERSION and platform without a digest pin. Python, Node and uv require the Dockerfile digest, full image ID, OS and architecture. An official or designated mirror RepoDigest on that ID can prove a hit even when the short name shows DIGEST none. A tag, ID or different platform child manifest alone cannot prove the index. Missing pins are pulled by digest.
+
+Prepare, create and daily rebuild use the same Buildx inputs. Rebuild covers only the two applications. BuildKit may request metadata for the same digest on a local hit. Metadata steps count resolution steps, not network calls. Source, Dockerfile or lock changes can trigger dependency downloads. For disconnected hosts arrange approved same-platform images and reachable package sources. Verify imported digests again. Ordinary save/load may lose RepoDigests. Offline builds are not guaranteed.
+
 Check the stage, image, platform and package. Resolve DNS, TLS, timeout, authentication, rate limit or missing package errors before retrying preparation or the same create. In this shell use `export PW_SOURCE=official` or in PowerShell `$env:PW_SOURCE='official'`. Replace official with cn to switch back. System, Git and Docker Hub settings are separate. Once registered or partially initialized, preserve the site and follow [recovery](storage.md).
 
-## 1. Docker Hub setup
+## 1. Optional Docker Hub acceleration
 
 Python, Node, Nginx and MySQL use Docker Hub image names. For acceleration, back up the original JSON and merge this key. Keep other settings. On Mac and Windows use Docker Desktop → Settings → Docker Engine. For the standard Linux system service use `/etc/docker/daemon.json`. Apply and restart in an approved downtime window, using `sudo systemctl restart docker` on Linux. Check Registry Mirrors in `docker info`. For direct access restore the original configuration and restart. The project leaves daemon settings alone. [Docker instructions](https://docs.docker.com/docker-hub/image-library/mirror/)
 

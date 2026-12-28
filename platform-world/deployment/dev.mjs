@@ -8,6 +8,7 @@ import {copyFileSync,existsSync,lstatSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {parseEnv} from 'node:util'
 import {composePath,exclusive,mysqlCommand,checkOwners,checkCase,checkModel,verifyRunning} from './lib/bind.mjs'
+import {siteEngine} from './lib/engine.mjs'
 import {localEngine,prepare} from './lib/prepare.mjs'
 import {root,prepareRoot,directory,storage,storageMode,checkBind,freePorts,dataMount,registration,control,validateMount,image as mysqlImage,policy} from './lib/storage.mjs'
 import {buildSource,check,read,save,inspect} from './windows/common.mjs'
@@ -167,7 +168,7 @@ function main() {
   const path=join(cwd,'.env.dev')
   const devSource=start && existsSync(path)?read(path):''
   const admin=options && devSource?initialAdmin(devSource,true,lstatSync(path)):null
-  const platform=localEngine()
+  const platform=localEngine({action,pair})
   const legacy=!!lstatSync(old,{throwIfNoEntry:false}),create=action==='create'
   check(!legacy || !existsSync(site),'Conflicting legacy and current Dev state')
   if (legacy) site=old
@@ -199,11 +200,13 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     prepared=prepare(pair,platform)
     if (requested==='bind') probe=checkBind(prepared.mysql)
     prepareSite(composePath(site),'dev',options.project,id)
+    save(file('engine.json'),siteEngine(site,true))
     save(file('csharp-keys.json'),{signing:randomBytes(32).toString('base64'),binding:randomBytes(32).toString('base64')})
   } else {
     check(existsSync(site),'Missing Dev state. Restore it. Only a new site may use create.')
     if (!legacy) directory(root,false,start)
     directory(site,false,start)
+    siteEngine(site)
   }
   const state=name=>{
     const st=lstatSync(file(name))
@@ -356,6 +359,8 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     storage(site,project,true,null,mode,prepared.mysql,probe)
     if (!existsSync(file('ca.pem'))) certificates({site,project,tls:id+'-tls',mysql:mysqlImage,maintenance:image})
   } else validateSettings(maintenance,db,parseEnv(state('app.env')),overrides)
+  if (!create && (action==='rebuild'||!query('image','ls','-q',project+(cs?'-csharp':'-python')+':dev') ||
+      !query('image','ls','-q',project+(cs?'-javascript':'-typescript')+':dev'))) prepare(pair,platform,undefined,project)
   if (webTemplate) {
     copyFileSync(webTemplate+'.example',webTemplate)
     env.DEV_WEB_FILE=composePath(webTemplate)
@@ -393,8 +398,6 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     doc.Runtime.SigningKeyBase64=keys.signing
     doc.Runtime.BindingKeyBase64=keys.binding
   }
-  if (!create && (action==='rebuild'||!query('image','ls','-q',project+(cs?'-csharp':'-python')+':dev') ||
-      !query('image','ls','-q',project+(cs?'-javascript':'-typescript')+':dev'))) dc('build','backend','frontend')
   // 先完成构建，再关闭原应用。切换不执行 down，不重建网络和数据库。
   applications(project,active,query)
   dc('rm','-sf','frontend','backend')

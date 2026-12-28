@@ -6,6 +6,9 @@ Record the stage, exit code and redacted error only. Never share full configurat
 
 | Symptom | Check first and return to the guide |
 | --- | --- |
+| Dev engine unavailable | Check `docker context show` and start the original engine. Clear conflicting DOCKER_HOST, DOCKER_DEFAULT_PLATFORM, BUILDX_BUILDER and BUILDKIT_HOST. Avoid socket links and same-name sites on other engines. |
+| Older Desktop | Desktop 4.8, Engine 20.10 and Buildx 0.8.2 await field tests. Compose ls alone cannot establish startup support. Check the docker driver, endpoint and platform with `docker buildx inspect desktop-linux` (default for native). If --builder, --load, --platform or Compose wait support is missing, request compatible tools and recheck. |
+| Preparation failed | AUTH 401 only confirms an authentication challenge. Check DNS, certificates and proxy. Wait for 429 limits to clear, check permissions for 403 and sync for missing packages. Stop on digest, architecture or tag conflicts. Retry creation only before registration. If bind probing fails, a new site can select a dedicated volume. |
 | Download fails | Check package source, proxy and engine registry separately. Resume [preparation](sources.md) only after verification. Never bypass checksums. |
 | Port busy or LAN unavailable | Compare actual address and port with [Dev](dev.md) or [Prod](prod.md), then routing and firewall. Use a reachable host IP, never `0.0.0.0` in the browser. Stop if the port owner is unknown. |
 | Project conflict | Match context, labels and stopped resources against [ownership checks](storage.md#manual-compose-before-first-build-and-startup). Never rename or take over. |

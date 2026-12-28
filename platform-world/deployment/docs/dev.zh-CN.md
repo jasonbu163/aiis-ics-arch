@@ -20,7 +20,7 @@
 
 ## 首次启动
 
-准备 Git、Node.js 22.19 和支持 `up --wait` 的 Docker Compose v2.24.4+ 或 v5。无需在宿主机安装 MySQL、Python、.NET 或 pnpm。无代理时先按[下载源说明](sources.zh-CN.md)配置 Docker Hub 镜像。端口有冲突时先按下节修改。
+准备 Git、Node.js 22.19 和支持 `up --wait` 的 Docker Compose v2.24.4+ 或 v5。无需在宿主机安装 MySQL、Python、.NET 或 pnpm。无代理时先按[下载源说明](sources.zh-CN.md)核对可用镜像路径。端口有冲突时先按下节修改。
 
 在仓库根目录执行 `cd platform-world/deployment`。首次创建只选一种方式，运行表中对应系统的脚本，或运行表下的 Node 创建命令。若先用 C# + JS，将所选命令中的 `python-ts` 换成 `csharp-js`。
 
@@ -29,6 +29,9 @@
 | Mac | Docker Desktop，desktop-linux，终端进入 `platform-world/deployment` | `./dev.sh create python-ts` |
 | Win11 | Docker Desktop 切至 Linux 容器，PowerShell 7 进入 `platform-world/deployment` | `.\dev.ps1 create python-ts` |
 | Linux | 本机 Docker Engine，default，当前用户可运行 docker，进入 `platform-world/deployment` | `./dev.sh create python-ts` |
+| Linux Desktop | 当前用户的 desktop-linux，Linux 容器 | `node dev.mjs create python-ts` |
+
+Linux 原生仅认 `unix:///var/run/docker.sock`，Linux Desktop 仅认当前账号的 `~/.docker/desktop/docker.sock`。Mac 和 Windows 分别沿用 `~/.docker/run/docker.sock` 和 `dockerDesktopLinuxEngine` 命名管道。仅允许 Linux amd64 或 arm64 容器。新站点把引擎 ID、端点和平台记入私有 `engine.json`。旧站点保留原引擎和存储。
 
 三个系统都可使用以下 Node 命令。已运行表中脚本的用户只需执行第二行 `node dev.mjs status` 检查状态。
 

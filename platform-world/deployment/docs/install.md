@@ -10,7 +10,7 @@ Chinese mirrors are the default. The first build requires network access. For a 
 
 ## Short path on a new Fangde Linux host
 
-Check the release, CPU architecture and trusted system APT sources on Debian-based Fangde before installing Git, Node 22.19.0, a local Docker Engine with BuildKit and Compose as below. Avoid mixing repositories from different Debian releases. Check out the complete tree from an approved Git or Gitee remote. Use the default context. Operators configure Docker Hub acceleration independently.
+Check the release, CPU architecture and trusted system APT sources on Debian-based Fangde before installing Git, Node 22.19.0, a local Docker Engine with BuildKit and Compose as below. Avoid mixing repositories from different Debian releases. Check out the complete tree from an approved Git or Gitee remote. Use default for native Engine. With Linux Docker Desktop already installed, Dev can use desktop-linux without starting a second engine.
 
 > **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/deployment/.env.dev` before startup or upgrade.
 
@@ -83,7 +83,7 @@ export PATH="$HOME/.local/node-22.19.0/bin:$PATH"
 - Install pnpm with `npm install -g pnpm@11.11.0 --registry=https://registry.npmmirror.com/` or use `https://registry.npmjs.org/`. Verify `pnpm -v`. Docker Dev includes pnpm.
 - Python source uses [Python 3.13](https://www.python.org/downloads/) and [uv 0.7.8](https://docs.astral.sh/uv/getting-started/installation/). Run `python3.13 -m pip install --user uv==0.7.8 --index-url https://mirrors.aliyun.com/pypi/simple/` or replace python3.13 with `py -3.13` on Windows. If user installs are blocked, install uv in a separate tools environment and add its executable directory to PATH. Verify `uv --version`. Preinstall Python to avoid downloading an interpreter from GitHub.
 - C# source and native packaging require [.NET SDK 10.0.403](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). Verify `dotnet --list-sdks`.
-- For Docker follow the [mirror guide](sources.md). Check Server, Compose 2.24.4+ or v5 and Registry Mirrors using `docker version`, `docker compose version` and `docker info`. Plan for interruptions before restarting a shared engine.
+- Docker Dev supports [direct mirror access](sources.md) without configuring registry-mirrors. Check Server, Compose 2.24.4+ or v5 and Registry Mirrors using `docker version`, `docker compose version` and `docker info`. Plan for interruptions before restarting a shared engine.
 
 ## 4. Get the code and check connectivity
 

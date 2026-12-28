@@ -16,9 +16,10 @@ for (const source of ['cn','official']) {
     const paths=(mode,pair)=>endpoints(mode,pair,source,hub)
     assert.deepEqual(paths('source','python-ts'),[npm,python])
     assert.deepEqual(paths('source','csharp-js'),[npm,f.nuget])
-    assert.deepEqual(paths('dev','python-ts'),[hub,npm,f.uv,python,f.apt+'dists/stable/InRelease'])
+    const routes=source==='cn'?[hub,'https://docker.m.daocloud.io/v2/']:[hub]
+    assert.deepEqual(paths('dev','python-ts'),[...routes,npm,f.uv,python,f.apt+'dists/stable/InRelease'])
     assert.deepEqual(paths('prod','python-ts'),[hub,npm,f.uv,python])
-    for (const mode of ['dev','prod']) assert.deepEqual(paths(mode,'csharp-js'),[hub,npm,f.uv,python,f.nuget,f.dotnet])
+    for (const mode of ['dev','prod']) assert.deepEqual(paths(mode,'csharp-js'),[...(mode==='dev'?routes:[hub]),npm,f.uv,python,f.nuget,f.dotnet])
     assert.deepEqual(paths('native'),[npm,f.nuget])
     assert.deepEqual(paths('database-only'),[hub])
   })
@@ -76,6 +77,16 @@ test('the host, endpoint and target engine must agree',()=>{
   }
 })
 
+import {context as selected} from '../lib/engine.mjs'
+function synthetic(args,arch='arm64') {
+  if(args[0]==='buildx') return args[1]==='inspect'?
+    'Driver: docker\nEndpoint: '+selected+'\nStatus: running\nPlatforms: linux/arm64':
+    '--builder --load --progress --platform'
+  if(args[1]==='inspect') return JSON.stringify([{Os:'linux',Architecture:arch,Id:'sha256:'+'a'.repeat(64),
+    Config:{Env:['MYSQL_VERSION=8.4.6-1.el9']},RepoDigests:[args[2]]}])
+  return ''
+}
+
 test('prepare rechecks the selected build inputs, target architecture and MySQL cache without site operations',()=>{
   const prev=process.env.PW_SOURCE
   try {
@@ -84,15 +95,13 @@ test('prepare rechecks the selected build inputs, target architecture and MySQL 
       const calls=[]
       const run=args=>{
         calls.push(args)
-        if(args[0]==='image' && args[1]==='inspect')
-          return JSON.stringify([{Os:'linux',Architecture:'arm64',Id:'sha256:'+'a'.repeat(64)}])
-        return 'cached'
+        return args.includes('-q')?'cached':synthetic(args)
       }
       const out=prepare(pair,'linux/arm64',run)
       assert.deepEqual(Object.keys(out),!pair?['mysql']:pair==='python-ts'?
         ['mysql','maintenance','python','typescript']:['mysql','maintenance','csharp','javascript'])
-      assert(calls.every(args=>['image','build'].includes(args[0])))
-      const builds=calls.filter(args=>args[0]==='build')
+      assert(calls.every(args=>['image','buildx','pull'].includes(args[0])))
+      const builds=calls.filter(args=>args[1]==='build' && args.includes('--load'))
       assert.equal(builds.length,pair?3:0)
       if (!pair) continue
       const expected=['backend-python/Dockerfile',pair==='python-ts'?'backend-python/Dockerfile.dev':'backend-csharp/Dockerfile',
@@ -129,10 +138,10 @@ test('failed preparation cannot register a site and leaves the same create comma
       const events=[]
       let failed=true
       const run=args=>{
-        events.push(args[0])
-        if(failed && args[0]===fault)throw Error('simulated '+fault)
-        if(args[1]==='inspect')return JSON.stringify([{Os:'linux',Architecture:failed && fault==='platform'?'amd64':'arm64',Id:'sha256:'+'a'.repeat(64)}])
-        return ''
+        const operation=args.includes('--load')?'build':args[0]
+        events.push(operation)
+        if(failed && operation===fault)throw Error('simulated '+fault)
+        return synthetic(args,failed && fault==='platform'?'amd64':'arm64')
       }
       const ctx={join,resolve,check,pythonActions,storageMode,projectOptions,isIPv4,randomBytes,
         unusedProject:(name,id)=>unusedProject(name,id,()=>'',()=>{}),root:'/new',localEngine:()=> 'linux/arm64',

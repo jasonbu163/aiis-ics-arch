@@ -20,7 +20,7 @@ For custom credentials, set `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASS
 
 ## First start
 
-Install Git, Node.js 22.19 and Docker Compose 2.24.4+ or v5 with `up --wait`. The containers supply MySQL, Python, .NET and pnpm. On a machine without a proxy, review the [Docker Hub mirror instructions](sources.md). Resolve port conflicts before starting.
+Install Git, Node.js 22.19 and Docker Compose 2.24.4+ or v5 with `up --wait`. The containers supply MySQL, Python, .NET and pnpm. On a machine without a proxy, review the [registry instructions](sources.md). Resolve port conflicts before starting.
 
 From the repository root, run `cd platform-world/deployment`. Choose just one way to create the site. Run the script for your system in the table or the Node creation command below it. To start with C# + JS, replace `python-ts` with `csharp-js` in your chosen command.
 
@@ -29,6 +29,9 @@ From the repository root, run `cd platform-world/deployment`. Choose just one wa
 | Mac | Docker Desktop, desktop-linux, Terminal | `./dev.sh create python-ts` |
 | Windows 11 | Docker Desktop, Linux containers, PowerShell 7 | `.\dev.ps1 create python-ts` |
 | Linux | Local Docker Engine, default context, Docker access for the current user | `./dev.sh create python-ts` |
+| Linux Desktop | Current user's desktop-linux, Linux containers | `node dev.mjs create python-ts` |
+
+Native Linux requires `unix:///var/run/docker.sock`. Linux Desktop requires the current account’s `~/.docker/desktop/docker.sock`. Mac retains `~/.docker/run/docker.sock` and Windows retains the `dockerDesktopLinuxEngine` named pipe. Only Linux amd64 or arm64 containers are supported. New sites record engine ID, endpoint and platform in private `engine.json`. Preserve the original engine and storage on older sites.
 
 The Node commands work on all three systems. If you ran a script from the table, run only the second line, `node dev.mjs status`, to check the site.
 

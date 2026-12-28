@@ -3,11 +3,12 @@
 # ============================================================================
 
 ARG PW_SOURCE=cn
+ARG PW_LIBRARY=
 FROM ghcr.m.daocloud.io/astral-sh/uv:0.7.8@sha256:0178a92d156b6f6dbe60e3b52b33b421021f46d634aa9f81f42b91445bb81cdf AS uv-cn
 FROM ghcr.io/astral-sh/uv:0.7.8@sha256:0178a92d156b6f6dbe60e3b52b33b421021f46d634aa9f81f42b91445bb81cdf AS uv-official
 FROM uv-${PW_SOURCE} AS uv
 
-FROM python:3.11-slim@sha256:db3ff2e1800a8581e2c48a27c3995339d47bdf046da21c7627accd3d51053a93
+FROM ${PW_LIBRARY}python:3.11-slim@sha256:db3ff2e1800a8581e2c48a27c3995339d47bdf046da21c7627accd3d51053a93
 
 ARG PW_SOURCE
 WORKDIR /app

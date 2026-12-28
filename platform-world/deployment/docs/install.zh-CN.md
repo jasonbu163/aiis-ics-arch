@@ -10,7 +10,7 @@
 
 ## 方德 Linux 新机最短路径
 
-在方德 Debian 系统的受信 APT 配置中确认系统工具和引擎来源，先核对发行版与架构，勿直接套用其他 Debian 版本的仓库。按下文准备 Git、Node 22.19.0、支持 BuildKit 的本机 Docker Engine 与 Compose。用获准的 Git 或 Gitee 地址检出完整源码。引擎使用 default 上下文，Docker Hub 加速由运维单独配置。
+在方德 Debian 系统的受信 APT 配置中确认系统工具和引擎来源，先核对发行版与架构，勿直接套用其他 Debian 版本的仓库。按下文准备 Git、Node 22.19.0、支持 BuildKit 的本机 Docker Engine 与 Compose。用获准的 Git 或 Gitee 地址检出完整源码。原生引擎使用 default。已有 Linux Docker Desktop 时，Dev 可直接使用 desktop-linux，无须启动另一个引擎。
 
 > **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/deployment/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
 
@@ -83,7 +83,7 @@ export PATH="$HOME/.local/node-22.19.0/bin:$PATH"
 - 需要 pnpm 的机器运行 `npm install -g pnpm@11.11.0 --registry=https://registry.npmmirror.com/`。官方源使用 `https://registry.npmjs.org/`。确认 `pnpm -v` 为 11.11.0。Docker Dev 内置 pnpm。
 - Python 源码安装 [Python 3.13](https://www.python.org/downloads/) 和 [uv 0.7.8](https://docs.astral.sh/uv/getting-started/installation/)。可用 `python3.13 -m pip install --user uv==0.7.8 --index-url https://mirrors.aliyun.com/pypi/simple/`，Windows 将 `python3.13` 换为 `py -3.13`。系统禁止用户安装时，在项目外为 uv 建独立工具环境，将其可执行目录加入 PATH。确认 `uv --version`。预装解释器可避免 uv 另从 GitHub 下载 Python。
 - C# 源码和原生打包装 [.NET SDK 10.0.403](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)，核对 `dotnet --list-sdks`。仅安装运行时不够。
-- Docker 方式按[镜像配置](sources.zh-CN.md)合并 registry-mirrors。用 `docker version`、`docker compose version`、`docker info` 核对 Server、Compose 2.24.4+ 或 v5、Registry Mirrors。应用配置前留意引擎重启对其他服务的影响。
+- Docker Dev 可直接使用[国内镜像](sources.zh-CN.md)，registry-mirrors 可选。用 `docker version`、`docker compose version`、`docker info` 核对 Server、Compose 2.24.4+ 或 v5、Registry Mirrors。应用配置前留意引擎重启对其他服务的影响。
 
 ## 4. 获取代码与检查网络
 

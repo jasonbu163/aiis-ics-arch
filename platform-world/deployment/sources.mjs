@@ -4,6 +4,7 @@ import {existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {localEngine,prepare} from './lib/prepare.mjs'
+import {library} from './lib/images.mjs'
 import {buildSource} from './windows/common.mjs'
 
 const root=resolve(import.meta.dirname,'..')
@@ -25,6 +26,7 @@ export function endpoints(mode,pair,source,hub) {
   const f=feeds(source),urls=[]
   const docker=['dev','prod','database-only'].includes(mode)
   if (docker) urls.push(hub)
+  if (mode==='dev' && source==='cn') urls.push('https://'+library.split('/')[0]+'/v2/')
   if (mode==='database-only') return urls
   urls.push(f.npm+'pnpm/11.11.0')
   // C# Dev 首装和 Prod 的维护工具也依赖 Python。
@@ -36,7 +38,8 @@ export function endpoints(mode,pair,source,hub) {
   return urls
 }
 
-async function check(mode,pair,source) {
+export async function check(mode,pair,source) {
+  if (mode==='dev') localEngine('check')
   let hub='https://registry-1.docker.io/v2/'
   if (['dev','prod','database-only'].includes(mode)) {
     let mirrors
@@ -51,19 +54,21 @@ async function check(mode,pair,source) {
     }
   }
   console.log(source,'Host HTTPS checks only. Registry authentication and artifact availability are separate.')
-  await Promise.all(endpoints(mode,pair,source,hub).map(async url=>{
+  const results=await Promise.all(endpoints(mode,pair,source,hub).map(async url=>{
     const name=new URL(url).host
     try {
       const response=await fetch(url,{signal:AbortSignal.timeout(12000)})
       await response.body?.cancel()
       const ok=response.ok || (url.endsWith('/v2/') && response.status===401)
       console.log(ok?(response.status===401?'AUTH':'OK'):'FAIL',name,response.status)
-      if (!ok) process.exitCode=1
+      return ok
     } catch(e) {
       console.error('FAIL',name,e.cause?.code||e.name)
-      process.exitCode=1
+      return false
     }
   }))
+  if (mode==='dev' && source==='cn') results.unshift(results.splice(0,2).some(Boolean))
+  if (!results.every(Boolean)) process.exitCode=1
 }
 
 function install(pair,source) {
@@ -95,7 +100,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
     if (action==='install' && pairs.includes(mode) && process.argv.length===4) install(mode,buildSource())
     else if (action==='prepare' && !extra.length && (
       mode==='dev' && pairs.includes(pair) || mode==='database-only' && pair===undefined)) {
-      prepare(pair,localEngine())
+      prepare(pair,localEngine(pair?'prepare':undefined))
     } else if (action==='check' && !extra.length && (
       (['dev','prod','source'].includes(mode) && pairs.includes(pair)) ||
       (['native','database-only'].includes(mode) && !pair))) await check(mode,pair,buildSource())

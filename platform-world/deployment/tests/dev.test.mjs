@@ -131,7 +131,7 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
     const model=structuredClone(original),events=[]
     change(model)
     const stop=()=>{events.push('write'); throw Error('unexpected write')}
-    const context={isIPv4,siteProjects,pythonActions,pythonApplication,composePath,check,join,resolve,parseEnv,Buffer,mysqlCommand,exclusive,verifyRunning,registration:()=>({data:'/new/dev/mysql'}),storage:()=>{},localEngine:()=> 'linux/amd64',dataMount,validateMount:(_,__,node)=>check(node.Mounts[0].Source==='/new/dev/mysql','bind'),root:'/new',mysqlImage:image,buildSource:()=> 'cn',
+    const context={siteEngine:()=>{},isIPv4,siteProjects,pythonActions,pythonApplication,composePath,check,join,resolve,parseEnv,Buffer,mysqlCommand,exclusive,verifyRunning,registration:()=>({data:'/new/dev/mysql'}),storage:()=>{},localEngine:()=> 'linux/amd64',dataMount,validateMount:(_,__,node)=>check(node.Mounts[0].Source==='/new/dev/mysql','bind'),root:'/new',mysqlImage:image,buildSource:()=> 'cn',
       process:{platform:'linux',argv:['node','dev.mjs','up','python-ts'],env:{}},
       existsSync:path=>!legacy || !path.startsWith('/new'),lstatSync:path=>!legacy && path.endsWith('/pw-dev')?undefined:{isFile:()=>true,nlink:1},
       directory:()=>check(!model.link,'link'),read:path=>model.files[path.split('/').pop()]||'',
@@ -139,6 +139,7 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
         if(args[0]==='context')return 'default'
         if(args[0]==='ps')return model.owner
         if(args[0]==='volume')return ''
+        if(args[0]==='image' && args[1]==='ls')return 'cached'
         if(args.includes('--settings'))return model.verdict||'ok'
         if(args[0]==='compose' && args.includes('config'))return JSON.stringify({
           name:project,networks:{default:{name:net}},volumes:{tls:{name:id+'-tls'}},
@@ -370,7 +371,7 @@ for(const dev of [false,true]) for(const mode of ['bind','volume']) test((dev?'D
 })
 
 test('bind identity, case probe, link aliases, stale or concurrent locks and legacy state',()=>{
-  const base=resolve(cwd,'../../.local/ARCH-PW-031')
+  const base=resolve(cwd,'../../.local/ARCH-PW-033')
   mkdirSync(base,{recursive:true})
   const parent=mkdtempSync(join(base,'test-')),site=join(parent,'dev'),data=join(site,'mysql'),alias=join(parent,'alias')
   const project='pw000000000001db',uuid='a'.repeat(36),id='b'.repeat(64)
@@ -470,7 +471,7 @@ test('mounted local volume sources and platform-specific paths must exclude othe
         return device
       }
       runInNewContext(functions+'\ncheckOwners(data,null,insensitive,run)',{
-        ...path,process:{platform},data,insensitive,run,check,realpathSync:{native:p=>p},statSync:p=>({dev:1n,ino:p})})
+        ...path,linuxDesktop:false,process:{platform},data,insensitive,run,check,realpathSync:{native:p=>p},statSync:p=>({dev:1n,ino:p})})
       return calls
     }
     const volume='syntheticqa_mirror'
@@ -721,7 +722,7 @@ test('Unified Dev rejects python-js before accessing the Docker engine',()=>{
 
 for (const variant of ['ts','js']) test('Python templates and prepare separate database secrets from runtime settings: '+variant,()=>{
   const source=file=>readFileSync(resolve(cwd,file),'utf8')
-  const root=resolve(cwd,'../../.local/ARCH-PW-031')
+  const root=resolve(cwd,'../../.local/ARCH-PW-033')
   mkdirSync(root,{recursive:true})
   const dir=mkdtempSync(join(root,'prepare-')),site=join(dir,'site')
   try {
@@ -788,7 +789,7 @@ test('Mac manual Prod keeps deployment parameters separate from private connecti
 })
 
 test('ARCH-PW-027 new Dev and single-site Prod names, invalid inputs and legacy pairs',()=>{
-  const root=resolve(cwd,'../../.local/ARCH-PW-031')
+  const root=resolve(cwd,'../../.local/ARCH-PW-033')
   mkdirSync(root,{recursive:true})
   const base=mkdtempSync(join(root,'names-'))
   try {
@@ -894,7 +895,7 @@ test('ARCH-PW-028 create probes the published IPv4 and ports for both pairs',()=
         localEngine:()=>{},prepareRoot:()=>{},lstatSync:path=>basename(path) in files?{isFile:()=>true,nlink:1}:undefined,
         existsSync:path=>basename(path)==='.env.dev' && ip!==undefined,read:path=>files[basename(path)]||'',
         freePorts:(host,list)=>probe=[host,...list],randomBytes:n=>Buffer.alloc(n),unusedProject:()=>{},
-        prepare:()=>{},prepareSite:()=>{},save:()=>{},buildSource:()=>'cn',
+        prepare:()=>{},prepareSite:()=>{},siteEngine:()=>{},save:()=>{},buildSource:()=>'cn',
         execFileSync:(_,args,opts)=>{if(args.includes('config')) env=opts.env; throw Error('intercept')}}
       if (ip && !isIPv4(ip)) {
         assert.throws(()=>runInNewContext(code,context),/Invalid DEV_BIND_IP/)

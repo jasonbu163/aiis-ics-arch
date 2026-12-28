@@ -32,6 +32,7 @@ function simulate(dir,variant,dev,input,fail=false) {
   const net = {Id:'net',Internal:true,Labels:labels,Containers:{db:{}},IPAM:{Config:[{Subnet:'10.0.0.0/24'}]}}
   const logs=[], calls=[], writes={}
   const execFileSync = (cmd,args,{env,input})=>{
+    if(dev) assert.equal(env.DOCKER_CONTEXT,'desktop-linux')
     calls.push({args,env,input})
     if (args[0]==='context') return 'unix:///synthetic'
     if (args[1]==='inspect') return JSON.stringify([{container:node,network:net,image:{Id:'image',Config:{Entrypoint:null}}}[args[0]]])
@@ -55,7 +56,7 @@ function simulate(dir,variant,dev,input,fail=false) {
   }
   const process={argv:['node','init-db.mjs',dev?'init-dev':'init',variant,dir,uuid],env:{}}
   runInNewContext(source,{process,console:{log:x=>logs.push(x),error:x=>logs.push(x)},Buffer,join,resolve,
-    initialAdmin,createAdmin,execFileSync,parseEnv,randomBytes,siteProjects,lstatSync,
+    localEngine:()=>{process.env.DOCKER_CONTEXT="desktop-linux"},siteEngine:()=>assert(dev),initialAdmin,createAdmin,execFileSync,parseEnv,randomBytes,siteProjects,lstatSync,
     composePath:path=>path.endsWith('/runtime/platform-world/dev')?dir:path,
     readFileSync:path=>path===0?input:path===join(cwd,'python-typescript/app.env.example')?read('python-typescript/app.env.example'):files[path.slice(dir.length+1)],
     writeFileSync:(path,value,options)=>{writes[path.slice(dir.length+1)]={value,options}},
@@ -91,7 +92,7 @@ test('Dev pairs reject invalid file before the engine or resource creation',()=>
 })
 
 test('Dev and both single-site templates isolate credentials and check maintenance output',t=>{
-  const base=resolve(cwd,'../../.local/ARCH-PW-031')
+  const base=resolve(cwd,'../../.local/ARCH-PW-033')
   mkdirSync(base,{recursive:true})
   const temp=mkdtempSync(join(base,'test-'))
   t.after(()=>rmSync(temp,{recursive:true,force:true}))

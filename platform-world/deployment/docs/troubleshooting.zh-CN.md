@@ -6,6 +6,9 @@
 
 | 现象 | 首查项和返回入口 |
 | --- | --- |
+| Dev 引擎不可用 | 用 `docker context show` 核对并启动原引擎，清除冲突的 DOCKER_HOST、DOCKER_DEFAULT_PLATFORM、BUILDX_BUILDER 和 BUILDKIT_HOST。禁止链接 socket 或切到同名站点。 |
+| 旧 Desktop | Desktop 4.8、Engine 20.10、Buildx 0.8.2 实机待验。Compose ls 成功不足以证明可启动。核对 `docker buildx inspect desktop-linux`（原生用 default）的 docker 驱动、端点和平台。缺 --builder、--load、--platform 或 Compose 等待能力时，先申请安装兼容版本，再复核。 |
+| 准备失败 | 401 AUTH 只证明到达认证入口。修复 DNS、证书或代理，429 等待限流解除，403 核对访问权限，缺包核对同步。摘要、架构或标签冲突立即停止。只在尚未登记时重试首建。挂载探测失败可为新站点选独立卷。 |
 | 下载失败 | 分开核对包源、代理和引擎镜像源。确认后再回[准备步骤](sources.zh-CN.md)，不得绕过校验。 |
 | 端口占用或内网不可达 | 对照 [Dev](dev.zh-CN.md) 或 [Prod](prod.zh-CN.md) 核实实际发布地址和端口，再查路由与防火墙。浏览器填可达宿主 IP，勿填 `0.0.0.0`。端口归属未知即停。 |
 | 项目冲突 | 对照[归属检查](storage.zh-CN.md#手工-compose-首次构建与启动)核实上下文、标签和停机资源，禁止改名接管。 |
