@@ -98,3 +98,9 @@ python -B python-typescript/rehearse_storage.py rehearse SOURCE SOURCE-bind
 仅限登记的 8.4.6 已停源，输出脱敏清单。先核验独占和正常退出，再全量冷备、校验摘要、独立恢复，对照 UUID、版本、表定义、索引、计数、校验值、账号授权、触发器定义者和时区。仅使用登记的专属内部网络，不发布端口。恢复与候选使用 super_read_only，分别以应用账号核验匿名拒绝、管理员登录、Plan 样本与时间，并在读取后复查指纹。停候选后回到原挂载复核。失败保留原卷、private、cold.tar、cold.sha256 和登记文件，排查后使用全新后缀如 SOURCE-bind2 重做演练。任何新写入或结果未知都必须隔离两端，按业务键、提交时间和日志对账，明确权威来源和补偿后另批恢复，禁止直接回切。逻辑恢复产生新 UUID 时，先单独核实实例、账号、证书、定义者、数据和网络，获批重新登记后再开放。工具不支持真实库迁移或开放候选写入。
 
 [部署总览](../README.zh-CN.md)
+
+## Linux Desktop 恢复登记
+
+[登录恢复](../linux-dev.zh-CN.md#linux-desktop-登录恢复)只使用原命名卷。保留原工作树下私有的 `runtime/platform-world/dev/`，原用户拥有，目录 700、文件 600。保护 `recovery.json` 的模式、意图和身份摘要，以及 `recovery-result.json` 的上海时间、阶段、已启动项和处置说明。禁用后保留记录。用户登录项在 XDG 配置目录的 autostart 下，按站点区分。
+
+普通 Dev 启停允许仅引擎 ID 变化，保留原登记。首次启用恢复、显式恢复和登录恢复遇到此变化时才更新登记。原用户 Socket、平台、三容器及镜像、私网、挂载、端口、独占卷令牌、证书密钥和卷内 UUID 均须吻合。原库健康且在线 UUID、版本和挂载复核后，备份到 `engine.previous.json`，原子更新 `engine.json`。两份登记间中断时停止，人工核对。不要手改登记、回填旧 ID、删除卷或重跑 create。代码回退前先执行 `node dev.mjs recovery disable`，保留已核验登记、备份、容器和数据。

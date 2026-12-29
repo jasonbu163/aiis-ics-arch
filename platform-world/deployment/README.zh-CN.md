@@ -7,7 +7,7 @@ English version: [English](README.md)
 | 要做什么 | 第一次 | 已有环境 |
 | --- | --- | --- |
 | 准备机器 | [安装工具](docs/install.zh-CN.md) | [检查下载源和代理](docs/sources.zh-CN.md) |
-| Mac、Win11 或 Linux 的 Docker Dev | [新建隔离站点](docs/dev.zh-CN.md#首次启动) | [启动、切换或停止](docs/dev.zh-CN.md#日常操作) |
+| Mac、Win11 或 Linux 的 Docker Dev | [新建隔离站点](docs/dev.zh-CN.md#首次启动) | [启动、切换或停止](docs/dev.zh-CN.md#日常操作) · [Linux Desktop 登录恢复](linux-dev.zh-CN.md#linux-desktop-登录恢复) |
 | 宿主机源码 | [选择外置或本地 MySQL](docs/database-only.zh-CN.md) | [核对存储](docs/storage.zh-CN.md)，复用配置指定的库 |
 | 生产部署 | [选择平台、数据库和交付包](docs/prod.zh-CN.md) | [回到原安装入口](docs/prod.zh-CN.md) |
 | 核对变更 | [配置](docs/configuration.zh-CN.md) · [权限](docs/permissions.zh-CN.md) | [排障](docs/troubleshooting.zh-CN.md) |

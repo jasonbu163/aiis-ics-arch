@@ -1,6 +1,7 @@
 // 只解析 Compose 模型，使用示例和假凭据，不连接数据库、不创建 Docker 资源。
 import {projectOptions,siteProjects,prepareSite,unusedProject} from '../lib/project.mjs'
 import {initialAdmin} from '../lib/bootstrap.mjs'
+import {isDeepStrictEqual} from 'node:util'
 import {isIPv4} from 'node:net'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -80,7 +81,8 @@ import {parseEnv} from 'node:util'
 import {basename,join,posix,win32} from 'node:path'
 import {pythonActions,pythonApplication} from '../windows/permissions.mjs'
 import {check} from '../windows/common.mjs'
-import {composePath,matchesSource,mysqlCommand,checkCase,checkModel,verifyRunning} from '../lib/bind.mjs'
+import {stoppedDev} from '../lib/engine.mjs'
+import {composePath,matchesSource,mysqlCommand,checkCase,checkModel} from '../lib/bind.mjs'
 const exclusive=(_,work)=>work()
 const mountCases=[['linux','',true],['linux','/host_mnt',false],['linux','/run/desktop/mnt/host',false],
   ['darwin','/host_mnt',true],['darwin','/run/desktop/mnt/host',true],['darwin','/wrong',false]]
@@ -117,6 +119,11 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
   }
   for (const [name,change] of Object.entries({
     valid:x=>x.files['.env.docker.dev']='API_PERMISSION_MODE=legacy',
+    reboot:x=>Object.assign(x.container.State,{ExitCode:255,Running:false,OOMKilled:false,Error:''}),
+    oom:x=>Object.assign(x.container.State,{ExitCode:255,OOMKilled:true,Error:''}),
+    error:x=>Object.assign(x.container.State,{ExitCode:255,OOMKilled:false,Error:'failure'}),
+    incomplete:x=>x.container.State.ExitCode=255,
+    unknown:x=>x.container.State.ExitCode=137,
     mode:x=>x.files['.env.dev']='API_PERMISSION_MODE=legacy',
     ambiguous:x=>x.files['.env.dev']='SUPERVISOR_API_PERMISSIONS_JSON=["scheduling.write"]',
     link:x=>x.link=true,jwt:x=>x.files['app.env']=x.files['app.env'].replace('JWT_SECRET_KEY','missing'),
@@ -131,9 +138,9 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
     const model=structuredClone(original),events=[]
     change(model)
     const stop=()=>{events.push('write'); throw Error('unexpected write')}
-    const context={buildOptions:()=>{},siteEngine:()=>{},isIPv4,siteProjects,pythonActions,pythonApplication,composePath,check,join,resolve,parseEnv,Buffer,mysqlCommand,exclusive,verifyRunning,registration:()=>({data:'/new/dev/mysql'}),storage:()=>{},localEngine:()=> 'linux/amd64',dataMount,validateMount:(_,__,node)=>check(node.Mounts[0].Source==='/new/dev/mysql','bind'),root:'/new',mysqlImage:image,buildSource:()=> 'cn',
+    const context={buildOptions:()=>{},siteEngine:()=>{},isIPv4,siteProjects,pythonActions,pythonApplication,composePath,check,join,resolve,parseEnv,Buffer,mysqlCommand,exclusive,stoppedDev,registration:()=>({data:'/new/dev/mysql'}),storage:()=>{},localEngine:()=> 'linux/amd64',dataMount,validateMount:(_,__,node)=>check(node.Mounts[0].Source==='/new/dev/mysql','bind'),root:'/new',mysqlImage:image,buildSource:()=> 'cn',
       process:{platform:'linux',argv:['node','dev.mjs','up','python-ts'],env:{}},
-      existsSync:path=>!legacy || !path.startsWith('/new'),lstatSync:path=>!legacy && path.endsWith('/pw-dev')?undefined:{isFile:()=>true,nlink:1},
+      existsSync:path=>!legacy || !path.startsWith('/new'),lstatSync:path=>path.endsWith('/recovery.json') || !legacy && path.endsWith('/pw-dev')?undefined:{isFile:()=>true,nlink:1},
       directory:()=>check(!model.link,'link'),read:path=>model.files[path.split('/').pop()]||'',
       save:stop,copyFileSync:stop,inspect:kind=>model[kind],execFileSync:(_,args)=>{
         if(args[0]==='context')return 'default'
@@ -149,7 +156,7 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
         throw Error('stop')
       }}
     assert.throws(()=>runInNewContext(code,context),undefined,name)
-    assert.deepEqual(events,name==='valid'?['start']:[],name)
+    assert.deepEqual(events,['valid','reboot'].includes(name)?['start']:[],name)
     if (name!=='valid') continue
     // 只改角色时保留原有监听，旧后端文件不参与日常 Python 授权。
     const S='SUPERVISOR_API_PERMISSIONS_JSON',O='OPERATOR_API_PERMISSIONS_JSON'
@@ -197,9 +204,43 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
       }
     }
     if (!legacy) {
-      // 调用正式 validateMount。把第一次 UUID 探针作为已通过身份校验的界线。
+      // 用正式 validateMount 区分只读诊断与需要探针的操作。
       const shared=readFileSync(resolve(cwd,'lib/storage.mjs'),'utf8')
       const verify=shared.slice(shared.indexOf('export function validateMount')).replace('export ','')
+      // 方德已登记命名卷重启，255 只允许尝试启动原 MySQL。模拟健康等待失败，不得继续。
+      const reboot=structuredClone(original),volume=project+'_mysql_data'
+      reboot.network.Labels['com.docker.compose.network']='default'
+      const n=reboot.container
+      n.State={Status:'exited',ExitCode:255,Running:false,OOMKilled:false,Error:''}
+      n.Mounts[0]={Type:'volume',Driver:'local',Name:volume,Destination:'/var/lib/mysql',RW:true}
+      delete n.Config.Labels['pw.mysql.path']
+      n.Config.Labels['pw.mysql.volume']=volume
+      const starts=[]
+      const sandbox={...context,basename,inspect:kind=>reboot[kind],
+        siteEngine:(_,create,allow)=>assert(!create && allow),
+        registration:()=>({project,id:'digest',mode:'volume',data:volume,uuid,network:'internal'}),
+        volumeOwner:(state,owner)=>assert(state.data===volume && owner===mysql),
+        storage:(_,key,create,actual,mode)=>assert(key===project && !create && actual===uuid && mode==='volume'),
+        execFileSync:(cmd,args,opts)=>{
+          if (args[0]==='compose' && args.includes('config')) {
+            const cfg=JSON.parse(context.execFileSync(cmd,args,opts))
+            cfg.volumes.mysql_data={external:true,name:volume}
+            Object.assign(cfg.services.mysql,{labels:{'pw.mysql.volume':volume},command:mysqlCommand(true,false),
+              volumes:[{target:'/var/lib/mysql',source:'mysql_data',type:'volume'}]})
+            return JSON.stringify(cfg)
+          }
+          if (args[0]==='compose') {
+            starts.push(args.slice(-3).join(' '))
+            throw Error('timeout')
+          }
+          return context.execFileSync(cmd,args,opts)
+        }}
+      delete sandbox.validateMount
+      assert.throws(()=>runInNewContext(verify+'\n'+code,{...sandbox}),/docker compose failed/)
+      assert.deepEqual(starts,['start --wait mysql'])
+      n.Mounts[0].Name='another'
+      assert.throws(()=>runInNewContext(verify+'\n'+code,{...sandbox}),/Unexpected MySQL mount/)
+      assert.equal(starts.length,1)
       for (const modern of [false,true]) for (const action of ['stop','status','logs','up','rebuild','switch']) {
         const args=['node','dev.mjs',action]
         if (['up','rebuild','switch'].includes(action)) args.push(action==='switch'?'csharp-js':'python-ts')
@@ -213,12 +254,14 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
           const calls=[]
           const trap=action=>{calls.push(action);throw Error('intercepted')}
           const sandbox={...context,basename,matchesSource,process:{...context.process,platform,argv:args},
-            registration:()=>record,inspect:kind=>x[kind],checkOwners:()=>{},verifyRunning:()=>{},
+            registration:()=>record,inspect:kind=>x[kind],checkOwners:()=>{},
             execFileSync:(_,args)=>args[0]==='ps'?mysql:trap(args[0]),
             control:()=>trap('control'),save:()=>trap('save'),copyFileSync:()=>trap('copy')}
           delete sandbox.validateMount
-          assert.throws(()=>runInNewContext(verify+'\n'+code,sandbox),ok?/docker run failed/:/Unexpected MySQL mount/)
-          assert.deepEqual(calls,ok?['run']:[],[platform,prefix,modern,action].join(' '))
+          const readOnly=action==='status'||action==='logs'
+          assert.throws(()=>runInNewContext(verify+'\n'+code,sandbox),
+            !ok?/Unexpected MySQL mount/:readOnly?/intercepted/:/docker run failed/)
+          assert.deepEqual(calls,ok?[readOnly?'control':'run']:[],[platform,prefix,modern,action].join(' '))
         }
       }
     }
@@ -242,11 +285,23 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
             if (key==='ready' && fault==='linked ready')return {isFile:()=>false}
             return context.lstatSync(path)
           },
+          execFileSync:(cmd,args,opts)=>{
+            if (action!=='stop') assert.equal(args[0],'ps')
+            return context.execFileSync(cmd,args,opts)
+          },
           control:(verb,nodes)=>events.push([verb,nodes.map(n=>n.Id).join()])}
         model.container.State={Status:'running',Running:true,Health:{Status:'unhealthy'}}
         if (fault==='none'||fault==='partial') {
           runInNewContext(code,sandbox)
           assert.deepEqual(events,[[action,'original']])
+          if (!legacy && action==='stop' && fault==='none') {
+            // 注销后的 Linux 入口仍保留登记。实际回调必须能走到原控制函数。
+            events.length=0
+            runInNewContext(code,{...sandbox,
+              lstatSync:path=>path.endsWith('/recovery.json')?{isFile:()=>true}:sandbox.lstatSync(path),
+              recovery:(verb,pair,args,work)=>work()})
+            assert.deepEqual(events,[['stop','original']])
+          }
         } else {
           assert.throws(()=>runInNewContext(code,sandbox))
           assert.deepEqual(events,[])
@@ -906,5 +961,27 @@ test('ARCH-PW-028 create probes the published IPv4 and ports for both pairs',()=
       assert.deepEqual(probe,[ip||'0.0.0.0',...custom?['18002','15200']:ports])
       assert.deepEqual([env.DEV_BIND_IP,...keys.map((key,i)=>env[key]||ports[i])],probe)
     }
+  }
+})
+
+test('Dev up reconciles only the active pair without removing it first',()=>{
+  const source=readFileSync(resolve(cwd,'dev.mjs'),'utf8')
+  const code=source.slice(source.indexOf('  const apps=applications('),source.indexOf('  if (!cs && !hooks)'))
+  const run=(options={},fail=false)=>{
+    const calls=[]
+    const context={action:'up',active:'python-ts',target:'python-ts',cs:false,hooks:null,
+      applications:()=>[{},{}],project:'dev',query:null,isDeepStrictEqual,
+      dc:(...args)=>{calls.push(args);if(fail || args[0]==='rm') throw Error('stop')},...options}
+    try { runInNewContext(code,context) } catch (e) { if (e.message!=='stop') throw e }
+    return calls
+  }
+  const up=[['up','-d','--wait','--no-build','--no-deps','backend','frontend']]
+  assert.deepEqual(run(),up)
+  assert.deepEqual(run({},true),up)
+  const cs={cs:true,active:'csharp-js',target:'csharp-js',priorDoc:{Auth:{}},doc:{Auth:{}}}
+  assert.deepEqual(run(cs),up)
+  for (const change of [{action:'rebuild'},{action:'switch'},{active:'csharp-js'},
+      {applications:()=>[{}]},{hooks:{beforeRemove(){}}},{...cs,doc:{Auth:{changed:true}}}]) {
+    assert.deepEqual(run(change),[['rm','-sf','frontend','backend']])
   }
 })

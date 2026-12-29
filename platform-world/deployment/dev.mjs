@@ -6,9 +6,10 @@ import {randomBytes} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
 import {copyFileSync,existsSync,lstatSync} from 'node:fs'
 import {join,resolve} from 'node:path'
-import {parseEnv} from 'node:util'
-import {composePath,exclusive,mysqlCommand,checkOwners,checkCase,checkModel,verifyRunning} from './lib/bind.mjs'
-import {siteEngine} from './lib/engine.mjs'
+import {isDeepStrictEqual,parseEnv} from 'node:util'
+import {composePath,exclusive,mysqlCommand,checkOwners,checkCase,checkModel} from './lib/bind.mjs'
+import {recovery} from './lib/recovery.mjs'
+import {siteEngine,stoppedDev} from './lib/engine.mjs'
 import {guardPrepared,receipt,reuseImages} from './lib/prepared.mjs'
 import {localEngine,prepare,buildOptions} from './lib/prepare.mjs'
 import {root,prepareRoot,directory,storage,storageMode,checkBind,freePorts,dataMount,registration,control,validateMount,image as mysqlImage,policy} from './lib/storage.mjs'
@@ -23,7 +24,7 @@ let site=join(root,'dev')
 const file=name=>join(site,name)
 const [action,pair,...args]=process.argv.slice(2)
 const pairs=['python-ts','csharp-js']
-const usage='node dev.mjs create python-ts|csharp-js [--use-prepared (python-ts only)] [--storage volume|bind] [--task ARCH-PW-NNN [--round NN]]  |  up|switch|rebuild python-ts|csharp-js  |  stop  |  status  |  logs'
+const usage='node dev.mjs create python-ts|csharp-js [--use-prepared (python-ts only)] [--storage volume|bind] [--task ARCH-PW-NNN [--round NN]]  |  up|switch|rebuild python-ts|csharp-js  |  stop  |  status  |  logs  |  recovery enable [--auto-start] | recovery status | recovery disable | recover python-ts'
 const envFile=path=>parseEnv(read(existsSync(path)?path:path+'.example'))
 function run(cmd,args,env=process.env,io='inherit') {
   try {
@@ -34,22 +35,13 @@ function run(cmd,args,env=process.env,io='inherit') {
 }
 
 // 原卷入口只允许启动已存在的同一容器，不能由 Compose 补建或猜测原挂载。
-function verifyTarget({id,project,source,uuid,db,ca,query,legacy,diagnostic=false}) {
+function verifyTarget({id,project,source,uuid,db,ca,query,legacy,record,diagnostic=false}) {
   const mysql=project+'-mysql',data=project+'_mysql_data',tls=id+'-tls',net=project+'_default'
-  const node=inspect('container',mysql),image=inspect('image',mysqlImage)
+  const node=inspect('container',mysql)
   const network=inspect('network',net)
   const owned=item=>item.Labels?.['com.docker.compose.project']===project
-  const record=legacy?null:registration(site,project)
-  const expected=mysqlCommand(true,record?.mode==='bind')
   check(node.Name==='/'+mysql && owned(node.Config) && node.Config.Labels['com.docker.compose.service']==='mysql' &&
-    node.Image===image.Id && node.Config.Image===mysqlImage &&
-    JSON.stringify(node.Config.Entrypoint)===JSON.stringify(image.Config.Entrypoint) &&
-    JSON.stringify(node.Config.Cmd)===JSON.stringify(expected) && !Object.keys(node.HostConfig.PortBindings||{}).length &&
-    !node.HostConfig.PublishAllPorts && !Object.values(node.NetworkSettings.Ports||{}).some(v=>v?.length) &&
-    ['MYSQL_DATABASE='+id,'MYSQL_ROOT_PASSWORD='+db.MYSQL_ROOT_PASSWORD,'MYSQL_ROOT_HOST=localhost','TZ=Asia/Shanghai']
-      .every(value=>node.Config.Env.includes(value)) &&
-    (diagnostic || node.State.Status==='running' && node.State.Health?.Status==='healthy' ||
-     node.State.Status==='exited' && node.State.ExitCode===0 && !node.State.OOMKilled),'Restore the original Dev MySQL container')
+    node.Config.Image===mysqlImage,'Unexpected Dev MySQL container')
   const mounts=node.Mounts
   check(mounts.length===2 && mounts.some(m=>m.Type==='volume' && m.Driver==='local' && m.Name===tls &&
     m.Destination==='/run/mysql-tls' && !m.RW),'Unexpected Dev TLS mount')
@@ -72,17 +64,29 @@ function verifyTarget({id,project,source,uuid,db,ca,query,legacy,diagnostic=fals
     check(v.Driver==='local' && !Object.keys(v.Options||{}).length &&
       query('ps','-a','--filter','volume='+name,'--format','{{.Names}}')===mysql,'Unexpected Dev volume owner')
   }
-  const mount=legacy?'type=volume,source='+data+',target=/data,readonly':dataMount(record)
+  // 诊断不启动辅助容器。停机按核验过的 ID 操作，有登记时再核对卷内 UUID。
+  if (diagnostic && (action!=='stop' || !uuid)) return node
+  const mount=legacy?'type=volume,source='+data+',target=/data,readonly':null
   if (diagnostic) {
-    if (uuid) query('run','--rm','--pull=never','--network','none','--entrypoint','sh','--mount',mount,
-      image.Id,'-ec','test ! -L /data/auto.cnf; grep -Fxq "server-uuid=$1" /data/auto.cnf','sh',uuid)
+    if (legacy) check(node.Image===inspect('image',mysqlImage).Id,'Unexpected legacy MySQL image')
+    query('run','--rm','--pull=never','--network','none','--entrypoint','sh','--mount',mount||dataMount(record),
+      node.Image,'-ec','test ! -L /data/auto.cnf; grep -Fxq "server-uuid=$1" /data/auto.cnf','sh',uuid)
     return node
   }
-  verifyRunning(record,node)
+  const image=inspect('image',mysqlImage)
+  const expected=mysqlCommand(true,record?.mode==='bind')
+  check(node.Image===image.Id && JSON.stringify(node.Config.Entrypoint)===JSON.stringify(image.Config.Entrypoint) &&
+    JSON.stringify(node.Config.Cmd)===JSON.stringify(expected) && !Object.keys(node.HostConfig.PortBindings||{}).length &&
+    !node.HostConfig.PublishAllPorts && !Object.values(node.NetworkSettings.Ports||{}).some(v=>v?.length) &&
+    ['MYSQL_DATABASE='+id,'MYSQL_ROOT_PASSWORD='+db.MYSQL_ROOT_PASSWORD,'MYSQL_ROOT_HOST=localhost','TZ=Asia/Shanghai']
+      .every(value=>node.Config.Env.includes(value)) &&
+    (node.State.Status==='running' && node.State.Running && node.State.Health?.Status==='healthy' ||
+      stoppedDev(node.State)),'Restore the original Dev MySQL container')
+  // 非旧站由 storage 核对卷内 UUID，启动后统一读取在线 UUID、版本和大小写。
   const anchor=query('run','--rm','--pull=never','--network','none','--entrypoint','sh',
-    '--mount',mount,
+    ...(legacy?['--mount',mount]:[]),
     '--mount','type=volume,source='+tls+',target=/tls,readonly',image.Id,'-ec',
-    'test -s /data/mysql.ibd; grep -Fxq "server-uuid=$1" /data/auto.cnf; cd /tls; '+
+    (legacy?'test -s /data/mysql.ibd; grep -Fxq "server-uuid=$1" /data/auto.cnf; ':'')+'cd /tls; '+
     'for f in ca.pem server.pem server.key; do test -s "$f" && test ! -L "$f" || exit 1; done; '+
     'openssl verify -CAfile ca.pem -verify_hostname mysql server.pem >/dev/null; '+
     'pub=$(openssl x509 -in server.pem -pubkey -noout); key=$(openssl pkey -in server.key -pubout); '+
@@ -157,6 +161,14 @@ function validateSettings(image,db,app,overrides) {
 }
 
 function main() {
+  if (action==='recover' || action==='recovery') return recovery(action,pair,args)
+  if (process.platform==='linux' && action==='stop' && !pair && process.argv.length===3 &&
+      lstatSync(file('recovery.json'),{throwIfNoEntry:false})) {
+    return recovery(action,pair,args,()=>{
+      const platform=localEngine({action})
+      return operate(false,false,false,null,platform,null,'',null)
+    })
+  }
   const start=['create','up','switch','rebuild'].includes(action)
   if (!(start && pairs.includes(pair) && (action==='create'||!args.length) ||
       ['stop','status','logs'].includes(action) && process.argv.length===3)) {
@@ -182,11 +194,18 @@ function main() {
     directory(root,false,start)
     directory(site,false,start)
   }
-  const work=()=>operate(start,create,legacy,requested,platform,options,devSource,admin)
-  return legacy?work():exclusive(site,work)
+  const work=hooks=>operate(start,create,legacy,requested,platform,options,devSource,admin,hooks)
+  if (process.platform==='linux' && !legacy && start && !create && lstatSync(file('recovery.json'),{throwIfNoEntry:false}))
+    return recovery(action,pair,args,work)
+  if (legacy) return work()
+  return exclusive(site,()=>{
+    if (process.platform==='linux' && !create && (start || action==='stop'))
+      check(!lstatSync(file('recovery.json'),{throwIfNoEntry:false}),'Recovery enrollment changed. Retry the command.')
+    return work()
+  })
 }
 
-function operate(start,create,legacy,requested,platform,options,devSource,admin) {
+function operate(start,create,legacy,requested,platform,options,devSource,admin,hooks) {
   let prepared,probe
   const reuse=options?.reuse
   const config=parseEnv(devSource)
@@ -211,7 +230,7 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     check(existsSync(site),'Missing Dev state. Restore it. Only a new site may use create.')
     if (!legacy) directory(root,false,start)
     directory(site,false,start)
-    siteEngine(site)
+    siteEngine(site,false,!legacy && existsSync(file('ready')))
   }
   const state=name=>{
     const st=lstatSync(file(name))
@@ -235,15 +254,14 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     const record=legacy?null:registration(site,project)
     const ready=present('ready')?state('ready'):null
     const identity=present('identity.txt')?state('identity.txt').trim().split(' '):null
-    check(/^[a-f0-9]{64}$/.test(db.MYSQL_ROOT_PASSWORD) &&
-      (!present('pair') || pairs.includes(active)) && (!present('ready') || /^[a-f0-9-]{36}$/.test(ready)) &&
+    check((!present('pair') || pairs.includes(active)) && (!present('ready') || /^[a-f0-9-]{36}$/.test(ready)) &&
       (!active || (pairs.includes(active) && ready)) && (!ready || identity) &&
       (!legacy || identity) && (!identity || (identity.length===4 && identity[0]===id &&
         /^[a-f0-9-]{36}$/.test(identity[1]) && /^\d+(\.\d+){3}\/\d+$/.test(identity[2]) &&
         (!ready || identity[1]===ready) && (legacy || record.uuid===identity[1]))),
       'Restore the matching Dev identity before control')
     const query=(...args)=>run('docker',args,process.env,'pipe')
-    const mysql=verifyTarget({id,project,db,legacy,query,source:identity?.[2],uuid:identity?.[1]||record?.uuid,diagnostic:true})
+    const mysql=verifyTarget({id,project,legacy,record,query,source:identity?.[2],uuid:identity?.[1]||record?.uuid,diagnostic:true})
     return control(action,[...applications(project,active,query),mysql])
   }
   const shell=Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^(COMPOSE_|DEV_BIND_IP$|PW_(PREPARED_|UV_|PNPM_|BUILD_NETWORK$|PYTHON_SOURCE$|NPM_SOURCE$))/i.test(key)))
@@ -268,7 +286,7 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
   const query=(...args)=>run('docker',args,env,'pipe')
   const target=pair||active
   const cs=target==='csharp-js'
-  let opts,keys,original,maintenance,webTemplate
+  let opts,keys,original,maintenance,webTemplate,priorDoc
   if (start && !create) {
     const [database,uuid,source,runner,...extra]=state('identity.txt').trim().split(' ')
     const app=parseEnv(state('app.env'))
@@ -282,7 +300,7 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
       /^\d+(\.\d+){3}\/\d+$/.test(source) && state('ca.pem').includes('BEGIN CERTIFICATE') &&
       inspect('volume',id+'-tls').Labels['pw.site']===project,'Restore Dev identity, credentials and TLS')
     maintenance=runner
-    original=verifyTarget({id,project,source,uuid,db,ca:state('ca.pem'),query,legacy})
+    original=verifyTarget({id,project,source,uuid,db,ca:state('ca.pem'),query,legacy,record})
     if (!legacy) storage(site,project,false,uuid,mode)
     const nodes=applications(project,active,query)
     if (!cs && active===target) keepDevBindings(env,config,nodes)
@@ -300,8 +318,8 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
         'cd /private; test ! -L runtime.json; test ! -L ca.pem; cat runtime.json; echo; cat ca.pem')
       const split=previous.indexOf('-----BEGIN CERTIFICATE-----')
       check(split>0 && previous.slice(split)===state('ca.pem').trim(),'C# CA mismatch')
-      let prior
-      try { prior=JSON.parse(previous.slice(0,split)).Runtime } catch { throw Error('Invalid private C# state') }
+      try { priorDoc=JSON.parse(previous.slice(0,split)) } catch { throw Error('Invalid private C# state') }
+      const prior=priorDoc?.Runtime
       check(prior?.Database===id && prior.ServerUuid===uuid && prior.Account==='pwapp@'+source &&
         prior.AccessMode==='Daily' && prior.ConnectionString==='Server=mysql;Port=3306;Database='+id+
         ';User ID=pwapp;Password='+app.MYSQL_PASSWORD,'C# identity mismatch')
@@ -405,6 +423,7 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
   if (reuse) startPrepared(['mysql'])
   else if (ready) {
     check(inspect('container',mysql).Id===original,'Dev container changed')
+    hooks?.beforeDatabase()
     dc('start','--wait','mysql')
   } else dc('up','-d','--wait','--pull','never','--no-recreate','mysql')
   const node=inspect('container',mysql)
@@ -436,23 +455,35 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin)
     doc.Runtime.SigningKeyBase64=keys.signing
     doc.Runtime.BindingKeyBase64=keys.binding
   }
-  // 先完成构建，再关闭原应用。切换不执行 down，不重建网络和数据库。
-  applications(project,active,query)
-  dc('rm','-sf','frontend','backend')
-  save(file('pair'),target)
-  if (cs) {
-    dc('create','--no-build','--no-recreate','backend')
-    const input=JSON.stringify(doc)+'\n'+read(file('ca.pem'))
-    try {
-      execFileSync('docker',['run','--rm','-i','--network','none','--user','0','--entrypoint','sh',
-        '-v',project+'_cs_private:/private','-v',project+'_cs_logs:/logs',project+'-csharp:dev','-ec',
-        'umask 077; IFS= read -r config; printf %s "$config" > /private/runtime.json; cat > /private/ca.pem; chmod 400 /private/*; chmod 700 /private /logs; chown -R app:app /private /logs'],
-        {input,stdio:'pipe'})
-    } catch { throw Error('Could not prepare C# Dev credentials') }
+  const apps=applications(project,active,query)
+  // 同组合交给 Compose 按配置和镜像收敛。MySQL 已单独核验，C# 私有卷内容不计入 Compose 配置。
+  if (action==='up' && active===target && apps.length===2 && !hooks &&
+      (!cs || isDeepStrictEqual(priorDoc,doc))) {
+    dc('up','-d','--wait','--no-build','--no-deps','backend','frontend')
+  } else {
+    hooks?.beforeRemove()
+    dc('rm','-sf','frontend','backend')
+    if (hooks) compose.push('-f',hooks.afterRemove())
+    save(file('pair'),target)
+    if (cs) {
+      dc('create','--no-build','--no-recreate','backend')
+      hooks?.checkBackend()
+      const input=JSON.stringify(doc)+'\n'+read(file('ca.pem'))
+      try {
+        execFileSync('docker',['run','--rm','-i','--network','none','--user','0','--entrypoint','sh',
+          '-v',project+'_cs_private:/private','-v',project+'_cs_logs:/logs',project+'-csharp:dev','-ec',
+          'umask 077; IFS= read -r config; printf %s "$config" > /private/runtime.json; cat > /private/ca.pem; chmod 400 /private/*; chmod 700 /private /logs; chown -R app:app /private /logs'],
+          {input,stdio:'pipe'})
+      } catch { throw Error('Could not prepare C# Dev credentials') }
+    }
+    if (reuse) startPrepared(['backend','frontend'])
+    else if (hooks) {
+      dc('create','--no-build','--no-recreate','--pull','never','backend','frontend')
+      hooks.created({DEV_BIND_IP:env.DEV_BIND_IP,DEV_BACKEND_HOST_PORT:env.DEV_BACKEND_HOST_PORT,
+        DEV_FRONTEND_HOST_PORT:env.DEV_FRONTEND_HOST_PORT,grants:opts,render:saveDevGrants})
+    } else dc('up','-d','--wait','--no-build','--no-recreate','backend','frontend')
   }
-  if (reuse) startPrepared(['backend','frontend'])
-  else dc('up','-d','--wait','--no-build','--no-recreate','backend','frontend')
-  if (!cs) {
+  if (!cs && !hooks) {
     const previous=state('app.env')
     const updated=saveDevGrants(previous,opts)
     if (updated!==previous) save(file('app.env'),updated)

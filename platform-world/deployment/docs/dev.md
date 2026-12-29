@@ -57,7 +57,11 @@ Wait for mysql, backend and frontend to become healthy. Sign in with the initial
 
 ## Daily use
 
-To start an initialized site run `node dev.mjs up python-ts` or `node dev.mjs up csharp-js`. Both `up` and `switch` build missing images before replacing the application pair. `stop` retains data. `rebuild` replaces the selected application images and preserves MySQL and credentials. Sign in again after switching.
+Use `node dev.mjs status` for service state and `node dev.mjs logs` for logs. Both check the local site, project and mounts without starting helper containers or querying MySQL. `stop` still verifies registered data identity and stops containers by verified ID.
+
+An initialized, registered site can use its usual startup command after a Docker Engine ID change alone if the original context, endpoint, platform, private network and storage still match. After MySQL exits with code 255, the launcher attempts one start only with verified original data, a negative OOM flag and an empty state error. Stop on failed health, online UUID or version checks. Do not repeat `create`.
+
+To start an initialized site run `node dev.mjs up python-ts` or `node dev.mjs up csharp-js`. For the same complete pair without login recovery registration, `up` lets Compose reuse unchanged containers and recreate services when configuration or images change. Changes to private C# runtime settings still replace the pair. Use `rebuild` for changes that require a new image. `stop` retains data. `rebuild` replaces the selected application images and preserves MySQL and credentials. Sign in again after switching.
 
 ```sh
 node dev.mjs switch csharp-js
@@ -91,3 +95,13 @@ node dev.mjs create python-ts --use-prepared
 dev.sh and dev.ps1 forward the same arguments. Existing storage, task and round options still apply. Bind is the default. The original commit must be locally available and equal to HEAD or an ancestor. Checks cover recipes, dependencies, locks, maintenance source and migrations. Read-only containers use the exact IDs with no network or site mounts to compare files. Frontend runtime source mounts are outside the image comparison. Download-only changes in this update, known equivalent feed substitutions and mixed sources allow reuse. Base layer tags and Buildx are unnecessary. Compose must support create with --pull never, --no-build and --no-recreate and start with --wait.
 
 Close the disposable terminal afterwards. A failed reuse never falls back to building. After registration preserve the site and migration evidence on failure. Never rerun create or delete volumes. After success use stop/up normally. Explicit rebuild still builds from source. [Fangde troubleshooting](troubleshooting.md#fangde)
+
+## Restore original containers at login
+
+[Enrollment, verification and removal commands](../linux-dev.md#linux-desktop-login-recovery). Optional for a fully registered Python + TS named-volume site on local Linux Docker Desktop under the original user and checkout, including a site created from prepared images. Mac, Windows, native Linux, bind and other deployment paths keep existing procedures. First enrollment verifies the original site and requires all three services to be healthy. Trust the checkout and LAN and check the firewall first. Login executes code and reopens existing addresses.
+
+The user XDG item runs at graphical sign-in. Enable Desktop startup at sign-in first. The launcher waits about two minutes for Desktop, then rechecks under the site lock. Each service has about 150 seconds to become healthy, with separate CLI and inspection timeouts. It starts only stopped original containers in MySQL, Python, TS order, skips healthy services and leaves running services intact on failure. Both recovery paths avoid pulling, building and initialization.
+
+`recovery status` displays registration, intent, login item and recent result offline. For live checks use `node dev.mjs status`. Always use `node dev.mjs stop` for deliberate stops. External stops do not change intent. Manual mode preserves intent. Successful explicit recovery or update to Python + TS resumes running intent. With recovery registered, up, rebuild and switch still replace applications, suspending recovery until successful refresh. C# + JS stays selected across logins. See [troubleshooting](troubleshooting.md#login-recovery-troubleshooting).
+
+Automatic recovery saves `autoBlocked: true` before starting the first container and clears it after all three services pass health and identity checks. Failure, interruption or an unknown startup result blocks retries on duplicate triggers and subsequent logins, even after another exit 255. This flag is independent of `run` intent. Changing modes or disabling and enabling again leaves it in place. After troubleshooting, successful explicit recovery or a successful update to Python + TS clears it. Normal successful login recovery remains enabled for the next reboot.

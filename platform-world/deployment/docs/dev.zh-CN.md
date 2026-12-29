@@ -57,7 +57,11 @@ node dev.mjs status
 
 ## 日常操作
 
-已有站点用 `node dev.mjs up python-ts` 或 `node dev.mjs up csharp-js` 启动。`up` 与 `switch` 都会先构建缺少的镜像再替换前后端。`stop` 保留数据，`rebuild` 只重建所选应用镜像，保留 MySQL 和凭据。切换后重新登录。
+日常用 `node dev.mjs status` 看服务状态，用 `node dev.mjs logs` 看日志。两者检查本机站点、项目和挂载归属，不启动辅助容器、不查询数据库。`stop` 按核实的容器 ID 停机，仍核对已登记的数据身份。
+
+已初始化并登记的站点在重启后，若只有 Docker Engine ID 改变，原 Context、端点、平台、私网和存储仍匹配，可直接用原启动命令。MySQL 退出码为 255 时，仅在确认未被 OOM 终止、无状态错误且原数据可核实时尝试启动一次。健康检查、在线 UUID 或版本不符即停。不要重跑 `create`。
+
+已有站点用 `node dev.mjs up python-ts` 或 `node dev.mjs up csharp-js` 启动。未登记登录恢复、同一组合的前后端容器都在时，`up` 由 Compose 复用未变化的容器，配置或镜像变化时按需重建。C# 私有运行配置变化时仍替换两端。需要重新构建镜像时用 `rebuild`。`stop` 保留数据，`rebuild` 只重建所选应用镜像，保留 MySQL 和凭据。切换后重新登录。
 
 ```sh
 node dev.mjs switch csharp-js
@@ -91,3 +95,13 @@ node dev.mjs create python-ts --use-prepared
 dev.sh 和 dev.ps1 转发同一参数，可追加原有存储、任务与轮次选项。默认 bind。原提交须在本地且为 HEAD 或祖先。工具核对构建文件、依赖、锁、维护镜像复制的源码和迁移，并按完整 ID 在无网络、无现场挂载的只读容器内比对文件。Dev 运行时挂载的前端源码不进入镜像比较。仅下载参数升级、已知等价源替换和混合源不要求重建。无需基础层标签或 Buildx，仍需支持 create 的 --pull never、--no-build、--no-recreate 和 start 的 --wait。
 
 结束后关闭一次性终端。复用失败不回退到构建。首次登记后失败请保留现场和迁移证据，勿重跑 create 或删卷。成功后正常 stop/up，显式 rebuild 仍从源码构建。[方德排障](troubleshooting.zh-CN.md#fangde)
+
+## 登录后恢复原容器
+
+[启用、核验和撤销命令](../linux-dev.zh-CN.md#linux-desktop-登录恢复)。仅本机原用户、原工作树、Linux Docker Desktop、已完整登记的命名卷 Python + TS 项目可选，包括复用镜像建成的站点。Mac、Windows、原生 Linux、bind 和其他部署入口保持原流程。首次启用时核对原站点身份，三个服务均须健康。确认工作树可信、内网可信且防火墙范围合适。登录会执行代码并重新开放原地址。
+
+用户级 XDG 登录项由原账号图形登录触发。先开启 Desktop 自身登录启动。程序最多等待约两分钟，再在站点锁内复查。每项健康等待约 150 秒，检查和 CLI 有独立超时。按 MySQL、Python、TS 顺序只启动已停原容器，跳过健康服务。中断时保留已运行服务。自动和显式恢复均不拉取、不构建、不初始化。
+
+`recovery status` 仅显示登记、意图、登录项和最近操作记录，不查询服务。实时核对用 `node dev.mjs status`。主动停用务必走 `node dev.mjs stop`，工具外停止不会改意图。切换手动模式保留意图，只有成功的显式恢复或更新回 Python + TS 才解除主动停止。已登记恢复时，up、rebuild、switch 仍会替换应用，操作中暂停，成功后刷新登记。C# + JS 期间不会自动切回。失败见[排障](troubleshooting.zh-CN.md#登录恢复排障)。
+
+自动恢复在首次启动容器前记录 `autoBlocked: true`，三项健康且复核完成后清除。若启动失败、中断或结果未知，即使退出码仍为 255，也不会在重复触发或后续登录时重试。此标志与 `run` 停启意图分开，切换自启模式、注销再启用均不清除。排障后显式恢复成功或通过普通更新成功切入 Python + TS 可解除暂停。正常登录恢复成功后，下次重启登录照常生效。

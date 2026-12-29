@@ -1,6 +1,7 @@
 // 仅 Dev 在校验后锁定当前进程及其子进程。其他部署保留原上下文。
 import {spawnSync} from 'node:child_process'
 import {homedir,userInfo} from 'node:os'
+import {isDeepStrictEqual} from 'node:util'
 import {join} from 'node:path'
 import {lstatSync,readFileSync} from 'node:fs'
 
@@ -49,8 +50,10 @@ export function localEngine(request,call=cli,host=process.platform,env=process.e
   requireLocal(!env.DOCKER_DEFAULT_PLATFORM || env.DOCKER_DEFAULT_PLATFORM===platform,
     'Remove the conflicting DOCKER_DEFAULT_PLATFORM override')
   if (action) {
-    requireLocal(info.ID && !env.BUILDKIT_HOST && (!env.BUILDX_BUILDER || env.BUILDX_BUILDER===selected),
-      'Verify the Docker engine ID and remove conflicting builder overrides')
+    requireLocal(typeof info.ID==='string' && info.ID.trim(),'Verify the local Docker engine ID')
+    if (!['status','logs','stop','recover'].includes(action))
+      requireLocal(!env.BUILDKIT_HOST && (!env.BUILDX_BUILDER || env.BUILDX_BUILDER===selected),
+        'Remove conflicting builder overrides')
     if (['create','up','switch','rebuild'].includes(action)) {
       const up=['up','--wait','--no-build','--no-recreate']
       const required=[['config','--format'],up]
@@ -72,7 +75,19 @@ export function localEngine(request,call=cli,host=process.platform,env=process.e
   return platform
 }
 
-export function siteEngine(site,create=false) {
+// 引擎重启可能只改变 ID。日常操作仍须用实际容器、挂载和站点登记确认归属。
+export function sameDevEndpoint(saved,current) {
+  return typeof saved?.id==='string' && !!saved.id.trim() &&
+    isDeepStrictEqual(saved,{...current,id:saved.id})
+}
+
+export function stoppedDev(state) {
+  return state.Status==='exited' && !state.Running && !state.OOMKilled && !state.Error &&
+    !state.Dead && !state.Paused && !state.Restarting &&
+    (state.ExitCode===0 || state.ExitCode===255 && state.OOMKilled===false && state.Error==='')
+}
+
+export function siteEngine(site,create=false,allowRestart=false) {
   if (create) return identity
   const path=join(site,'engine.json')
   const st=lstatSync(path,{throwIfNoEntry:false})
@@ -80,7 +95,9 @@ export function siteEngine(site,create=false) {
     requireLocal(!linuxDesktop,'Restore the original Dev engine registration')
     return
   }
-  requireLocal(st.isFile() && st.nlink===1 && JSON.stringify(JSON.parse(readFileSync(path,'utf8')))===JSON.stringify(identity),
+  requireLocal(st.isFile() && st.nlink===1,'Restore the original Dev engine registration')
+  const saved=JSON.parse(readFileSync(path,'utf8'))
+  requireLocal(sameDevEndpoint(saved,identity) && (allowRestart || saved.id===identity.id),
     'Restore the original Dev engine and context')
 }
 
@@ -97,4 +114,11 @@ export function builder(platform,run) {
   if (!help.includes('--builder')) help+='\n'+bx('--help')
   for (const flag of ['--builder','--load','--platform','--progress'])
     requireLocal(new RegExp(flag+'(?=\\s|=|$)').test(help),'Install compatible Buildx with '+flag+' for the selected engine')
+}
+
+// 恢复只读取候选，写回登记前另行核验。
+export function recoveryEngine(call) {
+  localEngine('recover',call)
+  requireLocal(linuxDesktop,'Select Linux Docker Desktop')
+  return identity
 }

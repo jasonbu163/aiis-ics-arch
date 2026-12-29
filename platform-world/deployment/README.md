@@ -7,7 +7,7 @@ Chinese version: [中文](README.zh-CN.md)
 | Goal | First use | Existing installation |
 | --- | --- | --- |
 | Prepare a machine | [Install tools](docs/install.md) | [Check sources and proxies](docs/sources.md) |
-| Docker Dev on Mac, Win11 or Linux | [Create an isolated site](docs/dev.md#first-start) | [Start, switch or stop](docs/dev.md#daily-use) |
+| Docker Dev on Mac, Win11 or Linux | [Create an isolated site](docs/dev.md#first-start) | [Start, switch or stop](docs/dev.md#daily-use) · [Linux Desktop login recovery](linux-dev.md#linux-desktop-login-recovery) |
 | Host source | [Choose external or local MySQL](docs/database-only.md) | [Check storage](docs/storage.md) and reuse the configured database |
 | Production | [Choose host, database and package](docs/prod.md) | [Return to the original installer](docs/prod.md) |
 | Check a change | [Configuration](docs/configuration.md) · [Permissions](docs/permissions.md) | [Troubleshooting](docs/troubleshooting.md) |

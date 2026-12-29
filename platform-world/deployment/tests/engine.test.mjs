@@ -46,12 +46,17 @@ test('only Dev enables the current user Linux Desktop socket, with no default fa
     assert.throws(()=>platformOf('linux','desktop-linux',path,null,true))
   for (const env of [{DOCKER_HOST:native},{BUILDKIT_HOST:'tcp://remote'},{BUILDX_BUILDER:'default'},{DOCKER_DEFAULT_PLATFORM:'linux/arm64'}])
     assert.throws(()=>engine('linux',desktop,'amd64',{env}).start('prepare'))
+  for (const action of ['status','logs','stop','recover']) {
+    const local=engine('linux',desktop,'amd64',{env:{BUILDX_BUILDER:'other'}})
+    local.start(action)
+    assert(!local.calls.some(a=>a.includes('compose')||a.includes('buildx')))
+  }
   for (const info of [{OperatingSystem:'Debian'},{OSType:'windows'},{Architecture:'unknown'},{ID:''}])
     assert.throws(()=>engine('linux',desktop,'amd64',{info}).start('prepare'))
   assert.throws(()=>engine('linux',desktop,'amd64',{help:'--format --wait-timeout'}).start('create'),/up --wait/)
 })
 
-test('same names on the other daemon cannot take over a registered site',()=>{
+test('Dev accepts an ID change only for existing sites on the same local endpoint',()=>{
   const base=resolve(import.meta.dirname,'../../../.local/ARCH-PW-034')
   mkdirSync(base,{recursive:true})
   const site=mkdtempSync(join(base,'engine-'))
@@ -60,10 +65,17 @@ test('same names on the other daemon cannot take over a registered site',()=>{
     assert.throws(()=>siteEngine(site))
     writeFileSync(join(site,'engine.json'),JSON.stringify(siteEngine(site,true)))
     siteEngine(site)
-    for (const other of [engine('linux',native),engine('linux',desktop,'amd64',{info:{ID:'replacement'}})]) {
+    engine('linux',desktop,'amd64',{info:{ID:'replacement'}}).start('up')
+    assert.throws(()=>siteEngine(site),/original Dev engine/)
+    siteEngine(site,false,true)
+    for (const other of [engine('linux',native),engine('linux',desktop,'arm64')]) {
       other.start('status')
-      assert.throws(()=>siteEngine(site),/original Dev engine/)
+      assert.throws(()=>siteEngine(site,false,true),/original Dev engine/)
     }
+    engine('linux',desktop).start('up')
+    siteEngine(site)
+    writeFileSync(join(site,'engine.json'),JSON.stringify({...siteEngine(site,true),id:''}))
+    assert.throws(()=>siteEngine(site,false,true),/original Dev engine/)
   } finally {rmSync(site,{recursive:true})}
 })
 
