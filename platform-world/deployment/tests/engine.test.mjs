@@ -79,6 +79,25 @@ test('Dev accepts an ID change only for existing sites on the same local endpoin
   } finally {rmSync(site,{recursive:true})}
 })
 
+test('Dev restart on every host ignores inactive builders and changed engine IDs, never a changed socket',()=>{
+  const base=resolve(import.meta.dirname,'../../../.local/DIRECT-dev-simplify')
+  mkdirSync(base,{recursive:true})
+  const site=mkdtempSync(join(base,'restart-'))
+  try {
+    for (const [host,socket] of endpoints) {
+      engine(host,socket).start('create')
+      const initial=siteEngine(site,true)
+      const path=join(site,'engine.json')
+      writeFileSync(path,JSON.stringify(initial))
+      const e=engine(host,socket,'amd64',{env:{BUILDX_BUILDER:'unused'},info:{ID:'new'}})
+      e.start('up')
+      siteEngine(site,false,true)
+      writeFileSync(path,JSON.stringify({...initial,endpoint:'other'}))
+      assert.throws(()=>siteEngine(site,false,true),/original Dev engine/)
+    }
+  } finally {rmSync(site,{recursive:true})}
+})
+
 test('wrong driver, stopped, remote, different architecture or missing load stop before builds',()=>{
   engine('linux',desktop).start('prepare')
   const data='Driver: docker\nEndpoint: desktop-linux\nStatus: running\nPlatforms: linux/amd64*, linux/arm64'

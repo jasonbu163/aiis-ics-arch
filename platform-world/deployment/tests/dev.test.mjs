@@ -966,10 +966,10 @@ test('ARCH-PW-028 create probes the published IPv4 and ports for both pairs',()=
 
 test('Dev up reconciles only the active pair without removing it first',()=>{
   const source=readFileSync(resolve(cwd,'dev.mjs'),'utf8')
-  const code=source.slice(source.indexOf('  const apps=applications('),source.indexOf('  if (!cs && !hooks)'))
+  const code=source.slice(source.indexOf('  const apps=applications('),source.indexOf('  if (!cs) {',source.indexOf('  const apps=applications(')))
   const run=(options={},fail=false)=>{
     const calls=[]
-    const context={action:'up',active:'python-ts',target:'python-ts',cs:false,hooks:null,
+    const context={action:'up',active:'python-ts',target:'python-ts',cs:false,
       applications:()=>[{},{}],project:'dev',query:null,isDeepStrictEqual,
       dc:(...args)=>{calls.push(args);if(fail || args[0]==='rm') throw Error('stop')},...options}
     try { runInNewContext(code,context) } catch (e) { if (e.message!=='stop') throw e }
@@ -981,7 +981,7 @@ test('Dev up reconciles only the active pair without removing it first',()=>{
   const cs={cs:true,active:'csharp-js',target:'csharp-js',priorDoc:{Auth:{}},doc:{Auth:{}}}
   assert.deepEqual(run(cs),up)
   for (const change of [{action:'rebuild'},{action:'switch'},{active:'csharp-js'},
-      {applications:()=>[{}]},{hooks:{beforeRemove(){}}},{...cs,doc:{Auth:{changed:true}}}]) {
+      {applications:()=>[{}]},{...cs,doc:{Auth:{changed:true}}}]) {
     assert.deepEqual(run(change),[['rm','-sf','frontend','backend']])
   }
 })

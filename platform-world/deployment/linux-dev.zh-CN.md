@@ -22,18 +22,19 @@
 
 ## Linux Desktop 登录恢复
 
-仅限已健康运行的 Python + TS Dev 命名卷站点。以原用户进入 `platform-world/deployment`，先确认工作树和内网可信。登录会执行这里的代码，恢复原端口的访问范围。两个功能默认关闭。先在 Docker Desktop 中开启登录启动，保持 `desktop-linux`。无人登录时不会启动。
+已部署的 Mac、Windows 和 Linux 都在 `platform-world/deployment` 执行下面两条命令。原库和存储匹配时，Engine ID 变化或关机后退出 255 不需要重新首装。
 
-| 操作 | 命令 | 预期 |
-| --- | --- | --- |
-| 一次启用 | `node dev.mjs recovery enable --auto-start` | 登记原三容器并安装个人登录项，服务不中断 |
-| 重启并登录桌面后 | `node dev.mjs recovery status` | 查看 auto、运行意图、登录项和最近结果 |
-| 待 Desktop 就绪后核验 | `node dev.mjs status` | MySQL、后端、前端均 healthy，再用原地址登录并核对已有数据 |
-| 主动停用 | `node dev.mjs stop` | 先记为停用，再停止服务。即使停止失败，下次登录也不拉起 |
-| 手动恢复 | `node dev.mjs recover python-ts` | 原容器依次健康，重新记为希望运行 |
-| 仅保留手动恢复 | `node dev.mjs recovery enable` | 移除登录项，保留停启意图 |
-| 完全注销 | `node dev.mjs recovery disable` | 关闭两项能力，服务与数据保留 |
+```sh
+node dev.mjs up python-ts
+node dev.mjs status
+```
 
-日常更新仍用 `node dev.mjs up python-ts`，可能构建或替换应用。恢复不构建。仅引擎 ID 变化或原 MySQL 退出 255 时，未启用恢复的完整站点可按[日常操作](docs/dev.zh-CN.md#日常操作)尝试一次原启动命令。未通过或缺 Compose V1 时看[排障](docs/troubleshooting.zh-CN.md#登录恢复排障)，勿重做首装。
+确认三项均为 healthy，在部署机打开 http://localhost:5191 并登录。改标题和 Logo 时，先保存 `../frontend-typescript/.env.docker.dev` 的 `VITE_SYSTEM_NAME_ZH_CN`、`VITE_SYSTEM_NAME_EN_US` 和 `VITE_BRAND_LOGO_FILE`。图片放在 `../frontend-typescript/src/assets/brand/`，配置只填文件名。再执行上面两条命令，无需重新登记自启。
 
-若状态显示 `autoBlocked: true`，登录启动曾失败或中断。后续登录不会自动重试。先按[排障](docs/troubleshooting.zh-CN.md#登录恢复排障)核查，再执行 `node dev.mjs recover python-ts`。三项恢复成功后自动解除暂停。
+**可选的登录自启**仅适用于 Linux Docker Desktop 的 Python + TS 命名卷站点。确认工作树和内网可信，登录将执行本地代码并重新开放原端口。
+
+1. 三项健康后，以原用户执行一次 `node dev.mjs recovery enable --auto-start`。已开启的站点沿用原登记。
+2. 保持运行，重启并登录原用户图形桌面。登录项会尝试启动 Docker Desktop 并等待约两分钟就绪。无人登录时不会触发。
+3. 执行 `node dev.mjs recovery status` 查看最近登录结果，再执行 `node dev.mjs status` 核对三项健康。
+
+`node dev.mjs stop` 会暂停下次登录启动。用 `node dev.mjs up python-ts` 恢复。只想注销登录项并保留服务时执行 `node dev.mjs recovery disable`。异常见[排障](docs/troubleshooting.zh-CN.md#登录恢复排障)。

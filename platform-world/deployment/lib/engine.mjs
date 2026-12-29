@@ -51,9 +51,7 @@ export function localEngine(request,call=cli,host=process.platform,env=process.e
     'Remove the conflicting DOCKER_DEFAULT_PLATFORM override')
   if (action) {
     requireLocal(typeof info.ID==='string' && info.ID.trim(),'Verify the local Docker engine ID')
-    if (!['status','logs','stop','recover'].includes(action))
-      requireLocal(!env.BUILDKIT_HOST && (!env.BUILDX_BUILDER || env.BUILDX_BUILDER===selected),
-        'Remove conflicting builder overrides')
+    if (!['status','logs','stop','recover','up','switch'].includes(action)) checkBuilder(env,selected)
     if (['create','up','switch','rebuild'].includes(action)) {
       const up=['up','--wait','--no-build','--no-recreate']
       const required=[['config','--format'],up]
@@ -84,7 +82,7 @@ export function sameDevEndpoint(saved,current) {
 export function stoppedDev(state) {
   return state.Status==='exited' && !state.Running && !state.OOMKilled && !state.Error &&
     !state.Dead && !state.Paused && !state.Restarting &&
-    (state.ExitCode===0 || state.ExitCode===255 && state.OOMKilled===false && state.Error==='')
+    (state.ExitCode===0 || Number.isInteger(state.ExitCode) && state.OOMKilled===false && state.Error==='')
 }
 
 export function siteEngine(site,create=false,allowRestart=false) {
@@ -101,7 +99,13 @@ export function siteEngine(site,create=false,allowRestart=false) {
     'Restore the original Dev engine and context')
 }
 
+function checkBuilder(env,selected) {
+  requireLocal(!env.BUILDKIT_HOST && (!env.BUILDX_BUILDER || env.BUILDX_BUILDER===selected),
+    'Remove conflicting builder overrides')
+}
+
 export function builder(platform,run) {
+  checkBuilder(process.env,context)
   const selected=context
   const bx=(...args)=>run(['buildx',...args],'Check local Buildx '+args[0]+' support for '+selected)
   const data=bx('inspect',selected)
@@ -114,11 +118,4 @@ export function builder(platform,run) {
   if (!help.includes('--builder')) help+='\n'+bx('--help')
   for (const flag of ['--builder','--load','--platform','--progress'])
     requireLocal(new RegExp(flag+'(?=\\s|=|$)').test(help),'Install compatible Buildx with '+flag+' for the selected engine')
-}
-
-// 恢复只读取候选，写回登记前另行核验。
-export function recoveryEngine(call) {
-  localEngine('recover',call)
-  requireLocal(linuxDesktop,'Select Linux Docker Desktop')
-  return identity
 }

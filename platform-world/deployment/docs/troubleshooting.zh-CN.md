@@ -35,11 +35,7 @@
 
 ## 登录恢复排障
 
-先运行 `node dev.mjs recovery status`，核对模式、意图、阶段、时间和已启动项。保留原数据和登记，不手改、不重跑 create、不删卷、不绕过校验。
-
-- 图形界面缺 docker-compose-v1 时无需安装旧版。登录原用户桌面，确认 Desktop 已启动。已接入且希望运行时用 `node dev.mjs recover python-ts`。
-- 退出 255 只允许无 OOM、无状态错误时尝试一次。异常或超时查看原服务日志和磁盘，不反复启动。已健康项保留。检查原地址和端口占用，勿扩大监听。
-- ID 变化时核对 `docker context show`、原用户 Socket、私网、卷、容器和 UUID。未登记、身份异常、更新中断或锁冲突时停下核实操作人和原始备份。勿强删锁或认领同名对象。
-- 检查原目录权限、登录项冲突、Node 和 Docker 绝对路径。路径失效时先恢复原入口和可信环境，再按[简版](../linux-dev.zh-CN.md#linux-desktop-登录恢复)重新登记。注销可离线进行，冲突项交原所有者核对。停止失败仍需核实实际服务。
-
-若 `autoBlocked: true`，先看最近记录与容器日志，确认上次进程已结束。强制中断可能留下站点锁或旧结果，勿强删锁。核实原库、挂载和端口并排除故障后，用 `node dev.mjs recover python-ts` 显式恢复，再核对三项健康和 `autoBlocked: false`。登录启动失败后不会自动再次启动。
+1. 在 `platform-world/deployment` 执行 `node dev.mjs recovery status` 查看登记和最近结果。实时状态用 `node dev.mjs status`。
+2. 方德上若出现 Desktop readiness timeout，运行 `systemctl --user is-active docker-desktop`。图形会话目标未激活时，服务即使 enabled 也可能未运行。登录项会尝试启动用户服务。仍未启动时手动打开 Docker Desktop，确认 `docker context show` 为 `desktop-linux`。旧面板提示缺 docker-compose-v1 时直接用终端。
+3. 退出 255 后残留 IP 或 EndpointID 可由 Docker 重新分配。若旧登记显示 `updating: true` 或 `autoBlocked: true`，确认上次操作已结束，检查日志并排除故障，再执行 `node dev.mjs up python-ts`。成功会解除暂停，无需删除登记或重复启用。只恢复已有容器可用 `node dev.mjs recover python-ts`。
+4. 若原库 UUID、卷、TLS 不匹配，或出现 OOM、状态错误、锁冲突，保留现场核查。勿删卷、强删锁或重跑 create。登录项路径变化时参见[简版](../linux-dev.zh-CN.md#linux-desktop-登录恢复)。

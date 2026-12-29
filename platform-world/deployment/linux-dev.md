@@ -22,18 +22,19 @@
 
 ## Linux Desktop login recovery
 
-For a healthy Python + TS Dev site with named volumes only. Open `platform-world/deployment` as the original user. Trust the checkout and LAN first. Login executes checkout code and restores existing port exposure. Both features default to off. Enable Docker Desktop startup at sign-in and keep `desktop-linux` selected. No unattended boot.
+For existing Mac, Windows and Linux sites, run these commands in `platform-world/deployment`. A changed Engine ID or exit 255 after shutdown does not require a fresh install when the database and storage match.
 
-| Action | Command | Expected result |
-| --- | --- | --- |
-| Enroll once | `node dev.mjs recovery enable --auto-start` | Record three original containers and install a personal login item without interruption |
-| After reboot and desktop login | `node dev.mjs recovery status` | Check auto mode, intent, login item and last result |
-| Verify once Desktop is ready | `node dev.mjs status` | MySQL, backend and frontend healthy. Sign in at the original address and check existing data |
-| Stop deliberately | `node dev.mjs stop` | Save stopped intent before stopping. Even a failed stop blocks login startup |
-| Restore manually | `node dev.mjs recover python-ts` | Original containers become healthy in order and running intent resumes |
-| Manual mode only | `node dev.mjs recovery enable` | Remove login item and keep intent |
-| Turn both off | `node dev.mjs recovery disable` | Keep services and data unchanged |
+```sh
+node dev.mjs up python-ts
+node dev.mjs status
+```
 
-For updates use `node dev.mjs up python-ts`, which can build or replace applications. Recovery never builds. For an engine ID change alone or MySQL exit 255 on an initialized site without recovery, try the usual startup command once as described in [daily use](docs/dev.md#daily-use). On failure or missing Compose V1 see [troubleshooting](docs/troubleshooting.md#login-recovery-troubleshooting). Avoid repeating installation.
+Check that all three services are healthy and sign in at http://localhost:5191 on the host. For branding, save `VITE_SYSTEM_NAME_ZH_CN`, `VITE_SYSTEM_NAME_EN_US` and `VITE_BRAND_LOGO_FILE` in `../frontend-typescript/.env.docker.dev`. Put the image in `../frontend-typescript/src/assets/brand/` and specify only its filename. Run the same commands again. Enrollment persists.
 
-If status shows `autoBlocked: true`, login startup failed or was interrupted. Later logins skip automatic retries. Review [troubleshooting](docs/troubleshooting.md#login-recovery-troubleshooting) before running `node dev.mjs recover python-ts`. Recovery of all three services clears the block.
+**Optional login startup** is available for Linux Docker Desktop Python + TS named-volume sites. Trust the checkout and LAN first. Login runs local code and restores published ports.
+
+1. Once all three services are healthy, run `node dev.mjs recovery enable --auto-start` once as the original user. Existing enrollment carries over.
+2. Leave the services running, reboot and sign in to the same graphical desktop. The login item tries to start Desktop and waits about two minutes for readiness. It requires a user login.
+3. Check the latest login result with `node dev.mjs recovery status` and live health with `node dev.mjs status`.
+
+`node dev.mjs stop` suspends login startup. Resume with `node dev.mjs up python-ts`. Run `node dev.mjs recovery disable` to unregister without stopping services. See [troubleshooting](docs/troubleshooting.md#login-recovery-troubleshooting).

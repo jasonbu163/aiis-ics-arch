@@ -101,6 +101,4 @@ python -B python-typescript/rehearse_storage.py rehearse SOURCE SOURCE-bind
 
 ## Linux Desktop 恢复登记
 
-[登录恢复](../linux-dev.zh-CN.md#linux-desktop-登录恢复)只使用原命名卷。保留原工作树下私有的 `runtime/platform-world/dev/`，原用户拥有，目录 700、文件 600。保护 `recovery.json` 的模式、意图和身份摘要，以及 `recovery-result.json` 的上海时间、阶段、已启动项和处置说明。禁用后保留记录。用户登录项在 XDG 配置目录的 autostart 下，按站点区分。
-
-普通 Dev 启停允许仅引擎 ID 变化，保留原登记。首次启用恢复、显式恢复和登录恢复遇到此变化时才更新登记。原用户 Socket、平台、三容器及镜像、私网、挂载、端口、独占卷令牌、证书密钥和卷内 UUID 均须吻合。原库健康且在线 UUID、版本和挂载复核后，备份到 `engine.previous.json`，原子更新 `engine.json`。两份登记间中断时停止，人工核对。不要手改登记、回填旧 ID、删除卷或重跑 create。代码回退前先执行 `node dev.mjs recovery disable`，保留已核验登记、备份、容器和数据。
+登录登记保留原用户、站点、数据库 UUID、启动意图和登录项路径。旧版登记自动读取，成功更新后无需手改文件。应用容器 ID、退出后的临时网络端点和 Engine ID 变化不单独阻断恢复。原本机上下文、数据库私网、数据挂载、证书和在线数据库身份仍须匹配。详见[简版](../linux-dev.zh-CN.md#linux-desktop-登录恢复)。

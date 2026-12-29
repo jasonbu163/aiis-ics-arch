@@ -161,12 +161,12 @@ function validateSettings(image,db,app,overrides) {
 }
 
 function main() {
-  if (action==='recover' || action==='recovery') return recovery(action,pair,args)
-  if (process.platform==='linux' && action==='stop' && !pair && process.argv.length===3 &&
-      lstatSync(file('recovery.json'),{throwIfNoEntry:false})) {
-    return recovery(action,pair,args,()=>{
-      const platform=localEngine({action})
-      return operate(false,false,false,null,platform,null,'',null)
+  if (action==='recover' || action==='recovery') {
+    return recovery(action,pair,args,mode=>{
+      const platform=localEngine('recover')
+      check(process.env.DOCKER_CONTEXT==='desktop-linux','Select the original Linux Docker Desktop context')
+      const path=join(cwd,'.env.dev')
+      return operate(true,false,false,null,platform,null,existsSync(path)?read(path):'',null,mode)
     })
   }
   const start=['create','up','switch','rebuild'].includes(action)
@@ -183,6 +183,9 @@ function main() {
   const admin=options && devSource?initialAdmin(devSource,true,lstatSync(path)):null
   if (options?.reuse) options.record=receipt()
   else if (pair==='python-ts' && (action==='create' || action==='rebuild')) buildOptions(buildSource())
+  // stop 先保存用户意图，再连接引擎。Docker 离线时下次登录也不拉起。
+  if (process.platform==='linux' && action==='stop' && lstatSync(file('recovery.json'),{throwIfNoEntry:false}))
+    return recovery(action,pair,args,()=>operate(false,false,false,null,localEngine({action}),null,'',null))
   const platform=localEngine({action,pair,reuse:options?.reuse})
   const legacy=!!lstatSync(old,{throwIfNoEntry:false}),create=action==='create'
   check(!legacy || !existsSync(site),'Conflicting legacy and current Dev state')
@@ -194,7 +197,7 @@ function main() {
     directory(root,false,start)
     directory(site,false,start)
   }
-  const work=hooks=>operate(start,create,legacy,requested,platform,options,devSource,admin,hooks)
+  const work=()=>operate(start,create,legacy,requested,platform,options,devSource,admin)
   if (process.platform==='linux' && !legacy && start && !create && lstatSync(file('recovery.json'),{throwIfNoEntry:false}))
     return recovery(action,pair,args,work)
   if (legacy) return work()
@@ -205,7 +208,7 @@ function main() {
   })
 }
 
-function operate(start,create,legacy,requested,platform,options,devSource,admin,hooks) {
+function operate(start,create,legacy,requested,platform,options,devSource,admin,resume) {
   let prepared,probe
   const reuse=options?.reuse
   const config=parseEnv(devSource)
@@ -284,7 +287,8 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
   }
   const dc=(...args)=>run('docker',[...compose,...args],env)
   const query=(...args)=>run('docker',args,env,'pipe')
-  const target=pair||active
+  const target=resume?'python-ts':pair||active
+  if (resume) check(active===target && mode==='volume','Expected an initialized Python + TS volume site')
   const cs=target==='csharp-js'
   let opts,keys,original,maintenance,webTemplate,priorDoc
   if (start && !create) {
@@ -303,9 +307,14 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
     original=verifyTarget({id,project,source,uuid,db,ca:state('ca.pem'),query,legacy,record})
     if (!legacy) storage(site,project,false,uuid,mode)
     const nodes=applications(project,active,query)
+    if (resume) {
+      check(nodes.length===2,'Restore missing applications with up python-ts')
+      if (resume==='enable') check(nodes.every(n=>n.State.Running && n.State.Health?.Status==='healthy'),
+        'Start the applications with up python-ts before enrollment')
+    }
     if (!cs && active===target) keepDevBindings(env,config,nodes)
-    const hasPrivate=legacy?cs || active==='csharp-js':
-      active==='csharp-js' || query('volume','ls','--filter','name=^'+project+'_cs_private$','--format','{{.Name}}')
+    const hasPrivate=active==='csharp-js' || cs && (legacy ||
+      query('volume','ls','--filter','name=^'+project+'_cs_private$','--format','{{.Name}}'))
     if (hasPrivate) {
       const volume=project+'_cs_private'
       const v=inspect('volume',volume)
@@ -326,13 +335,13 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
       keys={signing:prior.SigningKeyBase64,binding:prior.BindingKeyBase64}
     }
   }
-  if (start && !legacy) {
+  if (start && !legacy && (cs || active==='csharp-js')) {
     let saved
     try { saved=JSON.parse(state('csharp-keys.json')) } catch { throw Error('Invalid C# keys') }
     check(!keys || (keys.signing===saved.signing && keys.binding===saved.binding),'Restore matching C# keys')
     keys=saved
   }
-  if (start && (cs || !legacy || active==='csharp-js')) {
+  if (start && (cs || active==='csharp-js')) {
     check([keys?.signing,keys?.binding].every(v=>typeof v==='string' && /^[A-Za-z0-9+/]{43}=$/.test(v) && Buffer.from(v,'base64').toString('base64')===v) &&
       keys.signing!==keys.binding,'Restore C# keys')
   }
@@ -391,7 +400,8 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
     if (!existsSync(file('ca.pem'))) certificates({site,project,tls:id+'-tls',
       mysql:reuse?prepared.mysql:mysqlImage,maintenance:reuse?maintenance:image})
   } else validateSettings(maintenance,db,parseEnv(state('app.env')),overrides)
-  if (!create && (action==='rebuild'||!query('image','ls','-q',project+(cs?'-csharp':'-python')+':dev') ||
+  if (resume) check(!webTemplate,'Restore the original frontend environment file')
+  if (!resume && !create && (action==='rebuild'||!query('image','ls','-q',project+(cs?'-csharp':'-python')+':dev') ||
       !query('image','ls','-q',project+(cs?'-javascript':'-typescript')+':dev'))) prepare(pair,platform,undefined,project)
   if (webTemplate) {
     copyFileSync(webTemplate+'.example',webTemplate)
@@ -423,8 +433,7 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
   if (reuse) startPrepared(['mysql'])
   else if (ready) {
     check(inspect('container',mysql).Id===original,'Dev container changed')
-    hooks?.beforeDatabase()
-    dc('start','--wait','mysql')
+    if (resume!=='enable') dc('start','--wait','mysql')
   } else dc('up','-d','--wait','--pull','never','--no-recreate','mysql')
   const node=inspect('container',mysql)
   if (reuse) check(node.Id===prepared.mysqlContainer && node.Image===prepared.mysql,'Unexpected prepared MySQL target')
@@ -455,19 +464,22 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
     doc.Runtime.SigningKeyBase64=keys.signing
     doc.Runtime.BindingKeyBase64=keys.binding
   }
+  // 登录只恢复既有服务，复用 up 的原库、凭据、TLS 和在线 UUID 检查。
+  if (resume) {
+    if (resume==='enable') return
+    for (const service of ['backend','frontend']) dc('start','--wait',service)
+    return dc('ps')
+  }
   const apps=applications(project,active,query)
   // 同组合交给 Compose 按配置和镜像收敛。MySQL 已单独核验，C# 私有卷内容不计入 Compose 配置。
-  if (action==='up' && active===target && apps.length===2 && !hooks &&
+  if (action==='up' && active===target && apps.length===2 &&
       (!cs || isDeepStrictEqual(priorDoc,doc))) {
     dc('up','-d','--wait','--no-build','--no-deps','backend','frontend')
   } else {
-    hooks?.beforeRemove()
     dc('rm','-sf','frontend','backend')
-    if (hooks) compose.push('-f',hooks.afterRemove())
     save(file('pair'),target)
     if (cs) {
       dc('create','--no-build','--no-recreate','backend')
-      hooks?.checkBackend()
       const input=JSON.stringify(doc)+'\n'+read(file('ca.pem'))
       try {
         execFileSync('docker',['run','--rm','-i','--network','none','--user','0','--entrypoint','sh',
@@ -477,13 +489,9 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
       } catch { throw Error('Could not prepare C# Dev credentials') }
     }
     if (reuse) startPrepared(['backend','frontend'])
-    else if (hooks) {
-      dc('create','--no-build','--no-recreate','--pull','never','backend','frontend')
-      hooks.created({DEV_BIND_IP:env.DEV_BIND_IP,DEV_BACKEND_HOST_PORT:env.DEV_BACKEND_HOST_PORT,
-        DEV_FRONTEND_HOST_PORT:env.DEV_FRONTEND_HOST_PORT,grants:opts,render:saveDevGrants})
-    } else dc('up','-d','--wait','--no-build','--no-recreate','backend','frontend')
+    else dc('up','-d','--wait','--no-build','--no-recreate','backend','frontend')
   }
-  if (!cs && !hooks) {
+  if (!cs) {
     const previous=state('app.env')
     const updated=saveDevGrants(previous,opts)
     if (updated!==previous) save(file('app.env'),updated)

@@ -35,11 +35,7 @@ Work down the table. Retain only redacted stage, domain, package and error type.
 
 ## Login recovery troubleshooting
 
-Run `node dev.mjs recovery status` first and review mode, intent, stage, time and started services. Keep original data and records. Never edit registration, repeat create, remove volumes or bypass checks.
-
-- A GUI error about docker-compose-v1 needs no V1 installation. Sign in as the original user and check Desktop startup. For an enrolled site you intend to run, use `node dev.mjs recover python-ts`.
-- Exit 255 permits one attempt only without OOM or state errors. On errors or timeout inspect original logs and disk before another attempt. Healthy services remain up. Check original addresses and port conflicts without broadening exposure.
-- For ID drift verify `docker context show`, user socket, networks, volumes, containers and UUID. Missing registration, identity failures, interrupted updates and lock conflicts require operator and backup review. Never force a lock or adopt matching names.
-- Check directory permissions, login item conflicts and absolute Node and Docker paths. Restore trusted paths before [enrolling again](../linux-dev.md#linux-desktop-login-recovery). Disable works offline. Have the owner review conflicting entries. Check actual services after any failed stop.
-
-For `autoBlocked: true`, inspect the last result and container logs and confirm the previous process has ended. Forced interruption can leave a site lock or stale result. Never force the lock. Verify the database, mounts and ports and resolve the fault before running `node dev.mjs recover python-ts`. Check all three services and `autoBlocked: false`. A failed login startup will not retry automatically.
+1. In `platform-world/deployment`, run `node dev.mjs recovery status` for enrollment and the last result. Use `node dev.mjs status` for live health.
+2. For Desktop readiness timeout on Fangde, run `systemctl --user is-active docker-desktop`. An inactive graphical session target can leave an enabled service inactive. Login attempts to start the user service. If needed, launch Desktop manually and verify `docker context show` reports `desktop-linux`. Use the terminal if the old dashboard requests docker-compose-v1.
+3. Docker can reassign stale addresses and EndpointIDs after exit 255. For `updating: true` or `autoBlocked: true`, confirm the previous operation ended, review logs, correct the fault and run `node dev.mjs up python-ts`. Success clears the pause without deleting registration or repeating enrollment. Use `node dev.mjs recover python-ts` to resume existing containers only.
+4. Investigate UUID, volume or TLS mismatches, OOM, state errors and lock conflicts. Keep data and locks intact and avoid repeating create. See the [quick guide](../linux-dev.md#linux-desktop-login-recovery) for login setup.
