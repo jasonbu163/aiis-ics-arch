@@ -27,6 +27,8 @@ source topology or important entrypoints change.
 
 ## Backend entrypoints
 
+- [MySQL maintenance](platform-world/backend-python/scripts/maintenance/db.py) — [TLS and grants](platform-world/backend-python/scripts/maintenance/db_connection.py), [shared Alembic steps](platform-world/backend-python/scripts/maintenance/bootstrap_or_migrate_schema.py), [offline checks](platform-world/backend-python/scripts/maintenance/test_db_offline.py), [shell](platform-world/deployment/db.sh), [PowerShell](platform-world/deployment/db.ps1), [Node](platform-world/deployment/db.mjs) and [forwarding tests](platform-world/deployment/tests/db.test.mjs).
+
 - `platform-world/backend-python/main.py` — production/package entrypoint.
 - `platform-world/backend-python/run.py` — local reload entrypoint.
 - `platform-world/backend-python/settings.py` — environment and database configuration.

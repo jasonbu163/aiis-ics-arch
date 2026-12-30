@@ -1,5 +1,7 @@
 # 初始化与本地验证
 
+[源码维护 MySQL](../docs/python-typescript-operations.zh-CN.md#源码维护-mysql)。在后端目录运行 `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`，按批准范围选择 init、upgrade 或 bootstrap-users。仅离线模拟，Windows 原生完整初始化暂缓。
+
 **Platform World 部署手册**
 
 English version: [English](README.md)

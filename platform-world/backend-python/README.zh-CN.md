@@ -1,5 +1,7 @@
 # AIIS ICS Architecture 后端
 
+[源码维护 MySQL](../docs/python-typescript-operations.zh-CN.md#源码维护-mysql)。在后端目录运行 `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`，按批准范围选择 init、upgrade 或 bootstrap-users。仅离线模拟，Windows 原生完整初始化暂缓。
+
 [新机器无代理安装指南 · Mac、Win11、Linux](../deployment/docs/install.zh-CN.md)
 
 [Mac、Win11、Linux 国内源与官方源切换](../deployment/docs/sources.zh-CN.md)

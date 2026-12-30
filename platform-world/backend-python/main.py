@@ -17,6 +17,14 @@ from pathlib import Path
 
 multiprocessing.freeze_support()
 
+# 新维护入口在导入 API 设置之前分派。旧部署命令保留原应用装配校验。
+if __name__ == "__main__" and sys.argv[1:2] == ["--maintenance"] and sys.argv[2:3] not in (
+    ["schema"], ["bootstrap-users"],
+):
+    from scripts.maintenance.db import main as maintain
+
+    raise SystemExit(maintain(sys.argv[2:], aliases=True))
+
 import uvicorn
 
 from common.log import logger, setup_logger

@@ -48,16 +48,9 @@ node platform-world/deployment/sources.mjs install python-ts
 
 Confirm authorization, path and port in [Storage and recovery](../deployment/docs/storage.md). From deployment run `node database-only.mjs create 3307`. This leaves application tables absent. The DBA must separately provision application and migration accounts and verify UUID, schema, origin, writer pause and trigger grants before the approved Python chain.
 
-### First web account
+[Source MySQL maintenance](python-typescript-operations.md#source-mysql-maintenance). From the backend directory run `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`. Select init, upgrade or bootstrap-users only as approved. Offline simulations only. Native Windows full initialization is deferred.
 
-Only when needed, temporarily set `ADMIN_BOOTSTRAP_ENABLED=True`, `ADMIN_BOOTSTRAP_USERNAME` and a strong `ADMIN_BOOTSTRAP_PASSWORD` in the backend file. Keep `ADMIN_BOOTSTRAP_RESET_PASSWORD=False`.
-
-```sh
-cd platform-world/backend-python
-uv run --no-sync python main.py --maintenance bootstrap-users
-```
-
-Check for `created` or the expected `exists`. Disable bootstrap and clear the bootstrap password immediately, including after failure. Existing MySQL users and web accounts are separate. Resume daily startup.
+Revoke temporary grants before optional first admin setup. Use either this command or the original installer once.
 
 ## Existing database upgrade
 

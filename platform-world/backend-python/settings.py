@@ -284,4 +284,18 @@ class Settings(BaseSettings):
         return value
 
 
-settings = Settings() # type: ignore
+# 仅独立维护 CLI 在导入模型前显式提供进程内配置。旧镜像无需安装维护模块。
+_maintenance = sys.modules.get("scripts.maintenance.db_connection")
+if getattr(_maintenance, "loading_models", False):
+    import secrets
+
+    # 模型及旧 Alembic env.py 导入需要设置对象，实际连接只由 CLI 注入。
+    settings = Settings.model_construct(
+        APP_NAME="maintenance", APP_VERSION="offline", DEBUG=False,
+        MYSQL_HOST="unused.invalid", MYSQL_PORT=3306, MYSQL_USER="unused",
+        MYSQL_PASSWORD=secrets.token_hex(32), MYSQL_DATABASE="unused",
+        JWT_SECRET_KEY=secrets.token_hex(64), JWT_ALGORITHM="HS256",
+        ACCESS_TOKEN_EXPIRE_MINUTES=1, REFRESH_TOKEN_EXPIRE_DAYS=1, API_V1_PREFIX="/api/v1",
+    )
+else:
+    settings = Settings() # type: ignore

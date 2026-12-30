@@ -1,5 +1,7 @@
 # AIIS ICS Architecture Backend
 
+[Source MySQL maintenance](../docs/python-typescript-operations.md#source-mysql-maintenance). From the backend directory run `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`. Select init, upgrade or bootstrap-users only as approved. Offline simulations only. Native Windows full initialization is deferred.
+
 [Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/docs/install.md)
 
 [Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/docs/sources.md)

@@ -48,16 +48,9 @@ node platform-world/deployment/sources.mjs install python-ts
 
 按[存储与恢复](../deployment/docs/storage.zh-CN.md)核对授权、路径及端口。从部署目录执行 `node database-only.mjs create 3307`。该命令不建业务表。由 DBA 另行批准和配置应用及迁移账号，核对 UUID、schema、来源、停写窗口和触发器权限后执行获批的 Python 完整链。
 
-### 首个网页登录账号
+[源码维护 MySQL](python-typescript-operations.zh-CN.md#源码维护-mysql)。在后端目录运行 `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`，按批准范围选择 init、upgrade 或 bootstrap-users。仅离线模拟，Windows 原生完整初始化暂缓。
 
-仅在需要创建时，在后端文件中临时设置 `ADMIN_BOOTSTRAP_ENABLED=True`、`ADMIN_BOOTSTRAP_USERNAME` 和强密码 `ADMIN_BOOTSTRAP_PASSWORD`，保持 `ADMIN_BOOTSTRAP_RESET_PASSWORD=False`。
-
-```sh
-cd platform-world/backend-python
-uv run --no-sync python main.py --maintenance bootstrap-users
-```
-
-确认 `created` 或预期的 `exists`。无论成功与否，完成后立即关闭初始化并清空初始化密码。MySQL 账号与 Web 登录账号分开管理。回到日常启动步骤。
+建表后由 DBA 收权，再按需运行首装命令。保留旧部署器的原账号合同，二选一。
 
 ## 已有库升级
 

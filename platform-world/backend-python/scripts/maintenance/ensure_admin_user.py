@@ -22,6 +22,17 @@ from database import get_sync_db_context
 from settings import settings
 
 
+def add_user(db, username, password, name, role):
+    user = User(
+        username=username,
+        password=hash_password(password),
+        name=name,
+        role=role,
+        is_active=True,
+    )
+    db.add(user)
+
+
 def ensure_bootstrap_user(
     *,
     target: str,
@@ -60,14 +71,7 @@ def ensure_bootstrap_user(
             print(f"target={target} status=exists username={username} role={role}")
             return 0
 
-        user = User(
-            username=username,
-            password=hash_password(password),
-            name=name,
-            role=role,
-            is_active=True,
-        )
-        db.add(user)
+        add_user(db, username, password, name, role)
         db.commit()
         print(f"target={target} status=created username={username} role={role}")
         return 0

@@ -18,7 +18,6 @@ BACKEND_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(BACKEND_ROOT))
 
 from common.mysql_compat import mysql_bootstrap_supported
-from database import sync_engine
 
 
 def _require(valid, reason):
@@ -85,7 +84,32 @@ def _check_empty(conn, database, server, account, port):
         )), "nonempty_database")
 
 
+def _run_revisions(conn, config, revisions, database, server, progress):
+    config.attributes["connection"] = conn
+    config.attributes["plc_facts_maintenance"] = {
+        "database": database, "server_uuid": server, "writes_paused": True,
+    }
+    for revision in revisions:
+        stage = revision.revision
+        progress["stage"] = stage
+        if stage == "7b9d1f3a5c7e":
+            for name in revision.module.OLD_TABLES:
+                _require(not conn.exec_driver_sql(f"SELECT COUNT(*) FROM {name}").scalar_one(),
+                         "registry_not_empty")
+            conn.commit()
+            os.environ["ACQ_REGISTRY_R3_EMPTY_CONFIRMED"] = "1"
+        command.upgrade(config, stage)
+        _require(conn.exec_driver_sql("SELECT version_num FROM alembic_version")
+                 .scalars().all() == [stage], "revision_mismatch")
+        conn.commit()
+        progress["last"] = stage
+        print(json.dumps({"revision": stage, "status": "completed"}))
+
+
 def bootstrap_or_migrate_schema() -> int:
+    from database import sync_engine
+
+    progress = {}
     stage = "preflight"
     try:
         env = os.environ
@@ -138,28 +162,13 @@ def bootstrap_or_migrate_schema() -> int:
                 conn.info["pw_empty_bootstrap"] = (database, server)
                 conn.exec_driver_sql("SET SESSION time_zone = '+08:00'")
                 conn.commit()
-                config.attributes["connection"] = conn
-                config.attributes["plc_facts_maintenance"] = {
-                    "database": database, "server_uuid": server, "writes_paused": True,
-                }
-                for revision in revisions:
-                    stage = revision.revision
-                    if stage == "7b9d1f3a5c7e":
-                        for name in revision.module.OLD_TABLES:
-                            _require(not conn.exec_driver_sql(f"SELECT COUNT(*) FROM {name}").scalar_one(),
-                                     "registry_not_empty")
-                        conn.commit()
-                        env["ACQ_REGISTRY_R3_EMPTY_CONFIRMED"] = "1"
-                    command.upgrade(config, stage)
-                    _require(conn.exec_driver_sql("SELECT version_num FROM alembic_version")
-                             .scalars().all() == [stage], "revision_mismatch")
-                    conn.commit()
-                    print(json.dumps({"revision": stage, "status": "completed"}))
+                _run_revisions(conn, config, revisions, database, server, progress)
             finally:
                 conn.info.pop("pw_empty_bootstrap", None)
                 conn.rollback()
                 conn.scalar(text("SELECT RELEASE_LOCK(:name)"), lock)
     except Exception as exc:
+        stage = progress.get("stage", stage)
         reason = str(exc) if type(exc) is ValueError and re.fullmatch("[a-z0-9_]+", str(exc)) else type(exc).__name__
         frame = exc.__traceback__
         while frame.tb_next:

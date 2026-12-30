@@ -1,5 +1,7 @@
 # Initialization and Local Verification
 
+[Source MySQL maintenance](../docs/python-typescript-operations.md#source-mysql-maintenance). From the backend directory run `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`. Select init, upgrade or bootstrap-users only as approved. Offline simulations only. Native Windows full initialization is deferred.
+
 **Platform World deployment guides**
 
 Chinese version: [中文](README.zh-CN.md)
