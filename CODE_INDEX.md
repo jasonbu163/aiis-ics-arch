@@ -5,7 +5,8 @@ source topology or important entrypoints change.
 
 ## Root
 
-- [SMA manual test workflow](.github/workflows/sma-manual-build.yml) — [artifact checks](.github/scripts/sma-artifacts.mjs), [synthetic tests](.github/scripts/sma-artifacts.test.mjs) and [build guide](automation-world/semantic-mapping-agent/BUILD.md).
+- [AW manual workflow](.github/workflows/aw-packaging.yml) · [inactive tag template](.github/templates/aw-packaging.yml.in) — [native build](.github/scripts/aw-packaging/build.py), [package checks](.github/scripts/aw-packaging/packages.py), [source and draft controls](.github/scripts/aw-packaging/release.py), [offline tests](.github/scripts/aw-packaging/test_offline.py) and [delivery guide](docs/multiplatform-build-and-delivery.md).
+- SMA pilot tools — [artifact checks](.github/scripts/sma-artifacts.mjs), [synthetic tests](.github/scripts/sma-artifacts.test.mjs) and [build guide](automation-world/semantic-mapping-agent/BUILD.md).
 - `platform-world/backend-python/` — FastAPI, SQLAlchemy, Alembic and Core module registry.
 - `platform-world/backend-csharp/` — independent C# Plan learning slice; three direct-MySQL APIs, no login; [Development profile](platform-world/backend-csharp/Properties/launchSettings.json); [local source index](platform-world/backend-csharp/CODE_INDEX.md).
 - `platform-world/frontend-javascript/` — JavaScript Core web shell, route/locale discovery and system UI.

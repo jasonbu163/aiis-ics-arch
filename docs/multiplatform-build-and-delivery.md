@@ -2,7 +2,35 @@
 
 [中文](multiplatform-build-and-delivery.zh-CN.md) · [Source version model](../README.md#source-version-model)
 
-**The design is accepted. Unified packaging is an inactive local template.** The [SMA manual pilot](../automation-world/semantic-mapping-agent/BUILD.md) covers local workflow implementation and synthetic checks only. The workflow runs on manual dispatch and uploads trial artifacts. Pushing a tag neither triggers it nor creates a Release. Hosted builds and offline machine checks await approval. The target process below never updates sites automatically.
+**Local switch only.** ARCH-REL-007 r1 A verified the offline candidate. B1 leaves one manual AW entry locally. This change has not been pushed or verified remotely. No hosted nine-package results are available. The [SMA guide](../automation-world/semantic-mapping-agent/BUILD.md) uses this same entry.
+
+The three-package SMA and eight-package PW+SMA workflows are retired. The first hosted eight-package run stopped at the PW JS check. The ARCH-REL-003 checklist and ARCH-REL-006 spec retain historical SMA links. Read both workflows from the parent commit with these commands.
+
+```sh
+git show 6c8e0784f38358c5785d1e064150c22323555c9d:.github/workflows/sma-manual-build.yml
+git show 6c8e0784f38358c5785d1e064150c22323555c9d:.github/workflows/unified-packaging.yml
+```
+
+Before pushing, the Owner can decline the candidate. After a push, revoke trial authorization first. Restore workflows and guides only with separate Owner approval and a new commit after reviewing the reverse diff against the parent. Preserve history.
+
+## Independent AW packages
+
+The [manual workflow](../.github/workflows/aw-packaging.yml) and [inactive formal template](../.github/templates/aw-packaging.yml.in) share the [build](../.github/scripts/aw-packaging/build.py), [checks](../.github/scripts/aw-packaging/packages.py) and [source and draft controls](../.github/scripts/aw-packaging/release.py). Each of SMA, DAA and FFS gets Windows x64 NSIS with offline WebView2, macOS ARM64 DMG and Linux x64 DEB. CU and shared code are dependencies. PW, DS, AIW and standalone runtimes are excluded.
+
+1. **A · Local only.** From the repository root run `python3 -B .github/scripts/aw-packaging/test_offline.py test` with Python 3.9+ and PyYAML available. Synthetic ZIPs exercise the delivery path. They do not establish native compatibility.
+2. **B2 · Separate approval required.** The Owner reviews the repository, protected main, sole pending commit S (40 lowercase hex digits), exposure, licenses, costs, timeouts and retention (one day requested for artifacts). Once approved, only the Owner manually fast-forwards main to S, checks the workflow and SHA and rules out variable conflicts. Set Actions variables `AW_REVIEWED_WORKFLOW` to S and `AW_APPROVAL` to `{"workflow":"S","tools":"S","commit":"S","source":"S"}`, replacing all four S values. Keep `AW_DRAFT_ENABLED` off. In Actions → AW trial packages → Run workflow select main with `source=S`, `app=all`, `platform=all` once for nine TEST targets. Stop and investigate branch changes or an uncertain response. Revoke both authorizations and verify removal on completion, cancellation or interruption.
+3. **C · Separate approval.** Review tool and Action origins, branch and immutable tag protections, workflow content and the protected `aw-release` environment. Replace all `TRUSTED_COMMIT` placeholders with one reviewed full tools SHA. Enable the formal template only after review. For this entry use `AW_APPROVAL` fields `tools`, `commit`, `object`, `tag` (new vX.Y.Z) and `previous` (highest previous installer version without v). Set `AW_DRAFT_ENABLED=true` only for the approved window and disable afterwards. Only the Owner advances release/X.x.x and pushes the new annotated tag. The isolated checkout maps package, Tauri, Cargo and its own lock entry to X.Y.Z. Never move a tag or backfill an old release.
+4. **D · Separate approval.** Confirm displayed version, upgrades and retained data, SMA configuration discovery without sources, DAA point export, simulated S7, FFS identity `com.aiis.ics.controlagent`, Linux dependencies, Snap7 and WebView2 licensing, signing and notarization. Only the Owner may publish selected packages manually. Site deployment requires separate approval.
+
+Download each artifact separately, recompute the package SHA256 and check source, version, native checks, run, attempt and byte count against the run and `receipt.json`. Match each artifact ID in Actions to its download link in the summary manifest. Each successful job uploads `aw-<app>-<platform>-<attempt>` with one package and receipt. The summary links downloads and records failures, cancellations, missing and unselected targets. Verify each extracted package against `SHA256SUMS.txt` and `manifest.json` from `summary-<attempt>`. Eight successes and one failure keep eight downloads and fail the run. A verified first formal attempt may create one visibly incomplete draft with those eight packages and two reports. All failed, cancelled runs, missing evidence or an untrusted summary prevent draft creation. A failed summary leaves individual artifacts available until expiry.
+
+Retries require separate approval. For an environmental failure, review the cause and use **Re-run failed jobs** in that same run before expiry. Never rerun successful builds. The report preserves prior successes and attempt history. A retry cannot update or create a draft. Stop on an existing release, uncertain result or interrupted write. Compare differences and obtain separate approval before supplementation. Changed sources or workflows require a new version.
+
+---
+
+## Historical eight-package design (retired commands, do not run)
+
+Sections 1–6 below preserve the earlier pilot and its approval sequence. Do not use their commands or all-or-nothing rules for the AW candidate.
 
 ## 1. Define the version and delivery scope
 
@@ -47,7 +75,7 @@ Test offline WebView2 installation on Windows, signing and notarization on macOS
 
 ## 5. Human Owner runbook
 
-**Only step 1 and B1 in step 2 are authorized today.** Use Bash in a clean, dedicated checkout at the repository root. Confirm each block separately. Stop on errors, missing values or discrepancies. Replace example variables from the original approval record.
+**The original authorization covered step 1 and B1 in step 2.** Use Bash in a clean, dedicated checkout at the repository root. Confirm each block separately. Stop on errors, missing values or discrepancies. Replace example variables from the original approval record.
 
 1. A offline review. Run `python3 -B .github/scripts/unified-packaging/test_offline.py -v` and expect OK. Expect `python3 -B .github/scripts/unified-packaging/release.py check-pins` to reject unresolved dependencies.
 2. **B1 preparation only.** Preview from the repository root. Expect only workflow_dispatch, gate, eight build entries and collect with read-only contents. Seven Actions use full SHAs. Two UNPINNED_TRUSTED placeholders prevent activation. The formal template must still fail check-pins. Review public history, each new diff, logs and artifacts separately. Stop on unresolved credentials, customer data, license issues or unknown costs. Never try credentials.

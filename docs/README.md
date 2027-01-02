@@ -12,7 +12,7 @@ Use these current guides alongside the historical designs. [AW](../automation-wo
 
 | Document | Purpose |
 | --- | --- |
-| [Multi-platform builds and versioned delivery](multiplatform-build-and-delivery.md) · [中文](multiplatform-build-and-delivery.zh-CN.md) | Local checks cover the three-platform manual SMA workflow. Hosted trials, publication and site upgrades remain separate. |
+| [Multi-platform builds and versioned delivery](multiplatform-build-and-delivery.md) · [中文](multiplatform-build-and-delivery.zh-CN.md) | The local AW workflow replaces both pilots and targets three platforms each for SMA, DAA and FFS. Remote adoption and a nine-package trial need separate approval. |
 | [Multi-Project Development Guide](multi-project-pm.md) | Durable boundaries and governance guidance for Core, reusable modules, and project repositories. |
 | [Acquisition data module guide](acquisition-data-guide.md) · [中文](acquisition-data-guide.zh-CN.md) | Source registration, sample reporting, backend storage and reads for DAA and third parties. |
 | [Plan and Performance User Guide](../platform-world/docs/generic-plan-performance-guide.md) · [中文](../platform-world/docs/generic-plan-performance-guide.zh-CN.md) | Field management, disabling and deletion, page operations, and Swagger simulations for Plans and Performance writeback. |

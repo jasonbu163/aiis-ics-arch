@@ -2,7 +2,35 @@
 
 [English](multiplatform-build-and-delivery.md) · [源码版本模型](../README.zh-CN.md#源码版本模型)
 
-**设计已验收，统一打包仅有未启用的本地模板。** [SMA 手动试点](../automation-world/semantic-mapping-agent/BUILD.zh-CN.md)只完成了工作流和合成检查。该工作流手动触发，仅上传试包，推送 Tag 不会触发它或创建 Release。托管构建和离线实机检查均待批准。下文描述目标流程，发布不会自动更新现场。
+**本地入口已切换。** ARCH-REL-007 r1 A 仅验证了离线候选。B1 在本地保留一个 AW 手动入口。尚未推送或验证远端，也没有九件托管试包结果。[SMA 指南](../automation-world/semantic-mapping-agent/BUILD.zh-CN.md)沿用同一入口。
+
+旧 SMA 三包和 PW+SMA 八包入口均已退出。首次八包托管运行曾因 PW JS 检查失败停止。ARCH-REL-003 清单和 ARCH-REL-006 规格中的旧 SMA 链接保留历史原文。可从切换前的父提交只读查看两份工作流。
+
+```sh
+git show 6c8e0784f38358c5785d1e064150c22323555c9d:.github/workflows/sma-manual-build.yml
+git show 6c8e0784f38358c5785d1e064150c22323555c9d:.github/workflows/unified-packaging.yml
+```
+
+推送前可停用该候选。推送后先撤销试包授权。恢复须另获 Owner 批准，复核父提交反向差异，用新提交恢复入口及手册，保留历史。
+
+## AW 独立打包
+
+[手动工作流](../.github/workflows/aw-packaging.yml)与[未启用的正式模板](../.github/templates/aw-packaging.yml.in)共用[构建](../.github/scripts/aw-packaging/build.py)、[验包](../.github/scripts/aw-packaging/packages.py)及[来源和草稿控制](../.github/scripts/aw-packaging/release.py)。SMA、DAA、FFS 各自构建 Windows x64 NSIS（内置离线 WebView2）、macOS ARM64 DMG 和 Linux x64 DEB。CU 和共享源码仅作依赖。排除 PW、DS、AIW 和独立运行时。
+
+1. **A · 仅本地。** 在已有 Python 3.9+ 和 PyYAML 的仓库根目录执行 `python3 -B .github/scripts/aw-packaging/test_offline.py test`。合成 ZIP 演练交付流程，原生兼容性仍须验证。
+2. **B2 · 待另批。** Owner 核对目标仓库、受保护的 main、唯一待推提交 S（40 位小写十六进制）、公开风险、依赖许可、费用、超时与保留期（制品申请一天）。获批后仅 Owner 手工快进 main 至 S，核实入口与 SHA，确认变量无冲突。将 Actions 变量 `AW_REVIEWED_WORKFLOW` 设为 S，`AW_APPROVAL` 设为 `{"workflow":"S","tools":"S","commit":"S","source":"S"}`，四处 S 全部替换。保持 `AW_DRAFT_ENABLED` 关闭。在 Actions → AW trial packages → Run workflow 选 main，填 `source=S`、`app=all`、`platform=all`，仅一次，目标为九件 TEST。若分支变化或响应不明，停下核对。结束、取消或中断后撤销并核对两个变量的授权。
+3. **C · 另批。** 核验工具与 Action 来源、分支和不可变标签保护、工作流内容及受保护的 `aw-release` 环境。所有 `TRUSTED_COMMIT` 替换为同一审核版工具完整 SHA，审查后才启用正式模板。此入口的 `AW_APPROVAL` 填 `tools`、`commit`、`object`、`tag`（全新 vX.Y.Z）及 `previous`（此前最高安装版本，不带 v）。仅批准窗口内设 `AW_DRAFT_ENABLED=true`，结束后关闭。仅 Owner 快进 release/X.x.x 并推送新附注标签。隔离检出内将前端包、Tauri、Cargo 及自身锁项映射为 X.Y.Z。禁止移动标签或旧版补发。
+4. **D · 另批。** 核对界面版本、升级与数据保留、无源码时 SMA 配置发现、DAA 点表导出、模拟 S7、FFS 标识 `com.aiis.ics.controlagent`、Linux 依赖、Snap7 与 WebView2 许可、签名及公证。仅 Owner 手工公开选定的包，现场部署另批。
+
+逐件下载并复算包的 SHA256，对照 `receipt.json` 核实来源、版本、原生检查、run、attempt和字节数。另将 Actions 运行记录中的制品 ID 与汇总清单的下载链接逐项比对。各成功作业上传 `aw-<app>-<platform>-<attempt>`，内含单包及记录。汇总给出下载链接，列出失败、取消、缺件和未选项。逐包解压，对照 `summary-<attempt>` 内的 `SHA256SUMS.txt` 与 `manifest.json` 核对。八成功一失败时仍可下载八件，整次运行失败。可信的正式首次尝试可创建一份标明缺项的草稿，包含八件及两份报告。全失败、整次取消、证据缺失或汇总不可信时禁止创建草稿。汇总中断后各件保留到期。
+
+重试须另批。环境故障经核实后，在过期前对同一运行选择 **Re-run failed jobs**，禁止重跑成功项。报告保留原成功记录及尝试历史。重试不能新建或更新草稿。已有发布、结果未知、写入中断均停下复核。补件前核对差异并另批。源码或工作流变化后须重新定版。
+
+---
+
+## 历史八包设计（以下旧命令已退出，请勿执行）
+
+下文第 1–6 节保留早期试点和当时的审批顺序。其操作命令与齐套规则均不适用于 AW 候选。
 
 ## 1. 先确定版本和交付范围
 
@@ -16,7 +44,7 @@
 
 ## 2. 首批固定八包
 
-[ARCH-REL-006 r2](../plans/ARCH-REL-006-unified-packaging-and-release-draft/spec.md) 已终验 A，当前只批准 B1 本地准备与官方来源只读核验。[模板](../.github/templates/unified-packaging.yml.in)在 workflows 目录外。现在推 tag 不会运行它。手动入口只接受默认分支完整 SHA，不接受 tag。八个只读构建全成功才汇总，任一失败或缺件、重名、额外、跨批、错源、敏感内容或摘要不符均停止。
+[ARCH-REL-006 r2](../plans/ARCH-REL-006-unified-packaging-and-release-draft/spec.md) 已终验 A，当时只批准 B1 本地准备与官方来源只读核验。[模板](../.github/templates/unified-packaging.yml.in)在 workflows 目录外。现在推 tag 不会运行它。手动入口只接受默认分支完整 SHA，不接受 tag。八个只读构建全成功才汇总，任一失败或缺件、重名、额外、跨批、错源、敏感内容或摘要不符均停止。
 
 - PW JS、TS 分别用自己的锁文件冻结安装、生产构建。各 ZIP 根含 index.html 和资源，API 为同源 /api/v1，关闭 mock 和演示账号。
 - PW C# + JS Windows x64 自包含外层 ZIP 保存 [BE-017](../platform-world/backend-csharp/scripts/package-windows.ps1) 原 ZIP、同名 .sha256、manifest.csv、runtime.example.json。内含双语说明。内嵌 JS 的来源及逐文件摘要汇总见 metadata.frontend 和 staticDigest，不默认等同独立 ZIP。
@@ -47,7 +75,7 @@ Windows 需在断网机器验证 WebView2 安装，macOS 需核验签名和公�
 
 ## 5. Human Owner 操作顺序
 
-**当前只执行第 1 步与第 2 步的 B1。** 以下命令按 Bash、仓库根目录、独立干净检出编写。每段单独确认，任何报错、空值或预期不符立即停止。示例变量用原批准记录替换。
+**当时仅授权第 1 步与第 2 步的 B1。** 以下命令按 Bash、仓库根目录、独立干净检出编写。每段单独确认，任何报错、空值或预期不符立即停止。示例变量用原批准记录替换。
 
 1. A 离线复核。运行 `python3 -B .github/scripts/unified-packaging/test_offline.py -v` 应为 OK。`python3 -B .github/scripts/unified-packaging/release.py check-pins` 应拒绝未固定的依赖。
 2. **B1 只做准备。** 在仓库根目录运行下列预览。预期只有 workflow_dispatch、gate、八项 build 和 collect，contents 只读。七类 Action 固定完整 SHA。保留两处 UNPINNED_TRUSTED，预览不可启用。正式模板的 check-pins 仍应失败。历史已公开内容、新增差异、日志与制品分别审查。遇未排除的凭据、客户数据、许可问题或未知费用立即停，禁止试用凭据。
