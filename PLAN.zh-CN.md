@@ -100,6 +100,8 @@ Human Owner于2026-10-30验收DAA-002 r2、DAA-003 r1、DAA-004 r1和[DAA-007 r2
 | Core migration baseline | `owner_accepted` | [ARCH-MIG-001 spec](plans/ARCH-MIG-001-core-migration-baseline/spec.md) | Human Owner 已接受单一 `d4e6f8a0b2c4` Core root 与十四表 source/static/no-DB 基线 |
 | 空 volume Docker runtime 证明 | `owner_accepted` | [ARCH-DOCKER-001 spec](plans/ARCH-DOCKER-001-empty-volume-runtime-proof/spec.md) | fresh-context Verification 通过隔离 MySQL 8.4.6 构建/迁移/健康/代理/清理证明后，Human Owner 已接受 r1 |
 | 本地开发环境采用 | `owner_accepted` | [ARCH-DEV-001 spec](plans/ARCH-DEV-001-local-development-environment-adoption/spec.md) | 固定名 dev runtime、后端健康/前端检查、bootstrap default-off 证明和失效 smoke 文档清理完成后，Human Owner 已接受 r4 |
+| SMA、DAA、FFS 云端试包 | `owner_accepted`（ARCH-REL-008 r1 B1） | [r1 规格](plans/ARCH-REL-008-aw-hosted-trial/spec.md) | 本地提交 43ccce18 及离线验证已终验，B1 测试副本已清理。B2 托管试包另批。 |
+| SMA、DAA、FFS 独立打包 | `owner_accepted`（ARCH-REL-007 r1 A） | [r1 规格](plans/ARCH-REL-007-aw-independent-packaging/spec.md) | 本地候选及 QA2 离线复验已终验，临时资源已清退。托管试包另批。 |
 | PW 与 AW 统一打包及 Release 草稿 | `owner_accepted` (ARCH-REL-006 r1 A, r2 B1) · `qa_passed` (r3 B2) | [r3 B2 spec](plans/ARCH-REL-006-unified-packaging-and-release-draft/spec.md) | B2 的四笔本地提交已通过独立复核。候选 c64ada5b 等待 Owner 确认后推送 main。尚未推送、托管试包或发布。 |
 | 公开仓库隐私整改 | `owner_accepted` (ARCH-REL-005 r1 A, r2 B, r3 C) | [r3 spec](plans/ARCH-REL-005-public-repository-privacy/spec.md) | C 的八包首次推送范围与阻塞清单已终验。仅授权只读核对远端，未放行推送、试包或发布。 |
 | 全仓发布准备第一阶段 | `owner_accepted` (ARCH-REL-004 r2) | [r2 spec](plans/ARCH-REL-004-repository-release-readiness/spec.md) | 2026-12-24 终验双语文档和本地审查，临时资源已清退。历史隐私与候选依赖仍待处理，暂缓整树推送。 |

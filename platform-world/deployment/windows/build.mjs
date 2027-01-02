@@ -1,4 +1,5 @@
 // 按提交或获批的本地快照复制构建输入，生成只包含白名单参数的生产候选。
+import {brand,input,select} from '../lib/component-env.mjs'
 import {pageGrants,pythonGrants,pythonActions,pythonApplication} from './permissions.mjs'
 import { chmodSync, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -11,8 +12,7 @@ function pnpm(args,cwd) {
   const registry=buildSource()==='official'?'https://registry.npmjs.org/':'https://registry.npmmirror.com/'
   const options={cwd,env:{...process.env,pnpm_config_registry:registry}}
   // Vite 进程环境优先于文件，避免终端残留的角色配置覆盖版本快照。
-  delete options.env.VITE_SUPERVISOR_PAGE_ACCESS_JSON
-  delete options.env.VITE_OPERATOR_PAGE_ACCESS_JSON
+  for (const key of Object.keys(options.env)) if (/^VITE_/i.test(key)) delete options.env[key]
   return windows ? run('cmd.exe',['/d','/c','pnpm',...args],options) : run('pnpm',args,options)
 }
 const profiles = {task:'TASK_INTEGRATION_PROFILE_FILE',obs:'OBSERVATION_PROFILE_FILE',
@@ -71,37 +71,48 @@ function source(front,commit,cs) {
   return files
 }
 // 只从本机前端生产配置选取公开品牌字段。开发配置和其他现场图片不进入生产副本。
-export function productionBrand(sourceDir,web) {
-  const file=join(sourceDir,'.env.production')
-  if (!existsSync(file)) return {}
-  check(lstatSync(file).isFile(),'Expected a regular frontend .env.production')
-  const brand={}
-  for (const [key,value] of Object.entries(parseEnv(read(file)))) {
-    if (!/^VITE_(?:SYSTEM_(?:NAME|SUBTITLE)_(?:ZH_CN|EN_US)|BRAND_(?:LOGO_(?:FILE|ALIGN)|GLOW_(?:LEFT|CENTER|RIGHT)))$/.test(key)) continue
-    check(!/['$\\\r\n]/.test(value),'Unsupported character in '+key)
-    brand[key]=value
+export function productionBrand(sourceDir,web,snapshot={},previous) {
+  const legacyFile=join(sourceDir,'.env.production')
+  const legacy=input(legacyFile),fresh=input(join(sourceDir,'.env.prod'))
+  const installed=previous && !brand.every(key=>key in snapshot)?input(join(previous,'.env.production')):{}
+  const values=select(brand,fresh,legacy,installed,snapshot)
+  if (previous) {
+    for (const key of brand) {
+      const value=values[key]?.trim().toLowerCase()
+      check(value!==undefined && (value || key.startsWith('VITE_SYSTEM_SUBTITLE_')),
+        'Restore original production branding or confirm '+key)
+      if (key==='VITE_BRAND_LOGO_ALIGN') check(['left','center','right'].includes(value),'Invalid '+key)
+      if (key.startsWith('VITE_BRAND_GLOW_'))
+        check(['light','high-light','hight-light','accent','none'].includes(value),'Invalid '+key)
+    }
+  } else {
+    const defaults=input(join(web,'.env.example'))
+    for (const key of brand) if (!(key in values) && key in defaults)
+      snapshot[key]={owned:false,value:defaults[key]}
   }
-  const name=brand.VITE_BRAND_LOGO_FILE?.trim()
+  const name=values.VITE_BRAND_LOGO_FILE?.trim()
   if (name && name!=='demo-organization-logo.svg') {
     check(/^[\p{L}\p{N}_ -][\p{L}\p{N}_. -]*\.(png|svg|webp|jpe?g)$/iu.test(name) && !name.includes('..'),
       'VITE_BRAND_LOGO_FILE must be a local PNG, SVG, WebP or JPEG filename')
     const folder=join(sourceDir,'src/assets/brand')
     const logo=join(folder,name)
-    check(lstatSync(folder).isDirectory() && lstatSync(logo,{throwIfNoEntry:false})?.isFile(),
+    const stat=lstatSync(logo,{throwIfNoEntry:false})
+    check(['src','src/assets','src/assets/brand'].every(p=>lstatSync(join(sourceDir,p),{throwIfNoEntry:false})?.isDirectory()) &&
+      stat?.isFile() && stat.nlink===1,
       'Missing or linked VITE_BRAND_LOGO_FILE in src/assets/brand')
     copyFileSync(logo,join(web,'src/assets/brand',name))
   }
-  return brand
+  return values
 }
 // 外置部署始终创建独立的候选目录。未更新的一侧复用已验证的镜像或静态文件。
-export function stageExternal(state,site,commit,refreshWeb,image,ports) {
+export function stageExternal(state,site,commit,refreshWeb,image,ports,inputs=structuredClone(state.current.inputs??{})) {
   const old=state.current, cs=state.backend==='csharp'
   const version='v'+hex(6), project=state.id+version
   const dir=join(site,version), prior=join(site,old.version)
   const front='frontend-'+state.variant
   const web=join(dir,'source',front)
   const cfg=join(dir,'settings'), runtime=cs?'runtime.json':'app.env'
-  const c={...old,version,project,ports,dist:join(web,'dist'),nginx:join(dir,'nginx.conf'),
+  const c={...old,version,project,ports,inputs,dist:join(web,'dist'),nginx:join(dir,'nginx.conf'),
     webCommit:refreshWeb?commit:old.webCommit??old.commit,apiCommit:image?commit:old.apiCommit??old.commit}
   delete c.api
   delete c.web
@@ -113,7 +124,7 @@ export function stageExternal(state,site,commit,refreshWeb,image,ports) {
   check(configHash(old.nginx)===old.conf,'Runtime changed during update')
   if (image && !cs) {
     const file=join(dir,runtime), app=parseEnv(read(file))
-    const grants=pythonGrants(join(pw,'deployment','python-typescript'),app)
+    const grants=pythonGrants(join(pw,'deployment','python-typescript'),app,inputs,true)
     saveApp(file,pythonApplication(app,grants))
   }
   if (refreshWeb) {
@@ -128,11 +139,16 @@ export function stageExternal(state,site,commit,refreshWeb,image,ports) {
       check(hash(readFileSync(dest))===sha,'Source changed during copy')
     }
     const {frontend}=settings(cfg,cs)
-    Object.assign(frontend,pageGrants(join(pw,front),cfg),productionBrand(join(pw,front),web))
+    Object.assign(frontend,pageGrants(join(pw,front),cfg,inputs,true),productionBrand(join(pw,front),web,inputs,join(prior,'source',front)))
     const app=parseEnv(read(join(site,'base.env')))
     c.assets=compileWeb(web,frontend,[app.JWT_SECRET_KEY,app.MYSQL_PASSWORD],false)
     copyFileSync(cs?join(import.meta.dirname,'../csharp-javascript/nginx.conf'):join(web,'nginx.conf'),c.nginx)
   } else {
+    // 非 Web 更新不读工作树配置，但旧版只保留过构建输入时需把公开品牌带到下一版。
+    if (!brand.every(key=>key in inputs)) {
+      const installed=input(join(prior,'source',front,'.env.production'))
+      for (const key of brand) if (key in installed) inputs[key]??={owned:false,value:installed[key]}
+    }
     mkdirSync(web,{recursive:true})
     cpSync(old.dist,c.dist,{recursive:true})
     const assets=manifest(c.dist)
@@ -185,7 +201,7 @@ export function compileWeb(web,frontend,secretMarkers=[],offline=!windows) {
 function saveApp(file,app) {
   save(file,Object.entries(app).map(([key,value])=>key+"='"+value+"'").join('\n')+'\n')
 }
-export function build(state,site,commit,record,images,runtimePassword) {
+export function build(state,site,commit,record,images,runtimePassword,inputs={}) {
   const cs=state.backend==='csharp'
 
   const front='frontend-'+state.variant
@@ -231,11 +247,11 @@ export function build(state,site,commit,record,images,runtimePassword) {
     if (prior.OBSERVATION_SCOPES_JSON && !Object.hasOwn(backend,'OBSERVATION_SCOPES_JSON'))
       app.OBSERVATION_SCOPES_JSON=prior.OBSERVATION_SCOPES_JSON
     app=pythonApplication({...app,...backend},pythonActions(backend,prior))
-    if (state.external) Object.assign(app,pythonGrants(join(pw,'deployment','python-typescript'),app))
+    if (state.external) Object.assign(app,pythonGrants(join(pw,'deployment','python-typescript'),app,inputs))
     saveApp(join(dir,'app.env'),app)
   }
   const web=join(input,front)
-  if (state.external) Object.assign(frontend,pageGrants(join(pw,front),cfg),productionBrand(join(pw,front),web))
+  if (state.external) Object.assign(frontend,pageGrants(join(pw,front),cfg,inputs),productionBrand(join(pw,front),web,inputs))
   const tag=cs?images.csharp:state.id+'-'+version+':prod'
   const project=state.id+version
   const volume=project+'-profiles'
@@ -245,6 +261,7 @@ export function build(state,site,commit,record,images,runtimePassword) {
       logs:project+'-logs',backend:'csharp',mode:state.mode,frontend:state.frontend})
     for (const [kind,name] of [['volume',volume],['volume',candidate.logs],['network',project+'_app'],['container',project+'-backend'],['container',project+'-web']]) vacant(kind,name)
   } else for (const [kind,name] of [['volume',volume],['image',tag],['network',project+'_default'],['container',project+'-backend-python'],['container',project+'-'+front]]) vacant(kind,name)
+  if (state.external) candidate.inputs=inputs
   state.candidate=candidate
   record('build')
   candidate.assets=compileWeb(web,frontend,cs?[runtimePassword??read(join(site,'application.secret'))]:[app.JWT_SECRET_KEY,app.MYSQL_PASSWORD],process.platform==='darwin'||(cs&&!state.shared))

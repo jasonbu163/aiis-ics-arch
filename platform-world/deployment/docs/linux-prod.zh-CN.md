@@ -16,7 +16,7 @@ Python 安装或更新前核对[公开路径与隔离](configuration.zh-CN.md#py
 
 Python + TS 可单独作为 Linux 生产站点。也可单独部署 C# + JS。默认用 pw_ics_app 读写同一个 pw_ics 库，已有权限和业务写入范围不变。只有维护步骤使用 pw_ics_mig。脚本不创建 MySQL，不要求运行另一套业务服务。
 
-首次安装前准备应用账号及容器实际来源授权。启动器读取[外置模板](../.env.external.example)，从 `check` 或 `attach` 取得地址和端口，交互读取密码，生成站点私有配置和对应 `app.env` 或 `runtime.json`。无需另建 `.env.external`。若需调整端口或[角色权限](permissions.zh-CN.md)，Python 的端口和 API 权限填在 `python-typescript/.env.prod`，C# 的端口填在 `csharp-javascript/.env.prod`，API 权限填在 `../backend-csharp/.env.docker.prod`。C# 还要准备 `ca.pem`。页面权限填在所选前端的 `.env.production`。
+首次安装前准备应用账号及容器实际来源授权。启动器读取[外置模板](../.env.external.example)，从 `check` 或 `attach` 取得地址和端口，交互读取密码，生成站点私有配置和对应 `app.env` 或 `runtime.json`。无需另建 `.env.external`。按[配置归属](../docs/configuration.zh-CN.md)分别在前端和后端目录填写 `.env.prod`。C# 另需 `ca.pem`。
 
 ## 1. 选定数据库
 
@@ -61,7 +61,7 @@ bash linux-prod.sh start csharp-js
 
 ## 更换已部署站点的 Logo
 
-从 platform-world/deployment 操作。将图片放在 `../frontend-typescript/src/assets/brand/logo.png`，在 `../frontend-typescript/.env.production` 中设置 `VITE_BRAND_LOGO_FILE=logo.png`。若文件不存在，先复制同目录 .env.production.example。源码 .env、Docker 开发 .env.docker.dev 和后端配置不变。完整字段与恢复方式见[统一手册第 6 节](../windows/external.zh-CN.md)。C# + JS 使用 frontend-javascript 目录和 csharp-js 参数。
+从 platform-world/deployment 操作。将图片放在 `../frontend-typescript/src/assets/brand/logo.png`，在 `../frontend-typescript/.env.prod` 中设置 `VITE_BRAND_LOGO_FILE=logo.png`。若文件不存在，先复制同目录 .env.prod.example。源码 .env、Docker 开发 .env.dev 和后端配置不变。完整字段与恢复方式见[统一手册第 6 节](../windows/external.zh-CN.md)。C# + JS 使用 frontend-javascript 目录和 csharp-js 参数。
 
 先停上游并排空写入。逐条执行，失败就停止。使用当前 Git 提交和本机品牌配置构建前端，复用后端镜像。
 
@@ -77,8 +77,8 @@ bash linux-prod.sh start python-ts
 
 | 组合 | 本机配置 | Web | 独立 API |
 |---|---|---|---|
-| python-ts | `python-typescript/.env.prod` | 18081 | 18108 |
-| csharp-js | `csharp-javascript/.env.prod` | 18082 | 18109 |
+| python-ts | `../frontend-typescript/.env.prod` + `../backend-python/.env.prod` | 18081 | 18108 |
+| csharp-js | `../frontend-javascript/.env.prod` + `../backend-csharp/.env.prod` | 18082 | 18109 |
 
 1. 在原部署目录拉取已批准的代码，查看服务器网卡 IPv4。以下以 Python + TS 为例。C# + JS 用表中对应的目录、组合名和端口。
 
@@ -87,16 +87,19 @@ bash linux-prod.sh start python-ts
 git pull --ff-only origin main
 bash linux-prod.sh status
 ip -4 address
-f=python-typescript/.env.prod
+f=../frontend-typescript/.env.prod
 test -f "$f" || cp "$f.example" "$f"
 vi "$f"
+vi ../backend-python/.env.prod
 ```
 
 2. 仅改这四项。用服务器实际网卡地址替换示例 IP。默认 127.0.0.1 仅本机可用。绑定具体网卡后用该 IP 访问。若需同时支持本机回环和局域网，可将相应 IP 设为 0.0.0.0，这会监听所有 IPv4 接口。客户端始终填写真实地址。两个端口须不同且可用。
 
 ```dotenv
+# frontend/.env.prod
 FRONTEND_BIND_IP=192.168.1.100
 FRONTEND_HOST_PORT=18081
+# backend/.env.prod
 BACKEND_BIND_IP=192.168.1.100
 BACKEND_HOST_PORT=18108
 ```
@@ -115,7 +118,7 @@ BACKEND_HOST_PORT=18108
 | 前后端一起 | `bash linux-prod.sh update python-ts` |
 | 恢复上一版前后端和端口 | `bash linux-prod.sh rollback python-ts` |
 
-更新读取当前提交和对应的 .env.prod。品牌和页面授权用前端 .env.production，Python 的 API 授权也在 `python-typescript/.env.prod`。只改授权时保留已有端口行，省略的绑定沿用站点值。C# 仍读 `backend-csharp/.env.docker.prod`。涉及后端构建时若迁移文件变化，先单独评估数据库兼容性。所有更新都先准备新容器，再短暂停服切换并检查健康状态。原先停机的组合也会短暂启动检查，完成后保持停机，需要时执行 `bash linux-prod.sh start python-ts`。
+单端更新保持绑定不变。仅 update 和 update-ports 应用端口变化。涉及后端构建时若迁移文件变化，先单独评估数据库兼容性。所有更新都先准备新容器，再短暂停服切换并检查健康状态。原先停机的组合也会短暂启动检查，完成后保持停机，需要时执行 `bash linux-prod.sh start python-ts`。
 
 构建失败保留旧版，切换失败尝试自动恢复。用 `bash linux-prod.sh status` 查看 api/web、地址、版本及 previous。若提示 Interrupted switch，按提示执行 rollback。若意外断电留下 external.lock，先确认没有部署进程再移走站点目录中的残留锁。每套可回滚到紧邻的上一版，首次更新前没有回滚点。回滚不改 Git、本机 env 或数据库，下次更新前核对配置。历史容器、镜像和版本目录不自动删除，保留当前和上一版依赖，勿执行全局 prune。
 

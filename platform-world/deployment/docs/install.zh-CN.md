@@ -12,9 +12,11 @@
 
 在方德 Debian 系统的受信 APT 配置中确认系统工具和引擎来源，先核对发行版与架构，勿直接套用其他 Debian 版本的仓库。按下文准备 Git、Node 22.19.0、支持 BuildKit 的本机 Docker Engine 与 Compose。用获准的 Git 或 Gitee 地址检出完整源码。原生引擎使用 default。已有 Linux Docker Desktop 时，Dev 可直接使用 desktop-linux，无须启动另一个引擎。
 
-> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/deployment/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
+> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 当前组合的 `platform-world/backend-python/.env.dev` 或 `platform-world/backend-csharp/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
 
-确认新站点目录专用、端口空闲，从 `platform-world/deployment` 执行 `node dev.mjs create python-ts`，再用 `node dev.mjs status` 确认三项 healthy。默认国内源，自动先准备再建库。只想事先检查下载和构建时可用 [prepare](sources.zh-CN.md)。新站点默认 bind，Mac、Win11 同样使用该命令和各自的 desktop-linux 上下文。旧站点先核对[登记与恢复](storage.zh-CN.md)，禁止重新 create。方德与 Win11 的实机冷启动待验。
+确认新站点目录专用、端口空闲，从 `platform-world/deployment` 执行 `node dev.mjs create python-ts`，再用 `node dev.mjs status` 确认三项 healthy。默认国内源，自动先准备再建库。只想事先检查下载和构建时可用 [prepare](sources.zh-CN.md)。新站点默认 bind，Mac、Win11 同样使用该命令和各自的 desktop-linux 上下文。
+
+方德已有站点先核对[登记与恢复](storage.zh-CN.md)，按[日常更新步骤](../linux-dev.zh-CN.md#配置与更新)操作，勿重复 `create`。[方德重启实测](troubleshooting.zh-CN.md#fangde)覆盖已有命名卷站点的桌面登录恢复。方德与 Win11 新建默认 bind 站点的首次启动仍需分别实机核验。
 
 ## 1. 先选运行方式
 
@@ -105,7 +107,7 @@ cd platform-world/deployment
 
 ## 5. 启动与验收
 
-- **Docker Dev**。默认无需提前准备配置文件。新站任选 `node dev.mjs create python-ts` 或 `node dev.mjs create csharp-js` 执行一次。已初始化站点用 `node dev.mjs up python-ts` 或 `node dev.mjs up csharp-js`。用 `node dev.mjs status` 确认三个服务 healthy，在 5191 或 5190 登录并核对获准的记录。自动凭据、可选 [`.env.dev`](../.env.dev.example) 和切换见 [Dev 手册](dev.zh-CN.md)。
+- **Docker Dev**。默认无需提前准备配置文件。新站任选 `node dev.mjs create python-ts` 或 `node dev.mjs create csharp-js` 执行一次。已初始化站点用 `node dev.mjs up python-ts` 或 `node dev.mjs up csharp-js`。用 `node dev.mjs status` 确认三个服务 healthy，在 5191 或 5190 登录并核对获准的记录。自动凭据、可选 `.env.dev` 和切换见 [Dev 手册](dev.zh-CN.md)。
 - **database-only**。新建执行 `node database-only.mjs create 3307`。已有绑定目录用 up。旧命名卷按[已有 MySQL 的停启](../README.zh-CN.md#已有-mysql-的停启)先验原卷，缺失即停。业务表和应用账号须另行初始化。
 - **Python-TS 源码**。执行 `node sources.mjs install python-ts`。按[源码手册](../../docs/python-typescript-development.zh-CN.md)准备本机配置和已初始化库。后端在 backend-python 执行 `uv run run.py`。若使用 `PW_SOURCE=official` 安装，改用 `uv run --no-sync run.py` 避免按默认源重新同步。前端在 frontend-typescript 执行 `pnpm dev`。检查 8000/health、5191/login。
 - **C#-JS 源码**。执行 `node sources.mjs install csharp-js`。按[C# 开发说明](../../backend-csharp/README.zh-CN.md)准备适用的开发配置及独立密钥，再用 `dotnet run --no-restore`，按照[JS 说明](../../frontend-javascript/README.zh-CN.md)启动对应前端。已有 macOS 专用共库入口有单独的准入要求。新机器只需验证功能时可直接选 Docker Dev。

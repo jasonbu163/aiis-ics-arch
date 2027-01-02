@@ -6,16 +6,16 @@
 
 [English](permissions.md) · [Win11 操作手册](../windows/external.zh-CN.md) · [Linux 操作手册](linux-prod.zh-CN.md)
 
-### Python + TS 迁移旧的权限覆盖
+### 仅核对历史 Python + TS 权限覆盖
 
-从 `platform-world/deployment/` 操作。先私下备份现有输入和获准版本，核对当前站点实际使用的角色权限。**只有使用过旧覆盖的站点才迁移对应行。** 不启用闲置文件或旧 Python + JS 的专用设置。密码、JWT、数据库连接和旧模式行不随授权搬迁。
+当前部署直接看第 1 节和[新旧路径对照](configuration.zh-CN.md#env-paths)。只有曾从 Python 的 `.env.docker.*` 转移过授权、且下表两份文件仍在的站点，才需要从 `platform-world/deployment/` 运行对应命令。它只比较表中两列，**不会检查当前的 `backend-python/.env.dev` 或 `backend-python/.env.prod`**。新装、日常更新均无需补建旧文件。
 
-| 场景 | 原文件 | 新文件 | 搬迁后、升级前只读核对 |
+| 场景 | 最早的覆盖文件 | 命令对照的过渡文件 | 历史权限只读核对 |
 | --- | --- | --- | --- |
 | Docker Dev | `../backend-python/.env.docker.dev` | `.env.dev` | `node windows/permissions.mjs check-migration dev` |
 | 外置 MySQL 托管 Prod | `../backend-python/.env.docker.prod` | `python-typescript/.env.prod` | `node windows/permissions.mjs check-migration prod` |
 
-只转移已核准的角色数组，按上方规则补齐旧授权隐含的读取权限。命令只读比较旧文件中显式设置的角色。遇到旧文件缺失、没有可核对的覆盖、迁移缺项、冲突或权限含义不清时，保留原件并停下核对。新入口日常不读取这两个旧文件。切换后用对应角色复核，确认回退材料完整后再归档未被引用的旧文件。手工 Compose Prod 仍只在 `PW_ENV_FILE` 指向的私有 `app.env` 中维护 API 授权。
+先私下保留原输入和获准版本。命令仅比较原文件中显式设置的角色。若缺键、冲突或授权含义不清，停下核对。向现行路径整理时，逐角色核对本站实际授权，只转移已批准的有效数组，按上方规则补齐隐含的读取权限。勿搬入旧模式行、密码、JWT、数据库连接或闲置的 Python + JS 设置。切换后按角色复核，确认可回退后再归档无人引用的文件。手工 Compose Prod 仍只在 `PW_ENV_FILE` 指向的私有 `app.env` 中维护 API 授权。
 
 ## 1. 编辑部署机上的两个文件
 
@@ -23,14 +23,14 @@
 
 | 组合 | 页面权限 | API 动作权限 |
 |---|---|---|
-| python-ts | `frontend-typescript/.env.production` | `deployment/python-typescript/.env.prod` |
-| csharp-js | `frontend-javascript/.env.production` | `backend-csharp/.env.docker.prod` |
+| python-ts | `frontend-typescript/.env.prod` | `backend-python/.env.prod` |
+| csharp-js | `frontend-javascript/.env.prod` | `backend-csharp/.env.prod` |
 
 Win11 在 `platform-world/deployment/windows` 打开 Python + TS 的配置。记事本询问时创建文件，保存时不要追加 .txt。Linux 从 `platform-world/deployment` 使用编辑器打开上表文件。
 
 ```powershell
-notepad ..\..\frontend-typescript\.env.production
-notepad ..\python-typescript\.env.prod
+notepad ..\..\frontend-typescript\.env.prod
+notepad ..\..\backend-python\.env.prod
 ```
 
 **前端示例**。主管可进入计划和实绩列表，操作员只能进入实绩列表。
@@ -60,7 +60,7 @@ OPERATOR_API_PERMISSIONS_JSON='["performance.read"]'
 | 两端一起 | `.\external.ps1 update python-ts` | `bash linux-prod.sh update python-ts` |
 | 回到上一版 | `.\external.ps1 rollback python-ts` | `bash linux-prod.sh rollback python-ts` |
 
-更新会从当前提交重新构建所选组件，同时读取组合目录 .env.prod 的端口设置。只改端口用 update-ports，它不重读授权。单独 start 也不重读。原本停机的组合更新后仍停机，需要时执行 start。运行 status 后强制刷新并重新登录，用已有主管和操作员账号核对菜单和允许的只读请求。不要用 admin 验证角色限制。遇到 403 时核对动作、模块、角色上限和业务条件。没有账号时请由管理员按现有用户管理流程处理。
+更新会从当前提交重新构建所选组件，仅 update 和 update-ports 应用端口变化。只改端口用 update-ports，它不重读授权。单独 start 也不重读。原本停机的组合更新后仍停机，需要时执行 start。运行 status 后强制刷新并重新登录，用已有主管和操作员账号核对菜单和允许的只读请求。不要用 admin 验证角色限制。遇到 403 时核对动作、模块、角色上限和业务条件。没有账号时请由管理员按现有用户管理流程处理。
 
 回滚切换到上一版页面、后端运行配置和端口，可能恢复已撤销的权限。先确认允许恢复。不会改写本机 env、Git 或数据库。下次更新前同步修正 env。C# 更改动作时需要保留站点 ca.pem，脚本会另建版本配置卷并复用日志卷。不要清理上一版依赖。
 

@@ -12,15 +12,22 @@ Python 安装或更新前核对[公开路径与隔离](../docs/configuration.zh-
 
 [English](external.md) · [自带数据库的独立方案](shared.zh-CN.md)
 
-已有 Windows MySQL 和空库 `pw_ics` 时，只用本页的 `external.ps1`。不要执行 `pw.ps1 install`。Docker 负责 Linux 维护工具、应用和 Nginx，不创建、停止或删除 MySQL。两套均为可独立部署的生产版本，默认共用 pw_ics_app 单库 CRUD。只上 Python + TS 做完第 4 节即可，无需 C# 镜像、证书或只读账号。同机安装两套时分时运行。Windows 全流程仍待现场验证。
+已有 Windows MySQL 和空库 `pw_ics` 时，只用本页的 `external.ps1`。不要执行 `pw.ps1 install`。Docker 负责 Linux 维护工具、应用和 Nginx，不创建、停止或删除 MySQL。两套均为可独立部署的生产版本，默认共用 pw_ics_app 单库 CRUD。只上 Python + TS 做完第 4 节即可，无需 C# 镜像、证书或只读账号。同机安装两套时分时运行。
+
+两台 Win11 的现场记录覆盖 Python + TS 与 Windows 原生 MySQL。这两次部署未验证 C# + JS 或新配置路径。参见[日常命令](#win11-ops) · [新旧配置对照](../docs/configuration.zh-CN.md#env-paths) · [两台 Win11 排障记录](../docs/troubleshooting.zh-CN.md#win11-external)。
 
 ## 0. 选择起点，准备 Win11
 
-安装器交互读取凭据，生成站点私有配置和对应 `app.env` 或 `runtime.json`，无需另建 `.env.external`。从 `platform-world/deployment/windows/` 操作，按需[覆盖设置](../docs/permissions.zh-CN.md)。Python 的端口和 API 权限填在 `../python-typescript/.env.prod`，C# 的端口填在 `../csharp-javascript/.env.prod`，API 权限填在 `../../backend-csharp/.env.docker.prod`。C# 还要准备 `ca.pem`。页面权限填在所选前端的 `.env.production`。
+安装器交互读取凭据，生成站点私有配置和对应 `app.env` 或 `runtime.json`，无需另建 `.env.external`。从 `platform-world/deployment/windows/` 操作，按需[覆盖设置](../docs/permissions.zh-CN.md)。按[配置归属](../docs/configuration.zh-CN.md)分别在前端和后端目录填写 `.env.prod`。C# 另需 `ca.pem`。
 
-- **本机已完成初始化和收权，首次 deploy 在前端测试失败**。更新下面的代码后直接到第 4 节。保留原 Windows 用户、仓库和站点目录。不要重跑 init-db、修改 external.json 或删除数据库。跨提交部署会检查迁移文件差异。若出现 Checkout changed，停止并核对差异。
-- **首次安装**。全新空库按第 0–3 节准备、检查、初始化并与 DBA 完成授权和收权。新主机接入已核实的已初始化库时，准备主机后用 `attach` 跳过初始化。随后选择第 4 节 Python + TS 或第 5 节 C# + JS。
-- **已成功部署**。局域网、独立 API、更新和回滚直接看第 8 节。换 Logo 见第 6 节，日常启停见第 7 节。deploy 仅用于首次创建该组合。
+| 当前状态 | 从哪里继续 |
+|---|---|
+| 首装，确认目标为空 | 按第 0–2 节准备工具、来源受限的账号和 `.\external.ps1 check`。成功后会保存本机站点配置。第 3 节与 DBA 配合完成授权、`.\external.ps1 init-db` 和收权。 |
+| 新应用主机接入已核实的完整库 | 按第 1 节用 `.\external.ps1 attach -DbHost db.example.internal`，替换为实际主机。成功后跳到第 4 或 5 节。 |
+| 本机已初始化、收权，组合尚未创建 | 进入第 4 或 5 节。若第一次 `deploy` 在前端测试失败，先修复构建问题并确认未创建该组合，再从 `deploy` 继续。遇到 `Checkout changed` 先核对提交和迁移文件差异。 |
+| 组合已创建 | 到[第 7 节](#win11-ops)查状态、启动或更新。Logo 见第 6 节，局域网与回滚细节见第 8 节。 |
+
+沿用原 Windows 用户、仓库和 `%LOCALAPPDATA%\AIIS\PW-External`。不要修改 `external.json`、删除库或通过重新初始化修复应用故障。
 
 ### 代码和工具
 
@@ -76,7 +83,7 @@ docker pull python:3.11-slim@sha256:db3ff2e1800a8581e2c48a27c3995339d47bdf046da2
 
 初始化与应用可分机进行。只有已完成迁移、核验业务结构且有有效 admin 的库，才可在另一台新应用主机用 `.\external.ps1 attach -DbHost 数据库主机名`，输入独立核实的 UUID 和应用密码，直接跳到第 4 或 5 节。attach 只核对身份、迁移版本和管理员，不补表或修复半迁移。空库必须走 check 和 init-db。
 
-尚未建库或创建账号的主机只执行下方第一条 SELECT，再跳到本节的来源地址检查和新建账号步骤。已有账号按实际 Host 查询授权。
+尚未建库或创建账号的主机只执行下方第一条 SELECT，再跳到本节的来源地址检查和新建账号步骤。已有账号按实际 Host 查询授权。下方两条带 `%` 的 `SHOW GRANTS` 只适用于确实存在的旧通配账号。
 
 ```sql
 SELECT VERSION(), @@server_uuid, @@port, @@partial_revokes,
@@ -137,9 +144,18 @@ RENAME USER 'pw_ics_app'@'%' TO 'pw_ics_app'@'SOURCE_IP',
 GRANT SELECT, INSERT, UPDATE, DELETE ON `pw\_ics`.* TO 'pw_ics_app'@'SOURCE_IP';
 ```
 
-在 MySQL 管理终端执行完 SQL 后，切回 PowerShell，重新运行 `.\external.ps1 check`，应显示正确的 UUID、pw_ics、tables 0 和 Verified application connection。脚本将身份和应用配置写入受限的 %LOCALAPPDATA%\AIIS\PW-External。不要复制 Mac 的 .env，不要提交该目录。
+**空库首装确认。** 账号就绪后在 PowerShell 运行 `.\external.ps1 check`，保留首次指定的主机和端口。已通过且目标和授权未变可直接继续。应显示正确的 UUID、pw_ics、tables 0 和 Verified application connection。脚本将身份和应用配置写入受限的 %LOCALAPPDATA%\AIIS\PW-External。不要复制 Mac 的 .env，不要提交该目录。
 
 ## 3. 首装一次
+
+保留两个窗口。A 是 MySQL 管理终端，B 是 `deployment/windows/` 下的 PowerShell 7。下表只说明顺序，按下文逐步执行一次。
+
+| 顺序 | 窗口 | 继续条件 |
+|---|---|---|
+| 1 | B → A | `check` 通过且库、UUID、来源和空库状态均核实。确认停写后，DBA 记录原值，按需处理触发器限制，仅授予目标库临时权限并解锁迁移账号。 |
+| 2 | B | 执行 `init-db`，复核屏幕上的目标，再确认 `INIT pw_ics`。按提示分别输入三种密码。 |
+| 3 | A | 看到 `DBA: lock migrator` 就收权，无需等管理员创建。异常或中断也要先确认迁移进程已结束，立即恢复临时全局设置、锁户、核清残留会话并撤回临时授权。 |
+| 4 | A + B | 迁移完整且三个触发器的定义者正确，才在保持锁户的情况下授予下列必要表权限。确认管理员有效且站点就绪后再部署。 |
 
 确认目标库停写。若 log_bin=1 且 log_bin_trust_function_creators=0，由 DBA 评估实例上所有库的影响。仅在获准的窗口执行 `SET GLOBAL log_bin_trust_function_creators = 1;`，记录原值。未获准时停止。脚本不会自动调整全局变量，迁移账号无需 SUPER。
 
@@ -197,7 +213,7 @@ GRANT INSERT ON pw_ics.acq_consumption_events TO 'pw_ics_mig'@'SOURCE_IP';
 SHOW GRANTS FOR 'pw_ics_mig'@'SOURCE_IP';
 ```
 
-若仅 admin 阶段失败且本机已记录迁移成功，运行 `.\external.ps1 bootstrap`，不会重置已有密码。若已执行部分 DDL、断电、状态未知，保留 external.json、迁移日志和证据卷，停止写入，交 DBA 核对。禁止重跑、删库、stamp、补表或切端重试。此入口不执行已有库升级。
+**中断后先判定阶段。** 预检失败时，由 DBA 核实尚未执行 DDL、目标仍空、本机无未决迁移证据，纠正原因后再安排初始化。仅管理员步骤失败，且本机已记录迁移成功、尚未就绪时，才运行 `.\external.ps1 bootstrap`，已有密码不会被重置。部分 DDL、断电或状态未知时保留 `external.json`、迁移日志和证据卷，停止写入并与 DBA 核对。禁止重跑、删库、stamp、补表或切端重试。此入口不升级已有库。
 
 ## 4. 部署 Docker prod · Python + TS（当前推荐）
 
@@ -212,9 +228,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Start failed' }
 docker ps
 ```
 
-打开 [18081](http://127.0.0.1:18081/login)，用 admin 登录，检查计划、实绩。通用实绩不需要 PLC 或观测配置。外置首装不会带入 Mac 的任何现场授权。
+核实下方状态后，按实际绑定打开登录页（默认 [18081](http://127.0.0.1:18081/login)），用首装设置的 admin 凭据登录，检查计划、实绩。通用实绩不需要 PLC 或观测配置。外置首装不会带入 Mac 的任何现场授权。
 
-成功时依次看到 Created python-ts 和 python-ts api/web true true。使用首次创建的 admin 密码。若在 test:modules 失败，install 和 check:modules 已通过，无需换源或重建库。错误摘要仅显示命令阶段、错误代码、可识别的相对路径与行号。需要完整输出时在本机复现。
+`Created python-ts` 表示容器已创建。启动前出现 `python-ts api/web false false` 属于已停止状态。`start` 成功后再看 `status`，预期 `python-ts api/web true true`。这两个值只表示容器运行状态，仍要核实健康接口和登录。若在 `test:modules` 失败，`install` 和 `check:modules` 已通过，保留站点和数据库，先查测试错误。摘要仅显示阶段、错误代码、可识别的相对路径与行号。完整输出可在本机复现。
 
 ```powershell
 Push-Location ..\..\frontend-typescript
@@ -242,17 +258,17 @@ try {
 
 ## 6. 更换生产 Logo 或系统名称
 
-使用现有前端环境文件。源码开发读 `.env`，Docker 开发读 `.env.docker.dev`，外置生产部署从本机前端 `.env.production` 读取品牌和角色页面权限。无需改后端 env、站点 base.env 或数据库。两套前端分别配置，Python + TS 用 `frontend-typescript`，C# + JS 用 `frontend-javascript`。
+使用现有前端环境文件。源码开发读 `.env`，Docker 开发读 `.env.dev`，外置生产部署从本机前端 `.env.prod` 读取品牌和角色页面权限。无需改后端 env、站点 base.env 或数据库。两套前端分别配置，Python + TS 用 `frontend-typescript`，C# + JS 用 `frontend-javascript`。
 
 在第 0 节的 windows 目录执行。示例假设新的透明 PNG 已放在下载目录，文件名为 logo.png。保留原始 demo SVG，已有生产配置只编辑对应行。
 
 ```powershell
 $front = '..\..\frontend-typescript'
 Copy-Item "$env:USERPROFILE\Downloads\logo.png" "$front\src\assets\brand\logo.png"
-if (!(Test-Path "$front\.env.production")) {
-    Copy-Item "$front\.env.production.example" "$front\.env.production"
+if (!(Test-Path "$front\.env.prod")) {
+    Copy-Item "$front\.env.prod.example" "$front\.env.prod"
 }
-notepad "$front\.env.production"
+notepad "$front\.env.prod"
 ```
 
 保存以下有效行，不要保留前面的注释符号。改品牌名称时可同时填写示例中的中英文名称、副标题和光晕项。
@@ -262,7 +278,7 @@ VITE_BRAND_LOGO_FILE=logo.png
 VITE_BRAND_LOGO_ALIGN=center
 ```
 
-Logo 只填文件名，支持 PNG、JPEG、WebP 或可信 SVG。生产构建只复制选中的本机图片，图片和文字会公开到浏览器，禁止填写密钥。自定义图片及生产 env 由 Git 忽略。首次部署直接执行第 4 或 5 节。恢复默认时删除或注释覆盖项并重新构建。
+Logo 只填文件名，支持 PNG、JPEG、WebP 或可信 SVG。生产构建只复制选中的本机图片，图片和文字会公开到浏览器，禁止填写密钥。自定义图片及生产 env 由 Git 忽略。首次部署直接执行第 4 或 5 节。已接管的键在省略时沿用上次生效值。要恢复默认，请显式填入所需的示例默认值，核对图片后重建 Web。
 
 已有站点先更新到包含 update-web 的脚本，保持工作区干净。确认已停上游并排空写入，检查 status，若有应用运行先执行 stop（会停止当前运行组合）。只执行下列对应组合，每条成功后继续。
 
@@ -276,17 +292,25 @@ if ($LASTEXITCODE -ne 0) { throw 'Web update failed' }
 
 C# + JS 将上面的 python-ts 换成 csharp-js。update-web 使用当前 Git 提交和本机品牌配置重建前端，保留后端镜像，切换时会重建两端容器。构建失败时旧页面文件仍在。无需重复 deploy、check、init-db。启动后用 Ctrl+F5 刷新登录页，登录后检查展开的侧栏。浏览器标签页图标单独使用 favicon.svg。
 
+<a id="win11-ops"></a>
 ## 7. 日常使用
 
-以已部署的 Python + TS 为例，先停止上游写入，再按需逐条执行。
+使用原运维账号，在 `platform-world/deployment/windows/` 打开 PowerShell 7。已有站点先查 `status`，按用途选择命令。C# + JS 换用 `csharp-js`。`stop` 和 `status` 不带组合名。
 
-```powershell
-.\external.ps1 status
-.\external.ps1 stop
-.\external.ps1 start python-ts
-```
+| 要做什么 | 命令 |
+|---|---|
+| 查看运行状态、发布地址、当前和上一版 | `.\external.ps1 status` |
+| 停当前应用组合，外置 MySQL 继续运行 | `.\external.ps1 stop` |
+| 启动已创建的组合，沿用已部署版本 | `.\external.ps1 start python-ts` |
+| 仅更新前端、Logo、标题或角色页面范围 | `.\external.ps1 update-web python-ts` |
+| 仅更新后端代码或 API 动作权限 | `.\external.ps1 update-backend python-ts` |
+| 仅更新发布地址或端口，复用页面与镜像 | `.\external.ps1 update-ports python-ts` |
+| 两端一起更新，或内容与端口一起改 | `.\external.ps1 update python-ts` |
+| 恢复紧邻的上一版应用和端口，数据库保持原状 | `.\external.ps1 rollback python-ts` |
 
-每套只需 deploy 一次。停止前先停上游并核清未决写入。运行 `.\external.ps1 stop` 后再 `.\external.ps1 start python-ts` 或 `.\external.ps1 start csharp-js`，不重跑 init-db。可用获准测试单核对写入和读回。不同主机共库也不要双写或跨端补写。默认仅绑定本机，局域网配置见第 8 节，备份恢复归 MySQL 管理员。Linux 见[生产手册](../docs/linux-prod.zh-CN.md)。
+- **正常重启**。先停上游并核清未决写入，再依次 `stop`、`start python-ts`、`status`。切换组合后重新登录。每笔业务只提交一次，结果未知时先对账，禁止跨端补写。
+- **变更生效**。先核对已批准的代码和[本站配置](../docs/configuration.zh-CN.md#env-paths)。仅拉取代码或重启仍使用已部署版本。按第 8 节准备切换，只选一条更新命令。回滚前确认 `previous` 可用并复查旧授权。外置库备份与恢复由 DBA 负责。
+- **更新后**。核实状态和实际绑定，按第 8 节检查可用接口。浏览器用 Ctrl+F5 复核登录页和品牌，再用对应角色核[页面与 API 权限](../docs/permissions.zh-CN.md)。写入验证仅用单独获准的测试单。Linux 见[生产手册](../docs/linux-prod.zh-CN.md)。
 
 ## 8. 局域网访问、独立 API、更新与回滚
 
@@ -294,8 +318,8 @@ C# + JS 将上面的 python-ts 换成 csharp-js。update-web 使用当前 Git �
 
 | 组合 | 本机配置 | Web | 独立 API |
 |---|---|---|---|
-| python-ts | `../python-typescript/.env.prod` | 18081 | 18108 |
-| csharp-js | `../csharp-javascript/.env.prod` | 18082 | 18109 |
+| python-ts | `../../frontend-typescript/.env.prod` + `../../backend-python/.env.prod` | 18081 | 18108 |
+| csharp-js | `../../frontend-javascript/.env.prod` + `../../backend-csharp/.env.prod` | 18082 | 18109 |
 
 1. 在原部署目录拉取已批准的代码，查看服务器网卡 IPv4。以下以 Python + TS 为例。C# + JS 用表中对应的目录、组合名和端口。
 
@@ -304,46 +328,42 @@ Set-Location D:\ics-system\aiis-ics-arch\platform-world\deployment\windows
 git pull --ff-only origin main
 .\external.ps1 status
 ipconfig
-$envFile = '..\python-typescript\.env.prod'
+$envFile = '..\..\frontend-typescript\.env.prod'
 if (!(Test-Path $envFile)) { Copy-Item "$envFile.example" $envFile }
 notepad $envFile
+notepad ..\..\backend-python\.env.prod
 ```
 
-2. 仅改这四项。用服务器实际网卡地址替换示例 IP。默认 127.0.0.1 仅本机可用。绑定具体网卡后用该 IP 访问。若需同时支持本机回环和局域网，可将相应 IP 设为 0.0.0.0，这会监听所有 IPv4 接口。客户端始终填写真实地址。两个端口须不同且可用。
+2. 按需修改下列发布项。仅通过 Web 代理访问且原站没有独立 API 映射时，仍可省略两项 `BACKEND_*`。用服务器实际网卡地址替换示例 IP。默认 127.0.0.1 仅本机可用。绑定具体网卡后用该 IP 访问。若需同时支持本机回环和局域网，可将相应 IP 设为 0.0.0.0，这会监听所有 IPv4 接口。客户端始终填写真实地址。两个端口须不同且可用。
 
 ```dotenv
+# frontend/.env.prod
 FRONTEND_BIND_IP=192.168.1.100
 FRONTEND_HOST_PORT=18081
+# backend/.env.prod
 BACKEND_BIND_IP=192.168.1.100
 BACKEND_HOST_PORT=18108
 ```
 
 脚本不改防火墙。仅允许可信来源访问这两个 TCP 端口，Web 仍代理 `/api/v1/`。不要公开 MySQL 或将明文 HTTP 暴露到公网。跨不可信网络使用 TLS。参见 [Docker 端口发布](https://docs.docker.com/engine/network/port-publishing/)。
 
-若需新增规则，在管理员 PowerShell 按实际网卡、网络配置文件及批准的来源 IP 修改下例。检查已有宽泛规则。见 [Windows 防火墙](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule)。
+若需新增规则，在管理员 PowerShell 按实际网卡、网络配置文件及批准的来源 IP 修改下例。示例同时发布 Web 和独立 API。只开放 Web 时仅保留 `-LocalPort 18081`。检查已有宽泛规则。见 [Windows 防火墙](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule)。
 
 ```powershell
 New-NetFirewallRule -DisplayName 'PW Python TS LAN' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress 192.168.1.100 -LocalPort 18081,18108 -RemoteAddress 192.168.1.20,192.168.1.21 -Profile Private,Domain
 ```
 
-3. 已部署站点先暂停上游并排空写入。同一组合运行中无需手动 stop。另一组合运行时先停它。按需只选一条命令。首次安装仍用前文 deploy 和 start。
+3. 已部署站点先暂停上游并排空写入。同一组合运行中无需手动 stop。另一组合运行时先停它。按[日常命令表](#win11-ops)只选一条更新命令。首次安装用前文的 deploy 和 start。
 
-| 需要更新的内容 | 命令 |
-|---|---|
-| 仅应用端口配置，复用页面与镜像 | `.\external.ps1 update-ports python-ts` |
-| 前端代码或 Logo | `.\external.ps1 update-web python-ts` |
-| 后端代码 | `.\external.ps1 update-backend python-ts` |
-| 前后端一起 | `.\external.ps1 update python-ts` |
-| 恢复上一版前后端和端口 | `.\external.ps1 rollback python-ts` |
-
-更新读取当前提交和对应的 .env.prod。品牌和页面授权用前端 .env.production，Python 的 API 授权也在 `../python-typescript/.env.prod`。只改授权时保留已有端口行，省略的绑定沿用站点值。C# 仍读 `backend-csharp/.env.docker.prod`。涉及后端构建时若迁移文件变化，先单独评估数据库兼容性。所有更新都先准备新容器，再短暂停服切换并检查健康状态。原先停机的组合也会短暂启动检查，完成后保持停机，需要时执行 `.\external.ps1 start python-ts`。
+单端更新保持绑定不变。仅 update 和 update-ports 应用端口变化。涉及后端构建时若迁移文件变化，先单独评估数据库兼容性。所有更新都先准备新容器，再短暂停服切换并检查健康状态。原先停机的组合也会短暂启动检查，完成后保持停机，需要时执行 `.\external.ps1 start python-ts`。
 
 构建失败保留旧版，切换失败尝试自动恢复。用 `.\external.ps1 status` 查看 api/web、地址、版本及 previous。若提示 Interrupted switch，按提示执行 rollback。若意外断电留下 external.lock，先确认没有部署进程再移走站点目录中的残留锁。每套可回滚到紧邻的上一版，首次更新前没有回滚点。回滚不改 Git、本机 env 或数据库，下次更新前核对配置。历史容器、镜像和版本目录不自动删除，保留当前和上一版依赖，勿执行全局 prune。
 
-4. 从获准的另一台电脑打开 `http://192.168.1.100:18081/login`，检查以下两个地址均返回 HTTP 200。
+4. 从获准的另一台电脑用实际 Web 地址打开 `http://192.168.1.100:18081/login`，检查同源代理返回 HTTP 200。只有确实发布了独立 API 并允许该来源时才执行第二条，预期也为 200。超时见[局域网排障](../docs/troubleshooting.zh-CN.md#win11-external)。
 
 ```powershell
 curl.exe -i http://192.168.1.100:18081/api/v1/health
+# 仅限已发布的独立 API
 curl.exe -i http://192.168.1.100:18108/health
 ```
 

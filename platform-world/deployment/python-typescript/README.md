@@ -37,7 +37,7 @@ Run the Bash examples from `platform-world/deployment/` in the checkout. Confirm
 
 ## Docker development
 
-> **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/deployment/.env.dev` before startup or upgrade.
+> **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/backend-python/.env.dev` before startup or upgrade.
 
 [Docker Dev](../docs/dev.md) shares one internal MySQL with C# + JS. From `platform-world/deployment` run `node dev.mjs create python-ts` once on a new site, `node dev.mjs up python-ts` on an initialized site or `node dev.mjs switch python-ts` to switch. Check `node dev.mjs status` and sign in at `http://127.0.0.1:5191/login`.
 

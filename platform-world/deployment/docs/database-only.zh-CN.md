@@ -33,7 +33,7 @@ Python + JS 从部署目录开始。仅使用获批库，失败即停。
 
 1. 缺少文件时，将 `../backend-python/.env.example` 复制为 `../backend-python/.env`，将 `../frontend-javascript/.env.example` 复制为 `../frontend-javascript/.env`；保留已有文件。在 `../backend-python/.env` 配置库名、非 root MySQL 用户及密码和 JWT secret。仅本地库使用 `MYSQL_HOST=127.0.0.1`、`MYSQL_PORT=3307`（或实际发布端口）。
 2. 外置库跳过此步。已登记的库用 `node database-only.mjs status` 核对。健康时直接复用，已停止时核对登记后用 `node database-only.mjs up`。旧非托管命名卷按[已有 MySQL 的停启](#已有-mysql-的停启)核对并启动。身份或挂载不符立即停止。
-3. 在 `../backend-python` 执行 `uv sync --frozen`。仅恢复日常运行无需迁移。完整空库初始化只通过[受控维护入口](storage.zh-CN.md#兼容性与失败处理)，先核对授权、UUID、schema 和版本。直接调用 Alembic 不经过该检查。已有库另批升级时，若包含 da6c32f8a701，DBA 必须在任何 DDL 前核对 MySQL 8.x 且至少 8.0.29，否则停止。
+3. 在 `../backend-python` 执行 `uv sync --frozen`。日常启停无需迁移。`database-only.mjs` 管理 MySQL 实例。获批后从源码初始化空库或升级已有库时，先查看[维护命令](../README.zh-CN.md#mysql-maintenance)，按[源码维护手册](../../docs/python-typescript-operations.zh-CN.md#源码维护-mysql)核对目标、授权和支持的版本。直接调用 Alembic 会绕过这些检查。若升级含 da6c32f8a701，DBA 须在执行任何 DDL 前确认 MySQL 8.x 至少为 8.0.29，详见[兼容性与失败处理](storage.zh-CN.md#兼容性与失败处理)。
 
 4. 需要创建应用登录账号时，按下表前缀在 `../backend-python/.env` 配置。对需要的账号临时设置 `<PREFIX>_BOOTSTRAP_ENABLED=True`，指定 `<PREFIX>_BOOTSTRAP_USERNAME`、非空强密码 `<PREFIX>_BOOTSTRAP_PASSWORD` 和 `<PREFIX>_BOOTSTRAP_NAME`。首次创建保持 `<PREFIX>_BOOTSTRAP_RESET_PASSWORD=False`，不需要的账号保持关闭。
 

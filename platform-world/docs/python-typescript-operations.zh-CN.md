@@ -122,7 +122,11 @@ docker compose @c images
 
 ## 源码维护 MySQL
 
-此入口仅做了离线模拟。远程 TLS、权限、文件持久性、DDL 和各主机行为需另批实测。API 启动不迁移，Python 和 C# 共库时也只用同版 Python Alembic 改结构。
+API 启动不会迁移数据库。Python 和 C# 共库时，结构变更统一使用配套版本的 Python Alembic 迁移链。
+
+**Mac 隔离空库实测**。使用 Mac 源码和 uv 连接回环端口上的临时 MySQL 8.4.6。首次 `./db.sh status` 返回 `empty`，一次 `./db.sh init` 完成 40/40 步迁移，约 79 秒到达 `e4122104c101`。复核了 77 张表和 3 个触发器，确认迁移账号已锁定、临时授权已撤回。使用受限只读账号再次查询，返回 `at_target`。
+
+这些数字仅描述当次版本和环境。测试使用临时内存存储，未验证重启后的数据持久性、远程 TLS、已有库升级或 Windows 原生完整初始化。其他环境按下列条件单独核实。
 
 1. **先选库。** 请 DBA 从独立登记确认实例、库名、端口映射和来源。已有外置库直接复用，新库先由 DBA 建空 schema。宿主开发机可按[开发指南](python-typescript-development.zh-CN.md)另批准备 database-only，宿主端例如 `127.0.0.1:3307` 对应内部 3306。回环指执行机。Docker Dev 继续用原 dev.sh、dev.ps1 或 dev.mjs，内部服务 `mysql:3306` 只能从原私网访问。新站点用原部署器及配套维护镜像，旧站点按原 up。升级需另批同网、同版一次性进程。Prod 沿用[原部署器](../deployment/docs/prod.zh-CN.md)和认证策略，Mac 已批准的容器到宿主机示例为 `host.docker.internal:3307`。不自动改写地址、开放端口或切库。拉取前检查 Dev 热挂载及 reload 风险，勿直接覆盖运行目录。
 2. **准备运维机。** Mac、Linux 或受支持 Windows 上预装匹配的 uv、同版源码、.python-version 对应 Python（当前 3.13）和平台包，按 pyproject.toml、uv.lock 用 `uv sync --locked` 单独备好 .venv。运行期缺项即停，不下载、不切系统 Python。Windows 10/11、Server 可按条件查询、首装账号和单步升级，原生完整 init 暂缓。请使用获准网络内有私有目录、硬链接及目录同步能力的 Mac/Linux 运维机。只有本机可达且没有可用入口时停止。无需 Node、Docker、WSL 或 API 密钥。

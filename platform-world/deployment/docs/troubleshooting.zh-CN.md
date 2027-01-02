@@ -20,10 +20,41 @@
 
 更多见[运行期运维](../../docs/python-typescript-operations.zh-CN.md)。写入结果未知先停写对账。恢复、迁移或清退须核实目标、授权、备份和回退方案。禁止全局清理和反复重试。
 
+<a id="win11-external"></a>
+## Win11 · 外置 MySQL 的两次部署
+
+两台 Win11 都用过 `6c8e078`，通过 `external.ps1` 部署 Python + TS Prod，连接 Windows 原生 MySQL 8.0.45。现场核对过 40 步迁移、版本 `e4122104c101`、77 张表和 3 个触发器。这些数字仅供识别当时的安装。新版本按对应入口核验，日常运行无需手工对表数。两次记录均早于分端配置调整。
+
+| 现场遇到的情况 | 下一步 |
+|---|---|
+| 国内站 · 拉取 Python 基础镜像元数据超时 | 先看出错域名。Docker Hub 镜像加速只处理该仓库，GHCR 上的 uv、Python 包和宿主机 pnpm 各自核对。可直连官方源时在当前 PowerShell 按[软件源说明](sources.zh-CN.md)设置 `$env:PW_SOURCE = 'official'`，无需改全局 pnpm 配置。 |
+| 国内站 · 库已就绪，前端 `test:modules` 失败 | 前面的依赖安装已经通过。检查 Windows 路径和失败的测试。保留数据库与站点，按[首装手册第 4 节](../windows/external.zh-CN.md)定位。确认组合还未创建才从 `deploy` 继续。 |
+| 国内站 · 本机可用，热点或局域网客户端超时 | 对照 `status` 的 Web 绑定和实际访问地址，先测 Web 的 `/api/v1/health`。现场调整防火墙配置文件后反馈恢复。逐机用 `Get-NetConnectionProfile` 查活动网卡，核对入站规则适用的配置文件、端口、允许来源和热点隔离。保留防火墙，避免照搬其他主机的网络类别。 |
+| 海外站 · 接替旧 Python + JS | 先盘点旧应用、占用端口、数据库依赖和回退材料。原有业务库、账号及数据保留。确认新目标为空再初始化，旧业务数据不会随新站安装搬入。 |
+| 海外站 · 换窗口后命令或 `$mysqlBin` 失效 | 在 PowerShell 7.4+ 用 `$PSVersionTable.PSVersion` 核对当前窗口。装好工具后重开终端，用 `Get-Command mysql.exe` 检查 PATH，或在该窗口重新指定实际完整路径。换窗口后核对工作目录和临时变量。 |
+| 海外站 · 应用连接已通过，迁移账号尚未就绪 | `check` 验证应用账号。按[第 3 节双窗口顺序](../windows/external.zh-CN.md)核实临时授权、锁定状态与收权时机。先查有无 DDL 或遗留证据。仅创建管理员失败才考虑 `bootstrap`。 |
+
+**两站共用的判断方法**
+
+- `host.docker.internal` 是容器访问宿主的目标。`client` 显示 `localhost` 时，结合实际 TCP 来源与 `CURRENT_USER()` 核实 MySQL 匹配的账号，按手册第 1 节限定来源。不要猜地址或放宽到 `%`。
+- 已创建的组合在启动前可能显示 `false false`。按[日常命令](../windows/external.zh-CN.md#win11-ops)启动后依次查运行状态、HTTP 和登录。两站分别维护[配置](configuration.zh-CN.md#env-paths)。国内站发布过品牌和权限，海外站确认了管理员登录。主管、操作员的[页面与 API 授权](permissions.zh-CN.md)仍须按站分别验证。以上记录未覆盖采集或设备联调。
+
 <a id="fangde"></a>
 ## 方德 V5 Linux Desktop 现场记录
 
-按行排查。只保留脱敏的阶段、域名、包名和错误类型。以下为此前用户回执，尚未验证数据库首建和服务启动。
+现场使用 Linux Docker Desktop（`desktop-linux`）、Python + TS 和 MySQL 命名卷。下列结果来自该机的操作回执。日常更新和重启后检查见[方德操作步骤](../linux-dev.zh-CN.md#配置与更新)。
+
+| 场景 | 实机结果 |
+|---|---|
+| 关机后原容器退出码为 255 | 更新到 `49b8d83` 后执行 `node dev.mjs recover python-ts`，三个容器的 ID 均未改变，全部恢复健康。 |
+| 日常停机、拉取代码再启动 | `./dev.sh stop` 后执行 `git pull --ff-only origin main`，当次提示已经是最新版本。`./dev.sh up python-ts` 复用原容器和数据库，三项均健康。 |
+| 2026-12-29 重启并登录原用户图形桌面 | Docker Desktop 自动启动。恢复登记为 `mode=auto`、`run=true`、`pair=python-ts`、`updating=false`、`autoBlocked=false`、`valid=true`。最近一次结果为 `last.action=login`、`last.stage=complete`、`last.ok=true`。另查实时状态，MySQL、后端和前端均为 `running healthy`。 |
+
+登录恢复要求原用户进入图形桌面。新站默认使用 bind mount，当前登录恢复仅支持上述命名卷组合。三项健康只证明服务状态，业务登录和数据读取需另验。
+
+### 首装和构建排障
+
+只保留脱敏的阶段、域名、包名和错误类型。
 
 | 现象 | 最小检查 | 现场已验证 | 限制与恢复顺序 |
 | --- | --- | --- | --- |

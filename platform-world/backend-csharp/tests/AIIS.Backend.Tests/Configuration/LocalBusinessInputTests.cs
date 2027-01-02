@@ -39,7 +39,8 @@ public sealed class LocalBusinessInputTests
         var directory = Directory.CreateTempSubdirectory();
         try
         {
-            var file = Path.Combine(directory.FullName, ".local-business.json");
+            var backend = directory.CreateSubdirectory("backend-csharp");
+            var file = Path.Combine(backend.FullName, ".local-business.json");
             var data = LocalBusinessInput.Compatibility(Encoding.UTF8.GetBytes(Env));
             data["source"] = "native";
             File.WriteAllText(file, data.ToJsonString());
@@ -49,6 +50,21 @@ public sealed class LocalBusinessInputTests
             Assert.AreEqual("[\"equipment.read\"]", payload["Supervisor"]!.ToJsonString());
             Assert.IsFalse(payload.ContainsKey("profile"));
             Assert.IsFalse(payload.ContainsKey("daily"));
+            File.WriteAllText(file, """{"source":"env"}""");
+            Assert.Throws<UnauthorizedAccessException>(() => LocalBusinessInput.Load(file));
+            var env = Path.Combine(backend.FullName, ".env");
+            File.WriteAllText(env, Env + "\nOBSERVATION_PROFILE_FILE=invalid\nSharedDev__Password=ignored");
+            if (OperatingSystem.IsMacOS()) File.SetUnixFileMode(env, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            Assert.IsTrue(JsonNode.DeepEquals(payload, LocalBusinessInput.Load(file)));
+            File.AppendAllText(env, "\nSCHEDULING_ADOPTED=false");
+            Assert.Throws<ArgumentException>(() => LocalBusinessInput.Load(file));
+            File.WriteAllText(file, """{"source":"compatibility"}""");
+            var python = Path.Combine(directory.CreateSubdirectory("backend-python").FullName, ".env");
+            File.WriteAllText(python, Env);
+            Assert.IsTrue(JsonNode.DeepEquals(payload, LocalBusinessInput.Load(file)));
+            data["source"] = "env";
+            File.WriteAllText(file, data.ToJsonString());
+            Assert.Throws<ArgumentException>(() => LocalBusinessInput.Load(file));
             data["source"] = "compatibility";
             File.WriteAllText(file, data.ToJsonString());
             Assert.Throws<ArgumentException>(() => LocalBusinessInput.Load(file));

@@ -2,6 +2,8 @@
 
 [Source MySQL maintenance](../docs/python-typescript-operations.md#source-mysql-maintenance). From the backend directory run `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`. Select init, upgrade or bootstrap-users only as approved. Offline simulations only. Native Windows full initialization is deferred.
 
+Use this directory’s [Docker Dev](.env.dev.example) and [managed Prod](.env.prod.example) examples for optional `.env.dev` and `.env.prod` values. See [configuration](../deployment/docs/configuration.md).
+
 [Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/docs/install.md)
 
 [Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/docs/sources.md)
@@ -109,7 +111,7 @@ main.py is the reload-disabled application entry; run.py is the local developmen
 
 [Mac, Windows 11 and Linux Docker Dev with shared internal MySQL](../deployment/linux-dev.md) · `mysql:3306`. Source and production may share a separately managed database.
 
-Python + TS needs only the source `.env` in this directory. Docker Dev accepts ports and API grants in `deployment/.env.dev`. Manual Compose Prod uses the private `app.env` selected by `PW_ENV_FILE` for grants. Managed Windows/Linux installations with external MySQL take grants from `deployment/python-typescript/.env.prod` and generate versioned settings. See [configuration sources](../docs/backend-configuration-guide.md) and [grant migration](../deployment/docs/permissions.md).
+Python + TS uses the source `.env` in this directory. Docker Dev accepts ports and API grants in `.env.dev`. Manual Compose Prod uses the private `app.env` selected by `PW_ENV_FILE` for grants. Managed Windows/Linux installations with external MySQL take grants from `.env.prod` and generate versioned settings. See [configuration sources](../docs/backend-configuration-guide.md) and [grant migration](../deployment/docs/permissions.md).
 
 ## Role API permissions
 

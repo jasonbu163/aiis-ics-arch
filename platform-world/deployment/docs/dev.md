@@ -1,8 +1,8 @@
 # Docker Dev on Mac, Windows 11 and Linux
 
-> **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/deployment/.env.dev` before startup or upgrade.
+> **Use Docker Dev only on a trusted LAN.** New sites publish Vite source and the API on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/backend-python/.env.dev` or `platform-world/backend-csharp/.env.dev` for the selected pair before startup or upgrade.
 
-To publish on one interface, enter its host IPv4 address. Keep existing explicit settings. The file takes precedence over shell variables. A missing file, missing key or empty value uses the new default, so publishing again with `up`, `switch` or `rebuild` after an upgrade may broaden access. When updating only role permissions on the same Python pair, omitted addresses and ports retain their verified bindings. Apply changes with `up` for the current pair.
+To publish on one interface, enter its host IPv4 address. File settings take precedence over shell variables. Existing sites retain omitted bindings according to [component and legacy precedence](configuration.md#env-paths). Explicitly empty bindings in component files are rejected. Review addresses and ports before publishing again. New-site defaults apply when no prior value is available. Apply changes with `up` for the current pair.
 
 The loopback URLs below work for loopback and all-interface bindings. For one interface, use its address locally too. Other machines need a reachable host IPv4 and the published port, subject to routing and firewall rules. Never browse to `0.0.0.0`.
 
@@ -16,7 +16,7 @@ New sites default to `aiis-ics-arch-dev`. For example, `node dev.mjs create pyth
 
 Choose `python-ts` or `csharp-js`. Both take turns using one internal MySQL 8.4.6 per checkout. No env file or SQL credentials are required in advance. First creation generates the database name and root password in `db.env`, puts the matching name, application credentials and JWT key in `app.env`, then initializes the database, applies Python Alembic migrations and creates the `pwapp` MySQL account and the application administrator. MySQL has no published host port.
 
-For custom credentials, set `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` in `platform-world/deployment/.env.dev` before `create` using the [initial login rules](configuration.md#initial-administrator). The default username is `admin`. A missing or empty password generates a random password in `runtime/platform-world/dev/initial-admin.txt` under the repository root, including with a custom username. Explicit passwords produce no extra file. Creation continues automatically into startup. Manually clear the password in `.env.dev` on the success prompt. The launcher leaves the file unchanged. Preserve the site on failure and never repeat initialization.
+For custom credentials, set `ADMIN_BOOTSTRAP_USERNAME` and `ADMIN_BOOTSTRAP_PASSWORD` in `platform-world/backend-python/.env.dev` or `platform-world/backend-csharp/.env.dev` for the selected pair before `create` using the [initial login rules](configuration.md#initial-administrator). The default username is `admin`. A missing or empty password generates a random password in `runtime/platform-world/dev/initial-admin.txt` under the repository root, including with a custom username. Explicit passwords produce no extra file. Creation continues automatically into startup. Manually clear the password in `.env.dev` on the success prompt. The launcher leaves the file unchanged. Preserve the site on failure and never repeat initialization.
 
 ## First start
 
@@ -49,13 +49,15 @@ Wait for mysql, backend and frontend to become healthy. Sign in with the initial
 
 ## Settings and updates
 
-- No `.env.dev` is required by default. In `platform-world/deployment/`, add only the settings you need to that file using the [example](../.env.dev.example). Preserve existing bindings and never copy over a local file.
-- Each frontend uses its own `.env.docker.dev` for branding and page grants. The launcher copies the example if missing. Compose sets /api/v1 and the internal proxy for the active backend.
-- Python + TS also takes `SUPERVISOR_API_PERMISSIONS_JSON` and `OPERATOR_API_PERMISSIONS_JSON` from `.env.dev`. Each role starts empty. On update omit a key to keep its grants or use `[]` to revoke them. [Migrate active overrides](permissions.md) before upgrading.
-- Generated files stay under `runtime/platform-world/dev/`. The launcher uses the [application template](../python-typescript/app.env.example) and keeps MySQL root credentials in `db.env`. Leave generated files untouched. Review [Python isolation](configuration.md#before-upgrading-python) before startup. C# uses `../backend-csharp/.env.docker.dev` or its [example](../../backend-csharp/.env.docker.dev.example) for role actions, `SCHEDULING_ADOPTED` and `ACQUISITION_ADOPTED`.
+- Optionally create `.env.dev` in each selected frontend and backend source directory. Follow [configuration and upgrade rules](configuration.md#env-paths) without replacing existing files.
+- The frontend owns its Web port, brand and pages. Compose fixes /api/v1 and the internal proxy. No source files are generated. Login recovery and recover only start registered containers and ignore pending edits.
+- The selected backend also takes `SUPERVISOR_API_PERMISSIONS_JSON` and `OPERATOR_API_PERMISSIONS_JSON` from `.env.dev`. Each role starts empty. On update omit a key to keep its grants or use `[]` to revoke them. Only sites that used historical Python grant overrides need to [review the legacy grants](permissions.md).
+- Generated files stay under `runtime/platform-world/dev/`. The launcher uses the [application template](../python-typescript/app.env.example) and keeps MySQL root credentials in `db.env`. Leave generated files untouched. Review [Python isolation](configuration.md#before-upgrading-python) before startup. C# uses `../backend-csharp/.env.dev` (see [example](../../backend-csharp/.env.dev.example)) for role actions, `SCHEDULING_ADOPTED` and `ACQUISITION_ADOPTED`.
 - Repeat up after settings changes. Both frontends and Python reload source. Rebuild after C# source, dependency or Dockerfile changes. Builds default to Chinese mirrors. Set PW_SOURCE=official in the current shell before rebuilding to use upstream sources. See [shell examples](sources.md).
 
 ## Daily use
+
+For existing Python + TS sites on Fangde Linux, see the [stop, pull and startup commands](../linux-dev.md#settings-and-updates) and [login recovery results after reboot](troubleshooting.md#fangde).
 
 Use `node dev.mjs status` for service state and `node dev.mjs logs` for logs. Both check the local site, project and mounts without starting helper containers or querying MySQL. `stop` still verifies registered data identity and stops containers by verified ID.
 
@@ -76,7 +78,13 @@ Use the launcher for the Dev overlays. Keep `runtime/platform-world/dev/` and Do
 
 ## Existing environments
 
-Keep the Python maintenance image identified in identity.txt. A read-only container without networking checks app.env and effective Python overrides using Settings. Keep API_V1_PREFIX at /api/v1. Missing containers, images or private state block up, switch and rebuild. Follow [storage and recovery](storage.md) to check the original registration and backups. Never use create, raw Compose up or fresh keys as recovery.
+Follow [storage and recovery](storage.md) to verify the original registration, database ownership and backups. Keep the Python maintenance image identified in `identity.txt`. A read-only container without networking checks `app.env` and effective Python settings using Settings. Keep `API_V1_PREFIX` at `/api/v1`.
+
+| Missing item or mismatch | What to do |
+|---|---|
+| Only a frontend or backend container is missing | Once the original database, storage, credentials and settings pass verification, use `up` for the current pair to recreate application containers. Login recovery and `recover` can only start existing containers. |
+| An application image tag for the current pair is missing | When `up` detects a missing tag it attempts a build, which may need network access to package sources. Use `rebuild` for dependency or Dockerfile changes. |
+| Missing original MySQL container, data mount, maintenance image or required private files, or a database identity mismatch | Stop and verify the original resources before restoring them. Never use `create`, direct Compose startup or regenerated keys as recovery. |
 
 Keep retired Python + JS sites on the original release and preserve their data and credentials. New Dev starts empty. Never reuse the old volumes. For legacy sites with conflicting ports, choose different ports or use the original launcher to stop the affected applications after approval.
 

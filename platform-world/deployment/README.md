@@ -1,7 +1,5 @@
 # Initialization and Local Verification
 
-[Source MySQL maintenance](../docs/python-typescript-operations.md#source-mysql-maintenance). From the backend directory run `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`. Select init, upgrade or bootstrap-users only as approved. Offline simulations only. Native Windows full initialization is deferred.
-
 **Platform World deployment guides**
 
 Chinese version: [中文](README.zh-CN.md)
@@ -11,18 +9,31 @@ Chinese version: [中文](README.zh-CN.md)
 | Prepare a machine | [Install tools](docs/install.md) | [Check sources and proxies](docs/sources.md) |
 | Docker Dev on Mac, Win11 or Linux | [Create an isolated site](docs/dev.md#first-start) | [Start, switch or stop](docs/dev.md#daily-use) · [Linux Desktop login recovery](linux-dev.md#linux-desktop-login-recovery) |
 | Host source | [Choose external or local MySQL](docs/database-only.md) | [Check storage](docs/storage.md) and reuse the configured database |
+| Source MySQL maintenance | [Prerequisites and Mac empty-schema results](../docs/python-typescript-operations.md#source-mysql-maintenance) | [Status and maintenance commands](#mysql-maintenance) |
 | Production | [Choose host, database and package](docs/prod.md) | [Return to the original installer](docs/prod.md) |
-| Check a change | [Configuration](docs/configuration.md) · [Permissions](docs/permissions.md) | [Troubleshooting](docs/troubleshooting.md) |
+| Win11 with external MySQL | [Initialize or attach](windows/external.md) | [Daily commands](windows/external.md#win11-ops) · [Field notes from two Win11 sites](docs/troubleshooting.md#win11-external) |
+| Check a change | [Current and legacy paths](docs/configuration.md#env-paths) · [Permissions](docs/permissions.md) | [Troubleshooting](docs/troubleshooting.md) |
 
-If ownership, mount, UUID, version or port differs, stop. Preserve the original site. Never reinitialize to repair it. Dev shares its unpublished MySQL between pairs in turn. Source and production select databases independently. Sign in again after switching. The naming, binding and bootstrap rules were checked offline. Verify actual exposure and readiness per host.
+If ownership, mount, UUID, version or port differs, stop. Preserve the original site. Never reinitialize to repair it. Dev shares its unpublished MySQL between pairs in turn. Source and production select databases independently. Sign in again after switching. Verify the actual project name, exposure and readiness on each host.
 
-> **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/deployment/.env.dev` before startup or upgrade.
+> **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/backend-python/.env.dev` or `platform-world/backend-csharp/.env.dev` for the selected pair before startup or upgrade.
 
 Docker Dev accepts Mac, Windows 11 and Linux Desktop or native Linux Engine. [Prepare images separately](docs/sources.md) before setup. Linux Desktop support applies only to Dev.
 
+<a id="mysql-maintenance"></a>
+## Source MySQL maintenance
+
+Prepare the backend uv environment and `MYSQL_*` connection settings using the [operations guide](../docs/python-typescript-operations.md#source-mysql-maintenance). In `platform-world/deployment/`, choose one command. All three invoke the same Python tool. The `status` action connects to the target for a read-only check.
+
+| Mac / Linux | Windows PowerShell | Hosts with Node.js |
+|---|---|---|
+| [`./db.sh status`](db.sh) | [`.\db.ps1 status`](db.ps1) | [`node db.mjs status`](db.mjs) |
+
+One isolated empty schema was initialized on Mac. Replace `status` only with an approved action. Use `init` for an empty schema, `upgrade` for a supported upgrade or `bootstrap-users` for the first administrator. Full native Windows initialization remains deferred. Keep using the respective installers for first-time Docker Dev and managed Prod setup.
+
 ## Deployment combinations
 
-The operations entry has separate evidence. Python + TS and Python + JS were rehearsed separately on Mac. Both C# combinations await PowerShell, the application and Python maintenance images and matching manifests for runtime checks. Native Windows and site validation remain open. Standalone delivery uses external MySQL with approved Python Alembic migrations only.
+The operations entry has separate evidence. Python + TS and Python + JS were rehearsed separately on Mac. Both C# combinations await PowerShell, the application and Python maintenance images and matching manifests for runtime checks. Windows field verification of the unified operations entry remains open. The Win11 guide covers two Python + TS deployments through the separate external MySQL entry. Standalone delivery uses external MySQL with approved Python Alembic migrations only.
 
 | Combination | Support status | Compose entry |
 | --- | --- | --- |

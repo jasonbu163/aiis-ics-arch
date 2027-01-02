@@ -2,6 +2,8 @@
 
 [新机器无代理安装指南 · Mac、Win11、Linux](../deployment/docs/install.zh-CN.md)
 
+使用本目录的 [Docker Dev](.env.dev.example) 和[托管 Prod](.env.prod.example) 示例，按需填写 `.env.dev` 和 `.env.prod`。参见[配置归属](../deployment/docs/configuration.zh-CN.md)。 自定义 Vite `--mode dev/prod` 会读同名文件，禁止放秘密。
+
 [Mac、Win11、Linux 国内源与官方源切换](../deployment/docs/sources.zh-CN.md)
 
 [Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
@@ -39,7 +41,7 @@ pnpm dev --host 127.0.0.1 --strictPort
 | 用途 | 文件与配置 |
 | --- | --- |
 | 宿主机开发 | 复制 [.env.example](.env.example) 为 `.env`。默认 5191 代理到 `127.0.0.1:8000`。 |
-| Docker 开发 | 复制 [.env.docker.dev.example](.env.docker.dev.example) 为 `.env.docker.dev`。Compose 单独加载，容器使用 `backend:8000`。 |
+| Docker 开发 | 本目录可选 `.env.dev`，容器代理到 `backend:8000`。 |
 | 生产静态构建 | 复制 [.env.production.example](.env.production.example) 为 `.env.production`，覆盖 `.env` 中的 API 前缀、演示和 Mock 设置。复核继承的角色、品牌和排班配置。 |
 
 进程环境变量优先于文件。切换前检查启动命令是否覆盖 Vite 变量。两份开发配置独立维护，修改 JS 配置不会自动同步。独立 Dockerfile 源码构建只接收显式的公开构建参数，不复制本地环境文件。

@@ -2,6 +2,8 @@
 
 [新机器无代理安装指南 · Mac、Win11、Linux](../deployment/docs/install.zh-CN.md)
 
+使用本目录的 [Docker Dev](.env.dev.example) 和[托管 Prod](.env.prod.example) 示例，按需填写 `.env.dev` 和 `.env.prod`。参见[配置归属](../deployment/docs/configuration.zh-CN.md)。 自定义 Vite `--mode dev/prod` 会读同名文件，禁止放秘密。
+
 [Mac、Win11、Linux 国内源与官方源切换](../deployment/docs/sources.zh-CN.md)
 
 [Windows 单机运维入口 · Python + TS / JS](../deployment/windows/README.zh-CN.md) 适用于新建独占实例。原手动部署流程独立保留，Windows 实机验证待完成。
@@ -92,8 +94,9 @@ pnpm build
 
 从实绩详情补建计划同时要求 `plan.list` 和 `plan.write`。排班记录变更同时要求 `scheduling.write` 和记录接口返回的 `canWrite`，配置管理使用 `scheduling.config`。保留原有行、角色和字段限制。字典请求使用 `/system/dictionaries` 和 `/system/dictionary-items`，质量详情使用 `/quality/results/by-taskno/{taskNo}`，均相对于配置的 API 根路径。
 
-宿主机 `pnpm dev` 与 `pnpm build` 共用 Git 忽略的 `.env`，[Windows 生产部署](../deployment/docs/windows.zh-CN.md)另复制 [.env.production.example](.env.production.example) 为 `.env.production`，覆盖 API 前缀、模拟和演示开关。
-[C# + JS Docker Dev](../deployment/linux-dev.zh-CN.md) 继续使用本目录的 `.env.docker.dev`，缺失时启动器从[示例](.env.docker.dev.example)复制。Python + JS 联调使用[宿主机源码](../deployment/README.zh-CN.md#宿主机源码开发与-database-only)。
+宿主机 `pnpm dev` 和 `pnpm build` 共用本目录的 `.env`。独立 Vite 生产构建按需参考 [.env.production.example](.env.production.example) 设置 `.env.production`。Python + JS 联调见[宿主机源码开发](../deployment/README.zh-CN.md#宿主机源码开发与-database-only)。
+
+C# + JS Docker Dev 在本目录用 `.env.dev`，托管外置 MySQL 的 Prod 用 `.env.prod`。旧站分别兼容 `.env.docker.dev`、`.env.production`，按键沿用规则见[新旧路径对照](../deployment/docs/configuration.zh-CN.md#env-paths)。部署脚本负责装配这些值。
 
 Vite 在启动时读取 `.env`、
 `.env.local`、`.env.[mode]`、`.env.[mode].local`（后者覆盖前者），现有进程变量优先。
@@ -126,16 +129,13 @@ pnpm check:access --mode production
 
 ## 环境变量用途
 
-两份已跟踪 example 提供公开默认值；实际 `.env` / `.env.docker.dev` 继续被 Git 忽略，不要把整份
-真实 env 复制到文档或提交。下表说明当前读取方，不涉及后端凭据或 API 授权。Vite 在启动时读取
-配置，被前端消费的值会写入浏览器构建产物。修改后重启 dev；消费的构建值变更后重新构建正式
-`dist`。修改 env 或单独重启 Nginx 都不会改写已有 bundle。
+示例文件仅提供公开设置。真实文件留在本机并由 Git 忽略。前端消费的值可能进入浏览器构建产物，数据库凭据和 API 授权留在后端。下表中 Vite 的可调项以宿主机为准，托管 Prod 只接收既定的品牌、页面与发布设置。
 
 | 配置项 | 用途与适用范围 |
 | --- | --- |
-| `VITE_API_BASE_URL` | 浏览器 HTTP API 基础地址，由 `src/config/api.js` 读取。默认 `/api/v1` 为同源请求：开发时由 Vite 代理，部署时由现有 Nginx 配置代理。绝对 URL 必须是浏览器能访问的地址，不能只在容器网络内可达。 |
-| `VITE_PROXY_TARGET` | `vite.config.js` 中开发 `/api` 代理的目标。宿主机与 Docker dev 的网络环境不同，应填写 Vite 进程可访问的目标；此值不设置正式 Nginx upstream。 |
-| `VITE_APP_PORT` | Vite 开发服务端口；缺失或无法解析时回落到 `5190`。它不设置 Nginx 监听端口。 |
+| `VITE_API_BASE_URL` | `src/config/api.js` 读取的浏览器 API 根路径。Docker Dev 和托管 Prod 固定同源 `/api/v1`，分别由 Vite 和 Nginx 代理。宿主机独立使用绝对地址时须能从浏览器访问。 |
+| `VITE_PROXY_TARGET` | 宿主机开发时供 `vite.config.js` 代理 `/api`。Docker Dev 固定为 `http://backend:18108`。生产代理由 Nginx 配置。 |
+| `VITE_APP_PORT` | 宿主机 Vite 开发端口，缺失或无法解析时回落到 `5190`。Docker Dev 容器内固定为 `5190`，宿主机发布端口用 `DEV_JS_HOST_PORT`。 |
 | `VITE_REQUEST_TIMEOUT` | HTTP 请求超时，单位毫秒；默认 `10000`，由 API 配置读取。 |
 | `VITE_FRONTEND_MOCK_ENABLED` | 精确为 `true` 时使用前端本地诊断 mock；其他值走真实 API facade。mock 结果不验证后端行为，交付时保持 false。 |
 | `VITE_SUPERVISOR_PAGE_ACCESS_JSON` | supervisor 的 JSON 授权数组，元素为已启用、非 admin 专属 leaf 的 `meta.pageId`。`[]` 不授权页面；数组不改变模块 `enabled` 或后端权限。 |
@@ -143,18 +143,13 @@ pnpm check:access --mode production
 | `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Vite 开发服务（含 Docker dev）仅在精确为 `true` 时显示仅填表的演示项。每次 `pnpm build` 都剔除入口和预填数据。`pnpm preview` 和 Nginx 使用该构建结果。 |
 | `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | 可选逐语言系统名，通过全局 `common.systemTitle` 用于登录 hero 大标题、Logo alt 与浏览器标题。独立 trim，缺失/空白时保留各语言原有默认。 |
 | `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` | 可选逐语言登录 hero 描述，通过 `login.subtitle` 显示。独立 trim，缺失/空白时整行和间距隐藏，不回退到另一语言或名称。example 为活动 demo 署名，源码及独立 Dockerfile 默认空。 |
-| `VITE_OPEN_BROWSER`（可选，四文件当前未配置） | 精确为 `true` 时在 Vite dev 启动时打开浏览器；缺失或其他值不自动打开。仅用于开发，由 `vite.config.js` 读取。 |
+| `VITE_OPEN_BROWSER`（可选） | 宿主机开发时，`vite.config.js` 仅在值为 `true` 时自动打开浏览器。 |
 
-开发时新增公开配置字段，应同时维护两份对应 example 和现有本地 `.env` / `.env.docker.dev`
-的活动 key，并保留用户已有值。可选字段可留空，但须说明空值语义；必填或有校验约束的字段仍须
-填写合法项目值或经批准的安全默认。这是开发变更时的维护规则，不是运行时 env 同步器；
-应用不会自动改写 env 文件。本次不追溯补齐既有可选 `VITE_OPEN_BROWSER`。
-复制片段时替换已有同名赋值，不追加重复 key。
+新增公开字段时同步维护适用入口的示例，说明空值含义和约束。按需在本机原位修改同名键，保留其他设置，避免重复赋值。应用启动时不会改写本机文件。
 
 ### 系统名称与可选登录描述
 
-公司/组织标识使用 Logo；系统名称使用当前语言的 `common.systemTitle`。两份已跟踪 example
-提供以下可直接启用的公开 demo，两描述值有意使用相同署名：
+公司或组织标识使用 Logo，系统名称使用当前语言的 `common.systemTitle`。以下公开示例为两种语言设置相同的登录描述。
 
 ```dotenv
 VITE_SYSTEM_NAME_ZH_CN="AIIS ICS Architecture"
@@ -163,7 +158,7 @@ VITE_SYSTEM_SUBTITLE_ZH_CN="Powered by AIIS ICS Architecture"
 VITE_SYSTEM_SUBTITLE_EN_US="Powered by AIIS ICS Architecture"
 ```
 
-现有实际 `.env` / `.env.docker.dev` 保留原项目名称，并已补入以下可选空配置块，继续隐藏描述：
+若要保留系统名称并隐藏两种语言的描述，显式留空这两项。
 
 ```dotenv
 VITE_SYSTEM_SUBTITLE_ZH_CN=
@@ -185,11 +180,9 @@ JavaScript 初始化前 HTML 标题仍为静态默认；认证壳不增加额外
 （包括 `@ { } | < >`）按普通文本保留。
 独立 Dockerfile 通过 ARG/ENV 传入两描述，默认均为空。
 
-这些值公开且在构建期确定。宿主机 dev 修改后重启 Vite；Docker dev 修改 `env_file` 后，
-须按既有流程重新创建相应容器以重新读取环境，单纯 restart 不会重载 env_file 值。
-生产须重新构建 `dist` 并按既有流程交付；修改 env 或单独重启 Nginx 不会改变已有 bundle。
-独立 `Dockerfile` 通过构建 ARG/ENV 传入名称/描述，名称保持中性默认、描述保持空默认。
-正式部署继续提供宿主机预构建 dist。字段维护由开发变更完成，应用启动不会自动修改本地 env。
+宿主机开发修改后重启 Vite。当前运行 C# + JS 的 Docker Dev 在 `platform-world/deployment/` 执行 `node dev.mjs up csharp-js`。已部署的托管 Prod 按[更新说明](../deployment/windows/external.zh-CN.md#win11-ops)重建 Web，Windows 在 `deployment/windows/` 用 `.\external.ps1 update-web csharp-js`，Linux 在 `deployment/` 用 `bash linux-prod.sh update-web csharp-js`。
+
+独立构建需重新生成并交付 `dist`。单独重启 Nginx 不会改变已有页面。独立 `Dockerfile` 的名称默认中性，描述默认为空。
 
 ### 品牌 Logo 配置
 
@@ -211,11 +204,7 @@ JavaScript 初始化前 HTML 标题仍为静态默认；认证壳不增加额外
 `high-light` 为更强白色光晕，`accent` 使用主题强调色，`none` 为透明；三个区域独立配置。
 图片 alt 使用当前语言的 `common.systemTitle`。公共回退图只有通用 demo 标识，不含客户 Logo。
 
-使用项目 Logo 时，将经审核资产放入 `src/assets/brand/`，填写文件名后重启 dev 或重新构建 dist。
-带路径分隔符、穿越或 URL 的值会被拒绝；只把图片复制到 `dist` 不会注册到源码 glob。实际品牌
-配置值原样保留，如果当前 Core 中没有对应文件，则按设计显示 demo。公开 example 和独立 Dockerfile
-ARG/ENV 使用中性图片、center 对齐和 light/accent/accent 光晕默认值。Docker dev 未配置这五项时
-使用相同源码默认值；正式 Nginx 继续读取宿主机预构建 dist。
+使用项目 Logo 时，将经审核的图片放入 `src/assets/brand/`，填入文件名，再按上方入口应用更改。文件名不能含路径分隔符、穿越或 URL。仅复制到 `dist` 无法注册到源码 glob。界面找不到图片时可回退到公共 demo。托管旧站重建 Web 前须先核实原品牌设置和图片，若部署脚本提示缺失，先补齐再继续。公开示例与独立 Dockerfile 默认采用中性图片、center 对齐及 light/accent/accent 光晕。
 
 ### 旧角色配置历史记录
 
@@ -268,7 +257,7 @@ ARG/ENV 使用中性图片、center 对齐和 light/accent/accent 光晕默认�
 }
 ```
 
-Docker 开发（`.env.docker.dev`）历史：
+历史 Docker Dev 文件 `.env.docker.dev` 的示例。新站使用本目录的 `.env.dev`。
 
 ```json
 {}

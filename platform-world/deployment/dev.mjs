@@ -4,7 +4,7 @@ import {prepareSite,projectOptions,siteProjects,unusedProject} from './lib/proje
 import {isIPv4} from 'node:net'
 import {randomBytes} from 'node:crypto'
 import {execFileSync} from 'node:child_process'
-import {copyFileSync,existsSync,lstatSync} from 'node:fs'
+import {existsSync,lstatSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {isDeepStrictEqual,parseEnv} from 'node:util'
 import {composePath,exclusive,mysqlCommand,checkOwners,checkCase,checkModel} from './lib/bind.mjs'
@@ -14,7 +14,8 @@ import {guardPrepared,receipt,reuseImages} from './lib/prepared.mjs'
 import {localEngine,prepare,buildOptions} from './lib/prepare.mjs'
 import {root,prepareRoot,directory,storage,storageMode,checkBind,freePorts,dataMount,registration,control,validateMount,image as mysqlImage,policy} from './lib/storage.mjs'
 import {buildSource,check,read,save,inspect} from './windows/common.mjs'
-import {pythonActions,pythonApplication} from './windows/permissions.mjs'
+import {actions,development,select,directories,input as componentInput} from './lib/component-env.mjs'
+import {roleInputs,pythonActions,pythonApplication} from './windows/permissions.mjs'
 import {certificates,runtime} from './windows/csharp.mjs'
 
 clearBootstrapShell()
@@ -25,7 +26,6 @@ const file=name=>join(site,name)
 const [action,pair,...args]=process.argv.slice(2)
 const pairs=['python-ts','csharp-js']
 const usage='node dev.mjs create python-ts|csharp-js [--use-prepared (python-ts only)] [--storage volume|bind] [--task ARCH-PW-NNN [--round NN]]  |  up|switch|rebuild python-ts|csharp-js  |  stop  |  status  |  logs  |  recovery enable [--auto-start] | recovery status | recovery disable | recover python-ts'
-const envFile=path=>parseEnv(read(existsSync(path)?path:path+'.example'))
 function run(cmd,args,env=process.env,io='inherit') {
   try {
     return execFileSync(cmd,args,{cwd,env,stdio:io,encoding:'utf8'})?.trim()
@@ -113,21 +113,36 @@ function applications(project,active,query) {
   return apps
 }
 
-// 已有 Python 站点只更新权限时，沿用同一项目实际发布的地址和端口。
-function keepDevBindings(env,config,nodes) {
-  if (!Object.hasOwn(config,'SUPERVISOR_API_PERMISSIONS_JSON') &&
-      !Object.hasOwn(config,'OPERATOR_API_PERMISSIONS_JSON')) return
+// 从已核验的容器恢复非秘密值，切换组合时也留下旧组合的发布和页面配置。
+function installed(nodes,cs) {
+  const values={}
   for (const node of nodes) {
-    const backend=node.Config.Labels['com.docker.compose.service']==='backend'
-    const port=backend?'DEV_BACKEND_HOST_PORT':'DEV_FRONTEND_HOST_PORT'
-    const binding=node.HostConfig.PortBindings[backend?'8000/tcp':'5191/tcp']?.[0]
-    check(binding?.HostIp && binding.HostPort,'Restore Dev bindings before updating permissions')
-    if (!config.DEV_BIND_IP) {
-      check(!env.DEV_BIND_IP || env.DEV_BIND_IP===binding.HostIp,'Conflicting Dev bindings')
-      env.DEV_BIND_IP=binding.HostIp
+    const api=node.Config.Labels['com.docker.compose.service']==='backend'
+    const host=api?(cs?'DEV_CSHARP_HOST_PORT':'DEV_BACKEND_HOST_PORT'):(cs?'DEV_JS_HOST_PORT':'DEV_FRONTEND_HOST_PORT')
+    const port=api?(cs?18108:8000):(cs?5190:5191)
+    const binding=node.HostConfig.PortBindings[port+'/tcp']?.[0]
+    check(binding?.HostIp && binding.HostPort,'Restore Dev bindings before updating')
+    check(!values.DEV_BIND_IP || values.DEV_BIND_IP===binding.HostIp,'Conflicting Dev bindings')
+    values.DEV_BIND_IP=binding.HostIp
+    values[host]=binding.HostPort
+    for (const line of node.Config.Env??[]) {
+      const key=line.split('=',1)[0]
+      if ((api?actions:development).includes(key)) values[key]=line.slice(key.length+1)
     }
-    if (!config[port]) env[port]=binding.HostPort
   }
+  return values
+}
+
+function bindings(cs,back,front,legacy,current,snapshot) {
+  const api=cs?'DEV_CSHARP_HOST_PORT':'DEV_BACKEND_HOST_PORT',web=cs?'DEV_JS_HOST_PORT':'DEV_FRONTEND_HOST_PORT'
+  const defaults={DEV_BIND_IP:'0.0.0.0',[api]:cs?'18108':'8000',[web]:cs?'5190':'5191'}
+  const previous=Object.fromEntries(Object.entries(legacy).filter(([,v])=>v))
+  const values={...select(['DEV_BIND_IP',api],back,previous,current,snapshot,defaults),
+    ...select([web],front,previous,current,snapshot,defaults)}
+  check(isIPv4(values.DEV_BIND_IP),'Invalid DEV_BIND_IP. Specify a host IPv4 address')
+  check(values[api]!==values[web] && [api,web].every(k=>/^[1-9]\d{3,4}$/.test(values[k]) &&
+    +values[k]>=1024 && +values[k]<=65535),'Choose distinct unprivileged host ports')
+  return values
 }
 
 // 切换或重建后，下一次只覆盖一个角色也应沿用另一个角色的有效授权。
@@ -165,8 +180,7 @@ function main() {
     return recovery(action,pair,args,mode=>{
       const platform=localEngine('recover')
       check(process.env.DOCKER_CONTEXT==='desktop-linux','Select the original Linux Docker Desktop context')
-      const path=join(cwd,'.env.dev')
-      return operate(true,false,false,null,platform,null,existsSync(path)?read(path):'',null,mode)
+      return operate(true,false,false,null,platform,null,'',null,mode)
     })
   }
   const start=['create','up','switch','rebuild'].includes(action)
@@ -180,7 +194,13 @@ function main() {
   const requested=options?storageMode(options.storage):null
   const path=join(cwd,'.env.dev')
   const devSource=start && existsSync(path)?read(path):''
-  const admin=options && devSource?initialAdmin(devSource,true,lstatSync(path)):null
+  let admin
+  if (options) {
+    const file=resolve(cwd,pair==='csharp-js'?'../backend-csharp':'../backend-python','.env.dev')
+    const source=existsSync(file)?read(file):''
+    const useNew=/^\s*(?:export\s+)?ADMIN_BOOTSTRAP_(USERNAME|PASSWORD)\b/im.test(source)
+    if (useNew || devSource) admin=initialAdmin(useNew?source:devSource,true,lstatSync(useNew?file:path))
+  }
   if (options?.reuse) options.record=receipt()
   else if (pair==='python-ts' && (action==='create' || action==='rebuild')) buildOptions(buildSource())
   // stop 先保存用户意图，再连接引擎。Docker 离线时下次登录也不拉起。
@@ -211,15 +231,22 @@ function main() {
 function operate(start,create,legacy,requested,platform,options,devSource,admin,resume) {
   let prepared,probe
   const reuse=options?.reuse
+  const target=resume?'python-ts':pair
+  const cs=target==='csharp-js'
+  const dirs=directories(cwd,cs)
+  const fresh=start && !resume
+  const back=fresh?componentInput(join(dirs.back,'.env.dev')):{}
+  const front=fresh?componentInput(join(dirs.front,'.env.dev')):{}
   const config=parseEnv(devSource)
-  const bindIp=config.DEV_BIND_IP||'0.0.0.0'
-  check(isIPv4(bindIp),'Invalid DEV_BIND_IP. Specify a host IPv4 address')
+  const oldBack=cs && fresh?componentInput(join(dirs.back,'.env.docker.dev')):config
+  const snapshot={}
+  let publish
   if (create) {
     check(!legacy && !lstatSync(site,{throwIfNoEntry:false}),'Dev already exists. Use up or recover the original Dev.')
-    if (pair==='python-ts') pythonActions(config)
-    freePorts(bindIp,pair==='python-ts'?
-      [config.DEV_BACKEND_HOST_PORT||'8000',config.DEV_FRONTEND_HOST_PORT||'5191']:
-      [config.DEV_CSHARP_HOST_PORT||'18108',config.DEV_JS_HOST_PORT||'5190'])
+    roleInputs(back,oldBack,{},snapshot,cs)
+    publish=bindings(cs,back,front,config,{},snapshot)
+    freePorts(publish.DEV_BIND_IP,cs?[publish.DEV_CSHARP_HOST_PORT,publish.DEV_JS_HOST_PORT]:
+      [publish.DEV_BACKEND_HOST_PORT,publish.DEV_FRONTEND_HOST_PORT])
     if (requested==='bind') checkOwners(file('mysql'),null,true)
     const id='pw'+randomBytes(6).toString('hex')
     unusedProject(options.project,id)
@@ -267,12 +294,9 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
     const mysql=verifyTarget({id,project,legacy,record,query,source:identity?.[2],uuid:identity?.[1]||record?.uuid,diagnostic:true})
     return control(action,[...applications(project,active,query),mysql])
   }
-  const shell=Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^(COMPOSE_|DEV_BIND_IP$|PW_(PREPARED_|UV_|PNPM_|BUILD_NETWORK$|PYTHON_SOURCE$|NPM_SOURCE$))/i.test(key)))
+  const shell=Object.fromEntries(Object.entries(process.env).filter(([key])=>!/^(COMPOSE_|DEV_|VITE_|PW_(PREPARED_|UV_|PNPM_|BUILD_NETWORK$|PYTHON_SOURCE$|NPM_SOURCE$))/i.test(key)))
   const env={...shell,COMPOSE_DISABLE_ENV_FILE:'1',PW_SOURCE:buildSource(),
     MYSQL_DATABASE:id,MYSQL_ROOT_PASSWORD:db.MYSQL_ROOT_PASSWORD,DEV_APP_FILE:composePath(file('app.env'))}
-  for (const key of Object.keys(parseEnv(read(join(cwd,'.env.dev.example'))))) {
-    if (key.startsWith('DEV_')) env[key]=config[key]||''
-  }
   const record=legacy||create?null:registration(site,project)
   const mode=legacy?null:requested||record.mode||'bind'
   const modern=create?requested==='bind':record?.mode==='bind'
@@ -287,10 +311,15 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
   }
   const dc=(...args)=>run('docker',[...compose,...args],env)
   const query=(...args)=>run('docker',args,env,'pipe')
-  const target=resume?'python-ts':pair||active
   if (resume) check(active===target && mode==='volume','Expected an initialized Python + TS volume site')
-  const cs=target==='csharp-js'
-  let opts,keys,original,maintenance,webTemplate,priorDoc
+  let opts,keys,original,maintenance,priorDoc
+  let records={}
+  if (!resume && !create && existsSync(file('component-env.json'))) {
+    try { records=JSON.parse(state('component-env.json')) }
+    catch { throw Error('Restore Dev component settings') }
+  }
+  Object.assign(snapshot,records[target])
+  let current={}
   if (start && !create) {
     const [database,uuid,source,runner,...extra]=state('identity.txt').trim().split(' ')
     const app=parseEnv(state('app.env'))
@@ -312,7 +341,14 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
       if (resume==='enable') check(nodes.every(n=>n.State.Running && n.State.Health?.Status==='healthy'),
         'Start the applications with up python-ts before enrollment')
     }
-    if (!cs && active===target) keepDevBindings(env,config,nodes)
+    if (!resume) {
+      const actual=installed(nodes,active==='csharp-js')
+      if (active===target) current=actual
+      else {
+        const previous=records[active]??={}
+        for (const [key,value] of Object.entries(actual)) previous[key]??={owned:false,value}
+      }
+    }
     const hasPrivate=active==='csharp-js' || cs && (legacy ||
       query('volume','ls','--filter','name=^'+project+'_cs_private$','--format','{{.Name}}'))
     if (hasPrivate) {
@@ -345,19 +381,31 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
     check([keys?.signing,keys?.binding].every(v=>typeof v==='string' && /^[A-Za-z0-9+/]{43}=$/.test(v) && Buffer.from(v,'base64').toString('base64')===v) &&
       keys.signing!==keys.binding,'Restore C# keys')
   }
-  if (target) {
-    check(pairs.includes(target),'Invalid Dev pair')
-    const front=cs?'javascript':'typescript',back=cs?'csharp':'python'
-    const fe=resolve(cwd,'../frontend-'+front+'/.env.docker.dev')
-    if (start && !existsSync(fe)) webTemplate=fe
-    env.DEV_WEB_FILE=composePath(existsSync(fe)?fe:fe+'.example')
-    opts=cs?envFile(resolve(cwd,'../backend-csharp/.env.docker.dev')):pythonActions(config,parseEnv(state('app.env')))
-    env.DEV_SUPERVISOR=opts.SUPERVISOR_API_PERMISSIONS_JSON||'[]'
-    env.DEV_OPERATOR=opts.OPERATOR_API_PERMISSIONS_JSON||'[]'
-    if (cs) env.DEV_SCHEDULING=opts.SCHEDULING_ADOPTED||'false'
-    compose.push('-f',back+'-'+front+'/docker-compose.dev.yml')
-  }
-  env.DEV_BIND_IP ||= bindIp
+  check(pairs.includes(target),'Invalid Dev pair')
+  const app=parseEnv(state('app.env'))
+  if (!resume) {
+    Object.assign(env,publish??bindings(cs,back,front,config,current,snapshot))
+    const existing=cs && priorDoc?{
+      [actions[0]]:priorDoc.Auth.SupervisorPermissionsJson,[actions[1]]:priorDoc.Auth.OperatorPermissionsJson,
+      SCHEDULING_ADOPTED:String(priorDoc.Modules.Scheduling.Adopted),
+      ACQUISITION_ADOPTED:String(priorDoc.Modules.Acquisition.Adopted)
+    }:cs?{}:{...app,...current}
+    opts=roleInputs(back,oldBack,existing,snapshot,cs,false,!create)
+    if (cs) {
+      const flags=select(['SCHEDULING_ADOPTED','ACQUISITION_ADOPTED'],back,oldBack,existing,snapshot)
+      for (const [key,value] of Object.entries(flags)) check(['true','false'].includes(value),'Invalid '+key)
+      Object.assign(opts,flags)
+    }
+    const path=join(dirs.front,'.env.docker.dev')
+    const defaults=parseEnv(read(path+'.example'))
+    const web=select(development,front,componentInput(path),current,snapshot,defaults)
+    Object.assign(web,roleInputs(web,{},current,{},false,true))
+    for (const [key,value] of Object.entries(web)) env['DEV_'+key]=value
+    records[target]=snapshot
+  } else opts=pythonActions({},app)
+  env.DEV_SUPERVISOR=opts[actions[0]]||'[]'
+  env.DEV_OPERATOR=opts[actions[1]]||'[]'
+  compose.push('-f',(cs?'csharp-javascript':'python-typescript')+'/docker-compose.dev.yml')
   const model=JSON.parse(query(...compose,'config','--format','json'))
   check(model.name===project && model.networks.default.name===project+'_default' &&
     model.services.mysql.container_name===project+'-mysql' && model.volumes.tls.name===id+'-tls' &&
@@ -400,13 +448,8 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
     if (!existsSync(file('ca.pem'))) certificates({site,project,tls:id+'-tls',
       mysql:reuse?prepared.mysql:mysqlImage,maintenance:reuse?maintenance:image})
   } else validateSettings(maintenance,db,parseEnv(state('app.env')),overrides)
-  if (resume) check(!webTemplate,'Restore the original frontend environment file')
   if (!resume && !create && (action==='rebuild'||!query('image','ls','-q',project+(cs?'-csharp':'-python')+':dev') ||
       !query('image','ls','-q',project+(cs?'-javascript':'-typescript')+':dev'))) prepare(pair,platform,undefined,project)
-  if (webTemplate) {
-    copyFileSync(webTemplate+'.example',webTemplate)
-    env.DEV_WEB_FILE=composePath(webTemplate)
-  }
   if (modern) {
     const current=registration(site,project)
     checkOwners(current.data,original,current.probe.caseMode==='insensitive')
@@ -496,6 +539,7 @@ function operate(start,create,legacy,requested,platform,options,devSource,admin,
     const updated=saveDevGrants(previous,opts)
     if (updated!==previous) save(file('app.env'),updated)
   }
+  save(file('component-env.json'),records)
   dc('ps')
 }
 try { main() } catch (e) { console.error(e.message); process.exitCode=1 }

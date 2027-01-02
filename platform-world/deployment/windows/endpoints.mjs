@@ -1,18 +1,24 @@
 // 外置生产站点的宿主端口。容器内的反向代理、服务地址和数据库配置保持不变。
-import {existsSync} from 'node:fs'
+import {directories,input,select} from '../lib/component-env.mjs'
 import {isIPv4} from 'node:net'
 import {join} from 'node:path'
-import {parseEnv} from 'node:util'
-import {check,read,save} from './common.mjs'
+import {check,save} from './common.mjs'
 
-export function endpoints(pair,current,base=join(import.meta.dirname,'..')) {
+export function endpoints(pair,current,base=join(import.meta.dirname,'..'),snapshot={}) {
   const previous=current?.ports
   const cs=pair==='csharp-js'
-  const file=join(base,cs?'csharp-javascript':'python-typescript','.env.prod')
-  if (!existsSync(file) && previous) return previous
-  const env=existsSync(file)?parseEnv(read(file)):{}
-  // 只迁移角色时，旧版仅由 Web 代理的站点也不能新增 API 映射。
-  if (!cs && current && !Object.keys(env).some(k=>/^(FRONTEND|BACKEND)_(BIND_IP|HOST_PORT)$/.test(k))) return previous
+  const {front,back,pair:folder}=directories(base,cs)
+  const legacy=input(join(folder,'.env.prod'))
+  const env={}
+  for (const [prefix,dir,prior] of [['FRONTEND',front,previous?.web],['BACKEND',back,previous?.api]]) {
+    const keys=[prefix+'_BIND_IP',prefix+'_HOST_PORT']
+    const values=prior?{[keys[0]]:prior.ip,[keys[1]]:String(prior.port)}:{}
+    const fresh=input(join(dir,'.env.prod'))
+    if (current && !prior && keys.some(k=>k in legacy && !(k in fresh) && !snapshot[k]?.owned))
+      throw Error(prefix+': confirm legacy mapping in component file')
+    Object.assign(env,select(keys,fresh,legacy,values,snapshot))
+  }
+  if (current && !previous && !Object.keys(env).length) return undefined
   function binding(prefix,port,prior) {
     const ip=env[prefix+'_BIND_IP']??prior?.ip??'127.0.0.1'
     const value=env[prefix+'_HOST_PORT']??String(prior?.port??port)
@@ -20,8 +26,9 @@ export function endpoints(pair,current,base=join(import.meta.dirname,'..')) {
     check(/^[1-9]\d{0,4}$/.test(value)&&Number(value)<=65535,'Invalid '+prefix+'_HOST_PORT in .env.prod')
     return {ip,port:Number(value)}
   }
-  const web=binding('FRONTEND',cs?18082:18081,cs?undefined:previous?.web)
-  const api=binding('BACKEND',cs?18109:18108,cs?undefined:previous?.api)
+  const web=binding('FRONTEND',cs?18082:18081,previous?.web)
+  if (current && !previous?.api && !env.BACKEND_BIND_IP && !env.BACKEND_HOST_PORT) return {web}
+  const api=binding('BACKEND',cs?18109:18108,previous?.api)
   check(web.port!==api.port,'Use different frontend and backend ports')
   return {web,api}
 }
@@ -34,9 +41,9 @@ export function portOverlay(cmd,dir,cs,ports) {
   ${cs?'web':'frontend'}:
     ports: !override
       - "${web.ip}:${web.port}:80"
-  backend:
+${api?`  backend:
     ports: !override
-      - "${api.ip}:${api.port}:${cs?18108:8000}"
+      - "${api.ip}:${api.port}:${cs?18108:8000}"`:''}
 `)
   cmd.push('-f',file)
 }
@@ -62,6 +69,7 @@ export function matchesContainer(node,binding,target) {
 
 // Desktop 端口冲突时容器仍可能健康，必须核对实际发布结果。
 export function matchesPublished(node,binding,target) {
+  if (!binding) return matchesContainer(node,binding,target)
   const ports=node.NetworkSettings.Ports?.[target+'/tcp']
   return node.State.Running && matchesContainer(node,binding,target) &&
     ports?.length===1 && ports[0].HostIp===binding.ip && Number(ports[0].HostPort)===binding.port
@@ -70,5 +78,5 @@ export function matchesPublished(node,binding,target) {
 export function addresses(ports,legacyPort) {
   const url=({ip,port})=>'http://'+ip+':'+port
   return 'Web '+url(ports?.web??{ip:'127.0.0.1',port:legacyPort})+
-    (ports?' API '+url(ports.api):' API via Web /api/v1/')
+    (ports?.api?' API '+url(ports.api):' API via Web /api/v1/')
 }

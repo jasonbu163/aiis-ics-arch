@@ -28,7 +28,7 @@ const checks=[
 ]
 
 test('Linux Desktop recovery and offline commands in isolated working tree',async t=>{
-  const source=resolve(import.meta.dirname,'..'),base=resolve(source,'../../.local/DIRECT-dev-simplify')
+  const source=resolve(import.meta.dirname,'..'),base=resolve(source,'../../.local/ARCH-PW-037')
   fs.mkdirSync(base,{recursive:true})
   const home=fs.mkdtempSync(join(base,'site with space %q-')),cwd=join(home,'platform-world/deployment')
   const site=join(home,'runtime/platform-world/dev'),file=name=>join(site,name),socket=join(home,'.docker/desktop/docker.sock')
@@ -48,6 +48,7 @@ test('Linux Desktop recovery and offline commands in isolated working tree',asyn
     'docker-compose.dev.yml','docker-compose.volume.yml','python-typescript/docker-compose.dev.yml',
     'csharp-javascript/docker-compose.dev.yml','windows/endpoints.mjs','windows/csharp.mjs','python-typescript/validate_settings.py']) fs.cpSync(join(source,path),join(cwd,path),{recursive:true})
   touch(join(cwd,'.env.dev.example'))
+  touch(join(cwd,'../frontend-typescript/.env.docker.dev.example'))
   touch(join(home,'docker'))
   fs.chmodSync(join(home,'docker'),0o700)
   fs.mkdirSync(dirname(site),{recursive:true,mode:0o700})
@@ -208,6 +209,7 @@ test('Linux Desktop recovery and offline commands in isolated working tree',asyn
   await login()
   assert.equal(reg().run,false)
   assert.deepEqual(calls,[])
+  fs.rmSync(join(cwd,'../frontend-typescript/.env.docker.dev'),{force:true})
   await cli(0,'recover','python-ts')
   assert.deepEqual(calls.splice(0),['mysql','backend','frontend'])
   // 旧版中断登记不需要手改。失败可直接重试，不按应用指纹或容器 ID 锁死。

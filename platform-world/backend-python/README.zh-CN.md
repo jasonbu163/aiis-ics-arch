@@ -2,6 +2,8 @@
 
 [源码维护 MySQL](../docs/python-typescript-operations.zh-CN.md#源码维护-mysql)。在后端目录运行 `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`，按批准范围选择 init、upgrade 或 bootstrap-users。仅离线模拟，Windows 原生完整初始化暂缓。
 
+使用本目录的 [Docker Dev](.env.dev.example) 和[托管 Prod](.env.prod.example) 示例，按需填写 `.env.dev` 和 `.env.prod`。参见[配置归属](../deployment/docs/configuration.zh-CN.md)。
+
 [新机器无代理安装指南 · Mac、Win11、Linux](../deployment/docs/install.zh-CN.md)
 
 [Mac、Win11、Linux 国内源与官方源切换](../deployment/docs/sources.zh-CN.md)
@@ -108,7 +110,7 @@ main.py 是禁用 reload 的应用入口；run.py 是本地开发入口；build.
 
 [Mac、Win11、Linux 两套 Docker Dev 共用内置 MySQL](../deployment/linux-dev.zh-CN.md) · `mysql:3306`。源码和生产可共用另行管理的数据库。
 
-Python + TS 在本目录只需维护源码 `.env`。Docker Dev 可在 `deployment/.env.dev` 覆盖端口和角色授权。手工 Compose Prod 在 `PW_ENV_FILE` 指向的私有 `app.env` 中设置授权，Win/Linux 外置托管 Prod 从 `deployment/python-typescript/.env.prod` 接收授权并生成版本配置。详见[配置归属表](../docs/backend-configuration-guide.zh-CN.md)和[旧授权迁移](../deployment/docs/permissions.zh-CN.md)。
+Python + TS 在本目录用 `.env`。Docker Dev 可在 `.env.dev` 覆盖端口和角色授权。手工 Compose Prod 在 `PW_ENV_FILE` 指向的私有 `app.env` 中设置授权，Win/Linux 外置托管 Prod 从 `.env.prod` 接收授权并生成版本配置。详见[配置归属表](../docs/backend-configuration-guide.zh-CN.md)和[旧授权迁移](../deployment/docs/permissions.zh-CN.md)。
 
 ## 角色 API 权限
 

@@ -2,6 +2,8 @@
 
 [Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/docs/install.md)
 
+Use this directory’s [Docker Dev](.env.dev.example) and [managed Prod](.env.prod.example) examples for optional `.env.dev` and `.env.prod` values. See [configuration](../deployment/docs/configuration.md). Custom Vite `--mode dev/prod` overlaps these filenames. Keep secrets out.
+
 [Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/docs/sources.md)
 
 [Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
@@ -39,7 +41,7 @@ If the login page loads but requests fail, check the active proxy and `http://12
 | Use | File and settings |
 | --- | --- |
 | Host development | Copy [.env.example](.env.example) to `.env`. Port 5191 proxies to `127.0.0.1:8000`. |
-| Docker development | Copy [.env.docker.dev.example](.env.docker.dev.example) to `.env.docker.dev`. Compose loads it separately and uses `backend:8000`. |
+| Docker development | Optional local `.env.dev`. The proxy uses `backend:8000`. |
 | Production static build | Copy [.env.production.example](.env.production.example) to `.env.production` to override API prefix, demo and mock flags. Review roles, branding and scheduling inherited from `.env`. |
 
 Process variables take precedence over files. Check launch overrides before switching. The two development files are independent. Changes in JS settings do not propagate automatically. The standalone Dockerfile builds from explicit public build arguments and excludes local environment files.

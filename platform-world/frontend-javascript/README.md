@@ -2,6 +2,8 @@
 
 [Fresh installation without a proxy on Mac, Windows 11 and Linux](../deployment/docs/install.md)
 
+Use this directory’s [Docker Dev](.env.dev.example) and [managed Prod](.env.prod.example) examples for optional `.env.dev` and `.env.prod` values. See [configuration](../deployment/docs/configuration.md). Custom Vite `--mode dev/prod` overlaps these filenames. Keep secrets out.
+
 [Chinese mirrors and official sources on Mac, Windows 11 and Linux](../deployment/docs/sources.md)
 
 [Windows single-host operations · Python + TS / JS](../deployment/windows/README.md) covers new dedicated instances. Manual deployment remains separate. Native Windows validation is pending.
@@ -92,8 +94,9 @@ Page access and action permissions are separate. Login returns `user.capabilitie
 
 Creating a missing plan from performance details requires both `plan.list` and `plan.write`. Scheduling changes require both `scheduling.write` and the records response’s `canWrite`. Configuration uses `scheduling.config`. Row, role and field restrictions still apply. Dictionary requests use `/system/dictionaries` and `/system/dictionary-items`. Quality details use `/quality/results/by-taskno/{taskNo}` under the configured API root.
 
-Host `pnpm dev` and `pnpm build` share the Git-ignored `.env`. For [Windows production](../deployment/docs/windows.md), also copy [.env.production.example](.env.production.example) to `.env.production` to override the API prefix, mocks and demos.
-[C# + JS Docker Dev](../deployment/linux-dev.md) uses this directory’s `.env.docker.dev`. The launcher copies the [example](.env.docker.dev.example) only when the file is missing. For Python + JS, use [host-source development](../deployment/README.md#host-source-development-with-database-only).
+Host `pnpm dev` and `pnpm build` share the local `.env`. For standalone production builds, see [.env.production.example](.env.production.example) for Vite’s optional `.env.production`. For Python + JS, use [host-source development](../deployment/README.md#host-source-development-with-database-only).
+
+C# + JS Docker Dev uses `.env.dev` in this directory. Managed Prod with external MySQL uses `.env.prod` here. The deployment scripts assemble these settings and support legacy `.env.docker.dev` and `.env.production` respectively. See [per-key precedence and paths](../deployment/docs/configuration.md#env-paths).
 
 Vite reads `.env`,
 `.env.local`, `.env.[mode]`, `.env.[mode].local` at startup (later files override earlier ones); existing
@@ -131,17 +134,13 @@ addresses and disable mocks for production. Production builds omit demo accounts
 
 ## Environment variables
 
-Both tracked examples contain public defaults. Local `.env` / `.env.docker.dev` stay Git ignored; do not
-copy an entire real env file into documentation or commit it. The entries below describe current readers,
-not backend credentials or API authorization. Vite values are read at startup and embedded into browser
-bundles where consumed. Restart dev after changes; rebuild the production `dist` after changes to consumed
-build values. Updating env or restarting Nginx cannot rewrite an existing bundle.
+Examples contain public settings only. Keep real files local and Git ignored. Values consumed by the frontend can appear in browser bundles. Keep database credentials and API grants in the backend. The Vite options below describe host usage. Managed Prod accepts only supported branding, page access and publishing settings.
 
 | Key | Purpose and scope |
 | --- | --- |
-| `VITE_API_BASE_URL` | Browser HTTP API base URL, read by `src/config/api.js`. Default `/api/v1` sends same-origin requests: Vite proxies them in development and the existing Nginx configuration proxies them in deployment. An absolute URL is a browser-reachable address, not a container-only hostname. |
-| `VITE_PROXY_TARGET` | Destination of Vite's development `/api` proxy in `vite.config.js`. Host and Docker dev use different network contexts; configure a target reachable by the Vite process. This value does not configure the production Nginx upstream. |
-| `VITE_APP_PORT` | Vite development server port; absent/unparseable values fall back to `5190`. It does not configure Nginx's listening port. |
+| `VITE_API_BASE_URL` | Browser API root read by `src/config/api.js`. Docker Dev and managed Prod fix it to same-origin `/api/v1`, proxied by Vite and Nginx respectively. An absolute host override must be reachable by the browser. |
+| `VITE_PROXY_TARGET` | Host development `/api` proxy destination in `vite.config.js`. Docker Dev fixes it to `http://backend:18108`. Nginx controls the production proxy. |
+| `VITE_APP_PORT` | Host Vite port, defaulting to `5190` when absent or invalid. Docker Dev fixes the internal port to `5190`. Use `DEV_JS_HOST_PORT` for the published host port. |
 | `VITE_REQUEST_TIMEOUT` | HTTP request timeout in milliseconds; default `10000`, read by the API configuration. |
 | `VITE_FRONTEND_MOCK_ENABLED` | Exact `true` selects local frontend diagnostic API mocks; other values use the real API facade. Mock results do not verify backend behavior. Keep false for delivery. |
 | `VITE_SUPERVISOR_PAGE_ACCESS_JSON` | JSON array of enabled, non-admin leaf `meta.pageId` grants for supervisor. `[]` grants no pages. The array does not change module `enabled` or backend permissions. |
@@ -149,20 +148,13 @@ build values. Updating env or restarting Nginx cannot rewrite an existing bundle
 | `VITE_LOGIN_DEMO_ACCOUNTS_ENABLED` | Exact `true` enables fill-only examples on the Vite development server, including Docker dev. Every `pnpm build` omits the examples and their prefill data regardless of the flag. `pnpm preview` and Nginx serve that result. |
 | `VITE_SYSTEM_NAME_ZH_CN` / `VITE_SYSTEM_NAME_EN_US` | Optional per-language system names, applied through global `common.systemTitle` to the login hero title, Logo alt and browser title. Trim independently; missing/blank values retain that language's original default. |
 | `VITE_SYSTEM_SUBTITLE_ZH_CN` / `VITE_SYSTEM_SUBTITLE_EN_US` | Optional per-language login hero descriptions through `login.subtitle`. Trim independently; missing/blank hides the whole row and its spacing, with no language/name fallback. Examples show an active demo signature; source and standalone Dockerfile defaults are empty. |
-| `VITE_OPEN_BROWSER` (optional, absent from these four files) | Exact `true` opens the browser when the Vite dev server starts; absent/other values leave it closed. This development-only setting is read by `vite.config.js`. |
+| `VITE_OPEN_BROWSER` (optional) | In host development, `vite.config.js` opens the browser only for the exact value `true`. |
 
-When adding a public configuration key during development, update both corresponding tracked examples and
-existing local `.env` / `.env.docker.dev` active keys together, preserving every existing user value.
-Optional keys may remain empty when their empty-value behavior is documented; required or validated keys
-need valid project values or an approved safe default. This is a development maintenance rule, not a runtime
-env-file synchronizer. The application does not rewrite env files. Existing optional `VITE_OPEN_BROWSER`
-is not backfilled by this change. Replace existing assignments when copying snippets; do not append duplicate keys.
+When adding public keys, update the examples for the relevant entrypoints and explain empty values and constraints. Replace existing local assignments as needed, preserving unrelated settings and avoiding duplicate keys. Startup leaves local files unchanged.
 
 ### System name and optional login description
 
-Company/organization identity uses the Logo; the system name uses the current language's
-`common.systemTitle`. Both tracked examples provide this directly usable public demo; the two description
-values intentionally show the same signature in either language:
+The Logo identifies the organization. The system name uses the current language’s `common.systemTitle`. This public example uses the same login description in both languages.
 
 ```dotenv
 VITE_SYSTEM_NAME_ZH_CN="AIIS ICS Architecture"
@@ -171,8 +163,7 @@ VITE_SYSTEM_SUBTITLE_ZH_CN="Powered by AIIS ICS Architecture"
 VITE_SYSTEM_SUBTITLE_EN_US="Powered by AIIS ICS Architecture"
 ```
 
-The existing local `.env` and `.env.docker.dev` keep their project names and now contain this optional
-empty block, so their descriptions remain hidden:
+To keep the names and hide both descriptions, set these two keys explicitly to empty values.
 
 ```dotenv
 VITE_SYSTEM_SUBTITLE_ZH_CN=
@@ -197,13 +188,9 @@ There is no fallback to another language, the system name or a slogan. Internal 
 (including `@ { } | < >`) remain plain text. The standalone Dockerfile passes both descriptions
 through ARG/ENV with empty defaults.
 
-These are public build-time values. For host dev, restart Vite after changes. For Docker dev, changes to
-its `env_file` require recreating the relevant container through the existing process to reload the
-environment; a simple container restart does not reload env_file values. For production, rebuild `dist`
-and deliver it through the existing process. Updating env or restarting Nginx alone cannot change bundles.
-The standalone `Dockerfile` passes names/descriptions through build ARG/ENV; the name defaults remain
-neutral and the description defaults empty. Production continues serving host-prebuilt dist. Configuration
-maintenance happens during development; application startup does not automatically modify local env files.
+Restart Vite for host development. For an active C# + JS Docker Dev pair, run `node dev.mjs up csharp-js` in `platform-world/deployment/`. For an installed managed Prod site, follow the [Web update procedure](../deployment/windows/external.md#win11-ops). Use `.\external.ps1 update-web csharp-js` from `deployment/windows/` on Windows or `bash linux-prod.sh update-web csharp-js` from `deployment/` on Linux.
+
+For standalone builds, rebuild and deliver `dist`. Restarting Nginx alone leaves the bundle unchanged. The standalone `Dockerfile` defaults to neutral names and blank descriptions.
 
 ### Brand Logo configuration
 
@@ -227,12 +214,7 @@ Glow values normalize whitespace/case. Historical misspelling `hight-light` is a
 is transparent. The three regions are configured independently. The image alt text comes from the current
 language's `common.systemTitle`. The public fallback contains only a generic demo identity, no customer logo.
 
-To use a project Logo, place a reviewed asset under `src/assets/brand/`, set its filename, restart dev or
-rebuild dist. A name containing a path separator, traversal or URL is rejected; copying an image only into
-`dist` does not register it with the source glob. Existing local brand settings are preserved; a configured
-file absent from this Core checkout intentionally displays the demo. Public examples and standalone Dockerfile
-ARG/ENV defaults use the neutral asset, center alignment and light/accent/accent glow. Docker dev without these
-keys uses the same source defaults. Production Nginx still serves the prebuilt host dist.
+Place the approved Logo under `src/assets/brand/`, set the filename and apply the change as described above. Path separators, traversal and URLs are rejected. Copying into `dist` alone cannot register the asset with the source glob. The UI can fall back to the public demo for a missing image. Before rebuilding Web on a managed legacy site, verify the existing branding and artwork. Supply missing inputs if the launcher stops. Public examples and standalone Dockerfile defaults use a neutral asset, center alignment and light/accent/accent glow.
 
 ### Historical role configuration
 
@@ -286,7 +268,7 @@ Host development / production build (`.env`) history:
 }
 ```
 
-Docker development (`.env.docker.dev`) history:
+Historical Docker Dev example for `.env.docker.dev`. New sites use `.env.dev` here.
 
 ```json
 {}

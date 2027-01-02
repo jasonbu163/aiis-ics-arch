@@ -12,7 +12,9 @@ Before a Python installation or update, check [public routes and isolation](../d
 
 [中文](external.zh-CN.md) · [Separate self-contained installation](shared.md)
 
-Use external.ps1 only. Docker runs the maintenance tool and applications. Windows owns MySQL, backups and recovery. Do not use pw.ps1 install. Physical Windows verification is pending. Use one operator, PowerShell 7.4+, Docker Desktop Linux desktop-linux with Compose !reset and !override, Git, Node 22.19.0, pnpm 11.11.0 and a clean approved checkout without spaces. Allow build dependencies. Continue only on success.
+Use `external.ps1` for an existing Windows MySQL instance. Docker runs the maintenance tool and applications. Windows owns MySQL, backups and recovery. Skip `pw.ps1 install`. Use one operator, PowerShell 7.4+, Docker Desktop Linux desktop-linux with Compose !reset and !override, Git, Node 22.19.0, pnpm 11.11.0 and a clean approved checkout without spaces. Allow build dependencies. Continue only on success.
+
+The two Win11 field deployments covered Python + TS with native Windows MySQL. They establish no field result for C# + JS or the new file layout. See [daily commands](#win11-ops) · [current and legacy paths](../docs/configuration.md#env-paths) · [Win11 field notes](../docs/troubleshooting.md#win11-external).
 
 Both production pairs default to single-schema CRUD using pw_ics_app. Deploy either independently. On Windows use local `mysql -u root -p` at the password prompt. No remote root is needed. Keep both dedicated accounts and the existing empty database.
 
@@ -20,11 +22,16 @@ For a verified initialized database on another application host, use `.\external
 
 ## 0. Choose the starting point and prepare Windows
 
-The installer prompts for credentials and generates private site settings and the selected `app.env` or `runtime.json`. No local `.env.external` is required. From `platform-world/deployment/windows/`, optional [overrides](../docs/permissions.md) use `../python-typescript/.env.prod` for Python ports and API grants, `../csharp-javascript/.env.prod` for C# ports and `../../backend-csharp/.env.docker.prod` for C# API grants. For C# also prepare `ca.pem`. Page grants belong in the selected frontend’s `.env.production`.
+The installer prompts for credentials and generates private site settings and the selected `app.env` or `runtime.json`. No local `.env.external` is required. From `platform-world/deployment/windows/`, use each component’s `.env.prod` as described in [configuration](../docs/configuration.md). C# also needs `ca.pem`.
 
-- **Initialized locally, grants cleaned up, first deploy failed in frontend tests.** Update the checkout below and go to section 4. Keep the Windows user, checkout and site directory. Never rerun init-db, edit external.json or drop the database. Deployment across commits checks migration file changes. Stop and inspect differences on Checkout changed.
-- **First application deployment**. For a new empty schema complete sections 0–3, including the DBA grants and revocation. For a verified initialized database on a new host, prepare the host and use `attach` instead. Continue with section 4 for Python + TS or section 5 for C# + JS.
-- **Already deployed.** Go to section 8 for LAN access, independent API ports, updates and rollback. For branding see section 6. For daily operation see section 7. Deploy creates each pair once.
+| Current state | Where to continue |
+|---|---|
+| First install with a verified empty schema | Follow sections 0–2 for tools, source-restricted accounts and `.\external.ps1 check`. Success saves local site settings. In section 3 coordinate temporary grants, `.\external.ps1 init-db` and revocation with the DBA. |
+| New application host for a verified, fully initialized database | Use `.\external.ps1 attach -DbHost db.example.internal` with the actual host and the verification above. Continue to section 4 or 5 on success. |
+| Local initialization and revocation complete, pair still absent | Go to section 4 or 5. If the first `deploy` failed in frontend tests, resolve the build problem and confirm the pair is absent before resuming at `deploy`. Stop on `Checkout changed` and compare commits and migration files. |
+| Pair already created | See [section 7](#win11-ops) for status, startup and updates, section 6 for branding and section 8 for LAN and rollback details. |
+
+Keep the original Windows user, checkout and `%LOCALAPPDATA%\AIIS\PW-External`. Never edit `external.json`, drop the database or rerun initialization to repair an application failure.
 
 ### Checkout and tools
 
@@ -76,7 +83,7 @@ The project defaults to Chinese mirrors. No global pnpm change is needed. Keep e
 
 In MySQL Workbench as DBA check the existing instance.
 
-On a fresh server run only the first SELECT below and skip to the source address and creation steps in this section. For existing accounts use their actual Host when inspecting grants.
+On a fresh server run only the first SELECT below and skip to the source address and creation steps in this section. For existing accounts use their actual Host when inspecting grants. The two `SHOW GRANTS` examples with `%` apply only to existing legacy wildcard accounts.
 
 ```sql
 SELECT VERSION(), @@server_uuid, @@port, @@partial_revokes,
@@ -137,9 +144,18 @@ RENAME USER 'pw_ics_app'@'%' TO 'pw_ics_app'@'SOURCE_IP',
 GRANT SELECT, INSERT, UPDATE, DELETE ON `pw\_ics`.* TO 'pw_ics_app'@'SOURCE_IP';
 ```
 
-Repeat check. Expect the correct UUID, tables 0 and Verified application connection. Keep %LOCALAPPDATA%\AIIS\PW-External private. Never copy Mac development credentials.
+**Empty schema confirmation.** Once accounts are ready, run `.\external.ps1 check` in PowerShell with the same host and port. Skip a repeat if the check succeeded and the target and grants are unchanged. Expect the correct UUID, pw_ics, tables 0 and Verified application connection. Keep %LOCALAPPDATA%\AIIS\PW-External private. Never copy Mac development credentials.
 
 ## 3. Initialize once
+
+Keep two windows open. A is the DBA’s MySQL console. B is PowerShell 7 in `deployment/windows/`. This table gives the order only. Follow the detailed steps below once.
+
+| Order | Window | When to proceed |
+|---|---|---|
+| 1 | B → A | After `check`, verify the schema, UUID, source and empty state. Pause writes. The DBA records initial values, handles trigger restrictions if needed, grants temporary target-only privileges and unlocks the migrator. |
+| 2 | B | Run `init-db`, verify the displayed target, confirm `INIT pw_ics` and supply each of the three passwords at its prompt. |
+| 3 | A | On `DBA: lock migrator` begin cleanup without waiting for admin creation. Even on interruption or failure, confirm migration has ended, immediately restore temporary global settings, lock the account, resolve residual sessions and revoke temporary privileges. |
+| 4 | A + B | Only after complete migration and verification of all three trigger definers, grant the table rights below while keeping the account locked. Confirm an active admin and site readiness before deploying. |
 
 Pause target writes. If log_bin=1 and log_bin_trust_function_creators=0, the DBA must assess the impact on all databases, record the prior value and run `SET GLOBAL log_bin_trust_function_creators = 1;` only during an approved window. Otherwise stop if the change is required. Scripts never set global variables. Do not grant SUPER.
 
@@ -195,7 +211,7 @@ GRANT INSERT ON pw_ics.acq_consumption_events TO 'pw_ics_mig'@'SOURCE_IP';
 SHOW GRANTS FOR 'pw_ics_mig'@'SOURCE_IP';
 ```
 
-If migration success is recorded locally and only admin creation failed, run `.\external.ps1 bootstrap`. Existing passwords are preserved. On partial DDL or uncertain status preserve external.json, logs and evidence volumes. Stop and reconcile with the DBA. No reinstall, stamp, patch, retry or upgrade.
+**Identify the last completed step first.** After a preflight failure, have the DBA confirm zero DDL, an empty target and no unresolved local migration evidence before resolving the cause and rescheduling initialization. Use `.\external.ps1 bootstrap` only if migration success is recorded locally, the site is still pending and only admin creation failed. Existing passwords are preserved. For partial DDL, power loss or uncertain state, keep `external.json`, migration logs and evidence volumes. Freeze writes and reconcile with the DBA. No retry, drop, stamp, manual patch or replay on another pair. This entrypoint does not upgrade existing databases.
 
 ## 4. Python + TS
 
@@ -208,9 +224,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Start failed' }
 docker ps
 ```
 
-Sign in as admin at [18081](http://127.0.0.1:18081/login). Check plans and performances. No PLC profiles are needed for generic performance.
+After verifying the status below, sign in with the original admin credentials at the actual Web binding (default [18081](http://127.0.0.1:18081/login)). Check plans and performances. No PLC profiles are needed for generic performance.
 
-Expect Created python-ts and then python-ts api/web true true. Use the original admin password. Failure at test:modules means install and check:modules passed. Keep the registry and database intact. Summaries report the step, recognized errors and relative source locations. Reproduce locally for full output.
+`Created python-ts` confirms container creation. `python-ts api/web false false` before startup means both are stopped. After a successful `start`, run `status` again and expect `python-ts api/web true true`. These flags show running state only. Verify HTTP health and login separately. A failure at `test:modules` means `install` and `check:modules` passed. Preserve the site and database and inspect the test failure. The summary reports the stage, error codes and recognized relative paths and lines. Reproduce locally for full output.
 
 ```powershell
 Push-Location ..\..\frontend-typescript
@@ -236,17 +252,17 @@ Open [18082](http://127.0.0.1:18082/login). Daily keeps the existing business wr
 
 ## 6. Replace the production logo or system name
 
-Use the existing frontend files. Source development reads `.env`, Docker development reads `.env.docker.dev`, and external production reads branding and page grants from the local frontend `.env.production` only. Leave backend env files, base.env and MySQL unchanged. Use `frontend-typescript` for Python + TS and `frontend-javascript` for C# + JS.
+Use the existing frontend files. Source development reads `.env`, Docker development reads `.env.dev`, and external production reads branding and page grants from the local frontend `.env.prod` with legacy fallback. Leave backend env files, base.env and MySQL unchanged. Use `frontend-typescript` for Python + TS and `frontend-javascript` for C# + JS.
 
 Run from the windows directory in section 0. This example uses a transparent logo.png in Downloads. Keep the demo SVG and edit existing production values in place.
 
 ```powershell
 $front = '..\..\frontend-typescript'
 Copy-Item "$env:USERPROFILE\Downloads\logo.png" "$front\src\assets\brand\logo.png"
-if (!(Test-Path "$front\.env.production")) {
-    Copy-Item "$front\.env.production.example" "$front\.env.production"
+if (!(Test-Path "$front\.env.prod")) {
+    Copy-Item "$front\.env.prod.example" "$front\.env.prod"
 }
-notepad "$front\.env.production"
+notepad "$front\.env.prod"
 ```
 
 Save these active lines without a leading comment marker. Optional bilingual names, subtitles and glow settings are listed in the template.
@@ -256,7 +272,7 @@ VITE_BRAND_LOGO_FILE=logo.png
 VITE_BRAND_LOGO_ALIGN=center
 ```
 
-Use a bare PNG, JPEG, WebP or trusted SVG filename. Only the selected local image is copied. Branding is public. Never include secrets. Custom images and production env files are Git-ignored. For a first deploy continue with section 4 or 5. Remove overrides and rebuild to restore defaults.
+Use a bare PNG, JPEG, WebP or trusted SVG filename. Only the selected local image is copied. Branding is public. Never include secrets. Custom images and production env files are Git-ignored. For a first deploy continue with section 4 or 5. Omitted component keys retain their last applied values. To restore defaults, explicitly set the desired example values, verify the artwork and rebuild Web.
 
 For an existing deployment first pull the update-web tooling into a clean checkout. Drain writes, check status and stop any active pair before updating. Use the intended pair below and continue only after each command succeeds.
 
@@ -270,17 +286,25 @@ if ($LASTEXITCODE -ne 0) { throw 'Web update failed' }
 
 Replace python-ts with csharp-js for C# + JS. The update builds the current Git frontend with local branding and reuses the backend image. Both containers are replaced. A failed build leaves the old files intact. Do not repeat deploy, check or init-db. After starting, hard-refresh the login page with Ctrl+F5 and check the expanded sidebar. The favicon is separate.
 
+<a id="win11-ops"></a>
 ## 7. Daily operations
 
-For an installed Python + TS pair, drain writes first and run individual commands as needed.
+Use the original operator account and PowerShell 7 in `platform-world/deployment/windows/`. On an installed site check `status` first, then choose by purpose. Substitute `csharp-js` for C# + JS. Both `stop` and `status` take no pair.
 
-```powershell
-.\external.ps1 status
-.\external.ps1 stop
-.\external.ps1 start python-ts
-```
+| Task | Command |
+|---|---|
+| Inspect running flags, bindings, current and previous releases | `.\external.ps1 status` |
+| Stop the active pair, leaving external MySQL running | `.\external.ps1 stop` |
+| Start an existing pair with its installed release | `.\external.ps1 start python-ts` |
+| Update frontend code, Logo, titles or role page access | `.\external.ps1 update-web python-ts` |
+| Update backend code or API action grants | `.\external.ps1 update-backend python-ts` |
+| Change only bindings or ports, reusing assets and images | `.\external.ps1 update-ports python-ts` |
+| Update both components, or content and bindings together | `.\external.ps1 update python-ts` |
+| Restore the previous applications and bindings, leaving data intact | `.\external.ps1 rollback python-ts` |
 
-Deploy once per pair. Drain requests, stop, start the selected pair and sign in again. Never replay uncertain writes. Loopback is the default. See section 8 for LAN access. External backups belong to the DBA. See [Linux production](../docs/linux-prod.md).
+- **Restart.** Pause upstream traffic and reconcile pending writes, then run `stop`, `start python-ts` and `status` in order. Sign in again after switching pairs. Submit each business operation once and reconcile uncertain outcomes before proceeding. Never replay across pairs.
+- **Apply changes.** Verify the approved checkout and [site settings](../docs/configuration.md#env-paths). Pulling or restarting alone keeps the installed release. Prepare the switch in section 8 and select one update command. Before rollback check `previous` and review its grants. The DBA owns external backup and recovery.
+- **Verify.** Confirm status, actual bindings and applicable endpoints in section 8. Use Ctrl+F5 to refresh login and branding, then check [page and API permissions](../docs/permissions.md) with the relevant role. Any write check needs a separately approved test order. See also [Linux production](../docs/linux-prod.md).
 
 ## 8. LAN access, direct API, updates and rollback
 
@@ -288,8 +312,8 @@ Configure before first deploy (skip status if no site exists) or use this sectio
 
 | Pair | Local settings | Web | Direct API |
 |---|---|---|---|
-| python-ts | `../python-typescript/.env.prod` | 18081 | 18108 |
-| csharp-js | `../csharp-javascript/.env.prod` | 18082 | 18109 |
+| python-ts | `../../frontend-typescript/.env.prod` + `../../backend-python/.env.prod` | 18081 | 18108 |
+| csharp-js | `../../frontend-javascript/.env.prod` + `../../backend-csharp/.env.prod` | 18082 | 18109 |
 
 1. Pull the approved code in the deployment directory and identify the server IPv4. For C# + JS substitute the directory, pair and ports from the table.
 
@@ -298,46 +322,42 @@ Set-Location D:\ics-system\aiis-ics-arch\platform-world\deployment\windows
 git pull --ff-only origin main
 .\external.ps1 status
 ipconfig
-$envFile = '..\python-typescript\.env.prod'
+$envFile = '..\..\frontend-typescript\.env.prod'
 if (!(Test-Path $envFile)) { Copy-Item "$envFile.example" $envFile }
 notepad $envFile
+notepad ..\..\backend-python\.env.prod
 ```
 
-2. Edit only these four keys. Replace the example IP with the server NIC address. The default 127.0.0.1 is local only. For a specific binding use that address locally too. To keep loopback and LAN together use 0.0.0.0 on the desired services, which binds all IPv4 interfaces. Clients use the actual address. Choose distinct available ports.
+2. Edit only the required bindings below. Existing Web-only sites without direct API publishing may continue to omit both `BACKEND_*` keys. Replace the example IP with the server NIC address. The default 127.0.0.1 is local only. For a specific binding use that address locally too. To keep loopback and LAN together use 0.0.0.0 on the desired services, which binds all IPv4 interfaces. Clients use the actual address. Choose distinct available ports.
 
 ```dotenv
+# frontend/.env.prod
 FRONTEND_BIND_IP=192.168.1.100
 FRONTEND_HOST_PORT=18081
+# backend/.env.prod
 BACKEND_BIND_IP=192.168.1.100
 BACKEND_HOST_PORT=18108
 ```
 
 The installer leaves firewall rules alone. Allow only trusted clients to reach these TCP ports. Web still proxies `/api/v1/`. Keep MySQL private and HTTP off the public Internet. Use TLS across untrusted networks. See [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/).
 
-If needed, adjust this elevated PowerShell example for the NIC, active profile and approved client IPs. Review wider existing rules. See [Windows Firewall](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule).
+If needed, adjust this elevated PowerShell example for the NIC, active profile and approved client IPs. The example publishes both Web and direct API. For Web-only access use just `-LocalPort 18081`. Review wider existing rules. See [Windows Firewall](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule).
 
 ```powershell
 New-NetFirewallRule -DisplayName 'PW Python TS LAN' -Direction Inbound -Action Allow -Protocol TCP -LocalAddress 192.168.1.100 -LocalPort 18081,18108 -RemoteAddress 192.168.1.20,192.168.1.21 -Profile Private,Domain
 ```
 
-3. Pause upstream traffic and drain writes. Leave the selected pair running or stop the other active pair first. Choose one command. New sites still use deploy and start as above.
+3. Pause upstream traffic and drain writes. Leave the selected pair running or stop the other active pair first. Choose one update from the [daily commands](#win11-ops). New sites still use deploy and start as above.
 
-| Change | Command |
-|---|---|
-| Bindings only, reuse assets and images | `.\external.ps1 update-ports python-ts` |
-| Frontend or logo | `.\external.ps1 update-web python-ts` |
-| Backend | `.\external.ps1 update-backend python-ts` |
-| Both components | `.\external.ps1 update python-ts` |
-| Restore previous pair and ports | `.\external.ps1 rollback python-ts` |
-
-Updates read the current commit and pair .env.prod. Branding and page grants use frontend .env.production. Python API grants also use `../python-typescript/.env.prod`. Keep existing port entries when changing grants. Omitted bindings retain the installed values. C# continues to use `backend-csharp/.env.docker.prod`. Backend builds stop for separate compatibility review if migration files changed. Each update prepares both containers before a short switch and health check. A stopped pair also starts briefly for checks and returns to stopped. Use `.\external.ps1 start python-ts` when needed.
+Single-component updates preserve bindings. Only update and update-ports apply endpoint changes. Backend builds stop for separate compatibility review if migration files changed. Each update prepares both containers before a short switch and health check. A stopped pair also starts briefly for checks and returns to stopped. Use `.\external.ps1 start python-ts` when needed.
 
 A build failure leaves the old version in place. A failed switch attempts recovery. Use `.\external.ps1 status` to inspect api/web, endpoints, versions and previous. For Interrupted switch follow the rollback prompt. If power loss left external.lock in the site directory, confirm no installer is running before moving the stale lock. Each pair supports one previous release after its first update. Rollback leaves Git, local env and data unchanged. Review settings before the next update. Historical containers, images and version directories are retained. Protect current and previous dependencies and avoid global prune.
 
-4. From another approved host open `http://192.168.1.100:18081/login` and expect HTTP 200 from both endpoints.
+4. On an approved client open `http://192.168.1.100:18081/login` using the actual Web address. Expect HTTP 200 through the same-origin proxy. Run the second check only for a published direct API that allows this client, also expecting 200. For timeouts see [LAN troubleshooting](../docs/troubleshooting.md#win11-external).
 
 ```powershell
 curl.exe -i http://192.168.1.100:18081/api/v1/health
+# Published direct API only
 curl.exe -i http://192.168.1.100:18108/health
 ```
 

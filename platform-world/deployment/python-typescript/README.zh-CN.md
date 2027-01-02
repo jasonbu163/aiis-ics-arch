@@ -37,7 +37,7 @@ docker compose --env-file python-typescript/.env.prod -f python-typescript/docke
 
 ## Docker 开发
 
-> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/deployment/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
+> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/backend-python/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
 
 [Docker Dev](../docs/dev.zh-CN.md) 与 C# + JS 分时共用内置库。从 `platform-world/deployment` 操作。新站只执行一次 `node dev.mjs create python-ts`，已有站用 `node dev.mjs up python-ts`，切换用 `node dev.mjs switch python-ts`。执行 `node dev.mjs status` 后在 `http://127.0.0.1:5191/login` 登录。
 

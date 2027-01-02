@@ -6,16 +6,16 @@ The two action arrays are the only new inputs. Compare previous effective operat
 
 [中文](permissions.zh-CN.md) · [Windows guide](../windows/external.md) · [Linux guide](linux-prod.md)
 
-### Move existing Python + TS grant overrides
+### Historical Python + TS permission checks only
 
-Work in `platform-world/deployment/`. Privately back up the inputs and approved version, then check the permissions actually used on this site. **Migrate only active overrides.** Leave dormant files and legacy Python + JS settings out. Do not copy passwords, JWT secrets, connection settings or the old mode line.
+For current deployments see section 1 and the [path comparison](configuration.md#env-paths). Run the relevant command from `platform-world/deployment/` only if the site once moved overrides from Python’s `.env.docker.*` and both files below still exist. The command compares only the two columns shown. **It never checks today’s `backend-python/.env.dev` or `backend-python/.env.prod`.** New installations and routine updates do not require recreating legacy files.
 
-| Context | Previous file | New file | Read-only check after copying grants and before upgrading |
+| Context | Original override | Intermediate file compared | Read-only historical check |
 | --- | --- | --- | --- |
 | Docker Dev | `../backend-python/.env.docker.dev` | `.env.dev` | `node windows/permissions.mjs check-migration dev` |
 | Managed Prod with external MySQL | `../backend-python/.env.docker.prod` | `python-typescript/.env.prod` | `node windows/permissions.mjs check-migration prod` |
 
-Transfer only approved role arrays. Include previously implied reads as described above. The command compares the roles explicitly set in the old file without writing either file. Stop and preserve originals if the old file or its grants are absent, transferred keys are missing, values conflict or grants are ambiguous. Normal startup no longer reads these two old files. Verify each role after switching. Archive unused files only after confirming rollback materials. For manual Compose Prod, configure API grants only in the private `app.env` selected by `PW_ENV_FILE`.
+Keep private copies of the original inputs and approved version. The command compares roles explicitly set in the original file. Stop on missing keys, conflicts or ambiguous grants. When moving to current paths, check effective access per role and transfer only approved active arrays, including previously implied reads as described above. Leave out old mode lines, passwords, JWT secrets, database settings and unused Python + JS overrides. Verify each role after switching. Archive unreferenced files only after confirming rollback materials. For manual Compose Prod, configure API grants only in the private `app.env` selected by `PW_ENV_FILE`.
 
 ## 1. Edit two files on the deployment host
 
@@ -23,14 +23,14 @@ Paths start at `platform-world`. Both `external.ps1` and `linux-prod.sh` follow 
 
 | Pair | Page access | API actions |
 |---|---|---|
-| python-ts | `frontend-typescript/.env.production` | `deployment/python-typescript/.env.prod` |
-| csharp-js | `frontend-javascript/.env.production` | `backend-csharp/.env.docker.prod` |
+| python-ts | `frontend-typescript/.env.prod` | `backend-python/.env.prod` |
+| csharp-js | `frontend-javascript/.env.prod` | `backend-csharp/.env.prod` |
 
 On Windows open the Python + TS files from `platform-world/deployment/windows`. Create missing files without a .txt suffix. On Linux edit the files above from `platform-world/deployment`.
 
 ```powershell
-notepad ..\..\frontend-typescript\.env.production
-notepad ..\python-typescript\.env.prod
+notepad ..\..\frontend-typescript\.env.prod
+notepad ..\..\backend-python\.env.prod
 ```
 
 **Frontend example**. Supervisors can open plans and performance. Operators can open performance only.
@@ -60,7 +60,7 @@ For first installation follow deploy and start in the guide. For an existing sit
 | Both | `.\external.ps1 update python-ts` | `bash linux-prod.sh update python-ts` |
 | Previous release | `.\external.ps1 rollback python-ts` | `bash linux-prod.sh rollback python-ts` |
 
-Updates build the selected components from the current checkout and apply pair .env.prod ports. Neither update-ports nor start reloads grants. A previously stopped pair stays stopped after checks. Start it when required. Check status, hard-refresh and sign in again. Verify menus and allowed reads using existing supervisor and operator accounts. Admin bypasses page checks. For 403 responses check actions, modules, role limits and business rules. Use existing user management for missing accounts.
+Updates build the selected components from the current checkout. Only update and update-ports apply binding changes. Neither update-ports nor start reloads grants. A previously stopped pair stays stopped after checks. Start it when required. Check status, hard-refresh and sign in again. Verify menus and allowed reads using existing supervisor and operator accounts. Admin bypasses page checks. For 403 responses check actions, modules, role limits and business rules. Use existing user management for missing accounts.
 
 Rollback restores the previous assets, runtime settings and ports. Review any permissions it might reinstate. Local env files, Git and data remain unchanged. Reconcile local files before the next update. Keep the site ca.pem for C# action changes. The installer creates a separate private configuration volume and reuses the log volume. Preserve previous dependencies.
 

@@ -79,10 +79,12 @@ for(const dev of [true,false]) test((dev?'Dev':'database-only')+' cannot auto-cr
 import {runInNewContext} from 'node:vm'
 import {parseEnv} from 'node:util'
 import {basename,join,posix,win32} from 'node:path'
-import {pythonActions,pythonApplication} from '../windows/permissions.mjs'
+import {actions,development,select,directories} from '../lib/component-env.mjs'
+import {roleInputs,pythonActions,pythonApplication} from '../windows/permissions.mjs'
 import {check} from '../windows/common.mjs'
 import {stoppedDev} from '../lib/engine.mjs'
 import {composePath,matchesSource,mysqlCommand,checkCase,checkModel} from '../lib/bind.mjs'
+const components={actions,development,select,directories,roleInputs,componentInput:()=>({})}
 const exclusive=(_,work)=>work()
 const mountCases=[['linux','',true],['linux','/host_mnt',false],['linux','/run/desktop/mnt/host',false],
   ['darwin','/host_mnt',true],['darwin','/run/desktop/mnt/host',true],['darwin','/wrong',false]]
@@ -138,9 +140,9 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
     const model=structuredClone(original),events=[]
     change(model)
     const stop=()=>{events.push('write'); throw Error('unexpected write')}
-    const context={buildOptions:()=>{},siteEngine:()=>{},isIPv4,siteProjects,pythonActions,pythonApplication,composePath,check,join,resolve,parseEnv,Buffer,mysqlCommand,exclusive,stoppedDev,registration:()=>({data:'/new/dev/mysql'}),storage:()=>{},localEngine:()=> 'linux/amd64',dataMount,validateMount:(_,__,node)=>check(node.Mounts[0].Source==='/new/dev/mysql','bind'),root:'/new',mysqlImage:image,buildSource:()=> 'cn',
+    const context={...components,buildOptions:()=>{},siteEngine:()=>{},isIPv4,siteProjects,pythonActions,pythonApplication,composePath,check,join,resolve,parseEnv,Buffer,mysqlCommand,exclusive,stoppedDev,registration:()=>({data:'/new/dev/mysql'}),storage:()=>{},localEngine:()=> 'linux/amd64',dataMount,validateMount:(_,__,node)=>check(node.Mounts[0].Source==='/new/dev/mysql','bind'),root:'/new',mysqlImage:image,buildSource:()=> 'cn',
       process:{platform:'linux',argv:['node','dev.mjs','up','python-ts'],env:{}},
-      existsSync:path=>!legacy || !path.startsWith('/new'),lstatSync:path=>path.endsWith('/recovery.json') || !legacy && path.endsWith('/pw-dev')?undefined:{isFile:()=>true,nlink:1},
+      existsSync:path=>!path.endsWith('component-env.json') && (!legacy || !path.startsWith('/new')),lstatSync:path=>path.endsWith('/recovery.json') || !legacy && path.endsWith('/pw-dev')?undefined:{isFile:()=>true,nlink:1},
       directory:()=>check(!model.link,'link'),read:path=>model.files[path.split('/').pop()]||'',
       save:stop,copyFileSync:stop,inspect:kind=>model[kind],execFileSync:(_,args)=>{
         if(args[0]==='context')return 'default'
@@ -175,6 +177,7 @@ for (const legacy of [true,false]) test((legacy?'legacy':'bind')+' Dev rejects i
           (action==='up'?'':'\nADMIN_BOOTSTRAP_USERNAME=x\nADMIN_BOOTSTRAP_PASSWORD=invalid'),
         'app.env':model.files['app.env']+'\n'+O+'=["plan.read"]'}
       const sandbox={...context,process:{...context.process,argv:['node','dev.mjs',action,target]},
+        componentInput:path=>path.includes('backend-python/') && address?{DEV_BIND_IP:address}:{},
         read:path=>{
           assert(!path.includes('backend-python/.env.docker.dev'))
           return path.includes('backend-csharp/')?S+'=[]':overrides[basename(path)]||''
@@ -901,7 +904,7 @@ test('ARCH-PW-027 Dev create passes the chosen name to both pairs before any bui
   const code=source.slice(source.indexOf('const cwd='),source.indexOf('try { main()')).replace('import.meta.dirname','"/test/deployment"')+'\nmain()'
   for(const pair of ['python-ts','csharp-js']) {
     const events=[]
-    const context={buildOptions:()=>{},buildSource:()=>"cn",isIPv4,check,parseEnv,resolve,join,projectOptions,storageMode,exclusive,pythonActions,composePath,root:'/test',
+    const context={...components,buildOptions:()=>{},buildSource:()=>"cn",isIPv4,check,parseEnv,resolve,join,projectOptions,storageMode,exclusive,pythonActions,composePath,root:'/test',
       process:{argv:['node','dev.mjs','create',pair,'--storage','volume','--task','ARCH-PW-078','--round','02']},
       localEngine:()=>{},prepareRoot:()=>{},lstatSync:()=>undefined,existsSync:()=>false,read:()=>'',
       freePorts:()=>{},randomBytes:()=>Buffer.alloc(6),unusedProject:(project,id)=>events.push(['check',project,id]),
@@ -945,7 +948,7 @@ test('ARCH-PW-028 create probes the published IPv4 and ports for both pairs',()=
         'csharp-keys.json':JSON.stringify({signing:Buffer.alloc(32).toString('base64'),binding:Buffer.alloc(32,1).toString('base64')})
       }
       let probe,env
-      const context={buildOptions:()=>{},Buffer,isIPv4,check,parseEnv,resolve,join,initialAdmin,projectOptions,siteProjects,storageMode,exclusive,pythonActions,composePath,root:'/test',
+      const context={...components,buildOptions:()=>{},Buffer,isIPv4,check,parseEnv,resolve,join,initialAdmin,projectOptions,siteProjects,storageMode,exclusive,pythonActions,composePath,root:'/test',
         process:{argv:['node','dev.mjs','create',pair,'--storage','volume'],env:{DEV_BIND_IP:'203.0.113.1'}},
         localEngine:()=>{},prepareRoot:()=>{},lstatSync:path=>basename(path) in files?{isFile:()=>true,nlink:1}:undefined,
         existsSync:path=>basename(path)==='.env.dev' && ip!==undefined,read:path=>files[basename(path)]||'',
@@ -983,5 +986,45 @@ test('Dev up reconciles only the active pair without removing it first',()=>{
   for (const change of [{action:'rebuild'},{action:'switch'},{active:'csharp-js'},
       {applications:()=>[{}]},{...cs,doc:{Auth:{changed:true}}}]) {
     assert.deepEqual(run(change),[['rm','-sf','frontend','backend']])
+  }
+})
+
+test('ARCH-PW-037 Dev uses one bootstrap file and separates pair snapshots at Compose dispatch',()=>{
+  const source=readFileSync(join(cwd,'dev.mjs'),'utf8')
+  const admin=source.slice(source.indexOf('  let admin\n'),source.indexOf('  if (options?.reuse)'))
+  const load=source.slice(source.indexOf('  const target=resume?'),source.indexOf('  if (create) {',source.indexOf('  const target=resume?')))
+  const dispatch=source.slice(source.indexOf("  check(pairs.includes(target)"),source.indexOf('  const model=JSON.parse'))
+  const helpers=source.slice(source.indexOf('function bindings('),source.indexOf('function saveDevGrants('))
+  const records={},db='pw123456789abc',api=actions[0],page='VITE_SUPERVISOR_PAGE_ACCESS_JSON'
+  const files={}
+  for (const [pair,cs,create] of [['python-ts',false,true],['csharp-js',true,false],['python-ts',false,false]]) {
+    const {front,back}=directories('/pw/deployment',cs)
+    const backend=join(back,'.env.dev')
+    const frontend=join(front,'.env.dev')
+    files[backend]=cs?{DEV_CSHARP_HOST_PORT:'19108',ACQUISITION_ADOPTED:'true'}:create?
+      {DEV_BACKEND_HOST_PORT:'18000',DEV_BIND_IP:'127.0.0.1',[api]:'[]'}:{}
+    files[frontend]=cs?{DEV_JS_HOST_PORT:'5290'}:create?
+      {DEV_FRONTEND_HOST_PORT:'5291',VITE_SYSTEM_SUBTITLE_EN_US:'',[page]:'[]',VITE_SECRET:'marker'}:{}
+    files[join(front,'.env.docker.dev')]={[page]:'["plan.list"]',VITE_SYSTEM_SUBTITLE_EN_US:'legacy'}
+    const devSource='ADMIN_BOOTSTRAP_PASSWORD=legacy-secret\nDEV_BACKEND_HOST_PORT=18888\n'+api+'=["plan.read"]'
+    const ctx={...components,records,check,isIPv4,join,resolve,initialAdmin,parseEnv,devSource,pair,create,
+      cwd:'/pw/deployment',options:{},existsSync:()=>true,lstatSync:()=>({}),read:p=>p===backend?'ADMIN_BOOTSTRAP_USERNAME=localAdmin':'',
+      start:true,resume:null,componentInput:p=>files[p]??{},pairs:[pair],state:()=>'',current:{},priorDoc:null,
+      env:{MYSQL_DATABASE:db},compose:[],console:{warn(){}}}
+    const selected=runInNewContext(admin+'\nadmin',ctx)
+    assert.equal(selected.username,'localAdmin')
+    assert.equal(selected.password,'')
+    runInNewContext(helpers+load+'\nlet opts; Object.assign(snapshot,records[target]);\n'+dispatch+'\nresult=opts',ctx)
+    assert.equal(ctx.env.MYSQL_DATABASE,db)
+    assert.equal(ctx.env.DEV_SUPERVISOR,'[]')
+    assert.equal(ctx.env[cs?'DEV_JS_HOST_PORT':'DEV_FRONTEND_HOST_PORT'],cs?'5290':'5291')
+    assert.equal(ctx.env[cs?'DEV_CSHARP_HOST_PORT':'DEV_BACKEND_HOST_PORT'],cs?'19108':'18000')
+    assert.equal(ctx.env.DEV_BIND_IP,cs?'0.0.0.0':'127.0.0.1')
+    assert.equal(ctx.env['DEV_'+page],cs?'["plan.list"]':'[]')
+    assert.equal(ctx.env.DEV_VITE_SYSTEM_SUBTITLE_EN_US,cs?'legacy':'')
+    if (cs) assert.equal(ctx.result.ACQUISITION_ADOPTED,'true')
+    assert(!/marker|ADMIN_BOOTSTRAP|legacy-secret/.test(JSON.stringify([records,ctx.env])))
+    const yaml=readFileSync(join(cwd,ctx.compose.at(-1)),'utf8')
+    for (const key of development) assert(yaml.includes(key+': "${DEV_'+key+'-}"'))
   }
 })

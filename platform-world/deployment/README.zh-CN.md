@@ -1,7 +1,5 @@
 # 初始化与本地验证
 
-[源码维护 MySQL](../docs/python-typescript-operations.zh-CN.md#源码维护-mysql)。在后端目录运行 `uv run --offline --no-sync --no-python-downloads python scripts/maintenance/db.py status`，按批准范围选择 init、upgrade 或 bootstrap-users。仅离线模拟，Windows 原生完整初始化暂缓。
-
 **Platform World 部署手册**
 
 English version: [English](README.md)
@@ -11,18 +9,31 @@ English version: [English](README.md)
 | 准备机器 | [安装工具](docs/install.zh-CN.md) | [检查下载源和代理](docs/sources.zh-CN.md) |
 | Mac、Win11 或 Linux 的 Docker Dev | [新建隔离站点](docs/dev.zh-CN.md#首次启动) | [启动、切换或停止](docs/dev.zh-CN.md#日常操作) · [Linux Desktop 登录恢复](linux-dev.zh-CN.md#linux-desktop-登录恢复) |
 | 宿主机源码 | [选择外置或本地 MySQL](docs/database-only.zh-CN.md) | [核对存储](docs/storage.zh-CN.md)，复用配置指定的库 |
+| 源码维护 MySQL | [环境准备与 Mac 空库实测](../docs/python-typescript-operations.zh-CN.md#源码维护-mysql) | [查询状态与维护命令](#mysql-maintenance) |
 | 生产部署 | [选择平台、数据库和交付包](docs/prod.zh-CN.md) | [回到原安装入口](docs/prod.zh-CN.md) |
-| 核对变更 | [配置](docs/configuration.zh-CN.md) · [权限](docs/permissions.zh-CN.md) | [排障](docs/troubleshooting.zh-CN.md) |
+| Win11 + 外置 MySQL | [首装或接入已有库](windows/external.zh-CN.md) | [日常命令](windows/external.zh-CN.md#win11-ops) · [两台 Win11 的排障记录](docs/troubleshooting.zh-CN.md#win11-external) |
+| 核对变更 | [新旧配置对照](docs/configuration.zh-CN.md#env-paths) · [权限](docs/permissions.zh-CN.md) | [排障](docs/troubleshooting.zh-CN.md) |
 
-归属、挂载、UUID、版本或端口不符即停。保留原站，禁止重新初始化修复。Dev 两组合分时共用未发布端口的内置 MySQL。源码和生产各按配置选库，切换后重新登录。项目名、发布地址和首装规则仅经离线核对，各主机实际暴露范围和就绪状态须分别验证。
+归属、挂载、UUID、版本或端口不符即停。保留原站，禁止重新初始化修复。Dev 两组合分时共用未发布端口的内置 MySQL。源码和生产各按配置选库，切换后重新登录。实际项目名、发布范围和就绪状态须按主机核实。
 
-> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/deployment/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
+> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在当前组合的 `platform-world/backend-python/.env.dev` 或 `platform-world/backend-csharp/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
 
 Docker Dev 可使用 Mac、Windows 11 和 Linux 的 Docker Desktop 或 Linux 原生引擎。可以先[单独准备镜像](docs/sources.zh-CN.md)。Linux Desktop 仅扩展 Dev。
 
+<a id="mysql-maintenance"></a>
+## 源码维护 MySQL
+
+先按[运维手册](../docs/python-typescript-operations.zh-CN.md#源码维护-mysql)准备后端的 uv 环境和 `MYSQL_*` 连接配置。进入 `platform-world/deployment/`，任选一条命令。三者都调用同一 Python 工具，`status` 会连接目标库并只读核查。
+
+| Mac / Linux | Windows PowerShell | 已安装 Node.js 的主机 |
+|---|---|---|
+| [`./db.sh status`](db.sh) | [`.\db.ps1 status`](db.ps1) | [`node db.mjs status`](db.mjs) |
+
+Mac 已完成一次隔离空库初始化。仅按批准范围将 `status` 换为 `init`（空库）、`upgrade`（受支持的升级）或 `bootstrap-users`（首个管理员）。Windows 原生完整初始化暂缓。Docker Dev 和托管 Prod 的首装继续使用各自部署入口。
+
 ## 部署组合
 
-统一运维入口另有验证范围。Python + TS 和 Python + JS 已在 Mac 分组演练，C# 两组均待补 PowerShell、应用与 Python 维护镜像及同批清单后实测。Windows 实机及现场另验。独立部署使用外置 MySQL，结构变更只走获批的 Python Alembic。
+统一运维入口另有验证范围。Python + TS 和 Python + JS 已在 Mac 分组演练，C# 两组均待补 PowerShell、应用与 Python 维护镜像及同批清单后实测。统一运维入口的 Windows 实机验证另计。Win11 外置 MySQL 手册记录了通过独立入口完成的两次 Python + TS 部署。独立部署使用外置 MySQL，结构变更只走获批的 Python Alembic。
 
 | 组合 | 支持状态 | Compose 入口 |
 | --- | --- | --- |

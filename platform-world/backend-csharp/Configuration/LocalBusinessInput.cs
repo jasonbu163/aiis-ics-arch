@@ -16,14 +16,16 @@ internal static class LocalBusinessInput
     {
         var selector = Parse(LocalPrivateFile.Read(selectorPath));
         var backend = Directory.GetParent(selectorPath)!;
-        var compatibility = selector["source"]!.GetValue<string>() == "compatibility";
-        if (compatibility)
+        var source = selector["source"]!.GetValue<string>();
+        var compatibility = source == "compatibility";
+        if (compatibility || source == "env")
         {
             if (selector.Count != 1 || Keys.Any(k => Environment.GetEnvironmentVariable(k) != null))
                 throw new ArgumentException();
-            selector = Compatibility(LocalPrivateFile.Read(Path.Combine(backend.Parent!.FullName, "backend-python", ".env"), false));
+            var directory = compatibility ? Path.Combine(backend.Parent!.FullName, "backend-python") : backend.FullName;
+            selector = Compatibility(LocalPrivateFile.Read(Path.Combine(directory, ".env"), !compatibility));
         }
-        else if (selector["source"]!.GetValue<string>() != "native" ||
+        else if (source != "native" ||
                  selector.Any(p => p.Key is not ("source" or "permissionMode" or "supervisorPermissions" or
                      "operatorPermissions" or "schedulingAdopted" or "plcFactsV2Enabled" or "observationEnabled" or
                      "observationProfileFile")))

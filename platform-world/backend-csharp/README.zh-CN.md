@@ -2,6 +2,8 @@
 
 [新机器无代理安装指南 · Mac、Win11、Linux](../deployment/docs/install.zh-CN.md)
 
+使用本目录的 [Docker Dev](.env.dev.example) 和[托管 Prod](.env.prod.example) 示例，按需填写 `.env.dev` 和 `.env.prod`。参见[配置归属](../deployment/docs/configuration.zh-CN.md)。
+
 [Mac、Win11、Linux 国内源与官方源切换](../deployment/docs/sources.zh-CN.md)
 
 生产部署（外置 MySQL，任选一套，默认读写） · [Win11](../deployment/windows/external.zh-CN.md) · [Linux](../deployment/docs/linux-prod.zh-CN.md)
@@ -32,8 +34,8 @@ C# 全模块隔离候选覆盖 54 组、240 项公开操作，其中 51 项 Inte
 适用已核 macOS arm64 源码开发环境。原联合启动器仍保留。不要在现用实例运行时切换。独立入口仅需下列 .NET SDK 和已有专属 User Secrets。无需 Python 进程或虚拟环境。
 
 1. 在 `platform-world/backend-csharp/` 确认已有专属 `~/.local/share/aiis/ARCH-BE-025-r5/.microsoft/usersecrets/aiis-ics-arch-backend-dotnet-dev/secrets.json`。从 ARCH-BE-025-r5 起目录归本人且权限 0700，文件 0600，路径无链接。宿主不切换 HOME。缺失或配置冲突先停止，不复制密钥。使用既有 SharedDev、LocalBusinessDevelopment、分离的 SigningKeyBase64 与 BindingKeyBase64，保持 AllowLogoutInsert 关闭。
-2. 仅在另获启用批准后，在该目录按[非秘密样例](.local-business.json.example)创建 `.local-business.json`，执行 `chmod 600 .local-business.json`。二选一。采用 native 时填入已核的 `schedulingAdopted`、`plcFactsV2Enabled`、`observationEnabled` 布尔值和两角色 actions 字符串数组。样例空权限和关闭开关仅示结构，并非现用值。基础动作、顺序和采用开关须与已有授权匹配。启用观测时可增加 `observationProfileFile`，指向仓外本人 0600 无链接的绝对路径，仅含已核的非秘密投影，字段见[目录校验](Configuration/LocalObservationCatalog.cs)。禁止放入生产者密钥或摘要。
-3. 如选择兼容模式，文件全部内容为 `{"source":"compatibility"}`。仅从同级 backend-python/.env 读取 API_PERMISSION_MODE、SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON、SCHEDULING_ADOPTED、PLC_FACTS_V2_ENABLED、OBSERVATION_ENABLED、OBSERVATION_PROFILE_FILE 单行字面量。角色列表为 JSON 数组，模式为 actions。不执行、插值、导入其他设置或自动换源。目录缺失或目标不符提示 `catalog_unavailable`，独立查询仍可用。
+2. 仅在另获启用批准后，在该目录按[非秘密样例](.local-business.json.example)创建 `.local-business.json`，执行 `chmod 600 .local-business.json`。三选一。采用 native 时填入已核的 `schedulingAdopted`、`plcFactsV2Enabled`、`observationEnabled` 布尔值和两角色 actions 字符串数组。样例空权限和关闭开关仅示结构，并非现用值。基础动作、顺序和采用开关须与已有授权匹配。启用观测时可增加 `observationProfileFile`，指向仓外本人 0600 无链接的绝对路径，仅含已核的非秘密投影，字段见[目录校验](Configuration/LocalObservationCatalog.cs)。禁止放入生产者密钥或摘要。
+3. 如选择兼容模式，文件全部内容为 `{"source":"compatibility"}`。仅从同级 backend-python/.env 读取 API_PERMISSION_MODE、SUPERVISOR_API_PERMISSIONS_JSON、OPERATOR_API_PERMISSIONS_JSON、SCHEDULING_ADOPTED、PLC_FACTS_V2_ENABLED、OBSERVATION_ENABLED、OBSERVATION_PROFILE_FILE 单行字面量。角色列表为 JSON 数组，模式为 actions。不执行、插值、导入其他设置或自动换源。目录缺失或目标不符提示 `catalog_unavailable`，独立查询仍可用。 也可只写 `{"source":"env"}`，在本目录按[示例](.env.example)填写同七项，执行 `chmod 600 .env`。缺文件或重复来源将拒绝启动。专属 Secrets 仍必需。
 4. 在交互终端执行 `dotnet run`。只读预检通过后监听 [健康入口](http://127.0.0.1:18108/health)，显示 `local_read_only`。按 [JS 说明](../frontend-javascript/README.zh-CN.md) 单独启动。需日常真实提交时先 Ctrl+C 停 API，再由本人执行 `dotnet run -- --local-mode=daily`，核对 `local_daily`。重启裸命令恢复只读，重新登录。退出和保存可能真实写库，重启不能撤销，不重试未知结果。
 5. 停止两端，将各自选择文件移出工程后恢复原入口。禁止混用管道、并行占用同一端口或用环境变量替换受保护键。非秘密普通设置按命令行、环境、专属 Secrets、开发 JSON、基础 JSON 的优先级读取。
 

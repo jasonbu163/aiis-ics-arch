@@ -128,7 +128,8 @@ function deploy(s,input) {
   const {pair,commit}=input
   check(!s.pairs[pair] && !existsSync(join(site,'pending')),'Pair already deployed or unexpected pending settings')
   const state=pairState(s,pair)
-  const ports=endpoints(pair)
+  const inputs={}
+  const ports=endpoints(pair,undefined,undefined,inputs)
   if (s.commit!==commit) {
     checkMigrationFiles(s.commit,commit)
     state.maintenance=buildImage('python')
@@ -154,12 +155,12 @@ function deploy(s,input) {
     s.caDigest=state.caDigest=hash(ca)
     images=verifyImages({commit,platform:'linux/'+inspect('image',state.maintenance).Architecture,maintenance:state.maintenance,csharp:buildImage('csharp')},commit)
     doc=json(join(root,'deployment/csharp-javascript/runtime.example.json'))
-    csharpGrants(join(root,'backend-csharp'),doc)
+    csharpGrants(join(root,'backend-csharp'),doc,inputs)
     doc.Runtime={ConnectionString:'Server='+s.hostName+';Port='+s.port+';Database=pw_ics;User ID='+credentials.MYSQL_USER+';Password="'+credentials.MYSQL_PASSWORD.replaceAll('"','""')+'"',
       Database:database,ServerUuid:s.uuid,Account:login.account,AccessMode:state.mode,SigningKeyBase64:secret(),BindingKeyBase64:secret()}
 
   }
-  const c=build(state,site,commit,console.log,images,input.readOnly?input.reader:app.MYSQL_PASSWORD)
+  const c=build(state,site,commit,console.log,images,input.readOnly?input.reader:app.MYSQL_PASSWORD,inputs)
   c.ports=ports
   if (doc) composeCs(state,c,site,doc)
   else compose(state,c,site)
@@ -183,7 +184,8 @@ function launch(state,c) {
 }
 function prepare(state,{action,commit,pair}) {
   const cs=state.backend==='csharp', old=state.current
-  const ports=endpoints(pair,old)
+  const inputs=structuredClone(old.inputs??{})
+  const ports=action==='update'||action==='update-ports'?endpoints(pair,old,undefined,inputs):old.ports
   const web=action==='update'||action==='update-web'
   const backend=action==='update'||action==='update-backend'
   check(inspect('network',state.network).Id===state.networkId,'Unexpected network')
@@ -197,13 +199,13 @@ function prepare(state,{action,commit,pair}) {
       check(info.uid===old.uid,'Changed C# runtime UID')
     }
   }
-  const next=stageExternal(state,site,commit,web,image,ports)
+  const next=stageExternal(state,site,commit,web,image,ports,inputs)
   check(run('git',['-C',root,'rev-parse','HEAD'])===commit &&
     !run('git',['-C',root,'status','--porcelain','--untracked-files=all']),'Checkout changed during update')
   if (cs) {
     checkMounts(next)
     const doc=backend && json(join(site,next.version,'runtime.json'))
-    if (doc && csharpGrants(join(root,'backend-csharp'),doc)) {
+    if (doc && csharpGrants(join(root,'backend-csharp'),doc,inputs,true)) {
       // 只给候选版创建新配置卷。旧容器、旧密钥和日志卷保持不变。
       next.volume=next.project+'-profiles'
       state.source=doc.Runtime.Account.split('@')[1]

@@ -19,10 +19,11 @@ import * as engine from '../lib/engine.mjs'
 import * as prepared from '../lib/prepared.mjs'
 import {candidate} from '../lib/prepare.mjs'
 import {certificates} from '../windows/csharp.mjs'
-import {pythonActions,pythonApplication} from '../windows/permissions.mjs'
+import {actions,development,select,directories} from '../lib/component-env.mjs'
+import {roleInputs,pythonActions,pythonApplication} from '../windows/permissions.mjs'
 
 const cwd=resolve(import.meta.dirname,'..'),root=resolve(cwd,'..')
-const base=resolve(root,'../.local/ARCH-PW-034')
+const base=resolve(root,'../.local/ARCH-PW-037')
 fs.mkdirSync(base,{recursive:true})
 const fixture=fs.mkdtempSync(join(base,'inputs-'))
 after(()=>fs.rmSync(fixture,{recursive:true,force:true}))
@@ -207,6 +208,10 @@ function lifecycle(t,fault,modern=false) {
     const tag=model().services[service].image
     const node={Id:name,Image:images.get(tag).Id,Name:'/'+name,State:{Status:'created'},
       Config:{Image:tag,Labels:{...labels,'com.docker.compose.service':service}}}
+    if (service!=='mysql') {
+      const port=service==='frontend'?'5191':'8000'
+      node.HostConfig={PortBindings:{[port+'/tcp']:[{HostIp:'0.0.0.0',HostPort:port}]}}
+    }
     if (service==='mysql') {
       Object.assign(node.Config.Labels,model().services.mysql.labels)
       Object.assign(node.Config,{Entrypoint:['docker-entrypoint.sh'],Cmd:bind.mysqlCommand(true,modern),
@@ -320,7 +325,7 @@ function lifecycle(t,fault,modern=false) {
     if (child.exitCode) throw Error(failed)
     replaceDatabase('after-init')
   }
-  const context={...fs,...common,...bootstrap,...projectFns,...bind,...storage,...prepared,...engine,
+  const context={actions,development,select,directories,roleInputs,componentInput:()=>({}),...fs,...common,...bootstrap,...projectFns,...bind,...storage,...prepared,...engine,
     Buffer,join,resolve,parseEnv,isIPv4,randomBytes,certificates,pythonActions,pythonApplication,
     guardPrepared:(ids,p,id,tagged)=>prepared.guardPrepared(ids,p,id,tagged,'linux'),localEngine:request=>engine.localEngine(request,undefined,'linux'),execFileSync,
     reuseImages:(p,r)=>prepared.reuseImages(p,r,common.docker,fixture),root:temp,mysqlImage:mysql,prepareRoot:()=>{},freePorts:()=>{},

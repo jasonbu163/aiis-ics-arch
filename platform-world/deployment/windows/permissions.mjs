@@ -1,45 +1,63 @@
 // 外置生产部署只接收两项页面授权、两项动作授权。缺省沿用当前版本，[] 显式撤销。
-import {existsSync,lstatSync} from 'node:fs'
+import {lstatSync} from 'node:fs'
 import {join} from 'node:path'
 import {parseEnv} from 'node:util'
 import {pathToFileURL} from 'node:url'
 import {check,json,read,save} from './common.mjs'
-
-const pages=['VITE_SUPERVISOR_PAGE_ACCESS_JSON','VITE_OPERATOR_PAGE_ACCESS_JSON']
-const actions=['SUPERVISOR_API_PERMISSIONS_JSON','OPERATOR_API_PERMISSIONS_JSON']
+import {actions,pages,select,input} from '../lib/component-env.mjs'
 const domains=['plan','performance','project','quality','system.dictionary','maintenance.records',
   'maintenance.stop_records','energy.pricing','scheduling','user']
 const known=new Set([...domains.flatMap(d=>[d+'.read',d+'.write']),
   'scheduling.config','equipment.read','monitor.read','energy.consumption.read'])
 
-function overrides(file,keys,previous,cs=false) {
-  if (!existsSync(file)) return {}
-  check(lstatSync(file).isFile(),'Expected regular permission env file')
-  const env=parseEnv(read(file))
-  if (!keys.some(k=>Object.hasOwn(env,k))) return {}
-  return validate(env,keys,previous,cs)
+export function roleInputs(fresh,legacy,current,snapshot,cs=false,web=false,existing=true) {
+  const keys=web?pages:actions
+  if (web || cs) return validate(select(keys,fresh,legacy,existing?current:{},snapshot,current),keys,current,cs)
+  // 逐角色处理旧 actions 来源，不能把另一文件的模式借给新授权。
+  checkPythonMode(fresh)
+  checkPythonMode(legacy)
+  checkPythonMode(current)
+  // 比较有效集合时排序。发布沿用原顺序，避免等效授权触发无意义的重建。
+  const prior={...snapshot}
+  const selected=select(keys,fresh,legacy,existing?current:{},snapshot,current,(key,before,after)=>{
+    const effective=(raw,source)=>[...parseRole(key,raw,keys,false,source).expanded].sort()
+    return JSON.stringify(effective(before,prior[key]?{}:current))===JSON.stringify(effective(after,legacy))
+  })
+  for (const key of keys) {
+    if (!(key in selected)) continue
+    const source=key in fresh?fresh:snapshot[key].legacy?legacy:prior[key]?{}:current
+    if (source.API_PERMISSION_MODE==='actions')
+      selected[key]=JSON.stringify(parseRole(key,selected[key],keys,false,source).values)
+    snapshot[key].value=selected[key]
+  }
+  return pythonActions(selected,current)
+}
+
+function parseRole(key,raw,keys,cs,source) {
+  let values
+  try { values=JSON.parse(raw) }
+  catch { throw Error(key+': invalid JSON array') }
+  check(Array.isArray(values) && values.every(v=>typeof v==='string' &&
+    /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$/.test(v)) && new Set(values).size===values.length,
+    key+': expected distinct permission keys')
+  const expanded=new Set(values)
+  if (keys===actions) for (const value of values) {
+    check(known.has(value)||(!cs && value==='control_agent.scopes.read'),key+': unsupported API action')
+    if (/\.(write|config)$/.test(value)) expanded.add(value.slice(0,value.lastIndexOf('.'))+'.read')
+  }
+  if (keys===actions && !cs) {
+    if (source.API_PERMISSION_MODE==='actions') values=[...expanded]
+    else check(!expanded.has('scheduling.read') || values.includes('scheduling.read'),
+      key+': confirm scheduling.read before migration')
+  }
+  return {values,expanded}
 }
 
 function validate(env,keys,previous,cs,migration=false) {
   const result={}
   const [supervisor,operator]=keys.map(key=>{
-    let values
-    try { values=JSON.parse(env[key]??previous[key]??'[]') }
-    catch { throw Error(key+': invalid JSON array') }
-    check(Array.isArray(values) && values.every(v=>typeof v==='string' &&
-      /^[a-z][a-z0-9_-]*(\.[a-z][a-z0-9_-]*)+$/.test(v)) && new Set(values).size===values.length,
-      key+': expected distinct permission keys')
-    const expanded=new Set(values)
-    if (keys===actions) for (const value of values) {
-      check(known.has(value)||(!cs && value==='control_agent.scopes.read'),key+': unsupported API action')
-      if (/\.(write|config)$/.test(value)) expanded.add(value.slice(0,value.lastIndexOf('.'))+'.read')
-    }
-    if (keys===actions && !cs) {
-      const source=Object.hasOwn(env,key)?env:previous
-      if (source.API_PERMISSION_MODE==='actions') values=[...expanded]
-      else check(!expanded.has('scheduling.read') || values.includes('scheduling.read'),
-        key+': confirm scheduling.read before migration')
-    }
+    const source=Object.hasOwn(env,key)?env:previous
+    const {values,expanded}=parseRole(key,source[key]??'[]',keys,cs,source)
     result[key]=migration?[...expanded].sort():JSON.stringify(values)
     return expanded
   })
@@ -49,9 +67,12 @@ function validate(env,keys,previous,cs,migration=false) {
   return result
 }
 
-export function pageGrants(source,cfg) {
+export function pageGrants(source,cfg,snapshot={},existing=false) {
   const file=join(cfg,'settings.json'),doc=json(file)
-  const updated=overrides(join(source,'.env.production'),pages,doc.frontend)
+  const legacy=input(join(source,'.env.production')),fresh=input(join(source,'.env.prod'))
+  if (!pages.some(k=>k in fresh || k in legacy || k in snapshot)) return {}
+  const installed=existing?{[pages[0]]:'[]',[pages[1]]:'[]',...doc.frontend}:doc.frontend
+  const updated=roleInputs(fresh,legacy,installed,snapshot,false,true,existing)
   if (Object.keys(updated).length) {
     Object.assign(doc.frontend,updated)
     save(file,doc)
@@ -66,8 +87,10 @@ function pythonEnv(file) {
   return parseEnv(read(file))
 }
 
-export function pythonGrants(source,app) {
-  return pythonActions(pythonEnv(join(source,'.env.prod')),app)
+export function pythonGrants(source,app,snapshot,existing=false) {
+  const legacy=pythonEnv(join(source,'.env.prod'))
+  const fresh=snapshot?input(join(source,'../../backend-python/.env.prod')):{}
+  return roleInputs(fresh,legacy,app,snapshot??{},false,false,existing)
 }
 
 // 逐角色追溯授权来自哪个文件。旧 actions 行只能解释同一文件中已有的隐含读权限。
@@ -108,11 +131,14 @@ export function pythonApplication(app,grants) {
   return result
 }
 
-export function csharpGrants(source,doc) {
+export function csharpGrants(source,doc,snapshot,existing=false) {
   const auth=doc.Auth
-  const updated=overrides(join(source,'.env.docker.prod'),actions,{
+  const legacy=input(join(source,'.env.docker.prod')),fresh=snapshot?input(join(source,'.env.prod')):{}
+  snapshot??={}
+  if (!actions.some(k=>k in fresh || k in legacy || k in snapshot)) return false
+  const updated=roleInputs(fresh,legacy,{
     [actions[0]]:auth.SupervisorPermissionsJson,[actions[1]]:auth.OperatorPermissionsJson
-  },true)
+  },snapshot,true,false,existing)
   if (!Object.keys(updated).length || (auth.SupervisorPermissionsJson===updated[actions[0]] &&
       auth.OperatorPermissionsJson===updated[actions[1]])) return false
   auth.SupervisorPermissionsJson=updated[actions[0]]

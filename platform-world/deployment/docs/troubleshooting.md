@@ -20,10 +20,41 @@ Record the stage, exit code and redacted error only. Never share full configurat
 
 For [runtime operations](../../docs/python-typescript-operations.md), freeze writes on uncertainty. Require a verified target, approval, backup and rollback plan for recovery, migration or retirement. Avoid global cleanup and repeated retries.
 
+<a id="win11-external"></a>
+## Win11 · Two deployments with external MySQL
+
+Both Win11 hosts used `6c8e078` with `external.ps1`, Python + TS Prod and native Windows MySQL 8.0.45. The field checks recorded 40 migration steps, revision `e4122104c101`, 77 tables and 3 triggers. These figures identify those installations only. Follow the applicable launcher for later releases. Routine operation needs no manual table count. Both deployments predate component-specific settings.
+
+| Field observation | Next action |
+|---|---|
+| Domestic site · Python base image metadata timed out | Identify the failing domain. Docker Hub mirrors cover that registry only. Check uv on GHCR, Python packages and host pnpm separately. Where official sources are reachable, set `$env:PW_SOURCE = 'official'` in the current PowerShell session per the [source guide](sources.md). No global pnpm change is required. |
+| Domestic site · Database ready, frontend `test:modules` failed | Dependency installation had passed. Inspect Windows paths and failing tests. Preserve the database and site. Follow [installation section 4](../windows/external.md) and resume at `deploy` only after confirming the pair is absent. |
+| Domestic site · Local access succeeded, hotspot or LAN clients timed out | Compare the Web binding in `status` with the actual URL. Test Web `/api/v1/health` first. Access reportedly returned after a firewall profile adjustment. Use `Get-NetConnectionProfile` on each host to identify the active adapter. Check inbound profile, ports, allowed sources and hotspot isolation. Keep the firewall enabled and avoid copying another host’s network category. |
+| Overseas site · Replacing an older Python + JS deployment | Inventory the old applications, occupied ports, database dependencies and rollback materials. Preserve existing business databases, accounts and data. Initialize only a verified empty target. New installations leave legacy records in place. |
+| Overseas site · Command or `$mysqlBin` unavailable in a new window | Check `$PSVersionTable.PSVersion` in PowerShell 7.4+. After tool installation reopen the terminal, use `Get-Command mysql.exe` to check PATH or specify the actual full path again in this window. Verify the working directory and session variables. |
+| Overseas site · Application connection verified, migrator still unprepared | `check` tests the application account. Follow the [two-window sequence in section 3](../windows/external.md) for temporary privileges, lock state and cleanup. Check for DDL and outstanding evidence first. Consider `bootstrap` only for an isolated admin creation failure. |
+
+**Checks common to both sites**
+
+- `host.docker.internal` is the container’s destination on the host. If `client` shows `localhost`, verify the TCP source and the account matched by `CURRENT_USER()`. Restrict the source per section 1. Never guess the address or broaden access to `%`.
+- A created pair can show `false false` before startup. Follow the [daily commands](../windows/external.md#win11-ops), then verify running state, HTTP and login in order. Maintain [settings](configuration.md#env-paths) per host. The domestic site published branding and grants. The overseas site confirmed admin login. Verify supervisor and operator [pages and API actions](permissions.md) separately at each site. These records do not cover acquisition or device integration.
+
 <a id="fangde"></a>
 ## Fangde V5 Linux Desktop field notes
 
-Work down the table. Retain only redacted stage, domain, package and error type. Earlier operator reports do not establish database creation or service startup.
+The operator reported these results on a Linux Docker Desktop host (`desktop-linux`) running Python + TS with a named MySQL volume. See the [Fangde procedure](../linux-dev.md#settings-and-updates) for routine updates and post-reboot checks.
+
+| Scenario | Field result |
+|---|---|
+| Original containers exited with code 255 after shutdown | After updating to `49b8d83`, the operator ran `node dev.mjs recover python-ts`. All three containers kept their IDs and returned to healthy status. |
+| Routine stop, pull and startup | After `./dev.sh stop`, the command `git pull --ff-only origin main` reported that the checkout was already up to date. `./dev.sh up python-ts` reused the original containers and database. All three services were healthy. |
+| Reboot and graphical login by the original user on 2026-12-29 | Docker Desktop started automatically. Enrollment showed `mode=auto`, `run=true`, `pair=python-ts`, `updating=false`, `autoBlocked=false` and `valid=true`. The last result showed `last.action=login`, `last.stage=complete` and `last.ok=true`. A separate live check reported `running healthy` for MySQL, backend and frontend. |
+
+Recovery requires the original user to sign in to the graphical desktop. New sites default to bind mounts. Login recovery currently supports only the named-volume combination above. Check application sign-in and data access separately from service health.
+
+### Installation and build troubleshooting
+
+Retain only redacted stage, domain, package and error type.
 
 | Symptom | Minimal check | Field observation | Limits and recovery order |
 | --- | --- | --- | --- |

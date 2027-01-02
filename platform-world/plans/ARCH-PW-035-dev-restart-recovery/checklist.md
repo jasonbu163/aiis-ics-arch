@@ -1,9 +1,9 @@
 Task ID: ARCH-PW-035
 Revision: r1
-Status: qa_passed
+Status: owner_accepted
 Owner Role: QA / Verification
 Allowed Writers: QA / Verification, Human Owner
-Handoff: QA7 已通过 ARCH-PW-035 r1 离线验证，交 Human Owner 最终验收。方德与其他平台实机验证另批
+Handoff: Human Owner 已终验通过 ARCH-PW-035 r1，交协调会话同步索引并核对临时资源清退情况
 Workflow Mode: STD
 Execution Mode: agent_team_same_session
 Task Namespace: aiis-ics-arch
@@ -444,3 +444,11 @@ done
 未操作真实 Docker 引擎、登录项、数据库或现场，未提交或推送。方德实际 inspect、网络成员与端点转换、容器内 TLS 和 Settings 探针、MySQL 崩溃恢复、XDG 图形登录、重启后原地址登录及已有样本、再次重启保持停止与注销效果均待另批。其他平台实机回归与本机缺失的 PowerShell 用例未验。离线通过不授予部署或现场操作权限。
 
 临时资源由测试清理隔离副本、HOME、XDG 与 Windows 子目录。主会话已清退空的 `.local/ARCH-PW-035/qa7.q2reWH`，复核任务父目录已移除。无保留临时资源。
+
+## Human Owner 最终验收
+
+2027-01-02（上海时间），Human Owner 已终验通过 **ARCH-PW-035 r1**。经协调会话转达，原话如下。
+
+> 好的，验收这次 DIRECT 收尾，ARCH-PW-035 r1 也终验通过。把相关状态同步更新一下，清理临时资源，不用重复测试，暂不提交 Git。
+
+本清单仅登记 ARCH-PW-035 r1 的终验。沿用 QA7 的离线证据和限制，未重复测试。后续方德实机结果单独记录，不计入 QA7。协调会话负责核对本任务临时资源的清退情况。

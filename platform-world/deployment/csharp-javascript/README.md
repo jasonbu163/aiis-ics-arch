@@ -2,7 +2,7 @@
 
 [Storage, compatibility and recovery](../docs/storage.md)
 
-> **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/deployment/.env.dev` before startup or upgrade.
+> **Use Docker Dev only on a trusted LAN.** Vite source and the API are published on all IPv4 interfaces (`0.0.0.0`) by default. Restrict firewall sources and prevent public access. For local use only, set `DEV_BIND_IP=127.0.0.1` in `platform-world/backend-csharp/.env.dev` before startup or upgrade.
 
 [Docker Dev](../docs/dev.md) shares one internal database with Python + TS. From `platform-world/deployment` use `node dev.mjs create csharp-js` once on a new site, `node dev.mjs up csharp-js` on an initialized site or `node dev.mjs switch csharp-js` to switch. Check `node dev.mjs status` and sign in at `http://127.0.0.1:5190/login`.
 

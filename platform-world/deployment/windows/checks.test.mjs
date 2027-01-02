@@ -438,6 +438,9 @@ test('Port change keeps installed assets, backend image, volume and private sett
       const version=cs?'cs':'py', dir=join(site,version), dist=join(dir,'dist'), nginx=join(dir,'nginx.conf')
       fs.mkdirSync(dist,{recursive:true})
       fs.mkdirSync(join(dir,'settings'))
+      const front=join(dir,'source',cs?'frontend-javascript':'frontend-typescript')
+      fs.mkdirSync(front,{recursive:true})
+      save(join(front,'.env.production'),'VITE_SYSTEM_NAME_EN_US=prior\nVITE_UNKNOWN=marker')
       save(join(dist,'index.html'),'installed')
       save(nginx,'proxy')
       save(join(dir,cs?'runtime.json':'app.env'),'unchanged')
@@ -445,6 +448,7 @@ test('Port change keeps installed assets, backend image, volume and private sett
         assets:digest(manifest(dist)),conf:digest([{},hash('unchanged'),hash('proxy')])}
       const next=stageExternal({id:'site',current,backend:cs?'csharp':'python',variant:cs?'javascript':'typescript'},site,'new',false,null,{})
       for (const key of ['assets','image','volume','commit','mode','conf']) assert.equal(next[key],current[key])
+      assert.deepEqual(next.inputs,{VITE_SYSTEM_NAME_EN_US:{owned:false,value:'prior'}})
       assert.notEqual(next.dist,current.dist)
       assert.equal(read(join(next.dist,'index.html')),'installed')
     }
@@ -476,7 +480,7 @@ test('Switch, rollback and failed health check preserve state and never run two 
   }
 })
 
-import {pageGrants,pythonGrants,csharpGrants,pythonActions,pythonApplication,checkPythonMigration} from './permissions.mjs'
+import {roleInputs,pageGrants,pythonGrants,csharpGrants,pythonActions,pythonApplication,checkPythonMigration} from './permissions.mjs'
 test('External page grants are versioned, independent of branding and preserved for legacy updates',{skip:!base},()=>{
   const dir=mkdtempSync(join(base,'page-grants-'))
   try {
@@ -551,7 +555,7 @@ test('C# API updates isolate changed Auth in a new private volume, with original
     const old={version:'v1',volume:'private-old',logs:'logs',uid:123,commit:'old'}
     const next={...old,version:'v2',project:'testv2'}
     const calls=[]
-    const context={state:{current:old,backend:'csharp',networkId:'net'},input:{action,commit:'new'},check,join,
+    const context={structuredClone,state:{current:old,backend:'csharp',networkId:'net'},input:{action,commit:'new'},check,join,
       site:'test',root:'root',endpoints:()=>({}),inspect:()=>({Id:'net'}),checkMigrationFiles(){},buildImage:()=> 'image',
       verifyImages:()=>({uid:123}),stageExternal:()=>next,run:(_,args)=>args.includes('rev-parse')?'new':'',
       json:()=>({Runtime:{Account:'pw_ics_app@127.0.0.1'}}),checkMounts(){},
@@ -579,17 +583,21 @@ test('Python update stages both grants without modifying the rollback version or
     const app="MYSQL_PASSWORD='keep-me'\nJWT_SECRET_KEY='keep-key'\nAPI_PERMISSION_MODE='actions'\nSUPERVISOR_API_PERMISSIONS_JSON='[]'\nOPERATOR_API_PERMISSIONS_JSON='[]'\n"
     save(join(dir,'app.env'),app)
     save(join(site,'base.env'),app)
-    save(join(front,'.env.production'),"VITE_SUPERVISOR_PAGE_ACCESS_JSON='[\"plan.list\"]'")
+    fs.mkdirSync(join(dir,'source','frontend-typescript'),{recursive:true})
+    save(join(dir,'source','frontend-typescript','.env.production'),read(join(import.meta.dirname,'../../frontend-typescript/.env.example')))
+    save(join(front,'.env.prod'),"VITE_SUPERVISOR_PAGE_ACCESS_JSON='[\"plan.list\"]'")
     save(join(front,'nginx.conf'),'proxy')
-    save(join(api,'.env.prod'),"MYSQL_PASSWORD=ignored\nSUPERVISOR_API_PERMISSIONS_JSON='[\"plan.read\"]'")
+    fs.mkdirSync(join(site,'backend-python'))
+    save(join(site,'backend-python/.env.prod'),"MYSQL_PASSWORD=ignored\nSUPERVISOR_API_PERMISSIONS_JSON='[\"plan.read\"]'")
     const code=read(join(import.meta.dirname,'build.mjs'))
     const stage=code.slice(code.indexOf('function stageExternal('),code.indexOf('function publicAssets('))
     const write=code.slice(code.indexOf('function saveApp('),code.indexOf('export function build('))
     const old={version:'old',nginx,conf:digest([manifest(cfg),hash(app),hash('proxy')])}
-    const ctx={site,pw:site,join,dirname,copyFileSync:fs.copyFileSync,cpSync:fs.cpSync,mkdirSync:fs.mkdirSync,readFileSync:fs.readFileSync,hash,read,save,check,digest,manifest,settings,productionBrand,pageGrants,pythonGrants,pythonApplication,
+    const ctx={structuredClone,site,pw:site,join,dirname,copyFileSync:fs.copyFileSync,cpSync:fs.cpSync,mkdirSync:fs.mkdirSync,readFileSync:fs.readFileSync,hash,read,save,check,digest,manifest,settings,productionBrand,pageGrants,pythonGrants,pythonApplication,
       state:{current:old,backend:'python',variant:'typescript'},hex:()=> 'test',docker(){},
       parseEnv,source:()=>({'frontend-typescript/nginx.conf':hash('proxy')}),
-      compileWeb:(_,env)=>{assert.deepEqual(Object.keys(env),['VITE_SUPERVISOR_PAGE_ACCESS_JSON','VITE_OPERATOR_PAGE_ACCESS_JSON'])
+      compileWeb:(_,env)=>{assert.equal(env.VITE_OPERATOR_PAGE_ACCESS_JSON,'[]')
+        assert.equal(env.VITE_BRAND_LOGO_FILE,'demo-organization-logo.svg')
         assert.equal(env.VITE_SUPERVISOR_PAGE_ACCESS_JSON,'["plan.list"]');return 'built'}}
     const next=runInNewContext(stage.replaceAll('import.meta.dirname',"'dir'")+write+"\nstageExternal(state,site,'new',true,'image',{})",ctx)
     const runtime=parseEnv(read(join(site,next.version,'app.env')))
@@ -662,7 +670,7 @@ test('Managed Python applies only the two role overrides and preserves omitted h
     assert.deepEqual(endpoints('python-ts',{ports},dir),ports)
     assert.equal(endpoints('python-ts',{version:'old'},dir),undefined)
     save(file,"FRONTEND_HOST_PORT=9443\n"+S+"='[\"monitor.read\"]'")
-    assert.deepEqual(endpoints('python-ts',{ports},dir),{...ports,web:{...ports.web,port:9443}})
+    assert.throws(()=>endpoints('python-ts',{ports},dir),/FRONTEND_HOST_PORT/)
     assert.deepEqual(pythonGrants(folder,app),{...app,[S]:'["monitor.read"]'})
     assert.deepEqual(pythonGrants(folder,{}),{[S]:'["monitor.read"]',[O]:'[]'})
     save(file,S+"='[]'")
@@ -721,7 +729,7 @@ test('External Python first install keeps credentials in the private application
     const write=code.slice(code.indexOf('function saveApp('),code.indexOf('export function build('))
     const stage=code.slice(code.indexOf('  let app=cs?'),code.indexOf('  const web=join(input,front)'))
     save(join(pw,'base.env'),Object.entries(app).map(([k,v])=>k+"='"+v+"'").join('\n'))
-    runInNewContext(write+stage,{pw,site:pw,dir:pw,cs:false,active:null,backend:{},state:{external:true},
+    runInNewContext(write+stage,{inputs:{},pw,site:pw,dir:pw,cs:false,active:null,backend:{},state:{external:true},
       join,read,save,parseEnv,check,pythonActions,pythonApplication,pythonGrants})
     const result=parseEnv(read(join(pw,'app.env')))
     assert.equal(result.SUPERVISOR_API_PERMISSIONS_JSON,'["plan.read"]')
@@ -729,5 +737,120 @@ test('External Python first install keeps credentials in the private application
     assert.equal(result.JWT_SECRET_KEY,'a'.repeat(64))
     assert.equal(result.MYSQL_PASSWORD,'secret-marker')
     assert.equal(result.FRONTEND_HOST_PORT,undefined)
+  } finally {rmSync(pw,{recursive:true,force:true})}
+})
+
+test('ARCH-PW-037 managed versions isolate sites, inherited roles, binding ownership and public values',{skip:!base},()=>{
+  const pw=mkdtempSync(join(base,'components-'))
+  try {
+    const deploy=join(pw,'deployment')
+    for (const folder of ['deployment/python-typescript','deployment/csharp-javascript','frontend-typescript',
+      'backend-python','backend-csharp','frontend-javascript','settings','previous','build'])
+      fs.mkdirSync(join(pw,folder),{recursive:true})
+    const api=join(deploy,'python-typescript'),front=join(pw,'frontend-typescript'),back=join(pw,'backend-python')
+    const bindings=(port)=>({web:{ip:'127.0.0.1',port},api:{ip:'127.0.0.2',port:port+1}})
+    const S='SUPERVISOR_API_PERMISSIONS_JSON',O='OPERATOR_API_PERMISSIONS_JSON'
+    const old={[S]:'["plan.read"]',[O]:'["plan.read"]'}
+    const inputs={}
+    save(join(back,'.env.docker.prod'),S+'=invalid')
+    save(join(api,'.env.prod'),O+'=["plan.read"]')
+    save(join(back,'.env.prod'),O+'=[]\nMYSQL_PASSWORD=marker')
+    save(join(front,'.env.prod'),"VITE_SYSTEM_SUBTITLE_EN_US=''\nVITE_SECRET=marker\nBACKEND_HOST_PORT=1")
+    for (const [pair,ports] of [['python-ts',bindings(19001)],['python-ts',bindings(29001)],['csharp-js',bindings(39001)]])
+      assert.deepEqual(endpoints(pair,{ports},deploy,{}),ports)
+    assert.equal(endpoints('python-ts',{version:'old'},deploy,{}),undefined)
+    const overwritten=pythonGrants(api,old,inputs,true)
+    assert.deepEqual(overwritten,{...old,[O]:'[]'})
+    save(join(back,'.env.prod'),'BACKEND_HOST_PORT=33333')
+    const next=endpoints('python-ts',{ports:bindings(19001)},deploy,inputs)
+    assert.equal(next.api.port,33333)
+    rmSync(join(back,'.env.prod'))
+    save(join(api,'.env.prod'),O+'=["plan.read"]\nBACKEND_HOST_PORT=11111')
+    assert.deepEqual(pythonGrants(api,overwritten,inputs,true),overwritten)
+    assert.deepEqual(endpoints('python-ts',{ports:next},deploy,inputs),next)
+    const cs=join(pw,'backend-csharp'),doc={Auth:{SupervisorPermissionsJson:old[S],OperatorPermissionsJson:old[O]}}
+    save(join(cs,'.env.prod'),O+'=[]')
+    save(join(cs,'.env.docker.prod'),O+'=["plan.read"]')
+    const grants={}
+    assert(csharpGrants(cs,doc,grants,true))
+    rmSync(join(cs,'.env.prod'))
+    assert(!csharpGrants(cs,doc,grants,true))
+    assert.equal(doc.Auth.OperatorPermissionsJson,'[]')
+    const cfg=join(pw,'settings'),page='VITE_OPERATOR_PAGE_ACCESS_JSON'
+    save(join(cfg,'settings.json'),{frontend:{VITE_SUPERVISOR_PAGE_ACCESS_JSON:'["plan.list"]',[page]:'["plan.list"]'}})
+    save(join(front,'.env.prod'),read(join(front,'.env.prod'))+'\n'+page+'=[]')
+    assert.equal(pageGrants(front,cfg,inputs,true)[page],'[]')
+    const previous=join(pw,'previous'),web=join(pw,'build')
+    assert.throws(()=>productionBrand(front,web,{},previous),/Restore original/)
+    save(join(previous,'.env.production'),read(join(import.meta.dirname,'../../frontend-typescript/.env.example')))
+    assert.equal(productionBrand(front,web,inputs,previous).VITE_SYSTEM_SUBTITLE_EN_US,'')
+    rmSync(join(front,'.env.prod'))
+    save(join(front,'.env.production'),page+'=["plan.list"]\nVITE_SYSTEM_SUBTITLE_EN_US=old')
+    assert.equal(productionBrand(front,web,inputs,previous).VITE_SYSTEM_SUBTITLE_EN_US,'')
+    assert.equal(pageGrants(front,cfg,inputs,true)[page],'[]')
+    assert(!JSON.stringify(inputs).includes('marker'))
+    const build=read(join(import.meta.dirname,'build.mjs'))
+    const pnpm=build.slice(build.indexOf('function pnpm('),build.indexOf('const profiles'))
+    const env=runInNewContext(pnpm+'\npnpm([],"test")',{process:{env:{VITE_SECRET:'marker',vite_logo:'marker'}},
+      buildSource:()=>'',windows:false,run:(_,args,options)=>options.env})
+    assert(!JSON.stringify(env).includes('marker'))
+  } finally {rmSync(pw,{recursive:true,force:true})}
+})
+
+test('ARCH-PW-037 F1 reappearing legacy inputs cannot broaden inherited bindings or grants',{skip:!base},()=>{
+  const pw=mkdtempSync(join(base,'returning-'))
+  try {
+    const deploy=join(pw,'deployment'),pair=join(deploy,'python-typescript')
+    fs.mkdirSync(pair,{recursive:true})
+    const current={ports:{web:{ip:'127.0.0.1',port:19181},api:{ip:'127.0.0.1',port:19182}}}
+    const inputs={}
+    assert.deepEqual(endpoints('python-ts',current,deploy,inputs),current.ports)
+    save(join(pair,'.env.prod'),'FRONTEND_BIND_IP=0.0.0.0')
+    assert.throws(()=>endpoints('python-ts',current,deploy,inputs),/FRONTEND_BIND_IP/)
+    const S='SUPERVISOR_API_PERMISSIONS_JSON',O='OPERATOR_API_PERMISSIONS_JSON'
+    const installed={[S]:'["plan.read"]',[O]:'[]'}
+    const web=join(pw,'frontend-typescript')
+    fs.mkdirSync(web)
+    save(join(pw,'settings.json'),{frontend:{}})
+    save(join(web,'.env.production'),'VITE_SUPERVISOR_PAGE_ACCESS_JSON=["plan.list"]')
+    assert.throws(()=>pageGrants(web,pw,{},true),/VITE_SUPERVISOR_PAGE_ACCESS_JSON/)
+    for (const cs of [false,true]) {
+      const snapshot={}
+      roleInputs({},installed,installed,snapshot,cs)
+      roleInputs({},{},installed,snapshot,cs)
+      assert.throws(()=>roleInputs({},{[O]:installed[S]},installed,snapshot,cs),/OPERATOR_API_PERMISSIONS_JSON/)
+      assert.deepEqual(roleInputs({[O]:'[]'},{[O]:installed[S]},installed,snapshot,cs),installed)
+    }
+  } finally {rmSync(pw,{recursive:true,force:true})}
+})
+
+test('ARCH-PW-037 F2 compare Python actions by source and effective permission set',()=>{
+  const S='SUPERVISOR_API_PERMISSIONS_JSON',O='OPERATOR_API_PERMISSIONS_JSON'
+  const legacy={API_PERMISSION_MODE:'actions',[S]:'["scheduling.write"]',[O]:'[]'}
+  const current=pythonApplication({},pythonActions(legacy))
+  assert.deepEqual(roleInputs({},legacy,current,{}),current)
+  assert.throws(()=>roleInputs({[S]:legacy[S]},legacy,current,{}),/confirm scheduling.read/)
+  assert.throws(()=>roleInputs({API_PERMISSION_MODE:'actions'},{[S]:legacy[S]},current,{}),/confirm scheduling.read/)
+  assert.throws(()=>roleInputs({},{...legacy,[S]:'["plan.write"]'},current,{}),/SUPERVISOR_API_PERMISSIONS_JSON/)
+})
+
+test('ARCH-PW-037 F3 incomplete or invalid old branding cannot fall back to a demo',{skip:!base},()=>{
+  const pw=mkdtempSync(join(base,'lost-brand-'))
+  try {
+    const front=join(pw,'frontend-typescript'),previous=join(pw,'old'),web=join(pw,'candidate')
+    for (const dir of [front,previous,web]) fs.mkdirSync(dir)
+    const template=read(join(import.meta.dirname,'../../frontend-typescript/.env.example'))
+    save(join(web,'.env.example'),template)
+    save(join(front,'.env.prod'),"VITE_SYSTEM_SUBTITLE_EN_US=''")
+    for (const old of ['', '# comment', 'VITE_SYSTEM_NAME_EN_US=Site', 'VITE_UNKNOWN=ignored',
+        template.replace('VITE_BRAND_LOGO_FILE=demo-organization-logo.svg','VITE_BRAND_LOGO_FILE='),
+        template.replace('VITE_BRAND_LOGO_ALIGN=center','VITE_BRAND_LOGO_ALIGN=bad')]) {
+      save(join(front,'.env.production'),old)
+      assert.throws(()=>productionBrand(front,web,{},previous),/VITE_/)
+    }
+    save(join(front,'.env.production'),'# only')
+    assert.equal(productionBrand(front,web,{}).VITE_SYSTEM_SUBTITLE_EN_US,'')
+    save(join(previous,'.env.production'),template)
+    assert.equal(productionBrand(front,web,{},previous).VITE_SYSTEM_SUBTITLE_EN_US,'')
   } finally {rmSync(pw,{recursive:true,force:true})}
 })

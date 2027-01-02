@@ -1,8 +1,8 @@
 # Mac、Win11、Linux 的 Docker Dev
 
-> **Docker Dev 仅限可信内网。** 默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在 `platform-world/deployment/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
+> **Docker Dev 仅限可信内网。** 新站默认向全部 IPv4 网卡（`0.0.0.0`）发布 Vite 源码和 API。请限制防火墙来源，禁止公网访问。仅本机使用时，启动或升级前在当前组合的 `platform-world/backend-python/.env.dev` 或 `platform-world/backend-csharp/.env.dev` 设置 `DEV_BIND_IP=127.0.0.1`。
 
-也可以填写本机某张网卡的 IPv4，仅发布到该地址。保留已有显式配置，文件优先于同名 shell 变量。缺文件、缺键或空值均使用新默认值，升级后执行 `up`、`switch` 或 `rebuild` 重新发布时可能扩大访问范围。仅更新同一 Python 组合的角色权限时，未填写的地址和端口沿用已核实的绑定。修改后对当前组合执行 `up`。
+也可填写本机某张网卡的 IPv4，仅发布到该地址。文件优先于同名 shell 变量。已有站点省略发布项时，按[新旧配置优先级](configuration.zh-CN.md#env-paths)沿用已有设置。新文件中的显式空值会被拒绝。重新发布前核对实际地址和端口，缺少可沿用的值时会用新站默认值。修改后对当前组合执行 `up`。
 
 下表回环地址适用于全部网卡或回环绑定。指定网卡时本机也使用该地址。其他机器使用可达的宿主机 IPv4 和发布端口，能否访问取决于路由和防火墙。浏览器不要使用 `0.0.0.0`。
 
@@ -16,7 +16,7 @@
 
 任选 `python-ts` 或 `csharp-js`。两套组合分时使用同一工作目录的内置 MySQL 8.4.6，无需预填 env 或 SQL 凭据。首次创建自动生成 `db.env` 中的库名和 root 密码，在 `app.env` 中写入同一库名、应用凭据和 JWT 密钥，随后初始化配套库、执行 Python Alembic 迁移、创建 MySQL 应用账号 `pwapp` 和系统管理员账号。MySQL 不发布宿主机端口。
 
-如需自定账号或密码，在 `create` 前按[首装规则](configuration.zh-CN.md#首装管理员)填写 `platform-world/deployment/.env.dev` 的 `ADMIN_BOOTSTRAP_USERNAME` 和 `ADMIN_BOOTSTRAP_PASSWORD`。用户名默认 `admin`。未填密码时生成随机密码，保存在仓库根目录的 `runtime/platform-world/dev/initial-admin.txt`，仅自定用户名也适用。显式密码不另写文件。`create` 自动继续启动应用，收到初始化成功提示后，请手动清空 `.env.dev` 的输入密码，脚本不会改写该文件。失败时保留现场，不重复初始化。
+如需自定账号或密码，在 `create` 前按[首装规则](configuration.zh-CN.md#首装管理员)填写当前组合的 `platform-world/backend-python/.env.dev` 或 `platform-world/backend-csharp/.env.dev` 的 `ADMIN_BOOTSTRAP_USERNAME` 和 `ADMIN_BOOTSTRAP_PASSWORD`。用户名默认 `admin`。未填密码时生成随机密码，保存在仓库根目录的 `runtime/platform-world/dev/initial-admin.txt`，仅自定用户名也适用。显式密码不另写文件。`create` 自动继续启动应用，收到初始化成功提示后，请手动清空 `.env.dev` 的输入密码，脚本不会改写该文件。失败时保留现场，不重复初始化。
 
 ## 首次启动
 
@@ -49,13 +49,15 @@ node dev.mjs status
 
 ## 配置与更新
 
-- 默认无需 `.env.dev`。在 `platform-world/deployment/` 下按需新建或编辑该文件，参考[示例](../.env.dev.example)只添加要改的项。保留已有绑定，不用示例覆盖现有文件。
-- 前端使用 `frontend-typescript` 或 `frontend-javascript` 下的 `.env.docker.dev`，缺少时从示例复制。配置品牌和页面权限。代理统一走 /api/v1，Compose 为当前后端指定内部地址。
-- Python + TS 的 `SUPERVISOR_API_PERMISSIONS_JSON`、`OPERATOR_API_PERMISSIONS_JSON` 也放在 `.env.dev`。每个角色首次默认空，更新省略沿用，显式 `[]` 撤权。[迁移旧授权](permissions.zh-CN.md)后再升级。
-- 生成文件保存在 `runtime/platform-world/dev/`。启动器使用[应用模板](../python-typescript/app.env.example)，MySQL root 凭据保存在 `db.env`。不要手改生成文件。启动前核对 [Python 隔离要求](configuration.zh-CN.md#python-换版前检查)。C# 从 `../backend-csharp/.env.docker.dev` 或[示例](../../backend-csharp/.env.docker.dev.example)读取角色动作、`SCHEDULING_ADOPTED` 和 `ACQUISITION_ADOPTED`。
+- 在所选前端、后端各自的源码目录按需添加 `.env.dev`。参见[配置归属与升级](configuration.zh-CN.md#env-paths)，不要覆盖已有文件。
+- 前端文件管理 Web 端口、品牌和页面权限，Compose 固定同源 /api/v1 和内部代理。缺文件不写源码。登录恢复和 recover 不加载改动，仅启动原容器。
+- 所选后端的 `SUPERVISOR_API_PERMISSIONS_JSON`、`OPERATOR_API_PERMISSIONS_JSON` 也放在 `.env.dev`。每个角色首次默认空，更新省略沿用，显式 `[]` 撤权。只有曾使用旧版 Python 授权覆盖的站点才需[核对历史授权](permissions.zh-CN.md)。
+- 生成文件保存在 `runtime/platform-world/dev/`。启动器使用[应用模板](../python-typescript/app.env.example)，MySQL root 凭据保存在 `db.env`。不要手改生成文件。启动前核对 [Python 隔离要求](configuration.zh-CN.md#python-换版前检查)。C# 从 `../backend-csharp/.env.dev`（见[示例](../../backend-csharp/.env.dev.example)）读取角色动作、`SCHEDULING_ADOPTED` 和 `ACQUISITION_ADOPTED`。
 - 配置变化后重新执行 up。两个前端和 Python 支持源码热更新。改了 C#、依赖或 Dockerfile 后执行 rebuild。构建默认使用国内源，切换官方源时在当前终端设置 PW_SOURCE=official 后重建，见[分系统命令](sources.zh-CN.md)。
 
 ## 日常操作
+
+方德 Linux 已有 Python + TS 站点可直接查看[停机、拉取代码和启动命令](../linux-dev.zh-CN.md#配置与更新)及[重启后登录恢复的实机结果](troubleshooting.zh-CN.md#fangde)。
 
 日常用 `node dev.mjs status` 看服务状态，用 `node dev.mjs logs` 看日志。两者检查本机站点、项目和挂载归属，不启动辅助容器、不查询数据库。`stop` 按核实的容器 ID 停机，仍核对已登记的数据身份。
 
@@ -76,7 +78,13 @@ node dev.mjs up csharp-js
 
 ## 已有环境
 
-保留 identity.txt 所列的 Python 维护镜像。启动器在无网络、只读容器中用真实 Settings 检查 app.env 和 Python 组合的生效覆盖项，API_V1_PREFIX 固定为 /api/v1。缺失容器、镜像或私有状态时 up、switch 和 rebuild 都会停止。先按[存储与恢复](storage.zh-CN.md)核对原登记和备份，禁止用 create、直接 Compose up 或重生成密钥补救。
+先按[存储与恢复](storage.zh-CN.md)核对原登记、数据库归属和备份。保留 `identity.txt` 指定的 Python 维护镜像。启动器在无网络的只读容器中用 Settings 检查 `app.env` 和实际生效的 Python 配置，`API_V1_PREFIX` 固定为 `/api/v1`。
+
+| 缺失或异常项 | 如何处理 |
+|---|---|
+| 仅缺前端或后端容器 | 原库、存储、凭据和配置核验通过后，用当前组合的 `up` 重建应用容器。登录恢复和 `recover` 只能启动已有容器。 |
+| 缺当前组合的应用镜像标签 | `up` 检测到缺失时会尝试构建，可能需要访问软件源。依赖或 Dockerfile 有改动时用 `rebuild`。 |
+| 缺原 MySQL 容器、数据挂载、维护镜像或必要私有文件，或库身份不符 | 停止操作，核实并恢复原资源。禁止用 `create`、直接 Compose 启动或重生成密钥补救。 |
 
 退役的 Python + JS 旧站保留原版本、数据和凭据。新 Dev 建立空库，禁止复用旧卷。端口冲突时为新站另选端口，或经批准后用原启动器停止发生冲突的应用。
 

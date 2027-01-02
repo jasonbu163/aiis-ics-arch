@@ -16,7 +16,7 @@ Before a Python installation or update, check [public routes and isolation](conf
 
 Either pair is a standalone production site. Both default to single-schema CRUD with pw_ics_app. Existing business permissions remain in force. Only migrations use pw_ics_mig. Docker never manages the external MySQL service.
 
-For first installation, prepare an application account and grants for the actual container source. The launcher reads [the external template](../.env.external.example), takes the host and port from `check` or `attach`, and prompts for passwords. It generates private site settings and the selected `app.env` or `runtime.json`. No local `.env.external` is required. For optional port and [role overrides](permissions.md), use `python-typescript/.env.prod` for Python ports and API grants, or `csharp-javascript/.env.prod` for C# ports and `../backend-csharp/.env.docker.prod` for C# API grants. For C# also prepare `ca.pem`. Set public page grants in the selected frontend’s `.env.production`.
+For first installation, prepare an application account and grants for the actual container source. The launcher reads [the external template](../.env.external.example), takes the host and port from `check` or `attach`, and prompts for passwords. It generates private site settings and the selected `app.env` or `runtime.json`. No local `.env.external` is required. Use each component’s `.env.prod` as described in [configuration](../docs/configuration.md). C# also needs `ca.pem`.
 
 Run from platform-world/deployment in a clean checkout with Bash, Git, Docker Engine on the local default Unix socket, Compose supporting !reset and !override, Node 22.19.0, pnpm 11.11.0 and build network access. Use one operator and protect ~/.local/share/aiis/pw-external with mode 0700. See [.env.external.example](../.env.external.example). Replace the host and port with a container-reachable endpoint. Stop on any failure.
 
@@ -59,7 +59,7 @@ Deploy each pair once. Use `bash linux-prod.sh status` and drain outstanding wri
 
 ## Change a deployed logo
 
-From platform-world/deployment put the image at `../frontend-typescript/src/assets/brand/logo.png` and set `VITE_BRAND_LOGO_FILE=logo.png` in `../frontend-typescript/.env.production`. If missing, first copy .env.production.example from that directory. Keep source .env, Docker development .env.docker.dev and backend settings unchanged. See [section 6 of the guide](../windows/external.md) for options and reset. For C# + JS use frontend-javascript and csharp-js.
+From platform-world/deployment put the image at `../frontend-typescript/src/assets/brand/logo.png` and set `VITE_BRAND_LOGO_FILE=logo.png` in `../frontend-typescript/.env.prod`. If missing, first copy .env.prod.example from that directory. Keep source .env, Docker development .env.dev and backend settings unchanged. See [section 6 of the guide](../windows/external.md) for options and reset. For C# + JS use frontend-javascript and csharp-js.
 
 Drain writes and stop on any failure. This builds the current Git frontend with local branding and reuses the backend image.
 
@@ -75,8 +75,8 @@ Configure before first deploy (skip status if no site exists) or use this sectio
 
 | Pair | Local settings | Web | Direct API |
 |---|---|---|---|
-| python-ts | `python-typescript/.env.prod` | 18081 | 18108 |
-| csharp-js | `csharp-javascript/.env.prod` | 18082 | 18109 |
+| python-ts | `../frontend-typescript/.env.prod` + `../backend-python/.env.prod` | 18081 | 18108 |
+| csharp-js | `../frontend-javascript/.env.prod` + `../backend-csharp/.env.prod` | 18082 | 18109 |
 
 1. Pull the approved code in the deployment directory and identify the server IPv4. For C# + JS substitute the directory, pair and ports from the table.
 
@@ -85,16 +85,19 @@ Configure before first deploy (skip status if no site exists) or use this sectio
 git pull --ff-only origin main
 bash linux-prod.sh status
 ip -4 address
-f=python-typescript/.env.prod
+f=../frontend-typescript/.env.prod
 test -f "$f" || cp "$f.example" "$f"
 vi "$f"
+vi ../backend-python/.env.prod
 ```
 
 2. Edit only these four keys. Replace the example IP with the server NIC address. The default 127.0.0.1 is local only. For a specific binding use that address locally too. To keep loopback and LAN together use 0.0.0.0 on the desired services, which binds all IPv4 interfaces. Clients use the actual address. Choose distinct available ports.
 
 ```dotenv
+# frontend/.env.prod
 FRONTEND_BIND_IP=192.168.1.100
 FRONTEND_HOST_PORT=18081
+# backend/.env.prod
 BACKEND_BIND_IP=192.168.1.100
 BACKEND_HOST_PORT=18108
 ```
@@ -113,7 +116,7 @@ Check [Docker forwarding rules](https://docs.docker.com/engine/network/packet-fi
 | Both components | `bash linux-prod.sh update python-ts` |
 | Restore previous pair and ports | `bash linux-prod.sh rollback python-ts` |
 
-Updates read the current commit and pair .env.prod. Branding and page grants use frontend .env.production. Python API grants also use `python-typescript/.env.prod`. Keep existing port entries when changing grants. Omitted bindings retain the installed values. C# continues to use `backend-csharp/.env.docker.prod`. Backend builds stop for separate compatibility review if migration files changed. Each update prepares both containers before a short switch and health check. A stopped pair also starts briefly for checks and returns to stopped. Use `bash linux-prod.sh start python-ts` when needed.
+Single-component updates preserve bindings. Only update and update-ports apply endpoint changes. Backend builds stop for separate compatibility review if migration files changed. Each update prepares both containers before a short switch and health check. A stopped pair also starts briefly for checks and returns to stopped. Use `bash linux-prod.sh start python-ts` when needed.
 
 A build failure leaves the old version in place. A failed switch attempts recovery. Use `bash linux-prod.sh status` to inspect api/web, endpoints, versions and previous. For Interrupted switch follow the rollback prompt. If power loss left external.lock in the site directory, confirm no installer is running before moving the stale lock. Each pair supports one previous release after its first update. Rollback leaves Git, local env and data unchanged. Review settings before the next update. Historical containers, images and version directories are retained. Protect current and previous dependencies and avoid global prune.
 
